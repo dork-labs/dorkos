@@ -3,7 +3,6 @@
  * pr-feedback, queue builds and their outcome, commits on the default branch,
  * and the automated review's completions and recoveries.
  */
-import type { Run } from './collect.ts';
 import {
   CANARY_EVENTS,
   type CanaryRun,
@@ -14,6 +13,31 @@ import {
   type TimedSample,
 } from './data.ts';
 import { minutesBetween, round, secondOfDay } from './time.ts';
+
+/** One workflow run, trimmed to what the collector reads. */
+export interface Run {
+  id: number;
+  path: string;
+  event: string;
+  status: string;
+  conclusion: string | null;
+  created_at: string;
+  updated_at: string;
+  run_attempt: number;
+  /** When the latest attempt started; absent from older recordings, so `created_at` stands in. */
+  run_started_at?: string;
+  /** Who started the latest attempt (`triggering_actor.login`); absent from older recordings. */
+  triggering_actor?: string;
+  /** The PR numbers GitHub links the run to; emptied once the PR merges. */
+  pull_requests?: number[];
+  head_branch: string | null;
+  head_sha: string;
+  /**
+   * A rolling-bisect run (DOR-5122): a `workflow_dispatch` on main titled
+   * `bisect <sha> for run <id>` that tests an older merge, not main's head.
+   */
+  bisect?: true;
+}
 
 /** Conclusions that count as a failure. */
 export const FAILED = new Set(['failure', 'timed_out', 'startup_failure']);
@@ -34,12 +58,32 @@ export function trimRun(r: Record<string, unknown>): Run {
     created_at: String(r.created_at),
     updated_at: String(r.updated_at),
     run_attempt: Number(r.run_attempt ?? 1),
+    ...(typeof r.run_started_at === 'string' ? { run_started_at: r.run_started_at } : {}),
+    ...triggeringActor(r),
+    ...pullRequests(r),
     head_branch: typeof r.head_branch === 'string' ? r.head_branch : null,
     head_sha: String(r.head_sha),
     ...(/^bisect [0-9a-f]{40} for run \d+$/.test(String(r.display_title ?? ''))
       ? { bisect: true as const }
       : {}),
   };
+}
+
+function triggeringActor(r: Record<string, unknown>): { triggering_actor?: string } {
+  const a = r.triggering_actor;
+  const login =
+    typeof a === 'object' && a !== null ? (a as Record<string, unknown>).login : undefined;
+  return typeof login === 'string' ? { triggering_actor: login } : {};
+}
+
+function pullRequests(r: Record<string, unknown>): { pull_requests?: number[] } {
+  if (!Array.isArray(r.pull_requests)) return {};
+  const nums = r.pull_requests
+    .map((p) =>
+      typeof p === 'object' && p !== null ? Number((p as { number?: unknown }).number) : NaN
+    )
+    .filter((n) => Number.isInteger(n) && n > 0);
+  return { pull_requests: nums };
 }
 
 function groupBy<T>(xs: readonly T[], key: (x: T) => string): Map<string, T[]> {

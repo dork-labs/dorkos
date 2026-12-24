@@ -223,7 +223,7 @@ export function useWorktreeWorld(): void {
       enabled: () => true,
       getRoom: () => ROOM,
       isOwnerAuthor: (authorId) => authorId === OPERATOR,
-      operatorGitName: () => 'Dorian',
+      operatorGitName: () => 'Dalton',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),

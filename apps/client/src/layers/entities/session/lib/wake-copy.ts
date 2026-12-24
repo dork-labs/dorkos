@@ -67,6 +67,11 @@ const WAIT_REASON: Record<WaitReason, string> = {
   held_after_restart: 'held after a restart',
   source_deferred: 'trying again soon',
   account_out: 'no account is free',
+  computer_not_ready: 'its computer needs a newer DorkOS',
+  computer_away: 'its computer is away',
+  computer_busy: 'its computer is catching up',
+  moving: 'the agent is moving',
+  bound_elsewhere: 'this chat stays on another computer',
 };
 
 /**

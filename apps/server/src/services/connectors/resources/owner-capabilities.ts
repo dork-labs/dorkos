@@ -63,6 +63,11 @@ import {
 import type { ConnectionManagementDeps } from './owner-door-types.js';
 import type { SignInRefresher } from './sign-in-refresh.js';
 import type { AllowanceTeamReadDeps } from '../access/allowance-teams.js';
+import { ConnectorGrantExclusionError } from '../access/grant-exclusions.js';
+import { ConnectorAgentRequestError } from '../agent-request-service.js';
+import { ConnectorSubscriptionError } from '../events/subscription-store.js';
+import { ConnectorManagementReviewError } from '../management-review-service.js';
+import { ConnectorReconciliationError } from '../reconciliation/reconciliation-error.js';
 
 /** What the owner's connection doors read: the services the hand routes hold. */
 export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
@@ -104,6 +109,10 @@ export interface ConnectionOwnerServices {
   readonly connectorGrantExclusions: ConnectionOwnerDeps['exclusions'];
   readonly connectorAgentAllowances: ConnectionOwnerDeps['allowances'];
   readonly connectorAccess: ConnectionOwnerDeps['usage'];
+  readonly connectorAccessNarrowing: ConnectionOwnerDeps['narrowing'];
+  readonly connectorAppActions: ConnectionOwnerDeps['actions'];
+  /** Who approved an agent's request, by the request's id (`approvedBy`). */
+  readonly connectorAgentApprovals: NonNullable<ConnectionOwnerDeps['agentApprovals']>;
 }
 
 /**
@@ -130,6 +139,9 @@ export function connectionOwnerDepsFor(
     exclusions: services.connectorGrantExclusions,
     allowances: services.connectorAgentAllowances,
     usage: services.connectorAccess,
+    narrowing: services.connectorAccessNarrowing,
+    actions: services.connectorAppActions,
+    agentApprovals: services.connectorAgentApprovals,
     cloudRefusalCode,
     ...(agentRequests && { agentRequests }),
     ...(teamReads && { teamReads }),
@@ -352,3 +364,37 @@ export const connectionOwnerDomain: CapabilityDomain = {
     signInCapability,
   ],
 };
+
+/**
+ * A management refusal as the hand routes answered it; anything else is
+ * thrown on, as they threw it on to the error handler. A service's own schema
+ * error stays a fault (a 500), never a 400 naming its internal fields, as the
+ * hand routes' error handler answered it.
+ *
+ * @param deps - The registry's deps.
+ * @param error - What the service threw.
+ */
+export function managementRefusal(deps: CapabilityDeps, error: unknown): never {
+  if (error instanceof z.ZodError) throw new Error('A connection service failed a schema check.');
+  throw (
+    knownConnectionRefusal(deps, error, [
+      [ConnectorAgentRequestError, 'AGENT_REQUEST'],
+      [ConnectorSubscriptionError, 'SUBSCRIPTION'],
+      [ConnectorManagementReviewError, 'REVIEW'],
+      [ConnectorGrantExclusionError, 'EXCLUSION'],
+      [ConnectorReconciliationError, 'RECONCILIATION'],
+    ]) ?? error
+  );
+}
+
+/**
+ * The answer, held to its schema as the hand route held it; a mismatch is a fault, not a 400.
+ *
+ * @param schema - The answer's schema.
+ * @param answer - What the service answered.
+ */
+export function heldTo<T>(schema: z.ZodType<T>, answer: unknown): T {
+  const parsed = schema.safeParse(answer);
+  if (!parsed.success) throw new Error('A connection answer did not match its schema.');
+  return parsed.data;
+}

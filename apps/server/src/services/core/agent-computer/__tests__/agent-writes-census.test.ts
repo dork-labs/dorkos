@@ -420,6 +420,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'DELETE /api/mesh/agents/:id/data',
       'DELETE /api/mesh/denied',
       'PATCH /api/agents/:agentId/permissions',
+      'PUT /api/agents/:agentId/send-policy',
       'PATCH /api/agents/current',
       // Pausing stays open (anyone may stop any agent); resuming one a person
       // paused is that person's call, never an agent's.
@@ -469,7 +470,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/rooms/:id/repo',
       'POST /api/rooms/:id/repo/main/repair',
       'POST /api/rooms/:id/repo/merge',
-      'PUT /api/rooms/:id/canvas/:documentId/diff',
+      'PUT /api/rooms/:id/canvas/documents/:documentId/diff',
       'PUT /api/rooms/:id/files/content',
       'PUT /api/rooms/:id/follow',
       'POST /api/rooms/:id/members/:authorId/reseat',
@@ -549,7 +550,6 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PUT /api/runtimes/doe/inference',
       'PUT /api/runtimes/claude-code/accounts/:id/no-auto-move',
       'PUT /api/runtimes/claude-code/accounts/:id/agents-may-pick',
-      'ALL /api/runtimes/claude-code/signins/*',
       'DELETE /api/runtimes/claude-code/signins/folders/:id',
       'DELETE /api/runtimes/claude-code/signins/organizations/:id',
       'PUT /api/runtimes/claude-code/signins/:id/confirmation',
@@ -583,8 +583,7 @@ function requestsFor(route: string): [method: string, path: string][] {
     .split('/')
     .map((segment) => (segment.startsWith(':') ? 'p1' : segment === '*' ? 'x' : segment))
     .join('/');
-  const methods = method === 'ALL' ? WRITE_METHODS : [method];
-  return methods.map((m) => [m, concrete]);
+  return (method === 'ALL' ? WRITE_METHODS : [method]).map((m) => [m, concrete]);
 }
 
 const AS_AGENT = { host: '127.0.0.1:4242', 'x-dorkos-agent': 'agent-live' };

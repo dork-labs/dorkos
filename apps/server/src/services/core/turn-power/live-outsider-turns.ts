@@ -42,6 +42,7 @@ import {
   type ReadMarkSource,
 } from './mark-record/mark-source.js';
 import { noteInheritedAtStart, recordTurnMarked } from './mark-record/mark-record.js';
+import { endSwitchReads, resetSwitchReads } from './mark-record/switch-reads.js';
 import { keepOwnRoomRecord, ownRoomSource, savedOwnRoom } from './mark-record/own-room-words.js';
 
 /** The key a turn whose agent could not be resolved is counted under. */
@@ -200,16 +201,19 @@ export function readSourcesOf(sessionId: string): readonly ReadMarkSource[] {
  * @param sessionId - The session whose turn read outside text.
  * @param agentPath - The agent's home, from its verified identity.
  * @param source - Where the text came from (DOR-4794); a caller that names none is unknown.
+ * @param carried - Whether the source came in with another chat's words (a DorkOS read of them),
+ *   not by this chat's own read: then when its words first came in is not known here.
  */
 export function noteReadMark(
   sessionId: string,
   agentPath: string | undefined,
-  source: ReadMarkSource = UNKNOWN_READ_SOURCE
+  source: ReadMarkSource = UNKNOWN_READ_SOURCE,
+  carried = false
 ): void {
   noteEverRead(sessionId);
   // Every read adds its source, the first and each later one, before the early return below.
   noteReadSource(sessionId, source);
-  noteEverSource(sessionId, source);
+  noteEverSource(sessionId, source, carried);
   // And writes it to the audit log once per turn (spec `fewer-asks` §5.1).
   recordTurnMarked(sessionId, agentPath, source);
   const existing = readMarks.get(sessionId);
@@ -228,7 +232,8 @@ export function noteReadMark(
 }
 
 /**
- * Record a read from a source the owner trusts (spec `fewer-asks` §7.2): it does not mark the
+ * Record a read that leaves the turn unmarked: from a source the owner trusts (spec `fewer-asks`
+ * §7.2), or let through by the agent's "Outside text" switch (§7.1). It does not mark the
  * current turn, but the chat still read it, so it joins the chat's ever-read history as itself,
  * host and all, never dropped and never made unknown. Whether it blocks what the chat sends
  * later is decided when that hold is checked, against the trusted list then (§8.2.1, option 1),
@@ -236,10 +241,11 @@ export function noteReadMark(
  *
  * @param sessionId - The chat, by its first id.
  * @param source - What it read.
+ * @param carried - Whether it came in with another chat's words rather than by this chat's read.
  */
-export function noteTrustedRead(sessionId: string, source: ReadMarkSource): void {
+export function noteTrustedRead(sessionId: string, source: ReadMarkSource, carried = false): void {
   noteEverRead(sessionId);
-  noteEverSource(sessionId, source);
+  noteEverSource(sessionId, source, carried);
 }
 
 /** The most chats remembered as having read outside text; the oldest is forgotten first. */
@@ -267,11 +273,15 @@ const everSources = new Map<string, ReadMarkSource[]>();
 const EVER_KEY_FIELDS = [
   'kind',
   'connectionId',
+  // Two places inside one account are two sources: a read proven in a trusted team never hides
+  // a read of the same account that proved none.
+  'scope',
   'host',
   'repo',
   'soleHost',
   'soleRepo',
   'server',
+  'endpoint',
   'place',
   'path',
   // Two rooms' words are two sources, and neither is a room read that names no room.
@@ -294,12 +304,48 @@ export function sourceIdentity(source: ReadMarkSource): string {
 }
 
 /**
+ * Chat (by its first id) → when the first source entered its ever-read set, this process, for a
+ * chat whose set was known empty until then. Anything a chat wrote after it may hold those words
+ * (`chat-outside-words.ts`, `clearedReadOwed`). A chat whose set opened unknown has no time: what it read before is lost.
+ */
+const firstOutsideAt = new Map<string, number>();
+
+/**
+ * Chats (by first id) that took a source by carry: another chat's words, a start's carried hold, a
+ * stranger's message. When those words first came in is the sender's to know, not the arrival, so
+ * such a chat has no first outside time (Security M3): every read that asks for one fails closed.
+ */
+const carriedIn = new Set<string>();
+
+/**
+ * When a chat first took words from outside, this process (epoch ms), or `undefined` when that is
+ * not known: it never did, or its set opened unknown or was forgotten. Never a time later than
+ * the truth: only the first source into a set known to be empty sets it.
+ *
+ * @param sessionId - The chat, by its first id.
+ */
+export function firstOutsideAtOf(sessionId: string): number | undefined {
+  if (carriedIn.has(sessionId)) return undefined;
+  return everSources.has(sessionId) ? firstOutsideAt.get(sessionId) : undefined;
+}
+
+/**
  * Add a source to a chat's ever-read set, once; a chat with no set starts one that is unknown.
  * Past {@link EVER_SOURCES_MAX} the oldest are kept and the set holds an unknown source, so a
  * chat that read too many places to list never passes for one app's words.
  */
-function noteEverSource(sessionId: string, source: ReadMarkSource): void {
-  const sources = everSources.get(sessionId) ?? [UNKNOWN_READ_SOURCE];
+function noteEverSource(sessionId: string, source: ReadMarkSource, carried = false): void {
+  const known = everSources.get(sessionId);
+  if (carried) {
+    carriedIn.delete(sessionId);
+    carriedIn.add(sessionId);
+    if (carriedIn.size > EVER_READ_MAX) carriedIn.delete(carriedIn.values().next().value!);
+  } else if (known?.length === 0 && !firstOutsideAt.has(sessionId)) {
+    firstOutsideAt.set(sessionId, Date.now());
+    if (firstOutsideAt.size > EVER_READ_MAX)
+      firstOutsideAt.delete(firstOutsideAt.keys().next().value!);
+  }
+  const sources = known ?? [UNKNOWN_READ_SOURCE];
   if (!sources.some((kept) => sourceIdentity(kept) === sourceIdentity(source))) {
     if (sources.length < EVER_SOURCES_MAX) sources.push(source);
     else if (!sources.some((kept) => kept.kind === 'unknown')) sources.push(UNKNOWN_READ_SOURCE);
@@ -345,7 +391,8 @@ const everStartWords = new Set<string>();
  * @param sources - The start's sources.
  */
 export function addEverSources(sessionId: string, sources: readonly ReadMarkSource[]): void {
-  for (const source of sources) noteEverSource(sessionId, source);
+  // What a turn started with came from elsewhere: a carried hold, a stranger's message.
+  for (const source of sources) noteEverSource(sessionId, source, true);
   if (sources.length === 0) return;
   everStartWords.delete(sessionId);
   everStartWords.add(sessionId);
@@ -408,6 +455,7 @@ export function endReadMark(sessionId: string): void {
   readMarks.delete(sessionId);
   readSources.delete(sessionId);
   unsourced.delete(sessionId);
+  endSwitchReads(sessionId);
   if (!entry) return;
   // The read-marked turn is over: path trust asks whether one ran since a moment, not only now.
   noteEnded(entry.key, entry.token.marks);
@@ -454,7 +502,10 @@ export function resetLiveOutsiderTurns(): void {
   readMarks.clear();
   readSources.clear();
   unsourced.clear();
+  resetSwitchReads();
   everRead.clear();
   everSources.clear();
   everStartWords.clear();
+  firstOutsideAt.clear();
+  carriedIn.clear();
 }

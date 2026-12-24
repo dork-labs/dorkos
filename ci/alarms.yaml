@@ -1,0 +1,31 @@
+# Alarms that live outside .github/workflows/, for `ci-steward alarm-health`
+# (DOR-5647). Schema: AlarmsSchema in packages/ci-steward/src/schemas.ts.
+#
+# Scheduled workflows are not listed here: alarm-health reads every workflow
+# with `on.schedule` from the files, so a new one cannot be missed. Each is
+# `default_owner`'s unless `workflow_owners` names another (keep this in step
+# with SCHEDULE_OWNERS in scripts/main-red-alarm.sh).
+#
+# A DorkOS schedule is judged from the `--schedules` export (tasks_list) by
+# name. `cron` is UTC and used only when the export carries none; an alarm
+# with no cron needs `expected_interval_minutes`. A retired alarm is removed
+# from this list, not left here to read as off.
+default_owner: ci-steward
+workflow_owners:
+  security-codeql.yml: security-auditor
+alarms:
+  - name: ci-digest
+    where: dorkos-schedule
+    owner: ci-steward
+    cron: 30 12 * * 1-5
+    purpose: Weekday CI digest in #dorkos-backlog.
+  - name: gate-start-alarm
+    where: dorkos-schedule
+    owner: ci-steward
+    cron: 17 * * * *
+    purpose: Hourly run of main's gate-start-alarm.sh; forwards any lines to the PM and DorkOS Code.
+  - name: ci-local-export-mac
+    where: dorkos-schedule
+    owner: ci-steward
+    cron: 30 4 * * *
+    purpose: Nightly push of this Mac's local hook timings to the ci-steward-data branch.

@@ -5,7 +5,7 @@
  * person who wants to move an agent before it runs out, or to a particular
  * account.
  *
- * **A person, or the seat's own agent within Dorian's limits** (Security Must 5,
+ * **A person, or the seat's own agent within the owner's limits** (Security Must 5,
  * DOR-3145): an agent moves only its own seat, never from a marked turn, only
  * once its account is at 80% or more, and never onto the main account or one
  * kept out of automatic moves. The single check is `mayReseatByHand`, asked by
@@ -17,11 +17,11 @@
 import { z } from 'zod';
 import { type CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
-import { marksHold, recordMarkRefused } from '../../core/turn-power/turn-marks.js';
-import { lastTurnLevelOf, marksOf } from '../../core/turn-power/turn-levels.js';
+import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { callerViewer } from '../service/room-caller-author.js';
 import { answeringAsync, requireRoomDeps } from '../service/room-capability-answers.js';
+import { keptMarksOf, marksHold, recordMarkRefused } from '../../core/turn-power/outsider-turn.js';
 
 const roomIdField = z
   .string()
@@ -38,7 +38,8 @@ const agentIdField = z
  */
 function callingTurnMarked(context: CapabilityHandlerContext): boolean | undefined {
   if (!context.sessionId || lastTurnLevelOf(context.sessionId) === undefined) return undefined;
-  return marksHold(marksOf(context.sessionId, context.identity?.agentPath));
+  // Another agent's room seat is its config: a gate the Outside text switch never lifts (D9).
+  return marksHold(keptMarksOf(context.sessionId, context.identity?.agentPath));
 }
 
 /**
@@ -84,10 +85,16 @@ export const reseatCapabilities = [
         method: 'get',
         path: '/api/rooms/{id}/members/{authorId}/reseat-options',
         params: { id: 'roomId', authorId: 'agentId' },
+        roomCaller: true,
       },
     },
     invoke: (deps, input, context) => {
       const rooms = requireRoomDeps(deps);
+      // The HTTP doors: the room routes' caller and their refusals, and no turn to read a mark
+      // from, as the hand route asked (the mount answers what it throws).
+      if (context.roomCaller) {
+        return rooms.reseatOptions(input.roomId, input.agentId, context.roomCaller.viewer());
+      }
       let viewer: RoomViewer | undefined;
       return answeringAsync(
         () => {

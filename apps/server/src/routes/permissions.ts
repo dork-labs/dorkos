@@ -1,14 +1,16 @@
 /**
- * The permission routes (spec `agent-permissions` D10): change the preset,
- * the defaults and one agent, and undo one change from the history (D14). The
- * default layer, one agent's settings and level, and the history itself are
- * read on the capability mount (`services/core/permissions/agent-permission-views.ts`).
+ * The permission routes (spec `agent-permissions` D10): change one agent, trust a source, the
+ * Outside text stops and the agents you made. The preset, the defaults and an Undo from the
+ * history (D14) are writes on the capability mount
+ * (`services/core/permissions/doors/permission-write-capabilities.ts`), and the default layer, one
+ * agent's settings and level, and the history itself are reads there
+ * (`services/core/permissions/agent-permission-views.ts`).
  *
  * ## Every mutating route proves a person
  *
- * The same two bars the approval decide route clears, reused rather than
- * restated, so "who counts as a person" cannot mean one thing here and another
- * there:
+ * The same two bars the approval decide route clears, and the mount's `decision-authority` bar
+ * runs, reused rather than restated (`lib/http/decision-authority-bar.ts`), so "who counts as a
+ * person" cannot mean one thing here and another there:
  *
  * 1. `resolveDecisionAuthority(readCallerAuthority(facts))` refuses any caller
  *    presenting `X-DorkOS-Agent` (resolved or not) and any caller holding an
@@ -16,9 +18,8 @@
  * 2. `requireOperatorCookieUnderLogin` — with login on, only a browser session
  *    counts, never a per-user API key (DOR-474).
  *
- * From the network a write may lower permissions but never raise them, and an Undo is
- * refused (DOR-3037, `network-raise-guard.ts`). Anywhere else, a raise and an Undo
- * (which can put back a looser setting) wait for the owner to confirm it's them
+ * From the network a write may lower permissions but never raise them (DOR-3037,
+ * `network-raise-guard.ts`). Anywhere else, a raise waits for the owner to confirm it's them
  * (DOR-4355); lowering stays immediate.
  *
  * With login off the write is recorded as `local-trust` and labelled "Someone on
@@ -35,11 +36,7 @@ import {
   PatchAgentPermissionsBodySchema,
   SetAgentOutsideTextBodySchema,
   SetOutsideTextBodySchema,
-  PatchPermissionDefaultsBodySchema,
-  SetPermissionPresetBodySchema,
-  UndoPermissionChangeBodySchema,
 } from '@dorkos/shared/permissions';
-import { readCallerAuthority, requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import {
   problem,
@@ -48,39 +45,35 @@ import {
   sendProblem,
   validationProblem,
 } from '@dorkos/http-kit';
-import type { Problem, ProblemCode } from '@dorkos/shared/problem';
+import type { Problem } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
+import { assessDecisionAuthority } from '../lib/http/decision-authority-bar.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { registerOwnerMadeRoutes } from './permissions-owner-made.js';
-import {
-  resolveDecisionAuthority,
-  type LoginEnabledLookup,
-} from '../services/core/approvals/index.js';
-import { getUserById, readOwnerAccount } from '../services/core/auth/index.js';
-import { configManager } from '../services/core/config-manager.js';
+import type { LoginEnabledLookup } from '../services/core/approvals/index.js';
 import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import {
   agentPatchRaises,
-  defaultsPatchRaises,
-  presetRaises,
-  NETWORK_UNDO_REFUSAL,
   networkRaiseRefusal,
 } from '../services/core/auth/sessions/network-raise-guard.js';
-import { resolveAnswererName } from '../services/identity/operator-profile.js';
-import type { RequestUser } from '../services/core/auth/session-gate.js';
 import {
   addTrustedSource,
   PermissionError,
-  type PermissionErrorCode,
-  personWriter,
   readAgentOutsideText,
   readOutsideTextOverview,
   removeTrustedSource,
   setAgentOutsideText,
   setEveryoneOutsideText,
+  personWriter,
   type PermissionService,
   type PermissionWriter,
 } from '../services/core/permissions/index.js';
+import { PERMISSION_PROBLEM } from './permission-refusals.js';
+import { decisionAuthorityOf } from '../services/core/capabilities/context/decision-authority-pass.js';
+import { getUserById, readOwnerAccount } from '../services/core/auth/index.js';
+import type { RequestUser } from '../services/core/auth/session-gate.js';
+import { configManager } from '../services/core/config-manager.js';
+import { resolveAnswererName } from '../services/identity/operator-profile.js';
 
 /**
  * Whether the request came over the network, where a write may lower permissions but
@@ -89,9 +82,6 @@ import {
 function fromNetwork(c: Context<ApiEnv>): boolean {
   return isFromNetwork(honoRequestFacts(c));
 }
-
-/** The sentence every refused non-person caller reads. */
-const ONLY_A_PERSON = 'Only a person can change permissions. Agents can ask the person.';
 
 /**
  * Clear both person bars.
@@ -103,38 +93,46 @@ function requirePerson(
   isLoginEnabled?: LoginEnabledLookup
 ): { writer: PermissionWriter } | { refusal: Response } {
   const facts = honoRequestFacts(c);
-  const authority = resolveDecisionAuthority({
-    ...readCallerAuthority(facts),
-    ...(isLoginEnabled ? { loginEnabled: isLoginEnabled } : {}),
-  });
-  // An agent, the caller holding the approval token, or nobody signed in.
-  if (!authority.allowed) {
-    const code = authority.code === 'AUTH_REQUIRED' ? 'unauthenticated' : 'person_only';
-    return { refusal: problem(c, code, { detail: ONLY_A_PERSON }) };
-  }
-  const cookie = requireOperatorCookieUnderLogin(facts, 'permissions', isLoginEnabled);
-  if (cookie) return { refusal: problem(c, 'person_only', { detail: ONLY_A_PERSON }) };
-  return { writer: writerForPosture(authority.posture, facts.user) };
+  const outcome = assessDecisionAuthority(facts, isLoginEnabled);
+  if (!outcome.ok) return { refusal: sendProblem(c, outcome.problem) };
+  return { writer: writerForPosture(outcome.posture, facts.user) };
 }
 
 /**
  * The permission writer for a caller that cleared the person bars: "Someone on
  * this computer" with login off, the signed-in account with it on. Shared with
- * the approval grant route, whose Always allow writes a permission too, so both
- * doors record a person the same way.
+ * the approval grant route, whose Always allow writes a permission too, and with the permission
+ * writes on the capability mount (`permission-write-capabilities.ts`, wired at boot), so every
+ * door records a person the same way.
  *
  * @param posture - The posture the person bars reported.
- * @param user - The user the session gate resolved, if any.
+ * @param user - The user the session gate resolved, if any (only its id is read).
  */
 export function writerForPosture(
   posture: 'local-trust' | 'signed-in-operator',
-  user: RequestUser | undefined
+  user: Pick<RequestUser, 'userId'> | undefined
 ): PermissionWriter {
   if (posture === 'local-trust') return personWriter('local-trust');
   const owner = readOwnerAccount();
   const name =
     owner && user && owner.id === user.userId ? ownerLabel(owner.id) : (user?.userId ?? 'you');
   return personWriter('signed-in-operator', { id: user?.userId ?? 'unknown', name });
+}
+
+/**
+ * The permission writer for a call the `decision-authority` bar let through, from the bar's own
+ * pass (the mount's permission writes, `permission-write-capabilities.ts`, wired at boot).
+ *
+ * @param personBar - The handler's `context.personBar`.
+ * @returns The writer, or `undefined` for anything but that bar's pass.
+ */
+export function writerForDecisionPass(personBar: unknown): PermissionWriter | undefined {
+  const pass = decisionAuthorityOf(personBar);
+  if (!pass) return undefined;
+  return writerForPosture(
+    pass.posture,
+    pass.userId === undefined ? undefined : { userId: pass.userId }
+  );
 }
 
 /**
@@ -156,66 +154,6 @@ function ownerLabel(ownerId: string): string {
     'you'
   );
 }
-
-/**
- * The problem code and fixed sentence for each refusal of the permission
- * service. The service's own sentences name the caller's input, so they stay
- * with the MCP tools and the log.
- */
-const PERMISSION_PROBLEM: Record<PermissionErrorCode, { code: ProblemCode; detail: string }> = {
-  UNKNOWN_AREA: { code: 'invalid_request', detail: 'There’s no permission area by that name.' },
-  INVALID_STATE: { code: 'invalid_request', detail: 'Choose Allowed, Ask or Blocked.' },
-  FLOOR_NEVER_ALLOWED: {
-    code: 'invalid_request',
-    detail: 'Safety limits and Reach & secrets are never Allowed. Choose Ask or Blocked.',
-  },
-  UNKNOWN_ACTION: { code: 'invalid_request', detail: 'There’s no action by that name.' },
-  ACTION_HAS_NO_AREA: {
-    code: 'invalid_request',
-    detail: 'That action is always allowed, so it has no permission to set.',
-  },
-  ALWAYS_ASKS: {
-    code: 'invalid_request',
-    detail: 'That action always shows its changes first. Choose Ask or Blocked.',
-  },
-  INVALID_STOP: { code: 'invalid_request', detail: 'That isn’t a Files & commands stop.' },
-  UNKNOWN_AGENT: { code: 'agent_not_found', detail: 'No agent with that id.' },
-  UNKNOWN_EVENT: { code: 'not_found', detail: 'That change isn’t in the history.' },
-  NOT_UNDOABLE: {
-    code: 'conflict',
-    detail: 'This change can’t be undone. Change the setting instead.',
-  },
-  PERMISSIONS_CHANGED: {
-    code: 'precondition_failed',
-    detail: 'Permissions changed while you were choosing. Look again, then choose.',
-  },
-  // With `conflicts`: what changed since, so the person can set it back anyway.
-  UNDO_CONFLICT: {
-    code: 'precondition_failed',
-    detail: 'This has changed since. Set it back anyway?',
-  },
-  UNKNOWN_TRUSTED_SOURCE: { code: 'not_found', detail: 'That source isn’t on the trusted list.' },
-  TRUSTED_SOURCE_NEVER_MATCHES: {
-    code: 'invalid_request',
-    detail: 'A path only narrows github.com, gitlab.com or bitbucket.org. Trust the host instead.',
-  },
-  TRUSTED_SOURCE_NOT_YET: {
-    code: 'invalid_request',
-    detail: 'An MCP server can’t be trusted yet. Trust a connected account, a host or a folder.',
-  },
-  TOO_MANY_TRUSTED_SOURCES: {
-    code: 'conflict',
-    detail: 'The trusted list is full. Remove a source first.',
-  },
-  OWNER_MADE_LOCKED: {
-    code: 'conflict',
-    detail: 'DorkBot is DorkOS’s own agent, so it always counts as yours.',
-  },
-  OWNER_MADE_UNAVAILABLE: {
-    code: 'temporarily_unavailable',
-    detail: 'Which agents you made can’t be saved right now. Try again soon.',
-  },
-};
 
 /**
  * The problem document for a refusal of the permission service. Shared with
@@ -271,89 +209,9 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
         })
       : run();
 
-  // GET /api/permissions is `permissions.get` on the capability mount (DOR-4978).
-
-  router.put('/permissions/preset', async (c) => {
-    const caller = person(c);
-    if ('refusal' in caller) return caller.refusal;
-    const body = SetPermissionPresetBodySchema.safeParse(readJsonBody(c));
-    if (!body.success) return validationProblem(c, body.error);
-    const now = await permissions.getOverview();
-    const raises = presetRaises(body.data.preset, body.data.applyToAgents, now);
-    if (fromNetwork(c) && raises) {
-      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
-    }
-    const run = async () => {
-      try {
-        // The direction was judged against `now`; a move made meanwhile is refused (409).
-        const changes = await permissions.setPreset(
-          { ...body.data, expect: { preset: now.preset, defaults: now.defaults } },
-          caller.writer
-        );
-        return c.json({ changes, permissions: await permissions.getOverview() });
-      } catch (err) {
-        return sendPermissionError(c, err);
-      }
-    };
-    return raiseOrRun(
-      c,
-      raises,
-      { target: 'preset', input: body.data, reason: 'Raise what every agent may do.' },
-      run
-    );
-  });
-
-  router.patch('/permissions/defaults', async (c) => {
-    const caller = person(c);
-    if ('refusal' in caller) return caller.refusal;
-    const body = PatchPermissionDefaultsBodySchema.safeParse(readJsonBody(c));
-    if (!body.success) return validationProblem(c, body.error);
-    const raises = defaultsPatchRaises(body.data, await permissions.getOverview());
-    if (fromNetwork(c) && raises) {
-      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
-    }
-    const run = async () => {
-      try {
-        const changes = await permissions.setDefaults(body.data, caller.writer);
-        return c.json({ changes, permissions: await permissions.getOverview() });
-      } catch (err) {
-        return sendPermissionError(c, err);
-      }
-    };
-    return raiseOrRun(
-      c,
-      raises,
-      { target: 'defaults', input: body.data, reason: 'Raise what agents may do by default.' },
-      run
-    );
-  });
-
-  // Undo one recorded change: a new change, audited like any other. A key
-  // that changed since is a conflict the person decides on (409, then `force`).
-  router.post('/permissions/history/:eventId/reversal', async (c) => {
-    const caller = person(c);
-    if ('refusal' in caller) return caller.refusal;
-    // An empty POST reads as `{}`, as Express 5's undefined `req.body` did: a plain Undo.
-    const body = UndoPermissionChangeBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!body.success) return validationProblem(c, body.error);
-    // An Undo can put back a looser setting, and which way it goes is only
-    // known once it runs, so from the network it is refused (DOR-3037).
-    if (fromNetwork(c)) return problem(c, 'not_from_network', { detail: NETWORK_UNDO_REFUSAL });
-    const eventId = c.req.param('eventId');
-    const run = async () => {
-      try {
-        return c.json(await permissions.undo(eventId, body.data, caller.writer));
-      } catch (err) {
-        return sendPermissionError(c, err);
-      }
-    };
-    return raiseOrRun(
-      c,
-      true,
-      { target: eventId, input: body.data, reason: 'Undo a change to what agents may do.' },
-      run
-    );
-  });
+  // GET /api/permissions is `permissions.get`, and the preset, the defaults and an Undo are
+  // `permissions.set_preset`, `permissions.set_defaults` and `permissions.undo_change`, on the
+  // capability mount (DOR-4978).
 
   // Trust a source (spec `fewer-asks` §7.2): a read from it stops marking a turn, which loosens
   // what holds an agent, so it is a raise. Removing one tightens, and answers at once.

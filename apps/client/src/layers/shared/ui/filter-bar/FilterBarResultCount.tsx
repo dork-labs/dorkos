@@ -24,7 +24,8 @@ function FilterBarResultCount({
   className,
 }: FilterBarResultCountProps) {
   const { clearAll } = useFilterBar();
-  const plural = count === 1 ? noun : `${noun}s`;
+  // "1 of 2 pages": a filtered count is out of the total, so the noun follows the total.
+  const plural = (count === total ? count : total) === 1 ? noun : `${noun}s`;
 
   return (
     <div

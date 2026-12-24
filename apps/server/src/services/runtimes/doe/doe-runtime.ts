@@ -59,7 +59,6 @@ import { type DoeHostOptions, type DoeHostAssembly } from './tools.js';
 import { renderDoeContextEntry } from './context.js';
 import { DOE_CREDITS_SUPPORT, inspectDoeInference, readProfiles } from './credentials.js';
 import { listDoeModels } from './models.js';
-import { AgentPausedError, agentPause } from '../../mesh/pause/agent-pause.js';
 import {
   chooseDoeCreditsInference,
   doeCreditsReady,
@@ -67,6 +66,10 @@ import {
   peekDoeCreditsPick,
 } from './auto-model.js';
 import { doeSkillCommands } from './skill-menu.js';
+import {
+  mcpCaptureFor,
+  recordDoeMcpEndpoints,
+} from '../shared/mcp-endpoints/mcp-endpoint-capture.js';
 /** Host injection permits real offline fixtures without replacing the adapter's session behavior. */
 export interface DoeRuntimeOptions {
   directory?: string;
@@ -188,6 +191,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     const abortBeat = () => controller.abort(beat?.request.signal?.reason);
     beat?.request.signal?.addEventListener('abort', abortBeat, { once: true });
     if (beat?.request.signal?.aborted) abortBeat();
+    const mcpCapture = mcpCaptureFor(id);
     turn.done = executeDoeTurn(
       {
         runtime: this,
@@ -208,6 +212,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
         connected: (host) => {
           this.status.set(cwd, [...host.mcpStatus]);
           this.serverConfigs.set(cwd, new Map(Object.entries(host.mcpServerConfigs)));
+          recordDoeMcpEndpoints(mcpCapture, host);
         },
       },
       { id, cwd, content, opts, compact, beat, turn, queue, abortBeat }
@@ -226,19 +231,10 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
   /**
    * Run the isolated engine Beat; the caller decides how structured raises are delivered.
    *
-   * A Beat is a model turn that never passes `sendMessage`, so the pause hold
-   * at the runtime seam cannot see it: it is refused here for a paused agent
-   * (spec `audit-trail` PR5), recorded like any held turn.
-   *
-   * @throws {AgentPausedError} When the session's agent is paused.
+   * A Beat for a paused agent is refused by the pause hold at the runtime seam
+   * (`session/turn-port/pause/hold-paused-turns.ts`), before this runs.
    */
   async runBeat(id: string, request: BeatRequest, opts?: MessageOpts): Promise<BeatResult> {
-    const pauses = agentPause();
-    const paused = pauses?.pausedAgentOfSession(id, () => this.getSessionCwd(id), opts);
-    if (paused) {
-      pauses?.recordHeld(paused, { via: 'turn', sessionId: id, runtime: this.type });
-      throw new AgentPausedError(paused);
-    }
     let result: BeatResult | undefined;
     let failure: string | undefined;
     for await (const event of this.runTurn(id, undefined, opts, false, {

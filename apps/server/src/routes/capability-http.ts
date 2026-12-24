@@ -52,6 +52,7 @@ import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispa
 import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
 import { readQuery } from '../http/request-query.js';
+import { httpReadsBody } from '../services/core/capabilities/declarations/http-reads-body.js';
 
 /**
  * Capabilities whose declared path a hand route still serves, each with the
@@ -62,7 +63,6 @@ import { readQuery } from '../http/request-query.js';
  * @internal Exported for testing.
  */
 export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object.freeze({
-  'rooms.reseat_options': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
   'rooms.reseat': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
   'capabilities.list':
     'routes/capabilities-catalog.ts; a health-docs hand route (A1 ruling R14): its member view differs on the mount',
@@ -133,6 +133,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     'The session read guard acts only on a session id, and `daily-counts` is not one.',
   'GET /api/sessions/pending-interactions skips ALL /api/sessions/:id/*':
     'The session read guard acts only on a session id, and `pending-interactions` is not one.',
+  // The chat itself and the recent list (`runtime-doors/chat-read-capabilities.ts`).
+  'GET /api/sessions/:sessionId skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/recent skips ALL /api/sessions/:id/*':
+    'The session read guard acts only on a session id, and `recent` is not one.',
   'POST /api/sessions/:sessionId/stream-health skips ALL /api/sessions/:id/*':
     '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.',
   // A chat's own reads fold it in too (`runtime-doors/chat-detail-capabilities.ts`).
@@ -182,6 +186,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   ...Object.fromEntries(
     [
       'GET /api/connectors/access-changes',
+      'POST /api/connectors/reconciliation/revisions',
       'GET /api/connectors/access-changes/:changeId',
       'GET /api/connectors/connections/:connectionId/writes-back',
       'GET /api/connectors/mini-app-access',
@@ -195,6 +200,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
       'GET /api/connectors/connections/:connectionId/agent-allowances/:agentId/teams',
       'GET /api/connectors/connections/:connectionId',
+      // Agents' requests, the preview, Undo and an app's actions (`owner-request-capabilities.ts`).
+      'GET /api/connectors/agent-requests',
+      'GET /api/connectors/agent-requests/:requestId',
+      'POST /api/connectors/reconciliation/previews',
+      'POST /api/connectors/access-changes/:changeId/reversal',
+      'GET /api/connectors/apps/:toolkit/actions',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
   ),
   // The providers group's own gate, and the one in front of every group, folded in the same way.
@@ -203,13 +214,17 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
   'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
     '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
-  // The hosted-space account doors fold the same gate in as their `hosted-spaces` precheck.
+  // The hosted-space account doors and reads fold the same gate in as their `hosted-spaces` precheck.
   ...Object.fromEntries(
     [
       'POST /api/cloud/communities',
       'POST /api/cloud/communities/:communityId/claim-link',
       'POST /api/cloud/communities/:communityId/keep',
       'POST /api/cloud/communities/:communityId/restorations',
+      'GET /api/cloud/communities',
+      'GET /api/cloud/communities/moves/room',
+      'GET /api/cloud/communities/moves/:moveId',
+      'POST /api/cloud/communities/moves/:moveId/cancel',
     ].map((door) => [
       `${door} skips ALL /api/cloud/communities/*`,
       'Its `hosted-spaces` precheck answers `spaces_disabled` first while spaces are off, and `noStore`.',
@@ -229,6 +244,36 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'POST /api/extensions/:id/restart',
     ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
+  // The agent computer's doors (DOR-4978) fold the group's guard in: the `account-owner` bar in its
+  // words, then the `clientId` request fact, the window check it ran next.
+  ...Object.fromEntries(
+    [
+      'GET /api/computers',
+      'GET /api/computers/frame',
+      'POST /api/computers',
+      'PUT /api/computers/running',
+      'DELETE /api/computers/running',
+      'POST /api/computers/sign-in-window',
+      'POST /api/computers/sessions',
+      'POST /api/computers/control',
+      'POST /api/computers/input',
+    ].map((door) => [
+      `${door} skips ALL /api/computers/*`,
+      'The capability runs the same owner bar, then the same window check, in the same words.',
+    ])
+  ),
+  // The Agent browser's human controls on the mount (DOR-4978) declare the `local-browser` bar,
+  // which runs the same function (`refuseLocalBrowserCaller`) the group's middleware runs.
+  ...Object.fromEntries(
+    [
+      'GET /api/local-browser/capabilities',
+      'GET /api/local-browser/profiles',
+      'DELETE /api/local-browser/profiles/:id/agents/:agentId',
+    ].map((door) => [
+      `${door} skips ALL /api/local-browser/*`,
+      'Its `local-browser` bar runs the same check, `refuseLocalBrowserCaller`, first.',
+    ])
+  ),
   // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
   // route serves, and its body limit is the chain's own rule, which runs before the mount.
   ...Object.fromEntries(
@@ -240,6 +285,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/canvas/docs/:id/file-saves',
     ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, CANVAS_DOCS_CATCH_ALL])
   ),
+  // A person's own feedback reports (DOR-4978): the feedback group's catch-all answers only a
+  // path no route serves, and its body rule is the chain's own, which runs before the mount.
+  'GET /api/feedback/mine skips ALL /api/feedback/*':
+    'The feedback catch-all answers only a path no route serves; its body rule runs in the chain, before the mount.',
 });
 
 /**
@@ -308,14 +357,14 @@ export interface CapabilityHttpDeps {
 
 /**
  * The capability's input from one request: the query fields the surface reads,
- * then the JSON body for a write, then the path's segments, which win.
+ * then the JSON body for a write (or a `delete` that declares `deleteBody`),
+ * then the path's segments, which win.
  *
  * A write's body that is not an object is passed on as it is, so the
  * capability's schema refuses it as it would on the invoke endpoint.
  */
 function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown {
-  const isWrite =
-    surface.method === 'post' || surface.method === 'put' || surface.method === 'patch';
+  const isWrite = httpReadsBody(surface);
   const fromPath: Record<string, string> = {};
   for (const segment of pathSegments(surface.path)) {
     fromPath[surface.params?.[segment] ?? segment] = c.req.param(segment)!;
@@ -341,9 +390,7 @@ function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown {
  */
 function bodyDisagreesWithPath(c: Context<ApiEnv>, surface: HttpSurface): string | undefined {
   if (!surface.bodyMustMatchPath) return undefined;
-  if (surface.method !== 'post' && surface.method !== 'put' && surface.method !== 'patch') {
-    return undefined;
-  }
+  if (!httpReadsBody(surface)) return undefined;
   const body = readJsonBody(c, { emptyAs: {} });
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
   const fields = body as Record<string, unknown>;

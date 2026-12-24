@@ -1,7 +1,7 @@
 name: daily-release
 
 # One release a day with no approval click (DOR-5123, design
-# docs/design-daily-release.md in ci-steward's folder; Dorian, Nov 23: release
+# docs/design-daily-release.md in ci-steward's folder; the owner, Nov 23: release
 # fast, fix forward). A state machine: every run reads GitHub's state with
 # scripts/daily-release.sh and takes at most one step, so it resumes after any
 # failure:
@@ -70,7 +70,7 @@ name: daily-release
 # read-only permissions. `hold`, `cut` and `advance` skip on a rehearsal: each
 # checks `!inputs.rehearse`, and the plan step sets live=false.
 #
-# Writes use the dorkos-merge-tail app token (Dorian, Nov 24: reuse it), so the
+# Writes use the dorkos-merge-tail app token (the owner, Nov 24: reuse it), so the
 # release PR's checks and the tag's workflows run; each step mints its own, with
 # only what that step writes. Dispatches use one more app token, actions: write
 # only (DOR-5739): a run GITHUB_TOKEN dispatched starts no workflow_run, so its
@@ -373,6 +373,8 @@ jobs:
           PREVIOUS: ${{ steps.decide.outputs.previous }}
           DECISION: ${{ steps.decide.outputs.decision }}
           IN_P: ${{ inputs.p }}
+          # A dispatch's version is the cut's: the gate is asked with it (cut_answer).
+          IN_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           if [ -n "$IN_P" ]; then
@@ -964,6 +966,62 @@ jobs:
               echo "Dispatched $wf for v$VERSION; GitHub lists its run."
             fi
           done
+
+  # The post-publish check's wake (ledger 261223-222053). release-postpub.yml
+  # wakes when a publish workflow finishes, but this file dispatches those
+  # with GITHUB_TOKEN, whose runs start no workflow_run, and its hourly net
+  # drops ticks: on Dec 21-23 no check ran until a person dispatched one. So
+  # every live wake asks release-postpub.sh `wake`, read-only, whether the
+  # latest release is due a check that no run has started since the last
+  # publish run finished, with Homebrew dispatched and no publish run going.
+  # After `advance`, so a Homebrew dispatch this run made reads as going.
+  postpub-due:
+    needs: [plan, advance]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The release-ok issue and its marker comments.
+      issues: read
+      # The publish and release-postpub runs, and the marker artifacts.
+      actions: read
+    outputs:
+      wake: ${{ steps.wake.outputs.wake }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release/release-postpub.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Is the post-publish check owed a wake?
+        id: wake
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash tools/scripts/release/release-postpub.sh wake
+
+  # The one dispatch, with the workflow token: a GITHUB_TOKEN dispatch does
+  # start a run, and nothing waits on that run's finish. No checkout, no script.
+  postpub-wake:
+    needs: postpub-due
+    if: "!cancelled() && needs.postpub-due.result == 'success' && needs.postpub-due.outputs.wake == 'true'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch release-postpub.yml on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run release-postpub.yml --repo "$REPO" --ref main
 
   rehearse:
     # `-f rehearse=true` only, after the plan, on main's copy. Replays the steps

@@ -32,6 +32,8 @@ export interface ReportMaterialRows {
   turns: string[];
   /** How many lines the report carries: what the page counts. */
   count: number;
+  /** The beats whose words it carries, each line's and each summed-up turn's. */
+  beatIds: string[];
 }
 
 /**
@@ -60,11 +62,16 @@ export function reportMaterial(
   const period = input.cadence === 'weekly' ? 7 * DAY_MS : DAY_MS;
   const floor = new Date(input.now - period).toISOString();
   const since = input.lastReportAt && input.lastReportAt > floor ? input.lastReportAt : floor;
-  const lines = raises
-    .turnSummariesSince(input.agentId, since)
-    .map((turn) => turn.summary)
-    .filter((line) => line.length > 0);
+  const summed = raises.turnSummariesSince(input.agentId, since);
+  const lines = summed.map((turn) => turn.summary).filter((line) => line.length > 0);
   const cut = lines.length - REPORT_TURNS_MAX;
   const turns = cut > 0 ? [...lines.slice(cut), `And ${cut} earlier beats.`] : lines;
-  return { mine, all, turns, count: mine.length + Math.min(lines.length, REPORT_TURNS_MAX) };
+  const beatIds = [...mine, ...summed].flatMap((one) => (one.beatId ? [one.beatId] : []));
+  return {
+    mine,
+    all,
+    turns,
+    count: mine.length + Math.min(lines.length, REPORT_TURNS_MAX),
+    beatIds,
+  };
 }

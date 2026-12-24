@@ -37,16 +37,14 @@ import { getChatLinkStore } from '../fleet/chat-link-store.js';
 import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
-import type { TurnOrigin, TurnStartRequest } from '@dorkos/shared/turn-port';
+import { startWords, type TurnOrigin, type TurnStartRequest } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
-import {
-  dispatchMessage,
-  getOrCreateProjector,
-  persistenceModeFor,
-  resolveAgentLaunchLevel,
-  resolveUnattendedSessionDefaults,
-} from '../index.js';
+import { dispatchMessage } from '../message-dispatcher.js';
+import { getOrCreateProjector } from '../session-state-projector.js';
+import { persistenceModeFor } from '../projector-persistence.js';
+import { resolveAgentLaunchLevel } from '../resolution/agent-launch-level.js';
+import { resolveUnattendedSessionDefaults } from '../resolution/resolve-session-defaults.js';
 import type { HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { prepareTurnLaunch } from './preparers.js';
@@ -152,7 +150,11 @@ export async function launchRoomTurn(
   // id the runtime last named the chat: a stop is never re-derived from the
   // manifest, which a first turn's edit can change under it.
   let stopId = sessionId;
-  const letGoStop = holdRunStopper(request.runId, () => runtime.interruptQuery(stopId));
+  const letGoStop = holdRunStopper(
+    request.runId,
+    () => runtime.interruptQuery(stopId),
+    () => stopId
+  );
   // The owner row is on record before the room reads the turn as over, as it
   // was when the room wrote it itself (a failed turn's recovery reads it).
   let ownerWritten: Promise<void> = Promise.resolve();
@@ -167,7 +169,7 @@ export async function launchRoomTurn(
   const result = await dispatchMessage({
     sessionId,
     clientId: turnPortClientId(request.runId),
-    content: request.content,
+    content: startWords(request),
     cwd,
     forAgent: room.agentPath,
     runId: request.runId,

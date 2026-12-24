@@ -57,6 +57,7 @@ export function markTurnIfOutside(
 ): void {
   if (ids.length === 0) return;
   if (!carriesOutsideWords || ids.some((id) => carriesOutsideWords(id))) {
-    markCallerTurnOutsider(context, { kind: 'dorkos-tool', tool: 'todos' });
+    // Stored words: when they first came in is the turn that wrote them's to know (carried).
+    markCallerTurnOutsider(context, { kind: 'dorkos-tool', tool: 'todos' }, { carried: true });
   }
 }

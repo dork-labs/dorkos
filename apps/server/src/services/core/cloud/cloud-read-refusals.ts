@@ -27,6 +27,10 @@ export const CLOUD_READ_SENTENCES = {
   noSpaceName: 'Give the space a name.',
   noDeviceName: 'Give this computer a name.',
   nothingToKeep: 'Nothing to confirm.',
+  // The organization, credits and hosted-space doors' own (`doors/cloud-owner-writes.ts`,
+  // `doors/hosted-space-reads.ts`).
+  notAFileSize: 'That isn’t a file size.',
+  noNotice: 'Name the notice to dismiss.',
 } as const;
 
 /** One refusal: its problem code, its fixed sentence, and the other sentences it may say. */
@@ -55,4 +59,6 @@ export const CLOUD_READ_TOOL_REFUSALS: Readonly<Record<string, CloudReadRefusal>
   CLOUD_SPACE_NAME_MISSING: { code: 'invalid_request', detail: S.noSpaceName },
   CLOUD_DEVICE_NAME_MISSING: { code: 'invalid_request', detail: S.noDeviceName },
   CLOUD_SPACE_KEEP_INVALID: { code: 'invalid_request', detail: S.nothingToKeep },
+  CLOUD_MOVE_SIZE_INVALID: { code: 'invalid_request', detail: S.notAFileSize },
+  CLOUD_CREDITS_NOTICE_INVALID: { code: 'invalid_request', detail: S.noNotice },
 };

@@ -38,6 +38,7 @@ import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refu
 import { CONNECTION_ACCESS_TOOL_REFUSALS } from '../services/connectors/owner-access/owner-access-capabilities.js';
 import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors/notification-door-refusals.js';
 import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
+import { FEEDBACK_HISTORY_TOOL_REFUSALS } from '../services/telemetry/reporters/feedback-history-capability.js';
 import { PERSON_DOOR_TOOL_REFUSALS } from '../services/identity/doors/person-door-refusals.js';
 import { DEFAULT_AGENT_TOOL_REFUSALS } from '../services/core/config/default-agent/default-agent-capability.js';
 import { RELAY_SETUP_TOOL_REFUSALS } from '../services/relay/setup-reads/relay-setup-words.js';
@@ -50,8 +51,8 @@ import { CANVAS_DOC_TOOL_REFUSALS } from '../services/canvas/doc-channel/doors/d
 import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/continue-options-capability.js';
 import { PUBLISHING_TOOL_REFUSALS } from '../services/publishing/publishing-refusals.js';
 import { ONBOARDING_TOOL_REFUSALS } from '../services/core/onboarding/welcome-capability.js';
-import { FRONT_DOOR_TOOL_REFUSALS } from '../services/core/remote/doors/front-door-refusals.js';
 import { LINEAR_QUERY_TOOL_REFUSALS } from '../services/connectors/execution/linear-query/linear-query-refusals.js';
+import { PERMISSION_TOOL_REFUSALS } from './permission-refusals.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -350,8 +351,9 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The owner's programs (DOR-5313).
   ...PROGRAM_TOOL_REFUSALS,
   ...PROGRAM_CLAIM_TOOL_REFUSALS,
-  // One agent's reads on `/api/agents/*` kept the hand routes' codes and sentences (DOR-4978).
-  PERMISSIONS_UNKNOWN_AGENT: { code: 'agent_not_found', detail: 'No agent with that id.' },
+  // The permission reads and writes kept the hand routes' codes and sentences (DOR-4978), an
+  // Undo's `conflicts` too (`PERMISSIONS_UNKNOWN_AGENT` among them).
+  ...PERMISSION_TOOL_REFUSALS,
   HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
   HEARTBEATS_UNAVAILABLE: {
     code: 'temporarily_unavailable',
@@ -360,9 +362,11 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   AGENT_FOLDER_NOT_FOUND: { code: 'not_found', detail: 'No agent is registered in that folder.' },
   // The marketplace reads kept the hand routes' codes and sentences (`marketplace-refusals.ts`).
   ...MARKETPLACE_TOOL_REFUSALS,
-  // The runtime setup reads kept the hand routes' codes and sentences (`runtime-read-refusals.ts`).
+  // The runtime setup reads kept the hand routes' codes and sentences
+  // (`services/core/runtime-doors/runtime-read-refusals.ts`).
   ...RUNTIME_TOOL_REFUSALS,
-  // The file browser kept the hand routes' codes and sentences (`directory/file-refusals.ts`).
+  // The file browser kept the hand routes' codes and sentences
+  // (`services/core/directory/file-refusals.ts`).
   ...FILE_TOOL_REFUSALS,
   // The chat reads kept the hand routes' codes and sentences (`session/reads/session-read-refusals.ts`).
   ...SESSION_READ_TOOL_REFUSALS,
@@ -379,6 +383,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...NOTIFICATION_DOOR_TOOL_REFUSALS,
   // The port check kept its own too (DOR-4978).
   ...PORT_CHECK_TOOL_REFUSALS,
+  // This install's feedback reports kept the hand route's code and sentence (DOR-4978).
+  ...FEEDBACK_HISTORY_TOOL_REFUSALS,
   ...PERSON_DOOR_TOOL_REFUSALS,
   // The chat-connection setup reads kept the hand routes' codes and sentences (DOR-4978).
   ...RELAY_SETUP_TOOL_REFUSALS,
@@ -399,9 +405,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...DEFAULT_AGENT_TOOL_REFUSALS,
   // Published pages (spec publish-and-share §8.3), each with its own members.
   ...PUBLISHING_TOOL_REFUSALS,
-  // DorkBot's welcome, remote access and your own tunnel kept their hand routes' words (DOR-4978).
+  // DorkBot's first-run welcome kept its hand route's codes and sentences (DOR-4978).
   ...ONBOARDING_TOOL_REFUSALS,
-  ...FRONT_DOOR_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */

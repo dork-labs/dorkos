@@ -19,6 +19,7 @@
  */
 import { assertNarrowDeclarations } from './declarations/narrow-declarations.js';
 import { requireConfirmation } from './declarations/confirm-first.js';
+import { isHeldForConfirmation, runTryingFirst } from './declarations/try-first.js';
 import { SPACE_NOT_FOUND, spaceInCall } from './context/request-facts.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { assertHttpSurface } from './input-projection.js';
@@ -695,7 +696,7 @@ export function composeRegistry(
         // an action that can raise a card and declares its subject gets a card
         // that says WHICH thing it is about.
         // An action that names its own subject is bound to it too (DOR-5626).
-        const { subject, binding: subjectBinding } = await subjectOfCall(capability, deps, parsed);
+        const named = await subjectOfCall(capability, deps, parsed, supplied);
         // A call that ended across the awaits above spends no token and runs nothing (C10-5d).
         supplied.signal?.throwIfAborted();
         const { decision, remember } = packageReviews.gate({
@@ -706,8 +707,8 @@ export function composeRegistry(
               : escalated.action,
           input: parsed,
           permission,
-          ...(subject ? { subject } : {}),
-          ...(subjectBinding !== undefined ? { subjectBinding } : {}),
+          ...(named.subject ? { subject: named.subject } : {}),
+          ...(named.binding !== undefined ? { subjectBinding: named.binding } : {}),
           ...(change !== undefined ? { change } : {}),
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),
@@ -764,17 +765,16 @@ export function composeRegistry(
         if (!permission || permission.state !== 'allowed' || stoodCard) {
           invocationContext.permissionAsked = true;
         }
-        if (subject) invocationContext.subject = subject;
+        if (named.subject) invocationContext.subject = named.subject;
         rememberPackageReview = remember;
         if (change !== undefined) invocationContext.approvedChange = change;
       }
 
-      // A confirm-first call runs only once the person confirmed it (ADR 261125-114705, decision 4).
-      requireConfirmation(capability, parsed, supplied.confirmed, deps, invocationContext);
-
-      // Run as the caller (spec `audit-trail` PR2): an identified agent's call
-      // runs inside its own audit scope, so a write the capability makes further
-      // down names the agent, never the person whose message started the turn.
+      // A held call runs only once the person confirmed it (ADR 261125-114705, decision 4); a hold
+      // may wait on a lookup, and a call that ended meanwhile runs nothing.
+      await requireConfirmation(capability, parsed, supplied.confirmed, deps, invocationContext);
+      // Run as the caller (spec `audit-trail` PR2): an identified agent's call runs inside its own
+      // audit scope: a write further down names the agent, never whoever started the turn.
       // A tool that hands an agent someone else's text marks the turn it ran in (DOR-3969). A
       // person's call on the HTTP API or the CLI names no agent's turn, so it marks nothing.
       const byAgent = supplied.mcpServer !== undefined || invocationContext.identity !== undefined;
@@ -782,7 +782,8 @@ export function composeRegistry(
         const result = await runAsAgent(
           invocationContext.identity,
           supplied.sessionId,
-          () => capability.invoke(deps, parsed, invocationContext),
+          // A `tryFirst` handler may hold its own call (`declarations/try-first.ts`).
+          () => runTryingFirst(capability, parsed, deps, invocationContext),
           agentScope(supplied, capability)
         );
         rememberPackageReview?.(result, invocationContext.approval);
@@ -809,7 +810,9 @@ export function composeRegistry(
         notify(onInvocation, capability, invocationContext, supplied, true);
         return result;
       } catch (err) {
-        notify(onInvocation, capability, invocationContext, supplied, false, err);
+        // A call held for the person's confirm ran nothing; its commit reports itself.
+        if (!isHeldForConfirmation(err))
+          notify(onInvocation, capability, invocationContext, supplied, false, err);
         throw err;
       }
     },

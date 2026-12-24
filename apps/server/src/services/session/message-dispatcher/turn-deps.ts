@@ -142,19 +142,22 @@ async function* metered(
 /**
  * A command intent's turn (a `/compact`), metered as a message's is (DOR-5696):
  * one nameless `agent_turn_completed` through the same consent and allowance.
- * It has no run, so the turn usage ledger gets no row for it.
+ * When the turn port started it (W9), the meter names the port's run, so the
+ * turn usage ledger gets that run's row, as a message's run does.
  *
  * @param runtime - The runtime that runs the intent.
+ * @param runId - The port's run, when the turn port started the intent.
  */
 export function commandIntentTurns(
-  runtime: AgentRuntime
+  runtime: AgentRuntime,
+  runId?: string
 ): Pick<TriggerCommandIntentDeps, 'executeCommandIntent' | 'interruptQuery'> {
   /** The meter of the intent in flight, by session. */
   const meters = new Map<string, RunUsageMeter>();
   return {
     executeCommandIntent(sid, intent, opts) {
       const meter = meterRunUsage({
-        runId: undefined,
+        runId,
         runtime: runtime.type,
         costIsRunningTotal: () => runtime.getCapabilities().costUsdIsRunningTotal === true,
       });
@@ -215,7 +218,9 @@ export function withRunTurn(
       const forget = () => {
         if (meters.get(sid) === meter) meters.delete(sid);
       };
-      const sent = deps.sendMessage(sid, text, noteHolds(sendOptionsOf(opts, task, relay), meter));
+      // The run record's id rides the send, so the turn's rules object binds to it (C16).
+      const own = runId === undefined ? opts : { ...opts, runId };
+      const sent = deps.sendMessage(sid, text, noteHolds(sendOptionsOf(own, task, relay), meter));
       if (!tell || runId === undefined) {
         return (async function* () {
           try {
@@ -227,10 +232,14 @@ export function withRunTurn(
       }
       const run = runId;
       const runtime = deps.type;
-      const letGo = holdRunStopper(run, () => {
-        meter.noteStop();
-        return deps.interruptQuery(sid);
-      });
+      const letGo = holdRunStopper(
+        run,
+        () => {
+          meter.noteStop();
+          return deps.interruptQuery(sid);
+        },
+        () => sid
+      );
       return (async function* () {
         // While the turn runs, its chat's in-process tool calls name this run (C11-2b).
         let notLive: (() => void) | undefined;

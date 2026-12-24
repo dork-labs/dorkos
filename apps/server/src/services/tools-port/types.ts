@@ -21,6 +21,7 @@ import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
 import type { WireComputerProof } from '../core/capabilities/wire/wire-proof.js';
 import type { RunRuleView } from '../runs/run-types.js';
 import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
+import type { SourceCallDoor } from './sub-call.js';
 
 /**
  * Who is calling, as the loopback listener proved it: the bearer's principal,
@@ -165,6 +166,14 @@ export interface ToolSource {
    */
   has(name: string, caller: InProcessCaller): boolean;
   /**
+   * The capability id of the tool listed under this name, or `undefined` when
+   * none is. The sub-call door reads it to pin each tool to its own inner tools
+   * (§5.11).
+   *
+   * @param name - The tool's listed name.
+   */
+  capabilityIdOf(name: string): string | undefined;
+  /**
    * Run one tool through the registry, which validates, gates, audits and
    * invokes it, under the caller's facts.
    *
@@ -174,13 +183,15 @@ export interface ToolSource {
    * @param signal - Ends a held call; an in-process call may have none.
    * @param frozen - For a call from an ended run's background work, the level and
    *   marks that run ended at: the call is decided at those, or stricter (C11-3).
+   * @param door - The handler's door to its inner tools, bound to this caller and run (§5.11).
    */
   invoke(
     name: string,
     input: unknown,
     caller: ToolsPortCaller,
     signal: AbortSignal | undefined,
-    frozen?: FrozenTurnLevel
+    frozen?: FrozenTurnLevel,
+    door?: SourceCallDoor
   ): Promise<CallToolResult>;
 }
 
@@ -198,6 +209,16 @@ export interface RunReads {
    * @param chatId - The chat.
    */
   liveRunOf(chatId: string): RunRuleView | undefined;
+  /**
+   * Whether the space holds the agent paused now, read from the space's own
+   * pause service at the call. A live run's call is refused on it whatever the
+   * run record or the computer says (spec `computer-side-starts-alone` §5.6,
+   * Security M1b), so a computer that drops a pause's stop request still gets
+   * no tool call through.
+   *
+   * @param agentId - The agent's mesh id.
+   */
+  agentPaused(agentId: string): boolean;
   /**
    * What the rule reads, and the one thing it writes, for a call from a run's
    * background work (C11-3). Absent, every such call is refused.

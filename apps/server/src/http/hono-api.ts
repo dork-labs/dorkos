@@ -67,7 +67,11 @@ import {
 import { createCommunityConnectionsRoutes } from '../routes/community-connections.js';
 import configRoutes from '../routes/config.js';
 import { createConfigBackupsRoutes } from '../routes/config-backups.js';
-import { mountComputerRoutes, type ComputerRoutesService } from '../routes/computers.js';
+import {
+  mountComputerRoutes,
+  withComputerPrecheck,
+  type ComputerRoutesService,
+} from '../routes/computers.js';
 import diffRoutes from '../routes/diff.js';
 import { createDiscoveryRoutes } from '../routes/discovery.js';
 import { createExtensionApiRoutes } from '../routes/extension-api.js';
@@ -90,6 +94,7 @@ import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/ma
 import {
   mountMarketplaceOff,
   mountMarketplaceOffWhen,
+  withMarketplacePrecheck,
   type MarketplaceOff,
 } from '../routes/marketplace-off.js';
 import { createMcpRoutes, type McpServerFactory } from '../routes/mcp.js';
@@ -105,10 +110,10 @@ import { createRuntimesRoutes } from '../routes/runtimes.js';
 import type { PushDoorDeps } from '../services/notifications/doors/push-door-capabilities.js';
 import { createRelayRoutes, type RelayRouteDeps } from '../routes/relay.js';
 import { withRelayPrechecks } from '../routes/relay-prechecks.js';
-import { relayWebhookBodyRule } from '../routes/relay-webhooks.js';
 import roomRoutes from '../routes/rooms.js';
 import { setHandleRenameActivity } from '../services/rooms/handles/rename-author-handle.js';
 import { createDirectChatRoutes } from '../routes/direct-chats.js';
+import { createRemoteAccessRoutes } from '../routes/remote-access.js';
 import { createSessionRelayRoutes } from '../routes/session-relay.js';
 import { createPersonSessionRoutes } from '../routes/person-session.js';
 import { askForPersonBeforeTaskWrite } from './person-session-refusal.js';
@@ -136,7 +141,6 @@ import { createTestControlRoutes, type TestControlDeps } from '../routes/test-co
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
 import tunnelRoutes from '../routes/tunnel.js';
 import { createLanAccessRoutes } from '../routes/lan-access.js';
-import { createMcpServerRoutes } from '../routes/mcp-servers.js';
 import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-store.js';
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
 import eventsRoutes from '../routes/events.js';
@@ -218,7 +222,7 @@ export interface ComposedGroupDeps {
   computers?: ComputerRoutesService;
   localBrowser?: LocalBrowserService;
   localBrowserProfiles?: LocalBrowserProfileRouteDeps;
-  /** The MCP servers a person added for every agent (`/api/mcp-servers`, DOR-3213). */
+  /** The MCP servers a person added for every agent (DOR-3213), served by their capabilities. */
   mcpServers?: GlobalMcpStore;
   /** First-seen tools for those servers' sheets (DOR-4118), read by their capabilities. */
   mcpServerTools?: GlobalMcpToolLedger;
@@ -334,10 +338,9 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   const app = createApiApp({
     admission: options.admission,
     // Feedback carries an opt-in screenshot, so it may be larger than the app-wide
-    // limit; document events are page envelopes, so they may be smaller. A
-    // signed Relay webhook keeps its raw bytes while its receiver is mounted.
+    // limit; document events are page envelopes, so they may be smaller.
     // A hub's link path is open before its code is checked, so it reads 4 KB.
-    bodyRules: [feedbackBodyRule, docEventBodyRule, relayWebhookBodyRule, hubLinkBodyRule].concat(
+    bodyRules: [feedbackBodyRule, docEventBodyRule, hubLinkBodyRule].concat(
       browserViewerBodyRule,
       leaseBodyRule
     ),
@@ -370,7 +373,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.use('/api/runtime-control/starts/*', leasePathOnly);
   const capabilityRoutes = mountedCapabilities();
   const registry = () => deps.capabilities;
-  const ports = withRelayPrechecks(deps.capabilityPorts, deps); // the Relay-off 404 (DOR-4978)
+  // The Relay-off 404, the marketplace-off 503, and the 404 where no agent computer is mounted
+  // (DOR-4978).
+  const ports = withComputerPrecheck(
+    withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps)
+  );
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
@@ -409,6 +416,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
   // Owner-only front doors (tunnel, remote access, DorkOS account), behind the same chain.
   app.route('/api/tunnel', tunnelRoutes);
+  app.route('/api/remote-access', createRemoteAccessRoutes());
   app.route('/api/lan-access', createLanAccessRoutes());
   app.route('/api/cloud', cloudRoutes);
   // Settings → Backups: its own group, beside config (DOR-4253).
@@ -566,12 +574,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route(
       '/api/browser-viewers',
       createBrowserViewerRoutes(viewers, () => env.DORKOS_AGENT_BROWSER_STREAM, viewerInput)
-    );
-  }
-  if (deps.mcpServers) {
-    app.route(
-      '/api/mcp-servers',
-      createMcpServerRoutes(deps.mcpServers, (id) => deps.mesh?.meshCore.get(id))
     );
   }
   mountComputerRoutes(app, deps.computers, deps.mesh?.meshCore);

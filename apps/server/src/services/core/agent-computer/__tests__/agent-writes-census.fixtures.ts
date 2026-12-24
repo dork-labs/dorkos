@@ -82,7 +82,6 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/relay/unclaimed-chats/:id/binding',
     'POST /api/relay/unclaimed-chats/:id/ignore',
     'POST /api/relay/unclaimed-chats/:id/leave',
-    'POST /api/relay/webhooks/:adapterId',
     'PUT /api/communities/:ref/agents/:localAgentId/dms',
     'PUT /api/communities/:ref/me/display-name',
     'PUT /api/communities/:ref/rooms/:roomId/read-cursor',

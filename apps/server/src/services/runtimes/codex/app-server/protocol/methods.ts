@@ -1,6 +1,6 @@
 /**
  * The subset of the `codex app-server` protocol DorkOS speaks (taken at codex-cli
- * 0.154.0, re-pinned at 0.163.0; research `20261005_codex-app-server-protocol-0154.md`).
+ * 0.154.0, re-pinned at 0.163.0 and 0.180.0; research `20261005_codex-app-server-protocol-0154.md`).
  *
  * Hand-written on purpose: the generated TypeScript is hundreds of files and
  * carries no runtime check. What keeps these types honest is
@@ -18,7 +18,7 @@
  * The Codex version this protocol subset was taken from. Held equal to the
  * committed snapshot's `binaryVersion` by `protocol-schemas.test.ts`.
  */
-export const PINNED_CODEX_APP_SERVER_VERSION = '0.163.0';
+export const PINNED_CODEX_APP_SERVER_VERSION = '0.180.0';
 
 /** Client → server requests DorkOS sends. */
 export const CLIENT_REQUEST_METHODS = [
@@ -60,6 +60,7 @@ export const SERVER_NOTIFICATION_METHODS = [
   'thread/reverted',
   'skills/changed',
   'thread/name/updated',
+  'thread/section/changed',
   'thread/attachment/updated',
   'thread/goal/updated',
   'thread/prediction/updated',
@@ -71,6 +72,7 @@ export const SERVER_NOTIFICATION_METHODS = [
   'thread/environment/disconnected',
   'thread/settings/updated',
   'thread/tokenUsage/updated',
+  'thread/sample/textDelta',
   'turn/started',
   'hook/started',
   'turn/completed',
@@ -86,6 +88,7 @@ export const SERVER_NOTIFICATION_METHODS = [
   'item/plan/delta',
   'command/exec/outputDelta',
   'process/outputDelta',
+  'thread/search/partial',
   'process/exited',
   'item/commandExecution/outputDelta',
   'item/commandExecution/terminalInteraction',
@@ -146,7 +149,6 @@ export const SERVER_REQUEST_METHODS = [
   'item/tool/call',
   'account/chatgptAuthTokens/refresh',
   'attestation/generate',
-  'currentTime/read',
   'applyPatchApproval',
   'execCommandApproval',
 ] as const;
@@ -247,6 +249,7 @@ export interface TurnStartParams {
   clientUserMessageId?: string;
   cwd: string;
   approvalPolicy: AskForApproval;
+  approvalsReviewer: 'user';
   permissions: string;
   model?: string;
   effort?: string;

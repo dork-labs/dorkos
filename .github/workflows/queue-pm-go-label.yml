@@ -1,0 +1,65 @@
+name: queue-pm-go-label
+
+# Advisory, never required: label a pull request `pm-go-needed` when it
+# changes PM-owned text (DOR-5741, PM ruling Dec 23): the privacy and telemetry
+# notices, the Settings privacy card, the roadmap's demo-claim gate, the public
+# prices and plans, or an agent-callable capability's id or tier with no
+# instruction file changed beside it. The list is ci/pm-go-paths.json; the
+# rule is scripts/ci/pm-go-paths.jq (fixtures: scripts/test-pm-go-paths.sh).
+#
+# The label is a note for the PM, who posts its GO on the PR naming the merged
+# head (contributing/ci.md, "The PM's GO"). It blocks no merge and adds no
+# hold. The backstop is the release gate, which reads main's copy of the same
+# list and rule and cuts below a merged PR with no such GO.
+#
+# It reads PR metadata only, through `gh api`, and checks out main's copy of
+# the three files it runs, never the pull request's code. On `pull_request`
+# (GitHub refuses `pull_request_target` here, ledger 261208-120500), so a fork's
+# PR gets a read-only token: the write warns and the step passes. It only ever
+# adds the label; it never removes one.
+#
+# Ledger: ci/ledger/261223-170000-pm-go-label.md.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  pm-go-label:
+    runs-on: ubuntu-latest
+    # One paged files read, one label read, at most one write.
+    timeout-minutes: 5
+    concurrency:
+      group: pm-go-label-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            ci/pm-go-paths.json
+            scripts/ci/pm-go-paths.jq
+            scripts/ci/pm-go-paths.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Label PM-owned text
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # main has no list yet (the PR that adds it): nothing to read.
+          [ -f scripts/ci/pm-go-paths.sh ] || { echo "::notice::main has no PM path list yet; nothing labelled."; exit 0; }
+          bash scripts/ci/pm-go-paths.sh label "$PR"

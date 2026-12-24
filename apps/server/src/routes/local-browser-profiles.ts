@@ -1,6 +1,8 @@
 /**
  * Named Agent browser profiles. These sit behind the owner-on-this-computer
  * check in `local-browser.ts`, and adding an agent also waits on "Confirm it's you".
+ * Listing them and stopping an agent using one are capabilities on the mount
+ * (`services/core/runtime-doors/local-browser-doors.ts`), behind the same bar.
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
@@ -8,12 +10,12 @@ import { LocalBrowserProfileBindSchema } from '@dorkos/shared/local-browser';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, problemBody, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { clearsTheAgentBar, personHereRefusal } from '../lib/caller-authority.js';
-import { isAtThisComputer, personSessionRequired } from '../services/core/auth/gate-policy.js';
-import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
+import {
+  isLocalBrowserPerson,
+  refuseLocalBrowserCaller,
+  refuseLocalBrowserNonPerson,
+} from '../lib/http/local-browser-bar.js';
 import { holdForStepUp } from './step-up-guard.js';
-import { answerPage } from '../lib/paging/hand-route-page.js';
-import { oldestFirstKey } from '../lib/paging/keyset-page.js';
 import type { LocalBrowserProfileStore } from '../services/session/local-browser/profile-store.js';
 
 /** What the profile routes need. */
@@ -47,25 +49,17 @@ export function mountLocalBrowserProfileRoutes(
   deps: LocalBrowserProfileRouteDeps
 ): void {
   const { profiles } = deps;
-  // A page at a time, oldest first as they were made (DOR-4982). Only the owner
-  // at this computer reads them, so the cursor is plain.
-  router.get('/profiles', (c) =>
-    answerPage(c, {
-      list: 'local-browser-profiles',
-      noun: 'profiles',
-      read: () => profiles.list(),
-      keyOf: (profile) => oldestFirstKey([profile.createdAt, profile.id]),
-    })
-  );
   // Named profiles are cut for launch (DOR-4105): the panel can't show one, so no one may
   // make one. A hidden sign-in store is access the person can't see or remove.
   router.post('/profiles', (c) =>
     problem(c, 'forbidden', { detail: 'New browser profiles aren’t available.' })
   );
   router.post('/profiles/:id/agents', async (c) => {
-    const facts = honoRequestFacts(c);
-    if (personHereRefusal(facts) !== undefined || (facts.user && !computerOwner().is(facts.user)))
-      return problem(c, 'person_only', { detail: 'Only you can share a browser.' });
+    const refused = refuseLocalBrowserNonPerson(
+      honoRequestFacts(c),
+      'Only you can share a browser.'
+    );
+    if (refused) return sendProblem(c, refused);
     const profileId = c.req.param('id');
     const sessionId = z.string().min(1).max(256).optional().parse(c.req.query('sessionId'));
     const { agentId } = LocalBrowserProfileBindSchema.parse(readJsonBody(c));
@@ -84,13 +78,7 @@ export function mountLocalBrowserProfileRoutes(
       // The router's own bar, re-run on the request that confirmed it (DOR-3234): an owner
       // replaced while the sheet was up, or a confirm from off this computer, binds nothing.
       commit: async (confirming) => {
-        if (
-          !isAtThisComputer(confirming) ||
-          !clearsTheAgentBar(confirming) ||
-          (personSessionRequired(confirming) && !computerOwner().is(confirming.user)) ||
-          personHereRefusal(confirming) !== undefined ||
-          (confirming.user && !computerOwner().is(confirming.user))
-        )
+        if (refuseLocalBrowserCaller(confirming) || !isLocalBrowserPerson(confirming))
           return { status: 403, body: OWNER_ONLY };
         if (!profiles.get(profileId)) return { status: 404, body: NOT_FOUND };
         const current = deps.agent(agentId);
@@ -103,17 +91,5 @@ export function mountLocalBrowserProfileRoutes(
         return { status: 200, body: profiles.get(profileId) };
       },
     });
-  });
-  // The path explicitly names both targets. Narrowing access stays available even
-  // during a marked turn, with no share-admission check or step-up.
-  router.delete('/profiles/:id/agents/:agentId', async (c) => {
-    const facts = honoRequestFacts(c);
-    if (personHereRefusal(facts) !== undefined || (facts.user && !computerOwner().is(facts.user)))
-      return problem(c, 'person_only', { detail: 'Only you can change browser sharing.' });
-    const profileId = c.req.param('id');
-    if (!profiles.get(profileId)) return sendProblem(c, NOT_FOUND);
-    const agentId = c.req.param('agentId');
-    profiles.unbind(profileId, agentId);
-    return c.json(profiles.get(profileId));
   });
 }

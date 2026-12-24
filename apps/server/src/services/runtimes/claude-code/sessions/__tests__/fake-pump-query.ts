@@ -146,10 +146,11 @@ export class FakeQuery implements PumpQuery {
     });
   }
 
-  /** `setPermissionMode` on the live query. */
-  setPermissionMode(mode: string): Promise<void> {
+  /** `setPermissionMode` on the live query; answers with the mode it set, as SDK 0.3.332+ does. */
+  setPermissionMode(mode: string): ReturnType<PumpQuery['setPermissionMode']> {
     return this.answer().then(() => {
       this.liveSets.push(`setPermissionMode:${mode}`);
+      return { mode } as Awaited<ReturnType<PumpQuery['setPermissionMode']>>;
     });
   }
 

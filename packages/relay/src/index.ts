@@ -168,7 +168,7 @@ export {
   TELEGRAM_FORMATTING_RULES,
   MAX_MESSAGE_LENGTH,
 } from './adapters/telegram/index.js';
-export { WebhookAdapter, verifySignature, WEBHOOK_MANIFEST } from './adapters/webhook/index.js';
+export { WebhookAdapter, WEBHOOK_MANIFEST } from './adapters/webhook/index.js';
 export { SlackAdapter, SLACK_MANIFEST } from './adapters/slack/index.js';
 
 // Built-in adapters

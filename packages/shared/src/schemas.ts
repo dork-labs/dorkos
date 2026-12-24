@@ -63,6 +63,7 @@ export {
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
+import { TaskCronSchema } from './task-cron.js';
 import {
   nextCursorOutput,
   pageCursorInput,
@@ -70,10 +71,11 @@ import {
   PageQuerySchema,
   retiredPageParam,
 } from './paging.js';
-// `ClientContextSchema` lives in additional-context.ts (which imports UiStateSchema
-// from here). The reference below is wrapped in `z.lazy`, so this cyclic import is
-// resolved at validation time, not module-load time — no initialization hazard.
+// `ClientContextSchema` lives in additional-context.ts. `UiStateSchema` has its own
+// module so additional-context.ts never imports this file back: a cycle here let
+// Vitest's module runner hand a half-built copy of this file to a second import.
 import { ClientContextSchema } from './additional-context.js';
+import { UiStateSchema } from './ui-state-schema.js';
 import { PendingApprovalSchema, CapabilityApprovalOutcomeSchema } from './approval-schemas.js';
 import {
   SidebarPrefsSchema,
@@ -6433,6 +6435,12 @@ export const TaskSchema = z
      */
     originMarks: ScheduleOriginMarksSchema.nullable().optional(),
     /**
+     * Whether a marked turn ever created or edited the schedule (fewer asks §7.1). Unlike
+     * `originMarks`, an approval never clears it: the "Outside text" switch never lets a read
+     * through in one of its runs. Absent when none did.
+     */
+    flaggedOrigin: z.literal(true).optional(),
+    /**
      * The last time an agent set this schedule's mode or approved it (DOR-3703):
      * who, when, and old → new mode, so the task itself shows what an agent armed.
      * `null` or absent when no agent has. Response-only.
@@ -6747,7 +6755,8 @@ export const CreateTaskRequestSchema = z
      */
     description: z.string().min(1).max(TASK_DESCRIPTION_MAX),
     prompt: z.string().min(1),
-    cron: z.string().min(1).nullable().optional(),
+    /** At most 256 bytes, so a run's start frame fits its budget. See `task-cron.ts`. */
+    cron: TaskCronSchema.min(1).nullable().optional(),
     /**
      * An IANA timezone like `Europe/Berlin`. Non-empty: the frontmatter
      * defaults this to `UTC` when the key is absent, so an empty string is not
@@ -6939,7 +6948,8 @@ export const UpdateTaskRequestSchema = z
     displayName: z.string().nullable().optional(),
     description: z.string().min(1).optional(),
     prompt: z.string().min(1).optional(),
-    cron: z.string().min(1).nullable().optional(),
+    /** At most 256 bytes; see {@link CreateTaskRequestSchema}. */
+    cron: TaskCronSchema.min(1).nullable().optional(),
     /**
      * An IANA timezone like `Europe/Berlin`. Non-empty: the frontmatter
      * defaults this to `UTC` when the key is absent, so an empty string is not
@@ -7756,40 +7766,7 @@ export const UiCommandEventSchema = z
 
 export type UiCommandEvent = z.infer<typeof UiCommandEventSchema>;
 
-/**
- * What the CLIENT tells the server about its own window, sent with a message
- * (`ClientContext.uiState`).
- *
- * **It no longer describes the canvas, and that removal is the point** (spec
- * `canvas-agent-seat` §1.7). The canvas is the server's now, so the server does
- * not need the client's opinion of it — and the field it used to carry was one
- * nullable content type for a surface that has held twelve documents since
- * DOR-219. What `get_ui_state` ANSWERS with is {@link UiStateReportSchema},
- * composed server-side from these panel/sidebar/agent parts plus the real table.
- *
- * Splitting the two is what makes this removal safe in both directions: an older
- * client that still sends `canvas` is simply parsed without it (Zod strips
- * unknown keys), and nothing new is ever required of a client at all.
- */
-export const UiStateSchema = z
-  .object({
-    panels: z.object({
-      settings: z.boolean(),
-      tasks: z.boolean(),
-      relay: z.boolean(),
-      picker: z.boolean(),
-    }),
-    sidebar: z.object({
-      open: z.boolean(),
-    }),
-    agent: z.object({
-      id: z.string().nullable(),
-      cwd: z.string().nullable(),
-    }),
-  })
-  .openapi('UiState');
-
-export type UiState = z.infer<typeof UiStateSchema>;
+export { UiStateSchema, type UiState } from './ui-state-schema.js';
 
 /**
  * One document on a session's canvas, as `get_ui_state` lists it.

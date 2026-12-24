@@ -1,6 +1,7 @@
 /**
- * Pausing an agent everywhere (spec `audit-trail` PR5): the service, the
- * backstop at the runtime seam, and the capabilities.
+ * Pausing an agent everywhere (spec `audit-trail` PR5): the service and the
+ * capabilities. The backstop at the runtime seam is the computer's
+ * (`session/turn-port/pause/hold-paused-turns.ts`).
  *
  * @module services/mesh/pause
  */
@@ -17,6 +18,5 @@ export {
   type PausedAgentRef,
   type TurnAgentOpts,
 } from './agent-pause.js';
-export { holdPausedAgents } from './hold-paused-turns.js';
 export { wireAgentPause } from './wire-agent-pause.js';
 export { agentPauseDomain } from './pause-capabilities.js';

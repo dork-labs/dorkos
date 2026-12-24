@@ -16,8 +16,9 @@
  * by `sourceRef` and read back through the {@link WordSource} its kind's owner
  * registered; or a composer's words with no row yet in the run's own start
  * (`composer-words.ts`, §3.7); a restart in between loses neither. Any other
- * caller's are in this process only: a restart cancels the run `start_lost`
- * (§4.7) and its asker hears it. This process's copy goes once the run ends.
+ * caller's are in this process only, and so is a command intent (a `/compact`):
+ * a restart cancels the run `start_lost` (§4.7) and its asker hears it. This
+ * process's copy goes once the run ends.
  *
  * **Refusals at the door.** A start the space face can judge itself is
  * refused before anything is saved, with the plain sentence the caller shows:
@@ -33,9 +34,6 @@
  * {@link SpaceTurnPort.watchEvents} hears what the run's turn says, event by
  * event, for a caller that reads it (a scheduled task's summary, T12).
  *
- * `stop` came with its first caller, the scheduler (T12); `answer` arrives
- * with its own.
- *
  * @module services/runs/turn-port
  */
 import { RunWatchers, type RunWatchFilter } from './run-watchers.js';
@@ -46,15 +44,13 @@ import {
   type FollowLateRunsOptions,
 } from './late-runs.js';
 import {
-  RunIdSchema,
-  StartTurnInputSchema,
   wordsWaitInComposer,
   type RoomTurn,
   type StartTurnInput,
   type StartTurnResult,
   type WaitReason,
 } from '@dorkos/shared/turn-port';
-import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
+import type { TurnCommandIntent } from '@dorkos/shared/turn-command-intent';
 import {
   NO_ACCOUNT_LEDGER,
   type AccountLeaveReason,
@@ -81,36 +77,18 @@ import {
   type AccountPreview,
   type AccountPreviewProbe,
 } from './account-preview.js';
-import {
-  withdrawExtensionStart,
-  withdrawRun,
-  writeStopReceipt,
-  writeStopRequest,
-} from './run-stops.js';
+import { stopOneRun, withdrawRun } from './run-stops.js';
+import { startPassingDoor, TurnStartRefusedError } from './intents/start-door.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
+import { remoteStartRefusal } from './refusals/start-refusal.js';
+import {
+  queueRemoteWords,
+  remoteRunMoved,
+  type RemoteQueueSources,
+} from './remote-runs/remote-queue-rows.js';
 
 export { RUN_ENDS };
-
-/** Why the space face refused a start before saving anything. */
-type SpaceRefusalReason =
-  'content_too_long' | 'invalid_input' | 'invalid_agent_path' | 'agent_paused';
-
-/** A start refused at `start()`: nothing was saved. */
-export class TurnStartRefusedError extends Error {
-  /**
-   * Refuse a start.
-   *
-   * @param reason - Which check refused it.
-   * @param message - The plain sentence a caller shows.
-   */
-  constructor(
-    readonly reason: SpaceRefusalReason,
-    message: string
-  ) {
-    super(message);
-    this.name = 'TurnStartRefusedError';
-  }
-}
+export { TurnStartRefusedError };
 
 /** Reads a run's words back from the store its caller keeps them in. */
 export interface WordSource {
@@ -290,6 +268,8 @@ export type BuiltTurn =
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
   runs: RunStore;
+  /** Where runs of agents on another computer go, and their queue (W15); none, all are this Mac's. */
+  remote?: RemoteQueueSources;
   /** The run record's clock, epoch ms; the account preview reads it. Absent reads `Date.now`. */
   now?: () => number;
   effects: EffectStore;
@@ -366,8 +346,8 @@ type StartOptions = {
 
 /** The space face. See the module documentation. */
 export class SpaceTurnPort {
-  /** Words held for runs with no source, by run id, until they start or end. */
-  private readonly words = new Map<string, string>();
+  /** Words, or a command intent, held for runs with no source until they start or end. */
+  private readonly words = new Map<string, string | TurnCommandIntent>();
   /** A room turn's context, by run id, kept like its words (`RoomTurnSchema`). */
   private readonly roomContexts = new Map<string, RoomTurn['context']>();
   private readonly sources = new Map<string, WordSource>();
@@ -388,8 +368,7 @@ export class SpaceTurnPort {
    * @param input - A {@link StartTurnInput}; parsed here, so a caller cannot pass more.
    * @param opts.runId - An existing space-side ULID shared with the source, queue and receipt.
    * @param opts.recordExtensionStarter - Write the starter after inserting its run, before commit.
-   * @param opts.handOverAt - Epoch ms before which the worker leaves its hand-over
-   *   alone: a caller handing the run over now (`hand-over-now.ts`) goes first.
+   * @param opts.handOverAt - Epoch ms the worker waits, so `hand-over-now.ts` goes first.
    * @returns The run's id, its status (`queued`) and its place among the chat's waiting runs.
    *   A start under a `startKey` that already made a run saves nothing and answers that run.
    * @throws {TurnStartRefusedError} When the start is refused before anything is saved.
@@ -426,34 +405,7 @@ export class SpaceTurnPort {
   }
 
   private save(input: StartTurnInput, opts: StartOptions): StartTurnResult {
-    const parsed = StartTurnInputSchema.safeParse(input);
-    if (!parsed.success) {
-      const tooLong =
-        typeof input?.content === 'string' &&
-        input.content.length > SESSION_RELAY_MAX_MESSAGE_LENGTH;
-      throw tooLong
-        ? new TurnStartRefusedError(
-            'content_too_long',
-            `Keep the message under ${SESSION_RELAY_MAX_MESSAGE_LENGTH.toLocaleString('en-US')} characters.`
-          )
-        : new TurnStartRefusedError(
-            'invalid_input',
-            `The turn could not be started: ${parsed.error.issues[0]?.message ?? 'bad input'}.`
-          );
-    }
-    const start = parsed.data;
-    if (opts.runId !== undefined && !RunIdSchema.safeParse(opts.runId).success) {
-      throw new TurnStartRefusedError(
-        'invalid_input',
-        'The turn could not be started: bad run id.'
-      );
-    }
-    if ((start.endIfBusy || start.room) && start.origin.kind !== 'room') {
-      throw new TurnStartRefusedError(
-        'invalid_input',
-        'The turn could not be started: only a room’s turn ends when its chat is busy.'
-      );
-    }
+    const start = startPassingDoor(input, opts.runId);
     const home = this.deps.agentHome?.();
     if (start.agentId !== undefined && home && home(start.agentId) === undefined) {
       throw new TurnStartRefusedError(
@@ -472,6 +424,9 @@ export class SpaceTurnPort {
       // Today's words and today's rule: nothing is queued, nothing kept for later.
       throw new TurnStartRefusedError('agent_paused', `${paused.name} is paused.`);
     }
+    // A start for another computer that cannot cross: too large, or the agent's browser (W15).
+    const remoteRefusal = remoteStartRefusal(this.deps.remote, start);
+    if (remoteRefusal) throw remoteRefusal;
     const { runs, effects, computer } = this.deps;
     const [run, again] = runs.transaction((): [TurnRun, boolean] => {
       // One key, one run (§6.4): a source asking again is answered, never doubled.
@@ -506,9 +461,11 @@ export class SpaceTurnPort {
         notAfter: start.notAfter ?? null,
         ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
       });
-      return [created, false];
+      // A remote chat's composer words wait on the home's remote queue (W15, §6.4).
+      return [queueRemoteWords(this.deps.remote, runs, start, created), false];
     });
-    if (!again && !start.protectedWords) this.words.set(run.id, start.content);
+    const said = start.content ?? start.commandIntent;
+    if (!again && !start.protectedWords && said) this.words.set(run.id, said);
     if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
   }
@@ -605,33 +562,20 @@ export class SpaceTurnPort {
   }
 
   /**
-   * Stop one run (§3.1 `stop`), leaving its chat's queue and other runs alone.
-   * A run that has not begun is taken back and cancelled (`stopped`). A run
-   * whose turn is running has the request written on it before its computer
-   * is asked, and the receipt after, so a crash in between still shows it was
-   * asked (§4.4). A launch under way has no turn to stop yet: the request is
-   * written on it (DOR-5566), so a run put back in line from `starting` is never
-   * built again, but the computer is not asked, and the caller asks again once
-   * the run has `started`.
+   * Stop one run (§3.1 `stop`), leaving its chat's queue and other runs alone;
+   * with `backgroundWorkId`, only that one item of it (`stopOneRun`, §17.1 item 1).
    *
    * @param runId - The run.
    * @param by - Who asked, as a `dork:` reference, when known.
-   * @returns The receipt, or `undefined` when no turn was asked to stop.
+   * @param backgroundWorkId - One item the run registered, for a task stop.
+   * @returns The receipt, or `undefined` when nothing was asked to stop.
    */
-  async stop(runId: string, by?: string): Promise<InterruptReceipt | undefined> {
-    const run = this.deps.runs.get(runId);
-    if (!run || RUN_ENDS.has(run.status)) return undefined;
-    if (withdrawExtensionStart(this.deps.runs, run, { why: 'stopped', by }) !== undefined) return;
-    if (run.status === 'queued' && this.withdraw(runId, 'stopped')) return undefined;
-    const request = writeStopRequest(this.deps.runs, run.sessionId, {
-      via: 'stop',
-      ...(by !== undefined ? { by } : {}),
-    });
-    const computer = this.deps.computer?.();
-    if (request?.runId !== runId || !computer || run.status === 'starting') return undefined;
-    const receipt = await computer.stop(runId);
-    if (receipt) writeStopReceipt(this.deps.runs, request, receipt);
-    return receipt;
+  stop(
+    runId: string,
+    by?: string,
+    backgroundWorkId?: string
+  ): Promise<InterruptReceipt | undefined> {
+    return stopOneRun(this.deps, runId, by, backgroundWorkId);
   }
 
   /**
@@ -749,9 +693,8 @@ export class SpaceTurnPort {
   /**
    * Hear every committed status change of the runs `filter` names (all, when
    * absent), the creation of a run the runtime opened included, and every
-   * change of a run's `waitingOnPerson`, as the run reads
-   * after the transaction that changed it. One run may be heard more than once
-   * in one status. A
+   * change of a run's `waitingOnPerson`, as the run reads after the transaction
+   * that changed it. One run may be heard more than once in one status. A
    * listener that throws is logged and never stops the others.
    *
    * @param hear - Called with the run.
@@ -798,12 +741,22 @@ export class SpaceTurnPort {
    */
   wordsOf(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): string | undefined {
     const held = this.words.get(run.id);
-    if (held !== undefined) return held;
+    if (typeof held === 'string') return held;
     if (run.sourceRef === null) return composerWordsOf(this.deps.effects, run.id);
     const colon = run.sourceRef.indexOf(':');
     return this.sources
       .get(run.sourceRef.slice(0, colon))
       ?.read(run.sourceRef.slice(colon + 1), run);
+  }
+
+  /**
+   * A run's command intent, held in this process only: a restart drops it.
+   *
+   * @param runId - The run.
+   */
+  commandIntentOf(runId: string): TurnCommandIntent | undefined {
+    const held = this.words.get(runId);
+    return typeof held === 'object' ? held : undefined;
   }
 
   /**
@@ -1115,6 +1068,7 @@ export class SpaceTurnPort {
       }
       this.roomContexts.delete(run.id);
     }
+    remoteRunMoved(this.deps.remote, run);
     this.watchers.tellAfterCommit(run.id);
   }
 

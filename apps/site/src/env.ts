@@ -60,8 +60,8 @@ export const webEnvSchema = z.object({
   POSTHOG_PROJECT_ID: z.string().optional(),
   // Server-only PostHog **personal** API key (`phx_...`) for "Forget this
   // install" (`POST /api/telemetry/forget`, DOR-5010). Scope it to this one
-  // project with `person:read` and `person:write` only, nothing else. Owner:
-  // Dorian. Rotate it yearly, or at once on any leak: issue a new key in
+  // project with `person:read` and `person:write` only, nothing else. The
+  // owner holds it. Rotate it yearly, or at once on any leak: issue a new key in
   // PostHog, update the Vercel secret, then revoke the old key. Read only by
   // `lib/telemetry/forget.ts`; never logged and never sent to a client.
   // Optional: when unset (or POSTHOG_PROJECT_ID is unset), the route answers

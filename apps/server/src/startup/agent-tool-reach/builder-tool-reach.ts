@@ -13,6 +13,7 @@ import * as extensionsDeny from '../../services/runtimes/claude-code/folder-sett
 import * as taskProvenance from '../../services/tasks/task-provenance.js';
 import * as outsiderTurn from '../../services/core/turn-power/outsider-turn.js';
 import type { BuilderToolReach } from '../../services/extensions/builder-tools/builder-tool-reach.js';
+import { keptGateHolds } from '../../services/core/turn-power/outsider-turn.js';
 
 /** `create_extension`'s reach, over this process's live services. */
 export function createBuilderToolReach(): BuilderToolReach {
@@ -21,7 +22,8 @@ export function createBuilderToolReach(): BuilderToolReach {
     ownExtensionsHeldByMark: (...args) => extensionsDeny.ownExtensionsHeldByMark(...args),
     ownExtensionsReadOnlyMessage: (...args) => extensionsDeny.ownExtensionsReadOnlyMessage(...args),
     resolveProposerName: (...args) => taskProvenance.resolveProposerName(...args),
-    turnReadOutsideWords: (...args) => outsiderTurn.turnReadOutsideWords(...args),
+    // A mini app approving itself: the extensions folder, a gate the switch never lifts (D9).
+    turnReadOutsideWords: (...args) => keptGateHolds(...args),
     recordMarkRefused: (...args) => outsiderTurn.recordMarkRefused(...args),
   };
 }

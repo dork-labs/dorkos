@@ -75,6 +75,7 @@ function roomsNotShownHere(label: string, count: number): string {
  * @param opts.query - The `kind` / `includeArchived` filter, as sent.
  * @param opts.registry - The community registry; defaults to the singleton.
  * @param opts.timeoutMs - Per-community budget, passed through to the aggregation.
+ * @internal Exported for testing; boot reaches it through {@link roomDomainDeps}.
  */
 export async function listRoomsAcrossCommunities(opts: {
   service: Pick<RoomService, 'listRooms'>;
@@ -119,4 +120,26 @@ export async function listRoomsAcrossCommunities(opts: {
   });
 
   return { rooms, warnings: [...aggregated.warnings, ...unopenable] };
+}
+
+/**
+ * The rooms domain's capability deps, as boot hands them over: the verbs an agent has in the rooms
+ * it belongs to (room-participation spec §10.2, §10.3), `GET /api/rooms` on the mount with every
+ * other community's half (DOR-4978), and how a saved note learns which room it was written in
+ * (DOR-632, derived for the calling session so a model cannot name its own provenance). The SAME
+ * service instances the REST routes and the trigger dispatcher hold.
+ *
+ * @param rooms - This computer's room service.
+ * @param merges - The room merge queue.
+ * @param repos - The rooms' own repos.
+ */
+export function roomDomainDeps<Merges, Repos>(rooms: RoomService, merges: Merges, repos: Repos) {
+  return {
+    roomDeps: { rooms, merges, repos },
+    roomListDeps: {
+      list: (viewer: RoomViewer, query: ListRoomsQuery) =>
+        listRoomsAcrossCommunities({ service: rooms, viewer, query }),
+    },
+    memoryDeps: { roomLabelForSession: (id: string) => rooms.roomLabelForSession(id) },
+  };
 }

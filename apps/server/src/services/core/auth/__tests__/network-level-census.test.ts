@@ -170,7 +170,6 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/sign-in-landings/:id/retries',
     'POST /api/errors',
     'POST /api/feedback',
-    'DELETE /api/relay/dead-letters',
     'POST /api/relay/unclaimed-chats/:id/block',
     'POST /api/relay/unclaimed-chats/:id/ignore',
     'POST /api/relay/unclaimed-chats/:id/leave',
@@ -324,6 +323,11 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
       'PUT /api/connectors/connections/:connectionId/writes-back',
     ],
+  // DOR-4978: not a read-ish mark. It deletes records nobody can get back, so it is behind the
+  // account-owner bar (`relay.remove_dead_letters`), which the owner's network sign-in passes.
+  'Relay’s dead letters: removing a group, only the owner, behind the account-owner bar': [
+    'DELETE /api/relay/dead-letters',
+  ],
   'Mini app access: taking a yes back only narrows, and a person can approve it again': [
     'DELETE /api/connectors/mini-app-access/:approvalId',
   ],
@@ -400,7 +404,6 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
   'Inbound and signed: a provider’s webhook, never a person on the network': [
     'POST /api/connectors/webhooks/:providerInstanceId',
-    'POST /api/relay/webhooks/:adapterId',
   ],
   'Hub only: a hub has no network route': [
     'POST /api/hub/link',
@@ -466,8 +469,6 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/hub/computers/*': 'Hub only: a hub has no network route.',
   'ALL /api/local-browser/*': 'Group middleware; every route is this computer only.',
   'ALL /api/runtime-control/starts/*': 'Prepared chat controls are refused on the network.',
-  'ALL /api/runtimes/claude-code/signins/*':
-    'Group middleware; the person only, and its writes are refused under /api/runtimes.',
   'ALL /api/session-locations/*': 'Group middleware for where chats live.',
   'ALL /api/sessions/:id/*': 'Group middleware for a chat.',
   'ALL /api/sign-in-landings/*': 'Group middleware for sign-in landing pages.',

@@ -26,6 +26,22 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.observe': 'outside',
   'local_browser.screenshot': 'outside',
   'local_browser.act': 'outside',
+  // ── A room, read from the app's own room reads (DOR-4978) ──────────────────
+  // An agent's token can reach these over HTTP too. Unlike the room tools, which tell a
+  // team-only room from one with a stranger in it (`self`), they cannot, and a room's titles,
+  // roster, posts, files and canvas may all hold a stranger's words.
+  'rooms.list_rooms': 'outside',
+  'rooms.list_threads': 'outside',
+  'rooms.read_room': 'outside',
+  'rooms.list_entries': 'outside',
+  'rooms.list_files': 'outside',
+  'rooms.read_file': 'outside',
+  'rooms.list_canvas': 'outside',
+  'rooms.read_canvas_document': 'outside',
+  // A person's alone (an agent gets 403): the file changes an agent made, for a person's review.
+  'rooms.read_canvas_diff': 'outside',
+  // A person's too: on a conflict it answers the file as an agent left it.
+  'rooms.update_canvas_diff': 'outside',
   // ── Text a third party wrote ───────────────────────────────────────────────
   // A watch's label and its app's name are the mini app's words (one-wake §6.3, K4).
   'wakes.list': 'outside',
@@ -40,6 +56,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.browse': 'outside',
   'marketplace.check_updates': 'outside',
   'marketplace.list_held_back': 'outside',
+  // "Check now" answers the source's whole listing, as `marketplace.browse` does (DOR-4978).
+  'marketplace.create_source_refresh': 'outside',
   // The provider's live catalog: service names and descriptions its publisher wrote.
   'connector.list_toolkits': 'outside',
   'connector.recommend': 'outside',
@@ -76,6 +94,9 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.queue': 'outside',
   // What a chat sent other chats, and why another chat stopped it: the words of both (DOR-4978).
   'sessions.get_chat_activity': 'outside',
+  // A chat and the latest chats: titles, which a chat's own words may set (DOR-4978).
+  'sessions.get': 'outside',
+  'sessions.list_recent': 'outside',
   // ── Files in a folder the caller names ─────────────────────────────────────
   // Any file's text inside it, a cloned repo's included; a doc's title too.
   'diff.baseline': 'outside',

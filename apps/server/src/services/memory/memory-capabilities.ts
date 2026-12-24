@@ -45,6 +45,7 @@ import { getMemoryProvider } from './index.js';
 import { marksOf } from '../core/turn-power/turn-levels.js';
 import {
   chatReadOutsideWords,
+  turnLetOutsideTextThrough,
   markEventsOf,
   recordMarkRefused,
   recordPendingMemoryEdit,
@@ -108,7 +109,12 @@ function today(): string {
 function provenanceFor(deps: CapabilityDeps, context: CapabilityHandlerContext): MemoryProvenance {
   const sessionId = context.sessionId;
   const room = sessionId ? (deps.memoryDeps?.roomLabelForSession(sessionId) ?? null) : null;
-  return { room, date: today(), ...(readsOutsiderWords(context) ? { outsider: true } : {}) };
+  // A read the "Outside text" switch let through holds nothing, but the note is still stamped:
+  // a stamp lowers nothing, and a clean stamp would vouch for words DorkOS can't (fewer-asks §7.1).
+  const stamped =
+    readsOutsiderWords(context) ||
+    turnLetOutsideTextThrough(context.sessionId, context.identity?.agentPath);
+  return { room, date: today(), ...(stamped ? { outsider: true } : {}) };
 }
 
 /**
@@ -439,7 +445,12 @@ export const memoryDomain: CapabilityDomain = {
             // A note saved in a turn that read outside words hands them on (DOR-3969). Its stamp
             // names no source a trusted entry could match, so it stays untrusted (§8.2.1).
             if (snapshot.content.includes(OUTSIDER_PROVENANCE_PHRASE))
-              markCallerTurnOutsider(context, { kind: 'memory', tool: 'memory.read' });
+              markCallerTurnOutsider(
+                context,
+                { kind: 'memory', tool: 'memory.read' },
+                // A note another turn saved: its words came in then, not now (carried).
+                { carried: true }
+              );
             return {
               ok: true,
               text: fenceNotes(snapshot.content, snapshot.warning ? [snapshot.warning] : []),

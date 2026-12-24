@@ -43,7 +43,7 @@ function member(author: Partial<AuthorRef> & Pick<AuthorRef, 'kind'>): RoomRoste
 }
 
 const AGENT = member({ kind: 'agent', agentRef: 'ref-ana' });
-const PERSON = member({ kind: 'human', id: 'me', displayName: 'Dorian' });
+const PERSON = member({ kind: 'human', id: 'me', displayName: 'Dalton' });
 
 /** A seat that has answered here, with one other account that can take it. */
 const MOVABLE: ReseatOptions = {

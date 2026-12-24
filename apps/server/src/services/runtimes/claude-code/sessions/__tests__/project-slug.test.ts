@@ -11,11 +11,24 @@
  *   ...truncated to 200 chars + '-' + base36(|hash|) past that,
  *   where hash is `h = (h << 5) - h + charCodeAt(i) | 0` seeded at 0 over the
  *   CANONICAL PATH, not over the replaced string.
+ *
+ * Since 0.3.339 a second cut applies on Linux when the account folder's
+ * filesystem refuses a 144-character name (an encrypted home): past 143 the
+ * slug keeps 126 characters plus `-` and 16 hex of sha256(canonical path).
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { lstatSync } from 'fs';
 import { mkdtemp, mkdir, symlink, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import path from 'path';
+
+// The filesystem is the edge: only an encrypted Linux home refuses a 144-character
+// name, which no developer Mac can stage, so `lstatSync` is the one thing faked.
+vi.mock('fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('fs')>();
+  return { ...actual, lstatSync: vi.fn(actual.lstatSync) };
+});
+
 import {
   projectSlug,
   slugForCanonicalPath,
@@ -65,6 +78,101 @@ describe('slugForCanonicalPath', () => {
     // class and the slug keeps `cafe`. Two different directories.
     expect(slugForCanonicalPath('/Users/f/café'.normalize('NFC'))).toBe('-Users-f-caf-');
     expect(slugForCanonicalPath('/Users/f/café'.normalize('NFD'))).toBe('-Users-f-cafe-');
+  });
+});
+
+describe('slugForCanonicalPath on a filesystem that refuses long names', () => {
+  // Every expected slug below was computed by the SDK's OWN function text, lifted
+  // out of the shipped 0.3.357 `sdk.mjs` and run with its gate forced on — not by
+  // this module. The made-up path has a non-ASCII letter, so it also pins that
+  // the hash is taken over the UTF-8 bytes of the canonical path.
+  const longPath =
+    '/home/kai/work/example-company/monorepo/packages/a-rather-long-package-name/src/features/some-deeply-nested-feature/components/also-nested/café/x';
+  const platform = process.platform;
+  let root: string;
+
+  /** Make the account folder's filesystem behave like an encrypted Linux home. */
+  const refuseLongNames = () =>
+    vi.mocked(lstatSync).mockImplementation(() => {
+      throw Object.assign(new Error('name too long'), { code: 'ENAMETOOLONG' });
+    });
+
+  beforeAll(async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'slug-short-'));
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: platform });
+    vi.mocked(lstatSync).mockRestore();
+  });
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  /** A fresh account folder per case, because the probe is remembered per folder. */
+  const account = async (name: string) => {
+    const dir = path.join(root, name);
+    await mkdir(path.join(dir, 'projects'), { recursive: true });
+    return dir;
+  };
+
+  it('cuts a long slug to 143 characters on Linux when the account folder refuses long names', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    refuseLongNames();
+    const dir = await account('linux-cut');
+
+    const slug = slugForCanonicalPath(longPath, dir);
+    expect(slug).toBe(
+      '-home-kai-work-example-company-monorepo-packages-a-rather-long-package-name-src-features-some-deeply-nested-feature-components-ca179f72b16c1180'
+    );
+    expect(slug).toHaveLength(143);
+    // The probe asks the account's own projects folder, as the SDK does.
+    expect(lstatSync).toHaveBeenCalledWith(path.join(dir, 'projects', 'x'.repeat(144)));
+  });
+
+  it('keeps 143 characters whole and cuts 144, after the 200 cut when both apply', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    refuseLongNames();
+    const dir = await account('linux-boundary');
+
+    expect(slugForCanonicalPath(`/${'a'.repeat(142)}`, dir)).toBe(`-${'a'.repeat(142)}`);
+    expect(slugForCanonicalPath(`/${'a'.repeat(143)}`, dir)).toBe(
+      `-${'a'.repeat(125)}-48dad6ef4faae6b9`
+    );
+    expect(slugForCanonicalPath(`/${'a'.repeat(250)}`, dir)).toBe(
+      `-${'a'.repeat(125)}-46d5fa800bd560df`
+    );
+  });
+
+  it('leaves the slug alone on Linux when the filesystem takes long names', async () => {
+    // The real probe on a normal filesystem: the 144-character name is simply
+    // missing, which is not ENAMETOOLONG, so nothing changes.
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    const dir = await account('linux-roomy');
+
+    expect(slugForCanonicalPath(longPath, dir)).toBe(longPath.replace(/[^a-zA-Z0-9]/g, '-'));
+  });
+
+  it('leaves the slug alone off Linux, and when no account folder is named', async () => {
+    refuseLongNames();
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    const dir = await account('darwin');
+    const unchanged = longPath.replace(/[^a-zA-Z0-9]/g, '-');
+
+    expect(slugForCanonicalPath(longPath, dir)).toBe(unchanged);
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    expect(slugForCanonicalPath(longPath)).toBe(unchanged);
+  });
+
+  it('puts the transcript path for the account under the cut slug', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    refuseLongNames();
+    const dir = await account('linux-transcript');
+
+    expect(claudeTranscriptPath(dir, `/${'a'.repeat(143)}`, 's-1')).toBe(
+      path.join(dir, 'projects', `-${'a'.repeat(125)}-48dad6ef4faae6b9`, 's-1.jsonl')
+    );
   });
 });
 
@@ -166,6 +274,19 @@ describe('subtreeSlugScope', () => {
     expect(projectSlug(`${long}/api`).startsWith(`${projectSlug(long)}-`)).toBe(false);
     expect(wide(projectSlug(`${long}/api`))).toBe(true);
     expect(wide('-something-else-entirely')).toBe(true);
+  });
+
+  it('accepts every directory on Linux once a subfolder’s slug could take the 143 cut', () => {
+    // The 143 cut keeps 126 characters, so a project slug past 126 no longer
+    // survives whole inside its subfolders' cut names.
+    const platform = process.platform;
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    try {
+      expect(subtreeSlugScope(`/${'a'.repeat(125)}`)('-elsewhere')).toBe(false);
+      expect(subtreeSlugScope(`/${'a'.repeat(126)}`)('-elsewhere')).toBe(true);
+    } finally {
+      Object.defineProperty(process, 'platform', { value: platform });
+    }
   });
 });
 

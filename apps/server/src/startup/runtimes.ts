@@ -11,13 +11,12 @@
  */
 import { claimReplayIsolation } from '../lib/replay/isolation.js';
 import { reconcileMountTargets } from '../services/runtimes/codex/policy/reconcile-mount-targets.js';
-import { registerComputerRuntime } from './computers.js';
 import { composeOpenCodeSidecarOwnership } from './runtimes/opencode-sidecar.js';
 import { openCodeHelperTools } from './runtimes/opencode-helper-tools.js';
 import { watchOpenCodeSetup } from './runtimes/opencode-setup.js';
 import { watchCodexSetup } from './runtimes/codex-setup.js';
 import { setLiveTaskProbe } from '../services/session/projector/running-tasks.js';
-import type { AgentRuntimeLike } from '@dorkos/relay';
+import type { RelayHeldRuntime } from '../services/relay/relay-turns/port-runtime.js';
 import type { Db } from '@dorkos/db';
 import { env } from '../env.js';
 import { logger, logError } from '../lib/logger.js';
@@ -26,6 +25,16 @@ import { initCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/credits-relay.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { writeNativeSession } from '../services/core/runtime-seam/native-session-write.js';
+import { setTurnRulesAttach } from '../services/core/runtime-seam/attach-turn-rules.js';
+import {
+  buildTurnRules,
+  TURN_RULES_LEASE_MS,
+} from '../services/core/turn-power/turn-rules/builder.js';
+import { setTurnRulesReader } from '../services/runtimes/shared/policy/turn-chosen-mode.js';
+import {
+  holdTurnRulesForRun,
+  turnRulesOf,
+} from '../services/session/turn-port/turn-rules/holder.js';
 import {
   applyAndWatchConfiguredDefaultRuntime,
   registerOptionalRuntime,
@@ -62,6 +71,20 @@ export interface RuntimeStartupDeps {
    * it sees the relay go away at shutdown rather than a copy taken here.
    */
   currentCreditsRelay: () => CreditsRelay | null;
+  /**
+   * Registers the runtimes only the full server has: today the computer
+   * runtime, which needs Mesh for the sealed VM's agent (`compose/space.ts`
+   * `registerHostRuntimes`). A hook rather than an import, so this step never
+   * reaches Mesh and the computer entry (C23) composes it by leaving the hook
+   * out. It runs where the computer runtime always registered: after the
+   * DorkOS runtime and before the configured default applies, so every runtime
+   * is in the registry when the default is chosen and when the session-list
+   * broadcaster subscribes, after this step.
+   */
+  registerHostRuntimes?: (
+    dorkHome: string,
+    sessionAttachmentStore: LocalSessionAttachmentStore
+  ) => Promise<void>;
 }
 
 /** The runtimes `index.ts` keeps for later startup steps and for shutdown. */
@@ -71,7 +94,7 @@ export interface RegisteredRuntimes {
   /** The DorkOS runtime, when it is on (always on a test server's test Cloud). */
   doeRuntime: DoeRuntime | null;
   /** The runtime relay messages reach agents through. */
-  relayAgentRuntime: (AgentRuntimeLike & { readonly type: string }) | null;
+  relayAgentRuntime: (RelayHeldRuntime & { readonly type: string }) | null;
   /** The loopback credits relay, when Codex or OpenCode is on and it started. */
   creditsRelay: CreditsRelay | null;
 }
@@ -133,6 +156,13 @@ function registerOpenCode(
  * @returns See {@link RegisteredRuntimes}.
  */
 export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<RegisteredRuntimes> {
+  // Every send holds its turn's rules object, built on the space side (C16).
+  // A run record's object is renewed while the run is live; either way it is let go
+  // when the run's stream ends, so nothing outlives its run.
+  setTurnRulesAttach((request) =>
+    holdTurnRulesForRun(buildTurnRules(request), TURN_RULES_LEASE_MS)
+  );
+  setTurnRulesReader(turnRulesOf);
   // The silence sweep spares a quiet task its runtime still runs (DOR-2065).
   setLiveTaskProbe((sessionId) =>
     runtimeRegistry.listRuntimes().flatMap((runtime) => runtime.liveHelperIds?.(sessionId) ?? [])
@@ -349,8 +379,9 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
     // production runtimes are registered — and keep applying it, so changing it
     // in Settings takes effect on the next session rather than the next restart.
     // An unregistered value (disabled runtime, typo) keeps the built-in default
-    // rather than failing boot.
-    await registerComputerRuntime(dorkHome, sessionAttachmentStore);
+    // rather than failing boot. The full server's host runtimes register first,
+    // so one of them can be that default.
+    await deps.registerHostRuntimes?.(dorkHome, sessionAttachmentStore);
     applyAndWatchConfiguredDefaultRuntime(runtimeRegistry, {
       read: () => configManager.get('runtimes').default,
       onChange: (listener) => configManager.onChange(listener),

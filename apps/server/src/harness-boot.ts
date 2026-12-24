@@ -31,9 +31,15 @@ import { recentChats, wireChatReads } from './startup/reads/chat-reads.js';
 import { MainRequestAdmission } from './services/core/lifecycle/main-request-admission.js';
 import { initBoundary } from './lib/boundary.js';
 import { logger } from './lib/logger.js';
-import { registerComputerFacts } from './startup/compose/computer.js';
+import { holdPausesHere, registerComputerFacts } from './startup/compose/computer.js';
 import { openSettings } from './startup/compose/infra.js';
-import { foldAgentIds, wireMembers, wireSpacePorts } from './startup/compose/space.js';
+import {
+  foldAgentIds,
+  pauseEntries,
+  wireMembers,
+  wireSpacePorts,
+  wireTurnHeld,
+} from './startup/compose/space.js';
 import { personSessionRequired } from './services/core/auth/gate-policy.js';
 import { getOrCreateInstanceId } from './lib/instance-id.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
@@ -42,6 +48,7 @@ import { composeDorkOsCapabilityRegistry } from './services/core/self-descriptio
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { setChatTurnRecordDb } from './services/core/turn-power/chat-row/chat-turn-record.js';
 import { setOutsideWordsDb } from './services/core/turn-power/outside-words.js';
+import { setSwitchReadsDb } from './services/core/turn-power/mark-record/switch-reads.js';
 import {
   createChatRiseFacts,
   setChatRiseFacts,
@@ -144,6 +151,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   setChatTurnRecordDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
   setOutsideWordsDb(db);
+  // Reads the "Outside text" switch let through, so a restart cannot clear them (fewer asks §7.1).
+  setSwitchReadsDb(db);
   // Whether each chat may follow its agent's level up at a turn's start (DOR-3175).
   setChatRiseFacts(createChatRiseFacts(db));
 
@@ -162,6 +171,9 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     import('./services/runtimes/test-mode/test-mode-runtime.js'),
     import('./startup/test-composition/scenario-world.js'),
   ]);
+  // The computer's pause set, filled before any runtime or dispatcher starts (C17, fail closed).
+  holdPausesHere(pauseEntries(db));
+  wireTurnHeld();
   const testRuntime = new TestModeRuntime();
   testRuntime.useScenarioWorld(composeScenarioWorld());
   runtimeRegistry.register(testRuntime);

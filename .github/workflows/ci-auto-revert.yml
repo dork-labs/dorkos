@@ -1,6 +1,6 @@
 name: ci-auto-revert
 
-# Reverts a merge that turned main red (DOR-5122, under DOR-5098; Dorian,
+# Reverts a merge that turned main red (DOR-5122, under DOR-5098; the owner,
 # Nov 23: release fast, fix forward). Never the release commit.
 #
 # When a push-to-main workflow fails, scripts/auto-revert.sh decides:

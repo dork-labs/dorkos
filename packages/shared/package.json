@@ -185,6 +185,10 @@
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
     },
+    "./send-policy-schemas": {
+      "types": "./src/send-policy-schemas.ts",
+      "default": "./dist/send-policy-schemas.js"
+    },
     "./publishing-schemas": {
       "types": "./src/publishing-schemas.ts",
       "default": "./dist/publishing-schemas.js"
@@ -633,6 +637,10 @@
       "types": "./src/wire/tools.ts",
       "default": "./dist/wire/tools.js"
     },
+    "./wire/rules": {
+      "types": "./src/wire/rules.ts",
+      "default": "./dist/wire/rules.js"
+    },
     "./wire/kit": {
       "types": "./src/wire/kit.ts",
       "default": "./dist/wire/kit.js"
@@ -652,6 +660,10 @@
     "./turn-port": {
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
+    },
+    "./turn-rules": {
+      "types": "./src/turn-rules.ts",
+      "default": "./dist/turn-rules.js"
     },
     "./tools-port": {
       "types": "./src/tools-port.ts",
@@ -673,6 +685,10 @@
       "types": "./src/turn-chat-box.ts",
       "default": "./dist/turn-chat-box.js"
     },
+    "./turn-command-intent": {
+      "types": "./src/turn-command-intent.ts",
+      "default": "./dist/turn-command-intent.js"
+    },
     "./turn-start-carries": {
       "types": "./src/turn-start-carries.ts",
       "default": "./dist/turn-start-carries.js"
@@ -684,6 +700,10 @@
     "./turn-hand-over": {
       "types": "./src/turn-hand-over.ts",
       "default": "./dist/turn-hand-over.js"
+    },
+    "./turn-answer": {
+      "types": "./src/turn-answer.ts",
+      "default": "./dist/turn-answer.js"
     },
     "./agent-execution-defaults": {
       "types": "./src/agent-execution-defaults.ts",
@@ -994,6 +1014,10 @@
       "types": "./src/connector-read-requests.ts",
       "default": "./dist/connector-read-requests.js"
     },
+    "./task-cron": {
+      "types": "./src/task-cron.ts",
+      "default": "./dist/task-cron.js"
+    },
     "./schedule-file-problems": {
       "types": "./src/schedule-file-problems.ts",
       "default": "./dist/schedule-file-problems.js"
@@ -1023,8 +1047,8 @@
     "@dorkos/typescript-config": "workspace:*",
     "@types/node": "^24",
     "@types/semver": "^7.8.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "ajv": "^8.20.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

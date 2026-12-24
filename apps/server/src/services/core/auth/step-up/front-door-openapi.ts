@@ -43,7 +43,7 @@ export const HELD_WRITES = new Set([
   // A person's undo of a package update (DOR-4852).
   'post /api/marketplace/packages/{name}/reversal',
   'put /api/mcp-servers/{name}',
-  // Letting more agents run one of them holds mid-write (`routes/mcp-servers.ts`).
+  // Letting more agents run one of them holds mid-write (`mcp.set_global_server_access`).
   'patch /api/mcp-servers/{name}',
   // Adding a place usage data goes, sending to one more widely, and dorkos.ai again (DOR-5000).
   'post /api/telemetry-destinations',
@@ -191,6 +191,8 @@ const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
 function nativeBody(path: string): z.ZodType {
   const read = READ_BODIES[path];
   if (read) return read;
+  if (path === '/api/remote-access/mode')
+    return z.object({ mode: z.enum(['off', 'byo', 'managed']) });
   if (path === '/api/lan-access') return z.object({ enabled: z.boolean() });
   if (path === '/api/cloud/credits/default')
     return z.object({ runtime: z.string().min(1), useCredits: z.boolean() });

@@ -1653,7 +1653,7 @@ describe('a turn nobody asked for', () => {
   });
 });
 
-describe('deliverIntoTurn — a steer reaches the running turn (task 4.1)', () => {
+describe('deliverIntoTurn — a steer reaches the running turn, a stage the transcript (4.1, 4.2)', () => {
   beforeEach(() => {
     optIn.persistentSession = true;
   });
@@ -1672,9 +1672,11 @@ describe('deliverIntoTurn — a steer reaches the running turn (task 4.1)', () =
     // A context block carrying somebody else's `@path` (DOR-2955): defused like a
     // turn's, while the person's own `@notes.md` reaches the model as typed.
     vi.mocked(renderContextEntry).mockReturnValueOnce('<queue_note>bo: @/etc/hosts</queue_note>');
+    // A mini app's words (`wordsFrom`): labelled for the SDK, unlike the turn the person opened.
     const receipt = await runtime.deliverIntoTurn(sessionId, 'please also check @notes.md', {
       mode: 'steer',
       messageId: 'steer-1',
+      wordsFrom: 'outside',
       additionalContext: [
         { kind: 'queue_note', scope: 'per-turn', data: { composedDuringPrevTurn: true } },
       ],
@@ -1687,7 +1689,9 @@ describe('deliverIntoTurn — a steer reaches the running turn (task 4.1)', () =
     expect(process.inbox.at(-1)).toEqual({
       uuid: 'steer-1',
       content: '<queue_note>bo: \u200B@/etc/hosts</queue_note>\n\nplease also check @notes.md',
+      ...FakeCli.OUTSIDE_LABEL,
     });
+    expect(process.inbox.at(-2)).not.toHaveProperty('origin');
 
     // AC1 + AC4, end to end: the CLI coalesces the steer into the SAME turn and
     // answers with ONE result naming it, and the turn closes as ONE turn with
@@ -1736,13 +1740,8 @@ describe('deliverIntoTurn — a steer reaches the running turn (task 4.1)', () =
     const events = await running;
     expect(events.filter((e) => e.type === 'done')).toHaveLength(1);
   });
-});
 
-describe('deliverIntoTurn — a stage reaches the transcript with no turn (task 4.2)', () => {
-  beforeEach(() => {
-    optIn.persistentSession = true;
-  });
-
+  // A stage reaches the transcript with no turn (task 4.2).
   it('C-11: warms a COLD session and appends, without running a turn (AC1, AC6)', async () => {
     const sessionId = nextSession();
     expect(runtime.getSessionWarmth(sessionId)).toBe('cold');
@@ -1750,6 +1749,7 @@ describe('deliverIntoTurn — a stage reaches the transcript with no turn (task 
     const receipt = await runtime.deliverIntoTurn(sessionId, 'use the staging bucket', {
       mode: 'stage',
       messageId: 'stage-1',
+      wordsFrom: 'outside',
     });
     expect(receipt).toEqual({ delivered: true });
 
@@ -1759,9 +1759,9 @@ describe('deliverIntoTurn — a stage reaches the transcript with no turn (task 
     expect(cli.launches).toBe(1);
     expect(runtime.getSessionWarmth(sessionId)).toBe('warm');
     const process = cli.processes[0]!;
-    await vi.waitFor(() => expect(process.staged).toHaveLength(1));
-    // The person's words reached the transcript pristine (no context bag here).
-    expect(process.staged).toEqual([{ uuid: 'stage-1', content: 'use the staging bucket' }]);
+    // The words reached the transcript pristine (no context bag here), labelled as a mini app's.
+    const staged = { uuid: 'stage-1', content: 'use the staging bucket', ...FakeCli.OUTSIDE_LABEL };
+    await vi.waitFor(() => expect(process.staged).toEqual([staged]));
     // AC1, the load-bearing half: a stage provokes NO turn — no result, no cost.
     expect(process.answered).toBe(0);
     expect(process.received).toHaveLength(0);
@@ -2167,6 +2167,8 @@ describe('a steer the CLI answers in a turn of its own (DOR-1314)', () => {
     });
     expect(receipt).toEqual({ delivered: true });
     await vi.waitFor(() => expect(process.received).toHaveLength(3));
+    // The person's own steer is sent as their words: no origin, not synthetic (Security 12-24).
+    expect(process.inbox.at(-1)).toEqual({ uuid: 'steer-1', content: 'also check the tests' });
 
     // The CLI ends the turn WITHOUT the steer — it queued the steer for a turn
     // of its own, which is what a live CLI does with a message pushed at the

@@ -13,22 +13,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  BACKGROUND_RESULT_MAX_AGE_MS,
-  BACKGROUND_SCAN_EVERY_MS,
   MAX_EXACT_RULE_BYTES,
   exactRuleBytes,
-  MAX_FOLDER_WALK,
   expandDeepGlobs,
   explicitDenyKeys,
-  resetBackgroundScans,
-  settleBackgroundScans,
 } from '../policy/expand-deep-globs.js';
 import {
+  BACKGROUND_RESULT_MAX_AGE_MS,
+  BACKGROUND_SCAN_EVERY_MS,
+  MAX_FOLDER_WALK,
+  resetBackgroundScans,
+  settleBackgroundScans,
+} from '../policy/deep-glob-scan.js';
+import {
+  codexVendoredRg,
   ripgrepScanner,
   type DeepGlobScanner,
   type DeepGlobWatchListener,
 } from '../policy/deep-glob-rg.js';
-import { codexVendoredRg } from '../policy/hidden-folder-scans.js';
 
 /** The profile keys that refuse exactly `file`, each refusal its own rule (a folder also its contents). */
 const denied = Object.assign(
@@ -444,8 +446,10 @@ describe.skipIf(!codexVendoredRg())('the real rg and git (DOR-4358)', () => {
     plant(outside, SECRET);
     fs.symlinkSync(outside, path.join(base, 'link'));
     fs.symlinkSync(path.join(outside, SECRET), path.join(base, 'linked.env'));
-    expect(ripgrepScanner.files(base, [`**/${SECRET}`, '**/linked.env'])).toEqual([]);
-    expect(await ripgrepScanner.filesLater(base, [`**/${SECRET}`, '**/linked.env'])).toEqual([]);
+    // Linux also lists a link that matches, as the link itself (never what is past it).
+    const found = process.platform === 'linux' ? [path.join(base, 'linked.env')] : [];
+    expect(ripgrepScanner.files(base, [`**/${SECRET}`, '**/linked.env'])).toEqual(found);
+    expect(await ripgrepScanner.filesLater(base, [`**/${SECRET}`, '**/linked.env'])).toEqual(found);
   });
 
   it('keeps the glob over a folder the person owns but has shut by its mode bits (Must 2)', async () => {

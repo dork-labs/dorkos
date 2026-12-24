@@ -17,9 +17,14 @@ import {
   noteEntryMarks,
 } from '../../core/turn-power/turn-levels.js';
 import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
+import { parseWriterSources } from '../../../lib/mark-sources/stored-mark-sources.js';
 import { carryWriterChats } from '../limits/chain-origin.js';
+import { writerSourcesOf } from '../limits/writer-sources.js';
 import { landedPostOf } from '../limits/own-room-reply.js';
-import { chatReadOutsideWords, chatReadSources } from '../../core/turn-power/chat-outside-words.js';
+import {
+  chatCarriesOutsideWords,
+  chatReadSources,
+} from '../../core/turn-power/chat-outside-words.js';
 import { NO_MARKS, marksOfLevel, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { ulid } from 'ulidx';
 import { roomEntries, type DbTransaction } from '@dorkos/db';
@@ -406,26 +411,38 @@ export class RoomEntryWriter {
     // insert's own transaction (DOR-4593), so a crash can never leave the row unmarked.
     const carries =
       opts?.carryWordsFrom?.some(
-        (id) => typeof id === 'string' && id !== '' && chatReadOutsideWords(id)
+        (id) => typeof id === 'string' && id !== '' && chatCarriesOutsideWords(id)
       ) === true;
     const level = typeof kept === 'object' && !('marks' in kept) ? kept : undefined;
     const rowMarks: TurnMarks | undefined = !carries
-      ? keptMarks
+      ? (keptMarks ?? (level?.outsider === true ? marksOfLevel(level) : undefined))
       : keptMarks
         ? { ...keptMarks, outsider: true }
         : level !== undefined
           ? marksOfLevel({ ...level, outsider: true })
           : { outsider: true };
+    // Where the writer chats' words came from (spec `fewer-asks` §8.2.1), kept on the row in the
+    // same transaction, so a reader after a restart still gets them; `null` reads as unknown.
+    const writerSources = writerSourcesOf(
+      {
+        ...(opts?.carryWordsFrom ? { carryWordsFrom: opts.carryWordsFrom } : {}),
+        standIn: standIn !== undefined,
+        fromOutside:
+          input.via !== undefined || (author != null && isExternalNaturalKey(author.naturalKey)),
+      },
+      chatReadSources
+    );
     const bindTransactional =
-      bindAfterInsert || mirrorWrite || rowMarks || held
+      bindAfterInsert || mirrorWrite || rowMarks || held || writerSources !== null
         ? (tx: DbTransaction, seq: number) => {
             bindAfterInsert?.(id, tx, seq);
             mirrorWrite?.enqueue(id, tx);
-            if (rowMarks || held) {
+            if (rowMarks || held || writerSources !== null) {
               tx.update(roomEntries)
                 .set({
                   ...(rowMarks ? { turnMarks: JSON.stringify(rowMarks) } : {}),
                   ...(held ? { heldToDefault: true } : {}),
+                  ...(writerSources !== null ? { writerSources } : {}),
                 })
                 .where(and(eq(roomEntries.roomId, roomId), eq(roomEntries.id, id)))
                 .run();
@@ -487,14 +504,20 @@ export class RoomEntryWriter {
         noteEntryLevel(entry.id, { ...level, outsider: true }, roomId);
       else noteEntryMarks(entry.id, { outsider: true }, roomId);
     } else if (!held) noteEntryLevel(entry.id, kept as TurnPermissionLevel | undefined, roomId);
+    // Record only's reads carry too (`chatCarriesOutsideWords`), as a marked turn's would.
     if (opts?.carryWordsFrom)
-      carryRoomPostWords(entry.id, opts.carryWordsFrom, chatReadOutsideWords, landedPostOf(entry));
+      carryRoomPostWords(
+        entry.id,
+        opts.carryWordsFrom,
+        (id) => chatCarriesOutsideWords(id),
+        landedPostOf(entry)
+      );
     carryWriterChats(
       entry.id,
       opts?.carryWordsFrom,
       standIn !== undefined,
       chainOriginOf,
-      chatReadSources
+      parseWriterSources(writerSources)
     );
     this.publisher.publishEntry(entry, opts?.attachments ?? []);
     // Anonymous usage (DOR-5002): a person's or an agent's post, never a system line or moment.

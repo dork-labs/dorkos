@@ -9,10 +9,10 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
- * crash-report intake, the port check, closing a terminal, a project's
+ * crash-report intake, no feedback reports, the port check, closing a terminal, a project's
  * agent-file status, an empty claim feed, the profile and read-state doors,
  * which refuse any call with no room author before these run, no chat
- * that ran out of usage, and no document channel for a canvas document's reads.
+ * that ran out of usage, no document channel for a canvas document's reads, and no Agent browser.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -25,6 +25,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'notificationReadDeps'
   | 'pushDoorDeps'
   | 'clientErrorDeps'
+  | 'feedbackHistoryDeps'
   | 'portCheckDeps'
   | 'connectionAccessDeps'
   | 'providerKeyDeps'
@@ -38,7 +39,16 @@ export const conformancePersonDoorDeps: Pick<
   | 'canvasDocReadDeps'
   | 'telemetryDestinationDeps'
   | 'publishingDeps'
+  | 'localBrowserDoorDeps'
 > = {
+  // `/api/local-browser`: behind the `local-browser` bar, so a call with no mount pass is refused
+  // before any of these run (DOR-4978).
+  localBrowserDoorDeps: {
+    modes: () => {
+      throw new Error('no Agent browser runs in conformance');
+    },
+    profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+  },
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
   programDeps: {
@@ -95,6 +105,8 @@ export const conformancePersonDoorDeps: Pick<
   continueOptionsDeps: { read: async () => 'no-limit' },
   // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
   clientErrorDeps: { capture: async () => undefined },
+  // `/api/feedback/mine`: this install sent no reports.
+  feedbackHistoryDeps: { list: async () => [] },
   portCheckDeps: { probe: async () => false, personalComputer: () => true },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },
@@ -133,6 +145,7 @@ export const conformancePersonDoorDeps: Pick<
     store: {} as NonNullable<CapabilityDeps['globalMcpPersonDeps']>['store'],
     ledger: {} as NonNullable<CapabilityDeps['globalMcpPersonDeps']>['ledger'],
     agents: () => [],
+    ownerExists: () => true,
   },
   // `/api/session-relay`: the experiment is off, so each door answers its own `/api` 404.
   sessionRelayDeps: {
@@ -162,6 +175,8 @@ export const conformancePersonDoorDeps: Pick<
     docThread: {} as NonNullable<CapabilityDeps['publishingDeps']>['docThread'],
     agentFolderOf: () => undefined,
     agentIdOf: () => undefined,
+    agentNameOf: () => undefined,
+    roomOfChat: () => undefined,
     turnReadOutsideWords: () => false,
     recordMarkRefused: () => undefined,
     markOutside: () => undefined,

@@ -88,8 +88,8 @@ const triggered: TriggerCall[] = [];
  */
 let duringDispatch: () => Promise<void> = () => Promise.resolve();
 
-vi.mock('../../session/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../session/index.js')>()),
+vi.mock('../../session/message-dispatcher.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../session/message-dispatcher.js')>()),
   dispatchMessage: async (opts: TriggerCall) => {
     triggered.push(opts);
     await duringDispatch();
@@ -111,7 +111,7 @@ const { ROOM_MD_FILENAME } = await import('../repo/room-md.js');
 const { setRoomRepoService, tryGetRoomRepoService } = await import('../index.js');
 
 const ROOM_ID = '01ROOMAAAAAAAAAAAAAAAAAAAA';
-const OPERATOR = { name: 'Dorian', email: 'operator@dorkos.local' };
+const OPERATOR = { name: 'Dalton', email: 'operator@dorkos.local' };
 
 /** A trigger request for the room under test. */
 function request(): RoomTurnRequest {
@@ -384,7 +384,7 @@ describe('the production wiring', () => {
       enabled: () => true,
       getRoom: () => room,
       isOwnerAuthor: (authorId) => authorId === 'author-operator',
-      operatorGitName: () => 'Dorian',
+      operatorGitName: () => 'Dalton',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),

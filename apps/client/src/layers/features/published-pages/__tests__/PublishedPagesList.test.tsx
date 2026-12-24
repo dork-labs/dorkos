@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,7 +8,17 @@ import type { PageRow } from '@dorkos/shared/publishing-schemas';
 import type { Transport } from '@dorkos/shared/transport';
 import { createMockPage, createMockTransport } from '@dorkos/test-utils';
 import { TransportProvider } from '@/layers/shared/model';
-import { PublishedPagesList } from '../ui/PublishedPagesList';
+import { PublishedPagesList, type PagesScope } from '../ui/PublishedPagesList';
+
+let currentSearch: Record<string, string | undefined> = {};
+
+// The Pages screen keeps its filters in the address.
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => () => {},
+  useSearch: () => currentSearch,
+  useRouter: () => ({ state: { location: { search: currentSearch } } }),
+}));
 
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.setPointerCapture = () => {};
@@ -24,7 +34,14 @@ const Q3 = createMockPage({
   passwordGeneration: 1,
 });
 
-function setup(pages: PageRow[], over: Partial<Transport> = {}) {
+const WRITER = { agentId: 'agent-writer', name: 'Writer' };
+const OPS = { agentId: 'agent-ops', name: 'Ops' };
+
+function setup(
+  pages: PageRow[],
+  over: Partial<Transport> = {},
+  props: { scope?: PagesScope; density?: 'full' | 'compact' } = {}
+) {
   const transport = createMockTransport({
     listPages: vi.fn().mockResolvedValue({ items: pages, nextCursor: null }),
     ...over,
@@ -33,7 +50,7 @@ function setup(pages: PageRow[], over: Partial<Transport> = {}) {
   render(
     <QueryClientProvider client={client}>
       <TransportProvider transport={transport}>
-        <PublishedPagesList />
+        <PublishedPagesList {...props} />
       </TransportProvider>
     </QueryClientProvider>
   );
@@ -45,23 +62,69 @@ function refusal(code: string, message: string, body: unknown = {}) {
   return Object.assign(new Error(message), { status: 503, code, body });
 }
 
-afterEach(() => cleanup());
+/** The row a page's title sits in. */
+async function rowOf(title: string) {
+  return within((await screen.findByText(title)).closest('li')!);
+}
+
+afterEach(() => {
+  cleanup();
+  currentSearch = {};
+});
 
 describe('PublishedPagesList', () => {
-  it('lists each page with who can open it, and offers Update on shared ones too', async () => {
+  it('names who published each page, where, and who can open it', async () => {
     setup([
-      Q3,
+      createMockPage({ ...Q3, publisher: WRITER, room: { roomId: 'room-1', name: '#launch' } }),
       createMockPage({
         pageId: 'page-x',
         title: 'Launch list',
+        publisher: OPS,
+        room: null,
         waysIn: { list: false, password: true, link: false },
       }),
+      createMockPage({ pageId: 'page-old', title: 'Old notes', publisher: null, room: null }),
     ]);
-    expect(await screen.findByText('Q3 deck')).toBeInTheDocument();
-    expect(screen.getByText(/Only you · Version 2/)).toBeInTheDocument();
-    expect(screen.getByText(/People with the password · Version 1/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Update Q3 deck' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Update Launch list' })).toBeInTheDocument();
+    const q3 = await rowOf('Q3 deck');
+    expect(q3.getByText('Writer')).toBeInTheDocument();
+    expect(q3.getByText('#launch')).toBeInTheDocument();
+    expect(q3.getAllByText('Only you').length).toBeGreaterThan(0);
+    const list = await rowOf('Launch list');
+    expect(list.getByText('Direct chat')).toBeInTheDocument();
+    expect(list.getAllByText('Password').length).toBeGreaterThan(0);
+    expect((await rowOf('Old notes')).getByText('Publisher unknown')).toBeInTheDocument();
+  });
+
+  it('narrows to the filters in the address, and says why nothing matches', async () => {
+    const pages = [
+      createMockPage({ ...Q3, publisher: WRITER }),
+      createMockPage({ pageId: 'page-x', title: 'Launch list', publisher: OPS }),
+    ];
+    currentSearch = { agent: 'agent-ops' };
+    setup(pages);
+    expect(await screen.findByText('Launch list')).toBeInTheDocument();
+    expect(screen.queryByText('Q3 deck')).not.toBeInTheDocument();
+    expect(screen.getByText('1 of 2 pages')).toBeInTheDocument();
+    cleanup();
+    currentSearch = { agent: 'agent-ops', access: 'link' };
+    setup(pages);
+    expect(await screen.findByText('No pages match')).toBeInTheDocument();
+    expect(screen.getByText('Ops hasn’t published a page shared by link.')).toBeInTheDocument();
+  });
+
+  it('asks the server for a room’s or an agent’s pages, never filtering the whole list here', async () => {
+    const listPages = vi.fn().mockResolvedValue({ items: [], nextCursor: null });
+    setup([], { listPages }, { scope: { kind: 'room', roomId: 'room-1' }, density: 'compact' });
+    expect(await screen.findByText('No pages in this room yet')).toBeInTheDocument();
+    expect(listPages).toHaveBeenCalledWith({ limit: 200, roomId: 'room-1' });
+    cleanup();
+    setup(
+      [],
+      { listPages },
+      { scope: { kind: 'agent', agentId: 'agent-ops', name: 'Ops' }, density: 'compact' }
+    );
+    expect(await screen.findByText('Ops hasn’t published a page')).toBeInTheDocument();
+    expect(listPages).toHaveBeenLastCalledWith({ limit: 200, agentId: 'agent-ops' });
   });
 
   it('shows a page`s list, versions and who opened it, never naming a link or password opener', async () => {
@@ -124,7 +187,8 @@ describe('PublishedPagesList', () => {
       .fn()
       .mockResolvedValue({ page: Q3, version: 3, shown: true, versionsDeleted: [] });
     setup([Q3], { previewPageUpdate, updatePage });
-    await user.click(await screen.findByRole('button', { name: 'Update Q3 deck' }));
+    await user.click(await screen.findByRole('button', { name: 'More for Q3 deck' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Update from source' }));
     await waitFor(() => expect(updatePage).toHaveBeenCalled());
     expect(previewPageUpdate).toHaveBeenCalledWith('page-q3');
     expect(updatePage).toHaveBeenCalledWith({
@@ -147,7 +211,8 @@ describe('PublishedPagesList', () => {
         .fn()
         .mockRejectedValue(refusal('not_publishable', 'This can’t be published as a page yet.')),
     });
-    await user.click(await screen.findByRole('button', { name: 'Update Q3 deck' }));
+    await user.click(await screen.findByRole('button', { name: 'More for Q3 deck' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Update from source' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This can’t be published as a page yet.'
     );
@@ -158,7 +223,7 @@ describe('PublishedPagesList', () => {
     const takeDownPage = vi.fn().mockResolvedValue(undefined);
     setup([Q3], { takeDownPage });
     await user.click(await screen.findByRole('button', { name: 'More for Q3 deck' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Take down' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Take down…' }));
     expect(
       await screen.findByText(
         'Its link stops working and its files are deleted. Its open history is cleared.'

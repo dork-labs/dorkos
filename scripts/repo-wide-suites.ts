@@ -49,6 +49,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-cli.test.ts',
   // Reads apps/server/src/services, the side map and the computer wall's baseline (DOR-5158).
   '__tests__/check-computer-wall.test.ts',
+  // Walks apps/server/src from the computer side's roots and reads the closure's baseline (DOR-5158).
+  '__tests__/check-computer-closure.test.ts',
   '__tests__/check-design-tokens.test.ts',
   '__tests__/check-design-tokens-floors.test.ts',
   // Reads AGENTS.md, .claude/, .agents/, .dork/, contributing/ and meta/ (DOR-5645).
@@ -143,6 +145,8 @@ export const REPO_WIDE_SUITES = [
   // Reads the security path list (.github/scripts/fixtures/) through the classifier (DOR-4834).
   '__tests__/text-only-scope.test.ts',
   '__tests__/tsconfig-extends-resolve.test.ts',
+  // Checks that the server's tool census tests it names exist (ledger 261224-000015).
+  '__tests__/verify-preopen-plan.test.ts',
   '__tests__/vitest-projects.test.ts',
   // Runs git ls-files and reads AGENTS.md, the rubric, the heartbeat and every skill (DOR-5064).
   '__tests__/work-order-callers.test.ts',
@@ -161,6 +165,7 @@ export const REPO_WIDE_SUITES = [
   'release/__tests__/backmerge-pick.test.ts',
   'release/__tests__/backmerge.test.ts',
   'release/__tests__/git-data-files.test.ts',
+  'release/__tests__/migration-floor.test.ts',
   'release/__tests__/release-commit-cli.test.ts',
   'release/__tests__/release-commit-commit.test.ts',
   'release/__tests__/release-commit-git-data.test.ts',

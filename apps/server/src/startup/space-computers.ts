@@ -72,9 +72,26 @@ import {
   type SpaceComputerStore,
 } from '../services/space-computers/index.js';
 import { handComputerRecordRule } from '../services/core/capabilities/wire/wire-table.js';
+import { computerFaces } from '../services/core/hub-relay/remote-face/computer-faces.js';
+import { remoteRunRules } from '../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
 import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
+import { getRunRecord } from '../services/runs/index.js';
+import { remoteRunLeases } from '../services/runs/remote-runs/remote-lease.js';
+import {
+  applyRemoteStatus,
+  decideEarlierBoots,
+} from '../services/runs/remote-runs/status-handler.js';
+import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
+import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
+import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
+import { setRemoteQueueSeat } from '../services/session/remote-queue/remote-queue-seat.js';
+import { RemoteWaitWaker } from '../services/runs/remote-runs/remote-waits.js';
+import type { RemoteComputerState } from '../services/runs/remote-runs/remote-admission.js';
+
+/** How often the home looks for remote runs it lost contact with (well under a lease). */
+const LOST_CONTACT_PASS_MS = 30_000;
 
 /**
  * The home's own record's name, until a person renames it.
@@ -126,6 +143,14 @@ export function wireComputerReads(db: Db) {
     placementHostOf(agentId: string): string | undefined {
       const placed = placements.placement(agentId);
       return placed ? hostRefOf(placed.hostId) : undefined;
+    },
+    /**
+     * The computer an agent is placed on, as a host reference, with the agent's home there as
+     * its `agents.sync` answer named it (`null` before it answered), or `null` for none (W15).
+     */
+    placedOn(agentId: string): { hostRef: string; homePath: string | null } | null {
+      const placed = placements.placement(agentId);
+      return placed ? { hostRef: hostRefOf(placed.hostId), homePath: placed.homePath } : null;
     },
   };
 }
@@ -250,8 +275,9 @@ function agentSyncPorts(
 /**
  * Send a placed agent's new facts to its computer whenever Mesh reports a
  * change to it, and take an unregistered one off its computer at once, so no
- * run from there counts as its. Called once, after Mesh starts; nothing on an
- * agent computer.
+ * run from there counts as its; a change also reaches the agent's live remote
+ * runs as a new rules copy where their rules changed. Called once, after Mesh
+ * starts; nothing on an agent computer.
  *
  * @param mesh - Mesh, when it is running.
  */
@@ -259,7 +285,96 @@ export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> 
   mesh?.onAgentsChanged((change) => {
     if (change.kind === 'removed') agentSync()?.agentRemoved(change.agentId);
     else agentSync()?.agentChanged(change.agentId);
+    // A lowered level reaches the agent's live remote runs at once, as a new copy (G9).
+    void remoteRunRules()
+      ?.agentChanged(change.agentId)
+      .catch((error: unknown) => {
+        logger.warn('[SpaceComputers] could not push an agent change to its remote runs', {
+          error: (error as Error).name,
+        });
+      });
   });
+}
+
+/**
+ * Reconcile the runs this home sent a computer with the status it just
+ * applied (step W15, `status-handler.ts`): only runs this home sent to that
+ * very boot are acted on.
+ *
+ * @param recordId - The computer's record, by the join rule; `null` when none.
+ * @param computerId - The computer's channel id.
+ */
+function reconcileRemoteRuns(recordId: string | null, computerId: string): void {
+  const record = getRunRecord();
+  const report = homeComputers.reports.latest(computerId);
+  if (!record || !report || recordId === null) return;
+  try {
+    const deps = {
+      runs: record.store,
+      leases: remoteRunLeases,
+      // A run back in line or decided is let go on its face: its next start renders fresh.
+      release: (runId: string) => computerFaces()?.release(computerId, runId),
+    };
+    applyRemoteStatus(deps, hostRefOf(recordId), report.runs);
+    const decided = decideEarlierBoots(deps, hostRefOf(recordId), report.runs);
+    if (decided.length > 0) {
+      logger.info('[SpaceComputers] decided runs of a computer’s earlier boot', { decided });
+    }
+  } catch (error) {
+    // The next status reconciles again; nothing here is lost by waiting for it.
+    logger.warn('[SpaceComputers] could not reconcile a computer’s runs', {
+      error: (error as Error).name,
+    });
+  }
+}
+
+/**
+ * Serve a chat bound to another computer from the home's remote queue,
+ * through the same queue API as this Mac's (W15, `remote-chat-queue.ts`).
+ *
+ * @param db - The machine store.
+ */
+function seatRemoteQueue(db: Db): void {
+  const queue = new RemoteChatQueue(db);
+  const bindings = new ChatComputerBindings(db);
+  setRemoteQueueSeat({
+    owns: (sessionId) => bindings.get(sessionId) !== undefined,
+    list: (sessionId) => queue.list(sessionId),
+    edit: (sessionId, messageId, edit) => queue.edit(sessionId, messageId, edit),
+    remove: (sessionId, messageId) => queue.remove(sessionId, messageId),
+    clear: (sessionId) => queue.clear(sessionId),
+  });
+}
+
+/**
+ * A computer as the home knows it now: present, the features its live
+ * connection agreed, its boot and whether its outbox is full (W15). The remote
+ * hand-over (`computers/remote-hand-over.ts`) reads the same.
+ *
+ * @param computerId - The computer's channel id.
+ */
+export function remoteComputerStateOf(computerId: string): RemoteComputerState {
+  const report = homeComputers.reports.latest(computerId);
+  return {
+    present: homeComputers.present(computerId),
+    agreed: computerConnection(computerId)?.agreedFeatures ?? [],
+    bootId: report?.bootId ?? null,
+    outboxFull: report?.runs.outboxFull ?? false,
+  };
+}
+
+/** End every remote run whose lease on the home ran out with no contact (W15, `lost-contact.ts`). */
+function endRemoteRunsOutOfContact(): void {
+  const record = getRunRecord();
+  if (!record) return;
+  try {
+    const ended = endLostContact({ runs: record.store, leases: remoteRunLeases });
+    if (ended.length > 0) logger.info('[SpaceComputers] lost contact with remote runs', { ended });
+  } catch (error) {
+    logger.warn('[SpaceComputers] could not end remote runs out of contact', {
+      error: (error as Error).name,
+    });
+  }
 }
 
 /** One audit entry and one notice for a second copy turned away. */
@@ -311,7 +426,15 @@ export async function startSpaceComputers(input: {
   installLaunchFacts(launch);
   const sync = new AgentSync({ ...ports, launch });
   installAgentSync(sync);
-  homeComputers.onReport((computerId) => sync.reportApplied(computerId));
+  // A computer that can take runs again wakes the runs that wait on it (§6.4).
+  const waker = new RemoteWaitWaker(() => getRunRecord()?.effects.wakeAllStarts());
+  homeComputers.onReport((computerId) => {
+    sync.reportApplied(computerId);
+    reconcileRemoteRuns(ports.hostOf(computerId), computerId);
+    waker.noteState(computerId, remoteComputerStateOf(computerId));
+  });
+  setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();
+  seatRemoteQueue(input.db);
   readComputerPresenceFrom({
     present: (computerId) => homeComputers.present(computerId),
     lastHeardAt: (computerId) => homeComputers.presence.lastHeardAt(computerId),

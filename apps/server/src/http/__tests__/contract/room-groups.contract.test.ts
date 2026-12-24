@@ -1197,13 +1197,10 @@ describe('contract: the room routes, driven by hand (login off)', () => {
     const again = await call(server, 'POST', rooms(`/canvas/${documentId}/thread`));
     expectAnswer(again, 200, { threadRootEntryId: thread.json.threadRootEntryId, created: false });
 
-    expectRefusal(
-      await call(server, 'GET', rooms(`/canvas/${documentId}/diff`), undefined, member.header),
-      403,
-      'person_only'
-    );
+    const review = rooms(`/canvas/documents/${documentId}/diff`);
+    expectRefusal(await call(server, 'GET', review, undefined, member.header), 403, 'person_only');
     expectAnswer(
-      await call(server, 'GET', rooms(`/canvas/${documentId}/diff`)),
+      await call(server, 'GET', review),
       400,
       problemBody('invalid_request', {
         detail:
@@ -1211,7 +1208,7 @@ describe('contract: the room routes, driven by hand (login off)', () => {
       })
     );
     expectAnswer(
-      await call(server, 'PUT', rooms(`/canvas/${documentId}/diff`), {}),
+      await call(server, 'PUT', rooms(`/canvas/documents/${documentId}/diff`), {}),
       400,
       VALIDATION_FAILED
     );

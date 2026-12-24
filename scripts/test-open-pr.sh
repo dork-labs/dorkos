@@ -240,7 +240,7 @@ for reason in 'waiting on Security for the token change' 'waits on Security' 'Se
   check "--hold '$reason' runs no gh" '' "$(cat "$GH_LOG")"
 done
 for reason in 'ships with the release on Friday' 'after #5701; Security reviewed it already' \
-  'external: waiting on the npm org transfer' 'freeze until Dorian decides' 'security fix not ready yet, upstream patch pending' \
+  'external: waiting on the npm org transfer' 'freeze until the owner decides' 'security fix not ready yet, upstream patch pending' \
   'waiting on QA' 'stacked on DOR-5098 work, lands after DOR-5099'; do
   open --hold "$reason"
   check "--hold '$reason' (a reason no gate sees) opens" 0 "$rc"
@@ -294,6 +294,27 @@ check '--dry-run prints the labels' yes "$(has "$out" 'labels: review:light,hold
 check '--dry-run prints the create command' yes "$(has "$out" 'pr create --base main --head topic')"
 check '--dry-run prints the draft flag' yes "$(has "$out" '--draft')"
 check '--dry-run prints the hold comment' yes "$(has "$out" 'pr comment')"
+
+# --- the optional preopen proof (Dec 23) ------------------------------------
+# A local `pnpm check preopen` is optional, so no proof only warns: the exit
+# code and the open are unchanged. A proof the proof CLI accepts drops the line.
+# It touches e.ts, as case 227 did: the refusal cases below commit to that file.
+branch 'feat(server): x' apps/server/src/services/widgets/e.ts changelog/unreleased/261120-000014-x.md
+proof_warning="open-pr: warning: no preopen proof for $(git -C "$work" rev-parse --short=12 HEAD)"
+open
+check 'no preopen proof: it still opens, at exit 0' "0,yes" "$rc,$(created)"
+check 'no preopen proof: it warns' yes "$(has "$out" "$proof_warning")"
+check 'the warning says the run is optional' yes "$(has "$out" '(optional; CI still judges)')"
+open --dry-run
+check 'no preopen proof, dry run: it warns, at exit 0' "0,yes" "$rc,$(has "$out" "$proof_warning")"
+proofs="$(git -C "$work" rev-parse --path-format=absolute --git-common-dir)/dorkos-verify-proof"
+mkdir -p "$proofs"
+jq -cn --arg sha "$(git -C "$work" rev-parse HEAD)" --arg tree "$(git -C "$work" rev-parse 'HEAD^{tree}')" \
+  '{sha: $sha, tree: $tree, level: "preopen", excluded: [], finished: true, turboRuns: 1, passedAt: "2026-12-23T00:00:00.000Z"}' \
+  >"$proofs/$(git -C "$work" rev-parse HEAD).preopen"
+open
+check 'a preopen proof: it opens, at exit 0' "0,yes" "$rc,$(created)"
+check 'a preopen proof: no warning' no "$(has "$out" 'no preopen proof')"
 
 # --- provenance and output ----------------------------------------------------
 # The line is version 2, built by scripts/provenance/provenance-line.ts. These

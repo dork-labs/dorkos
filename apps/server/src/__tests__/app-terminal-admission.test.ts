@@ -265,8 +265,8 @@ describe('main HTTP admission through the real app', () => {
     // `heartbeats` §12); both are capabilities the mount serves now (DOR-4978).
     // 72 -> 71: the `/assets` trap is no longer an Express mount; it lives in
     // `http/client-files.ts`, and is asked for by hand below.
-    // 71 -> 72: `/api/remote-access`, the remote access report and actions (DOR-2086); every
-    // one is a capability the mount serves now (DOR-4978), so it is asked for by hand below.
+    // 71 -> 72: `/api/remote-access`, the remote access report and actions (DOR-2086).
+    expect(mounts).toContain('/api/remote-access');
     // 72 -> 70: the API docs are one `/api` mount on Hono (`routes/api-docs.ts`),
     // so their two paths are asked for by hand below too.
     // 70 -> 71: `/api/onboarding`, the first-run routes (spec `one-minute-onboarding` §4).
@@ -281,10 +281,9 @@ describe('main HTTP admission through the real app', () => {
     // same `/` mount on Hono (`routes/a2a.ts`, DOR-2809), so they are asked for
     // by hand below.
     expect(mounts).toContain('/');
-    // 68 -> 67: the signed Relay webhook is no longer its own Express parser
-    // mount; it is a route of the `/api/relay` group on Hono, whose raw bytes
-    // a body rule keeps (`routes/relay-webhooks.ts`), so it is asked for by
-    // hand below.
+    // 68 -> 67: the signed Relay webhook was no longer its own Express parser
+    // mount; it became a route of the `/api/relay` group on Hono, and it is gone
+    // now (spec `one-wake-and-watchers` §10.6).
     // 67 -> 69: the two space groups' gates are `use` mounts of their own on
     // Hono (`/api/community-connections/*`, `/api/communities/*`), beside the
     // groups' `route` mounts (DOR-2815).
@@ -317,8 +316,8 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/devices');
     // 80 -> 81: the forced-limit seam for re-seating, test runtime only (DOR-3143).
     expect(mounts).toContain('/api/test/account-world');
-    // 81 -> 82: the MCP servers a person adds for every agent (DOR-3213).
-    expect(mounts).toContain('/api/mcp-servers');
+    // 81 -> 82: the MCP servers a person adds for every agent (DOR-3213); asked for by hand since
+    // their last route moved onto the capability mount (DOR-4978, 69 -> 68).
     // 82 -> 83: the step-up before a task change, on the bare path (DOR-3330).
     expect(mounts).toContain('/api/tasks');
     // 83 -> 84: every chat running now, ahead of `/api/sessions` (DOR-3460).
@@ -358,7 +357,6 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
     // 68 -> 69: the owner's own view of a published page, read-only (canvas-html).
     expect(mounts).toContain('/api/page-views');
-    // 69 -> 68: remote access's last actions moved there too (DOR-4978).
     expect(mounts).toHaveLength(68);
     const byHand = [
       '/',
@@ -369,7 +367,6 @@ describe('main HTTP admission through the real app', () => {
       '/api/connectors/providers',
       '/.well-known/agent-card.json',
       '/a2a',
-      '/api/relay/webhooks/admission-fixture',
       '/api/activity',
       '/api/audit',
       '/api/sessions/running',
@@ -394,12 +391,12 @@ describe('main HTTP admission through the real app', () => {
       '/api/system/load-gate/waiting',
       '/api/templates',
       '/api/mcp-config',
+      '/api/mcp-servers',
       '/api/debug/dispatches',
       '/api/debug/doc-channels',
       '/api/read-cursors/room/admission-fixture',
       '/api/team/admission-fixture/rooms',
       '/api/documents/index',
-      '/api/remote-access/enrolment',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

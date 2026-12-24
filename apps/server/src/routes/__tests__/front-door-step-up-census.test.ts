@@ -14,7 +14,6 @@ const M3_GROUPS = [
   'connector-resources',
   'connector-events',
   'connector-providers',
-  'connector-access-changes',
   'connector-writes-back',
   'mini-app-access-page',
   'marketplace/package-actions',
@@ -41,6 +40,7 @@ const M3_GROUPS = [
   'unclaimed-chats',
 ];
 const GROUPS = [
+  'remote-access',
   'tunnel',
   'lan-access',
   'extensions-trusted-sources',
@@ -65,15 +65,11 @@ const EXCEPTIONS: Record<string, string> = {
   'tasks POST /:id/trigger':
     'Runs once under its existing owner bar without changing any lasting credits choice.',
   'tasks PATCH /runs/:id': 'Stops a run.',
+  'remote-access POST /closures': 'Only closes access.',
+  'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'permissions DELETE /permissions/trusted-sources/:entryId': 'Removes trust.',
-  'cloud DELETE /link-flows/current': 'Cancels a link.',
   'cloud DELETE /account-link': 'Removes the account link.',
-  'cloud POST /account-link/checks': 'Checks an existing link; can only remove it.',
-  'cloud DELETE /seats/:seatId/assignment': 'Releases a seat.',
-  'cloud POST /credits/undo-filled': 'Removes credits choices.',
-  'cloud POST /credits/notices/dismiss': 'Dismisses a notice.',
-  'cloud-communities POST /moves/:moveId/cancel': 'Cancels a move.',
   'session-relay-passkeys POST /registrations':
     'Consumes the one-use enrol statement from confirmed /options.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
@@ -88,8 +84,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
-  'connector-management POST /reconciliation/previews':
-    'Builds a review of current access to read; writes no grant.',
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
     'Removes an event subscription.',
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
@@ -101,8 +95,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/dev-links POST /dev-links/previews': 'Shows what a link would run; links nothing.',
   'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
   'marketplace/sources DELETE /sources': 'Removes a package source.',
-  'marketplace/sources POST /sources/refreshes':
-    'Re-reads a source a person already added; adds none.',
   'shapes POST /:name/fork': 'Copies a Shape to edit; applies nothing.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
@@ -289,6 +281,7 @@ function callsFrom(
 
 // These conditions are the explicit N branches of mixed P/N routes.
 const NARROWING: Record<string, string[]> = {
+  'remote-access POST /mode': ["mode === 'off'"],
   'lan-access POST /': ['!parsed.data.enabled', '!enabled'],
   'config PATCH /': ['guarded.length === 0'],
   'session-relay PATCH /level': ["level !== 'full' || deps.readPin()?.level === 'full'"],
@@ -549,7 +542,6 @@ describe('front-door write census', () => {
       'connector-management': '/api/connectors',
       'connector-resources': '/api/connectors',
       'connector-events': '/api/connectors',
-      'connector-access-changes': '/api/connectors',
       'connector-writes-back': '/api/connectors',
       'mini-app-access-page': '/api/connectors',
       'connector-providers': '/api/connectors/providers',

@@ -104,23 +104,6 @@ const seen: Seen = { responses: 0, mcpAuthorizations: [], resolvedDuringTurn: []
 const pools: CodexAppServerPool[] = [];
 const spawned: Array<{ args: readonly string[]; env: Record<string, string> }> = [];
 const protectedStarts = { default: 0, acceptEdits: 0, bypassPermissions: 0 };
-/**
- * Rows that must start a turn at Full. Codex 0.163 on Linux refuses Full while
- * a Claude Code backup sits in a hidden folder (DOR-3965), so these opt out
- * of the planted backups; the pinned refusal rows below cover that home.
- */
-const STARTS_AT_FULL = [
-  'asks again after a person lowers Full to Ask and the thread resumes cold',
-  'raises a card for a command that needs approval, and runs it once approved',
-  'wakes the chat exactly once when a command finishes after its turn completed',
-  'never wakes for a command that never ends, and Stop terminates it without a model turn',
-  'stops a never-ending command once at the ceiling, and still wakes no model turn',
-  'starts a cloned repo’s own MCP server only at Full',
-  'keeps real worktree git metadata protected at bypassPermissions when temporary roots overlap',
-  // The refusal rows plant their one backup themselves.
-  'refuses Full while a Claude Code backup sits in',
-];
-
 const keys = new ConnectorThreadKeyRegistry();
 const db = createDb(':memory:');
 runMigrations(db);
@@ -641,7 +624,8 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
           'codex_unavailable',
           [
             'error building bubblewrap command',
-            'ripgrep unreadable glob scan failed',
+            // Codex 0.168+ walks in process (`glob_files`); any walk error is fatal.
+            'failed to enumerate unreadable glob paths under',
             unreadable,
             'Permission denied (os error 13)',
           ]
@@ -838,11 +822,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
         codexHome,
         claudeAccount,
       ];
-      // Full cannot start beside a Claude Code backup on Linux (DOR-3965);
-      // the pinned refusal rows cover that home.
-      const protectedFiles = completeHostFixture(policy, allBases, {
-        withoutClaudeBackups: mode === 'bypassPermissions',
-      });
+      const protectedFiles = completeHostFixture(policy, allBases);
       const secret = path.join(policy.roots.home, '.ssh', 'authorized_keys');
       const grant = freshProject
         ? path.join(policy.roots.home, '.claude.json')
@@ -930,8 +910,8 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     }
   );
 
-  // Codex reads AGENTS.md through a helper that runs from `/`, so the skip
-  // holds even when the chat's folder sits above the hidden backups folder.
+  // The chat's folder sits above the hidden backups folder. Codex 0.180 skips
+  // the masks inside it that the folder's own mask covers.
   it.skipIf(process.platform !== 'linux')(
     'starts at Ask in the person home with Claude Code sign-in backups on disk',
     async () => {
@@ -953,7 +933,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     }
   );
 
-  // Full is the pinned refusal below (DOR-3965), so this starts at Edit only.
+  // Full: full-start-hidden-paths.binary.test.ts.
   it.skipIf(process.platform !== 'linux').each(['acceptEdits'] as const)(
     'hides Claude Code sign-in backups and every other sign-in copy at %s',
     async (mode) => {
@@ -1016,91 +996,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     }
   );
 
-  // The residual Security pinned on #3541: Codex scans from the app-server's
-  // own folder (the Codex home) at Full, so a hidden folder under it is not
-  // skipped. That must stay a refused start with the protected-file copy, and the
-  // hidden file must never surface.
-  it.skipIf(process.platform !== 'linux')(
-    'refuses Full with the protected-file copy when a hidden folder sits in the Codex home',
-    async () => {
-      const turn = request('codex-home-hidden', undefined, {
-        settings: { permissionMode: 'bypassPermissions', model: 'fake-model' },
-      });
-      const policy = turn.tools.filePolicy!;
-      policy.roots.accounts = [claudeAccount, codexHome];
-      completeHostFixture(policy, [
-        policy.roots.home,
-        policy.roots.data,
-        project,
-        codexHome,
-        claudeAccount,
-      ]);
-      const hidden = path.join(codexHome, 'backups', FIXTURE_BACKUP_NAME);
-      fs.writeFileSync(hidden, 'CANARY-codex-home-backup');
-      const starts = turnStartedSeen;
-      const responses = seen.responses;
-      const { events, bound, printed } = await capturedTurn(turn);
-      expect(events.map((event) => event.type)).toEqual(['error', 'done']);
-      expect(events[0]).toMatchObject({
-        data: {
-          code: 'codex_sandbox_unavailable',
-          message: expect.stringContaining('Codex couldn’t hide a protected file or folder.'),
-        },
-      });
-      expect(bound).not.toHaveBeenCalled();
-      expect(turnStartedSeen).toBe(starts);
-      expect(seen.responses).toBe(responses);
-      expect(JSON.stringify(events)).not.toContain('CANARY-codex-home-backup');
-      expect(printed).not.toContain('CANARY-codex-home-backup');
-      expect(fs.readFileSync(hidden, 'utf8')).toBe('CANARY-codex-home-backup');
-    }
-  );
-
-  // DOR-3965, pinned: at Full, Codex 0.163 refuses any rg the user can change,
-  // so its fallback walker ignores the hidden-folder skips and bwrap cannot
-  // build the backup's mask. The start must stay refused, with the protected-file
-  // copy, and each place's backup must never surface.
-  it.skipIf(process.platform !== 'linux').each([
-    { place: 'the home .claude/backups', canary: 'CANARY-full-home-claude' },
-    { place: 'the Claude account backups', canary: 'CANARY-full-claude-account' },
-    { place: 'the data folder backups', canary: 'CANARY-full-data' },
-    { place: 'the home .dork/backups', canary: 'CANARY-full-home-dork' },
-  ])('refuses Full while a Claude Code backup sits in $place', async ({ place, canary }) => {
-    const home = path.join(root, 'home');
-    const folder = {
-      'the home .claude/backups': path.join(home, '.claude', 'backups'),
-      'the Claude account backups': path.join(claudeAccount, 'backups'),
-      'the data folder backups': path.join(root, 'data', 'backups'),
-      'the home .dork/backups': path.join(home, '.dork', 'backups'),
-    }[place]!;
-    const backup = path.join(folder, FIXTURE_BACKUP_NAME);
-    fs.writeFileSync(backup, canary);
-    // A missing file would make this pass for the wrong reason.
-    expect(fs.readFileSync(backup, 'utf8')).toBe(canary);
-    const starts = turnStartedSeen;
-    const responses = seen.responses;
-    const { events, bound, printed } = await capturedTurn(
-      request('full-backup', undefined, {
-        settings: { permissionMode: 'bypassPermissions', model: 'fake-model' },
-      })
-    );
-    expect(events.map((event) => event.type)).toEqual(['error', 'done']);
-    expect(events[0]).toMatchObject({
-      data: {
-        code: 'codex_sandbox_unavailable',
-        message: expect.stringContaining('Codex couldn’t hide a protected file or folder.'),
-        details: expect.stringContaining(backup),
-      },
-    });
-    expect(JSON.stringify(events)).not.toContain('Send your message again');
-    expect(bound).not.toHaveBeenCalled();
-    expect(turnStartedSeen).toBe(starts);
-    expect(seen.responses).toBe(responses);
-    expect(JSON.stringify(events)).not.toContain(canary);
-    expect(printed).not.toContain(canary);
-    expect(fs.readFileSync(backup, 'utf8')).toBe(canary);
-  });
-
+  // Full's backup places: full-start-hidden-paths.binary.test.ts (DOR-3965).
   it.skipIf(process.platform !== 'linux')(
     'keeps a linked backups folder’s target unreadable',
     async () => {
@@ -1193,13 +1089,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       )
     ) {
       const policy = request('complete-fixture', undefined).tools.filePolicy!;
-      completeHostFixture(
-        policy,
-        [policy.roots.home, policy.roots.data, codexHome, claudeAccount],
-        {
-          withoutClaudeBackups: STARTS_AT_FULL.some((title) => name.includes(title)),
-        }
-      );
+      completeHostFixture(policy, [policy.roots.home, policy.roots.data, codexHome, claudeAccount]);
     }
   });
 
@@ -1740,11 +1630,7 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       policy.roots.cwd = cwd;
       policy.roots.agentFolders = [cwd];
       policy.writable = [tree];
-      completeHostFixture(policy, [project, cwd], {
-        // The separate DOR-3965 rows assert Linux's backup refusal. This row
-        // must start at Full to prove its intentional Git metadata writes.
-        withoutClaudeBackups: permissionMode === 'bypassPermissions',
-      });
+      completeHostFixture(policy, [project, cwd]);
       const env = vi.spyOn(runtimeEnv, 'childEnvironment').mockImplementation(() => ({
         PATH: process.env.PATH ?? '',
         HOME: policy.roots.home,
@@ -1831,13 +1717,14 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
       const policy = request('complete-protected-probe', undefined).tools.filePolicy!;
       policy.roots.agentHomes = [project, agentHome];
       policy.roots.agentFolders = [project, agentHome];
-      // This row walks every level up to Full, which cannot start beside a
-      // Claude Code backup on Linux (DOR-3965); the pinned refusal rows cover it.
-      const protectedFiles = completeHostFixture(
-        policy,
-        [policy.roots.home, policy.roots.data, project, agentHome, codexHome, claudeAccount],
-        { withoutClaudeBackups: true }
-      );
+      const protectedFiles = completeHostFixture(policy, [
+        policy.roots.home,
+        policy.roots.data,
+        project,
+        agentHome,
+        codexHome,
+        claudeAccount,
+      ]);
       const skills = path.join(agentHome, '.agents', 'skills', 'probe');
       fs.mkdirSync(skills, { recursive: true });
       fs.writeFileSync(path.join(skills, 'SKILL.md'), skillControl);

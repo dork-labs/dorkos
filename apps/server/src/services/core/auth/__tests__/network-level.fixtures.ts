@@ -103,6 +103,7 @@ export const REFUSED: readonly [NetworkRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/relay/adapters'],
   ['front-door', 'PATCH', '/api/relay/adapters/a1/config'],
   ['front-door', 'POST', '/api/relay/bindings'],
+  ['front-door', 'PUT', '/api/agents/a1/send-policy'],
   // Changing and widening a chat route (A1 ruling R6): refused before the mount, as before.
   ['front-door', 'PATCH', '/api/relay/bindings/b1'],
   ['front-door', 'POST', '/api/relay/bindings/widenings'],
@@ -112,7 +113,7 @@ export const REFUSED: readonly [NetworkRefusedSurface, string, string][] = [
   ['front-door', 'POST', '/api/connectors/agent-requests/r1/decision'],
   ['front-door', 'POST', '/api/shell/connector-writes'],
   ['file-writes', 'POST', '/api/rooms/r1/repo/merge'],
-  ['file-writes', 'PUT', '/api/rooms/r1/canvas/d1/diff'],
+  ['file-writes', 'PUT', '/api/rooms/r1/canvas/documents/d1/diff'],
   ['file-writes', 'POST', '/api/diff/revert'],
   ['api-keys', 'POST', '/api/config/mcp/reveal-token'],
   ['api-keys', 'POST', '/api/config/mcp/rotate-token'],

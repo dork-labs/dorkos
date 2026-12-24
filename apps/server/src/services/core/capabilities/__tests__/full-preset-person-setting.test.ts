@@ -28,7 +28,7 @@ import {
   TWO_AGENTS,
   createPermissionWorld,
 } from '../../permissions/__tests__/permission-fixtures.js';
-import { createPermissionsRoutes } from '../../../../routes/permissions.js';
+import { permissionDoors } from '../../../../routes/__tests__/permission-write-mount.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import {
   enforceCapabilityTier,
@@ -102,13 +102,7 @@ let world: ReturnType<typeof createPermissionWorld>;
 /** Set the preset the way a person does, through the route. */
 async function setPreset(preset: string) {
   const app = target.mount(
-    honoGroupListener({
-      path: '/api',
-      routes: createPermissionsRoutes({
-        permissions: world.service,
-        isLoginEnabled: () => false,
-      }),
-    })
+    honoGroupListener(permissionDoors({ permissions: world.service, isLoginEnabled: () => false }))
   );
   const res = await request(app)
     .put('/api/permissions/preset')

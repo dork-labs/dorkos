@@ -72,9 +72,7 @@ vi.mock('@dorkos/shared/trait-renderer', async (importOriginal) => ({
   renderTraits: vi.fn(() => 'rendered-traits'),
 }));
 
-vi.mock('ulidx', async (importOriginal) => ({
-  // The real factory: the agents route now reaches modules that mint ids with it.
-  monotonicFactory: (await importOriginal<typeof import('ulidx')>()).monotonicFactory,
+vi.mock('ulidx', () => ({
   ulid: vi.fn(() => 'MOCK_ULID_001'),
   // The route's caller check (lib/caller-authority) reaches the capability
   // registry, whose relay imports build a monotonic ULID factory at load.
@@ -82,6 +80,7 @@ vi.mock('ulidx', async (importOriginal) => ({
 }));
 
 vi.mock('@dorkos/shared/dorkbot-templates', () => ({
+  DORKBOT_OFF_MESSAGE: 'DorkBot is off on this server.',
   dorkbotClaudeMdTemplate: vi.fn(() => '# DorkBot\n\nYou are DorkBot.'),
 }));
 

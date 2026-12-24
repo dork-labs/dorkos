@@ -71,7 +71,7 @@
     "POST /api/cloud/account-link/checks": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "POST /api/cloud/account/deletion": {
@@ -105,25 +105,25 @@
     "POST /api/cloud/communities/moves/:moveId/cancel": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "POST /api/cloud/credits/notices/dismiss": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "POST /api/cloud/credits/undo-filled": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "DELETE /api/cloud/link-flows/current": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
     },
     "POST /api/cloud/seats/:seatId/assign": {
@@ -133,8 +133,56 @@
     "DELETE /api/cloud/seats/:seatId/assignment": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "account-decision",
+      "bar": "account-owner",
       "reason": "The account, behind its owner bar, as the hand route ran it."
+    },
+    "POST /api/computers": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "PUT /api/computers/running": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "DELETE /api/computers/running": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "POST /api/computers/sign-in-window": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "POST /api/computers/sessions": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "POST /api/computers/control": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "DELETE /api/computers/control": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
+    },
+    "POST /api/computers/input": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
     },
     "PUT /api/config/agents/defaultAgent": {
       "reach": "handler-rules",
@@ -412,15 +460,18 @@
     "PATCH /api/permissions/defaults": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
+      "bar": "decision-authority",
       "reason": "Only narrows from the network: the handler refuses a raise."
     },
     "POST /api/permissions/history/:eventId/reversal": {
       "reach": "refused",
-      "reason": "From the network the handler refuses every Undo; the mount answers not_from_network."
+      "bar": "decision-authority",
+      "reason": "From the network the mount refuses every Undo, before the person bar: not_from_network."
     },
     "PUT /api/permissions/preset": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
+      "bar": "decision-authority",
       "reason": "Only narrows from the network: the handler refuses a raise."
     },
     "PATCH /api/profile": {
@@ -640,6 +691,40 @@
       "reach": "handler-rules",
       "rules": ["none"],
       "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "DELETE /api/rooms/:id/members/:authorId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "A person's own room control: the room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it."
+    },
+    "POST /api/rooms/:id/halt": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "A person's own room control: the room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it."
+    },
+    "POST /api/rooms/:id/halt/:authorId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "A person's own room control: the room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it."
+    },
+    "POST /api/rooms/:id/holds/:authorId/promote": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "A person's own room control: the room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it."
+    },
+    "PUT /api/rooms/:id/canvas/documents/:documentId/diff": {
+      "reach": "list",
+      "reason": "The central network list refuses it before routing (file-writes), as it refused the old path PUT /api/rooms/:id/canvas/:documentId/diff."
+    },
+    "DELETE /api/relay/dead-letters": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "Removing a group of Relay's dead letters: now behind the account-owner bar (the hand route asked nobody), with no network check, so the owner signed in on another device may still clear them."
     }
   }
 }

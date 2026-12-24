@@ -16,7 +16,7 @@ let maxQueueBytes = 65_536
 let maxReviewBytes = 1_048_576
 /// Small enough that the whole list fits in the system confirm dialog.
 let maxBatch = 8
-/// The gate's sensitive-path pattern, copied verbatim so Dorian sees which files
+/// The gate's sensitive-path pattern, copied verbatim so the owner sees which files
 /// the gate itself treats as sensitive. Parity tests pin it to
 /// `.github/scripts/fixtures/security-path-pattern.regex`.
 let gatePathEntries = #"""
@@ -29,8 +29,9 @@ let gatePathEntries = #"""
 ^apps/server/src/(harness-boot|startup/steps/config-and-database)\.ts$
 ^apps/server/src/services/runtimes/connect/(credentials|doe-credentials|persist-provider-credential)\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
-^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth)\.ts$
-^apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch\.ts$
+^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules)\.ts$
+^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
+^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
 ^packages/shared/src/turn-start-(hooks|carries)\.ts$
 ^apps/server/src/__tests__/setup/space-sources\.ts$
 ^apps/server/src/services/runtimes/claude-code/(folder-secrets|folder-settings|secret-files|shell-guard)/
@@ -54,10 +55,14 @@ let gatePathEntries = #"""
 ^apps/server/src/services/session/turn-context/index\.ts$
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
 ^packages/shared/src/turn-port\.ts$
+^packages/shared/src/turn-(origin|origin-marks|command-intent)\.ts$
+^packages/shared/src/turn-rules\.ts$
 ^packages/shared/src/(tools-port|computer-records|computer-kit)\.ts$
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/
+^apps/server/src/services/session/turn-port/pause/
+^apps/server/src/services/runs/pause/
 ^apps/server/src/startup/wire-tools/
 ^apps/server/src/services/conversations/chat-origin/chat-rekey\.ts$
 ^apps/server/src/services/session/recovery/rekey-metadata\.ts$
@@ -85,6 +90,8 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/git-status\.ts$
 ^apps/server/src/lib/(caller-authority|caller-principal|file-route-guards|person-without-session|http/account-decision-bar|http/own-origin-write|http/person-bar|http/program-credential)\.ts$
 ^apps/server/src/lib/secret-store/
+^apps/server/src/lib/sends/
+^apps/server/src/lib/program-reach/
 ^apps/server/src/lib/trusted-origins\.ts$
 ^apps/server/src/services/communities/remote/
 ^apps/server/src/env\.ts$
@@ -98,6 +105,7 @@ let gatePathEntries = #"""
 ^drizzle/
 (^|/)drizzle/
 ^packages/shared/src/schemas\.ts$
+^packages/shared/src/ui-state-schema\.ts$
 ^packages/shared/src/(signed-in-devices|canvas-doc-routes)\.ts$
 ^packages/cli/src/lib/agent-browser/
 ^packages/cli/src/(consent-config-store|harness-consent|harness-[a-z-]+)\.ts$
@@ -154,6 +162,10 @@ let gatePathEntries = #"""
 ^apps/server/src/lib/relay/
 ^apps/server/src/services/canvas/doc-channel/writes/authority-policy\.ts$
 ^apps/server/src/services/session/browser-seat/ui-control\.ts$
+^apps/server/src/services/rooms/seat/
+^apps/server/src/services/session/running-chats/chat-count-kit-tool\.ts$
+^apps/server/src/services/canvas/seat/
+^apps/server/src/services/session/browser-seat/(room-canvas-write|read-canvas-document|ui-state-report)\.ts$
 ^apps/server/src/startup/steps/rooms\.ts$
 ^apps/server/src/startup/steps/connector-services\.ts$
 ^apps/server/src/services/rooms/manage/room-turn-control\.ts$
@@ -183,6 +195,10 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/person-gate\.ts$
 ^apps/server/src/startup/programs\.ts$
 ^apps/server/src/startup/space-computers\.ts$
+^apps/server/src/startup/computers/remote-hand-over\.ts$
+^apps/server/src/startup/hub/key-audit\.ts$
+^apps/server/src/startup/steps/after-listen\.ts$
+^apps/server/src/config/background-deadline\.ts$
 ^apps/server/src/services/core/mac-home/
 ^apps/server/src/startup/mac-home/
 ^apps/server/src/lib/(request-classifier|server-role)\.ts$
@@ -319,7 +335,7 @@ func touchesGate(_ path: String) -> Bool {
 
 /// First 16 hex (64 bits, so it cannot be ground) of SHA-256 over the sorted
 /// `<pr> <sha>` lines, each ending in a newline, shown as four groups of four. `enqueue.sh --digest` computes the same value from Security's side;
-/// Dorian approves only when the two match.
+/// The owner approves only when the two match.
 func listDigest(_ entries: [QueueEntry]) -> String {
   let text = Set(entries.map { "\($0.pr) \($0.sha)" }).sorted().map { $0 + "\n" }.joined()
   let hex = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -340,7 +356,7 @@ func terminalSafe(_ text: String, limit: Int = 72) -> String {
 }
 
 /// A HINT, not proof: any agent can write the review folder. It filters honest
-/// mistakes; the file list Dorian reads and the list digest are the real checks.
+/// mistakes; the file list the owner reads and the list digest are the real checks.
 /// Matches only `pr-<n>.md` or `pr-<n>-….md` that names the exact SHA.
 func reviewNamesSHA(fileName: String, contents: Data, pr: Int, sha: String) -> Bool {
   guard fileName.range(of: "^pr-\(pr)([^0-9][^/]*)?\\.md$", options: .regularExpression) != nil

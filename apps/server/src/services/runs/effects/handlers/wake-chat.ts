@@ -58,6 +58,10 @@ export interface WakeChatDeps {
   wakes?: WatcherDeliveryDeps['wakes'];
   /** The room a chat is bound to, if any (`WatcherDeliveryDeps.roomForSession`). */
   roomForSession?: WatcherDeliveryDeps['roomForSession'];
+  /** A scheduled run's chat's own level (`WatcherDeliveryDeps.scheduleCeilingOf`). */
+  scheduleCeilingOf?: WatcherDeliveryDeps['scheduleCeilingOf'];
+  /** Whose beat a chat is (`WatcherDeliveryDeps.beatOfChat`). */
+  beatOfChat?: WatcherDeliveryDeps['beatOfChat'];
   /** The clock, epoch ms, for what an expiry writes. */
   now?: () => number;
 }
@@ -97,9 +101,16 @@ export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
         const watcher = WatcherWakePayloadSchema.safeParse(effect.payload);
         if (!watcher.success) return { kind: 'drop', reason: 'unreadable_payload' };
         if (!deps.wakes) return { kind: 'drop', reason: 'no_wake_store' };
-        const { wakes, runs, port, roomForSession } = deps;
+        const { wakes, runs, port, roomForSession, scheduleCeilingOf, beatOfChat } = deps;
         return deliverWatcherWake(
-          { wakes, runs, port, ...(roomForSession ? { roomForSession } : {}) },
+          {
+            wakes,
+            runs,
+            port,
+            ...(roomForSession ? { roomForSession } : {}),
+            ...(scheduleCeilingOf ? { scheduleCeilingOf } : {}),
+            ...(beatOfChat ? { beatOfChat } : {}),
+          },
           effect,
           watcher.data.fireId,
           ctx
@@ -144,7 +155,8 @@ export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
       const source = sourceOf(effect.payload);
       if (source === 'watcher') {
         // A fire that ended with no run (dropped, or failed for good) gets its outcome, so it
-        // never holds a later fire of its registration (one-wake §5.3 step 2).
+        // never holds a later fire of its registration (one-wake §5.3 step 2). One kept for a
+        // beat already has its outcome, which `dropFire` never overwrites.
         const watcher = WatcherWakePayloadSchema.safeParse(effect.payload);
         if (watcher.success && !deps.runs.findByStartKey(effect.key)) {
           deps.wakes?.dropFire(watcher.data.fireId);

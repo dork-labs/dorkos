@@ -26,21 +26,32 @@ const publishedPagesKey = ['published-pages'] as const;
 /** The biggest page the server answers, so a list is one call for nearly everyone. */
 const PAGE = 200;
 
+/** One room's or one agent's pages, filtered by the server (only the owner gets any). */
+export type PagesFilter = { roomId: string } | { agentId: string };
+
 /**
- * Every page on the person's DorkOS Publish account, page after page.
+ * Every page on the person's DorkOS Publish account, page after page, or one
+ * room's or agent's when `filter` names one. The server does that filtering,
+ * never this client: a room member who isn't the owner gets none.
  *
  * Never retried: a refusal such as "no account" is an answer, not a blip, and
  * the screen offers its own Try again.
+ *
+ * @param filter - A room or an agent, or none for every page.
  */
-export function usePublishedPages() {
+export function usePublishedPages(filter?: PagesFilter) {
   const transport = useTransport();
   return useQuery<PageRow[]>({
-    queryKey: publishedPagesKey,
+    queryKey: filter ? [...publishedPagesKey, 'list', filter] : publishedPagesKey,
     queryFn: async () => {
       const all: PageRow[] = [];
       let cursor: string | undefined;
       do {
-        const page = await transport.listPages({ limit: PAGE, ...(cursor ? { cursor } : {}) });
+        const page = await transport.listPages({
+          limit: PAGE,
+          ...filter,
+          ...(cursor ? { cursor } : {}),
+        });
         all.push(...page.items);
         // A cursor that repeats would read the same page forever; stop instead.
         cursor = page.nextCursor && page.nextCursor !== cursor ? page.nextCursor : undefined;

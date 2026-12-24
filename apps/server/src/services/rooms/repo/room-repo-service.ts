@@ -281,7 +281,7 @@ export class RoomRepoService {
    *    reading it would give, so an agent probing room ids learns nothing.
    * 3. **The room is archived** — `ROOM_ARCHIVED`.
    *
-   * **Any member may do it, an agent included** (DOR-3468, Dorian's call). What
+   * **Any member may do it, an agent included** (DOR-3468, the owner's call). What
    * was an owner gate here is gone: seeing the room is the whole check, and only
    * a member or the owner sees one. It grants the room files and nothing else:
    * merging someone else's copy and repairing the shared copy stay owner-only,

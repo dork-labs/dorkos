@@ -675,7 +675,7 @@ describe('the launch options every Claude Code turn is given', () => {
   });
 
   it('launches a teammate’s turn as any other: notes, profile, grants and process (DOR-3440)', async () => {
-    // Red when: a teammate's turn is launched apart again, which is the lowering Dorian removed.
+    // Red when: a teammate's turn is launched apart again, which is the lowering the owner removed.
     const asked: Array<Record<string, unknown> | undefined> = [];
     vi.mocked(buildSystemPromptAppend).mockImplementation(async (_home, _cwd, _gates, options) => {
       asked.push(options as Record<string, unknown> | undefined);
@@ -1032,9 +1032,9 @@ describe('folder grants on the launch (spec `agent-home-desk` §4.2)', () => {
       ...personOnlyFileRules(resolveDorkHome()),
       // And every agent home's self-grant files, on every launch (DOR-3068 S1).
       ...agentHomesSelfGrantRules(resolveDorkHome(), 'launch'),
-      // Project plugins and runtime settings are protected in every checkout.
+      // Project plugins and runtime settings are protected in every checkout, from MultiEdit too.
       ...['.dork/plugins/**', ...configs].flatMap((file) =>
-        writers.map((tool) => `${tool}(//**/${file})`)
+        ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].map((tool) => `${tool}(//**/${file})`)
       ),
       // And the browser sign-in stores in the home folder, on every launch (DOR-4136).
       ...HOME_PERSON_ONLY_RULES,

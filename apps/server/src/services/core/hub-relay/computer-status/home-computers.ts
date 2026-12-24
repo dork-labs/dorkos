@@ -22,11 +22,13 @@
 import { createHash } from 'node:crypto';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import { wireFeatureRefusal } from '@dorkos/shared/wire/features';
-import type {
-  ComputerStatusAnswer,
-  ComputerStatusCall,
-  ComputerStatusRefusals,
+import {
+  COMPUTER_STATUS_MAX_RENEWALS,
+  type ComputerStatusAnswer,
+  type ComputerStatusCall,
+  type ComputerStatusRefusals,
 } from '@dorkos/shared/wire/status';
+import type { SignedRulesCopy } from '@dorkos/shared/wire/rules';
 import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
 import { logger } from '../../../../lib/logger.js';
 import type { HubComputerConnection } from '../computer-connection.js';
@@ -70,6 +72,8 @@ export interface StatusLink {
   statusAt: number | null;
   /** What its hello said. */
   readonly hello: ComputerHello;
+  /** The features both sides agreed. */
+  readonly agreed: readonly string[];
 }
 
 /** A boot key's digest: the home keeps this, never the key. */
@@ -97,6 +101,7 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
   /** Each computer's latest report. */
   readonly reports: ComputerReports;
   private record: ComputerRecordPort | null = null;
+  private renewals: ((computerId: string) => SignedRulesCopy[]) | null = null;
   private readonly reportListeners = new Set<(computerId: string) => void>();
 
   /**
@@ -127,6 +132,17 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
    */
   setRecord(port: ComputerRecordPort | null): void {
     this.record = port;
+  }
+
+  /**
+   * Give the home its rules renewals (W10: `HomeRules.renewalsFor`). Each
+   * status answer on a connection that agreed `rules.copy` carries them while
+   * the computer is present. `null` withdraws it.
+   *
+   * @param source - The renewals for one computer, at most 24.
+   */
+  setRenewals(source: ((computerId: string) => SignedRulesCopy[]) | null): void {
+    this.renewals = source;
   }
 
   /**
@@ -198,10 +214,31 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     const refusals = call.refusals;
     if (applied && refusals) this.toRecord((port) => port.refused(computerId, refusals));
     if (applied) this.toListeners(computerId);
+    const renewals = this.renewalsFor(computerId, link);
     return {
       kind: 'answer',
-      body: { ok: true, earlierCalls: this.calls.earlier(computerId, end) },
+      body: {
+        ok: true,
+        earlierCalls: this.calls.earlier(computerId, end),
+        ...(renewals.length > 0 ? { renewals } : {}),
+      },
     };
+  }
+
+  /**
+   * The renewals a status answer carries: only under `rules.copy`. Only a live
+   * connection's status gets here, and it has just renewed the presence
+   * lease, so the computer is present by construction: that, not a second
+   * check here, is what bounds renewals until W18's runner lease.
+   */
+  private renewalsFor(computerId: string, link: StatusLink): SignedRulesCopy[] {
+    if (!this.renewals || !link.agreed.includes('rules.copy')) return [];
+    try {
+      return this.renewals(computerId).slice(0, COMPUTER_STATUS_MAX_RENEWALS);
+    } catch (error) {
+      logger.warn('[HubRelay] Could not renew rules copies', { error: (error as Error).name });
+      return [];
+    }
   }
 
   /** Tell each listener a report was applied; a listener's throw is logged. */

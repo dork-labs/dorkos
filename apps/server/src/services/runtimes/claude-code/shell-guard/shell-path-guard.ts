@@ -110,6 +110,8 @@ export interface ShellGuardOptions {
   goingOnWithoutCheck?: () => boolean;
   /** Writes the refused call to the audit log. */
   recordRefusal: ShellRefusalRecorder;
+  /** The id the turn was sent under, where its rules object is held. */
+  sessionId?: string;
   /** Reports what the hook decided. */
   log: {
     info(message: string, data: Record<string, unknown>): void;
@@ -127,7 +129,7 @@ export function createShellPathGuardHook(
   session: CeilingedMode<PermissionModeId>,
   options: ShellGuardOptions
 ): HookCallback {
-  const { roots, check, goingOnWithoutCheck, recordRefusal, log } = options;
+  const { roots, check, goingOnWithoutCheck, recordRefusal, sessionId, log } = options;
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse') return {};
     if (!SHELL_TOOLS.has(hookInput.tool_name)) return {};
@@ -159,7 +161,7 @@ export function createShellPathGuardHook(
     const start = typeof hookInput.cwd === 'string' && hookInput.cwd ? hookInput.cwd : null;
     // At Full the shell reads what it names: the stated limit of that level.
     const runsAtFull = gatePermissionMode(session) === 'bypassPermissions';
-    const full = chosenFullAutonomy(session) || runsAtFull;
+    const full = chosenFullAutonomy(session, sessionId) || runsAtFull;
     let result: Awaited<ReturnType<ShellChecker>>;
     let where: ShellGuardRoots | undefined;
     try {

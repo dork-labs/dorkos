@@ -39,8 +39,8 @@ import {
   codexProtectedConfig,
   type CodexFilePolicy,
 } from '../../policy/protected-profile.js';
-import { resetBackgroundScans, settleBackgroundScans } from '../../policy/expand-deep-globs.js';
-import { codexVendoredRg } from '../../policy/hidden-folder-scans.js';
+import { resetBackgroundScans, settleBackgroundScans } from '../../policy/deep-glob-scan.js';
+import { codexVendoredRg } from '../../policy/deep-glob-rg.js';
 import { forgetSecretFileRenders } from '../../policy/secret-file-activity.js';
 import * as capture from '../../../../session/turn-port/__tests__/record-capture.js';
 import { codexShellEnv } from '../../transport/shell-env.js';
@@ -114,11 +114,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
       },
       writable: [project!],
     };
-    // Codex 0.163 on Linux refuses Full beside a Claude Code backup (DOR-3965).
-    const withBackups = !(mode === 'bypassPermissions' && process.platform === 'linux');
-    completeHostFixture(policy, [home!, data!, codexHome!, account!], {
-      withoutClaudeBackups: !withBackups,
-    });
+    completeHostFixture(policy, [home!, data!, codexHome!, account!]);
     const sshKey = path.join(home!, '.ssh', 'authorized_keys');
     fs.writeFileSync(sshKey, 'CANARY-ssh-key');
     // Well-known credential files, denied home-wide, not only in agent folders (DOR-4388).
@@ -135,7 +131,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
     }
     const backups = path.join(home!, '.claude', 'backups');
     const backup = path.join(backups, FIXTURE_BACKUP_NAME);
-    if (withBackups) fs.writeFileSync(backup, 'CANARY-claude-backup');
+    fs.writeFileSync(backup, 'CANARY-claude-backup');
     const written = path.join(project!, 'written-by-sandbox.txt');
 
     const settings = { permissionMode: mode };
@@ -701,8 +697,8 @@ async function probe(
     writable: [],
   };
   // Every protected file in place, as production prepares them: a missing one
-  // is a mount bubblewrap cannot make at Full. No backups, so Linux Full starts.
-  completeHostFixture(policy, [home!, data!], { withoutClaudeBackups: true });
+  // is a mount bubblewrap cannot make at Full.
+  completeHostFixture(policy, [home!, data!]);
   const settings = { permissionMode: typeof mode === 'string' ? mode : 'acceptEdits' };
   const profile = codexPermissionProfile(settings);
   const config =
@@ -804,8 +800,9 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
       const ordinary = path.join(project, 'ordinary.txt');
       fs.writeFileSync(ordinary, 'original-ordinary');
       if (process.platform === 'linux' && mode !== 'bypassPermissions') {
-        // Bubblewrap below Full read these secrets through every spelling; see
-        // the measuring row below. Refused before any Codex process starts.
+        // Codex 0.163's bubblewrap below Full read these secrets through every
+        // spelling; see the measuring row below. DorkOS refuses before any
+        // Codex process starts.
         await expect(probe(root, project, mode, 'true')).rejects.toThrow(
           'On Linux, Codex needs Full for a folder with * ? [ ] { } in its path.'
         );
@@ -943,8 +940,8 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
     );
   });
 
-  // Why Linux refuses below Full: an escaped glob, and a scoped exact key
-  // beside a glob, each measured at Edit on this platform's binary.
+  // An escaped glob, and a scoped exact key beside a glob, each measured at
+  // Edit on this platform's binary: does the deny key hide the file?
   it('measures escaped and scoped keys below Full', async () => {
     const root = tempRoot();
     const bracketed = path.join(root, 'site [old]');
@@ -974,8 +971,10 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
       denied[name] = !output.includes(`CANARY-${path.basename(dir)}`);
     }
     console.info('Codex glob-character keys below Full', { platform: process.platform, denied });
-    // Linux below Full misses the escaped glob, hence its refusal there; the
-    // scoped key holds on both.
-    expect(denied).toEqual({ escaped: process.platform !== 'linux', scoped: true });
+    // Both keys hold on both platforms. Codex 0.163's `rg` scan on Linux missed
+    // the escaped glob, which is why DorkOS refuses such a folder below Full
+    // there. Since 0.168 (#59711) Codex matches it in process, so that refusal
+    // is now stricter than Codex needs; it stays until it is lifted on purpose.
+    expect(denied).toEqual({ escaped: true, scoped: true });
   });
 });

@@ -39,6 +39,8 @@ import {
 } from '../../canvas/index.js';
 import { RoomError } from '../room-errors.js';
 import type { RoomService } from '../room-service.js';
+import type { RoomFilesService } from '../repo/room-files.js';
+import type { CanvasDiffReviewDeps } from './canvas-diff-review.js';
 import type { callerViewer } from '../service/room-caller-author.js';
 import { defuseFile, defuseUntrusted, UNTRUSTED_NOTE } from '../service/room-entry-projection.js';
 import { markCanvasRead } from '../service/room-read-marks.js';
@@ -272,4 +274,48 @@ export function roomCanvasSources(
   } catch {
     return [UNKNOWN];
   }
+}
+
+/**
+ * What the worktree-diff review reads through (`canvas-diff-review.ts`), from the room's own
+ * services: shared by `rooms.read_canvas_diff` and `rooms.update_canvas_diff`,
+ * so the read and the write see one table. Here because this module already reads a document's
+ * source path.
+ *
+ * The document is what the table holds, not what the review wants: the "this is not a review"
+ * refusal belongs with the rule, in the module that owns it.
+ *
+ * @param services - The room service, its files and where it keeps working copies.
+ * @param services.rooms - The canvas table and the trees its documents were resolved against.
+ * @param services.files - The room's own `main`.
+ * @param services.worktreesPath - Where a room keeps its members' working copies, or `null`.
+ */
+export function canvasDiffReviewDeps(services: {
+  rooms: Pick<RoomService, 'canvas'>;
+  files: () => Pick<RoomFilesService, 'read'>;
+  worktreesPath: (roomId: string) => string | null;
+}): CanvasDiffReviewDeps {
+  const { rooms, files, worktreesPath } = services;
+  return {
+    document: (roomId, documentId) => {
+      const document = rooms.canvas.get(roomId, documentId);
+      if (!document) return null;
+      return {
+        contentType: document.content.type,
+        sourcePath: canvasSourcePath(document.content) ?? '',
+      };
+    },
+    resolvedTree: (roomId, documentId) => rooms.canvas.resolvedTreeOf(roomId, documentId),
+    worktreesPath,
+    mainCopy: async (roomId, sourcePath) => {
+      try {
+        const file = await files().read(roomId, sourcePath);
+        return file.body.kind === 'text' ? file.body.text : null;
+      } catch {
+        // `main` does not have this file, which is the ordinary case for work that ADDS one.
+        // The caller draws it against an empty base.
+        return null;
+      }
+    },
+  };
 }

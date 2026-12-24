@@ -36,6 +36,7 @@ import { readStateDoorDeps } from '../read-cursors.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { roomDoorGroup } from '../../http/__tests__/composed-listener.js';
 import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { mountBetterAuth } from '../../http/better-auth.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
@@ -54,6 +55,8 @@ const fixtureServer = fixtureTarget.server;
 function buildApp(): RequestListener {
   return honoGroupListener(
     [
+      // The room reads are capabilities on the mount (DOR-4978).
+      roomDoorGroup(),
       { path: '/api/rooms', routes: roomRoutes },
       // Mounted because a read cursor is not a room route: `/api/read-cursors`
       // is the one path onto read state, and this test's whole subject is that
@@ -134,7 +137,7 @@ describe('resolveCaller — one owner, one author id, across every login posture
     const signUp = await request(fixtureServer)
       .post('/api/auth/sign-up/email')
       .set('Origin', ORIGIN)
-      .send({ email: OWNER_EMAIL, password: OWNER_PASSWORD, name: 'Dorian' });
+      .send({ email: OWNER_EMAIL, password: OWNER_PASSWORD, name: 'Dalton' });
     expect(signUp.status).toBe(200);
     const ownerUserId = db.select().from(user).get()!.id;
 
@@ -161,7 +164,7 @@ describe('resolveCaller — one owner, one author id, across every login posture
     // Still "You". The account name must not reach the roster: one name column
     // per author means writing it would relabel the phase-1 message too.
     expect(membership.author.displayName).toBe('You');
-    expect(membership.author.displayName).not.toBe('Dorian');
+    expect(membership.author.displayName).not.toBe('Dalton');
 
     const listedSignedIn = await request(fixtureServer).get('/api/rooms').set('Cookie', cookies);
     expect(listedSignedIn.body.rooms.map((r: { id: string }) => r.id)).toEqual([roomId]);

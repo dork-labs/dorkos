@@ -77,6 +77,12 @@ const ALLOWED = new Map<string, string>([
       'the caller asked for, starting nothing of its own.',
   ],
   [
+    'apps/server/src/services/core/runtime-seam/attach-turn-rules.ts',
+    'A decorator at the registration seam, on the terms `turn-levels.ts` is ' +
+      'one: it builds and holds the turn’s rules object, then hands back the ' +
+      'generator the caller asked for, starting nothing of its own.',
+  ],
+  [
     'apps/server/src/services/core/turn-power/turn-marks.ts',
     'A decorator at the registration seam, on the terms `turn-levels.ts` is ' +
       'one: it applies the marks a turn carries and hands back the generator ' +
@@ -131,7 +137,7 @@ const ALLOWED = new Map<string, string>([
       'that pass through it, and starts nothing of its own.',
   ],
   [
-    'apps/server/src/services/mesh/pause/hold-paused-turns.ts',
+    'apps/server/src/services/session/turn-port/pause/hold-paused-turns.ts',
     'The pause hold (spec `audit-trail` PR5), a decorator on the same terms as the ' +
       'keep-awake one: registered at the same seam (`RuntimeRegistry.register`), it ' +
       'forwards a turn a caller already asked for, or refuses it for a paused agent, ' +

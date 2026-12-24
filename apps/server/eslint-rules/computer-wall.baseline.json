@@ -22,7 +22,7 @@
       "tables": 0
     },
     "src/services/core/runtime-seam/decorate-runtime.ts": {
-      "space": 5,
+      "space": 4,
       "frontDoor": 0,
       "tables": 0
     },
@@ -347,7 +347,7 @@
       "tables": 0
     },
     "src/services/runtimes/doe/doe-runtime.ts": {
-      "space": 1,
+      "space": 0,
       "frontDoor": 2,
       "tables": 0
     },
@@ -416,13 +416,8 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/browser-seat/read-canvas-document.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/browser-seat/ui-control.ts": {
-      "space": 4,
+      "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
@@ -477,7 +472,7 @@
       "tables": 0
     },
     "src/services/session/launch/launch-session.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 2,
       "tables": 0
     },
@@ -512,12 +507,7 @@
       "tables": 0
     },
     "src/services/session/message-dispatcher/launch.ts": {
-      "space": 3,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/message-dispatcher/pause-hold.ts": {
-      "space": 1,
+      "space": 2,
       "frontDoor": 0,
       "tables": 0
     },

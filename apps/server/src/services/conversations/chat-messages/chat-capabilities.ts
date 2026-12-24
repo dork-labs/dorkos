@@ -18,7 +18,7 @@
  *
  * Area `messages` ("Message other agents, and message you"), tier `act`,
  * Allowed in every preset, as the relay tools they replace were. Agents can
- * do what people can (Dorian 2026-10-08): stopping another chat is the same
+ * do what people can (the owner 2026-10-08): stopping another chat is the same
  * act as pressing its Stop button, recorded in the audit trail.
  *
  * @module services/conversations/chat-messages/chat-capabilities
@@ -131,7 +131,8 @@ export const chatDomain: CapabilityDomain = {
       title: 'Message another chat',
       description:
         'Send a message to another chat, the way a person types into it. `to` is a chat id ' +
-        '(posts into that chat) or an agent id (posts into your own DM chat with that agent, ' +
+        '(posts into that chat) or an agent id or `dork:agent:` reference (posts into your own ' +
+        'DM chat with that agent, ' +
         'started if needed). The other side sees it came from you and this chat, never from the ' +
         'person. It waits until that chat’s current turn ends (delivery `queue`, the default); ' +
         '`steer` joins its running turn now, `interrupt` stops its turn and runs this next. ' +
@@ -157,7 +158,12 @@ export const chatDomain: CapabilityDomain = {
       area: 'messages',
       approvalDisplayFields: ['to', 'summary', 'message'],
       input: z.object({
-        to: z.string().trim().min(1).max(200).describe('A chat id or an agent id.'),
+        to: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .describe('A chat id, an agent id, or a dork:agent: reference.'),
         message: z
           .string()
           .min(1)
@@ -233,7 +239,8 @@ export const chatDomain: CapabilityDomain = {
       id: 'chat.read',
       title: 'Read another chat',
       description:
-        'Read a chat’s state (running, needs-you, done, failed, stopped, paused-at-limit, idle, never-started). ' +
+        'Read a chat’s state (running, needs-you, done, failed, stopped, paused-at-limit, idle, never-started); ' +
+        'running includes queued messages that have not started yet. ' +
         'chat.startupFailure says why a spin-off never started. ' +
         'Read its messages, so you never read transcript files. By default you get only what is ' +
         'new since your last read (`since: "last-read"`), newest 10 at most. `last: n` reads the ' +
@@ -359,6 +366,7 @@ export const chatDomain: CapabilityDomain = {
         'Stop another chat’s running turn, as its Stop button does. Messages other chats queued ' +
         'there are dropped; the person’s own queued messages stay and run next. The stopped chat ' +
         'shows "Stopped by <you> · <this chat>: <reason>", and the stop is in the audit trail. ' +
+        'With no turn running, queued messages stay; ones not handed over yet are taken back. ' +
         'Give a short `reason`. You cannot stop your own chat: end your turn instead.',
       tier: 'act',
       area: 'messages',

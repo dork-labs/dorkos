@@ -32,7 +32,7 @@
  *
  * @module services/runs/hand-over-now
  */
-import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
+import { startWords, type StartTurnInput, type WaitReason } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import { RESTORED_COMMAND_WAITING, type HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import { accountOutLine } from '@dorkos/shared/turn-account';
@@ -56,6 +56,8 @@ import type { StartTurns } from './effects/start-turns.js';
 import type { RunStore, TurnRun } from './run-store.js';
 import { chatRunsOf } from './run-view.js';
 import type { SpaceTurnPort } from './turn-port.js';
+import type { RemoteStartDeps } from './effects/handlers/start-remote.js';
+import { leaveToRemote } from './remote-runs/remote-elsewhere.js';
 
 /**
  * How long a run handed over now keeps the worker away from its `start_turn`:
@@ -77,6 +79,8 @@ export interface HandOverNowDeps {
   /** Every slot a run takes when admission lets it go (the scheduler's, the web's). */
   slots: RunSlots;
   now: () => number;
+  /** Where runs of agents on another computer go (W15); none, every run stays here. */
+  remote?: RemoteStartDeps;
 }
 
 /**
@@ -162,7 +166,7 @@ async function letGoNow(
   if (account && 'wait' in account)
     waitForAccount(deps.runs, deps.starts, run, account, deps.now());
   const verdict = account ?? opened;
-  // A run that may not wait for a busy chat (a room's turn) is refused at once.
+  // A run that may not wait for a busy chat (a room's turn, a command intent) is refused at once.
   const refusedBusy = (): HandOverNowAnswer => {
     deps.starts.cancel(runId, 'refused_busy');
     return { kind: 'refused', runId, reason: 'chat_busy' };
@@ -214,6 +218,10 @@ async function letGoNow(
     return waiting('account_out');
   }
   goOnAccount(deps, run, verdict);
+  // A run that belongs to another computer is never handed to this Mac's face (W15).
+  const elsewhere = leaveToRemote(deps.remote, deps.starts, run);
+  if (elsewhere.kind === 'waits') return waiting(elsewhere.wait);
+  if (elsewhere.kind === 'sent_on') return waiting();
   const computer = deps.computer();
   if (!computer) return waiting();
   // Nothing awaits between admission's answer and the slots' claim.
@@ -223,7 +231,10 @@ async function letGoNow(
     const request = requestOf(
       run,
       run.origin!,
-      deps.port.wordsOf(run) ?? input.content,
+      deps.port.wordsOf(run) ??
+        deps.port.commandIntentOf(runId) ??
+        input.commandIntent ??
+        startWords(input),
       start,
       verdict,
       input.room?.context

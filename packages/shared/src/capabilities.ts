@@ -24,9 +24,11 @@ import type {
   HttpCallerBar,
   HttpInputRefusal,
   HttpStepUp,
+  LocalBrowserPersonOnly,
   PersonBarCopy,
 } from './capability-caller-bars.js';
 import type { HttpExperiment } from './capability-experiments.js';
+import type { HttpRequestFact } from './capability-request-facts.js';
 
 /**
  * The ordered permission tiers a capability can declare, widest-blast-radius
@@ -213,6 +215,7 @@ export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
 
 export * from './capability-caller-bars.js';
 export * from './capability-experiments.js';
+export * from './capability-request-facts.js';
 
 /**
  * A check the mount runs before anything else on a path, before any bar
@@ -225,13 +228,25 @@ export * from './capability-experiments.js';
  *   gate in front of `/api/cloud/communities` answered every write.
  * - `hub-account-link`: `hub_linked_by_cloud` on a hub, whose DorkOS account
  *   link belongs to DorkOS Cloud, as the link writes answered there.
+ * - `marketplace`: the marketplace-off `503` (`marketplace_needs_relay` or
+ *   `marketplace_not_started`, with its one sentence) while the marketplace did
+ *   not start or its first extension scan failed, as every `/api/marketplace`
+ *   path answered.
  * - `relay`: the bare `/api` 404 while Relay is off or did not start, as a
  *   path under `/api/relay` answered with its routes unmounted.
  * - `relay-connections`: the same 404 while Relay or its chat-connection
  *   manager is not running, as the connection routes answered unmounted.
+ * - `computers`: the same 404 while this server holds no agent computer, as
+ *   a path under `/api/computers` answered with its routes unmounted.
  */
 export type HttpPrecheck =
-  'connector-store' | 'hosted-spaces' | 'hub-account-link' | 'relay' | 'relay-connections';
+  | 'connector-store'
+  | 'hosted-spaces'
+  | 'hub-account-link'
+  | 'marketplace'
+  | 'relay'
+  | 'relay-connections'
+  | 'computers';
 
 /**
  * The HTTP projection of a capability: a route the server serves (the generic
@@ -240,7 +255,8 @@ export type HttpPrecheck =
  *
  * The request is the capability's input, gathered from three places: the
  * path's `{name}` segments (see {@link HttpSurface.params}), the query string
- * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch`, the JSON body.
+ * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch` (and a `delete` that declares
+ * {@link HttpSurface.deleteBody}), the JSON body.
  */
 export interface HttpSurface {
   /** HTTP method for the route. */
@@ -279,6 +295,12 @@ export interface HttpSurface {
    */
   bodyMustMatchPath?: true;
   /**
+   * A `delete` that reads a JSON body, as a write does: its input comes from the body (and the
+   * path), its query fields default to none, and the document describes the body. Without it a
+   * `delete` ignores any body it is sent. Meaningless on any other method.
+   */
+  deleteBody?: true;
+  /**
    * Only a person may call it (`person`): the dispatcher refuses an agent
    * caller with `403 person_only` before the handler runs, on this path and on
    * `POST /api/capabilities/{id}/invoke` alike. See {@link HttpAudience}.
@@ -304,6 +326,8 @@ export interface HttpSurface {
    * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
    * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
    *   connection (`personAtThisComputerCopy`).
+   * - `local-browser` (`audience: 'person'`): the Agent browser's own decision, and
+   *   `localBrowserPersonOnly` where its hand route also asked for the person.
    */
   callerBar?: HttpCallerBar;
   /** With `callerBar: 'account-decision'`, its `owner_only` sentence ({@link ACCOUNT_DECISION_OWNER_ONLY}). */
@@ -320,8 +344,30 @@ export interface HttpSurface {
   stepUp?: HttpStepUp;
   /** Its route's own `400` for input that fails its schema ({@link HttpInputRefusal}). */
   inputRefusal?: HttpInputRefusal;
+  /**
+   * With `callerBar: 'local-browser'`, the person check after the bar and its sentence
+   * ({@link LocalBrowserPersonOnly}); absent, only the bar runs.
+   */
+  localBrowserPersonOnly?: LocalBrowserPersonOnly;
   /** A check that answers first, before any bar. See {@link HttpPrecheck}. */
   precheck?: HttpPrecheck;
+  /**
+   * Facts the mount reads from the real request and hands the handler as `context.request`,
+   * after the caller bar and before the input; only behind a caller bar. See {@link HttpRequestFact}.
+   */
+  requestFacts?: readonly HttpRequestFact[];
+  /**
+   * The room routes' own caller (DOR-4978): on this path and on `POST /api/capabilities/{id}/invoke`
+   * alike, the mount resolves who the caller is in a room with the resolver the hand room routes
+   * run, at this method's read or write, after any caller bar and before the handler, and hands it
+   * on as `context.roomCaller`. Its refusals, and the room refusals the handler throws, answer in
+   * the room routes' own status, code and sentence. Never read from the input.
+   *
+   * `'after-input'` checks the input against the capability's schema first, and answers a failure
+   * as the mount's `400` before the caller is resolved: for a hand room route that parsed its
+   * query before it asked who was calling, so a request wrong both ways keeps that route's `400`.
+   */
+  roomCaller?: true | 'after-input';
   /**
    * Every answer on this path, refusals included, carries `Cache-Control: no-store`: for an
    * answer about a person's own devices or sign-ins, which no browser or proxy should keep.

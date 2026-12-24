@@ -36,7 +36,11 @@ name: release-postpub
 # verdict), hourly at :43 as a net for a missed event (the `due` job alone,
 # seconds, once a PASS is in; a full check only for a release with no verdict
 # yet or a FAIL 6 hours old), and by hand with
-# `gh workflow run release-postpub.yml` on main.
+# `gh workflow run release-postpub.yml` on main. The daily release dispatches
+# the publish workflows with GITHUB_TOKEN, so their finish starts no
+# workflow_run here; daily-release.yml's postpub-due and postpub-wake jobs
+# dispatch this file on main instead, once per publish run's finish while a
+# check is due (release-postpub.sh wake; ledger 261223-222053).
 #
 # No secret beyond GITHUB_TOKEN, no environment. The check job reads only
 # (contents, actions and attestations); the record job writes issues and

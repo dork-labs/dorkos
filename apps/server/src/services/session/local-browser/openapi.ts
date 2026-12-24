@@ -2,19 +2,16 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  LocalBrowserCapabilitiesSchema,
   LocalBrowserHandoffAnswerSchema,
   LocalBrowserHistoryDirectionSchema,
   LocalBrowserOpenSchema,
   LocalBrowserPersonStateSchema,
   LocalBrowserProfileBindSchema,
-  LocalBrowserProfileSchema,
   LocalBrowserSignInDoneSchema,
   LocalBrowserSignInRequestSchema,
   LocalBrowserStateSchema,
 } from '@dorkos/shared/local-browser';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
-import { PageQuerySchema, nextCursorOutput } from '@dorkos/shared/paging';
 import { problemResponse } from '../../core/openapi/problem-openapi.js';
 
 const authority = 'Only the owner on this computer can call this route. ';
@@ -198,21 +195,6 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
   }
   registry.registerPath({
     method: 'get',
-    path: '/api/local-browser/capabilities',
-    tags: ['Local browser'],
-    summary: 'Read available browser modes',
-    description: authority + 'Reports the two owned browser modes, managed versions and defaults.',
-    responses: {
-      200: {
-        description: 'Browser modes available on this computer',
-        content: { 'application/json': { schema: LocalBrowserCapabilitiesSchema } },
-      },
-      403: stateResponses[403],
-      500: stateResponses[500],
-    },
-  });
-  registry.registerPath({
-    method: 'get',
     path: '/api/local-browser/state',
     tags: ['Local browser'],
     summary: 'Read the browser connection',
@@ -353,45 +335,11 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
     request: { query: selectedPageQuery },
     responses: personStateResponses,
   });
-  const profileResponse = {
-    description: 'The browser profile',
-    content: { 'application/json': { schema: LocalBrowserProfileSchema } },
-  };
   const profileRefusals = {
     403: stateResponses[403],
     404: refusal('The browser profile or agent no longer exists'),
     500: stateResponses[500],
   };
-  registry.registerPath({
-    method: 'get',
-    path: '/api/local-browser/profiles',
-    tags: ['Local browser'],
-    summary: 'List named browser profiles',
-    description:
-      authority +
-      'Lists each profile and the agents a person let use it, oldest first. A page at a time: ' +
-      'pass `nextCursor` back as `cursor` for the next page; null on the last one.',
-    request: { query: PageQuerySchema },
-    responses: {
-      200: {
-        description: 'One page of the named profiles',
-        content: {
-          'application/json': {
-            schema: z.object({
-              profiles: z.array(LocalBrowserProfileSchema),
-              nextCursor: nextCursorOutput,
-            }),
-          },
-        },
-      },
-      400: refusal(
-        '`invalid_request`: `limit` is out of range, the query has another field, or the cursor ' +
-          'was not given by this list'
-      ),
-      403: stateResponses[403],
-      500: stateResponses[500],
-    },
-  });
   registry.registerPath({
     method: 'post',
     path: '/api/local-browser/profiles',
@@ -433,15 +381,6 @@ export function registerLocalBrowserOpenApi(registry: OpenAPIRegistry): void {
       400: refusal('The request is invalid'),
       ...profileRefusals,
     },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/local-browser/profiles/{id}/agents/{agentId}',
-    tags: ['Local browser'],
-    summary: 'Stop an agent using a browser profile',
-    description: authority + 'The agent’s next browser call is refused.',
-    request: { params: z.object({ id: z.string(), agentId: z.string() }) },
-    responses: { 200: profileResponse, ...profileRefusals },
   });
   registry.registerPath({
     method: 'post',

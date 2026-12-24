@@ -57,9 +57,11 @@ import {
 } from './schemas.js';
 import type { DirectoryGrant, TurnPermissionCeiling, TurnStarter } from './agent-runtime.js';
 import { RunEndingSchema, RunStatusSchema, type RunStatus } from './run-schemas.js';
-import { ChatBoxSchema, type ChatBox } from './turn-chat-box.js';
+import { ChatBoxSchema } from './turn-chat-box.js';
 import { TurnOriginSchema, wireOriginOf, type TurnOrigin } from './turn-origin.js';
 import { protectedStartFields } from './turn-start-carries.js';
+import { RefusalReasonSchema } from './turn-port-vocab.js';
+import { checkTurnWords, turnWordsFields } from './turn-command-intent.js';
 import type { ApprovalVerdictData } from './additional-context.js';
 
 // The record's words live in `run-schemas.ts`, which the session stream reads too.
@@ -71,6 +73,8 @@ export {
   type RunStatus,
   type WaitReason,
 } from './run-schemas.js';
+// The refusals live in `turn-port-vocab.ts`, so this file does not grow.
+export { RefusalReasonSchema, type RefusalReason } from './turn-port-vocab.js';
 
 // === Turn origin ===
 
@@ -108,54 +112,49 @@ export const MESSAGEABLE_ORIGINS: ReadonlySet<string> = new Set([
   'account-resume',
 ]);
 
-/**
- * Whether a turn's words wait as a queue row a person can see, edit, reorder
- * and remove (spec §3.5): a person's own message, another chat's message, a
- * mini app's message to an agent (`ctx.agent.send`), a watcher's wake (spec
- * `one-wake-and-watchers` §5.4), or an agent's message
- * sent by the chat box (an `agent-launch` start that carries `chatBox`, T6c,
- * §3.8). Every other start's words stay at their source (a room entry, a
- * wake, a heartbeat raise, a spin-off's prompt) and wait on the space side
- * until the chat is free. On a Mac, a run whose words wait in the composer
- * skips admission's chat-busy check and is queued as a row; any other run is
- * handed over only when no live run holds its chat, and the computer face
- * refuses it `chat_busy` otherwise. It reads the start, not the origin alone.
- *
- * A run with a deadline (`notAfter`) never waits as a row, whatever its
- * origin: a row never expires by the clock (ADR `260811-184735`), so a
- * caller that asked not to run late (a widget click, T7) waits at its source.
- * A protected source's start (`protectedWords`, T11b) never does either.
- *
- * @param start - The start: what is starting the turn, its chat box details,
- *   its deadline when its caller set one, and whether its words are protected.
- * @returns True when the words wait in the composer.
- */
-export function wordsWaitInComposer(start: {
-  origin: TurnOrigin;
-  chatBox?: ChatBox | undefined;
-  notAfter?: number | null | undefined;
-  protectedWords?: true | undefined;
-}): boolean {
-  const { origin, notAfter } = start;
-  if ((notAfter !== undefined && notAfter !== null) || start.protectedWords) return false;
-  return (
-    origin.kind === 'interactive' ||
-    origin.kind === 'session-relay' ||
-    origin.kind === 'chat-message' ||
-    origin.kind === 'extension-message' ||
-    origin.kind === 'watcher-wake' ||
-    (origin.kind === 'agent-launch' && start.chatBox !== undefined)
-  );
-}
+export { startWords, wordsWaitInComposer } from './turn-command-intent.js';
 
 /**
- * Whether a person typed the words (here, or from the web through the
- * session relay): such a turn never counts toward the launch cap, and a
- * paused agent refuses it rather than holding it (spec §3.5).
+ * The launch origins a watcher's wake may reach that a mini app's message may
+ * not (spec `one-wake-and-watchers` §4.6, Security's ruling of 2026-11-25,
+ * O14): a scheduled run's chat and an agent's direct chat (an agent-to-agent
+ * relay thread). Only for a watch that chat registered itself from a live
+ * tool call, which every watch is by construction (§7.1). A wake there runs
+ * unattended, so a held action waits for a person, and at no looser than the
+ * runtime's own default mode, so no mode approves anything by itself. A beat's
+ * chat (`heartbeat`) is not here: what reaches a beat waits for its next tick
+ * ({@link BEAT_KEPT_ORIGINS}).
+ */
+export const WAKE_ONLY_ORIGINS: ReadonlySet<string> = new Set(['schedule', 'agent-dm']);
+
+/**
+ * The launch origins a watcher's wake may reach: every one a mini app's
+ * message may ({@link MESSAGEABLE_ORIGINS}), and {@link WAKE_ONLY_ORIGINS}.
+ */
+export const WAKEABLE_ORIGINS: ReadonlySet<string> = new Set([
+  ...MESSAGEABLE_ORIGINS,
+  ...WAKE_ONLY_ORIGINS,
+]);
+
+/**
+ * The launch origins whose chat may hold a watch but is never woken by one
+ * (spec `one-wake-and-watchers` §10.4 gap 4, Security's ruling): a beat's chat
+ * (`heartbeat`). A mini app may register a watch from it, and each fire is
+ * kept for the agent's next beat tick instead of starting a turn. Not in
+ * {@link WAKEABLE_ORIGINS}, so the computer face still refuses a watcher's
+ * wake into it: a second guard if the space side's keeping ever misses.
+ */
+export const BEAT_KEPT_ORIGINS: ReadonlySet<string> = new Set(['heartbeat']);
+
+/**
+ * Whether a person typed the words (here, from the web through the session
+ * relay, or as a direct send whose caller is the person): such a turn never
+ * counts toward the launch cap, and a paused agent refuses it (spec §3.5).
  *
  * @param origin - What is starting the turn.
  */
 export function personTyped(origin: TurnOrigin): boolean {
+  if (origin.kind === 'direct-send') return origin.caller === 'person';
   return origin.kind === 'interactive' || origin.kind === 'session-relay';
 }
 
@@ -166,8 +165,7 @@ export function personTyped(origin: TurnOrigin): boolean {
  * toward the launch cap, and a paused agent refuses it rather than holding
  * it. Only a move's own launch (`startCarriedTurn`, `fleet/carry-over-launch.ts`)
  * writes `account-handoff`, and it sets `unattended` whenever the move is not
- * a person's. Read by admission and by
- * the computer face, and by nothing else.
+ * a person's. Read by admission and by the computer face, and nothing else.
  *
  * @param start - What is starting the turn, and whether nobody is watching it.
  */
@@ -231,7 +229,7 @@ const EpochMsSchema = z.number().int().nonnegative();
 // === Turn options ===
 
 /** A teammate whose words started the chain (`TeammateOrigin`). */
-const TeammateOriginSchema = z.strictObject({
+export const TeammateOriginSchema = z.strictObject({
   roomId: z.string().min(1),
   authorId: z.string().min(1),
 });
@@ -252,7 +250,7 @@ const TurnPermissionBoundSchema = z.union([
 ]);
 
 /** The loosest level a turn may run at (`TurnPermissionCeiling`). */
-const TurnPermissionCeilingSchema = z.union([
+export const TurnPermissionCeilingSchema = z.union([
   TurnPermissionBoundSchema,
   z.array(TurnPermissionBoundSchema).readonly(),
 ]);
@@ -491,8 +489,7 @@ void _assertRoomStarter;
 
 /**
  * The fields of a turn that its caller decides, shared by both faces' inputs.
- * The space face adds nothing to them and the computer face reads them as
- * given.
+ * The space face adds nothing to them; the computer face reads them as given.
  */
 const callerTurnFields = {
   /** The chat, by its canonical id. */
@@ -512,12 +509,8 @@ const callerTurnFields = {
    * launch path's own ladder places it (an agent's home, else the default).
    */
   cwd: z.string().min(1).optional(),
-  /**
-   * The words, inline, as `turn.start` carries them: never empty, at most
-   * `SESSION_RELAY_MAX_MESSAGE_LENGTH` (200,000) characters. Longer is
-   * refused at parse, naming the cap, before anything is saved.
-   */
-  content: RelayMessageContentSchema,
+  /** The words or a command intent, exactly one. See `turn-command-intent.ts`. */
+  ...turnWordsFields,
   /** What is starting the turn. */
   origin: TurnOriginSchema,
   /**
@@ -616,7 +609,7 @@ const callerTurnFields = {
  * `askedByRef` with T6, `startKey` with T7. The schema is strict, so adding an
  * optional field later changes nothing a caller sends today.
  */
-export const StartTurnInputSchema = z.strictObject({
+export const StartTurnFieldsSchema = z.strictObject({
   ...callerTurnFields,
   /**
    * The key the caller's source made this run under (spec §4.1 `start_key`,
@@ -651,10 +644,12 @@ export const StartTurnInputSchema = z.strictObject({
    * and its caller told so in the same call, so the room can free its claim
    * and try again later, as it always has. A chat held only by the tail of a
    * room's own last turn in that chat is not busy for it. Only origin `room`
-   * may set it.
+   * may set it, and a command intent whose caller will not wait (W9).
    */
   endIfBusy: z.literal(true).optional(),
 });
+/** {@link StartTurnFieldsSchema}, holding words or a command intent, exactly one. */
+export const StartTurnInputSchema = StartTurnFieldsSchema.superRefine(checkTurnWords);
 
 /** What a caller hands `start()`. See {@link StartTurnInputSchema}. */
 export type StartTurnInput = z.infer<typeof StartTurnInputSchema>;
@@ -718,8 +713,12 @@ export const WakeRequestSchema = z.strictObject({
   sourceKind: WakeSourceKindSchema.exclude(['watcher']),
   /** The event's id at its source: one id, one turn, however often it is saved. */
   eventId: z.string().regex(/^[^\s]{1,120}$/u, { message: 'Not an event id' }),
-  /** The turn, minus what the wake names itself: its key and where its words wait. */
-  start: StartTurnInputSchema.omit({ startKey: true, sourceRef: true }),
+  /** The turn's words, minus what the wake names itself: its key and where its words wait. */
+  start: StartTurnFieldsSchema.omit({
+    startKey: true,
+    sourceRef: true,
+    commandIntent: true,
+  }).extend({ content: RelayMessageContentSchema }),
   /**
    * Start it only in a chat that is stored somewhere, probed in this folder:
    * an event can outlive its chat, and a turn must never make a new one.
@@ -790,81 +789,11 @@ export const TurnStartRequestSchema = z
   .refine((request) => (request.attempt === 1) === (request.continuesRunId === undefined), {
     message: 'A first attempt continues nothing; a later attempt names the run it continues',
     path: ['continuesRunId'],
-  });
+  })
+  .superRefine(checkTurnWords);
 
 /** What the computer face is asked to start. See {@link TurnStartRequestSchema}. */
 export type TurnStartRequest = z.infer<typeof TurnStartRequestSchema>;
-
-/**
- * Why the computer face refused a start (spec §3.1). It has no "waiting"
- * answer: waiting is decided on the space side before the computer face is
- * asked (spec §3.5). Closed: each reason says what happens to the run.
- *
- * - `already_held`: the computer side already holds THIS `runId`: a repeated
- *   start (§6.2), or a hand-over racing a launch the dispatcher still holds.
- *   No second turn starts and no transition is written: the run keeps its
- *   status, and the `start_turn` handler keeps waiting for the `started`
- *   fact. It is not answered as `accepted`.
- * - `chat_busy`: a live run of the chat holds it, and this run's words stay
- *   at their source (no queue row). The run stays `queued` (on a Mac it never
- *   left it; for a remote computer the handler writes transition 8), and the
- *   handler tries again with backoff, without counting attempts, bounded by
- *   the run's `notAfter`. Words that belong in a composer are queued as a row
- *   instead and never refused for a busy chat, and a chat busy with no run
- *   behind it (a summary, an open ask) is never `chat_busy`.
- * - `agent_paused`: the agent is paused and the turn is a person's own chat.
- *   The caller sees today's `AGENT_PAUSED` refusal (§3.5).
- * - The door's own refusals, each answered before the chat is bound or
- *   anything is queued (`launch-session.ts`): `invalid_agent_path` (no
- *   registered agent there), `unknown_runtime`, `room_session_moved` (a room
- *   conversation kept in the room's files), `desk_not_own` (the turn would
- *   stand in a room's files, or in a folder that is not its agent's), and
- *   `account_not_allowed` (the account may not work in this project).
- * - `package_command_unavailable`: the person's message runs an installed
- *   package command whose verified install is gone or changed (DOR-4440).
- * - `runtime_mismatch`: the start asked for one runtime, and its agent's home
- *   is placed on a computer that runs another (`COMPUTER_RUNTIME_MISMATCH` in
- *   `launch-session.ts`). Asking again cannot change that, so it is a refusal,
- *   not a failure retried with backoff.
- * - `chat_moved`: an agent's run was sent to a chat whose work already went on
- *   in a new chat because its account was out, and the moves cannot be
- *   followed: they lead in a circle, too far, or to a chat the run may not
- *   write into (DOR-5190). Admission's own refusal, never the computer's.
- * - `account_out`: a person's own turn in a chat whose account is out
- *   (DOR-5190). It is never moved without them: the chat's usage limit is
- *   written, so the composer offers the continue choices. Admission's own.
- * - `chat_not_found`, `chat_not_reachable`: a `watcher-wake` start for a chat not bound
- *   here, or whose launch origin is not in `MESSAGEABLE_ORIGINS` (one-wake §5.3). The computer's.
- *
- * Every reason but `already_held` and `chat_busy` cancels the run, with the
- * reason kept in `ending_detail`. None is ever carried as `ended` with
- * `refused`, which stays the runtime's own refusal (DOR-2994).
- *
- * Where a refusal cancels from depends on who writes `queued` → `starting`.
- * On a Mac the dispatcher hook writes it when the launch begins, so a door
- * refusal cancels the run from `queued` (row 5). For a remote computer the
- * space side has already written `starting`, so it cancels from `starting`
- * (row 9).
- */
-export const RefusalReasonSchema = z.enum([
-  'already_held',
-  'chat_busy',
-  'agent_paused',
-  'invalid_agent_path',
-  'unknown_runtime',
-  'room_session_moved',
-  'desk_not_own',
-  'account_not_allowed',
-  'runtime_mismatch',
-  'package_command_unavailable',
-  'chat_moved',
-  'account_out',
-  'chat_not_found',
-  'chat_not_reachable',
-]);
-
-/** Why a start was refused. See {@link RefusalReasonSchema}. */
-export type RefusalReason = z.infer<typeof RefusalReasonSchema>;
 
 /** The computer face's answer to a {@link TurnStartRequest}: accepted, or refused with a reason. */
 export const TurnStartAnswerSchema = z.union([

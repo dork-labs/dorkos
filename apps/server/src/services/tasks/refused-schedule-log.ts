@@ -22,6 +22,23 @@ const logger = createTaggedLogger('Tasks');
  */
 const REFUSED_SCHEDULE_LOG_WINDOW_MS = 60 * 60 * 1000;
 
+/** How much of a refused value the log quotes; the rest is only counted. */
+const LOG_QUOTE_CHARS = 64;
+
+/**
+ * A value from a file or a row, made safe for one log line: at most
+ * {@link LOG_QUOTE_CHARS} characters, JSON-quoted so a newline cannot fake a
+ * line of its own, and its UTF-8 size. A cron saved before the length cap can
+ * be a megabyte, so it is never quoted back whole (as `cron-validation.ts`).
+ *
+ * @param value - The cron or timezone to quote.
+ */
+function quoteForLog(value: string | null): string {
+  if (value === null) return 'none';
+  const cut = value.length > LOG_QUOTE_CHARS ? `${value.slice(0, LOG_QUOTE_CHARS)}…` : value;
+  return `${JSON.stringify(cut)} (${Buffer.byteLength(value, 'utf8')} bytes)`;
+}
+
 /** What is remembered about one task's refused schedule. */
 interface RefusedSchedule {
   /** The cron + timezone that was refused, so a DIFFERENT bad schedule reads as news. */
@@ -79,8 +96,8 @@ export class RefusedScheduleLog {
         ? ` (still failing; ${repeats} identical ${repeats === 1 ? 'report' : 'reports'} suppressed in the last hour)`
         : '';
     logger.error(
-      `task "${task.name}" has a schedule DorkOS cannot run (cron "${task.cron}"` +
-        `${timezone ? `, timezone "${timezone}"` : ''}) — it will not fire until the schedule is fixed` +
+      `task "${task.name}" has a schedule DorkOS cannot run (cron ${quoteForLog(task.cron)}` +
+        `${timezone ? `, timezone ${quoteForLog(timezone)}` : ''}) — it will not fire until the schedule is fixed` +
         stillFailing,
       logError(err)
     );

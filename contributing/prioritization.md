@@ -95,7 +95,7 @@ Nobody picks the next ticket by hand. One function in the `/flow` plugin, the **
 
 **Then issues, in bands**, best first:
 
-1. **Pinned**: the `pin` label, set by Dorian only, with a comment starting `pin:` that says why. The groom flags a pin set by anyone else (`order.pinSetters`) or with no reason.
+1. **Pinned**: the `pin` label, set by the owner only, with a comment starting `pin:` that says why. The groom flags a pin set by anyone else (`order.pinSetters`) or with no reason.
 2. **Urgent**: broken now.
 3. **Release gate**: the `release-gate` label, for what the next release needs.
 4. **Must**: High priority in Todo (a confirmed Must).
@@ -104,13 +104,13 @@ Nobody picks the next ticket by hand. One function in the `/flow` plugin, the **
 
 **Inside one band**, the keys in `dispatch.orderKeys`: due date (earliest first), the project's rank (Urgent skips it), how many items it unblocks, size (smaller first), age (older first). The issue number breaks the last tie. An unsized issue still ranks, last on size.
 
-**Kept out of the order**, each listed apart with its reason: blocked items (the blocker takes their place), work already In Progress or In Review, items that need triage, and anything with the `owner/dorian` label (work Dorian keeps). Work already In Progress is never re-ranked.
+**Kept out of the order**, each listed apart with its reason: blocked items (the blocker takes their place), work already In Progress or In Review, items that need triage, and anything with the `owner/founder` label (work the owner keeps). Work already In Progress is never re-ranked.
 
 **Where Security ranks.** A hole with an outsider in the attack is Urgent. A Security High with a due date is a Must in any state but Triage, and its date moves it up that band. When anything is pinned, the "Urgent below pins" banner lists every Urgent under the pins and marks Security's.
 
 **The view.** `flow order --write-order` writes the order into two saved Linear views, "What's next" and "Projects: now and next", by Linear's manual position (`sortOrder`, workspace-wide). It moves only the items whose place changed. `flow order --check-order` is the drift alarm: it exits 1 and names the first item out of place. Nobody drags in those views; change a field instead. `flow order --why <DOR-N>` explains one item's place and which field would move it.
 
-**The trust boundary is Linear write access.** Every agent writes to Linear as one user, so the controls are the per-agent DorkOS grants on the Linear connection (only the PM's and Dorian's chats change labels and priorities), the groom's daily list of priority, `pin` and `owner/dorian` changes with their actor and time for the PM's digest, and `--check-order` as the drift alarm. A wrong field misdirects effort. It grants no tool, tier, secret or merge path.
+**The trust boundary is Linear write access.** Every agent writes to Linear as one user, so the controls are the per-agent DorkOS grants on the Linear connection (only the PM's and the owner's chats change labels and priorities), the groom's daily list of priority, `pin` and `owner/founder` changes with their actor and time for the PM's digest, and `--check-order` as the drift alarm. A wrong field misdirects effort. It grants no tool, tier, secret or merge path.
 
 **Not to-dos.** The work order ranks the team's Linear tickets. An agent's ranked to-dos rank its own non-ticket work (ADR `261214-165920`). A to-do may name a ticket, but never copies it: a ticket's place comes only from the work order.
 

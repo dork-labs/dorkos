@@ -60,7 +60,6 @@ import * as turnStarts from './turn-start-marks.js';
 import {
   endReadMark,
   noteReadMark,
-  noteTrustedRead,
   noteUnsourcedMark,
   sessionReadOutsideText,
   startTurnReadSources,
@@ -68,8 +67,8 @@ import {
 } from './live-outsider-turns.js';
 
 import { advanceTurnSerial, aliasTurnSerial } from './turn-serials.js';
-import { recordTurnMarked, recordTurnStartMarks } from './mark-record/mark-record.js';
-import { trustedSourceFor } from './mark-record/trusted-sources.js';
+import { recordTurnStartMarks } from './mark-record/mark-record.js';
+import { readLeavesTurnUnmarked } from './mark-record/unmarked-reads.js';
 import { noteCarriedStart } from './carried-sources.js';
 // What a launch's carried hold read from, which this seam reads at the turn's start (Fewer asks §8.2).
 export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.js';
@@ -78,7 +77,7 @@ export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.
 export { noteRoomTurnWords } from './outside-words.js';
 export { turnSerialOf } from './turn-serials.js';
 export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
-export { noteRoomOwnWords } from './mark-record/own-room-words.js';
+export { noteRoomOwnWords, roomFileReadSources } from './mark-record/own-room-words.js';
 import { aliasChosenTurn, noteChosenTurn, ownLevelBounds } from './full-autonomy.js';
 import {
   ceilingHoldsForOutsider,
@@ -384,29 +383,31 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
  *   agent (`live-outsider-turns`);
  * - the chat's stored hold, so a turn that picks the chat up on its own after a restart is held.
  *
- * A read from a source the owner trusts (spec `fewer-asks` §7.2, `trusted-sources.ts`) marks
- * nothing: it writes its `turn.marked` row with `effect: 'trusted'` and the entry that covered it,
- * so the read still shows, and joins the chat's ever-read history, where the carried-hold check
- * judges it against the list at that time. Each read is judged alone, so a turn that also read an
- * untrusted source is marked by that one.
+ * A read from a source the owner trusts (spec `fewer-asks` §7.2), or any read while the agent's
+ * "Outside text" switch is Record only or Off (§7.1), marks nothing (`unmarked-reads.ts`): it
+ * writes its `turn.marked` row with what let it through as its effect, so the read still shows,
+ * and joins the chat's ever-read history, where the carried-hold check judges it at that time.
+ * Each read is judged alone, so a turn that also read another source is marked by that one.
  *
  * @param sessionId - The conversation, from the verified caller.
  * @param agentPath - The calling agent's home, from its verified identity.
  * @param source - Where the text came from, kept in memory with the read record (DOR-4794).
  * @param options - `mayTrust: false` when `agentPath` is not a verified home: the read then
  *   marks, whatever the trusted list says, and the path only names whose running marks to add to.
+ *   `carried: true` when the source came in with another chat's words, not by this turn's read.
  */
 export function markRunningTurnOutsider(
   sessionId: string,
   agentPath?: string,
   source?: ReadMarkSource,
-  options?: { mayTrust?: boolean }
+  options?: { mayTrust?: boolean; carried?: boolean }
 ): void {
-  const trusted =
-    source && options?.mayTrust !== false ? trustedSourceFor(source, { agentPath }) : undefined;
-  if (source && trusted) {
-    recordTurnMarked(primaryOf(sessionId), agentPath, source, 'trusted', trusted);
-    noteTrustedRead(primaryOf(sessionId), source);
+  // An unverified home never takes a trusted source or its switch: the read marks (`mayTrust`).
+  if (
+    source !== undefined &&
+    options?.mayTrust !== false &&
+    readLeavesTurnUnmarked(sessionId, primaryOf(sessionId), agentPath, source, options?.carried)
+  ) {
     return;
   }
   const marks: TurnMarks = { outsider: true };
@@ -422,7 +423,7 @@ export function markRunningTurnOutsider(
     const handOff = handOffLevels.get(id);
     if (handOff !== undefined) remember(handOffLevels, id, withMarks(handOff, marks));
   }
-  noteReadMark(primaryOf(sessionId), agentPath, source);
+  noteReadMark(primaryOf(sessionId), agentPath, source, options?.carried);
   // Not the bridged-sender latch: that says a stranger spoke on a Telegram or Slack bridge, and
   // one inbox read in the owner's own linked chat must not make it a stranger's for good.
   noteTurnHold(sessionId, true);

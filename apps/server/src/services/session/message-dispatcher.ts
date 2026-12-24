@@ -160,6 +160,7 @@ import { onSessionRemoved } from './catalog/session-list-broadcaster.js';
 import { holdStagedContext } from './staged-context-store.js';
 import type { TriggerTurnResult } from './trigger-turn.js';
 import { triggerCommandIntent } from './trigger-command-intent.js';
+import { commandIntentRun } from './message-dispatcher/command-intent-run.js';
 import { emitContextStaged, emitQueueUpdate, emitTurnInput } from './queue-stream-events.js';
 
 export { emitQueueUpdate };
@@ -227,7 +228,7 @@ export {
   setQueuedChatWordsResolver,
   withDispatchMutex,
 } from './message-dispatcher/state.js';
-export { isTurnInFlight } from './message-dispatcher/turn-probes.js';
+export { isTurnInFlight, waitingMessagesOf } from './message-dispatcher/turn-probes.js';
 export { adoptQueuedMessages, type AdoptQueuedMessagesOpts } from './message-dispatcher/adopt.js';
 export {
   hasPendingAgentCompaction,
@@ -298,7 +299,7 @@ async function deliverByDisposition(
   requested: Exclude<MessageDisposition, 'queue'>,
   caps: RuntimeCapabilities
 ): Promise<LadderRung> {
-  const { sessionId, clientId, content, projector, runtime } = opts;
+  const { sessionId, clientId, content, projector, runtime, wordsFrom } = opts;
   const messageId = crypto.randomUUID();
   const canonicalId = runtime.getInternalSessionId(sessionId) ?? sessionId;
   const queueKey = queueKeyOf(sessionId);
@@ -318,7 +319,14 @@ async function deliverByDisposition(
     // message does (AC4). {@link deliverSteer} does not probe this, so the router
     // must.
     if (projector.hasPendingInteractions()) return { degrade: 'pending-interaction' };
-    const result = await deliverSteer({ sessionId, clientId, content, messageId, runtime });
+    const result = await deliverSteer({
+      sessionId,
+      clientId,
+      content,
+      messageId,
+      runtime,
+      wordsFrom,
+    });
     if (result.delivered) return landed({ messageId, requested, applied: 'steer' });
     // Declared the capability but could not deliver it — a declaration arriving
     // ahead of its mechanism is an adapter bug, logged as one, and degraded
@@ -383,7 +391,14 @@ async function deliverByDisposition(
   // receipt would mean the adapter declared ahead of its mechanism BOTH times, so
   // it is logged and recorded as one. This is now the ONLY route to that log: a
   // fold the design intends never reaches it (DOR-1307).
-  const result = await deliverStage({ sessionId, clientId, content, messageId, runtime });
+  const result = await deliverStage({
+    sessionId,
+    clientId,
+    content,
+    messageId,
+    runtime,
+    wordsFrom,
+  });
   if (result.delivered) {
     if (result.foldedBecause !== undefined) {
       // deliverStage ALREADY folded — it held the text and emitted the
@@ -761,23 +776,21 @@ export async function dispatchCommandIntent(
   const { sessionId, clientId, intent, projector, runtime } = opts;
   const sessionKey = primaryOf(runtime.getInternalSessionId(sessionId) ?? sessionId);
   const token = Symbol('dispatcher-command-intent');
-  // A `/compact` opens a turn like any other, so the same window may be offered a
-  // Steer while it runs — and must only be offered one this session could take
-  // (DOR-1268).
+  // A `/compact` opens a turn like any other, so the same window may be offered a Steer
+  // while it runs, and only one this session could take (DOR-1268).
   announceSteerable(opts, sessionKey);
-  // Claim the session only if nothing already holds it. A compact arriving on a
-  // busy session answers for itself at the chain and the lock; overwriting the
-  // running turn's claim here would tell the pump that turn had ended.
-  //
-  // `sawTurnStart` stays false for the whole run, which is the conservative
-  // answer and the deliberate one: a command intent reports no turn start to
-  // this module, so nothing could ever flip it, and a slot that never claims to
-  // have started reads as producing for as long as it is held
-  // ({@link isStillProducing}). A refusing caller therefore keeps meeting a
-  // refusal across a compact — which is what a compact is.
+  // Claim the session only if nothing already holds it: a compact on a busy session
+  // answers for itself at the chain and the lock, and overwriting the running turn's
+  // claim here would tell the pump that turn had ended. `sawTurnStart` stays false for
+  // the whole run, deliberately: a command intent reports no turn start to this module,
+  // so nothing could flip it, and a slot that never claims to have started reads as
+  // producing while it is held ({@link isStillProducing}). A refusing caller therefore
+  // keeps meeting a refusal across a compact, which is what a compact is.
   if (!inFlight.has(sessionKey))
     inFlight.set(sessionKey, { clientId, token, startedAt: Date.now(), sawTurnStart: false });
+  const run = commandIntentRun(opts.runId, sessionId, runtime.type, projector);
   const clearIfOurs = (): void => {
+    run.settled();
     if (inFlight.get(sessionKey)?.token === token) inFlight.delete(sessionKey);
     schedulePump(sessionKey);
   };
@@ -788,13 +801,14 @@ export async function dispatchCommandIntent(
       intent,
       ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
       ...(opts.instructions !== undefined ? { instructions: opts.instructions } : {}),
+      ...(opts.trust !== undefined ? { trust: opts.trust } : {}),
       ...(opts.stallTimeoutMs !== undefined ? { stallTimeoutMs: opts.stallTimeoutMs } : {}),
       projector,
       deps: {
         acquireLock: (sid, cid, lifecycle, tok) => runtime.acquireLock(sid, cid, lifecycle, tok),
         releaseLock: (sid, cid, tok) => runtime.releaseLock(sid, cid, tok),
         // Metered as a message's turn is: a summary costs tokens too (DOR-5696).
-        ...commandIntentTurns(runtime),
+        ...commandIntentTurns(runtime, opts.runId),
         // Omitted rather than stubbed, for the reason `turnDeps` gives.
         ...(runtime.settleOpenTurn !== undefined
           ? { settleOpenTurn: (sid: string) => runtime.settleOpenTurn!(sid) }
@@ -803,6 +817,7 @@ export async function dispatchCommandIntent(
       },
       queueWaitMs: opts.queueWaitMs ?? COMMAND_INTENT_QUEUE_WAIT_MS,
       ...(opts.boundaryTag !== undefined ? { boundaryTag: opts.boundaryTag } : {}),
+      ...(run.onTurnStart ? { onTurnStart: run.onTurnStart } : {}),
       onError: opts.onError,
       // The run is detached and the 202 has gone out long before it ends, so
       // this is the only moment the dispatcher can learn the session is free.
@@ -810,8 +825,7 @@ export async function dispatchCommandIntent(
     });
     // A refused run never settles at all, so nothing else will hand it back.
     if (!result.accepted) clearIfOurs();
-    // A summary is under way, so a context warning owed from the reading before
-    // it would describe a conversation that no longer exists (DOR-2732).
+    // A summary is under way: a warning owed from before describes a gone conversation (DOR-2732).
     else if (intent === 'compact') clearOwedContextWarning(sessionKey);
     return result;
   } catch (err) {
@@ -876,6 +890,7 @@ export async function deliverSteer(opts: DeliverSteerOpts): Promise<SteerDeliver
     const result = await runtime.deliverIntoTurn(sessionId, opts.content, {
       mode: 'steer',
       messageId: opts.messageId,
+      ...(opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {}),
       ...(opts.additionalContext !== undefined
         ? { additionalContext: opts.additionalContext }
         : {}),
@@ -948,6 +963,7 @@ export async function deliverStage(opts: DeliverStageOpts): Promise<StageDeliver
       ? await runtime.deliverIntoTurn(sessionId, content, {
           mode: 'stage',
           messageId,
+          ...(opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {}),
           ...(opts.additionalContext !== undefined
             ? { additionalContext: opts.additionalContext }
             : {}),

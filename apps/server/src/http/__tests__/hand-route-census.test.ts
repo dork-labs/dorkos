@@ -51,10 +51,23 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 388 -> 359: 29 routes the mount can never serve, allowlisted for good (DOR-4978).
 // 359 -> 345: Relay's message reads, mailboxes, dead-letter reads and four connection doors moved onto the capability mount (DOR-4978).
 // 345 -> 344: withdrawing remote access moved onto the mount, behind the front-door bar (DOR-4978).
-// 344 -> 343: Settings → Backups' list moved onto the capability mount, behind its own bar (DOR-4978).
-// 343 -> 341: the spend limit and an app's price moved onto the capability mount (DOR-4978).
-// 341 -> 337: remote access setup, mode and close, and turning off the own tunnel, moved onto the mount (DOR-4978).
-const PENDING_CEILING = 337;
+// 344 -> 343: this install's feedback reports moved onto the capability mount (DOR-4978).
+// 343 -> 342: a package source's "Check now" moved onto the capability mount (DOR-4978).
+// 342 -> 339: Settings → Backups' list (behind its own bar), the spend limit and an app's price moved onto the capability mount (DOR-4978).
+// 339 -> 334: agents' requests, the access preview, Undo and an app's actions moved onto the mount (DOR-4978).
+// 334 -> 328: the Claude sign-in list moved onto the capability mount (DOR-4978).
+// 328 -> 326: a chat and the latest chats across agents moved onto the capability mount (DOR-4978).
+// 326 -> 317: the agent computer's reads and seven of its writes moved onto the mount, behind the owner bar (DOR-4978).
+// 317 -> 304: the DorkOS account's organization, credits and hosted-space reads and its owner writes moved onto the capability mount (DOR-4978).
+// 304 -> 301: the Agent browser's modes, profile list and stopping a share moved onto the mount, behind the local-browser bar (DOR-4978).
+// 301 -> 299: a room's files status and a seat's move options moved, with the room caller (DOR-4978).
+// 299 -> 294: a person's room controls (behind the room caller) and removing a group of dead letters (behind the owner bar) moved onto the mount (DOR-4978).
+// 294 -> 292: an MCP server's switches and applying a reviewed grant change moved onto the mount, trying first then holding (DOR-4978).
+// 292 -> 283: a room's JSON reads (the list, threads, one room, entries, sessions, files, the canvas and one document) moved onto the capability mount (DOR-4978).
+// 283 -> 282: a room canvas document's review read moved onto the mount, at its own path (DOR-4978).
+// 282 -> 279: the preset, the defaults and an Undo of a permission change moved onto the mount, behind the decision-authority bar (DOR-4978).
+// 279 -> 278: putting a reviewed file back moved onto the mount, beside the review's read (DOR-4978).
+const PENDING_CEILING = 278;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';
@@ -105,7 +118,6 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
   'ALL /api/owner-factors/*': 'middleware (`use`) in front of the group',
   'ALL /api/person-session/*': 'middleware (`use`) in front of the group',
   'ALL /api/runtime-control/starts/*': 'middleware: the lease id must come from the path',
-  'ALL /api/runtimes/claude-code/signins/*': 'middleware (`use`) in front of the group',
   'ALL /api/session-locations/*': 'middleware (`use`) in front of the group',
   'ALL /api/sessions/:id/*': 'middleware (`use`) in front of the group',
   'ALL /api/sign-in-landings/*': 'middleware (`use`) in front of the group',

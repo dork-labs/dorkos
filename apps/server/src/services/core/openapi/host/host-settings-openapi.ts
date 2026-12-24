@@ -1,6 +1,6 @@
 /**
- * The host's own settings in the API document: the person's own tunnel's status,
- * the settings read and the switches on an MCP server every agent gets. These entries
+ * The host's own settings in the API document: the person's own tunnel, DorkOS
+ * managed remote access and the settings read. These entries
  * describe what the hand routes answer today; they validate nothing (the
  * routes in `routes/` do).
  *
@@ -13,14 +13,11 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
   AuthRequiredBodySchema,
+  RemoteAccessReportSchema,
   ServerConfigSchema,
   TunnelStatusSchema,
 } from '@dorkos/shared/schemas';
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
-import {
-  GlobalMcpServerPatchSchema,
-  GlobalMcpServerViewSchema,
-} from '@dorkos/shared/global-mcp-schemas';
 import { problemResponse as error } from '../problem-openapi.js';
 
 /** The login gate's answer to a read with no sign-in or key. */
@@ -48,7 +45,7 @@ const NOT_FROM_NETWORK =
 
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
 
-/** The person's own tunnel's status. Turning it off is `tunnel.close_tunnel`. */
+/** The person's own tunnel: its status, and turning it off. */
 function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
@@ -64,6 +61,51 @@ function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
       200: { description: 'The tunnel’s status', ...json(TunnelStatusSchema) },
       401: READ_401,
       403: error('The caller presents an agent identity (`person_only`)'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/api/tunnel',
+    tags: ['Access'],
+    summary: 'Turn off your own tunnel',
+    description:
+      'Stops your own tunnel and saves it as off. Any caller the login gate lets in may turn it ' +
+      'off, agents included: turning it off only narrows who can reach this computer. It never ' +
+      'touches DorkOS managed remote access, which has its own close. ' +
+      NOT_FROM_NETWORK,
+    responses: {
+      200: { description: 'The tunnel is off', ...json(z.object({ ok: z.literal(true) })) },
+      401: WRITE_401,
+      403: error('From another device on your network over plain `http` (`not_from_network`)'),
+      500: error(
+        'The tunnel did not stop cleanly, so DorkOS can’t tell whether it is still on ' +
+          '(`internal_error`)'
+      ),
+    },
+  });
+}
+
+/** DorkOS managed remote access: closing it now. Withdrawing is `remote-access.withdraw`. */
+function registerRemoteAccessOpenApi(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    method: 'post',
+    path: '/api/remote-access/closures',
+    tags: ['Access'],
+    summary: 'Close managed remote access now',
+    description:
+      'Closes DorkOS managed remote access at once: new requests are refused, and requests ' +
+      'already running get a short time to finish. It changes no choice and no consent, so it ' +
+      'may be opened again later. Any caller the login gate lets in may close it, agents ' +
+      'included: closing only narrows who can reach this computer. ' +
+      NOT_FROM_NETWORK +
+      'Answers the full remote access report.',
+    responses: {
+      200: {
+        description: 'The remote access report after closing',
+        ...json(RemoteAccessReportSchema),
+      },
+      401: WRITE_401,
+      403: error('From another device on your network over plain `http` (`not_from_network`)'),
     },
   });
 }
@@ -97,54 +139,14 @@ function registerSettingsReadsOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** Turning an MCP server every agent gets on or off, or changing who skips it. */
-function registerGlobalMcpPatchOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'patch',
-    path: '/api/mcp-servers/{name}',
-    tags: ['Mcp'],
-    summary: 'Turn an MCP server every agent gets on or off',
-    description:
-      'Changes one or both switches of a server every agent gets: `enabled`, and the agents it ' +
-      'skips. Only the install’s owner, using the app at this computer or over an encrypted ' +
-      'link, may change them: never an agent or an API key. Once there is an owner, a ' +
-      'change that lets more agents run the server waits for "Confirm it’s you" (428); ' +
-      'turning it off or keeping an agent from it answers at once. Secret values never come ' +
-      'back. ' +
-      NOT_FROM_NETWORK,
-    request: {
-      params: z.object({ name: z.string().min(1).describe('The server’s name.') }),
-      body: {
-        required: true,
-        content: { 'application/json': { schema: GlobalMcpServerPatchSchema } },
-      },
-    },
-    responses: {
-      200: { description: 'The server as it is now', ...json(GlobalMcpServerViewSchema) },
-      400: error('Nothing to change, or anything besides the two switches (`invalid_request`)'),
-      401: WRITE_401,
-      403: error(
-        'Not the owner using the app at this computer or over an encrypted link ' +
-          '(`operator_only`); a change that waits for confirming from a caller with no browser ' +
-          'sign-in (`person_only`); or from another device on your network over plain `http` ' +
-          '(`not_from_network`)'
-      ),
-      404: error('No server by that name (`not_found`)'),
-      503: error(
-        'The saved servers could not be read, so nothing changed (`temporarily_unavailable`)'
-      ),
-    },
-  });
-}
-
 /**
- * Register the host settings routes: the own tunnel's status, the settings read and an MCP
- * server's switches.
+ * Register the host settings routes: the own tunnel, managed remote access and the
+ * settings read.
  *
  * @param registry - The server's OpenAPI registry.
  */
 export function registerHostSettingsOpenApi(registry: OpenAPIRegistry): void {
   registerTunnelOpenApi(registry);
+  registerRemoteAccessOpenApi(registry);
   registerSettingsReadsOpenApi(registry);
-  registerGlobalMcpPatchOpenApi(registry);
 }

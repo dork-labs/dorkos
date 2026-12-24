@@ -54,6 +54,7 @@ vi.mock('@dorkos/shared/trait-renderer', async (importOriginal) => ({
   renderTraits: vi.fn(() => ''),
 }));
 vi.mock('@dorkos/shared/dorkbot-templates', () => ({
+  DORKBOT_OFF_MESSAGE: 'DorkBot is off on this server.',
   dorkbotClaudeMdTemplate: vi.fn(() => '# DorkBot'),
 }));
 vi.mock('../../../lib/boundary.js', () => ({

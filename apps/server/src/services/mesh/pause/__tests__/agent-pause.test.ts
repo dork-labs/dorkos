@@ -13,13 +13,16 @@ import { AccountIds } from '../../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import { decorateRuntime } from '../../../core/runtime-seam/decorate-runtime.js';
+import { installRunRecord, uninstallRunRecord, type RunStore } from '../../../runs/index.js';
+import { AgentPausedError } from '../../../session/turn-port/pause/turn-held.js';
+import { holdPausesOnThisComputer } from '../../../session/turn-port/pause/__tests__/pause-face.fixture.js';
 import {
   AgentPauseService,
-  AgentPausedError,
   CannotResumeSelfError,
   initAgentPause,
   resetAgentPause,
 } from '../agent-pause.js';
+import { createPauseService } from './pause-service.fixtures.js';
 
 const SCOUT = { id: '01SCOUTAGENTULID0000000000', home: '/projects/scout' } as const;
 const ANA = { id: '01ANAAGENTULID00000000000', home: '/projects/ana' } as const;
@@ -118,6 +121,12 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
   let db: Db;
   let service: AgentPauseService;
 
+  let store: RunStore;
+  let undoComputer: () => void;
+  /** A chat this side's run record holds for an agent. */
+  const chatOf = (chatKey: string, agentId: string) =>
+    store.create({ chatKey, status: 'queued', openedBy: 'caller', origin: null, agentId });
+
   beforeEach(() => {
     db = createTestDb();
     seed(db);
@@ -131,11 +140,15 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
       log: new AuditLog(db),
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
     });
-    service = new AgentPauseService({ db });
+    service = createPauseService({ db });
     initAgentPause(service);
+    store = installRunRecord(db, { epoch: '01BOOTAAAAAAAAAAAAAAAAAAAA', ownerHolds: () => true });
+    undoComputer = holdPausesOnThisComputer();
   });
 
   afterEach(() => {
+    undoComputer();
+    uninstallRunRecord();
     resetAgentPause();
     resetAuditTrail();
     setAgentHomeRegistry(undefined);
@@ -203,7 +216,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     );
     const codex = { ...fakeRuntime(), type: 'codex' };
     codex.endSessionsWhere.mockResolvedValue(['codex-scout']);
-    const withRuntimes = new AgentPauseService({ db, runtimes: () => [claude, codex] });
+    const withRuntimes = createPauseService({ db, runtimes: () => [claude, codex] });
     const result = await withRuntimes.pause(SCOUT.id, PERSON);
     expect(await claude.endSessionsWhere.mock.results[0]!.value).toEqual(['warm-scout']);
     expect(codex.endSessionsWhere).toHaveBeenCalledTimes(1);
@@ -212,14 +225,9 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   it('ends a session that ran as the agent from another folder, after its turn ended', async () => {
     const runtime = fakeRuntime();
-    const withRuntimes = new AgentPauseService({ db, runtimes: () => [runtime] });
+    const withRuntimes = createPauseService({ db, runtimes: () => [runtime] });
     initAgentPause(withRuntimes);
-    const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
-      storedPermissionModeOf: () => null,
-    });
-    const turn = wrapped.sendMessage('elsewhere', 'go', { cwd: '/tmp/x', forAgent: SCOUT.home });
-    await turn.next();
-    await turn.return(undefined);
+    chatOf('elsewhere', SCOUT.id);
     let picked: boolean | undefined;
     runtime.endSessionsWhere.mockImplementation(async (belongs) => {
       picked = belongs({ sessionId: 'elsewhere', cwd: '/tmp/x' });
@@ -261,14 +269,9 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   it('leaves a session another agent ran in this agent’s folder alone', async () => {
     const runtime = fakeRuntime();
-    const withRuntimes = new AgentPauseService({ db, runtimes: () => [runtime] });
+    const withRuntimes = createPauseService({ db, runtimes: () => [runtime] });
     initAgentPause(withRuntimes);
-    const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
-      storedPermissionModeOf: () => null,
-    });
-    const turn = wrapped.sendMessage('ana-here', 'go', { cwd: ANA.home });
-    await turn.next();
-    await turn.return(undefined);
+    chatOf('ana-here', ANA.id);
     let picked: boolean | undefined;
     runtime.endSessionsWhere.mockImplementation(async (belongs) => {
       picked = belongs({ sessionId: 'ana-here', cwd: SCOUT.home });
@@ -306,7 +309,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   it('survives a restart: a new service over the same database is still paused', async () => {
     await service.pause(SCOUT.id, ANA_ACTOR, 'loop');
-    const restarted = new AgentPauseService({ db });
+    const restarted = createPauseService({ db });
     expect(restarted.isPaused(SCOUT.id)).toMatchObject({
       agentId: SCOUT.id,
       pausedBy: ANA_ACTOR,
@@ -370,6 +373,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   describe('the hold at the runtime seam', () => {
     it('refuses a paused agent’s turn before the runtime is asked, and records it', async () => {
+      chatOf('s3', SCOUT.id);
       await service.pause(SCOUT.id, PERSON);
       const runtime = fakeRuntime();
       const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
@@ -440,6 +444,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     });
 
     it('stops a turn the agent starts on its own, ends its session, and records it', async () => {
+      chatOf('s10', SCOUT.id);
       const runtime = fakeRuntime();
       runtime.getSessionCwd.mockReturnValue(SCOUT.home);
       const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {

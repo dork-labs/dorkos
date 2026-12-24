@@ -277,7 +277,7 @@ Adding a rewriting verb to that module would make this paragraph false; do not.
 | `set_up_room_files`  | `rooms.set_up_files` | `act`     | Membership |
 | `room_repo_status`   | `rooms.repo_status`  | `observe` | Membership |
 
-A member agent may give its room a repo (DOR-3468, reversing the old owner-only rule on Dorian's
+A member agent may give its room a repo (DOR-3468, reversing the old owner-only rule on the owner's
 call). The setup commit, the room notice and Activity all carry the agent's name, never the
 operator's. It opens nothing else: merging someone else's copy (`room-merge-service.ts`) and repairing
 `repo/` (`repairMainCheckout`) stay owner-only, and `rooms.repo.enabled` stays a person's switch.

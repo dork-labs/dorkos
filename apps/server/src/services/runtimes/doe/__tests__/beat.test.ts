@@ -1,10 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import {
-  AgentPausedError,
-  initAgentPause,
-  resetAgentPause,
-  type AgentPauseService,
-} from '../../../mesh/pause/agent-pause.js';
+import { UNWIRED_AGENT_FACTS, type AgentHome } from '@dorkos/shared/agent-facts';
+import { setSessionAgentFacts } from '../../../session/turn-port/agent-facts.js';
+import { fillPauseSet } from '../../../session/turn-port/pause/pause-set.js';
+import { holdPausedAgents } from '../../../session/turn-port/pause/hold-paused-turns.js';
+import { AgentPausedError, setTurnHeldSink } from '../../../session/turn-port/pause/turn-held.js';
 import { engine, makeRuntime, projectDir } from './runtime-fixture.js';
 it('preflight skips the actual isolated Beat with zero model calls', async () => {
   const run = vi.fn(engine().run);
@@ -56,21 +55,30 @@ it('refuses a Beat for a paused agent before any model call, and records it', as
   const run = vi.fn(engine().run);
   const runtime = makeRuntime({ engineFactory: () => engine(run) });
   runtime.ensureSession('beat', { cwd: projectDir, permissionMode: 'default' });
-  const recordHeld = vi.fn();
-  initAgentPause({
-    pausedAgentOfSession: () => ({ id: 'agent-1', name: 'Doe' }),
-    recordHeld,
-  } as unknown as AgentPauseService);
+  const held = vi.fn();
+  setTurnHeldSink(held);
+  setSessionAgentFacts({
+    ...UNWIRED_AGENT_FACTS,
+    home: (dir) =>
+      dir === projectDir
+        ? { kind: 'home', home: projectDir as AgentHome, via: 'exact' }
+        : { kind: 'none' },
+  });
+  fillPauseSet([
+    { agentId: 'agent-1', name: 'Doe', pausedAt: '2026-12-01T09:00:00Z', home: projectDir },
+  ]);
   try {
+    // The pause hold at the runtime seam, as every registered runtime is wrapped.
+    const seamed = holdPausedAgents(runtime as never) as unknown as typeof runtime;
     await expect(
-      runtime.runBeat('beat', { id: 'held', prompt: 'Check progress' })
+      seamed.runBeat('beat', { id: 'held', prompt: 'Check progress' })
     ).rejects.toBeInstanceOf(AgentPausedError);
     expect(run).not.toHaveBeenCalled();
-    expect(recordHeld).toHaveBeenCalledWith(
-      { id: 'agent-1', name: 'Doe' },
-      { via: 'turn', sessionId: 'beat', runtime: 'doe' }
-    );
+    // The computer's record says what and where, never who (Security Must 2).
+    expect(held).toHaveBeenCalledWith({ via: 'turn', sessionId: 'beat', runtime: 'doe' });
   } finally {
-    resetAgentPause();
+    fillPauseSet([]);
+    setSessionAgentFacts(undefined);
+    setTurnHeldSink(undefined);
   }
 });

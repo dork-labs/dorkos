@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PROTECTED_PATHS } from '../../../../core/protected-paths/protected-paths.js';
+import {
+  PERSON_ONLY_DATA_PATHS,
+  PROTECTED_PATHS,
+} from '../../../../core/protected-paths/protected-paths.js';
 import {
   isProtectedPath,
   searchTouchesProtectedPath,
@@ -117,6 +120,23 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     expect(await refused(adapter, target, 'read', true)).toBe(true);
   });
 
+  // G2 (W10): the signed rules copies an agent computer holds, its relay keys
+  // and the home's signing key. No agent reads or writes them, Full included.
+  it.each([
+    'agent-computer/rules/01KJXYKJYW4N8QGQ5W4GB6YR01.json',
+    'agent-computer/rules/.01KJXYKJYW4N8QGQ5W4GB6YR01.json.4242.tmp',
+    'agent-computer/rules',
+    'session-relay/approval-keys.json',
+    'hub-signing-key.pem',
+    'hub-signing-key.pem.4242.tmp',
+  ])('refuses reading and writing %s at every level', async (file) => {
+    const target = path.join(roots.data, file);
+    for (const full of [false, true]) {
+      expect(await refused(adapter, target, 'read', full)).toBe(true);
+      expect(await refused(adapter, target, 'write', full)).toBe(true);
+    }
+  });
+
   // The home's signing key, the page-stamp key, the chat connections, the MCP
   // servers every agent starts with, and their temp files: only the server
   // writes them.
@@ -136,16 +156,84 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     expect(await refused(adapter, target, 'write', true)).toBe(true);
   });
 
-  // Which agent answers each chat app conversation, and its temp files: only
-  // the server writes them.
-  it.each(['relay/bindings.json', 'relay/.bindings.json.4242.0a1b.tmp'])(
-    'refuses a write of %s below Full and at Full',
-    async (file) => {
-      const target = path.join(roots.data, file);
-      expect(await refused(adapter, target, 'write')).toBe(true);
-      expect(await refused(adapter, target, 'write', true)).toBe(true);
+  // Which agent answers each chat app conversation, the session each agent's relay messages
+  // resume, and their temp files (`writeFileAtomic`'s `.<name>.<pid>.<uuid>.tmp`): only the
+  // server writes them.
+  it.each([
+    'relay/bindings.json',
+    'relay/.bindings.json.4242.0a1b.tmp',
+    'relay/agent-sessions.json',
+    'relay/.agent-sessions.json.4242.made-up-uuid.tmp',
+  ])('refuses a write of %s below Full and at Full', async (file) => {
+    const target = path.join(roots.data, file);
+    expect(await refused(adapter, target, 'write')).toBe(true);
+    expect(await refused(adapter, target, 'write', true)).toBe(true);
+  });
+
+  // The relay's access rules and their temp file (`<name>.<pid>.<uuid>.tmp`, beside them), in the
+  // data folder and its default copy: only the server reads or writes them.
+  it.each([
+    'relay/access-rules.json',
+    'relay/access-rules.json.4242.made-up-uuid.tmp',
+    '.dork/relay/access-rules.json',
+  ])('refuses reading and writing %s below Full and at Full', async (file) => {
+    const base = file.startsWith('.dork/') ? roots.home : roots.data;
+    const target = path.join(base, file);
+    for (const operation of ['read', 'write'] as const) {
+      expect(await refused(adapter, target, operation)).toBe(true);
+      expect(await refused(adapter, target, operation, true)).toBe(true);
+    }
+  });
+
+  // A relay message, named as the mailbox store writes one (`tmp/`, then `new/`), in the data
+  // folder and its default copy: only the server writes them.
+  it.each([
+    'relay/mailboxes/relay.agent.made-up/new/01JZZZZZZZZZZZZZZZZZZZZZZZ.json',
+    'relay/mailboxes/relay.agent.made-up/tmp/01JZZZZZZZZZZZZZZZZZZZZZZZ.json',
+    '.dork/relay/mailboxes/relay.agent.made-up/new/01JZZZZZZZZZZZZZZZZZZZZZZZ.json',
+  ])('refuses a write of %s below Full and at Full', async (file) => {
+    const target = path.join(file.startsWith('.dork/') ? roots.home : roots.data, file);
+    expect(await refused(adapter, target, 'write')).toBe(true);
+    expect(await refused(adapter, target, 'write', true)).toBe(true);
+  });
+
+  // The default data folder's copy of each data entry, for a launch whose data folder is somewhere
+  // else: derived from the data list, so a missing copy fails here. A folder's copy is probed
+  // with a file inside it, the way a write lands.
+  const homeCopy = (entry: (typeof PERSON_ONLY_DATA_PATHS)[number]) =>
+    path.join(
+      roots.home,
+      '.dork',
+      entry.path.replaceAll('*', 'sample'),
+      ...(entry.kind === 'folder' ? ['made-up-child'] : [])
+    );
+  it.each(PERSON_ONLY_DATA_PATHS.filter((entry) => !entry.belowFull))(
+    'refuses a write of ~/.dork/$path below Full and at Full',
+    async (entry) => {
+      expect(await refused(adapter, homeCopy(entry), 'write')).toBe(true);
+      expect(await refused(adapter, homeCopy(entry), 'write', true)).toBe(true);
     }
   );
+
+  // The browser sign-in stores' copies are refused below Full only, as their data entries are.
+  it.each(PERSON_ONLY_DATA_PATHS.filter((entry) => entry.belowFull))(
+    'refuses a write of ~/.dork/$path below Full, and lets Full write it',
+    async (entry) => {
+      expect(await refused(adapter, homeCopy(entry), 'write')).toBe(true);
+      expect(isProtectedPath(homeCopy(entry), 'write', { ...roots, full: true })).toBe(false);
+    }
+  );
+
+  // The same copies, named as their writers name them.
+  it.each([
+    '.dork/permissions/person-set-agent-permissions.json',
+    '.dork/dorkos.db-wal',
+    '.dork/config.json.bak',
+    '.dork/relay/agent-sessions.json',
+    '.dork/relay/.agent-sessions.json.4242.made-up-uuid.tmp',
+  ])('refuses a write of ~/%s at Full', async (file) => {
+    expect(await refused(adapter, path.join(roots.home, file), 'write', true)).toBe(true);
+  });
 
   // DOR-3613: an agent that reads the person's DorkOS sign-in, or the agent
   // browser's cookies, can act as the person (and press Resume on a paused

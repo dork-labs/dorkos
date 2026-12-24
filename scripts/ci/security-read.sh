@@ -11,7 +11,7 @@
 #   scripts/ci/security-read.sh check <body-file> <owner/name> <base-ref> <listing-file> <allowed-signers>
 #   scripts/ci/security-read.sh namespace-allowed <allowed-signers>
 #
-# WHY (decided Dec 16, the lead, Dorian and Security). The cloud review
+# WHY (decided Dec 16, the lead, the owner and Security). The cloud review
 # refuses some pull requests: today any that edits
 # .github/workflows/claude-code-review.yml (ci/security/lens-refused-paths has
 # the list and the why). Such a PR gets no cloud Security verdict, so it used to

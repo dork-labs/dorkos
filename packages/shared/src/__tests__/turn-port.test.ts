@@ -52,6 +52,7 @@ const ORIGINS: ReadonlyArray<readonly [TurnOrigin, WireOrigin]> = [
   [{ kind: 'resume' }, 'chat'],
   [{ kind: 'heartbeat' }, 'beat'],
   [{ kind: 'watcher-wake' }, 'chat'],
+  [{ kind: 'direct-send', caller: 'program', wordsTrusted: false, marked: false }, 'chat'],
   [{ kind: 'test-harness' }, 'chat'],
 ];
 
@@ -77,8 +78,15 @@ function enumValues(schema: z.ZodType): unknown[] {
 const SAMPLES: Record<string, readonly unknown[]> = {
   TurnOriginSchema: ORIGINS.map(([origin]) => origin),
   RunIdSchema: [RUN],
+  TeammateOriginSchema: [{ roomId: 'room-alder', authorId: 'agent-birch' }],
+  TurnPermissionCeilingSchema: [
+    'runtime-default',
+    { asks: 'when-risky', reach: 'workspace' },
+    [{ asks: 'always', reach: 'read' }, 'runtime-default'],
+  ],
   TurnPreparationSchema: [FULL_INPUT.prepare],
   RoomTurnSchema: [ROOM_TURN],
+  StartTurnFieldsSchema: [MINIMAL_INPUT],
   StartTurnInputSchema: [
     MINIMAL_INPUT,
     {
@@ -322,9 +330,8 @@ describe('every exported schema is plain data', () => {
 });
 
 /**
- * Whether a type, all the way down, is made of JSON values only: strings,
- * numbers, booleans, null, arrays and objects of the same. A function anywhere
- * in it, or a class instance (whose methods are functions), makes it false.
+ * Whether a type, all the way down, is JSON values only (strings, numbers, booleans, null,
+ * arrays, objects). A function anywhere in it, or a class instance, makes it false.
  */
 type PlainLeaf = string | number | boolean | null | undefined;
 // A JSON value (a page event's payload, T11b) is plain by its own type; checked
@@ -368,8 +375,7 @@ export type PlainDataProof = [
 ];
 
 describe('origins', () => {
-  it('names all eighteen kinds, and the samples cover each', () => {
-    expect(TURN_ORIGIN_KINDS).toHaveLength(18);
+  it('names every kind, and the samples cover each', () => {
     expect([...new Set(ORIGINS.map(([origin]) => origin.kind))].sort()).toEqual(
       [...TURN_ORIGIN_KINDS].sort()
     );

@@ -98,7 +98,7 @@ describe('SessionRelayRequestServer', () => {
           },
         });
       }
-      expect(h.deps.approveTool).not.toHaveBeenCalled();
+      expect(h.deps.answerTool).not.toHaveBeenCalled();
       expect(h.audits.filter((a) => a.action === 'relay.interaction.approval')).toHaveLength(2);
       expect(h.audits.filter((a) => a.action === 'relay.interaction.challenge')).toHaveLength(1);
     });
@@ -298,7 +298,7 @@ describe('SessionRelayRequestServer', () => {
       'relay.session.send',
     ]);
     for (const entry of h.audits) {
-      expect(entry.actor).toEqual({ accountId: 'acct-owner', kind: 'person', name: 'Dorian' });
+      expect(entry.actor).toEqual({ accountId: 'acct-owner', kind: 'person', name: 'Dalton' });
       expect(entry.source?.surface).toBe('relay');
       expect(entry.visibility).toBe('participants');
       expect(entry.participants).toEqual(['acct-owner']);

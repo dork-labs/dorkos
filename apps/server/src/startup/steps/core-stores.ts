@@ -70,10 +70,13 @@ import {
   setPersonRecordStore,
 } from '../../services/extensions/person-record/person-record.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { scheduleCeilingOfChat } from '../../services/tasks/session/schedule-chat-ceiling.js';
+import { HeartbeatStore } from '../../services/heartbeats/heartbeat-store.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
 import { setChatTurnRecordDb } from '../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { setOutsideWordsDb } from '../../services/core/turn-power/outside-words.js';
+import { setSwitchReadsDb } from '../../services/core/turn-power/mark-record/switch-reads.js';
 import {
   createChatRiseFacts,
   setChatRiseFacts,
@@ -121,6 +124,7 @@ import {
 } from './work-graph.js';
 import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { wireAuditTrail } from '../../services/record/audit/index.js';
+import { wireKeyAudit } from '../hub/key-audit.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.js';
@@ -131,7 +135,7 @@ import { wireSpaceRecords } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
-import { localExtensionSource } from '../computers/extension-starts.js';
+import { runStartSources } from '../computers/remote-hand-over.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
 import { wireRecordPorts } from '../records/record-ports.js';
 import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
@@ -226,6 +230,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   });
   // The turn usage ledger's pieces get what they read from other domains (DOR-5015).
   wireTurnUsage();
+  // Read-only here: which chats are beats', for a watcher's fire (one-wake §10.4 gap 4).
+  const beatChats = new HeartbeatStore(db);
   const runs = installRunRecord(db, {
     epoch: ulid(),
     // The level and marks a run's turn ended at, frozen for its background work (C11-3).
@@ -235,7 +241,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       const marker = chatTurnRunOf(chatKey);
       return marker?.ended ? marker.runId : undefined;
     },
-    extensionStarts: localExtensionSource(db),
+    ...runStartSources(db, refs),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
     // Mesh and the pause service start later, so the turn port reads them at call time.
@@ -283,11 +289,17 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       // A watcher's wake into a room's chat is dropped by the space side (one-wake §5.3). Read at
       // call time: the room binding port is wired later in boot.
       roomForSession: (sessionId) => refs.roomSessionPlacePort?.roomFor(sessionId)?.roomId,
+      // A watcher's wake into a scheduled run's chat keeps its schedule's mode (one-wake §4.6, O14).
+      scheduleCeilingOf: (sessionId) => scheduleCeilingOfChat(db, sessionId, runtimeRegistry),
+      // A watcher's fire for a beat's chat is kept for the beat's next tick (one-wake §10.4 gap 4).
+      beatOfChat: (sessionId) => beatChats.beatOfChat(sessionId, runtimeRegistry),
       // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
       appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
       // The line in a chat says when a watch's app is off (one-wake §8.4).
       appOf: (extensionId) => {
-        const record = refs.extensionManager?.get(extensionId);
+        // Before mini apps load nothing is known: say so, so a beat keeps their watch items.
+        if (!refs.extensionManager) throw new Error('Mini apps are not loaded yet.');
+        const record = refs.extensionManager.get(extensionId);
         return record && { name: record.manifest.name, on: record.status !== 'disabled' };
       },
       audit: (line) => void recordAudit(line),
@@ -395,6 +407,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   setChatTurnRecordDb(db);
   // Whether each chat's latest turn read outside words, so a restart cannot clear it (DOR-4148).
   setOutsideWordsDb(db);
+  // Reads the "Outside text" switch let through, so a restart cannot clear them (fewer asks §7.1).
+  setSwitchReadsDb(db);
   // Whether each chat may follow its agent's level up at a turn's start (DOR-3175).
   setChatRiseFacts(createChatRiseFacts(db));
 
@@ -502,6 +516,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // The signing keys' rows (made, loaded), by fingerprint, before either key is read.
+  wireKeyAudit();
   // A run's background calls are counted from their audit records as they land (C11-3).
   auditLog.observe(countBackgroundCallsInto());
   // What the run rule reads for a call from a run's background work, at the call (C11-3).

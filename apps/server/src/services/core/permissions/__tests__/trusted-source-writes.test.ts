@@ -16,6 +16,11 @@ import {
   removeTrustedSource,
   setTrustedSourceWrites,
 } from '../trusted-source-writes.js';
+import {
+  listMcpTrustCandidates,
+  setMcpCandidateSources,
+} from '../mcp-trust/trusted-mcp-candidates.js';
+import { mcpEndpointOf } from '../../../runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
 import { createPermissionWorld } from './permission-fixtures.js';
 
 const LOCAL = personWriter('local-trust');
@@ -115,11 +120,51 @@ describe('adding and removing', () => {
     expect(world.events[0]!.summary).toBe('The team-notes folder: Trusted');
   });
 
-  it('refuses an MCP server: its name alone cannot say which server ran', async () => {
-    await expect(
-      addTrustedSource({ kind: 'mcp-server', server: 'notion' }, LOCAL)
-    ).rejects.toMatchObject({ code: 'TRUSTED_SOURCE_NOT_YET' });
+  it('refuses an MCP server named alone, or with an endpoint the caller typed', async () => {
+    for (const typed of [
+      { kind: 'mcp-server', server: 'notes' },
+      { kind: 'mcp-server', server: 'notes', endpoint: 'a'.repeat(64) },
+      { kind: 'mcp-server', candidate: 'mcpc_000000000000000000000000' },
+    ]) {
+      await expect(addTrustedSource(typed as never, LOCAL)).rejects.toMatchObject({
+        code: 'MCP_SERVER_UNBOUND',
+      });
+    }
     expect(world.events).toEqual([]);
+    expect(config.permissions.trustedSources).toBeUndefined();
+  });
+
+  it('adds an MCP server by its candidate, bound to the endpoint the server computed', async () => {
+    setMcpCandidateSources({
+      endpointOf: mcpEndpointOf,
+      recent: () => [],
+      globalServers: () => [],
+      agentServers: () => [
+        {
+          cwd: '/agents/test-bot',
+          servers: { notes: { transport: 'http', url: 'https://user:pw@Notes.Example.com/mcp' } },
+        },
+      ],
+    });
+    try {
+      const [candidate] = listMcpTrustCandidates();
+      const { trustedSources } = await addTrustedSource(
+        { kind: 'mcp-server', candidate: candidate!.id },
+        LOCAL
+      );
+      expect(trustedSources).toEqual([
+        expect.objectContaining({
+          kind: 'mcp-server',
+          server: 'notes',
+          endpoint: candidate!.fingerprint,
+        }),
+      ]);
+      // The audit row names the server, never its address.
+      expect(JSON.stringify(audits)).not.toContain('example.com');
+      expect(world.events[0]!.summary).toBe('notes server: Trusted');
+    } finally {
+      setMcpCandidateSources(undefined);
+    }
   });
 
   it('refuses a host path that could never match', async () => {
@@ -127,6 +172,31 @@ describe('adding and removing', () => {
       addTrustedSource({ kind: 'host', host: 'docs.example.com', path: 'acme' }, LOCAL)
     ).rejects.toMatchObject({ code: 'TRUSTED_SOURCE_NEVER_MATCHES' });
     expect(world.events).toEqual([]);
+  });
+
+  it("narrows an account only to the one place its app's reads can prove, held to its real app", async () => {
+    setTrustedSourceWrites({
+      store: configTrustedSourceStore(config),
+      activity: world.activity,
+      connectionToolkit: (id) => ({ 'conn-github': 'github', 'conn-mail': 'gmail' })[id],
+    });
+    const repo = (toolkit: string, kind: string, value: string, connectionId = 'conn-github') =>
+      addTrustedSource(
+        { kind: 'connection', connectionId, toolkit, scope: { kind, value } } as never,
+        LOCAL
+      );
+    const { trustedSources } = await repo('github', 'repo', ' Acme/Garden ');
+    expect(trustedSources[0]).toMatchObject({ scope: { kind: 'repo', value: 'acme/garden' } });
+    for (const refused of [
+      repo('github', 'team', 'acme/garden'),
+      repo('github', 'repo', 'not a repo'),
+      // The caller names GitHub for an account the store says is mail.
+      repo('github', 'repo', 'acme/shed', 'conn-mail'),
+      repo('gmail', 'folder', 'Inbox', 'conn-mail'),
+    ]) {
+      await expect(refused).rejects.toMatchObject({ code: 'TRUSTED_SOURCE_BAD_SCOPE' });
+    }
+    expect(listTrustedSources()).toHaveLength(1);
   });
 
   it('drops a stored entry that no longer fits its shape from what it answers', async () => {

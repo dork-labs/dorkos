@@ -48,11 +48,8 @@ import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.
 import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
   PermissionModeSchema,
-  SessionSchema,
   SessionUpdateResponseSchema,
   SessionListResponseSchema,
-  RecentSessionsQuerySchema,
-  RecentSessionsResponseSchema,
   UpdateSessionRequestSchema,
   SendMessageRequestSchema,
   SendMessageResponseSchema,
@@ -104,20 +101,11 @@ import {
   AddRoomMemberRequestSchema,
   AuthorRefSchema,
   CreateRoomRequestSchema,
-  ListRoomEntriesQuerySchema,
-  ListRoomsQuerySchema,
-  HaltRoomResponseSchema,
   MergeRoomRepoRequestSchema,
-  PromoteHoldResponseSchema,
   PostThreadReplyRequestSchema,
   PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
-  RoomSessionsResponseSchema,
   PostToRoomResponseSchema,
-  RoomEntryListResponseSchema,
-  ListThreadsQuerySchema,
-  RoomListResponseSchema,
-  ThreadListResponseSchema,
   RoomRosterEntrySchema,
   CanvasDocumentSchema,
   CanvasDocumentListResponseSchema,
@@ -138,28 +126,16 @@ import {
   UpdateRoomRequestSchema,
 } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
+import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
-  RoomBranchStatusSchema as SharedRoomBranchStatusSchema,
-  RoomMainStatusSchema as SharedRoomMainStatusSchema,
-  RoomMergeResultSchema as SharedRoomMergeResultSchema,
-  RoomRepoStatusSchema as SharedRoomRepoStatusSchema,
-  RoomStrayChangeSchema as SharedRoomStrayChangeSchema,
-} from '@dorkos/shared/room-repo';
-import {
-  RoomCanvasDiffReviewSchema,
-  RoomCanvasDiffWriteRequestSchema,
-  RoomCanvasDiffWriteResultSchema,
   RoomFileChangeResponseSchema,
   RoomFileConflictResponseSchema,
   RoomFileContentQuerySchema,
   RoomFileDeleteRequestSchema,
   RoomFileFromAttachmentRequestSchema,
   RoomFileMoveRequestSchema,
-  RoomFileContentResponseSchema,
-  RoomFileListResponseSchema,
   RoomFileSaveRequestSchema,
   RoomFileSaveResponseSchema,
-  RoomFilesQuerySchema,
 } from '@dorkos/shared/room-files';
 import { RoomMainRepairRequestSchema, RoomMainRepairResultSchema } from '@dorkos/shared/room-repo';
 import { ProfileAvatarResponseSchema } from '@dorkos/shared/team-schemas';
@@ -188,10 +164,6 @@ import {
   ConnectorManagementReviewDecisionSchema,
   ConnectorManagementReviewItemSchema,
   ConnectorProgramReviewStatusSchema,
-  ConnectorReconciliationApplyRequestSchema,
-  ConnectorReconciliationApplyResponseSchema,
-  ConnectorReconciliationPreviewRequestSchema,
-  ConnectorReconciliationPreviewSchema,
   ConnectorUsagePageSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
@@ -199,8 +171,6 @@ import {
   ConnectorAuthenticationFlowStateSchema,
   ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
-  ConnectorAppActionsQuerySchema,
-  ConnectorAppActionsSchema,
   ConnectorLifecycleResultSchema,
   ConnectorReconnectRequestSchema,
 } from '@dorkos/shared/connector-resource-schemas';
@@ -212,12 +182,6 @@ import {
   SetAgentOutsideTextBodySchema,
   SetOutsideTextBodySchema,
   PatchAgentPermissionsBodySchema,
-  PatchPermissionDefaultsBodySchema,
-  UndoConflictResponseSchema,
-  UndoPermissionChangeBodySchema,
-  UndoPermissionChangeResponseSchema,
-  PermissionsResponseSchema,
-  SetPermissionPresetBodySchema,
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
@@ -231,29 +195,6 @@ import {
 } from './openapi/problem-openapi.js';
 import { documentSpacesGate } from './openapi/spaces-gate-openapi.js';
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
-
-/**
- * Simplified documentation mirror of `@dorkos/marketplace`'s
- * `MarketplaceJsonSchema` shape.
- * Only the fields surfaced by the API are modelled — the `passthrough()`
- * behaviour of the source schema is approximated with `.catchall(z.unknown())`
- * so unknown fields still round-trip through OpenAPI.
- */
-const LocalMarketplaceJsonSchema = z
-  .object({
-    name: z.string(),
-    plugins: z.array(
-      z
-        .object({
-          name: z.string(),
-          source: z.string(),
-          description: z.string().optional(),
-          version: z.string().optional(),
-        })
-        .catchall(z.unknown())
-    ),
-  })
-  .catchall(z.unknown());
 
 /**
  * Simplified documentation mirror of the server-side `InstallRequest` minus `name`
@@ -676,52 +617,11 @@ registry.registerPath({
 // `GET /api/sessions/pending-interactions` is `sessions.list_pending_interactions`, described
 // by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/recent',
-  tags: ['Sessions'],
-  summary: 'List recent sessions across all agents',
-  description:
-    "Fans out session listing across every registered agent (DOR-329) and returns one page, latest activity first (`updatedAt`, then id), with a per-agent latest-activity map and per-runtime `warnings[]` (ADR-0310); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. With `touchedSince`, the first page also holds every session whose `lastTouchedByYouAt` is at or after that time, beyond `limit`, in its `updatedAt` place, and later pages leave out the ones it held (a chat opened again while paging can repeat); a later page asked with another `touchedSince`, or without it, is refused 400. An agent caller lists agent work only, and its cursor works only for it; another caller's cursor, or one from before a restart, is refused 400.",
-  request: {
-    query: RecentSessionsQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'One page of recent sessions, with the per-agent activity map',
-      content: {
-        'application/json': { schema: RecentSessionsResponseSchema },
-      },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
+// `GET /api/sessions/recent` is `sessions.list_recent`, described by the mount (DOR-4978).
 
 // `GET /api/sessions/daily-counts` is `sessions.list_daily_counts`, described by the mount.
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/{sessionId}',
-  tags: ['Sessions'],
-  summary: 'Get session details',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-    query: z.object({
-      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
-    }),
-  },
-  responses: {
-    200: {
-      description: 'Session details',
-      content: { 'application/json': { schema: SessionSchema } },
-    },
-    404: problemResponse('Session not found'),
-    409: problemResponse(
-      '`session_start_pending`: this person’s original mini-app run has no readable chat yet. ' +
-        'The response includes its runId, startState and optional startTitle.'
-    ),
-  },
-});
+// `GET /api/sessions/{sessionId}` is `sessions.get`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'get',
@@ -1131,8 +1031,7 @@ registry.registerPath({
     'support the intent (e.g. Codex) returns `422` and the adapter is never called — ' +
     'never a silent no-op. Unlike the message trigger (which queues instead), this ' +
     'route still answers `409` `session_locked` when a turn is already running: a ' +
-    "command intent is not a person's words waiting to be said, so it is refused " +
-    'rather than queued.',
+    "command intent is not a person's words, so it is refused rather than queued.",
   request: {
     params: z.object({ sessionId: z.string().uuid(), intent: z.enum(['compact']) }),
     body: {
@@ -1158,8 +1057,9 @@ registry.registerPath({
     },
     400: problemResponse('Invalid session id or malformed request body'),
     404: problemResponse('Session not found'),
-    409: problemResponse('Session locked by another client'),
+    409: problemResponse('The chat is busy, its agent is paused, or its account is out'),
     422: problemResponse('Unknown intent, or the session runtime does not support it'),
+    503: problemResponse('DorkOS is still starting, or this computer is running all it can'),
   },
 });
 
@@ -1823,51 +1723,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/sources/refreshes',
-  operationId: 'marketplace.create_source_refresh',
-  tags: ['Marketplace'],
-  summary: 'Force refetch of a source marketplace.json',
-  description:
-    'Checks the source now. The name rides in the body, so a name saved by an older DorkOS ' +
-    'that holds a `/` needs no special spelling. When the source cannot be reached but a copy ' +
-    'is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to ' +
-    'when the copy was fetched. With nothing cached, answers 502.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({ name: z.string().min(1).describe('The source name') }).strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The listing, fetched now or (when `stale`) the last cached copy',
-      content: {
-        'application/json': {
-          schema: z.object({
-            marketplace: LocalMarketplaceJsonSchema,
-            fetchedAt: z.string().describe('When this copy of the listing was fetched'),
-            stale: z.boolean().describe('True when the source could not be reached'),
-            reason: z
-              .string()
-              .optional()
-              .describe('Why the source could not be reached; present only when `stale`'),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: the body does not name one source'),
-    404: problemResponse('`not_found`: source not found'),
-    502: problemResponse(
-      '`upstream_unavailable`: the source could not be fetched and nothing is cached'
-    ),
-  },
-});
-
+// `POST /api/marketplace/sources/refreshes` is `marketplace.create_source_refresh`, and
 // `DELETE /api/marketplace/cache` and `POST /api/marketplace/cache/prune` are
 // `marketplace.clear_cache` and `marketplace.prune_cache`, described by the mount (DOR-4978).
 
@@ -2450,12 +2306,6 @@ const CloudLinkStatusSchema = z.object({
   }),
 });
 
-const CloudSummarySchema = z.object({
-  linked: z.boolean(),
-  accountLabel: z.string().nullable(),
-  lastHeartbeatAt: z.string().nullable(),
-});
-
 /** The owner bar's 403 on a DorkOS account write (`routes/cloud-owner-bar.ts`, DOR-2652). */
 const CLOUD_OWNER_ONLY = {
   403: problemResponse(
@@ -2491,26 +2341,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/cloud/link-flows/current',
-  operationId: 'cloud.cancel_link_flow',
-  tags: ['Cloud'],
-  summary: 'Stop a link flow in progress, or dismiss the note a finished relink left',
-  description:
-    'Stops polling at once between token requests. A token request already sent finishes ' +
-    'first, and a key it issues is kept. Settles in `linked` while this instance holds a key, ' +
-    'else `idle`, and answers that state.',
-  responses: {
-    200: {
-      description: 'The state the link flow settled in',
-      content: { 'application/json': { schema: CloudLinkStatusSchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    ...HUB_LINKED_BY_CLOUD_409,
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
   path: '/api/cloud/account-link',
   operationId: 'cloud.unlink_account',
   tags: ['Cloud'],
@@ -2526,26 +2356,8 @@ registry.registerPath({
   },
 });
 
-// `GET /api/cloud/status` is `cloud.link_summary`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/account-link/checks',
-  operationId: 'cloud.check_account_link',
-  tags: ['Cloud'],
-  summary: 'Ask the DorkOS account now whether it still accepts this instance',
-  description:
-    'Sends one heartbeat and answers the settled summary. A key the account refuses ' +
-    '(the account was deleted, or this instance was unlinked on the web) is cleared and ' +
-    'the answer reads unlinked; an account that cannot be reached keeps the link.',
-  responses: {
-    200: {
-      description: 'Linked state, account label, and last heartbeat, after the check',
-      content: { 'application/json': { schema: CloudSummarySchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-  },
-});
+// `GET /api/cloud/status`, `DELETE /api/cloud/link-flows/current` and
+// `POST /api/cloud/account-link/checks` are capabilities the mount describes (DOR-4978).
 
 // The billing page, export and deletion writes are account doors the mount describes
 // (`services/core/cloud/cloud-account-capabilities.ts`, DOR-4978).
@@ -2795,32 +2607,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/apps/{toolkit}/actions',
-  tags: ['Connectors'],
-  summary: 'List what an app lets agents do through one configured way',
-  description:
-    'Owner only. Returns every action the app offers at one exact service version, each with ' +
-    'the safety classification the grant review stores and execution enforces. The list is ' +
-    'kept for 24 hours and served at once while it refreshes. A way that cannot list trusted ' +
-    'actions answers `unlisted`; a list that stopped part way says `complete: false`.',
-  request: {
-    params: z.object({ toolkit: z.string().min(1).max(200) }),
-    query: ConnectorAppActionsQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'The app’s actions, or an honest unlisted answer',
-      content: { 'application/json': { schema: ConnectorAppActionsSchema } },
-    },
-    400: problemResponse('Invalid app id or query'),
-    403: problemResponse('Only the owner can read this, from the DorkOS app'),
-    404: problemResponse('The named way of reaching apps is not set up'),
-    502: problemResponse('The service could not list the app’s actions just now'),
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/connectors/connections/{connectionId}/reconnect',
   tags: ['Connectors'],
@@ -2912,45 +2698,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorManagementReviewDecisionResultSchema } },
     },
     409: problemResponse('Review is no longer pending or the target changed'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/connectors/reconciliation/previews',
-  tags: ['Connectors'],
-  summary: 'Preview a complete immutable grant revision',
-  request: {
-    body: {
-      content: { 'application/json': { schema: ConnectorReconciliationPreviewRequestSchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Complete immutable grant preview',
-      content: { 'application/json': { schema: ConnectorReconciliationPreviewSchema } },
-    },
-    409: problemResponse('The connection must be reconciled before it can be edited'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/connectors/reconciliation/revisions',
-  operationId: 'connectors.apply_reconciliation',
-  tags: ['Connectors'],
-  summary: 'Apply an exact grant replacement from one preview',
-  request: {
-    body: {
-      content: { 'application/json': { schema: ConnectorReconciliationApplyRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Exact persisted grants and hosted authority synchronization state',
-      content: { 'application/json': { schema: ConnectorReconciliationApplyResponseSchema } },
-    },
-    409: problemResponse('The preview was consumed, expired, or superseded'),
   },
 });
 
@@ -3154,50 +2901,6 @@ const PermissionWriteResponseSchema = (view: z.ZodTypeAny) =>
     permissions: view,
   });
 
-registry.registerPath({
-  method: 'put',
-  path: '/api/permissions/preset',
-  tags: ['Permissions'],
-  summary: 'Choose a preset',
-  description:
-    'Sets the preset every area starts from and clears the changes on top of the old one. ' +
-    "`applyToAgents` also clears those agents' own settings, so they follow the new preset. " +
-    'Records one `permission.changed` Activity event.',
-  request: { body: { content: { 'application/json': { schema: SetPermissionPresetBodySchema } } } },
-  responses: {
-    200: {
-      description: 'The preset changed',
-      content: {
-        'application/json': { schema: PermissionWriteResponseSchema(PermissionsResponseSchema) },
-      },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/permissions/defaults',
-  tags: ['Permissions'],
-  summary: 'Change what agents may do by default',
-  description:
-    'Sets areas and single actions to Blocked, Ask or Allowed for everyone; `null` removes a ' +
-    "change. `applyToAgents` removes those agents' own settings for the same keys in the same " +
-    'write. Records one `permission.changed` Activity event naming every agent touched.',
-  request: {
-    body: { content: { 'application/json': { schema: PatchPermissionDefaultsBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The defaults changed',
-      content: {
-        'application/json': { schema: PermissionWriteResponseSchema(PermissionsResponseSchema) },
-      },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
-
 const TemplateBringsSchema = z.object({
   source: z.string(),
   contentHash: z.string(),
@@ -3285,40 +2988,6 @@ registry.registerPath({
     412: problemResponse(
       '`precondition_failed`: the package changed what it runs since it was shown'
     ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/permissions/history/{eventId}/reversal',
-  operationId: 'permissions.reverse_history_event',
-  tags: ['Permissions'],
-  summary: 'Undo one permission change',
-  description:
-    'Sets every key a recorded `permission.changed` event moved back to its value before, as one ' +
-    "new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is " +
-    'a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) ' +
-    'and writes nothing, while a change that reached several targets sets back the ones that ' +
-    'still match and reports the rest in `skipped`. `force` sets every key back. A preset switch ' +
-    'goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" ' +
-    'on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.',
-  request: {
-    params: z.object({ eventId: z.string() }),
-    body: { content: { 'application/json': { schema: UndoPermissionChangeBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'What the Undo changed, and what it left alone',
-      content: { 'application/json': { schema: UndoPermissionChangeResponseSchema } },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-    404: problemResponse('`not_found`: no such permission change'),
-    409: problemResponse('`conflict`: the history line is not a change Undo can put back'),
-    412: {
-      description:
-        '`precondition_failed`, with `conflicts`: a key changed since; send `force` to set it back',
-      content: { [PROBLEM_CONTENT_TYPE]: { schema: UndoConflictResponseSchema } },
-    },
   },
 });
 
@@ -3457,11 +3126,6 @@ registry.registerPath({
 /** `:id` on every room path. A ULID, not a UUID — rooms are minted by `ulidx`. */
 const RoomIdParams = z.object({ id: z.string().min(1) });
 
-/** One room, plus the agent whose waiting message a call is about. */
-const RoomHoldParams = z.object({
-  id: z.string().min(1),
-  authorId: z.string().min(1),
-});
 /** `:id` plus the `:authorId` the membership routes address. */
 const RoomMemberParams = RoomIdParams.extend({ authorId: z.string().min(1) });
 /** `:id` plus the `:entryId` a reaction attaches to — the entry's ULID, not its seq. */
@@ -3525,41 +3189,6 @@ export const LocalRoomRepoSchema = z
   .openapi('RoomRepo');
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/rooms',
-  tags: ['Rooms'],
-  summary: 'List rooms visible to the caller',
-  description:
-    'A human sees every room; an agent presenting a valid `X-DorkOS-Agent` sees only rooms it belongs to, and one presenting a token this machine cannot verify is refused with 401 rather than shown the operator’s list. `unreadCount` is null for a room the caller is not a member of, and `participants` is null for anything that is not a direct message.',
-  request: { query: ListRoomsQuerySchema },
-  responses: {
-    200: {
-      description: 'Rooms, newest activity first',
-      content: { 'application/json': { schema: RoomListResponseSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/threads',
-  tags: ['Rooms'],
-  summary: 'List threads the caller takes part in, across every room',
-  description:
-    "Every thread the caller started or replied in, newest activity first, with the room it lives in, an excerpt of its opening message, its reply count and how many of those replies are above the caller's read cursor. Participation selects a thread and the room's roster permits it: the caller wrote the root or one of the replies, AND is on that room's roster today — so a room they have been removed from contributes no threads at all. There is no follow list and nothing here is stored; the list is derived from the room log on every read. `unreadCount` shares the room's single `(member, room)` cursor, so opening a room clears its threads' counts along with its own.",
-  request: { query: ListThreadsQuerySchema },
-  responses: {
-    200: {
-      description: 'Threads, newest activity first',
-      content: { 'application/json': { schema: ThreadListResponseSchema } },
-    },
-    400: roomValidationError,
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/rooms',
   tags: ['Rooms'],
@@ -3584,42 +3213,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}',
-  tags: ['Rooms'],
-  summary: 'Get one room with its roster',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'The room and its members',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    404: roomNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/sessions',
-  tags: ['Rooms'],
-  summary: "Where each of a room's agents does its work",
-  description:
-    'One `authorId → sessionId` pair per agent that has answered in this room, and nothing else — no session content, no working directory, no status. The narrowness is the point: this exists so a DorkOS client can turn "Meeting Notes is working on it" into a link you can follow, and a route that answered more would be a second way to read a session, reached through a room. A room the caller cannot see answers 404, exactly as reading the room does. **Only a person may ask** — an agent enumerating its room-mates\' sessions is arbitration this domain has declined, so a caller whose `X-DorkOS-Agent` token resolves to a live agent is refused 403 `person_only`, and one whose token does not resolve is refused 401 before the room is looked up at all. A revoked agent is still an agent.',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'The bindings, one per agent that has answered here',
-      content: { 'application/json': { schema: RoomSessionsResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse(
-      'The caller presented an agent identity, which may not ask this (`person_only`)'
-    ),
-    404: roomNotFound,
-  },
-});
-
-registry.registerPath({
   method: 'patch',
   path: '/api/rooms/{id}',
   tags: ['Rooms'],
@@ -3638,24 +3231,6 @@ registry.registerPath({
     400: roomValidationError,
     404: roomNotFound,
     409: problemResponse('Un-archiving would collide with a live channel holding the slug'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/entries',
-  tags: ['Rooms'],
-  summary: 'Read a page of room history',
-  description:
-    'Oldest-first within the page. Page backwards with `before=<seq>`. The room log is never trimmed, so any page remains readable. **The page is self-describing about threads**: a thread is a relation between entries rather than a room of its own, so a reply is only legible as a reply while the entry heading its thread is loaded beside it — and a thread outlives the 50-entry window it started in. `threadRoots` carries the roots this page replies to that the page itself does not hold, so nobody has to ask twice. They are context, never part of the page: each sits below the oldest entry in `entries`, which is where a `before=` cursor is read from.',
-  request: { params: RoomIdParams, query: ListRoomEntriesQuerySchema },
-  responses: {
-    200: {
-      description: 'A page of entries, and the thread roots it points at outside itself',
-      content: { 'application/json': { schema: RoomEntryListResponseSchema } },
-    },
-    400: roomValidationError,
-    404: roomNotFound,
   },
 });
 
@@ -3833,20 +3408,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'delete',
-  path: '/api/rooms/{id}/members/{authorId}',
-  tags: ['Rooms'],
-  summary: 'Remove a member from a room',
-  description: "Operator-only. Also drops that member's per-room session binding.",
-  request: { params: RoomMemberParams },
-  responses: {
-    204: { description: 'Member removed' },
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
   method: 'patch',
   path: '/api/rooms/authors/{authorId}/handle',
   tags: ['Rooms'],
@@ -3900,64 +3461,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/rooms/{id}/halt',
-  tags: ['Rooms'],
-  summary: 'Stop every turn running in a room',
-  description:
-    'A control action, not a message. It interrupts every in-flight agent turn in the room, drops the working indicators, and writes one `halted` notice everyone in the room can see. Stopping is NEVER inferred from message text: a person who sends the word "stop" as a message has sent a message, and the agents answer it like any other. Takes no body. Only a person may call it — an agent stopping its room-mates would be arbitration this domain has declined — so a live agent is refused 403 and a caller whose agent token does not verify is refused 401. Allowed on an archived room, unlike every other write here: archiving stops a room gaining messages, and a turn that was already running is still running.',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'How many in-flight turns were interrupted; 0 when the room was idle',
-      content: { 'application/json': { schema: HaltRoomResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not stop each other'),
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/halt/{authorId}',
-  tags: ['Rooms'],
-  summary: 'Stop one agent in a room',
-  description:
-    'A control action, not a message, scoped to one agent. It interrupts that agent’s in-flight turn here, throws away the answer if the turn streams one anyway, drops the messages it had not read yet in this room, releases its working indicator, and writes one `halted` notice naming who stopped whom. Every other agent in the room keeps working. Takes no body. Only a person may call it — a live agent is refused 403 and a caller whose agent token does not verify is refused 401. Allowed on an archived room, like the room-wide stop.',
-  request: { params: RoomMemberParams },
-  responses: {
-    200: {
-      description:
-        'Whether a turn was interrupted: 1, or 0 when the agent was not running one here',
-      content: { 'application/json': { schema: HaltRoomResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not stop each other'),
-    404: problemResponse('No such room, not a member of it, or no such agent on its roster'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/holds/{authorId}/promote',
-  tags: ['Rooms'],
-  summary: 'Ask for this room to be answered first',
-  description:
-    'One agent is one working directory, so a message addressed to an agent that is mid-turn in another room waits rather than being refused. This asks for THIS room to be the next one that agent answers. It REORDERS and never preempts: the blocking turn is untouched, nothing is interrupted, and the promoted message still waits for the agent to be free — a room that is passed over is next after that. Takes no body. Only a person may call it, exactly as with `halt` — a live agent is refused 403 and a caller whose agent token does not verify is refused 401. `{ "promoted": false }` means there was nothing waiting, which is a normal answer and not an error.',
-  request: { params: RoomHoldParams },
-  responses: {
-    200: {
-      description: 'Whether there was a waiting message to move to the front',
-      content: { 'application/json': { schema: PromoteHoldResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not reorder each other'),
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
   path: '/api/rooms/{id}/repo',
   tags: ['Rooms'],
   summary: 'Give a room files of its own',
@@ -3981,94 +3484,19 @@ registry.registerPath({
 });
 
 /**
- * One agent's branch, and what the room's files hold, as
- * `GET /api/rooms/{id}/repo/status` reports them.
+ * What a completed merge answers.
  *
- * **Derived from `@dorkos/shared/room-repo` rather than restated here**, which
- * is the same thing this file does for the room-files responses above. The
- * hand-rolled copies these replace had already drifted: `authorId` has been in
- * the response since DOR-1598 and was documented nowhere, so a client author
- * reading the spec could not join a branch row to a member. A duplicate schema
- * cannot be kept honest by anything, and this one was not.
- *
- * **Rebuilt from `.shape` rather than annotated in place**, and that is not
- * style. `.openapi()` is a method this package teaches `zod`, and the shared
- * schemas reach the server through `packages/shared/dist` — which vitest loads
- * as an external module with its own `zod` instance, so the prototype this file
- * patched is not the one those objects have. Calling `.openapi()` on an
- * imported schema threw `not a function` under the test runner while passing
- * under the export script, which is the worst version of an order dependency.
- * Re-wrapping the SHAPE keeps the anti-drift property whole — a field added in
- * shared still flows through — while the annotated object is one this module
- * made.
- *
- * `branches` is re-wrapped around the NAMED branch schema so the generated
- * document keeps its `$ref` rather than inlining the row nine times.
- */
-const RoomBranchStatusSchema = z
-  .object(SharedRoomBranchStatusSchema.shape)
-  .openapi('RoomBranchStatus');
-
-/**
- * One uncommitted change in a room's own copy, and the warning it belongs to —
- * derived from the shared schemas exactly as the branch row above is, and for
- * the reasons its doc gives.
- *
- * `strays` is re-wrapped around the NAMED change schema so the document keeps
- * its `$ref` instead of inlining the row.
- */
-const RoomStrayChangeSchema = z
-  .object(SharedRoomStrayChangeSchema.shape)
-  .openapi('RoomStrayChange');
-
-/** What the room's own copy looks like on disk — the dirty-main warning. */
-const RoomMainStatusSchema = z
-  .object({
-    ...SharedRoomMainStatusSchema.shape,
-    strays: z.array(RoomStrayChangeSchema),
-  })
-  .openapi('RoomMainStatus');
-
-/**
- * What a completed merge answers — derived from the shared schema exactly as
- * the rows above are, and for the reasons their doc gives.
+ * **Derived from `@dorkos/shared/room-repo` rather than restated here**, so a
+ * field added in shared flows through. **Rebuilt from `.shape` rather than
+ * annotated in place**: `.openapi()` is a method this package teaches `zod`,
+ * and the shared schemas reach the server through `packages/shared/dist`,
+ * which vitest loads with its own `zod` instance, so calling `.openapi()` on
+ * an imported schema throws there. Re-wrapping the shape keeps the anti-drift
+ * property whole while the annotated object is one this module made.
  */
 const RoomMergeResultSchema = z
   .object(SharedRoomMergeResultSchema.shape)
   .openapi('RoomMergeResult');
-
-/** What `GET /api/rooms/{id}/repo/status` answers. */
-const RoomRepoStatusSchema = z
-  .object({
-    ...SharedRoomRepoStatusSchema.shape,
-    branches: z.array(RoomBranchStatusSchema),
-    // Re-wrapped for the same reason `branches` is: the shared shape carries
-    // the dirty-main warning, and naming it here keeps a `$ref` in the document
-    // rather than a second inline copy of the same object.
-    main: RoomMainStatusSchema,
-  })
-  .openapi('RoomRepoStatus');
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/repo/status',
-  tags: ['Rooms'],
-  summary: 'What a room’s files hold, and who has work that is not merged',
-  description:
-    'Where the room’s own copy is, and for every agent in the room, how far its working copy has run ahead of the room and how far behind, whether it has changes nobody committed, and whether any of that adds up to work the room has not got. Membership-gated exactly like reading the room’s history: a caller who is not on the roster gets the same 404 an unknown room gets, because a room id is not a capability — and seeing a room is not being in it, so the install’s owner is not exempt. It reports working-copy SLUGS and display names, never the directory an agent lives in. It reads only, and it does not queue behind a merge, so the answer may be one merge out of date — which is what a status always is.',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'The main tip, one row per agent branch, and the size against the caps',
-      content: { 'application/json': { schema: RoomRepoStatusSchema } },
-    },
-    401: roomAgentUnverified,
-    404: roomNotFound,
-    409: problemResponse(
-      'The room has no files (`conflict`), or room files are switched off on this install (`room_repos_disabled`)'
-    ),
-  },
-});
 
 registry.registerPath({
   method: 'post',
@@ -4104,32 +3532,6 @@ registry.registerPath({
         },
       },
     },
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/files',
-  tags: ['Rooms'],
-  summary: "List one directory of a room's own files",
-  description:
-    "Serves the room's git repo, **as of the commit `main` points at** — never the checkout on disk, so a half-written edit or a merge in flight is not something a reader can see, and `.git` is not a path anybody can name because it is not in the tree. `commit` says exactly which snapshot this listing is. `path` is a directory relative to the repo root and defaults to it; `..`, an absolute path, a backslash, a control character, a doubled slash and leading or trailing whitespace are all refused (400) before git is asked anything — the whitespace rule is a refusal rather than a repair, because a filename may legitimately end in a space and trimming the request would answer with a different file. **The server never rewrites a path**, so every `path` in a listing can be handed straight to the content route. Entries come back directories first, then files, each group in code-unit order — byte order rather than the machine's locale, so one room lists identically everywhere. **Membership gates it exactly as reading the room's history does** — a caller who is not on the roster gets the same 404 an unknown room gets, so a room id is never a capability, and an agent that IS a member may read, because a room's files are what its members are working on together. A member of a room that has no files of its own gets 409 `room_has_no_repo`, and that question is asked strictly AFTER membership so that nobody can learn which rooms are project rooms by probing ids. Each entry carries the last commit that touched it — author, time and subject — from one bounded walk of the room's history, so a directory of five hundred files costs the same handful of git commands as a directory of five; an entry nobody touched inside that window answers `lastCommit: null`, which means \"not known here\" rather than \"never changed\". A symlink is listed as a `symlink` and is never followed. Everything here — filenames, commit subjects, author names — is written by the room's members: render it as untrusted text.",
-  request: { params: RoomIdParams, query: RoomFilesQuerySchema },
-  responses: {
-    200: {
-      description: 'The directory, with per-entry provenance',
-      content: { 'application/json': { schema: RoomFileListResponseSchema } },
-    },
-    400: problemResponse(
-      'The path could have meant somewhere else (`room_file_path_invalid`), or names something that is not a directory (`room_file_not_readable`)'
-    ),
-    401: roomAgentUnverified,
-    404: problemResponse(
-      'No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such directory in the commit (`room_file_not_found`)'
-    ),
-    409: problemResponse(
-      'The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`)'
-    ),
   },
 });
 
@@ -4344,32 +3746,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/files/content',
-  tags: ['Rooms'],
-  summary: "Read one file from a room's files",
-  description:
-    "Gated identically to `GET /api/rooms/{id}/files`, and read from the same commit. The file is named by the `path` QUERY parameter rather than by a path segment, because a repo path holds slashes and a segment would mean encoding them on the way out and decoding them on the way in. **Three honest answers, not one plus two errors**: `text` carries the contents exactly as committed; `binary` is a file with a `NUL` byte in it — git's own test — whose bytes are never decoded into a string; `too-large` is a file over `rooms.repo.maxFileBytes`, checked against the size git already knows so an enormous file costs nothing to refuse. `size` is always the real size, whichever answer came back. A directory, a symlink and a submodule are each refused 400 `room_file_not_readable` — **a link is listed but never followed**, so a symlink in the tree naming a path outside the room cannot be read through this. The contents are member-written: render them as untrusted text, never as a document with an origin.",
-  request: { params: RoomIdParams, query: RoomFileContentQuerySchema },
-  responses: {
-    200: {
-      description: 'The file, or why its bytes are not here',
-      content: { 'application/json': { schema: RoomFileContentResponseSchema } },
-    },
-    400: problemResponse(
-      'The path could have meant somewhere else (`room_file_path_invalid`), or names a folder, a link or another repository (`room_file_not_readable`)'
-    ),
-    401: roomAgentUnverified,
-    404: problemResponse(
-      'No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — or no such file in the commit (`room_file_not_found`)'
-    ),
-    409: problemResponse(
-      'The room has no files of its own, or room files are switched off on this install (`room_has_no_repo`); or this machine has no git (`room_repo_git_unavailable`)'
-    ),
-  },
-});
-
 /** `:id` plus the `:documentId` a canvas route addresses. */
 const RoomCanvasParams = RoomIdParams.extend({ documentId: z.string().min(1) });
 
@@ -4377,24 +3753,6 @@ const RoomCanvasParams = RoomIdParams.extend({ documentId: z.string().min(1) });
 const canvasDocumentNotFound = problemResponse(
   'No such room, the caller may not see it, or no such document on its canvas'
 );
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/canvas',
-  tags: ['Rooms'],
-  summary: "Read everything on a room's shared canvas",
-  description:
-    "The room's own table: the documents its members — people and agents alike — have put in front of each other. Pinned first, then most recently active. Content travels with each document, because a viewer that holds the row has to be able to draw it; what does NOT travel is a file's contents, which each viewer reads through the file route it already uses. **The stream is how an app stays current, not this route**: a cold `GET /api/rooms/{id}/events` carries the whole table in its snapshot and every later change arrives as a `canvas` frame. This exists for agents, for tests, and for a cold read without a stream. It still answers for an ARCHIVED room — reads always do; it is writes that stop.",
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: "The room's canvas, pinned first then most recently active",
-      content: { 'application/json': { schema: CanvasDocumentListResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    404: roomNotFound,
-  },
-});
 
 registry.registerPath({
   method: 'get',
@@ -4420,24 +3778,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     404: problemResponse('No such room, the caller may not see it, or no such file on its canvas'),
     416: problemResponse('The requested range is outside the file'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/canvas/{documentId}',
-  tags: ['Rooms'],
-  summary: 'Read one document on a room’s canvas',
-  description:
-    'One row, content included. A document id from ANOTHER room answers exactly as one that never existed, so an id is never a way to read across rooms.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    200: {
-      description: 'The document',
-      content: { 'application/json': { schema: CanvasDocumentSchema } },
-    },
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
   },
 });
 
@@ -4563,42 +3903,6 @@ const followPeopleOnly = problemResponse(
   'The caller is an agent, which cannot follow or be followed (`person_only`)'
 );
 
-/**
- * 403 on both review routes: reading or changing somebody ELSE's working copy is
- * a person's, on the same instrument `PUT /:id/files/content` uses.
- */
-const canvasDiffPeopleOnly = problemResponse(
-  'The caller is an agent; only people review somebody else’s working copy (`person_only`)'
-);
-
-/**
- * 404 on both: a room the caller may not see, a room that is not there, and a
- * document this canvas does not hold all answer alike.
- *
- * The last of those is why this is its own helper rather than
- * `canvasDocumentNotFound`: the review can also answer 404 because the FILE is
- * not in the working copy any more (`ROOM_FILE_NOT_FOUND`), which a client
- * drawing "this file has moved on" needs named.
- */
-const canvasDiffNotFound = problemResponse(
-  'No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — no such document on this room’s canvas (`not_found`), or the file is not in that working copy any more (`room_file_not_found`)'
-);
-
-/**
- * 400 on the read: the document is not a review, or its stored tree or path is
- * not one this room keeps.
- *
- * A 400 rather than a 409 because `CANVAS_ACTION_NOT_AVAILABLE_IN_A_ROOM` is
- * what the room's error table maps it to — the request named something this
- * surface has no answer for, rather than meeting a room state that will change.
- */
-const canvasDiffNotReviewable = problemResponse(
-  'The document is not a review of somebody’s working copy, or its tree or path is not one this room keeps (`invalid_request`)'
-);
-
-/** 409 on the read: the one room-state refusal it can meet. */
-const canvasDiffNoRoomFiles = problemResponse('This room has no files of its own (`conflict`)');
-
 registry.registerPath({
   method: 'put',
   path: '/api/rooms/{id}/follow',
@@ -4658,55 +3962,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     403: followPeopleOnly,
     404: roomNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/canvas/{documentId}/diff',
-  tags: ['Rooms'],
-  summary: 'Read the two copies of the file behind a worktree diff',
-  description:
-    'The room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a member’s working copy lives under the DorkOS data directory, which the raw file surfaces are deliberately confined out of — so this names a room and a DOCUMENT, and the tree and the path both come off that row rather than being chosen by the caller. `base` is the empty string for a file this work ADDS, which is ordinary rather than an error. **People only, unlike every other room read**: this hands back the contents of somebody ELSE’s working copy, which an agent is refused everywhere else, so a member agent is refused 403 `person_only` — the same instrument `PUT /:id/files/content` uses. Membership is asked FIRST, so a caller who is not on the roster gets the same 404 an unknown room gets and never learns the room exists. Any member who is a person may read it; whether they may MERGE what they see is a separate question, answered by `POST /:id/repo/merge`, which is the owner’s alone.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    200: {
-      description: 'Both copies, and the fingerprint a later write must carry back',
-      content: { 'application/json': { schema: RoomCanvasDiffReviewSchema } },
-    },
-    400: canvasDiffNotReviewable,
-    401: roomAgentUnverified,
-    403: canvasDiffPeopleOnly,
-    404: canvasDiffNotFound,
-    409: canvasDiffNoRoomFiles,
-  },
-});
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/rooms/{id}/canvas/{documentId}/diff',
-  tags: ['Rooms'],
-  summary: 'Put a reviewed file back in the member’s working copy',
-  description:
-    'How turning a hunk down lands: the whole file, conditional on the hash the diff was computed against. A file the agent changed in between answers `ok: false` carrying what it holds now — a conflict is control flow, and the screen recomputes rather than clobbering work that carried on. **People only** (403 `person_only`), on the same instrument `PUT /:id/files/content` uses: this writes into a colleague’s checkout, and an agent doing that leaves that colleague dirty — the state their own merge then refuses. Membership is asked first, so a non-member still gets 404. Any member who is a person may send a hunk back; only the owner may merge. Archived rooms refuse it 409, like every other canvas write.',
-  request: {
-    params: RoomCanvasParams,
-    body: { content: { 'application/json': { schema: RoomCanvasDiffWriteRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'What was written, or what the file holds now',
-      content: { 'application/json': { schema: RoomCanvasDiffWriteResultSchema } },
-    },
-    400: problemResponse(
-      'The body is not a valid request, or the document is not a review of a working copy this room keeps (`invalid_request`)'
-    ),
-    401: roomAgentUnverified,
-    403: canvasDiffPeopleOnly,
-    404: canvasDiffNotFound,
-    409: problemResponse(
-      'The room is archived (`room_archived`), or it has no files of its own (`conflict`)'
-    ),
   },
 });
 

@@ -257,6 +257,7 @@ export const NO_RISK_DEFAULTS: readonly string[] = [
   'profile.away.note',
   'agents.defaultDirectory',
   'agents.defaultAgent',
+  'agents.dorkBot',
   'workspace.enabled',
   'workspace.rootPath',
   'workspace.portBase',
@@ -666,7 +667,7 @@ export const PERMISSIVE_DEFAULTS: Readonly<Record<string, PermissiveDefault>> = 
   'tasks.agentModeControl': {
     value: true,
     reason:
-      "Dorian's rule (DOR-3703, Nov 2): an agent may set its own schedule's mode up to its own level from its own chat. Everything past that still asks or is refused: another agent's task, an approval, a caller outside the chat, a turn that read outside words, a linked worktree. Every change is audited and shown on the task. Off is the kill switch, closed to agent writes (operator-only).",
+      "The owner's rule (DOR-3703, Nov 2): an agent may set its own schedule's mode up to its own level from its own chat. Everything past that still asks or is refused: another agent's task, an approval, a caller outside the chat, a turn that read outside words, a linked worktree. Every change is audited and shown on the task. Off is the kill switch, closed to agent writes (operator-only).",
   },
   'heartbeats.enabled': {
     value: true,

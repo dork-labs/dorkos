@@ -586,6 +586,20 @@ describe('Tunnel Route', () => {
         expect(away.body.code).toBe('operator_only');
         expect(tunnelManager.start).not.toHaveBeenCalled();
       });
+
+      it('leaves /stop open to every caller (DOR-574)', async () => {
+        // Stopping only ever narrows exposure, so it clears no bars — including
+        // for a caller that names itself an agent.
+        vi.mocked(tunnelManager.stopOwnTunnel).mockResolvedValue(undefined);
+        setConfig({ enabled: true, domain: null, authtoken: null, auth: null });
+
+        const res = await request(server)
+          .delete('/api/tunnel')
+          .set('x-dorkos-agent', 'agent-token-abc');
+
+        expect(res.status).toBe(200);
+        expect(tunnelManager.stopOwnTunnel).toHaveBeenCalled();
+      });
     });
   });
 
@@ -649,6 +663,97 @@ describe('Tunnel Route', () => {
       expect(res.body.connected).toBe(false);
     });
   });
-  // `DELETE /api/tunnel` is `tunnel.close_tunnel` on the capability mount (DOR-4978);
-  // `front-door-closes.test.ts` pins it.
+
+  describe('DELETE /api/tunnel', () => {
+    it('stops only the own tunnel, never managed access (DOR-2086)', async () => {
+      vi.mocked(tunnelManager.stopOwnTunnel).mockResolvedValue(undefined);
+      setConfig({ enabled: true, domain: null, authtoken: null, auth: null });
+
+      const res = await request(server).delete('/api/tunnel');
+
+      expect(res.status).toBe(200);
+      expect(tunnelManager.stopOwnTunnel).toHaveBeenCalled();
+      expect(tunnelManager.stop).not.toHaveBeenCalled();
+      expect(tunnelManager.closeManaged).not.toHaveBeenCalled();
+    });
+
+    it('returns 200 with { ok: true } when stop succeeds', async () => {
+      vi.mocked(tunnelManager.stopOwnTunnel).mockResolvedValue(undefined);
+      setConfig({
+        enabled: true,
+        domain: null,
+        authtoken: null,
+        auth: null,
+      });
+
+      const res = await request(server).delete('/api/tunnel');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ok: true });
+      expect(tunnelManager.stopOwnTunnel).toHaveBeenCalled();
+    });
+
+    it('persists tunnel.enabled: false in config after successful stop', async () => {
+      vi.mocked(tunnelManager.stopOwnTunnel).mockResolvedValue(undefined);
+      setConfig({
+        enabled: true,
+        domain: 'my.domain.io',
+        authtoken: null,
+        auth: null,
+      });
+
+      await request(server).delete('/api/tunnel');
+
+      expect(configManager.set).toHaveBeenCalledWith(
+        'tunnel',
+        expect.objectContaining({ enabled: false, domain: 'my.domain.io' })
+      );
+    });
+
+    it('returns 500 when tunnelManager.stopOwnTunnel() throws', async () => {
+      vi.mocked(tunnelManager.stopOwnTunnel).mockRejectedValue(new Error('Disconnect failed'));
+      setConfig(undefined);
+
+      const res = await request(server).delete('/api/tunnel');
+
+      expect(res.status).toBe(500);
+      expect(res.body).toMatchObject({
+        code: 'internal_error',
+        detail: 'Couldn’t close your link. DorkOS can’t tell if it’s still on.',
+      });
+      expect(JSON.stringify(res.body)).not.toContain('Disconnect failed');
+    });
+
+    it('writes the failure to the log (DOR-1738)', async () => {
+      vi.mocked(tunnelManager.stopOwnTunnel).mockRejectedValue(new Error('Disconnect failed'));
+      setConfig(undefined);
+
+      await request(server).delete('/api/tunnel');
+
+      expect(loggedErrors).toHaveBeenCalledWith(
+        expect.stringContaining('[Tunnel]'),
+        expect.objectContaining({ error: 'Disconnect failed' })
+      );
+    });
+
+    it('always stops the tunnel, even when the exposure guard would block a start (DOR-574)', async () => {
+      // An earlier version of this route gated /stop behind canExpose(),
+      // mirroring /start. That gate stranded a running tunnel: start it while
+      // exposable, disable login afterward, and /stop would 409 forever — the
+      // one action that only ever narrows exposure must always succeed.
+      vi.mocked(tunnelManager.stopOwnTunnel).mockResolvedValue(undefined);
+      setConfig({ enabled: true, domain: null, authtoken: null, auth: null });
+      mockCanExpose.mockReturnValue(false);
+
+      const res = await request(server).delete('/api/tunnel');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ok: true });
+      expect(tunnelManager.stopOwnTunnel).toHaveBeenCalled();
+      expect(configManager.set).toHaveBeenCalledWith(
+        'tunnel',
+        expect.objectContaining({ enabled: false })
+      );
+    });
+  });
 });

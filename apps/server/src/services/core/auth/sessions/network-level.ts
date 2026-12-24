@@ -306,6 +306,14 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     reason: `Change who reaches your agents ${ON_THE_COMPUTER}`,
   },
   {
+    // An agent's send policy decides which programs, agents and outside peers
+    // may message it directly (spec `send-to-an-agent` §10.1, DOR-5314).
+    surface: 'front-door',
+    methods: 'writes',
+    pattern: /^\/api\/agents\/[^/]+\/send-policy$/,
+    reason: `Change who reaches your agents ${ON_THE_COMPUTER}`,
+  },
+  {
     // A connected app holds a sign-in to an outside account; using one
     // directly acts in that account, as an `act` capability would. Undoing an
     // agent's access change can give access back, so it is refused here too,
@@ -328,7 +336,7 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
   {
     surface: 'file-writes',
     methods: 'writes',
-    pattern: /^\/api\/rooms\/[^/]+\/(?:repo|canvas\/[^/]+\/diff)(?:\/|$)/,
+    pattern: /^\/api\/rooms\/[^/]+\/(?:repo|canvas\/documents\/[^/]+\/diff)(?:\/|$)/,
     reason: `Files can be changed only ${ON_THE_COMPUTER}`,
   },
   {

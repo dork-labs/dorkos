@@ -25,17 +25,17 @@ export function createRemoteAccessMethods(baseUrl: string) {
     },
 
     async startRemoteEnrolment(): Promise<RemoteAccessReport> {
-      return (await api.call('remote-access.start_setup', {})) as RemoteAccessReport;
+      return (await api.call('remoteAccess.createEnrolment', {})) as RemoteAccessReport;
     },
 
     async setRemoteAccessMode(mode: RemoteAccessMode): Promise<RemoteAccessReport> {
-      return (await api.call('remote-access.select_mode', {
-        body: { mode },
-      })) as RemoteAccessReport;
+      const answer = await api.call('remoteAccess.createMode', { body: { mode } });
+      // The document does not describe this answer yet, so the cast keeps today's type.
+      return answer as RemoteAccessReport;
     },
 
     async closeRemoteAccess(): Promise<RemoteAccessReport> {
-      return (await api.call('remote-access.close', {})) as RemoteAccessReport;
+      return (await api.call('remoteAccess.createClosures', {})) as RemoteAccessReport;
     },
 
     async withdrawRemoteAccess(): Promise<RemoteAccessReport> {

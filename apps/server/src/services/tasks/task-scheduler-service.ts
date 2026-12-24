@@ -1,5 +1,6 @@
 import { failedRunTerminal, finalizeRunTerminal } from './session/finalize-run-terminal.js';
 import { Cron } from 'croner';
+import { cronFitsCap, TASK_CRON_TOO_LONG } from '@dorkos/shared/task-cron';
 import { outsideAuditScope } from '../record/audit/audit-context.js';
 import type { RelayCore } from '@dorkos/relay';
 import type { MeshCore } from '@dorkos/mesh';
@@ -546,7 +547,7 @@ export class TaskSchedulerService {
    *
    * The API refuses a bad schedule at the door
    * (`describeScheduleProblem` in `cron-validation.ts`), so in practice only a
-   * hand-edited file gets this far.
+   * hand-edited file, or a row saved before the cron length cap, gets this far.
    *
    * @param task - The task to schedule.
    * @returns Whether the task now has a live cron job. `false` covers both an
@@ -567,9 +568,7 @@ export class TaskSchedulerService {
       return false;
     }
 
-    if (this.cronJobs.has(task.id)) {
-      this.unregisterTask(task.id);
-    }
+    if (this.cronJobs.has(task.id)) this.unregisterTask(task.id);
 
     // The task's own timezone, and nothing else. `pulse_schedules.timezone` is
     // NOT NULL DEFAULT 'UTC' and every write path fills it, so there was never
@@ -578,6 +577,9 @@ export class TaskSchedulerService {
     const tz = task.timezone ?? undefined;
     let job: Cron;
     try {
+      // A cron saved before the length cap is kept, not run: refused here like
+      // one croner cannot read, so the log says why (see `task-cron.ts`).
+      if (!cronFitsCap(task.cron)) throw new Error(TASK_CRON_TOO_LONG);
       // Each firing is DorkOS's own, never the scope of whoever created or
       // edited the task: this runs inside their request, and a timer keeps the
       // scope it was created in for every later firing (spec `audit-trail`).
@@ -1309,7 +1311,7 @@ export class TaskSchedulerService {
       // writer, the launch cap and the scheduler's own cap all apply, and a
       // timer's fire at the cap waits for a slot instead of being skipped.
       const { systemPromptAppend, taskApprovedAllow } = taskTurnOpts(task, run);
-      const marks = withRunMarks(this.store, task, {});
+      const marks = withRunMarks(this.store, task, {}, sessionId);
       const turnRun = this.turns.open({
         runId: run.id,
         sessionId,

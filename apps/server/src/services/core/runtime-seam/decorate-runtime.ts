@@ -14,10 +14,14 @@ import { recordTurnLevels } from '../turn-power/turn-levels.js';
 import { boundToAgentLevel } from '../turn-power/agent-level-bound.js';
 import { meterTeammateTurns } from '../turn-power/teammate-turn-cost.js';
 import { recordToolUse } from '../../record/audit/record-tool-use.js';
-import { holdPausedAgents, isSessionPaused } from '../../mesh/pause/hold-paused-turns.js';
+import {
+  holdPausedAgents,
+  isSessionPaused,
+} from '../../session/turn-port/pause/hold-paused-turns.js';
 import { keepAwakeService } from '../keep-awake/keep-awake-service.js';
 import { reportEmptyTurns } from './report-empty-turns.js';
 import { waitForTurnTools } from './wait-for-turn-tools.js';
+import { attachTurnRules } from './attach-turn-rules.js';
 
 /** What the seam reads about a session from the registry that stores it. */
 export interface SessionReads {
@@ -92,7 +96,7 @@ export function decorateRuntime(runtime: AgentRuntime, sessions: SessionReads): 
             meterTeammateTurns(
               boundToAgentLevel(
                 recordTurnLevels(
-                  recordTurnStarters(reportEmptyTurns(waitForTurnTools(runtime))),
+                  attachTurnRules(recordTurnStarters(reportEmptyTurns(waitForTurnTools(runtime)))),
                   storedModeOf
                 ),
                 {

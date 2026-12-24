@@ -52,7 +52,6 @@ import { keepAwakeService } from './services/core/keep-awake/index.js';
 import { setAccountUsageStore } from './services/core/usage/current-usage-store.js';
 import { shutdownObservability } from './services/telemetry/index.js';
 import { sessionListBroadcaster } from './services/session/catalog/session-list-broadcaster.js';
-import { stopAgentMessageServices } from './startup/stop-agent-messages.js';
 import { stopMacHome } from './startup/mac-home/mac-home.js';
 import { macHomePathsUpgradeRoute } from './routes/mac-home-paths.js';
 import * as heartbeats from './services/heartbeats/index.js';
@@ -69,7 +68,6 @@ import * as space from './startup/compose/space.js';
 import { recordCodexTrustedFoldersOnBoot } from './startup/steps/codex-trusted-folders.js';
 import { applyDmViewUpgradeOnBoot } from './startup/steps/boot-upgrades/apply-dm-view-upgrade.js';
 import { startSecretFileScanOnBoot } from './startup/steps/secret-file-scan.js';
-import { watchPlacedAgentChanges } from './startup/space-computers.js';
 import { wireCoreStores } from './startup/steps/core-stores.js';
 import { startTelemetryExtensionsAndRuntimes } from './startup/steps/telemetry-extensions-runtimes.js';
 import { wireRooms } from './startup/steps/rooms.js';
@@ -209,6 +207,9 @@ async function start() {
   await space.foldAgentIds(refs, { db, dorkHome });
   const upToCoreStores = { ...upToDatabase, ...(await wireCoreStores(refs, upToDatabase)) };
   const heldAgentIds = await finishAgentIdFoldOnBoot(refs, upToCoreStores);
+  // The computer's pause set, filled before any runtime or dispatcher starts (C17, fail closed).
+  computer.holdPausesHere(space.pauseEntries(db));
+  space.wireTurnHeld();
   const upToSessionServices = {
     ...upToCoreStores,
     ...(await computer.startSessionServices(
@@ -219,7 +220,10 @@ async function start() {
   };
   const upToRuntimes = {
     ...upToSessionServices,
-    ...(await startTelemetryExtensionsAndRuntimes(refs, upToSessionServices)),
+    ...(await startTelemetryExtensionsAndRuntimes(refs, {
+      ...upToSessionServices,
+      registerHostRuntimes: space.registerHostRuntimes,
+    })),
   };
 
   await computer.startWorkspaces(refs, { db, dorkHome }, workspaceReconcilerLifecycle);
@@ -282,8 +286,8 @@ async function start() {
   applyDmViewUpgradeOnBoot(refs, { dorkHome, db });
   // Secret-looking files in agent folders, told to the person (DOR-3292). Background.
   startSecretFileScanOnBoot(refs);
-  // A placed agent's new facts reach its computer (W11).
-  watchPlacedAgentChanges(refs.meshCore);
+  // A placed agent's new facts reach its computer (W11); a moved paused agent stays held (C17).
+  space.watchAgentChanges(refs.meshCore, () => computer.holdPausesHere(space.pauseEntries(db)));
   const { deps, activityService, heartbeatConsent, heartbeatOn, telemetryDebug } = upToCoreRoutes;
 
   const host = env.DORKOS_HOST;
@@ -479,7 +483,7 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   refs.stopApprovalExpirySweep = undefined;
   refs.stopConnectorFreshness?.();
   refs.stopConnectorFreshness = undefined;
-  stopAgentMessageServices();
+  space.stopAgentMessages(computer.stopRuns);
   // Kill any live PTYs so shutdown never leaves an orphaned shell.
   refs.terminalManager?.destroyAll();
   // A Mac home's pipes close with the main listener: every listener and connection (W6).
@@ -598,7 +602,7 @@ start().catch(async (err) => {
     );
   }
   bootProgress.stop(err);
-  stopAgentMessageServices();
+  space.stopAgentMessages(computer.stopRuns);
   // A later startup failure must not leave the owned offline listener running.
   await testComposioFixture?.close();
   testComposioFixture = undefined;

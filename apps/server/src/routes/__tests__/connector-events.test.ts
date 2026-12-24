@@ -5,7 +5,7 @@ import { createDb, runMigrations, connectorProviderInstances, connections } from
 import type { ConnectorEventCapability } from '@dorkos/shared/connector-events';
 import type { ConnectorProvider } from '@dorkos/shared/connector-provider';
 import type { ConnectorEventDefinition } from '@dorkos/shared/connector-event-schemas';
-import { createConnectorEventsRoutes } from '../connector-events.js';
+import { createConnectorEventsRoutes, type ConnectorEventMiniApps } from '../connector-events.js';
 import { getStaticLocalOrigins } from '../../lib/trusted-origins.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { ConnectorSubscriptionStore } from '../../services/connectors/events/subscription-store.js';
@@ -30,7 +30,9 @@ const now = '2026-09-07T12:00:00.000Z';
 const target = swappableServer();
 const disposers: Array<() => void> = [];
 afterEach(() => disposers.splice(0).forEach((dispose) => dispose()));
-function fixture(options: { login?: boolean; denyDestination?: boolean } = {}) {
+function fixture(
+  options: { login?: boolean; denyDestination?: boolean; miniApps?: ConnectorEventMiniApps } = {}
+) {
   const db = createDb(':memory:');
   runMigrations(db);
   disposers.push(() => db.$client.close());
@@ -129,6 +131,7 @@ function fixture(options: { login?: boolean; denyDestination?: boolean } = {}) {
         resolveOwner: () => owner,
         loginEnabled: () => options.login ?? false,
         trustedOrigins: () => ['http://localhost:4241'],
+        ...(options.miniApps && { miniApps: options.miniApps }),
       }),
     })
   );
@@ -343,5 +346,136 @@ describe('owner notification HTTP boundary', () => {
     const failure = await request(target.server).put(`${prefix}/source`).send(body);
     expect(failure.status).toBe(503);
     expect(JSON.stringify(failure.body)).not.toContain(body.webhookSecret);
+  });
+});
+
+describe('the owner subscribes a mini app (one-wake §10.3)', () => {
+  const declared = (extensionId: string, service: string, eventType: string) =>
+    extensionId === 'pr-lookout' && service === 'gmail' && eventType === 'GMAIL_NEW_MESSAGE';
+  const miniApps = {
+    mayReceive: vi.fn(declared),
+    dorkBotId: () => 'agent-dorkbot',
+    nameOf: () => 'PR Lookout',
+    receiversFor: (service: string) =>
+      service === 'gmail'
+        ? [{ id: 'pr-lookout', name: 'PR Lookout', eventTypes: ['GMAIL_NEW_MESSAGE'] }]
+        : [],
+    holdsReadGrant: vi.fn(() => true),
+  };
+
+  it('offers Settings the mini apps that may receive this service, only while the check is wired', async () => {
+    fixture({ miniApps });
+    const source = await request(target.server).get(`${prefix}/source`);
+    expect(source.body.miniApps).toEqual([
+      { id: 'pr-lookout', name: 'PR Lookout', eventTypes: ['GMAIL_NEW_MESSAGE'] },
+    ]);
+    fixture({ miniApps: { ...miniApps, dorkBotId: () => undefined } });
+    expect((await request(target.server).get(`${prefix}/source`)).body).not.toHaveProperty(
+      'miniApps'
+    );
+  });
+
+  it('makes the subscription for DorkBot and routes it to a mini app that declared the event', async () => {
+    const f = fixture({ miniApps });
+    const body = { ...(await creation()), extensionId: 'pr-lookout' };
+    const created = await request(target.server).post(`${prefix}/subscriptions`).send(body);
+    expect(created.status).toBe(201);
+    expect(miniApps.mayReceive).toHaveBeenCalledWith('pr-lookout', 'gmail', 'GMAIL_NEW_MESSAGE');
+    const row = f.db.$client
+      .prepare(
+        `SELECT s.agent_id, s.destination_kind, s.destination_id, r.extension_id
+         FROM connector_event_subscriptions s JOIN connector_event_app_routes r ON r.subscription_id = s.id`
+      )
+      .get();
+    expect(row).toEqual({
+      agent_id: 'agent-dorkbot',
+      destination_kind: 'agent',
+      destination_id: 'agent-dorkbot',
+      extension_id: 'pr-lookout',
+    });
+    // Settings lists it under the mini app, never as DorkBot's.
+    const miniApp = { id: 'pr-lookout', name: 'PR Lookout' };
+    expect(created.body.miniApp).toEqual(miniApp);
+    const listed = await request(target.server).get(`${prefix}/subscriptions`);
+    expect(listed.body.subscriptions.map((s: { miniApp?: unknown }) => s.miniApp)).toEqual([
+      miniApp,
+    ]);
+  });
+
+  it('refuses a mini app that did not declare the event, and any mini app without the check wired', async () => {
+    fixture({ miniApps });
+    const body = { ...(await creation()), extensionId: 'other-app' };
+    expect((await request(target.server).post(`${prefix}/subscriptions`).send(body)).status).toBe(
+      409
+    );
+    // With no DorkBot here (spec `send-to-an-agent` §13.1) it says plainly why.
+    fixture({ miniApps: { ...miniApps, dorkBotId: () => undefined } });
+    const noDorkBot = await request(target.server)
+      .post(`${prefix}/subscriptions`)
+      .send({ ...(await creation()), extensionId: 'pr-lookout' });
+    expect(noDorkBot.status).toBe(409);
+    expect(noDorkBot.body.detail).toContain('need DorkBot');
+    const f = fixture();
+    const unwired = { ...(await creation()), extensionId: 'pr-lookout' };
+    expect(
+      (await request(target.server).post(`${prefix}/subscriptions`).send(unwired)).status
+    ).toBe(409);
+    expect(
+      f.db.$client.prepare('SELECT count(*) AS n FROM connector_event_subscriptions').get()
+    ).toEqual({ n: 0 });
+  });
+
+  it('lists the mini apps Settings offers by name, then id', async () => {
+    const app = (id: string, name: string) => ({ id, name, eventTypes: ['GMAIL_NEW_MESSAGE'] });
+    const offered = [app('b-app', 'Lookout'), app('c-app', 'Alpha'), app('a-app', 'Lookout')];
+    fixture({ miniApps: { ...miniApps, receiversFor: () => offered } });
+    const source = await request(target.server).get(`${prefix}/source`);
+    expect(source.body.miniApps.map((m: { id: string }) => m.id)).toEqual([
+      'c-app',
+      'a-app',
+      'b-app',
+    ]);
+  });
+
+  it('neither offers nor subscribes a mini app without a live read grant on this account', async () => {
+    const holdsReadGrant = vi.fn(() => false);
+    const f = fixture({ miniApps: { ...miniApps, holdsReadGrant } });
+    expect((await request(target.server).get(`${prefix}/source`)).body).not.toHaveProperty(
+      'miniApps'
+    );
+    const body = { ...(await creation()), extensionId: 'pr-lookout' };
+    const refused = await request(target.server).post(`${prefix}/subscriptions`).send(body);
+    expect(refused.status).toBe(409);
+    expect(refused.body.detail).toBe(
+      'That mini app can’t read this app yet. Give it access first.'
+    );
+    expect(holdsReadGrant).toHaveBeenCalledWith('pr-lookout', 'account-a');
+    expect(
+      f.db.$client.prepare('SELECT count(*) AS n FROM connector_event_subscriptions').get()
+    ).toEqual({ n: 0 });
+  });
+
+  it('cleans and caps a long mini app name everywhere the owner reads it', async () => {
+    const raw = `\u0007Look${'o'.repeat(2_000)}ut\n<b>`;
+    fixture({
+      miniApps: {
+        ...miniApps,
+        nameOf: () => raw,
+        receiversFor: () => [{ id: 'pr-lookout', name: raw, eventTypes: ['GMAIL_NEW_MESSAGE'] }],
+      },
+    });
+    const body = { ...(await creation()), extensionId: 'pr-lookout' };
+    const created = await request(target.server).post(`${prefix}/subscriptions`).send(body);
+    const listed = await request(target.server).get(`${prefix}/subscriptions`);
+    const source = await request(target.server).get(`${prefix}/source`);
+    expect([created.status, listed.status, source.status]).toEqual([201, 200, 200]);
+    for (const name of [
+      created.body.miniApp.name,
+      listed.body.subscriptions[0].miniApp.name,
+      source.body.miniApps[0].name,
+    ]) {
+      expect(name).toMatch(/^Lookooo+$/);
+      expect(name.length).toBeLessThanOrEqual(80);
+    }
   });
 });

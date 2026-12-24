@@ -96,6 +96,7 @@ import {
   narrowingReader,
   observedPermissionReader,
   narrowingContext,
+  outsideTextStopAt,
 } from '../../services/core/permissions/index.js';
 import path from 'path';
 import { logger, logError } from '../../lib/logger.js';
@@ -236,12 +237,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
         }),
       // A person's chat whose account is out gets the composer's continue choices.
       chatAccountOut: (request) => recordChatAccountOut(request, outAccountOf),
-      // "Stop all background work" reaches the chat's own runtime (DOR-3844).
+      // "Stop all background work" and a task stop reach the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
+      chatOfRun: (runId) => getRunRecord()?.port.get(runId)?.sessionId,
     })
   );
-  // The space side asks this face for how a turn would start (T17c): launchFacts,
-  // folderMayHoldTurns and chatBusy, through the port the domains share.
+  // The space side reads how a turn would start here (T17c), through the port the domains share.
   setComputerReads(getComputerTurnPort);
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
   setTurnPreparer('room-files', (preparation, sessionId) =>
@@ -368,6 +369,9 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       const id = refs.meshCore?.getByPath(agentPath)?.id;
       return id !== undefined && ownerMadeRecord()?.isOwnerMade(id) === true;
     },
+    // The "Outside text" switch (§7.1): the stop already applies §7.3, so an agent the owner
+    // didn't make is Off only when a person set Off on its own page.
+    outsideTextOff: (agentPath) => outsideTextStopAt(agentPath) === 'off',
   });
   // The tasks and agents that said they read outside text, kept where no agent
   // can write: a file edited back to false never clears one (DOR-3969).

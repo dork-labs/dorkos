@@ -17,7 +17,7 @@
  *
  * ## What sets a mark
  *
- * A turn runs at its agent's set level, wherever its message came from (Dorian 2026-10-30,
+ * A turn runs at its agent's set level, wherever its message came from (the owner 2026-10-30,
  * DOR-3440). A network sign-in's hold bounds one (who is calling, DOR-3037). An outsider mark can
  * instead ride beside the level without lowering it, including one carried from earlier work and,
  * when DOR-3858 is on, one from a non-owner Telegram, Slack, or room message, and one from a mini
@@ -286,7 +286,7 @@ export function agentMarksRunning(agentPath: string): TurnMarks {
 
 /**
  * A ceiling that carries a teammate's chain to a turn that reads words written under it, for the
- * space's monthly limit: the loosest level, so it lowers nothing (Dorian 2026-10-30, DOR-3440).
+ * space's monthly limit: the loosest level, so it lowers nothing (the owner 2026-10-30, DOR-3440).
  * `undefined` otherwise: no other mark follows words anywhere.
  *
  * @param marks - The marks the words were written under.

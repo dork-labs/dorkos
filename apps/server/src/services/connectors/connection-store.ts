@@ -4,7 +4,6 @@ import {
   agentConnectionAttachments,
   connectionOperationGrants,
   connections,
-  connectorEventSubscriptions,
   connectorLegacyAgentRevocations,
   connectorProviderInstances,
   and,
@@ -43,6 +42,7 @@ import {
   type ConnectorMigrationResult,
   type LegacyConnectionMigrationInput,
 } from './legacy-connection-migration.js';
+import { revokeEventSubscriptions } from './events/subscription-revoke.js';
 
 /**
  * The test-mode provider type the credential route accepts under
@@ -407,20 +407,7 @@ export class ConnectionStore {
         )
         .run();
       endConnectionAccessLevels(tx, ids);
-      tx.update(connectorEventSubscriptions)
-        .set({
-          enabled: false,
-          revokedAt: now,
-          scopeVersion: sql`${connectorEventSubscriptions.scopeVersion} + 1`,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            inArray(connectorEventSubscriptions.connectionId, ids),
-            isNull(connectorEventSubscriptions.revokedAt)
-          )
-        )
-        .run();
+      revokeEventSubscriptions(tx, { connectionIds: ids }, now, 'connection_removed');
     });
   }
 
@@ -928,20 +915,7 @@ export class ConnectionStore {
         .where(inArray(connectionOperationGrants.connectionId, [...ids]))
         .run();
       endConnectionAccessLevels(tx, ids);
-      tx.update(connectorEventSubscriptions)
-        .set({
-          enabled: false,
-          revokedAt: now,
-          scopeVersion: sql`${connectorEventSubscriptions.scopeVersion} + 1`,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            inArray(connectorEventSubscriptions.connectionId, [...ids]),
-            isNull(connectorEventSubscriptions.revokedAt)
-          )
-        )
-        .run();
+      revokeEventSubscriptions(tx, { connectionIds: [...ids] }, now, 'connection_removed');
       return endedSharing;
     });
     notifyEveryAgentEnded(ended, 'disconnected');
@@ -968,20 +942,7 @@ export class ConnectionStore {
         .where(eq(connectionOperationGrants.agentId, agentId))
         .run();
       endAgentAccessLevels(tx, agentId);
-      tx.update(connectorEventSubscriptions)
-        .set({
-          enabled: false,
-          revokedAt: now,
-          scopeVersion: sql`${connectorEventSubscriptions.scopeVersion} + 1`,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(connectorEventSubscriptions.agentId, agentId),
-            isNull(connectorEventSubscriptions.revokedAt)
-          )
-        )
-        .run();
+      revokeEventSubscriptions(tx, { agentId }, now, 'grant_removed');
     });
     return [...new Set(sessionRows.map((row) => row.sessionId))];
   }
@@ -1036,21 +997,12 @@ export class ConnectionStore {
         .where(and(eq(connectionOperationGrants.connectionId, connectionId), or(...grantOwners)))
         .run();
       endAgentAccessLevels(tx, agentId, connectionId);
-      tx.update(connectorEventSubscriptions)
-        .set({
-          enabled: false,
-          revokedAt: now,
-          scopeVersion: sql`${connectorEventSubscriptions.scopeVersion} + 1`,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(connectorEventSubscriptions.agentId, agentId),
-            eq(connectorEventSubscriptions.connectionId, connectionId),
-            isNull(connectorEventSubscriptions.revokedAt)
-          )
-        )
-        .run();
+      revokeEventSubscriptions(
+        tx,
+        { agentId, connectionIds: [connectionId] },
+        now,
+        'grant_removed'
+      );
       tx.delete(sessionConnectionOverrides)
         .where(
           and(

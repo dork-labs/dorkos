@@ -29,9 +29,14 @@ const port = () =>
     source: {
       tools: () => [],
       has: (name) => ['demo_read', 'demo_later'].includes(name),
+      capabilityIdOf: () => undefined,
       invoke,
     },
-    runs: { runOfBinding: () => undefined, liveRunOf: (chat) => store.liveRunOf(chat) },
+    runs: {
+      runOfBinding: () => undefined,
+      liveRunOf: (chat) => store.liveRunOf(chat),
+      agentPaused: () => false,
+    },
     tellLeftOut: () => {},
   });
 

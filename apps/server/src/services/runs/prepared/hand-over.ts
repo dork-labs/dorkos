@@ -1,5 +1,6 @@
 /** A private prepared launch keeps one original run and hands over once without a start effect. */
-import { RunIdSchema, StartTurnInputSchema } from '@dorkos/shared/turn-port';
+import { RunIdSchema, StartTurnFieldsSchema } from '@dorkos/shared/turn-port';
+import { RelayMessageContentSchema } from '@dorkos/shared/session-relay';
 import { z } from 'zod';
 import type { LaunchReservation } from '../../session/turn-port/index.js';
 import type { HandOverNowDeps } from '../hand-over-now.js';
@@ -10,10 +11,11 @@ import {
   requestOf,
 } from '../effects/handlers/start-turn.js';
 import { startPayloadOf } from '../effects/start-payload.js';
+import { belongsElsewhere } from '../remote-runs/remote-elsewhere.js';
 
 // These runtimes keep their native IDs internal. The ordinary launch can also
 // run runtimes that discover a new public chat ID while handing over input.
-const checkedStart = StartTurnInputSchema.pick({
+const checkedStart = StartTurnFieldsSchema.pick({
   sessionId: true,
   agentId: true,
   cwd: true,
@@ -28,6 +30,7 @@ const checkedStart = StartTurnInputSchema.pick({
   origin: true,
   tier: true,
 }).extend({
+  content: RelayMessageContentSchema,
   runtime: z.enum(['codex', 'opencode']),
   origin: z.strictObject({ kind: z.literal('agent-launch') }),
   tier: z.literal('owner'),
@@ -55,7 +58,7 @@ export type PreparedHandoverPort = (release: PreparedHandover) => Promise<Prepar
 export async function handOverPreparedOnce(
   deps: Pick<
     HandOverNowDeps,
-    'runs' | 'starts' | 'port' | 'computer' | 'admission' | 'admit' | 'now'
+    'runs' | 'starts' | 'port' | 'computer' | 'admission' | 'admit' | 'now' | 'remote'
   >,
   release: PreparedHandover
 ): Promise<PreparedHandoverAnswer> {
@@ -86,6 +89,8 @@ export async function handOverPreparedOnce(
     const current = () =>
       boot === runs.epoch && ownerIsCurrent() && prepared.isOriginalChat(sessionId);
     if (!current() || !agentId || !cwd || launcher?.kind !== 'agent') return refuse('start_failed');
+    // A prepared launch runs only in this Mac's own chat: never for an agent on another computer (W15).
+    if (belongsElsewhere(deps.remote, sessionId, agentId)) return refuse('runs_elsewhere');
     const run = runs.create({
       id: runId,
       chatKey: sessionId,

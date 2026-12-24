@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { codexVendoredRg } from '../policy/deep-glob-rg.js';
 import { prepareProjectFolders } from '../policy/prepare-project-folders.js';
 import type { CodexFilePolicy } from '../policy/protected-profile.js';
 import { prepareCodexFilePolicy } from '../transport/prepare-file-policy.js';
@@ -80,6 +81,8 @@ it('refuses a filesystem root before mkdir', () => {
 it.each(['acceptEdits', 'bypassPermissions'])(
   'prepares a fresh project at %s when the remaining targets already exist',
   async (permissionMode) => {
+    // Find this host's `rg` first: the Linux one is looked for once Linux is faked.
+    codexVendoredRg();
     vi.stubGlobal(
       'process',
       new Proxy(process, {
@@ -90,7 +93,7 @@ it.each(['acceptEdits', 'bypassPermissions'])(
     expect(fs.readdirSync(policy.roots.cwd)).toEqual([]);
     const h = makeAppServerHarness();
     try {
-      await prepareCodexFilePolicy(
+      const prepared = prepareCodexFilePolicy(
         h.request({
           sessionId: 'fresh-project',
           cwd: policy.roots.cwd,
@@ -104,6 +107,7 @@ it.each(['acceptEdits', 'bypassPermissions'])(
           },
         })
       );
+      await prepared;
       expect(fs.readdirSync(policy.roots.cwd).sort()).toEqual(['.claude', '.dork']);
       for (const name of ['.claude', '.dork'])
         expect(fs.readdirSync(path.join(policy.roots.cwd, name))).toEqual([]);

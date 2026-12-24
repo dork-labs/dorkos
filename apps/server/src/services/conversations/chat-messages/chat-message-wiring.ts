@@ -29,6 +29,7 @@ import {
   setQueuedChatCeilingResolver,
   setQueuedChatHoldResolver,
   setQueuedChatWordsResolver,
+  waitingMessagesOf,
 } from '../../session/message-dispatcher.js';
 import {
   setCarriedLaunchNote,
@@ -122,7 +123,7 @@ export async function chatTitleOf(sessionId: string): Promise<string | null> {
 export async function interruptChatTurn(sessionId: string): Promise<boolean> {
   if (!(await isSessionBusy(sessionId).catch(() => false))) return false;
   const runtime = await runtimeRegistry.resolveForSession(sessionId);
-  const receipt = await stopWithRecord(sessionId, () => runtime.interruptQuery(sessionId));
+  const receipt = await stopWithRecord(sessionId, runtime);
   return (
     receipt.outcome === 'acked' || receipt.outcome === 'closed' || receipt.outcome === 'unconfirmed'
   );
@@ -338,9 +339,9 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     startupFailure: (sessionId) => getSpinOffStartup()?.failureOf(sessionId) ?? null,
     status: (sessionId) => {
       const projector = peekProjector(sessionId);
-      return projector
-        ? { status: projector.getStatus(), needsYou: projector.hasPendingInteractions() }
-        : null;
+      if (!projector) return null;
+      const needsYou = projector.hasPendingInteractions();
+      return { status: projector.getStatus(), needsYou, waiting: waitingMessagesOf(sessionId) };
     },
     describe: async (sessionId) => {
       const title = await chatTitleOf(sessionId);

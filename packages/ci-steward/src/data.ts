@@ -16,7 +16,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { MergeSchema, ReleaseContentsSchema } from './release-facts.ts';
+import { HandRerunSchema } from './hand-reruns.ts';
+import { DesktopReleaseRunSchema, MergeSchema, ReleaseContentsSchema } from './release-facts.ts';
 
 const Counts = z.record(z.string(), z.number());
 /**
@@ -32,6 +33,14 @@ const GateDaySchema = z
   .object({
     /** `[end second of day, seconds]` of completed runs that were neither skipped nor cancelled. */
     durations: Timed,
+    /**
+     * `[end second of day, seconds]` each of those jobs waited for a runner:
+     * the job's start minus its run's latest attempt start. A job with either
+     * time missing, or one from before a re-run, has no sample. Absent from
+     * snapshots written before the collector recorded it, so read it as
+     * unknown, never as zero waits.
+     */
+    queued: Timed.optional(),
     /** Runs by conclusion: success, failure, cancelled, skipped, timed_out, other. */
     conclusions: Counts,
     /** Runs whose run_attempt was above 1. */
@@ -92,30 +101,8 @@ const CanaryRunSchema = z
 /** One main-canary run. */
 export type CanaryRun = z.infer<typeof CanaryRunSchema>;
 
-/**
- * One run of the Desktop Release workflow, with the GitHub Release its ref
- * names (`tracked.desktop-release-wall-clock`).
- *
- * Every run of the workflow is kept, whatever its event, and the metric's
- * population rules (tag pushes only, the earliest run per tag, nothing slower
- * than 24 hours) are applied by the reader, `desktopReleaseWallClock` in
- * verdicts.ts. Keeping the raw runs is what lets the earliest-run rule look
- * across a day boundary, and lets a rule change without re-collecting.
- */
-const DesktopReleaseRunSchema = z
-  .object({
-    /** The run's head branch: the tag, for a tag push. */
-    ref: z.string(),
-    /** `push` for a tag push; `workflow_dispatch` runs are kept and never counted. */
-    event: z.string(),
-    /** The run's `created_at`. */
-    started: z.string(),
-    /** The ref's published GitHub Release when the day was collected; null when none was (draft, missing, or not yet). */
-    published_at: z.string().nullable(),
-  })
-  .strict();
-/** One run of the Desktop Release workflow. */
-export type DesktopReleaseRun = z.infer<typeof DesktopReleaseRunSchema>;
+/** One run of the Desktop Release workflow; its schema is in release-facts.ts. */
+export type { DesktopReleaseRun } from './release-facts.ts';
 
 /**
  * One commit on the default branch and whether its push checks went red.
@@ -301,6 +288,8 @@ export const SnapshotSchema = z
      * was never measured must not read as a day with no releases.
      */
     desktop_release_runs: z.array(DesktopReleaseRunSchema).optional(),
+    /** PR test.yml runs re-run by hand (`handReruns`). Absent, not empty, before it was recorded. */
+    hand_reruns: z.array(HandRerunSchema).optional(),
     /**
      * The merge commit of each PR merged that day (`tracked.merged-to-released`).
      * Absent, not empty, on a day collected before it was recorded, until

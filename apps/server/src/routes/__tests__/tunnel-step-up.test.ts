@@ -49,6 +49,8 @@ describe('tunnel confirmation', () => {
     expect((await owner.call('put', '/api/tunnel', 'lan').send({})).status).toBe(403);
     expect(tunnelManager.start).not.toHaveBeenCalled();
   });
-  // Stopping the tunnel is `tunnel.close_tunnel` on the capability mount, with no hold
-  // (DOR-4978); front-door-closes.test.ts holds its own-tunnel row.
+  it('does not hold stopping the tunnel', async () => {
+    expect((await owner.call('delete', '/api/tunnel', 'own-tunnel').send({})).status).toBe(200);
+    expect(tunnelManager.stopOwnTunnel).toHaveBeenCalledOnce();
+  });
 });

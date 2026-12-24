@@ -1,8 +1,6 @@
 /**
- * Tunnel route — open (`PUT /api/tunnel`) the ngrok tunnel, and read its status.
- * Closing it (`DELETE /api/tunnel`) is `tunnel.close_tunnel` on the capability mount
- * (`services/core/remote/doors/tunnel-close-capability.ts`), running {@link closeOwnTunnel},
- * which this module installs there when it loads. Live changes come on
+ * Tunnel route — open (`PUT /api/tunnel`) and close (`DELETE /api/tunnel`)
+ * the ngrok tunnel, and read its status. Live changes come on
  * `GET /api/events` as `tunnel_status`.
  *
  * @module routes/tunnel
@@ -32,8 +30,6 @@ import {
   requireOperatorCookieUnderLogin,
 } from '../lib/caller-authority.js';
 import { logger, logError } from '../lib/logger.js';
-import { setOwnTunnelCloser } from '../services/core/remote/doors/tunnel-close-capability.js';
-import { setRemoteAccessHost } from '../services/core/remote/doors/remote-access-action-capabilities.js';
 import { frontDoorReadAudience, readCallerPrincipal } from '../lib/caller-principal.js';
 
 const router = new Hono<ApiEnv>();
@@ -85,8 +81,8 @@ router.put('/', async (c) => {
   // this route can already read it. Whether the READ surface should be gated is
   // a separate question from who may open a tunnel, and is not decided here.
   //
-  // `DELETE /api/tunnel` runs neither bar, and that asymmetry is deliberate — see
-  // `tunnel-close-capability.ts`. Stopping only ever narrows exposure.
+  // `DELETE /api/tunnel` runs neither bar, and that asymmetry is deliberate — see the comment
+  // there. Stopping only ever narrows exposure.
   const caller = honoRequestFacts(c);
   const cookieRefusal = requireOperatorCookieUnderLogin(caller, 'Remote Access');
   if (cookieRefusal) {
@@ -178,36 +174,38 @@ router.put('/', async (c) => {
   });
 });
 
-/**
- * Turn off the person's own tunnel and save `tunnel.enabled: false`: what `DELETE /api/tunnel`
- * runs, now `tunnel.close_tunnel` on the capability mount with no bar, since stopping only ever
- * narrows exposure (DOR-574, DOR-4978). It stops the OWN tunnel only; DorkOS managed remote access
- * has its own close (DOR-2086). Rejects when either step fails; the capability answers that.
- */
-export async function closeOwnTunnel(): Promise<void> {
-  await tunnelManager.stopOwnTunnel();
-  const tunnelConfig = configManager.get('tunnel');
-  configManager.set('tunnel', { ...tunnelConfig, enabled: false });
-  logConfigWrite('the tunnel route', 'tunnel', tunnelConfig, configManager.get('tunnel'));
-}
+// DELETE /api/tunnel — close it.
+router.delete('/', async (c) => {
+  // DOR-574 revisited: an earlier version of the close gated itself behind
+  // `canExpose()`, mirroring the open. Adversarial review rejected that —
+  // `canExpose()` answers "is login configured for exposure", not "is this
+  // caller authorized", so it gates nothing a real attacker cannot already
+  // walk past (when it is false, login is off and the whole API is open
+  // anyway). Worse, it actively strands a running tunnel: start it while
+  // exposable, disable login afterward, and the close would 409 forever — the
+  // response tells the operator to CREATE a login in order to turn something
+  // OFF, and a default install with a stale `tunnel.enabled: true` from a
+  // prior session could never self-heal. Stopping a tunnel only ever narrows
+  // exposure, so it must always succeed regardless of the login posture.
+  //
+  // It stops the person's OWN tunnel only. DorkOS managed remote access has its
+  // own close (DOR-2086), and never both are open at once, so this route never
+  // needs to reach managed access to keep that true.
+  try {
+    await tunnelManager.stopOwnTunnel();
 
-setOwnTunnelCloser({ closeOwnTunnel });
+    // Persist disabled state
+    const tunnelConfig = configManager.get('tunnel');
+    configManager.set('tunnel', { ...tunnelConfig, enabled: false });
+    logConfigWrite('the tunnel route', 'tunnel', tunnelConfig, configManager.get('tunnel'));
 
-/**
- * Stop the person's own tunnel and save `tunnel.enabled: false`, for choosing remote access `off`
- * (`remote-access.select_mode`): only a running own tunnel is stopped, and the setting is written
- * only when it was on.
- */
-async function stopOwnTunnelForModeOff(): Promise<void> {
-  if (tunnelManager.getMode() === 'byo') await tunnelManager.stopOwnTunnel();
-  const tunnelConfig = configManager.get('tunnel');
-  if (!tunnelConfig?.enabled) return;
-  configManager.set('tunnel', { ...tunnelConfig, enabled: false });
-  logConfigWrite('turning remote access off', 'tunnel', tunnelConfig, configManager.get('tunnel'));
-}
-
-// Starting managed setup and choosing a mode read the login check and stop the own tunnel through
-// this host, so their capability folder imports neither (DOR-4978).
-setRemoteAccessHost({ canExpose, stopOwnTunnel: stopOwnTunnelForModeOff });
+    return c.json({ ok: true });
+  } catch (err) {
+    logger.error('[Tunnel] Failed to stop', logError(err));
+    return problem(c, 'internal_error', {
+      detail: 'Couldn’t close your link. DorkOS can’t tell if it’s still on.',
+    });
+  }
+});
 
 export default router;

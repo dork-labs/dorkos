@@ -20,6 +20,8 @@ import { keepScansOutOfHiddenFolders } from './hidden-folder-scans.js';
 import { gitMetadataReadRules } from './git-metadata.js';
 import { codexExactKeys, codexGlobLiteral, type CodexFilesystemValue } from './codex-path-keys.js';
 import { expandDeepGlobs } from './expand-deep-globs.js';
+import { withLinuxGlobMatches, type LinuxGlobMatchOptions } from './linux-glob-matches.js';
+import { withMountAliases } from './mount-aliases.js';
 import { withMacKnownSecrets } from './mac-known-secrets.js';
 import { noteRenderedSecrets } from './secret-file-activity.js';
 import type { CodexHeldWrites } from './held-folders.js';
@@ -57,7 +59,8 @@ async function protectedEntries(
   onMissingTargets?: (targets: string[]) => void,
   metadataFolders: readonly string[] = [],
   linuxBelowFull = false,
-  sessionId?: string
+  sessionId?: string,
+  linuxWrites?: LinuxGlobMatchOptions['writable']
 ): Promise<Record<string, CodexFilesystemValue>> {
   const entries: Record<string, 'read' | 'deny'> = {};
   // The keys built as globs; any other key is an exact path, whatever it holds.
@@ -211,7 +214,7 @@ async function protectedEntries(
   // `:workspace` also opens /tmp and $TMPDIR (what os.tmpdir() reads) for
   // writes, so they count as opened too.
   const tmp = [...new Set(['/tmp', os.tmpdir()])];
-  const scanned = await keepScansOutOfHiddenFolders(collapsed, [
+  const scanned = keepScansOutOfHiddenFolders(collapsed, [
     ...activeFolders,
     ...writable.flatMap(spellings),
     ...tmp.flatMap(spellings),
@@ -222,8 +225,21 @@ async function protectedEntries(
   // the background. A file that appeared since the chat's last render gets an
   // Activity line.
   const platform = process.platform;
+  // Linux: a second place a mount shows a protected path keeps its rule, and
+  // each glob match is named exactly, as an exact entry is.
+  const shown = platform === 'linux' ? withMountAliases(scanned, globs, linuxBelowFull) : scanned;
+  const matched =
+    linuxWrites === undefined
+      ? shown
+      : await withLinuxGlobMatches(shown, {
+          writable: linuxWrites,
+          working: [...activeFolders, ...writable.flatMap(spellings)],
+        });
+  const linuxExact = new Set(
+    Object.keys(matched).filter((key) => !(key in scanned) && !globs.has(key))
+  );
   const exact = new Map<string, ReadonlySet<string>>();
-  const expanded = expandDeepGlobs(scanned, {
+  const expanded = expandDeepGlobs(matched, {
     platform,
     working: [...activeFolders, ...writable.flatMap(spellings)],
     onExact: (base, keys) => exact.set(base, keys),
@@ -234,8 +250,12 @@ async function protectedEntries(
     data: roots.data,
     platform,
   });
-  // The scan, expansion and sign-in steps add only glob keys.
-  return codexExactKeys(finished, (key) => globs.has(key) || !(key in collapsed));
+  // The scan, expansion and sign-in steps add only glob keys; Linux's repeats
+  // and matches add exact ones too.
+  return codexExactKeys(
+    finished,
+    (key) => globs.has(key) || (!(key in collapsed) && !linuxExact.has(key))
+  );
 }
 
 /**
@@ -270,8 +290,10 @@ export async function codexProtectedConfig(
   });
   // Linked worktree metadata can sit outside every active folder. Reuse the
   // shared anywhere-secret rules there too, without granting directory writes.
-  const metadataFolders = Object.keys(metadataRules).filter((file) =>
-    fs.statSync(file).isDirectory()
+  // A folder another process removed since discovery (a sandbox's mount point
+  // under a shared /tmp) has no secrets to cover; its own rule above stays.
+  const metadataFolders = Object.keys(metadataRules).filter(
+    (file) => fs.statSync(file, { throwIfNoEntry: false })?.isDirectory() ?? false
   );
   // Measured in CI: bubblewrap below Full misses an escaped glob over such a path.
   const linuxBelowFull = process.platform === 'linux' && mode !== 'danger-full-access';
@@ -280,7 +302,14 @@ export async function codexProtectedConfig(
     onMissingTargets,
     metadataFolders,
     linuxBelowFull,
-    sessionId
+    sessionId,
+    process.platform !== 'linux'
+      ? undefined
+      : mode === 'danger-full-access'
+        ? 'everywhere'
+        : workspace
+          ? 'working'
+          : 'none'
   );
   const profile = codexPermissionProfile(settings);
   return {

@@ -633,13 +633,13 @@ runtimeConformance(
         {
           agentPath: '/agents/ana',
           otherAgentPath: '/agents/ben',
-          produce: async (sessionId) => {
+          produce: async (_sessionId, _roomTurn, caller) => {
             await controlUi(
               {
                 action: 'open_canvas',
                 content: { type: 'markdown', title: 'The plan', content: '# The plan' },
               },
-              { sessionId }
+              caller
             );
           },
         }

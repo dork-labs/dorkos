@@ -18,8 +18,8 @@ import {
   type TurnFactsSink,
 } from '../../../session/turn-port/facts.js';
 import { forgetSecretFileRenders, noteRenderedSecrets } from '../policy/secret-file-activity.js';
-import { resetBackgroundScans, settleBackgroundScans } from '../policy/expand-deep-globs.js';
-import { codexVendoredRg } from '../policy/hidden-folder-scans.js';
+import { resetBackgroundScans, settleBackgroundScans } from '../policy/deep-glob-scan.js';
+import { codexVendoredRg } from '../policy/deep-glob-rg.js';
 import { codexProtectedConfig } from '../policy/protected-profile.js';
 import {
   captureActivityRecords,
@@ -145,6 +145,9 @@ describe.skipIf(!codexVendoredRg())('a render of the macOS profile (DOR-4358)', 
       agentFolders: [project],
       agentHomes: [],
     };
+    // The `skipIf` above already found Codex's `rg` on the real platform, and
+    // the scanner remembers that answer; looked up as `darwin` on Linux, it
+    // would find no `rg` and keep every glob.
     Object.defineProperty(process, 'platform', { value: 'darwin' });
     const render = () =>
       codexProtectedConfig(project, { roots, writable: [] }, {}, undefined, 'chat-1');

@@ -456,6 +456,8 @@ export interface TriggerTurnOpts extends DispatchSendChecks {
   beforeSelectedCommandDispatch?: () => void;
   /** The source of this send, for notices only. */
   turnStarter?: MessageOpts['turnStarter'];
+  /** Where this send's words came from (`MessageOpts.wordsFrom`). */
+  wordsFrom?: MessageOpts['wordsFrom'];
   sessionId: string;
   clientId: string;
   content: string;
@@ -1144,17 +1146,17 @@ export async function* guardTurnErrors(
     // normalizer projects it onto the turn: rendered inline live, latched into
     // SessionStatus.lastError, and reconstructed into log-backed history.
     const errorMessage = err instanceof Error ? err.message : String(err);
-    yield pausedErrorEvent(err) ?? {
+    const turnError: StreamEvent = pausedErrorEvent(err) ?? {
       type: 'error',
       data: {
         message: errorMessage,
         code: 'turn_exception',
-        // A thrown auth error (revoked/expired sign-in) still classifies so the
-        // client offers a re-auth affordance rather than a generic failure.
+        // A thrown auth error (revoked/expired sign-in) still classifies, so the client offers re-auth.
         category: detectAuthError({ message: errorMessage }) ? 'auth_error' : 'execution_error',
         ...(err instanceof Error && err.stack ? { details: err.stack } : {}),
       },
     };
+    yield turnError;
     // session_status carries the terminalReason feedProjector attaches to the
     // closing turn_end; the trailing done triggers that single turn_end.
     yield {

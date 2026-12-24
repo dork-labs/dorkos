@@ -1,0 +1,130 @@
+/**
+ * The lease of each run on another computer, as the home counts it (spec
+ * `space-computer-contract` §6.5; step W15). Security signed this rule.
+ *
+ * - **On the home's steady clock, in memory.** A remote run's lease ends one
+ *   full length (the copy's life plus the
+ *   silence timeout) after the moment the home sent its start or the status
+ *   that renewed it arrived. No wall-clock time is compared with the clock
+ *   now, so a clock that jumps on either side moves no lease.
+ * - **Its owner** is the computer's boot, `host:<hostId>:<bootId>`
+ *   (`remoteRunOwner`), written on the run when it moves to `starting`.
+ *   `lease_until` is never relied on for a remote run.
+ * - **After the home restarts**, every remote run it finds live is counted a
+ *   full length from the home's boot, whatever was saved
+ *   ({@link RemoteLeases.ensure}); the home's boot recovery skips runs a
+ *   computer owns (`selectForeignExpired`).
+ *
+ * - **Each send is its own.** Every {@link RemoteLeases.lease} names a new
+ *   send, so an answer to an earlier send of the same run, to the same
+ *   computer boot, can tell it is no longer the current one
+ *   ({@link RemoteLeases.isCurrentSend}). The run's owner cannot: a second
+ *   send to the same boot writes the same owner.
+ *
+ * What ends a lapsed run (`lost_contact`) is the lost-contact pass, which
+ * reads {@link RemoteLeases.holds}.
+ *
+ * @module services/runs/remote-runs/remote-lease
+ */
+import { RULES_COPY_MAX_LIFE_MS } from '@dorkos/shared/wire/rules';
+
+/** How long the home waits without hearing from a computer before it counts it away (§4.5). */
+const REMOTE_SILENCE_MS = 90_000;
+
+/** One remote run's lease: the copy's life plus the silence timeout. */
+const REMOTE_RUN_LEASE_MS = RULES_COPY_MAX_LIFE_MS + REMOTE_SILENCE_MS;
+
+/** Every remote run's lease, on one steady clock. */
+export class RemoteLeases {
+  private readonly ends = new Map<string, number>();
+  /** Each leased run's current send. */
+  private readonly sends = new Map<string, number>();
+  private lastSend = 0;
+
+  /**
+   * Count leases on a steady clock.
+   *
+   * @param steady - The home's steady clock; `performance.now` by default.
+   */
+  constructor(private readonly steady: () => number = () => performance.now()) {}
+
+  /**
+   * Lease a run whose start is being sent, from now: a new send of it.
+   *
+   * @param runId - The run.
+   * @returns The send, which {@link isCurrentSend} checks its answer against.
+   */
+  lease(runId: string): number {
+    this.ends.set(runId, this.steady() + REMOTE_RUN_LEASE_MS);
+    const send = ++this.lastSend;
+    this.sends.set(runId, send);
+    return send;
+  }
+
+  /**
+   * Whether `send` is still the run's current send: no later send leased it,
+   * and nothing dropped its lease since.
+   *
+   * @param runId - The run.
+   * @param send - What {@link lease} returned for the send being answered.
+   */
+  isCurrentSend(runId: string, send: number): boolean {
+    return this.sends.get(runId) === send;
+  }
+
+  /**
+   * Renew the leases of runs a status shows the computer in contact about,
+   * from when it arrived. The caller names only runs this home sent.
+   *
+   * @param runIds - The runs.
+   * @param arrivedAt - When the status arrived, on the steady clock; now by default.
+   */
+  renew(runIds: readonly string[], arrivedAt: number = this.steady()): void {
+    for (const runId of runIds) this.ends.set(runId, arrivedAt + REMOTE_RUN_LEASE_MS);
+  }
+
+  /**
+   * The home-restart rule: a live remote run this process has no lease for
+   * (the home restarted since it was sent) is leased one full length from the
+   * home's boot, never from a saved time. A run already leased keeps its lease.
+   *
+   * @param runId - The live run a computer owns.
+   * @param bootAt - When this process started, on the steady clock; its origin by default.
+   */
+  ensure(runId: string, bootAt = 0): void {
+    if (!this.ends.has(runId)) this.ends.set(runId, bootAt + REMOTE_RUN_LEASE_MS);
+  }
+
+  /**
+   * Whether the run's lease still holds now.
+   *
+   * @param runId - The run.
+   */
+  holds(runId: string): boolean {
+    const end = this.ends.get(runId);
+    return end !== undefined && this.steady() < end;
+  }
+
+  /**
+   * Forget every lease but the live runs' (the lost-contact pass, each time),
+   * so no path that ends a run can leave its lease behind.
+   *
+   * @param live - The live runs a computer owns.
+   */
+  prune(live: ReadonlySet<string>): void {
+    for (const runId of this.ends.keys()) if (!live.has(runId)) this.drop(runId);
+  }
+
+  /**
+   * The run ended or went back in line: it holds no lease.
+   *
+   * @param runId - The run.
+   */
+  drop(runId: string): void {
+    this.ends.delete(runId);
+    this.sends.delete(runId);
+  }
+}
+
+/** This home's leases of remote runs: the status handler renews them, the hand-over takes them. */
+export const remoteRunLeases = new RemoteLeases();

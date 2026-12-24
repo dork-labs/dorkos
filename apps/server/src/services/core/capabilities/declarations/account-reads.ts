@@ -1,5 +1,6 @@
 /**
- * How the DorkOS account's capabilities and the owner's first-run welcome class what they return,
+ * How the DorkOS account's capabilities, the owner's first-run welcome, spending writes and
+ * Claude sign-ins class what they return,
  * for `DORKOS_TOOL_READS` (`../dorkos-tool-reads.ts`, which spreads this table in). Split out of
  * that file so it stays under the line limit.
  *
@@ -16,6 +17,13 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.nudge': 'local',
   'cloud.offers': 'local',
   'cloud.check_community_name': 'local',
+  'cloud.list_orgs': 'local',
+  'cloud.list_org_seats': 'local',
+  'cloud.list_org_members': 'local',
+  'cloud.get_credits': 'local',
+  'cloud.list_hosted_communities': 'local',
+  'cloud.check_move_room': 'local',
+  'cloud.get_move': 'local',
   // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
   'cloud.start_link_flow': 'local',
   'cloud.assign_seat': 'local',
@@ -26,6 +34,23 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.take_community_claim_link': 'local',
   'cloud.keep_community': 'local',
   'cloud.restore_community': 'local',
+  // Its owner writes that take no hold (DOR-4978): the account's own answers, or a refusal.
+  'cloud.cancel_link_flow': 'local',
+  'cloud.check_account_link': 'local',
+  'cloud.release_seat': 'local',
+  'cloud.undo_filled_credits': 'local',
+  'cloud.dismiss_credits_notice': 'local',
+  'cloud.cancel_move': 'local',
   // DorkBot's first-run welcome (DOR-4978): the #team entry this server posted.
   'onboarding.post_welcome': 'local',
+  // The owner's spend limit and an app's price (DOR-4978): the spending summary DorkOS keeps.
+  'connectors.set_spending_limit': 'local',
+  'connectors.set_spending_price': 'local',
+  // The person's Claude sign-in list (DOR-4978): account labels, folder names, masked emails.
+  'runtimes.claude_signins': 'local',
+  'runtimes.add_never_use_organization': 'local',
+  'runtimes.remove_never_use_organization': 'local',
+  'runtimes.add_never_use_folder': 'local',
+  'runtimes.remove_never_use_folder': 'local',
+  'runtimes.confirm_signin': 'local',
 };

@@ -259,10 +259,10 @@ describe('when nobody can answer', () => {
   it('says nothing about a message that named only a person', async () => {
     const w = open(scriptedRunner(() => null));
     w.service.updateRoom(w.room.id, viewerOf(w.service, w.human), { leadAuthorId: null });
-    w.setHandle(w.human, 'dorian');
+    w.setHandle(w.human, 'dalton');
     const posted = w.service.post(w.room.id, viewerOf(w.service, w.human), {
       authorId: w.human,
-      text: '@dorian note to self',
+      text: '@dalton note to self',
     });
     expect(posted.mentions).toEqual([w.human]);
     await w.service.triggersIdle();

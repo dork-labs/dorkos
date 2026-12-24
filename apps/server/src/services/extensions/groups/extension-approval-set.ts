@@ -139,6 +139,7 @@ function combinedGrant(waiting: readonly WaitingMember[]): ApprovalSetGrant {
   const programs = new Set<string>();
   const tools = new Set<string>();
   const hosts = new Set<string>();
+  const events = new Map<string, Set<string>>();
   for (const { record, echo } of waiting) {
     const runsServer = record.hasServerEntry || record.hasDataProxy;
     if (echo.permissions.runtime === 'in-process' && runsServer)
@@ -147,6 +148,11 @@ function combinedGrant(waiting: readonly WaitingMember[]): ApprovalSetGrant {
     if (echo.permissions.wakes) wakes.push(record.manifest.name);
     for (const program of echo.permissions.run) programs.add(program);
     for (const host of echo.permissions.net) hosts.add(host);
+    for (const [service, types] of Object.entries(echo.permissions.connectionEvents ?? {})) {
+      const seen = events.get(service) ?? new Set<string>();
+      for (const type of types) seen.add(type);
+      events.set(service, seen);
+    }
     for (const check of record.toolChecks ?? []) if (check.ok) tools.add(check.title || check.name);
   }
   const sorted = (values: Set<string>) => [...values].sort((a, b) => a.localeCompare(b));
@@ -156,6 +162,15 @@ function combinedGrant(waiting: readonly WaitingMember[]): ApprovalSetGrant {
     agentTools: sorted(tools),
     agents,
     ...(wakes.length > 0 ? { wakes } : {}),
+    ...(events.size > 0
+      ? {
+          connectionEvents: Object.fromEntries(
+            [...events.keys()]
+              .sort((a, b) => a.localeCompare(b))
+              .map((service) => [service, sorted(events.get(service)!)])
+          ),
+        }
+      : {}),
     network: { anything: fullAccess.length > 0, hosts: sorted(hosts) },
   };
 }

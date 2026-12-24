@@ -37,3 +37,4 @@ export { isScheduleAwaitingApproval } from './lib/is-schedule-awaiting-approval'
 export { summarizeRecentRuns, type RecentRunsSummary } from './lib/summarize-recent-runs';
 
 export { ScheduleFileProblem } from './ui/ScheduleFileProblem';
+export { TaskParkReason } from './ui/TaskParkReason';

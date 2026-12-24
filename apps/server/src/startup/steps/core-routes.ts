@@ -25,13 +25,14 @@ import {
   waitForExtensions,
 } from '../../services/extensions/boot/extension-readiness.js';
 import { mountRelayRoutes } from './relay-routes.js';
+import { connectorEventMiniApps } from './capability-wiring/connector-event-mini-apps.js';
 import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
 import { heartbeatTurnMarks } from './capability-wiring/heartbeat-turn-marks.js';
 import { localBirthGuard } from '../computers/agent-run-starts.js';
-import { handOverTurn, turnPort } from '../../services/runs/index.js';
+import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/record/audit/index.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
@@ -43,6 +44,12 @@ import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { levelReachFor } from './level-reach.js';
 import { createAgentLevelReader } from '../../services/core/permissions/agent-level.js';
 import { setAgentPermissionViews } from '../../services/core/permissions/agent-permission-views.js';
+import { setPermissionWrites } from '../../services/core/permissions/doors/permission-write-capabilities.js';
+import { writerForDecisionPass } from '../../routes/permissions.js';
+import {
+  defaultsPatchRaises,
+  presetRaises,
+} from '../../services/core/auth/sessions/network-raise-guard.js';
 import { resolveAgentRuntimeType } from '../../services/runtimes/shared/resolve-agent-runtime-type.js';
 import { logger } from '../../lib/logger.js';
 import { subscribeRuntimeTurns } from '../../services/session/runtime-turns/runtime-turn.js';
@@ -58,11 +65,10 @@ import {
   createArrivalStep,
   createPermissionService,
   seedPersonSetOnBoot,
-  configTrustedSourceStore,
-  setTrustedSourceWrites,
 } from '../../services/core/permissions/index.js';
 import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import { wireOutsideText } from './permissions/outside-text-wiring.js';
+import { wireTrustedSourceWrites } from './permissions/trusted-sources-wiring.js';
 import {
   setOnAgentCreated,
   type CreatedAgentInfo,
@@ -110,11 +116,9 @@ export interface MountCoreRoutesInput {
   catalogLogos: WireConnectorServicesResult['catalogLogos'];
   connectorAuthenticationFlows: WireConnectorServicesResult['connectorAuthenticationFlows'];
   connectorLifecycle: WireConnectorServicesResult['connectorLifecycle'];
-  connectorAppActions: WireConnectorServicesResult['connectorAppActions'];
   db: OpenConfigAndDatabaseResult['db'];
   sessionConnectorAttachmentStore: WireCoreStoresResult['sessionConnectorAttachmentStore'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
-  connectorAccessNarrowing: WireConnectorServicesResult['connectorAccessNarrowing'];
   deps: WireMcpTasksAndSkillsResult['deps'];
   mountedRouters: string[];
   relayEnabled: StartSearchRelayAndMeshResult['relayEnabled'];
@@ -157,11 +161,9 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     catalogLogos,
     connectorAuthenticationFlows,
     connectorLifecycle,
-    connectorAppActions,
     db,
     sessionConnectorAttachmentStore,
     connectorHolds,
-    connectorAccessNarrowing,
     deps,
     mountedRouters,
     relayEnabled,
@@ -218,26 +220,22 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       grants: connectorEventGrants,
       settings: connectorEventSettings,
       managed: managedEventConsent,
+      miniApps: connectorEventMiniApps(refs, dorkHome, db),
       ...connectorOwnerBoundary,
     },
     management: {
       registry: connectorRegistry,
       reviews: connectorManagementReviews,
-      reconciliation: connectorReconciliation,
       ...connectorOwnerBoundary,
-      ...(refs.connectorAgentRequests && { agentRequests: refs.connectorAgentRequests }),
-      agentApprovals: (requestId: string) => approvedByField(db, requestId),
     },
     resources: {
       query: connectorOperatorQueries,
       logos: catalogLogos,
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,
-      actions: connectorAppActions,
       ...connectorOwnerBoundary,
     },
     holds: { holds: connectorHolds },
-    accessChanges: { ...connectorOwnerBoundary, narrowing: connectorAccessNarrowing },
     // A person's per-app switch; never reachable by an agent (DOR-4794).
     writesBack: { ...connectorOwnerBoundary, store: switchStore, activity: activityService },
     // Read at request time: the extension manager starts after these routes.
@@ -298,6 +296,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     todoPromises: todoPromises.service,
     // A beat starts its turn through the turn port, and waits there for a free slot (T8).
     turnPort,
+    // A watch fire for a beat's chat waits for its next beat, which reads it once (one-wake §10.4 gap 4).
+    watchItems: () => getRunRecord()?.wakes,
     turnMarks: heartbeatTurnMarks,
   });
   sessionListBroadcaster.setOriginResolvers({ ...origins });
@@ -606,14 +606,9 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     personSet: personSetPermissions,
     levelReach: levelReachFor(db, configManager),
   });
-  // The owner's trusted sources (spec `fewer-asks` §7.2): written only by the person-only routes
-  // and the permission Undo, each change one history line and one audit row.
-  setTrustedSourceWrites({
-    store: configTrustedSourceStore(configManager),
-    activity: activityService,
-    audit: recordAudit,
-  });
-  // Outside text (spec `fewer-asks` §7.1): the person-only writes.
+  // The owner's trusted sources (spec `fewer-asks` §7.2).
+  wireTrustedSourceWrites(db, activityService);
+  // Outside text (spec `fewer-asks` §7.1): the person-only writes, and the switch the mark reads.
   wireOutsideText({
     config: configManager,
     mesh: () => refs.meshCore,
@@ -667,6 +662,13 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   mountedRouters.push('permissions');
   // One agent's permissions, the profile's Level row (the launch rule itself) and the
   // permission history, on the mount.
+  // The preset, the defaults and an Undo, on the mount too (DOR-4978).
+  setPermissionWrites({
+    permissions: permissionService,
+    writerFor: writerForDecisionPass,
+    presetRaises,
+    defaultsPatchRaises,
+  });
   setAgentPermissionViews({
     permissions: permissionService,
     activity: activityService,
@@ -729,6 +731,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     connectorOwnerBoundary,
     connectorRoutes,
     connectionAccessDeps,
+    // Who approved an agent's request, for the owner's request doors on the mount (DOR-4978).
+    connectorAgentApprovals: (requestId: string) => approvedByField(db, requestId),
     shapeScheduleService,
     permissionService,
     seedPersonSet,

@@ -43,7 +43,6 @@ import { registerExtensionForwardOpenApi } from './extensions/forward-openapi.js
 import { registerExtensionSettingsOpenApi } from './extensions/extension-settings-openapi.js';
 import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.js';
 import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-openapi.js';
-import { registerRelayTracesOpenApi } from './relay/relay-traces-openapi.js';
 import { registerCloudOpenApi } from './host/cloud-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
@@ -55,7 +54,6 @@ import { registerMeshAgentsOpenApi } from './mesh-agents-openapi.js';
 import { registerRuntimesOpenApi } from './runtimes-openapi.js';
 import { registerFeedbackOpenApi } from './feedback-openapi.js';
 import { registerOwnerMadeOpenApi } from './owner-made-openapi.js';
-import { registerConnectorAgentRequestsOpenApi } from './connector-agent-requests-openapi.js';
 
 // The chat and room stream frames, for the hand registry's two stream routes.
 export { RoomStreamFrameSchema, SessionStreamFrameSchema } from './stream-frames-openapi.js';
@@ -100,7 +98,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerExtensionSettingsOpenApi(registry);
   registerExtensionAppOpenApi(registry);
   registerExtensionRoomsOpenApi(registry);
-  registerRelayTracesOpenApi(registry);
   registerCloudOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
@@ -110,7 +107,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerRuntimesOpenApi(registry);
   registerFeedbackOpenApi(registry);
   registerOwnerMadeOpenApi(registry);
-  registerConnectorAgentRequestsOpenApi(registry);
 }
 
 /**

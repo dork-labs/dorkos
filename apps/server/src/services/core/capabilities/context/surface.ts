@@ -11,7 +11,8 @@
  *
  * The caller comes only from a pass the door's builder minted
  * ({@link callerContext}, spec `send-to-an-agent` §6.2): a hand-built value is
- * dropped here, and so do the room author beside it ({@link roomAuthorContext})
+ * dropped here, and so do the room author beside it ({@link roomAuthorContext}), the room
+ * routes' caller ({@link roomCallerContext})
  * and a verified agent's binding ({@link callerBindingContext}).
  *
  * @module services/core/capabilities/context/surface
@@ -20,6 +21,7 @@ import type { CapabilityInvocationContext } from '../registry.js';
 import type { CapabilityDefinition } from '../capability-definition.js';
 import { callerContext } from './caller.js';
 import { roomAuthorContext } from './room-author.js';
+import { roomCallerContext } from './room-caller.js';
 import { callerBindingContext } from './caller-binding.js';
 import { sessionAccountFacts } from '../../member-checks/member-directory.js';
 import { wireComputerOf } from '../wire/wire-gate.js';
@@ -48,11 +50,14 @@ export function surfaceContext(supplied: CapabilityInvocationContext) {
     ...(supplied.serverPrincipal ? { serverPrincipal: supplied.serverPrincipal } : {}),
     ...(supplied.mcpServer ? { mcpServer: supplied.mcpServer } : {}),
     ...(supplied.signal ? { signal: supplied.signal } : {}),
+    ...(supplied.subCall ? { subCall: supplied.subCall } : {}),
+    ...(supplied.subCallOf ? { subCallOf: supplied.subCallOf } : {}),
     ...(supplied.connectorAgentId ? { connectorAgentId: supplied.connectorAgentId } : {}),
     ...(supplied.connectorSurface ? { connectorSurface: supplied.connectorSurface } : {}),
     ...(supplied.auditSurface ? { auditSurface: supplied.auditSurface } : {}),
     ...callerContext(supplied),
     ...roomAuthorContext(supplied),
+    ...roomCallerContext(supplied),
     ...callerBindingContext(supplied),
   };
 }

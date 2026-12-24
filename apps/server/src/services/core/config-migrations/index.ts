@@ -81,6 +81,7 @@ import {
 } from './v0-90-onward.js';
 import {
   dropLegacyMcpKey,
+  seedDorkBotSwitch,
   seedOutsideText,
   seedTelemetryDestinations,
   seedTrustedSources,
@@ -1279,4 +1280,12 @@ export const CONFIG_MIGRATIONS = {
   // before sign-in, which nothing reads any more (DOR-5614). See
   // `dropLegacyMcpKey`.
   '0.161.0': dropLegacyMcpKey,
+  // v0.161.0 is the newest tag, so this opens 0.162.0. Frozen from merge;
+  // anything further opens '0.163.0'.
+  //
+  // Gives the stored `agents` section its DorkBot switch, `'on'` (spec
+  // `send-to-an-agent` §13): a new member of a section every config has, so
+  // conf's merge never adds it. A value already there is kept. See
+  // `seedDorkBotSwitch`.
+  '0.162.0': seedDorkBotSwitch,
 } as const;

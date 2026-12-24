@@ -69,7 +69,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import * as composed from '../../http/__tests__/composed-listener.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import roomsRouter from '../rooms.js';
 import {
@@ -104,7 +104,7 @@ import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 const execFileAsync = promisify(execFile);
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composed.composedListener(admission, composed.withRoomDoors()));
 
 /**
  * The rooms routes behind a stand-in for the session gate: it sets `user`
@@ -113,15 +113,12 @@ const testServer = listeningServer(composedListener(admission));
  */
 let signedInUserId = '';
 const signedInServer = listeningServer(
-  honoGroupListener(
-    { path: '/api/rooms', routes: roomsRouter },
-    {
-      before: async (c, next) => {
-        c.set('user', { userId: signedInUserId, credential: 'cookie' });
-        await next();
-      },
-    }
-  )
+  honoGroupListener([composed.roomDoorGroup(), { path: '/api/rooms', routes: roomsRouter }], {
+    before: async (c, next) => {
+      c.set('user', { userId: signedInUserId, credential: 'cookie' });
+      await next();
+    },
+  })
 );
 
 const ANA_PATH = '/agents/ana';
@@ -176,7 +173,7 @@ describe('room files routes', () => {
       enabled: () => filesOn,
       getRoom: (roomId, viewer) => rooms.service.getRoom(roomId, viewer),
       isOwnerAuthor: (authorId) => rooms.authors.isOwner(authorId, readOwnerAccount()?.id ?? null),
-      operatorGitName: () => 'Dorian',
+      operatorGitName: () => 'Dalton',
       getAuthor: () => null,
       pinRoomMd: () => {},
       caps: () => ({ ...ROOM_REPO_CAP_DEFAULTS }),
@@ -196,7 +193,7 @@ describe('room files routes', () => {
         enabled: () => true,
         queueWaitMs: () => 5000,
         assertCanWriteFiles: (id, author) => rooms.service.assertCanWriteFiles(id, author),
-        operatorGitName: () => 'Dorian',
+        operatorGitName: () => 'Dalton',
         personName: () => null,
         announce: (roomId, input) => rooms.service.postFileChangeEvent(roomId, input),
         uploadStagingRoot: () => path.join(dorkHome, '.temp', 'room-uploads'),
@@ -552,7 +549,7 @@ describe('room files routes', () => {
       expect(saved.status).toBe(200);
       expect(saved.body).toMatchObject({ path: 'docs/plan.md', committed: true });
       expect(saved.body.commit).not.toBe(opened.commit);
-      expect(saved.body.lastCommit).toMatchObject({ author: 'Dorian' });
+      expect(saved.body.lastCommit).toMatchObject({ author: 'Dalton' });
       // The read path is the proof: it answers out of the commit, so seeing the
       // new text there means the save really was committed.
       expect((await readFileAt(roomId, 'docs/plan.md')).text).toBe('# Plan\n\nShip it.\n');
@@ -744,12 +741,12 @@ describe('room files routes', () => {
       }
       expect(res.body.paths).toEqual(['designs/notes.md', 'designs/résumé.png']);
       expect(await git(roomId, ['log', '--format=%an <%ae>%n%s', '-n', '1'])).toBe(
-        'Dorian <operator@dorkos.local>\nUpload 2 files to designs/'
+        'Dalton <operator@dorkos.local>\nUpload 2 files to designs/'
       );
       expect(await stagingLeft()).toEqual([]);
       expect(await fileChanges(roomId)).toEqual([
         {
-          text: 'Dorian uploaded 2 files to `designs/`',
+          text: 'Dalton uploaded 2 files to `designs/`',
           mentions: [],
           fileChange: expect.objectContaining({ kind: 'upload', pathCount: 2 }),
         },
@@ -848,8 +845,8 @@ describe('room files routes', () => {
       expect(deleted.body.lastCommit).toMatchObject({ subject: 'Delete archive/' });
 
       expect((await fileChanges(roomId)).map((entry) => entry.text)).toEqual([
-        'Dorian renamed `docs/` to `archive/docs/`',
-        'Dorian deleted `archive/`',
+        'Dalton renamed `docs/` to `archive/docs/`',
+        'Dalton deleted `archive/`',
       ]);
     });
 
@@ -880,7 +877,7 @@ describe('room files routes', () => {
       expect(saved.status).toBe(200);
       expect(await fileChanges(roomId)).toEqual([
         {
-          text: 'Dorian edited `ROOM.md`',
+          text: 'Dalton edited `ROOM.md`',
           mentions: [],
           fileChange: expect.objectContaining({ kind: 'edit', paths: ['ROOM.md'] }),
         },
@@ -1106,7 +1103,7 @@ describe('room files routes', () => {
           subject: 'Add designs/screenshot.png from the chat',
         });
         expect((await fileChanges(roomId)).map((entry) => entry.text)).toEqual([
-          'Dorian saved `screenshot.png` from the chat to `designs/`',
+          'Dalton saved `screenshot.png` from the chat to `designs/`',
         ]);
       });
 

@@ -25,6 +25,7 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.leave_agent_out': 'local',
   'connectors.list_usage': 'local',
   'connectors.let_agent_back_in': 'local',
+  'connectors.apply_reconciliation': 'local',
   // An agent's request carries its own words and the app's own action text.
   'connectors.answer_agent_request': 'outside',
   'connectors.start_agent_request_sign_in': 'local',
@@ -52,6 +53,13 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.list_agent_allowances': 'local',
   'connectors.allow_agent_writes': 'local',
   'connectors.stop_agent_allowance': 'local',
+  // Agents' requests carry the agent's own words and the app's own action text; the preview and an
+  // app's actions carry the app's own action names and descriptions; Undo answers two ids.
+  'connectors.list_agent_requests': 'outside',
+  'connectors.get_agent_request': 'outside',
+  'connectors.preview_reconciliation': 'outside',
+  'connectors.reverse_access_change': 'local',
+  'connectors.list_app_actions': 'outside',
   // The team picker's read: team names as the app (Linear) holds them.
   'connectors.list_allowance_teams': 'outside',
   // The agent-shell doors (DOR-5645) run the real list, read and write, and those decide: the read

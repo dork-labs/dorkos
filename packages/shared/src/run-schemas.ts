@@ -36,9 +36,22 @@ export type RunStatus = z.infer<typeof RunStatusSchema>;
  * - `refused`: the runtime refused before the agent saw it.
  * - `shutdown`: DorkOS ended it while shutting down gracefully.
  * - `process_died`: the process ended with no `turn_end`.
+ * - `lost_contact`: the home did not hear from the computer that ran the run
+ *   within the life of its rules copy (`space-computer-contract` §5.2 item 7).
+ *   Observed as an absence; it carries `delivery: unknown`, and recovery
+ *   never continues it.
  */
 export const RunEndingSchema = z
-  .enum(['completed', 'failed', 'stopped', 'limited', 'refused', 'shutdown', 'process_died'])
+  .enum([
+    'completed',
+    'failed',
+    'stopped',
+    'limited',
+    'refused',
+    'shutdown',
+    'process_died',
+    'lost_contact',
+  ])
   .openapi('RunEnding');
 
 /** How a run ended. See {@link RunEndingSchema}. */
@@ -53,6 +66,12 @@ export type RunEnding = z.infer<typeof RunEndingSchema>;
  *   counts no attempts.
  * - `account_out`: every account the run may use is out, or the main sign-in is
  *   kept for the person; it is tried again at the soonest reset.
+ * - For a run bound for another computer, and only while it was never sent
+ *   (`space-computer-contract` §6.4): `computer_not_ready` (it lacks the
+ *   minimum features, missed a stricter change, or twice had no rules copy),
+ *   `computer_away`, `computer_busy` (its outbox is full), `moving` (the agent
+ *   is being moved), `bound_elsewhere` (the chat stays on the computer the
+ *   agent left). Each is released by its source.
  */
 export const WaitReasonSchema = z
   .enum([
@@ -63,6 +82,11 @@ export const WaitReasonSchema = z
     'held_after_restart',
     'source_deferred',
     'account_out',
+    'computer_not_ready',
+    'computer_away',
+    'computer_busy',
+    'moving',
+    'bound_elsewhere',
   ])
   .openapi('RunWaitReason');
 

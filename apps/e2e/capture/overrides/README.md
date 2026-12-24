@@ -27,7 +27,7 @@ the file here and it wins.
    ```json
    {
      "reason": "Filmed on a real iPhone — the emulator can't show haptics",
-     "capturedBy": "dorian",
+     "capturedBy": "dalton",
      "date": "2026-07-09",
      "skipAuto": true
    }

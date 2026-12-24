@@ -44,7 +44,7 @@
 # other time, and always from the third line down, it is refused like any
 # label that is not next. A reading that cannot be had counts as unhealthy, so
 # the second waits. The rule and its numbers are copied unchanged from the
-# coordinator's own order script (Dorian's OK, 2026-11-22), so that script can
+# coordinator's own order script (the owner's OK, 2026-11-22), so that script can
 # be retired.
 #
 # Swap growth needs an older reading: each check appends "<epoch> <swap MB>" to

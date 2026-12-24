@@ -1,54 +1,48 @@
 /**
- * Stop a chat's turn with the stop written on its run, as the Stop button
- * writes it (`routes/session-interrupt.ts`), so every reader of the run (how
- * it ended, how its usage is counted, DOR-5015) knows a stop was asked for.
+ * Stop a chat's turn as the Stop button does: through the turn port, with the
+ * stop written on its run (DOR-5015, W9), so every reader of the run (how it
+ * ended, how its usage is counted) knows a stop was asked for.
  *
- * The run record lives in another domain, so start-up hands its two writes in
- * ({@link setChatStopRecord}); until then a stop is asked for without a record.
+ * The turn port lives in another domain, so start-up hands its stop in
+ * ({@link setChatStopper}, `stopChatTurn` in `services/runs`). It does so in
+ * `wireCoreStores`, before the chat message service that stops chats exists
+ * (`startSessionServices`), so a stop asked with none handed in fails closed:
+ * no runtime is asked around the port.
  *
  * @module services/conversations/chat-messages/sending/recorded-stop
  */
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/types';
 
-/** Writes a stop request on the chat's live run, and later its receipt. */
-export interface ChatStopRecord {
-  /** Write the request; returns what to hand back with the receipt. */
-  request(sessionId: string): unknown;
-  /** Write the receipt beside the request `request` returned. */
-  receipt(request: unknown, receipt: InterruptReceipt): void;
-}
+/** Stops a chat's turn through the turn port, the runtime being the fallback. */
+export type ChatStopper = (
+  sessionId: string,
+  runtime: Pick<AgentRuntime, 'interruptQuery'>
+) => Promise<InterruptReceipt>;
 
-let record: ChatStopRecord | undefined;
+let stopper: ChatStopper | undefined;
 
 /**
- * Hand in the run record's stop writes (start-up, `core-stores.ts`).
+ * Hand in the turn port's chat stop (start-up, `turn-usage-wiring.ts`).
  *
- * @param next - The writes, or `undefined` to forget them.
+ * @param next - The stop, or `undefined` to forget it.
  */
-export function setChatStopRecord(next: ChatStopRecord | undefined): void {
-  record = next;
+export function setChatStopper(next: ChatStopper | undefined): void {
+  stopper = next;
 }
 
 /**
- * Write the stop on the chat's live run, ask the runtime, then write its receipt.
+ * Stop the chat's turn through the turn port start-up handed in.
  *
  * @param sessionId - The chat.
- * @param interrupt - Asks the chat's runtime to stop its turn.
- * @returns The runtime's receipt.
+ * @param runtime - The chat's runtime, the port's fallback for a turn it did not start.
+ * @returns The receipt.
+ * @throws When start-up has not handed the stop in yet; no runtime is asked.
  */
 export async function stopWithRecord(
   sessionId: string,
-  interrupt: () => Promise<InterruptReceipt>
+  runtime: Pick<AgentRuntime, 'interruptQuery'>
 ): Promise<InterruptReceipt> {
-  const written = record?.request(sessionId);
-  let receipt: InterruptReceipt;
-  try {
-    receipt = await interrupt();
-  } catch (err) {
-    // As the Stop button does: a stop that never reached the runtime says so on the run.
-    record?.receipt(written, { outcome: 'failed', reason: 'delivery-failed', runtime: 'unknown' });
-    throw err;
-  }
-  record?.receipt(written, receipt);
-  return receipt;
+  if (!stopper) throw new Error('A chat stop was asked before start-up wired the turn port');
+  return stopper(sessionId, runtime);
 }

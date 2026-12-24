@@ -76,7 +76,7 @@ vi.mock('../../http/request-facts.js', async (importOriginal) => {
 /** How the next request arrives: from the network or not, over an encrypted socket or not. */
 const via = { lan: false, encrypted: false };
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
 import { setReadCursorService } from '../../services/core/read-cursor-service.js';
 import {
@@ -88,7 +88,7 @@ import { ActivityService } from '../../services/record/activity/activity-service
 import { setHandleRenameActivity } from '../../services/rooms/handles/rename-author-handle.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withRoomDoors()));
 
 const ANA_PATH = '/agents/ana';
 const BO_PATH = '/agents/bo';
@@ -194,7 +194,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
 
     await request(testServer).patch(`/api/rooms/authors/${ana}/handle`).send({ handle: 'ana-pm' });
     // A person renaming themselves is not an agent rename, so it adds no row.
-    await request(testServer).patch(`/api/rooms/authors/${me}/handle`).send({ handle: 'dorian' });
+    await request(testServer).patch(`/api/rooms/authors/${me}/handle`).send({ handle: 'orion' });
 
     await vi.waitFor(async () => {
       const { items } = await activity.list({ limit: 10 });
@@ -241,7 +241,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
   it('writes no line when a person renames themselves, or sets the same handle', async () => {
     const { roomId, me, ana } = await channelWithAgents('Quiet');
 
-    await request(testServer).patch(`/api/rooms/authors/${me}/handle`).send({ handle: 'dorian' });
+    await request(testServer).patch(`/api/rooms/authors/${me}/handle`).send({ handle: 'orion' });
     await request(testServer).patch(`/api/rooms/authors/${ana}/handle`).send({ handle: 'ana' });
 
     expect((await entries(roomId)).filter((e) => e.body.notice === 'handle_changed')).toEqual([]);
@@ -297,15 +297,15 @@ describe('a person renaming an agent (DOR-3156)', () => {
 
   it('refuses a look-alike handle with a plain sentence', async () => {
     const { me, ana } = await channelWithAgents('Lookalike');
-    getRoomService().authorRegistry.setHandle(me, 'dorian');
+    getRoomService().authorRegistry.setHandle(me, 'orion');
 
     const res = await request(testServer)
       .patch(`/api/rooms/authors/${ana}/handle`)
-      .send({ handle: 'D0rian' });
+      .send({ handle: '0rion' });
 
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({
-      detail: '@d0rian looks too much like @dorian. Pick a different one.',
+      detail: '@0rion looks too much like @orion. Pick a different one.',
       code: 'handle_lookalike',
     });
   });
@@ -327,7 +327,7 @@ describe('a person renaming an agent (DOR-3156)', () => {
 
     const own = await request(testServer)
       .patch(`/api/rooms/authors/${me}/handle`)
-      .send({ handle: 'dorian' });
+      .send({ handle: 'orion' });
     expect(own.status).toBe(200);
   });
 

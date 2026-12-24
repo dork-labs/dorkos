@@ -29,15 +29,19 @@ const THIS_RUNTIME = 'claude-code';
  * - `neverAsks`: the chat is SET to "Never ask", which a stricter ceiling can hide.
  *
  * @param session - The live session.
+ * @param sentSessionId - The id the turn was sent under, where its rules object is held (C16).
  */
-export function sessionTurnFactsOf(session: McpToolSession): Readonly<{
+export function sessionTurnFactsOf(
+  session: McpToolSession,
+  sentSessionId?: string
+): Readonly<{
   chosenFull: boolean;
   ceilinged: boolean;
   runtime: string;
   runningMode?: string;
   neverAsks: boolean;
 }> {
-  const chosenFull = chosenFullAutonomy(session);
+  const chosenFull = chosenFullAutonomy(session, sentSessionId);
   const running = chosenFull
     ? (session.turnLevelMode ?? session.permissionMode)
     : runningPermissionMode(session);

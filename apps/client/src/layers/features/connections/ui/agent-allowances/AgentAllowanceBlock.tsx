@@ -5,14 +5,11 @@ import {
   AGENT_ALLOWANCE_TOOLKIT,
   AGENT_ALLOWANCE_WRITES_PER_HOUR,
 } from '@dorkos/shared/connector-agent-allowance-schemas';
+import { useAllowanceTeams } from '@/layers/entities/connectors';
 import { useRegisteredAgents } from '@/layers/entities/mesh';
 import { formatRelativeTime, getAgentDisplayName } from '@/layers/shared/lib';
 import { Button } from '@/layers/shared/ui';
-import {
-  useAgentAllowances,
-  useAllowanceTeams,
-  useStopAgentAllowance,
-} from '../../model/use-agent-allowances';
+import { useAgentAllowances, useStopAgentAllowance } from '../../model/use-agent-allowances';
 import { PanelSection } from '../panel/panel-parts';
 import { AllowAgentDialog, type AllowanceCandidate } from './AllowAgentDialog';
 

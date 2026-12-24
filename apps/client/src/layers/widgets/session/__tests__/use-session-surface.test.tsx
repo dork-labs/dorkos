@@ -83,10 +83,10 @@ describe('useSessionSurface', () => {
   });
 
   it('names the person in a chat that is not a DM, too (FB-38/55)', () => {
-    state.displayName = '  Dorian ';
+    state.displayName = '  Dalton ';
     const { result } = renderHook(() => useSessionSurface('s', AT_FOLDER));
     expect(result.current.directMessage).toBeNull();
-    expect(result.current.humanName).toBe('Dorian');
+    expect(result.current.humanName).toBe('Dalton');
   });
 
   it('is a session too on the session view behind a DM', () => {
@@ -100,7 +100,7 @@ describe('useSessionSurface', () => {
   it('draws a DM: the agent and the person, and the room’s placeholder', () => {
     state.mode = 'dm';
     state.name = 'Scout';
-    state.displayName = 'Dorian';
+    state.displayName = 'Dalton';
     const { result } = renderHook(() => useSessionSurface('s', null));
     expect(result.current).toEqual({
       directMessage: {
@@ -110,13 +110,13 @@ describe('useSessionSurface', () => {
           emoji: '🦊',
           color: 'hsl(20 80% 50%)',
         },
-        humanName: 'Dorian',
+        humanName: 'Dalton',
         settled: true,
       },
-      humanName: 'Dorian',
+      humanName: 'Dalton',
       transcriptNames: {
         directMessage: result.current.directMessage,
-        humanName: 'Dorian',
+        humanName: 'Dalton',
       },
       placeholder: 'Message Scout',
       quietTurnNumbers: true,
@@ -179,7 +179,7 @@ describe('useSessionSurface', () => {
 
   it('draws neutral while it asks, keeping today’s names until it knows', () => {
     state.mode = 'pending';
-    state.displayName = 'Dorian';
+    state.displayName = 'Dalton';
     const { result } = renderHook(() => useSessionSurface('s', AT_FOLDER));
     expect(result.current.directMessage).toEqual({
       agent: { id: 'm', displayName: 'Scout' },

@@ -227,11 +227,16 @@ export const wakesDomain: CapabilityDomain = {
       area: 'own_chat',
       approvalDisplayFields: ['registrationId'],
       approvalSubject: { field: 'registrationId', kind: 'wake' },
-      describeApprovalSubject: async (deps, { registrationId }) => {
-        const found = (deps.wakeReads ? deps.wakeReads() : getRunRecord())?.wakes.get(
-          registrationId
-        );
-        return found ? { label: found.label, id: found.id } : undefined;
+      // The card names the watch by its label, as the person reads it on the line, with
+      // its id beneath. Only for a caller who may see it: an agent naming another chat's
+      // watch gets a card that names nothing, and the stop is refused anyway.
+      describeApprovalSubject: async (deps, { registrationId }, context) => {
+        const run = deps.wakeReads ? deps.wakeReads() : getRunRecord();
+        const found = run?.wakes.get(registrationId);
+        if (!run || !found) return undefined;
+        const caller = wakeCallerOf(run.wakeView.keyOf, context);
+        if (caller.kind === 'agent' && found.sessionId !== caller.chatKey) return undefined;
+        return { label: found.label, id: found.id };
       },
       // Stopping a watch only takes power away: nothing more can wake the chat (DOR-3563).
       network: 'lowers-power',

@@ -5,7 +5,7 @@
  * goes by. (A NEW chat a message opens is decided by the sender's bound at send
  * time, `senderBound` in `chat-message-ceiling.ts`, DOR-3107.)
  *
- * Unknown is not marked (Dorian 2026-10-19 15:07, Security 15:10): only a mark
+ * Unknown is not marked (the owner 2026-10-19 15:07, Security 15:10): only a mark
  * that was kept, or a source that is outside, counts.
  *
  * - **Any origin that is not our own** (`isOwnLaunchOrigin`): outside.

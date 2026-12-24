@@ -47,6 +47,17 @@
  * - `front-door`: the owner-only front door (`lib/http/front-door-bar.ts`, DOR-4978): the same
  *   refusal function the hand routes for its subject run ({@link FrontDoorSubject}), ending in
  *   `refuseFrontDoorChange`, so every caller hears the status, code and sentence it heard there.
+ * - `local-browser`: the Agent browser's human controls (`lib/http/local-browser-bar.ts`, DOR-4978):
+ *   the decision its hand routes run, never the `this-computer` bar's: at this computer
+ *   (`operator_only`), then the agent bar and, where a session is asked for, this computer's owner
+ *   (`owner_only`), in {@link LOCAL_BROWSER_BAR_SENTENCES}; then, for a surface that names one of
+ *   {@link LOCAL_BROWSER_PERSON_ONLY}, the person here (`person_only`) in that sentence.
+ * - `decision-authority`: the bars every permission write runs (`lib/http/decision-authority-bar.ts`,
+ *   DOR-4978): `resolveDecisionAuthority` (never an agent, by its header or its token, and never the
+ *   holder of an approval token; with login on, a signed-in person, else `401 unauthenticated`),
+ *   then `requireOperatorCookieUnderLogin` (with login on, a browser session, never an API key),
+ *   each refused in {@link DECISION_AUTHORITY_REFUSAL}. Its pass carries the posture it rests on,
+ *   which the write records as who made it.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -57,7 +68,13 @@ export type HttpCallerBar =
   | 'this-computer'
   | 'account-owner'
   | 'person-at-this-computer'
-  | 'front-door';
+  | 'front-door'
+  | 'local-browser'
+  | 'decision-authority';
+
+/** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
+export const DECISION_AUTHORITY_REFUSAL =
+  'Only a person can change permissions. Agents can ask the person.';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
 export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
@@ -75,7 +92,7 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
  * audience check reads the pass instead: the person bars ({@link runsPersonBar}),
- * `account-owner`, `person-at-this-computer` and `front-door`.
+ * `account-owner`, `person-at-this-computer`, `front-door`, `local-browser` and `decision-authority`.
  *
  * @param bar - A capability's declared bar, if any.
  */
@@ -84,7 +101,9 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
     runsPersonBar(bar) ||
     bar === 'account-owner' ||
     bar === 'person-at-this-computer' ||
-    bar === 'front-door'
+    bar === 'front-door' ||
+    bar === 'local-browser' ||
+    bar === 'decision-authority'
   );
 }
 
@@ -95,11 +114,38 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *
  * - `remote access`: managed remote access (`routes/remote-access.ts`): the cookie bar under
  *   login, the trusted-caller bar, the connection bar, then `refuseFrontDoorChange`.
+ * - `MCP servers for every agent`: turning one on or changing who gets it
+ *   (`mcp.set_global_server_access`, once `PATCH /api/mcp-servers/:name`): `refuseFrontDoorChange`
+ *   alone, answered `operator_only`.
  */
-export const FRONT_DOOR_SUBJECTS = ['remote access'] as const;
+export const FRONT_DOOR_SUBJECTS = ['remote access', 'MCP servers for every agent'] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
 export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
+
+/**
+ * The two sentences the `local-browser` bar refuses with before any person check, as the Agent
+ * browser's hand routes say them (`routes/local-browser.ts`): a caller not at this computer
+ * (`operator_only`), and one the agent bar or this computer's owner refuses (`owner_only`).
+ */
+export const LOCAL_BROWSER_BAR_SENTENCES = {
+  elsewhere: 'Use DorkOS on this computer to control its browser.',
+  notOwner: 'Only this DorkOS owner can choose its browser.',
+} as const;
+
+/**
+ * The sentences the `local-browser` bar's person check may refuse with
+ * (`HttpSurface.localBrowserPersonOnly`, `person_only`), each the one a hand route says. Only these
+ * are ever sent, so a new one is an edit here.
+ */
+export const LOCAL_BROWSER_PERSON_ONLY = [
+  'Only you can do this, from DorkOS.',
+  'Only you can share a browser.',
+  'Only you can change browser sharing.',
+] as const;
+
+/** One of {@link LOCAL_BROWSER_PERSON_ONLY}. */
+export type LocalBrowserPersonOnly = (typeof LOCAL_BROWSER_PERSON_ONLY)[number];
 
 /** The codes the person bar's origin and agent refusals answer with. */
 export type PersonBarCode = 'person_only' | 'operator_only';
@@ -151,6 +197,26 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only a person can change spending, in the DorkOS app.',
   'Only the owner of this DorkOS can change spending.',
   'This page is private. Open it in your browser.',
+  'Only the owner can use this computer.',
+  // The DorkOS account's owner writes that take no hold (`services/core/cloud/doors/cloud-owner-writes.ts`),
+  // word for word as their hand routes said them (`routes/cloud-owner-bar.ts`).
+  'Only you can stop linking this computer to a DorkOS account, from the DorkOS app.',
+  'Only the owner of this DorkOS can stop linking this computer to a DorkOS account.',
+  'Only you can check this computer’s DorkOS account link, from the DorkOS app.',
+  'Only the owner of this DorkOS can check this computer’s DorkOS account link.',
+  'Only you can change who holds a seat, from the DorkOS app.',
+  'Only the owner of this DorkOS can change who holds a seat.',
+  'Only you can choose what runs on your DorkOS credits, from the DorkOS app.',
+  'Only the owner of this DorkOS can choose what runs on DorkOS credits.',
+  'Only you can dismiss a note about your DorkOS credits, from the DorkOS app.',
+  'Only the owner of this DorkOS can dismiss a note about DorkOS credits.',
+  'Only you can move a space to your DorkOS account, from the DorkOS app.',
+  'Only the owner of this DorkOS can move a space to the DorkOS account.',
+  // Removing a group of Relay's dead letters (`relay.remove_dead_letters`, DOR-4978).
+  'Only you can clear dead letters, from the DorkOS app.',
+  'Only the owner of this DorkOS can clear dead letters.',
+  // The person's Claude sign-in list (`runtimes.*_signin*`, DOR-4978): one sentence for both.
+  'Only you can change Claude sign-ins, in the app.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -206,8 +272,15 @@ export interface PersonAtThisComputerCopy {
  * - `a runtime's sign-in`: a runtime's key or the address its prompts go to (`holdCredentialSave`,
  *   `routes/runtimes-http.ts`); the only subject a `credential` hold may name.
  * - `remote access`: who can reach this computer from elsewhere (`routes/remote-access.ts`).
+ * - `what agents may do`: a raise of the preset or the defaults, or an Undo
+ *   (`permissions.set_preset`, `permissions.set_defaults`, `permissions.undo_change`, DOR-4978),
+ *   as `routes/permissions.ts` held them.
  */
-export const STEP_UP_SUBJECTS = ["a runtime's sign-in", 'remote access'] as const;
+export const STEP_UP_SUBJECTS = [
+  "a runtime's sign-in",
+  'remote access',
+  'what agents may do',
+] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
 export type StepUpSubject = (typeof STEP_UP_SUBJECTS)[number];
@@ -248,8 +321,18 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Enter an amount, like 40.',
   'Enter an amount, like 0.30.',
   'No such app.',
-  // Choosing a remote access mode (`remote-access.select_mode`), with the failure's `issues`.
-  'Choose off, byo or managed.',
+  // Turning an MCP server every agent gets on or off (`mcp.set_global_server_access`).
+  'Send enabled or excludedAgents.',
+  // The agent computer's desktop actions (`computers.send_input`).
+  'That isn’t a desktop action.',
+  // Removing a group of Relay's dead letters (`relay.remove_dead_letters`).
+  'Send both `source` and `reason`.',
+  // The person's Claude sign-in list (`runtimes.*_signin*`, DOR-4978).
+  'Enter an organization ID and a label.',
+  'Choose an organization from this list.',
+  'Choose an account from this computer.',
+  'Choose a folder from this list.',
+  'Choose a sign-in from this list.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */
@@ -257,15 +340,16 @@ export type InputRefusalSentence = (typeof INPUT_REFUSAL_SENTENCES)[number];
 
 /**
  * What a capability answers when its input fails its schema, in place of the mount's generic
- * `invalid_request` (DOR-4978): its route's own `400 invalid_request` with this `detail` and no
- * `issues`, as the hand route answered.
+ * `invalid_request` (DOR-4978): its route's own `400 invalid_request` with this `detail`, and
+ * with the failure's `issues` only when {@link HttpInputRefusal.issues} says so, as the hand
+ * route answered.
  */
 export interface HttpInputRefusal {
   /** The sentence for any failure {@link HttpInputRefusal.fields} does not name. */
   readonly detail: InputRefusalSentence;
   /**
-   * Keep the failure's `issues` beside the sentence, for a hand route that answered
-   * `validationProblem` with its own `detail` (`remote-access.select_mode`).
+   * Also send the failure's `issues`, as a hand route that called `validationProblem` with its
+   * own `detail` did. Absent, the answer carries the sentence alone.
    */
   readonly issues?: true;
   /** By input field: the sentence when the first failing check is on that field. */

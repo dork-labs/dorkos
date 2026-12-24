@@ -25,6 +25,9 @@ import { RelayDialer } from '../relay-dialer.js';
 import { RELAY_HUB_COMPUTER_LINK, readRelayPin, type RelayPin } from '../pin-store.js';
 import { RELAY_SERVED_FEATURES } from '../relay-request-server.js';
 import { HubFeatureLink } from '../wire-clients/hub-features.js';
+import { ComputerRules } from '../rules-copy/computer-rules.js';
+import { RULES } from '../rules-copy/__tests__/rules-fixture.js';
+import { encodeRulesCopyBody } from '@dorkos/shared/wire/rules';
 import { EMPTY_REPORT, type ComputerReportSource } from '../wire-clients/status-reporter.js';
 
 const ORIGIN = 'https://home.example.test';
@@ -40,7 +43,8 @@ const computerKey: KeyObject = generateKeyPairSync('ed25519').privateKey;
 function rawHome(
   features: readonly string[],
   readPin?: () => RelayPin | null,
-  report?: ComputerReportSource
+  report?: ComputerReportSource,
+  rules?: (pin: RelayPin) => ComputerRules
 ) {
   const wire = new Wire();
   const dialed: string[] = [];
@@ -94,6 +98,7 @@ function rawHome(
       return wire.computer;
     },
     ...(report ? { report: () => report } : {}),
+    ...(rules ? { rules: rules(pin) } : {}),
   });
   dialer.onViewerOpen(LATER);
   wire.computer.fire('open');
@@ -225,6 +230,57 @@ describe('the computer’s half of the hello', () => {
       ok: false,
       error: expect.objectContaining({ status: 501, code: 'needs_update', feature: 'agents.sync' }),
     });
+    expect(home.dialer.connected).toBe(true);
+  });
+
+  it('takes a rules copy the pinned home key signed, and refuses one its own key signed (G1)', () => {
+    const rules = (pin: RelayPin) =>
+      new ComputerRules({
+        pin: () => pin,
+        agents: { holds: () => true },
+        disk: { write: async () => undefined, remove: async () => undefined },
+      });
+    const home = rawHome([...CHAT_ONLY, 'rules.copy'], undefined, undefined, rules);
+    home.send(home.seal({ type: 'features', features: ['rules.copy'] }));
+    const encoded = encodeRulesCopyBody({
+      version: 2,
+      computerId: 'computer-1',
+      agentId: AGENT,
+      runId: AGENT,
+      sessionId: SESSION,
+      lifeMs: 60_000,
+      phase: 'turn',
+      rules: RULES,
+    });
+    if (!encoded.ok) throw new Error(encoded.reason);
+    const put = (id: string, key: KeyObject) =>
+      home.send(
+        home.seal({
+          type: 'request',
+          id,
+          request: {
+            op: 'rules.put',
+            runId: AGENT,
+            copy: new TextDecoder().decode(encoded.bytes),
+            signature: sign(null, encoded.bytes, key).toString('base64url'),
+          },
+        })
+      );
+    put('r1', hubKey);
+    put('r2', computerKey);
+    expect(home.received).toContainEqual({
+      type: 'result',
+      id: 'r1',
+      ok: true,
+      body: { runId: AGENT, version: 2 },
+    });
+    expect(home.received).toContainEqual(
+      expect.objectContaining({
+        type: 'error',
+        id: 'r2',
+        error: expect.objectContaining({ status: 403 }),
+      })
+    );
     expect(home.dialer.connected).toBe(true);
   });
 

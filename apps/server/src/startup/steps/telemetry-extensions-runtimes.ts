@@ -73,9 +73,8 @@ import { startExtensions } from '../extensions.js';
 import { pendingFirstStart } from '../../services/extensions/boot/extension-readiness.js';
 import { setTurnToolsWait } from '../../services/core/runtime-seam/wait-for-turn-tools.js';
 import { onPermissionsChanged } from '../../services/core/permissions/permission-history.js';
-import { registerRuntimes } from '../runtimes.js';
-import { computerReader, runtimeSettingsReader } from '../../routes/runtime-settings-reader.js';
-import { setRuntimeSettingsReader } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
+import { registerRuntimes, type RuntimeStartupDeps } from '../runtimes.js';
+import { computerReader, wireRuntimeSettingsDoors } from '../../routes/runtime-settings-reader.js';
 import { setComputerReader } from '../../services/core/runtime-doors/computer-read-capabilities.js';
 import { setRuntimeMenuReader } from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
 import { runtimeMenuReader } from './capability-wiring/runtime-menu-reader.js';
@@ -94,6 +93,8 @@ export interface StartTelemetryExtensionsAndRuntimesInput {
   logInstallSweep: ReturnType<typeof installSweepLogger>;
   dorkHome: ClaimDataDirectoryResult['dorkHome'];
   db: OpenConfigAndDatabaseResult['db'];
+  /** The full server's own runtimes, registered inside the runtimes step (see {@link RuntimeStartupDeps}). */
+  registerHostRuntimes?: RuntimeStartupDeps['registerHostRuntimes'];
 }
 
 /**
@@ -438,8 +439,8 @@ export async function startTelemetryExtensionsAndRuntimes(
   // tool list its runtime builds at launch has the mini apps' tools.
   setTurnToolsWait(() => pendingFirstStart(refs.extensionManager));
 
-  // The runtime setup reads and this computer's own reads, on the capability mount (DOR-4978).
-  setRuntimeSettingsReader(runtimeSettingsReader());
+  // The runtime setup doors and this computer's own reads, on the capability mount (DOR-4978).
+  wireRuntimeSettingsDoors();
   setComputerReader(computerReader());
   // A person's own chat lists its installed package commands, read at call time (DOR-4440).
   const personChats = sessionLocationStore(db);
@@ -462,6 +463,7 @@ export async function startTelemetryExtensionsAndRuntimes(
     db,
     dorkHome,
     currentCreditsRelay: () => refs.creditsRelay,
+    registerHostRuntimes: built.registerHostRuntimes,
   }));
 
   // The first scan started before any runtime could say an agent's level, so it held every copy

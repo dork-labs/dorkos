@@ -6,7 +6,14 @@
  */
 import { describe, it, expect } from 'vitest';
 import { Cron } from 'croner';
+import { TASK_CRON_TOO_LONG } from '@dorkos/shared/task-cron';
 import { describeScheduleProblem } from '../cron-validation.js';
+
+// Crons croner reads, 256 and 257 bytes long: the cap is the only thing between them.
+const minutes = Array.from({ length: 60 }, (_, i) => i).join(',');
+const hours = Array.from({ length: 24 }, (_, i) => i).join(',');
+const AT_CAP = `${minutes} ${hours} 1,2,3,4,5,6,7,8,9,10 * *`;
+const OVER_CAP = `${minutes} ${hours} 1,2,3,4,5,6,7,8,10,11 * *`;
 
 describe('describeScheduleProblem', () => {
   describe('accepts', () => {
@@ -32,6 +39,13 @@ describe('describeScheduleProblem', () => {
       const problem = describeScheduleProblem('banana', null);
       expect(problem).toContain('banana');
       expect(problem).toContain('0 9 * * *');
+    });
+
+    // The doors that read a file or a package rather than a request: discovery,
+    // the arm blocker, a package's install. The scheduler declines the same row.
+    it('a cron over 256 bytes, without quoting it back', () => {
+      expect(describeScheduleProblem(AT_CAP, 'UTC')).toBeNull();
+      expect(describeScheduleProblem(OVER_CAP, 'UTC')).toBe(`${TASK_CRON_TOO_LONG}.`);
     });
 
     it('a timezone that does not exist', () => {

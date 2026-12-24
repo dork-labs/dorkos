@@ -22,11 +22,12 @@ import {
   resumeStrandedChatQueues,
 } from '../../extensions/agent-send/agent-send-defaults.js';
 import { askWith } from './launch-ask.fixture.js';
+import * as pauseFace from '../turn-port/pause/__tests__/pause-face.fixture.js';
+import type { AgentPauseService } from '../../mesh/pause/agent-pause.js';
 import {
-  AgentPauseService,
-  initAgentPause,
+  installPauseService,
   resetAgentPause,
-} from '../../mesh/pause/agent-pause.js';
+} from '../../mesh/pause/__tests__/pause-service.fixtures.js';
 import {
   dispatchMessage,
   listQueuedMessages,
@@ -143,8 +144,7 @@ beforeEach(() => {
     managedWorkspaceOwner: () => null,
     roomsDir: null,
   });
-  pauses = new AgentPauseService({ db, runtimes: () => runtimeRegistry.listRuntimes() });
-  initAgentPause(pauses);
+  pauses = installPauseService({ db, runtimes: () => runtimeRegistry.listRuntimes() });
   queue = new MessageQueueStore(db);
   setMessageQueueStore(queue);
   inner = new FakeAgentRuntime('pause-holds').withScenarios([longTurn, quick, quick]);
@@ -184,6 +184,7 @@ afterEach(async () => {
   setAgentHomeRegistry(undefined);
   vi.restoreAllMocks();
 });
+pauseFace.useHoldPausesOnThisComputer();
 
 describe('pausing an agent holds its queued messages (DOR-4327)', () => {
   it('keeps the queued message when the pause ends the turn ahead of it', async () => {
@@ -695,13 +696,10 @@ describe('a pause between a queued turn’s start and its first model request (D
     });
     releaseLongTurn?.();
     await vi.waitFor(() => expect(atModelRequest).toBeDefined(), { timeout: 2000 });
-    const stopped = vi.spyOn(pauses, 'stopSession');
     await pauses.pause(BETA.id, PERSON);
-    await vi.waitFor(() => expect(inner.isTurnOpen(sessionId)).toBe(false));
-    await settle();
-    // Cut by the pause backstop's thrown AgentPausedError, as QA saw live:
-    // `stopSession` runs only on that path.
-    expect(stopped).toHaveBeenCalled();
+    // Cut by the backstop's AgentPausedError, as QA saw live: only it ends just this chat.
+    await vi.waitFor(() => expect(inner.isTurnOpen(sessionId)).toBe(false)).then(settle);
+    expect(pauseFace.endedOnly(inner.endSessionsWhere.mock.calls, sessionId, BETA.home)).toBe(true);
     // A different caller lifts the pause: its limits must not reach the run.
     pauses.resume(BETA.id, {
       accountId: '01ALPHAAGENTULID0000000000',

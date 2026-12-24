@@ -21,6 +21,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.let_agent_back_in': 'account-decision',
   'connectors.answer_agent_request': 'account-decision',
   'connectors.start_agent_request_sign_in': 'account-decision',
+  'connectors.apply_reconciliation': 'account-decision',
   'connectors.list_every_agent_grants': 'account-decision',
   'connectors.list_agent_connections': 'account-decision',
   'connectors.list_session_connections': 'account-decision',
@@ -35,6 +36,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.list_allowance_teams': 'account-decision',
   'connectors.allow_agent_writes': 'account-decision',
   'connectors.stop_agent_allowance': 'account-decision',
+  // Agents' requests, the preview, Undo of an access change and an app's actions (DOR-4978).
+  'connectors.list_agent_requests': 'account-decision',
+  'connectors.get_agent_request': 'account-decision',
+  'connectors.preview_reconciliation': 'account-decision',
+  'connectors.reverse_access_change': 'account-decision',
+  'connectors.list_app_actions': 'account-decision',
   // The A1 train's account bucket (DOR-4978): behind the account-decision bar, as by hand.
   'connectors.list_owner_access_changes': 'account-decision',
   'connectors.get_owner_access_change': 'account-decision',
@@ -54,6 +61,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'program.list': 'person',
   'program.update': 'person',
   'program.revoke': 'person',
+  'agent.get_send_policy': 'person',
+  'agent.set_send_policy': 'person',
   // Where a person's usage data goes (DOR-5000).
   'tasks.view_connector_reads': 'person',
   'telemetry.account_link': 'person',
@@ -88,6 +97,16 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'system.continue_without_shell_check': 'this-computer',
   // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
   'onboarding.post_welcome': 'account-owner',
+  // The install's owner, in the hand guard's words: the agent computer's reads (DOR-4978).
+  'computers.get_status': 'account-owner',
+  'computers.get_frame': 'account-owner',
+  'computers.create': 'account-owner',
+  'computers.start': 'account-owner',
+  'computers.stop': 'account-owner',
+  'computers.open_sign_in_window': 'account-owner',
+  'computers.start_chat': 'account-owner',
+  'computers.take_control': 'account-owner',
+  'computers.send_input': 'account-owner',
   // A person here or on an encrypted connection, in Backups' own words (DOR-4978).
   'config.list_backups': 'person-at-this-computer',
   // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
@@ -95,8 +114,30 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.set_spending_price': 'account-owner',
   // The owner's own view of one of their published pages, for the canvas frame (canvas-html).
   'page.view_token': 'account-owner',
+  // The DorkOS account's owner writes that take no hold, in their hand routes' words (DOR-4978).
+  'cloud.cancel_link_flow': 'account-owner',
+  'cloud.check_account_link': 'account-owner',
+  'cloud.release_seat': 'account-owner',
+  'cloud.undo_filled_credits': 'account-owner',
+  'cloud.dismiss_credits_notice': 'account-owner',
+  'cloud.cancel_move': 'account-owner',
+  // Removing a group of Relay's dead letters, behind the owner bar (DOR-4978).
+  'relay.remove_dead_letters': 'account-owner',
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
-  'remote-access.start_setup': 'front-door',
-  'remote-access.select_mode': 'front-door',
+  'mcp.set_global_server_access': 'front-door',
+  'permissions.set_preset': 'decision-authority',
+  'permissions.set_defaults': 'decision-authority',
+  'permissions.undo_change': 'decision-authority',
+  // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
+  'local-browser.get_modes': 'local-browser',
+  'local-browser.list_profiles': 'local-browser',
+  'local-browser.stop_profile_share': 'local-browser',
+  // The person's Claude sign-in list (DOR-4978).
+  'runtimes.claude_signins': 'account-owner',
+  'runtimes.add_never_use_organization': 'account-owner',
+  'runtimes.remove_never_use_organization': 'account-owner',
+  'runtimes.add_never_use_folder': 'account-owner',
+  'runtimes.remove_never_use_folder': 'account-owner',
+  'runtimes.confirm_signin': 'account-owner',
 };

@@ -10,10 +10,16 @@
  * resolves the session's runtime, and gates on
  * `capabilities.commandIntents[intent].supported`: an unsupported runtime is an
  * HONEST `422` (the adapter is NEVER called), never a silent no-op. When
- * supported, it drives `runtime.executeCommandIntent` through the durable
+ * supported, it starts the intent through the turn port (W9, DOR-5296), whose
+ * computer face drives `runtime.executeCommandIntent` through the durable
  * projector + session lock via the message dispatcher (trigger-only, `202`;
  * the compaction is delivered solely over `/events`, e.g. a `compact_boundary`).
- * A lock held by another turn `409`s `session_locked`, exactly like `/messages`.
+ * A chat busy with the same window's turn holds it for a bounded wait; any other
+ * busy chat, or the end of that wait, `409`s `session_locked`, and then it never
+ * runs (`session-command-intent-handover.ts`). A paused agent, an account that
+ * is out or a full computer is refused at once, each with its own answer.
+ * Without the turn port, DorkOS
+ * is still starting: it answers `503` and nothing runs, so it fails closed.
  * The session must already exist (a compact operates on live context): mirroring
  * `/ui-action`, a session present in runtime storage cold-starts, one that exists
  * nowhere `404`s (this route never creates sessions).
@@ -24,19 +30,20 @@ import type { Context } from 'hono';
 import { z } from 'zod';
 import { COMMAND_INTENTS } from '@dorkos/shared/command-intents';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
+import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { parseSessionId } from '../lib/route-utils.js';
-import { invalidSessionId, sessionLocked, sessionNotFound } from './session-route-replies.js';
+import { httpLaunchOf } from './session-launcher.js';
+import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
+import { invalidSessionId, sessionNotFound } from './session-route-replies.js';
+import { STILL_STARTING, type SessionTurns } from './session-chat-box.js';
+import { handOverIntent } from './session-command-intent-handover.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { logger } from '../lib/logger.js';
-import {
-  dispatchCommandIntent,
-  getOrCreateProjector,
-  persistenceModeFor,
-  peekProjector,
-} from '../services/session/index.js';
+import { peekProjector } from '../services/session/index.js';
 
 /**
  * Optional trigger body: trailing instructions the user typed after the intent
@@ -62,13 +69,22 @@ function parseRuntimeIntent(param: unknown): RuntimeCommandIntentId | null {
 
 /**
  * Handler for `POST /api/sessions/:id/command-intents/:intent`, mounted by
- * `sessions.ts`; see the module doc for semantics.
+ * `sessions.ts`; see the module doc for semantics. The intent starts only
+ * through the turn port (W9); with none, it is refused as still starting.
  *
- * @param c - The request context (`:id` + `:intent` route params; optional
- *   JSON body `{ instructions?: string }`); answers 202 trigger / 400 / 404 /
- *   409 / 422
+ * @param turns - The turn port, as startup hands it to the session routes.
+ * @returns The handler: 202 trigger / 400 / 404 / 409 / 422 / 503 while starting.
  */
-export async function sessionCommandIntentHandler(c: Context<ApiEnv>): Promise<Response> {
+export function sessionCommandIntentHandler(
+  turns: SessionTurns | undefined
+): (c: Context<ApiEnv>) => Promise<Response> {
+  return (c) => commandIntent(c, turns);
+}
+
+async function commandIntent(
+  c: Context<ApiEnv>,
+  turns: SessionTurns | undefined
+): Promise<Response> {
   const sessionId = parseSessionId(c.req.param('id'));
   if (!sessionId) return invalidSessionId(c);
 
@@ -116,7 +132,6 @@ export async function sessionCommandIntentHandler(c: Context<ApiEnv>): Promise<R
     });
   }
 
-  const clientId = c.req.header('x-client-id') || crypto.randomUUID();
   // The body carries no cwd (only optional instructions), so source it from
   // the session's live projector (set by the /events connect / prior turn).
   const cwd = peekProjector(sessionId)?.cwd ?? DEFAULT_CWD;
@@ -127,41 +142,28 @@ export async function sessionCommandIntentHandler(c: Context<ApiEnv>): Promise<R
     hasInstructions: instructions !== undefined,
   });
 
-  // Persist completed runs (DOR-189), mirroring /messages so the
-  // compact_boundary survives a restart.
-  const projector = getOrCreateProjector(sessionId, cwd, {
-    persist: persistenceModeFor(caps),
-  });
+  // Without the turn port DorkOS is still starting: the intent is refused, and
+  // nothing runs it past the port (Security S2), so it fails closed.
+  if (!turns) return problem(c, 'temporarily_unavailable', { detail: STILL_STARTING });
 
-  const result = await dispatchCommandIntent({
+  // Who asked decides the trust it runs under, exactly as for a typed message
+  // (`session-chat-box.ts`): the origin, and the ceiling and marks its caller
+  // carries (the network hold, an agent's marks, the Direct chat bound).
+  const launch = httpLaunchOf(honoRequestFacts(c), sessionId);
+  const start: StartTurnInput = {
     sessionId,
-    clientId,
-    intent,
     cwd,
-    instructions,
-    projector,
-    runtime,
-    onError: (err) => {
-      logger.warn('[POST /command-intents] detached run error', {
-        sessionId,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    },
-  });
-
-  if (!result.accepted) {
-    // This asks the lock under the REQUEST's id, while the lock is keyed by the
-    // canonical one — the mismatch that made `/ui-action` report a holder nobody
-    // held (DOR-1239). Left as-is deliberately: `dispatchCommandIntent` answers
-    // `{ accepted }` alone, so carrying the holder back would change its
-    // signature, and a compact is never triggered by a click nobody can explain.
-    const lockInfo = runtime.getLockInfo(sessionId);
-    logger.warn('[POST /command-intents] session locked', {
-      sessionId,
-      lockedBy: lockInfo?.clientId ?? 'unknown',
-    });
-    return sessionLocked(c, lockInfo?.clientId, lockInfo?.acquiredAt ?? Date.now());
-  }
-
-  return c.json({ sessionId }, 202);
+    commandIntent: { id: intent, ...(instructions !== undefined ? { instructions } : {}) },
+    origin: httpTurnOrigin(launch.launcher.kind !== 'person'),
+    tier: 'owner',
+    launcher: launch.launcher,
+    ...(launch.permissionCeiling !== undefined
+      ? { permissionCeiling: launch.permissionCeiling }
+      : {}),
+    ...(launch.carriedMarks ? { carriedMarks: launch.carriedMarks } : {}),
+  };
+  return (
+    (await handOverIntent(c, turns, start, runtime, c.req.header('x-client-id') || undefined)) ??
+    problem(c, 'temporarily_unavailable', { detail: STILL_STARTING })
+  );
 }

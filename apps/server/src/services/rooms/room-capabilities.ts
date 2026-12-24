@@ -44,7 +44,7 @@
  * every other word an agent puts in a room.
  *
  * **`set_up_room_files` gives a member's room files of its own** (DOR-3468,
- * Dorian's call: agents set this up without asking). It sits in the Rooms
+ * The owner's call: agents set this up without asking). It sits in the Rooms
  * permission area like merging, and it opens only the setup: merging someone
  * else's copy and repairing the shared copy stay owner-only, and the install's
  * `rooms.repo.enabled` switch stays a person's.
@@ -238,6 +238,7 @@ import {
 import type { RoomMergeService } from './repo/room-merge-service.js';
 import type { RoomRepoService } from './repo/room-repo-service.js';
 import { setUpRoomFilesCapability } from './repo/room-setup-capability.js';
+import { repoStatusCapability } from './repo/repo-status-capability.js';
 
 /**
  * Extend the shared dependency bag with the rooms domain's one service handle.
@@ -594,44 +595,7 @@ export const roomsDomain: CapabilityDomain = {
       },
     }),
     setUpRoomFilesCapability,
-    defineCapability({
-      id: 'rooms.repo_status',
-      title: 'Check the room’s files',
-      description:
-        'See where this room’s files stand: what the room’s own copy is at, and for every agent ' +
-        'in the room, how far its working copy has run ahead and how far behind. ' +
-        'Use it before you merge, to find out whether you need to sync first, and to see whether ' +
-        'anyone is sitting on work nobody has merged. ' +
-        'It reads only — it changes nothing and merges nothing.',
-      tier: 'observe',
-      area: null,
-      areaNote: 'reading',
-      input: z.object({
-        roomId: z
-          .string()
-          .describe('The room to look at, by its id — not its #name. You must be a member of it.'),
-      }),
-      output: z.unknown(),
-      surfaces: {
-        mcp: {
-          toolName: 'room_repo_status',
-          servers: ['in-session', 'external'],
-          annotations: { idempotentHint: true },
-        },
-      },
-      invoke: async (deps, input, context) => {
-        const rooms = requireRoomDeps(deps);
-        const merges = requireMergeDeps(deps);
-        let called: ReturnType<typeof callerViewer> | undefined;
-        return answeringAsync(
-          () => {
-            called = callerViewer(rooms, context, 'read');
-            return merges.status(input.roomId, called.viewer);
-          },
-          () => called?.viewer.may('rooms.see_error_detail') ?? false
-        );
-      },
-    }),
+    repoStatusCapability,
     defineCapability({
       id: 'rooms.read_history',
       title: "Read a room's history",

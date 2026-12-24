@@ -13,7 +13,7 @@
  */
 import type { Db } from '@dorkos/db';
 import type { ChatRun } from '@dorkos/shared/run-schemas';
-import type { TurnUsageStore, WakeRequest } from '@dorkos/shared/turn-port';
+import type { StartTurnInput, TurnUsageStore, WakeRequest } from '@dorkos/shared/turn-port';
 import {
   chatKeyOf,
   getComputerTurnPort,
@@ -39,27 +39,28 @@ import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
-import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
+import { backgroundWorkOf, type BackgroundWorkOfRuns } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
-import type { RunBootOptions } from './run-types.js';
+import { isUndecided } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
+import { pauseRunsOf, type PauseOrder } from './pause/pause-runs.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
-import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index.js';
+import { effectHandlers } from './effects/handlers/index.js';
 import { EffectWorker } from './effects/worker.js';
 import { StartTurns } from './effects/start-turns.js';
-import { startTurnHandler, type StartTurnDeps } from './effects/handlers/start-turn.js';
+import { startTurnHandler, type RunSlots } from './effects/handlers/start-turn.js';
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import type { WakeStore } from './wakes/wake-store.js';
-import { AnnouncingWakeStore } from './wakes/wake-announcer.js';
+import { AnnouncingWakeStore, wakeStoreReads } from './wakes/wake-announcer.js';
 import { chatWakesOf, wakeAppsByNonce, wakeViewDeps, type WakeView } from './wakes/wake-view.js';
 import { WAKE_FIRE_SOURCE } from './wakes/wake-fire.js';
 import { wakeFireWords, watchWakeRuns } from './wakes/wake-delivery.js';
 import { admit } from './admission.js';
-import { SpaceTurnPort, type SpaceTurnPortDeps } from './turn-port.js';
+import { SpaceTurnPort } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
-import { RunRecovery, type BootFacts, type RecoveryReads } from './recovery/run-recovery.js';
+import { RunRecovery, type BootFacts } from './recovery/run-recovery.js';
 import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
 import { restartHandlers } from './recovery/restart-handlers.js';
 import { RoomOutcomes } from './effects/handlers/room-outcome.js';
@@ -70,10 +71,10 @@ import { handOverPreparedOnce, type PreparedHandoverPort } from './prepared/hand
 import { RoomLine } from './room-line.js';
 import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
 import { RUN_ENDS } from './run-turn-stream.js';
-import { isUndecided } from './run-types.js';
+import type { RunRecordOptions } from './record-setup/run-record-options.js';
+
+export type { RunRecordOptions } from './record-setup/run-record-options.js';
 import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
-import type { RunSlots } from './effects/handlers/start-turn.js';
-import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
 export { RunStore, type RunEndingDetail, type RunStopRequest, type TurnRun } from './run-store.js';
@@ -116,6 +117,8 @@ export interface RunRecord {
   notices: TurnNotices;
   /** The space face of the turn port (§3.1). */
   port: SpaceTurnPort;
+  /** The computer face the record hands its runs to: what a chat's stop and answer ask (W9). */
+  readonly computer: () => ComputerTurnPort | undefined;
   /** What a run's moves do to its `start_turn` (§6.2). */
   starts: StartTurns;
   /** A chat's runs as every device reads them (§4.6), by any id the chat answers to. */
@@ -144,12 +147,12 @@ export interface RunRecord {
   wakes: WakeStore;
   /** What people see of watches (one-wake §8): a chat's set, fences by nonce, mini apps. */
   wakeView: WakeView;
-  /** A stop or pause asked after a chat's turn ended, onto that run, for its background work (C11-3). */
-  afterEndStop: (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined;
   /**
-   * Make the room's slots again from the record, after a restart and before the
-   * worker's first pass: one for every live room run (§3.10).
+   * The runs' background work: a stop or pause asked after a chat's turn ended
+   * (C11-3), and the run a background item belongs to, for a task stop (W9 part 2).
    */
+  work: BackgroundWorkOfRuns;
+  /** After a restart, before the worker's first pass: a room slot per live room run (§3.10). */
   rebuildRoomSlots: () => void;
 }
 
@@ -160,39 +163,6 @@ let installed:
       stopResumes?: () => void;
     })
   | undefined;
-
-/** What {@link createRunRecord} and {@link installRunRecord} need. */
-export interface RunRecordOptions extends RunBootOptions {
-  /**
-   * Whether this process holds a run's owner; defaults to the turn code's own
-   * record of it (`isRunHeld`).
-   */
-  ownerHolds?: (runId: string) => boolean;
-  /** What the outbox's handlers need from the rest of the server. */
-  handlers?: EffectHandlerDeps;
-  /** The computer face the `start_turn` handler calls; defaults to the one startup wired. */
-  computer?: () => ComputerTurnPort | undefined;
-  /** Mesh's answer for an agent's home, read at call time; absent until Mesh runs. */
-  agentHome?: () => ((agentId: string) => string | undefined) | undefined;
-  /**
-   * Admission's sources (startup passes the pause service's answer) and, in
-   * tests, admission itself (§3.5).
-   */
-  admission?: Partial<Pick<StartTurnDeps, 'admission' | 'admit'>>;
-  /** A lifted pause, heard so the runs it held go at once (`AgentPauseService.onResumed`). */
-  onResumed?: (listener: () => void) => () => void;
-  /**
-   * The rooms domain's slots (T10b, §3.10), read when admission asks about a
-   * room run. Absent where no rooms domain is wired.
-   */
-  roomSlots?: () => RoomSlotSeat | undefined;
-  /** A person's move's saved seed, taken with the chat's first message (`SpaceTurnPortDeps.takeSeed`). */
-  takeSeed?: SpaceTurnPortDeps['takeSeed'];
-  /** A cancelled first message's seed, put back (`SpaceTurnPortDeps.returnSeed`). */
-  returnSeed?: SpaceTurnPortDeps['returnSeed'];
-  /** What recovery reads of runtimes, chats and rooms (§7.2, §7.3); startup passes the answers. */
-  recovery?: RecoveryReads;
-}
 
 /**
  * Build the run record and its outbox over the machine store, with nothing
@@ -301,7 +271,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     },
   };
   const admitRun = admission?.admit ?? admit;
-  const dispatch = { runs: store, computer: computer ?? getComputerTurnPort };
+  // Every hand-over path picks the same computer: the chat's binding, then its agent's placement (W15).
+  const dispatch = { runs: store, computer: computer ?? getComputerTurnPort, remote: opts.remote };
   const port: SpaceTurnPort = new SpaceTurnPort({
     ...dispatch,
     now,
@@ -362,8 +333,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     now,
     effects,
     chatLock: (chatKey, fn) => withDispatchMutex(chatKeyOf(chatKey), fn),
-    ...(handlerDeps?.appNameOf ? { appNameOf: handlerDeps.appNameOf } : {}),
-    ...(handlerDeps?.audit ? { audit: handlerDeps.audit } : {}),
+    ...wakeStoreReads(handlerDeps),
     view: (chatKey) => chatWakesOf(db, chatKey, viewDeps),
     emit: emitWakesUpdate,
   });
@@ -386,6 +356,10 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         now,
         ...(handlerDeps?.chatExists ? { chatExists: handlerDeps.chatExists } : {}),
         ...(handlerDeps?.roomForSession ? { roomForSession: handlerDeps.roomForSession } : {}),
+        ...(handlerDeps?.scheduleCeilingOf
+          ? { scheduleCeilingOf: handlerDeps.scheduleCeilingOf }
+          : {}),
+        ...(handlerDeps?.beatOfChat ? { beatOfChat: handlerDeps.beatOfChat } : {}),
       }),
       ...restartHandlers({
         runs: store,
@@ -427,6 +401,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     worker,
     notices: new TurnNotices(effects, now),
     port,
+    computer: dispatch.computer,
     starts,
     view,
     recovery,
@@ -440,7 +415,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       chat: (chatKey) => chatWakesOf(db, chatKey, viewDeps),
       appsByNonce: (chatKeys, nonces) => wakeAppsByNonce(db, chatKeys, nonces),
     },
-    afterEndStop: afterEndStopWriter(db, store, opts.endedRunOf),
+    work: backgroundWorkOf(db, store, opts.endedRunOf, chatKeyOf),
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
@@ -657,7 +632,7 @@ export function recordStopRequest(
   try {
     const chatKey = chatKeyOf(sessionId);
     // With no live turn, onto the run that ended last, for its background work (C11-3).
-    return writeStopRequest(store, chatKey, request) ?? installed?.afterEndStop(chatKey, request);
+    return writeStopRequest(store, chatKey, request) ?? installed?.work.stopEnded(chatKey, request);
   } catch (err) {
     logger.warn('[runs] could not record a stop request', {
       sessionId,
@@ -666,6 +641,13 @@ export function recordStopRequest(
     return undefined;
   }
 }
+
+/**
+ * A pause, told to this computer in the §4.4 order (`pause/pause-runs.ts`). Never throws.
+ *
+ * @param p - The pause the space decided, and who paused.
+ */
+export const pauseOnComputer = (p: PauseOrder) => pauseRunsOf(installed, getComputerTurnPort(), p);
 
 /**
  * Add a stop's receipt to the request {@link recordStopRequest} wrote.
@@ -677,10 +659,9 @@ export function recordStopReceipt(
   request: StopRequestRef | undefined,
   receipt: { outcome: string }
 ): void {
-  const store = installed?.store;
-  if (!store || request === undefined) return;
+  if (!installed || request === undefined) return;
   try {
-    writeStopReceipt(store, request, receipt);
+    writeStopReceipt(installed.store, request, receipt);
   } catch (err) {
     logger.warn('[runs] could not record a stop receipt', {
       runId: request.runId,

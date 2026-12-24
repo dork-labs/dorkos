@@ -173,5 +173,12 @@ export function rawAppServer(binary: string, cwd: string, env: Record<string, st
       });
     }
   };
-  return { request, notify, until, stderr: () => stderr, pid: child.pid! };
+  return {
+    request,
+    notify,
+    until,
+    stderr: () => stderr,
+    notifications: () => notifications,
+    pid: child.pid!,
+  };
 }

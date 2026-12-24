@@ -27,6 +27,7 @@
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
+ * | The room routes' caller refused (`http.roomCaller`), or its handler threw what no row above answers | the room routes' own problem |
  * | Unknown id | `404` problem, `unknown_capability` |
  * | A stopped extension's tool, or the server still starting | `503` problem, `temporarily_unavailable` |
  * | Anything else | `500` problem, `internal_error` |
@@ -109,7 +110,10 @@ import {
   type CallerBarPasses,
 } from './capability-person-bars.js';
 import { callerOfRequest } from './capability-caller.js';
+import { requestFactValues, withRequestFacts } from './capability-request-facts.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
+import { roomCallerFor } from './room-caller-pass.js';
+import { roomErrorResponse } from './room-route.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
 import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
@@ -132,6 +136,8 @@ const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
   'connectors.get_connection',
   'connectors.disconnect_connection',
   'connectors.pause_connection',
+  // The owner's reconciliation preview (`owner-requests/owner-request-capabilities.ts`).
+  'connectors.preview_reconciliation',
 ]);
 
 /** What a commit answers when its confirmation was not for the call it ran. */
@@ -219,9 +225,18 @@ export async function dispatchCapability(
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);
+  // Behind the permission writes' bar the network line comes first, so a write the network may not
+  // reach (an Undo) says `not_from_network` to every network caller, whoever it is (DOR-4978).
+  const networkFirst = http?.callerBar === 'decision-authority' && mountRefusesNetwork(capability);
+  if (networkFirst && isFromNetwork(facts)) {
+    return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
+  }
   // The caller bar, before the input is read (DOR-4978): the same function the
-  // hand routes run, so the order, codes and step-up note match.
-  const bar = http ? callerBarOf(http, dispatch.ports?.accountDecision) : undefined;
+  // hand routes run, so the order, codes and step-up note match. Then any request
+  // fact it declares (`http.requestFacts`), as the hand guards checked it next.
+  const bar = http
+    ? withRequestFacts(http, callerBarOf(http, dispatch.ports?.accountDecision))
+    : undefined;
   const asked = bar?.(facts);
   if (asked && !asked.ok) return sendProblem(c, asked.problem);
   // A front-door confirm-first capability runs its bar first, as its hand route
@@ -408,6 +423,16 @@ async function invokeAs(
       : undefined;
   // A verified agent's binding, beside the caller (amendment 16): only on its own REST path.
   const bindingPass = call.rest === true ? callerBindingPassFor(facts, callerPass) : undefined;
+  // The room routes' own caller (`http.roomCaller`): their resolver, before the handler.
+  const room = roomCallerFor(
+    capability?.surfaces.http,
+    facts,
+    capability && { value: input, schema: capability.input }
+  );
+  if (room && 'invalid' in room) {
+    return inputRefusalProblem(c, room.invalid, capability?.surfaces.http?.inputRefusal);
+  }
+  if (room && 'refusal' in room) return roomErrorResponse(c, room.refusal, id);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -418,6 +443,7 @@ async function invokeAs(
       ...sessionAccountFacts(user),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
+      ...(room ? { roomCallerPass: room.pass } : {}),
       ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
@@ -425,7 +451,8 @@ async function invokeAs(
       ...(call.personBar ? { personBar: call.personBar } : {}),
       request: capabilityRequestFacts(
         facts,
-        restRead && person !== undefined && !presentsProgramCredential(facts)
+        restRead && person !== undefined && !presentsProgramCredential(facts),
+        capability?.surfaces.http
       ),
       retryChannel: 'http-header',
       ...(confirmed !== undefined ? { confirmed } : {}),
@@ -471,6 +498,8 @@ async function invokeAs(
         named ? problemBody(named.code, named) : toolRefusalProblem(err.payload)
       );
     }
+    // A room refusal, or any other fault, answers as the room routes answer it (`roomRoute`).
+    if (room) return roomErrorResponse(c, err, id, room.viewer);
     logger.error('[capabilities] invoke failed', { id, err });
     return problem(c, 'internal_error', { detail: CAPABILITY_FAILED });
   } finally {
@@ -490,12 +519,14 @@ async function invokeAs(
  * @param facts - The request's facts.
  * @param personOnRestPath - Whether the capability's own REST path minted a person proof for
  *   this read, with no program credential (no API key or bearer).
- * @returns The derived answers; no header value is in them.
+ * @param http - The capability's HTTP surface: the request facts it declares are read too.
+ * @returns The derived answers; no header value is in them but a declared fact's, validated.
  * @internal Exported for testing.
  */
 export function capabilityRequestFacts(
   facts: RequestFacts,
-  personOnRestPath = false
+  personOnRestPath = false,
+  http?: Pick<HttpSurface, 'requestFacts'>
 ): CapabilityRequestFacts {
   let agentBar: boolean | undefined;
   let accountOwner: boolean | undefined;
@@ -558,5 +589,6 @@ export function capabilityRequestFacts(
       return (shellDoor ??= isAgentShellDoor(facts));
     },
     personOnRestPath,
+    ...requestFactValues(facts, http),
   });
 }

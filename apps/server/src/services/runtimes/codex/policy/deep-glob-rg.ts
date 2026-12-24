@@ -6,7 +6,9 @@
  * never from anything an agent sends.
  *
  * `rg` never follows a symlink (no `-L`), and its `--null` output is split on
- * NUL, so a newline in a name can't split one path into two.
+ * NUL, so a newline in a name can't split one path into two. `rg` lists no
+ * link either, so on Linux a `find` run beside it lists the links that match;
+ * the Linux profile names each by its real path.
  *
  * @module services/runtimes/codex/policy/deep-glob-rg
  */
@@ -14,7 +16,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { childEnvironment } from '../../shared/runtime-environment-config.js';
-import { codexVendoredRg } from './hidden-folder-scans.js';
+import { resolveCodexVendoredBinary } from '../check-dependencies.js';
 import { trackedUnchangedNpmrc } from './tracked-npmrc.js';
 
 /**
@@ -150,6 +152,60 @@ function rgOutcome(
   return ownShut ? null : stdout;
 }
 
+/**
+ * The `find` arguments that list the links under `base` whose path matches one
+ * of `globs`, skipping what they skip. `rg` lists no link, so on Linux this
+ * runs beside it; the caller reads each link's real path.
+ *
+ * @param base - The folder scanned.
+ * @param globs - The same `rg` globs.
+ */
+function linkArgs(base: string, globs: readonly string[]): string[] {
+  const tail = (glob: string) => glob.replace(/^\*\*\//, '').replace(/\/\*\*$/, '');
+  // `!**/x/**` skips x anywhere; `!x/**` skips the one folder x in the base.
+  const skip = globs
+    .filter((glob) => glob.startsWith('!'))
+    .map((glob) => glob.slice(1))
+    .map((glob) => (glob.startsWith('**/') ? `*/${tail(glob)}` : `${base}/${tail(glob)}`));
+  const find = globs.filter((glob) => !glob.startsWith('!')).map((glob) => `*/${tail(glob)}`);
+  const any = (test: string, patterns: string[]) =>
+    patterns.flatMap((pattern, at) => [...(at > 0 ? ['-o'] : []), test, pattern]);
+  return [
+    base,
+    ...(skip.length > 0 ? ['(', ...any('-path', skip), ')', '-prune', '-o'] : []),
+    '-type',
+    'l',
+    '(',
+    ...any('-path', find),
+    ')',
+    '-print0',
+  ];
+}
+
+/** A `find` error line for a folder the server itself may not read. */
+const FIND_UNREADABLE_LINE = /^find: '(.*)': (Permission denied|Operation not permitted)$/;
+
+/**
+ * What a finished `find` run means, as `rgOutcome` reads `rg`: its output, or
+ * `null` when it did not finish or a folder the person owns was shut to it.
+ */
+function findOutcome(
+  error: { status?: number | null; code?: unknown; stderr?: string } | null,
+  stdout: string
+): string | null {
+  if (error === null) return stdout;
+  const status = typeof error.status === 'number' ? error.status : error.code;
+  const stderr = (error.stderr ?? '').split('\n').filter(Boolean);
+  if (status !== 1 || stderr.length === 0) return null;
+  const named = stderr.map((line) => FIND_UNREADABLE_LINE.exec(line)?.[1]);
+  if (named.some((file) => file === undefined || ownedPath(file))) return null;
+  return stdout;
+}
+
+/** Each run's files together, or `null` when either did not finish. */
+const together = (rg: string[] | null, links: string[] | null) =>
+  rg === null || links === null ? null : [...rg, ...links];
+
 /** `rg --null` output as absolute paths: split on NUL, so a newline in a name can't. */
 function outputFiles(base: string, out: string): string[] {
   return out
@@ -158,48 +214,93 @@ function outputFiles(base: string, out: string): string[] {
     .map((line) => (path.isAbsolute(line) ? line : path.join(base, line)));
 }
 
+let vendored: string | null | undefined;
+
+/**
+ * The `rg` Codex ships beside its binary, or `null` when it is not installed.
+ * Resolved once per process, for the platform it runs on; `null` means the
+ * macOS scan has no result. Tests that render as another platform call this
+ * first, so the remembered answer is the real platform's.
+ *
+ * @internal Exported for testing.
+ */
+export function codexVendoredRg(): string | null {
+  if (vendored !== undefined) return vendored;
+  try {
+    const binary = resolveCodexVendoredBinary();
+    const rg = binary && path.join(path.dirname(path.dirname(binary)), 'codex-path', 'rg');
+    vendored = rg && fs.existsSync(rg) ? rg : null;
+  } catch {
+    vendored = null;
+  }
+  return vendored;
+}
+
+/** Run one background scan off the turn's path, read by `outcome`. */
+function runLater(
+  base: string,
+  binary: string,
+  args: string[],
+  outcome: typeof findOutcome
+): Promise<string[] | null> {
+  return new Promise((resolve) => {
+    const child = execFile(
+      binary,
+      args,
+      {
+        cwd: base,
+        encoding: 'utf8',
+        timeout: BACKGROUND_SCAN_TIMEOUT_MS,
+        maxBuffer: SCAN_MAX_BUFFER,
+        env: childEnvironment('codex', 'process-inspection'),
+      },
+      (error, stdout, stderr) => {
+        const out = outcome(error === null ? null : { ...error, stderr }, stdout);
+        resolve(out === null ? null : outputFiles(base, out));
+      }
+    );
+    // A scan in flight never holds the server, or a test run, open.
+    child.unref();
+  });
+}
+
 /** The production scanner: Codex's vendored `rg`, and a recursive folder watch. */
 export const ripgrepScanner: DeepGlobScanner = {
   files(base, globs) {
     const rg = codexVendoredRg();
     if (!rg) return null;
-    try {
-      const out = execFileSync(rg, rgArgs(base, globs), {
-        cwd: base,
-        encoding: 'utf8',
-        timeout: WORKING_SCAN_TIMEOUT_MS,
-        maxBuffer: SCAN_MAX_BUFFER,
-        env: childEnvironment('codex', 'process-inspection'),
-      });
-      return outputFiles(base, out);
-    } catch (error) {
-      const failure = error as { status?: number; stdout?: string; stderr?: string };
-      const out = rgOutcome(base, failure, failure.stdout ?? '');
-      return out === null ? null : outputFiles(base, out);
-    }
-  },
-  filesLater(base, globs) {
-    const rg = codexVendoredRg();
-    if (!rg) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      const child = execFile(
-        rg,
-        rgArgs(base, globs, BACKGROUND_SCAN_THREADS),
-        {
+    const run = (binary: string, args: string[], outcome: typeof findOutcome) => {
+      try {
+        const out = execFileSync(binary, args, {
           cwd: base,
           encoding: 'utf8',
-          timeout: BACKGROUND_SCAN_TIMEOUT_MS,
+          timeout: WORKING_SCAN_TIMEOUT_MS,
           maxBuffer: SCAN_MAX_BUFFER,
           env: childEnvironment('codex', 'process-inspection'),
-        },
-        (error, stdout, stderr) => {
-          const out = rgOutcome(base, error === null ? null : { ...error, stderr }, stdout);
-          resolve(out === null ? null : outputFiles(base, out));
-        }
-      );
-      // A scan in flight never holds the server, or a test run, open.
-      child.unref();
-    });
+        });
+        return outputFiles(base, out);
+      } catch (error) {
+        const failure = error as { status?: number; stdout?: string; stderr?: string };
+        const out = outcome(failure, failure.stdout ?? '');
+        return out === null ? null : outputFiles(base, out);
+      }
+    };
+    const files = run(rg, rgArgs(base, globs), (error, out) => rgOutcome(base, error, out));
+    if (process.platform !== 'linux') return files;
+    return together(files, run('find', linkArgs(base, globs), findOutcome));
+  },
+  async filesLater(base, globs) {
+    const rg = codexVendoredRg();
+    if (!rg) return null;
+    const [files, links] = await Promise.all([
+      runLater(base, rg, rgArgs(base, globs, BACKGROUND_SCAN_THREADS), (error, out) =>
+        rgOutcome(base, error, out)
+      ),
+      process.platform === 'linux'
+        ? runLater(base, 'find', linkArgs(base, globs), findOutcome)
+        : Promise.resolve([]),
+    ]);
+    return together(files, links);
   },
   trackedNpmrc: trackedUnchangedNpmrc,
   watch(base, listener) {

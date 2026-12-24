@@ -12,7 +12,7 @@
 import path from 'node:path';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { TEAM_ROOM_WELL_KNOWN } from '@dorkos/shared/room-schemas';
-import { dorkbotWelcomeText } from '@dorkos/shared/dorkbot-templates';
+import { DORKBOT_OFF_MESSAGE, dorkbotWelcomeText } from '@dorkos/shared/dorkbot-templates';
 import type { OnboardingWelcomeResult } from '@dorkos/shared/onboarding-schemas';
 import { logConfigWrite } from '../operator/config-write.js';
 import { FirstRunError, firstRunClosed, type FirstRunConfigPort } from './first-run.js';
@@ -42,6 +42,17 @@ export interface WelcomeDeps {
   dorkbotPath: string;
   /** What to call the person, when anything says. */
   personName: () => string | null;
+  /** Whether DorkBot is on for this server (spec `send-to-an-agent` §13); absent means on. */
+  dorkBotOn?: () => boolean;
+}
+
+/** DorkBot is off on this server and none is in #team, so there is nobody to welcome you. */
+export class WelcomeDorkBotOffError extends Error {
+  /** Build the refusal, which says DorkBot is off on this server. */
+  constructor() {
+    super(DORKBOT_OFF_MESSAGE);
+    this.name = 'WelcomeDorkBotOffError';
+  }
 }
 
 /** #team, or DorkBot's seat in it, is not there to post into yet. */
@@ -65,6 +76,8 @@ export class WelcomeUnavailableError extends Error {
  *   without a welcome.
  * @throws {WelcomeUnavailableError} 503 when #team or DorkBot's seat in it is
  *   missing.
+ * @throws {WelcomeDorkBotOffError} 409 when DorkBot is off on this server and
+ *   has no seat in #team.
  */
 export function postFirstRunWelcome(deps: WelcomeDeps): OnboardingWelcomeResult {
   const room = deps.rooms.findWellKnownRoom(TEAM_ROOM_WELL_KNOWN);
@@ -82,6 +95,9 @@ export function postFirstRunWelcome(deps: WelcomeDeps): OnboardingWelcomeResult 
   const dorkbot = deps.rooms
     .listAgentMembers(room.id)
     .find((member) => path.resolve(member.agentPath) === path.resolve(deps.dorkbotPath));
+  // A DorkBot that exists still welcomes you with the switch off; turning it
+  // off never removes one (spec `send-to-an-agent` §13.2).
+  if (!dorkbot && deps.dorkBotOn?.() === false) throw new WelcomeDorkBotOffError();
   if (!dorkbot) throw new WelcomeUnavailableError('DorkBot is not in #team yet. Try again.');
   // On Own AI, only an AI app still waiting for its sign-in leaves the
   // runtime-default stamp unset, so the stamp says whether agents can reply.

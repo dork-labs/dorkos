@@ -45,7 +45,6 @@ import { PERSON_READS } from './declarations/person-reads.js';
 import { RELAY_READS } from './declarations/relay-reads.js';
 import { PERSON_TOOL_READS } from './declarations/person-tool-reads.js';
 import { SYSTEM_READS } from './declarations/system-reads.js';
-import { FRONT_DOOR_READS } from './declarations/front-door-reads.js';
 import { ACCOUNT_READS } from './declarations/account-reads.js';
 import { TEMPLATE_READS } from './declarations/template-reads.js';
 import { anySecuritySummary } from './declarations/security-summary-reads.js';
@@ -191,6 +190,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // canvas reads clean only as its words, written clean, and its answer says so (fewer-asks §6).
   'rooms.read_canvas': 'self',
   'ui.read_canvas_document': 'answer',
+  'canvas.read_session_document': 'local', // inner read only; its outer answer carries the mark
+  'canvas.read_session_state': 'local', // inner read only, for get_ui_state
+  'rooms.read_room_canvas_state': 'local', // inner read only, for get_ui_state
+  'rooms.read_canvas_folders': 'local', // inner read only, for control_ui's placement check
+  'rooms.apply_canvas_command': 'local', // inner write only, for control_ui
   'chat.read': 'self',
   'chat.view_received_message': 'self',
   // A run's summary is its own words, which quote what it read: the answer marks only when a run it
@@ -328,7 +332,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.follow_folder': 'local',
   // Relay's doors on `/api/relay` (DOR-4978): `declarations/relay-reads.ts`.
   ...RELAY_READS,
-  ...FRONT_DOOR_READS,
+  // Network and remote access, and withdrawing the second (DOR-4978): this computer's own settings.
+  'lan-access.status': 'local',
+  'remote-access.report': 'local',
+  'remote-access.withdraw': 'local',
   // The Inbox (DOR-4978): an agent reads it empty, and is refused its read state and the push
   // devices; each answers counts and device rows only.
   'notifications.list': 'local',
@@ -341,6 +348,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The crash-report intake and the port check (DOR-4978): `ok`, or a yes or no about a port.
   'errors.report': 'local',
   'workbench.check_port': 'local',
+  // This install's own feedback reports (DOR-4978): the person's own words and a status each.
+  // Local only while `POST /api/feedback` refuses agent callers; if it ever takes words from a
+  // room guest or a bridged sender, this becomes `outside`.
+  'feedback.list_mine': 'local',
   // Closing a terminal (DOR-4978): it answers nothing.
   'terminal.close': 'local',
   // A canvas document's receipt, routes, waiting work and save evidence (DOR-5595): ids, statuses
@@ -370,6 +381,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.add_global_server': 'local',
   'mcp.replace_global_server': 'local',
   'mcp.remove_global_server': 'local',
+  'mcp.set_global_server_access': 'local',
   'mcp.undo_global_allow': 'local',
   // A person's own API keys (DOR-5313): agents are refused, and each returns the owner's own settings.
   'program.create': 'local',
@@ -445,6 +457,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'approvals.withdraw': 'local',
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
+  // The Agent browser's human controls (DOR-4978): its modes, and profiles a person named.
+  'local-browser.get_modes': 'local',
+  'local-browser.list_profiles': 'local',
+  'local-browser.stop_profile_share': 'local',
   'memory.write': 'local',
   // A person's memory tidy doors (DOR-4308): a mode, counts, a time and yes-or-no answers.
   'memory.tidy_status': 'local',
@@ -475,6 +491,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The Outside text stops a person set, and whether an agent is one the owner made.
   'permissions.view_outside_text': 'local',
   'permissions.view_agent_outside_text': 'local',
+  // The owner's trusted sources: places a person named. A person's read only, never an agent's.
+  'permissions.view_trusted_sources': 'local',
+  // The MCP servers that can be trusted, with their endpoints in words. A person's read only.
+  'permissions.view_mcp_trust_candidates': 'local',
+  // A person's preset, defaults and Undo answer with DorkOS's own settings (DOR-4978).
+  'permissions.set_preset': 'local',
+  'permissions.set_defaults': 'local',
+  'permissions.undo_change': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
@@ -625,14 +649,17 @@ export function dorkosToolReadOf(name: string): DorkosToolRead {
  */
 export function markAfterDorkosTool(name: string, caller: CallerTurn, returned?: unknown): void {
   const read = dorkosToolReadOf(name);
+  // What a DorkOS tool returns is words DorkOS stored, so when they first came in is not now:
+  // carried, which leaves the reader's first outside time unknown (fails closed).
+  const carried = { carried: true };
   if (read === 'answer') {
     const source = answeredSource(returned);
     if (source !== null)
-      markCallerTurnOutsider(caller, source ?? { kind: 'dorkos-tool', tool: name });
+      markCallerTurnOutsider(caller, source ?? { kind: 'dorkos-tool', tool: name }, carried);
     return;
   }
   if (read === 'outside' || (typeof read === 'function' && holdsOutside(read, returned))) {
-    markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name });
+    markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name }, carried);
   }
 }
 

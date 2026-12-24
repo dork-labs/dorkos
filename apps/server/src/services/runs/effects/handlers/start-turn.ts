@@ -68,6 +68,9 @@ import type { RoomHold } from '../../room-hold.js';
 import { handOverBuilt } from './start-built.js';
 import { handTo } from './start-handover.js';
 import { followMovedChat } from './follow-moved-chat.js';
+import type { RemoteStartDeps } from './start-remote.js';
+import { remoteRowTurn } from '../../remote-runs/remote-queue-rows.js';
+import type { RunSlots } from './start-slots.js';
 import { busyRetriesOf, type StartTurns } from '../start-turns.js';
 import {
   failuresOf,
@@ -77,25 +80,7 @@ import {
   type EffectHandler,
 } from '../worker.js';
 
-/**
- * The slots a `go` takes in the same synchronous step: the scheduler's cap, the
- * web chats' cap and, for a room trigger's run, the room's slot (T10b).
- */
-export interface RunSlots {
-  /**
-   * Take what this run holds while it is let go.
-   *
-   * @param run - The run.
-   * @param start - Its saved start, which names a room trigger's room and member.
-   */
-  claim(run: Pick<TurnRun, 'id' | 'origin'>, start?: Pick<StartPayload, 'roomTrigger'>): void;
-  /**
-   * Let it go: not taken, or the hand-over failed.
-   *
-   * @param runId - The run.
-   */
-  release(runId: string): void;
-}
+export type { RunSlots } from './start-slots.js';
 
 /** What the handler needs. */
 export interface StartTurnDeps {
@@ -104,6 +89,8 @@ export interface StartTurnDeps {
   port: SpaceTurnPort;
   /** The computer face; `undefined` until startup wired it (the attempt then retries). */
   computer: () => ComputerTurnPort | undefined;
+  /** Runs of agents placed on another computer go there (W15); none, every run stays here. */
+  remote?: RemoteStartDeps;
   /** Whether a queue row still holds its words. */
   queueRowExists: (queueMessageId: string) => boolean;
   /** Admission's sources. */
@@ -166,10 +153,13 @@ async function handOver(
   if (run.status !== 'queued') return { kind: 'done' };
   if (deps.runs.unownedStart(run))
     return { kind: 'wait', retryAt: ctx.now() + retryDelayMs(effect.attempts) };
-  if (run.queueMessageId !== null) {
+  // A remote chat's row: nothing pumps it, so this handler hands its oldest over (W15).
+  const remoteRow = remoteRowTurn(deps.remote, run);
+  if (remoteRow === 'behind') return waitFor(deps, run, effect, ctx, { wait: 'chat_busy' });
+  if (run.queueMessageId !== null && remoteRow !== 'next') {
     // Its words are a queue row: the queue starts it (the pump, adoption, a
     // re-arm), so this effect's work is done rather than awaited forever.
-    if (deps.queueRowExists(run.queueMessageId))
+    if (remoteRow === 'none' && deps.queueRowExists(run.queueMessageId))
       return { kind: 'done', outcome: { inQueue: true } };
     deps.starts.cancel(run.id, 'removed');
     return { kind: 'done' };
@@ -184,7 +174,7 @@ async function handOver(
   const followed = await followMovedChat(deps, run);
   if (followed === 'refused') return { kind: 'done' };
   if (followed !== 'stay') return goAgainNow(effect, ctx);
-  const words = deps.port.wordsOf(run);
+  const words = deps.port.wordsOf(run) ?? deps.port.commandIntentOf(run.id);
   // A room turn's context is kept in this process with its words (T10).
   const context = start.success && start.data.room ? deps.port.roomContextOf(run.id) : undefined;
   if (
@@ -450,7 +440,7 @@ export function goOnAccount(
 }
 
 /**
- * A run that may not wait for a busy chat (`endIfBusy`, a room's aside) ends
+ * A run that may not wait for a busy chat (`endIfBusy`: a room's aside, a command intent) ends
  * `refused_busy`; a room's run that meets a pause is cancelled, since a room
  * run never waits `paused` and the room writes its line (§3.5); any other wait
  * is written and waited out.
@@ -507,14 +497,14 @@ function waitFor(
  *
  * @param run - The run, `queued`.
  * @param origin - Its origin.
- * @param words - Its words.
+ * @param words - Its words, or the command intent it runs instead.
  * @param start - Its `start_turn` payload.
  * @param verdict - Admission's go.
  */
 export function requestOf(
   run: TurnRun,
   origin: NonNullable<TurnRun['origin']>,
-  words: string,
+  words: string | NonNullable<TurnStartRequest['commandIntent']>,
   start: StartPayload,
   verdict: Extract<AdmissionVerdict, { go: true }>,
   context?: NonNullable<TurnStartRequest['room']>['context']
@@ -523,6 +513,8 @@ export function requestOf(
     accountHint: _accountHint,
     endIfBusy: _endIfBusy,
     roomTrigger: _roomTrigger,
+    // Only its id is saved; the request carries the whole intent, as held.
+    commandIntent: _savedIntent,
     room,
     ...options
   } = start;
@@ -533,7 +525,7 @@ export function requestOf(
     sessionId: run.sessionId,
     ...(run.agentId !== null ? { agentId: run.agentId } : {}),
     ...(run.askedByRef !== null ? { askedByRef: run.askedByRef } : {}),
-    content: words,
+    ...(typeof words === 'string' ? { content: words } : { commandIntent: words }),
     origin,
     wireOrigin: wireOriginOf(origin),
     ...(run.notAfter !== null ? { notAfter: run.notAfter } : {}),

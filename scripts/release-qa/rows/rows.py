@@ -6,7 +6,8 @@ release can ship with that Mac switched off. Every row is a hard failure: there 
 Since Dec 19 the upgrade rows are the ONLY gate for database migrations and config schema changes
 (the PM no longer approves those), so they are strict on purpose. A change that legitimately
 shrinks a table or rewrites a config key says so in `scripts/release-qa/expect.json`, in the same
-pull request, where a reviewer sees it.
+pull request, where a reviewer sees it. Dropping a table or removing a config key is declared by
+the migration itself instead (see below).
 
 Nothing here touches real data or a live account. Every home is a throwaway made under --work, the
 data in it is invented (`seed/seed-home.ts`), the runtime is DorkOS's fake one, and the network is
@@ -30,7 +31,12 @@ Rows:
   browser       the app's page loads in Chromium with no page errors
   timing-boot   steady cold start: the candidate's second boot <= 1.10x the old build's, interleaved
                 old/new/old on this machine, same home
-  timing-backup the pre-migration backup <= 1.10x the previous release's on the same made-up data, median of interleaved runs
+  timing-backup the pre-migration backup <= 1.10x + 10 s the previous release's on the same made-up data, fastest
+                of 5 interleaved runs a side against the fastest (PM, Dec 23; medians printed too)
+
+A table drop or a config key removal passes rows-kept and config only when a migration in the range
+declares it (rowlib.py): a `DROP TABLE` in a new Drizzle migration, or a key in the config
+migrations' removals.json. The PASS line names each one, with the rows a dropped table held.
 
 Writes <out>/rows.txt (one line per row), <out>/rows.json, and <out>/go.txt holding the GO line
 only when every row passed.
@@ -42,6 +48,10 @@ import urllib.error, urllib.parse, urllib.request
 
 P = pathlib.Path
 HERE = P(__file__).resolve().parent
+sys.path.insert(0, str(HERE))   # -I leaves the script's own folder off the path
+import rowlib
+# The config keys each config migration removes, declared next to the migrations (rowlib says why).
+CONFIG_REMOVALS = HERE.parents[2] / 'apps/server/src/services/core/config-migrations/removals.json'
 ap = argparse.ArgumentParser()
 ap.add_argument('--work', required=True)
 ap.add_argument('--out', required=True)
@@ -51,7 +61,7 @@ ap.add_argument('--repo', default='dork-labs/dorkos')
 ap.add_argument('--port', type=int, default=4810)
 ap.add_argument('--cold-boots', type=int, default=10)
 ap.add_argument('--timing-rounds', type=int, default=3)
-ap.add_argument('--backup-rounds', type=int, default=3)
+ap.add_argument('--backup-rounds', type=int, default=5)
 ap.add_argument('--only', default='', help='comma list of row groups (dev only; a partial run never writes go.txt)')
 ap.add_argument('--plant', default='', help='dev only: break one thing to prove a row goes red (rows, config, audit)')
 a = ap.parse_args()
@@ -309,27 +319,12 @@ SNAPSHOT_SCRUBBED = {'turn_context_bodies'}
 RETENTION = {'turn_context_bodies': ('created_at', 30)}
 
 
+SHRUNK_RULES = {'shrinks': EXPECT.get('shrinks', {}), 'scrubbed': SNAPSHOT_SCRUBBED, 'retention': RETENTION, 'grows': GROWS}
+
+
 def shrunk(before, after, append_only_ok=False, restored=False):
-    """Tables with fewer rows, and main-table ids that went missing. A table named in expect.json
-    `shrinks` may shrink (its reason is printed); nothing else may."""
-    bad = []
-    allowed = dict(EXPECT.get('shrinks', {})) | ({t: 'snapshot scrub' for t in SNAPSHOT_SCRUBBED} if restored else {})
-    # Outboxes are queues: a row leaves when it is delivered, on any build, the longer a boot runs the more.
-    allowed |= {t: 'a queue: delivery removes rows' for t in before['counts'] if t.endswith('_outbox')}
-    for t, n in before['counts'].items():
-        m = after['counts'].get(t)
-        if t.startswith('messages_fts') or t == '__drizzle_migrations': continue
-        if t in RETENTION and t not in allowed:
-            nb, na = before['recent'].get(t), after['recent'].get(t)
-            if nb is not None and (na is None or na < nb): bad.append(f'{t} rows inside its {RETENTION[t][1]} days {nb}->{na}')
-            continue
-        if (m is None or m < n) and t not in allowed and not (append_only_ok and t in GROWS):
-            bad.append(f'{t} {n}->{m}')
-    for t, ids in before['ids'].items():
-        if t in allowed or (append_only_ok and t in GROWS): continue
-        lost = len(ids - after['ids'].get(t, set()))
-        if lost: bad.append(f'{t} lost {lost} id(s)')
-    return bad
+    """Tables with fewer rows, and main-table ids that went missing (rowlib.shrunk)."""
+    return rowlib.shrunk(before, after, **SHRUNK_RULES, append_only_ok=append_only_ok, restored=restored)
 
 
 def watch_health(seconds=180):
@@ -437,7 +432,8 @@ def seed_home(build, home, label):
 def backup_samples(seed_copy, rounds):
     """Pre-migration backups, interleaved: the last published version upgrading a copy of a home the release
     before it seeded, then the candidate upgrading a copy of the old build's seeded home, `rounds` times each.
-    One sample against one on a shared runner is noise; a median of interleaved runs is not.
+    One sample against one on a shared runner is noise. Three a side were too (0.161.0: one side's own
+    runs spread 36-64 s), so the row takes five and judges the fastest of each, at 1.10x + 10 s (rowlib.backup_verdict).
     Returns (candidate seconds, previous seconds, why not)."""
     if not OLDER: return [], [], 'no previous release installed (run.sh prepare --older); a migrating range needs it'
     if not [t for t in OLD['journal'] if t not in OLDER['journal']]:
@@ -727,9 +723,10 @@ try:
                 else:
                     bk_ok, bd = not newb, f'nothing pending; new backups {len(newb)} (want 0)'
                 row(mig_ok and bk_ok, 'migrations', f'{before["migrations"]} -> {after["migrations"]} (journal {len(NEW["journal"])}, pending {len(pending)}), duplicates {after["dup"]}; {bd}')
-                bad = shrunk(before, after)
-                row(not bad, 'rows-kept', f'{len(before["counts"])} tables, {sum(before["counts"].values())} -> {sum(after["counts"].values())} rows'
-                    + (f'; SHRANK: {bad}' if bad else '; no table shrank, no main-table id lost'))
+                try: drops, why_drops = rowlib.declared_drops(NEW['pkg'] / 'dist/drizzle', pending), ''
+                except OSError as e: drops, why_drops = {}, f'; could not read the range\'s migration SQL, so nothing is declared: {e}'
+                ok, detail = rowlib.rows_kept(before, after, drops, **SHRUNK_RULES)
+                row(ok, 'rows-kept', detail + why_drops)
                 row(after['integrity'] == ['ok'] and after['fk'] == 0, 'integrity', f'integrity_check {after["integrity"][:3]}, foreign_key_check {after["fk"]}')
                 row(aw1[0], 'audit', f'on {a.version}: {aw1[1]}')
                 # The first boot after the upgrade keeps answering: its longest /health silence in the first
@@ -741,7 +738,10 @@ try:
                 # Config: every key the home had keeps its value, unless expect.json names it; seeded user values and legacy keys survive.
                 allowed = set(EXPECT.get('config', {})) | {'__internal__.migrations.version', 'permissions.upgradeSweptVersion'}
                 under = lambda k: any(k == x or k.startswith(x + '.') for x in allowed)
-                changed = sorted(k for k in before['cfg'] if after['cfg'].get(k) != before['cfg'][k] and not under(k))
+                # A key a config migration in the range declares it removes may go (and only go: a new value still fails).
+                cfg_decl = rowlib.declared_config_removals(rowlib.load_config_removals(CONFIG_REMOVALS), OLD['version'], NEW['version'])
+                changed, cfg_gone = rowlib.config_changes(before['cfg'], after['cfg'], under, cfg_decl)
+                gone_keys = {k for k, _ in cfg_gone}
                 added = sorted(k for k in after['cfg'] if k not in before['cfg'])
                 # The seeded paths count only where the OLD build kept them through its own boot: a key the old
                 # build already drops says nothing about the candidate. At least one must be there, or the
@@ -750,9 +750,11 @@ try:
                 below = lambda p, cfg: [k for k in cfg if k == p or k.startswith(p + '.')]
                 live = [p for p in seeded if below(p, before['cfg'])]
                 dropped_by_old = [p for p in seeded if p not in live]
-                lost_seed = sorted(k for p in live for k in below(p, before['cfg']) if after['cfg'].get(k) != before['cfg'][k])
+                lost_seed = sorted(k for p in live for k in below(p, before['cfg']) if after['cfg'].get(k) != before['cfg'][k] and k not in gone_keys)
                 row(not changed and not lost_seed and bool(live), 'config',
-                    f'{len(before["cfg"])} keys; changed or removed {changed or "none"}; added {len(added)}; seeded paths the candidate kept '
+                    f'{len(before["cfg"])} keys; changed or removed {changed or "none"}; '
+                    + ''.join(f'removed as declared: {k} ({why}); ' for k, why in cfg_gone)
+                    + f'added {len(added)}; seeded paths the candidate kept '
                     f'{sum(1 for p in live if not below(p, {k: 1 for k in lost_seed}))}/{len(live)}'
                     + (f' (LOST {lost_seed})' if lost_seed else '') + (f'; already dropped by {OLD["version"]} itself: {dropped_by_old}' if dropped_by_old else ''))
                 # Second boot: nothing re-migrates.
@@ -798,12 +800,12 @@ try:
                         row(True, 'timing-backup', 'nothing pending: no pre-migration backup to time')
                     else:
                         cands, prevs, why = backup_samples(seed_copy, a.backup_rounds)
-                        mc = cands and statistics.median(cands)
-                        mp = prevs and statistics.median(prevs)
-                        ok = not why and mc <= 1.10 * mp
-                        row(ok, 'timing-backup', f'pre-migration backup on the same made-up data, median of {a.backup_rounds} interleaved: '
-                            f'candidate {mc} s vs {OLD["version"]} upgrading from {OLDER and OLDER["version"]} {mp} s (bar 1.10x); '
-                            f'runs new {cands} old {prevs}{"; " + why if why else ""}')
+                        bv = rowlib.backup_verdict(cands, prevs)
+                        nums = (f'fastest candidate {bv["min_new"]} s vs {OLD["version"]} upgrading from {OLDER and OLDER["version"]} '
+                                f'{bv["min_old"]} s = {bv["min_ratio"]:.2f}x; bar 1.10x + 10 s = {bv["bar"]} s, margin {bv["margin"]} s; medians {bv["med_new"]} s vs {bv["med_old"]} s = '
+                                f'{bv["med_ratio"]:.2f}x (printed, not judged); ') if 'min_new' in bv else ''
+                        row(not why and bv['ok'], 'timing-backup', f'pre-migration backup on the same made-up data, {a.backup_rounds} interleaved runs a side: '
+                            f'{nums}runs new {cands} old {prevs}{"; " + why if why else ""}')
                     up_home = W / 'homes/upgraded-for-timing'
                     if up_home.exists(): shutil.rmtree(up_home)
                     # An upgraded home for the candidate: the seed copy, upgraded once (its first boot is not timed).

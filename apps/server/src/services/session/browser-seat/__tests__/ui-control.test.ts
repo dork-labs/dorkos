@@ -8,6 +8,7 @@ import { logger } from '../../../../lib/logger.js';
 import { roomErrorStatus } from '../../../../routes/room-error-response.js';
 import { controlUi, getUiState, type UiCallerContext } from '../ui-control.js';
 import { uiTurnFacts } from '../ui-turn-facts.js';
+import { withInnerReads } from './inner-read-fixture.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
@@ -151,7 +152,7 @@ describe('control_ui', () => {
   it('a follow-up get_ui_state reflects the panel command issued this turn', async () => {
     await control({ action: 'open_panel', panel: 'tasks' });
 
-    const state = (await getUiState(CALLER)) as { panels: { tasks: boolean } };
+    const state = (await getUiState(withInnerReads(CALLER))) as { panels: { tasks: boolean } };
     expect(state.panels.tasks).toBe(true);
   });
 
@@ -214,7 +215,7 @@ describe('control_ui', () => {
 
 describe('get_ui_state', () => {
   it('returns default state when no client has reported one', async () => {
-    expect(await getUiState(CALLER)).toEqual({
+    expect(await getUiState(withInnerReads(CALLER))).toEqual({
       // An empty table, honestly reported: this process has no canvas service,
       // so there is nothing on it and nobody watching.
       canvas: { open: false, viewers: 0, documents: [], count: 0 },
@@ -234,7 +235,7 @@ describe('get_ui_state', () => {
 
     // The three parts the CLIENT still owns come back verbatim; the canvas part
     // is composed server-side and is never the client's opinion (§1.7).
-    expect(await getUiState(CALLER)).toEqual({
+    expect(await getUiState(withInnerReads(CALLER))).toEqual({
       ...sessionState,
       canvas: { open: false, viewers: 0, documents: [], count: 0 },
     });
@@ -315,8 +316,8 @@ describe('get_ui_state when the room service is not there', () => {
     // held it; this one did not until it was asked to (round-1 review, finding 6).
     uiTurnFacts.bindTurn(SESSION, { roomTurn: { roomId: 'r', authorId: 'a', turnId: 't' } });
 
-    await expect(getUiState(CALLER)).rejects.toBeInstanceOf(CapabilityToolError);
-    await getUiState(CALLER).catch((err: unknown) => {
+    await expect(getUiState(withInnerReads(CALLER))).rejects.toBeInstanceOf(CapabilityToolError);
+    await getUiState(withInnerReads(CALLER)).catch((err: unknown) => {
       const payload = (err as CapabilityToolError).payload as Record<string, unknown>;
       expect(payload.surface).toBe('room');
       expect(payload.roomId).toBe('r');

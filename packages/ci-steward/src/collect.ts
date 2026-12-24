@@ -15,7 +15,9 @@
  *   their reasons, new commits, ready-for-review);
  * - one compare range per release published that day, for what it shipped
  *   (`tracked.merged-to-released`, release-lead.ts);
- * - a sample of queue builds' test reports, for flaky-test-runs.
+ * - a sample of queue builds' test reports, for flaky-test-runs;
+ * - for a hand re-run of a PR test run whose PR GitHub no longer links, one
+ *   `commits/{sha}/pulls` read to name the PR (hand-reruns.ts).
  *
  * Once per run it also reads the releases, the Actions cache, and the three
  * rulesets: the merge-queue ruleset is reconciled against
@@ -45,6 +47,7 @@ import { localExportHealth } from './local-health.ts';
 import type { Config } from './schemas.ts';
 import { fetchMergedPrs, type PrFacts } from './prs.ts';
 import { failingGatesFor, priorQueueBuilds, repeatEjections } from './ejection-facts.ts';
+import { fillHandRerunPrs, handReruns } from './hand-reruns.ts';
 import { refreshOlderDays } from './refresh.ts';
 import { mergesOf, releaseContents } from './release-lead.ts';
 import {
@@ -56,30 +59,15 @@ import {
   queueBuilds,
   reviews,
   trimRun,
+  type Run,
 } from './series.ts';
 import { globalChecks, type GlobalChecks } from './rulesets.ts';
 import { deadlineMinutes, effectiveTimeouts } from './slo.ts';
 import { addDays, dayOf, dayRange, daysBetween, round, secondOfDay } from './time.ts';
 import type { WorkflowModel } from './workflows.ts';
 
-/** One workflow run, trimmed to what the collector reads. */
-export interface Run {
-  id: number;
-  path: string;
-  event: string;
-  status: string;
-  conclusion: string | null;
-  created_at: string;
-  updated_at: string;
-  run_attempt: number;
-  head_branch: string | null;
-  head_sha: string;
-  /**
-   * A rolling-bisect run (DOR-5122): a `workflow_dispatch` on main titled
-   * `bisect <sha> for run <id>` that tests an older merge, not main's head.
-   */
-  bisect?: true;
-}
+/** One workflow run; defined beside `trimRun`, its one constructor. */
+export type { Run } from './series.ts';
 
 /** Everything a collect run needs. */
 export interface CollectOptions {
@@ -194,7 +182,28 @@ interface JobRecord {
   name: string;
   conclusion: string;
   seconds: number | null;
+  /**
+   * Seconds the job waited for a runner: its start minus its run's latest
+   * attempt start. Null when either time is missing or the job predates the
+   * attempt (a re-run's earlier job), never 0 in place of unknown.
+   */
+  queuedSeconds: number | null;
   completedAt: string;
+}
+
+/**
+ * Seconds between a run's latest attempt starting (`run_started_at`, else
+ * `created_at`) and one of its jobs starting; null when unknown or negative.
+ *
+ * @param run - The job's Actions run.
+ * @param started - The check run's `started_at`, as epoch ms (NaN when missing).
+ * @internal Exported for testing.
+ */
+export function queuedSeconds(run: Run, started: number): number | null {
+  const from = Date.parse(run.run_started_at ?? run.created_at);
+  if (!Number.isFinite(from) || !Number.isFinite(started)) return null;
+  const s = Math.round((started - from) / 1000);
+  return s >= 0 ? s : null;
 }
 
 const JOB_URL = /\/actions\/runs\/(\d+)\/job\/\d+/;
@@ -246,6 +255,7 @@ function fetchShaJobs(
         name: String(c.name),
         conclusion: c.conclusion,
         seconds,
+        queuedSeconds: queuedSeconds(run, started),
         completedAt: String(c.completed_at ?? run.updated_at),
       });
     }
@@ -308,6 +318,7 @@ function addJobs(
   for (const j of jobs) {
     const g: GateDay = (snap.gates[gateKey(j.gate, j.event)] ??= {
       durations: [],
+      queued: [],
       conclusions: {},
       retried: 0,
       runs: 0,
@@ -321,6 +332,12 @@ function addJobs(
     if (j.seconds !== null && j.conclusion !== 'skipped' && j.conclusion !== 'cancelled') {
       // A job that ended after midnight still belongs to the day its run was created.
       g.durations.push([Math.round((Date.parse(j.completedAt) - dayMs) / 1000), j.seconds]);
+    }
+    if (j.queuedSeconds !== null && j.conclusion !== 'skipped' && j.conclusion !== 'cancelled') {
+      (g.queued ??= []).push([
+        Math.round((Date.parse(j.completedAt) - dayMs) / 1000),
+        j.queuedSeconds,
+      ]);
     }
     // Merge-path minutes only. `job_minutes` is what merging costs: it is the
     // numerator of `tracked.job-minutes-per-merged-pr`, which a verdict reads
@@ -447,6 +464,7 @@ function collectDay(
   snap.canary = canaryRuns(runs, config.default_branch, config.canary.workflows);
   reviews(runs, config.collect.review_workflow, snap);
   snap.desktop_release_runs = desktopReleaseRuns(runs, global.releases);
+  snap.hand_reruns = fillHandRerunPrs(gh, repo, handReruns(runs, day), runs);
   // A tag pushed late in the day may not have its release out by the time the
   // day is collected. Not a failure: the reader also looks the tag up in the
   // releases the next day's snapshot records. Said out loud so it is not a gap

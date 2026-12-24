@@ -3,8 +3,8 @@
  * function, the same one its hand routes run, on the real inbound request. Withdrawing managed
  * remote access answers every caller on its REST path and on `POST /api/capabilities/{id}/invoke`
  * with the status, code and sentence of the hand route it replaced, pinned here as literals; and
- * every refusal equals the one `POST /api/remote-access/enrolment` (`remote-access.start_setup`,
- * on the mount behind the same bar since DOR-4978) gives the same caller. Below the mount a call with no genuine pass is refused, and so
+ * every refusal equals the one `POST /api/remote-access/enrolment`, still a hand route behind the
+ * same bars, gives the same caller. Below the mount a call with no genuine pass is refused, and so
  * is another bar's pass, a look-alike or a JSON copy of a real one.
  *
  * Real auth over a test database, no mocks of our own: an owner is a row in it.
@@ -36,6 +36,7 @@ import { markIngress, type IngressKind } from '../../services/core/remote/ingres
 import { createRemoteAccessDomain } from '../../services/core/remote/reads/remote-access-report-capability.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { createRemoteAccessRoutes } from '../remote-access.js';
 
 const OWNER_ID = 'user-owner';
 const ID = 'remote-access.withdraw';
@@ -61,16 +62,8 @@ const coordinator = {
   selectMode: vi.fn(async () => ({ ok: true as const })),
   close: vi.fn(),
 };
-const domain = createRemoteAccessDomain(
-  coordinator.report,
-  async () => coordinator,
-  () => ({ canExpose: () => true, stopOwnTunnel: async () => undefined })
-);
+const domain = createRemoteAccessDomain(coordinator.report, async () => coordinator);
 const capabilities = domain.capabilities.filter((capability) => capability.id === ID);
-/** Withdrawing and starting setup, both behind the front-door bar on the mount. */
-const served = domain.capabilities.filter((capability) =>
-  [ID, 'remote-access.start_setup'].includes(capability.id)
-);
 const registry = composeRegistry([domain], { logger: noopLogger });
 
 let home: string;
@@ -108,7 +101,7 @@ beforeEach(() => {
   user = undefined;
 });
 
-/** The mount and `/invoke`, with no chain in front: the bars answer. */
+/** The mount, `/invoke` and the enrolment hand route, with no chain in front: the bars answer. */
 function app(): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
   router.use(async (c, next) => {
@@ -116,8 +109,16 @@ function app(): Hono<ApiEnv> {
     c.set('body', await c.req.json().catch(() => undefined));
     await next();
   });
-  router.route('/', createCapabilityHttpRoutes({ registry: () => registry, capabilities: served }));
+  router.route('/', createCapabilityHttpRoutes({ registry: () => registry, capabilities }));
   router.route('/api/capabilities', createCapabilitiesInvokeRoutes(registry));
+  router.route(
+    '/api/remote-access',
+    createRemoteAccessRoutes({
+      coordinator,
+      canExpose: () => true,
+      stopOwnTunnel: async () => undefined,
+    })
+  );
   return router;
 }
 
@@ -307,14 +308,14 @@ const REFUSED: readonly Row[] = [
   ],
 ];
 
-describe('who it refuses, the same on the REST path, on /invoke and when starting setup', () => {
+describe('who it refuses, the same on the REST path, on /invoke and on the hand route', () => {
   it.each(REFUSED)('%s', async (_kind, login, owner, who, caller, status, code, detail) => {
     configManager.set('auth', { enabled: login });
     ownerExists(owner);
     user = who;
     const expected = { status, code, detail };
     expect(await bothDoors(caller)).toEqual([expected, expected]);
-    // Starting setup runs the same bar first, so it refuses the same caller alike.
+    // The enrolment hand route runs the same bars first, so it refuses the same caller alike.
     expect(await send('/api/remote-access/enrolment', caller)).toEqual(expected);
     expect(withdraw).not.toHaveBeenCalled();
   });
@@ -328,7 +329,7 @@ describe('on a hub, where every request is remote (refuseOnHub)', () => {
   ];
 
   it.each(HUB)(
-    '%s: the same answer on both doors and when starting setup',
+    '%s: the same answer on both doors and the hand route',
     async (_kind, who, caller) => {
       const mutable = env as { DORKOS_SERVER_ROLE?: string };
       const before = mutable.DORKOS_SERVER_ROLE;

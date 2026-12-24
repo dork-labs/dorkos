@@ -29,12 +29,26 @@ import {
   markedBoundOf,
 } from '../../services/core/turn-power/turn-levels.js';
 import {
-  chatReadOutsideWords,
+  chatCarriesOutsideWords,
+  chatReadSources,
+  aliasClearedSpinOff,
+  chatWasCleared,
+  forgetClearedSpinOff,
+  launcherOutsideSince,
+  noteClearedSpinOff,
+  recordSpinOffStart,
   recordMarkRefused,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
+import { sourceName } from '../../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
+import { instructionFilesChangedSince } from '../../services/runtimes/shared/tools/cleared-file-reads.js';
+import { checkClaudeLaunchAccount } from '../../services/runtimes/claude-code/launch-account-check.js';
+import { recordSpinOffClear } from '../../services/core/turn-power/mark-record/mark-outcomes.js';
 import { marksForTurn } from '../../services/core/turn-power/turn-marks.js';
-import { noteSpinOffLaunch } from '../../services/core/turn-power/mark-record/start-kind.js';
+import {
+  forgetSpinOffLaunch,
+  noteSpinOffLaunch,
+} from '../../services/core/turn-power/mark-record/start-kind.js';
 import { isInsideRoomsDir } from '../../services/core/agent-identity/index.js';
 import {
   creditsModelRefusal,
@@ -60,11 +74,35 @@ export const startServices: StartServices = {
   carriedHoldOf: (...args) => carriedHoldOf(...args),
   lastTurnLevelOf: (...args) => lastTurnLevelOf(...args),
   markedBoundOf: (...args) => markedBoundOf(...args),
-  chatReadOutsideWords: (...args) => chatReadOutsideWords(...args),
+  // Only `startCarriesWords` reads it: what a spin-off carries, so a Record only read counts.
+  chatReadOutsideWords: (...args) => chatCarriesOutsideWords(...args),
   recordMarkRefused: (...args) => recordMarkRefused(...args),
   sendingChatHolds: (...args) => sendingChatHolds(...args),
   marksForTurn: (...args) => marksForTurn(...args),
   noteSpinOffLaunch: (...args) => noteSpinOffLaunch(...args),
+  noteClearedSpinOff: (...args) => noteClearedSpinOff(...args),
+  aliasClearedSpinOff: (...args) => aliasClearedSpinOff(...args),
+  recordSpinOffStart: (...args) => recordSpinOffStart(...args),
+  launcherSourceNames: (chat) => [...new Set(chatReadSources(chat).map(sourceName))],
+  launchInstructionsClean: (launcher, cwd, agentPath, claudeRoot) => {
+    const since = launcherOutsideSince(launcher);
+    return since !== undefined && !instructionFilesChangedSince(cwd, agentPath, since, claudeRoot);
+  },
+  launchClaudeRoot: async (runtime, cwd, accountHint) => {
+    if (runtime !== 'claude-code') return undefined;
+    try {
+      // The launch ladder's own answer, as the turn will run it: the person's pick, the agent's
+      // pinned account, then the defaults.
+      const launch = await checkClaudeLaunchAccount({ cwd, hintId: accountHint });
+      return launch.ok ? launch.root : null;
+    } catch {
+      return null;
+    }
+  },
+  chatWasCleared: (...args) => chatWasCleared(...args),
+  forgetClearedSpinOff: (...args) => forgetClearedSpinOff(...args),
+  forgetSpinOffLaunch: (...args) => forgetSpinOffLaunch(...args),
+  recordSpinOffClear: (...args) => recordSpinOffClear(...args),
   isInsideRoomsDir: (...args) => isInsideRoomsDir(...args),
   creditsModelRefusal: (...args) => creditsModelRefusal(...args),
   sessionRunsOnCredits: (...args) => sessionRunsOnCredits(...args),

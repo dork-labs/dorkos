@@ -25,6 +25,7 @@ import {
 import { ConnectorEventNativeDestination } from '../../services/connectors/events/channel-destination.js';
 import { createAgentSubjectResolver } from '../../services/relay/initiate-consent.js';
 import { ConnectorEventDeliveryService } from '../../services/connectors/events/delivery-service.js';
+import { connectorEventAppDelivery } from './capability-wiring/connector-event-mini-apps.js';
 import { ConnectorAgentRequestService } from '../../services/connectors/agent-request-service.js';
 import { connectorAgentRequestsChangedAnnouncer } from '../../services/core/streams/screen/live-change-broadcasts.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
@@ -40,6 +41,7 @@ import { turnPort } from '../../services/runs/index.js';
 import { getMessageQueueStore } from '../../services/session/message-queue-store.js';
 import { wireProtectedStarts } from '../protected-starts.js';
 import { handBackProtectedLaunches } from '../../services/session/turn-port/protected-line.js';
+import { registerRoomWriteHolds } from './capability-wiring/room-write-holds.js';
 
 /** What {@link wireDocDelivery} reads from the startup steps before it. */
 export interface WireDocDeliveryInput {
@@ -113,6 +115,8 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
     activityService,
     sessionConnectorAttachmentStore,
   } = built;
+  // A marked turn's canvas write into a room with anyone outside the team asks first.
+  registerRoomWriteHolds({ channelScope: (id) => docChannelHttp.channels.getChannel(id)?.scope });
   const docPump = new DocBatchDeliveryPump({
     db,
     store: docChannelHttp.channels,
@@ -223,6 +227,7 @@ export function wireDocDelivery(refs: ServerRefs, built: WireDocDeliveryInput) {
           kind: scope.destinationKind,
           id: scope.destinationId,
         }),
+      apps: connectorEventAppDelivery(refs, db, managedEventConsent.stage),
     });
     refs.connectorAgentRequests = new ConnectorAgentRequestService({
       db,

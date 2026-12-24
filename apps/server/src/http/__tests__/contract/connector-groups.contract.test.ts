@@ -1054,7 +1054,9 @@ describe('contract: the connector groups, driven by hand (login off)', () => {
       path: `/api/connectors/apps/gmail/actions?providerInstanceId=${providerInstanceId}`,
       expect: {
         status: 200,
-        headers: { 'cache-control': 'private, no-store' },
+        // `connectors.list_app_actions` on the capability mount (DOR-4978): its `noStore` sends
+        // `no-store`, which already keeps every cache, shared or private, from storing it.
+        headers: { 'cache-control': 'no-store' },
         schema: z
           .object({
             status: z.literal('listed'),

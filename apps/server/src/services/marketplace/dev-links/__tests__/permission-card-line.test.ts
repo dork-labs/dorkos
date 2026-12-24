@@ -80,3 +80,29 @@ describe('the wake grants on a dev-link card', () => {
     );
   });
 });
+
+describe('the connection events on a dev-link card', () => {
+  // Purpose: a yes records each service's events (one-wake §10.3), so the card names
+  // them and the line reads back to the same set; without that, the retry was refused.
+  it.each([
+    { runtime: 'subprocess' as const, starts: 'runs separately; no internet; ' },
+    { runtime: 'in-process' as const, starts: 'only screens; ' },
+  ])('names the events of a $runtime app and reads them back', ({ runtime, starts }) => {
+    const set: ApprovedPermissionSet = {
+      runtime,
+      net: [],
+      run: [],
+      agents: false,
+      slots: ['pages'],
+      connectionEvents: { linear: ['issue.created'], github: ['push', 'pull_request.opened'] },
+    };
+    const line = describePermissionSet(set, false);
+    expect(line).toBe(
+      `${starts}events from github: pull_request.opened, push; events from linear: issue.created; shows in a page`
+    );
+    expect(parsePermissionSet(line)).toEqual({
+      ...set,
+      connectionEvents: { github: ['pull_request.opened', 'push'], linear: ['issue.created'] },
+    });
+  });
+});

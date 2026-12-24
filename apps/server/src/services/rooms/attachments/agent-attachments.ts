@@ -47,7 +47,7 @@ import { RoomError } from '../room-errors.js';
 import { roomWorktreeSlug } from '../../core/room-worktree-name/room-worktree-name.js';
 import { SAFE_ROOM_ID } from '../repo/room-repo-store.js';
 import { sanitizeAttachmentName, storedExtension } from './attachment-paths.js';
-import type { AttachmentRowStore } from './attachment-row-store.js';
+import { attachmentContentHash, type AttachmentRowStore } from './attachment-row-store.js';
 import type { RoomAttachmentStore } from './room-attachment-store.js';
 
 /** The upload bounds an agent's attachment answers to — the person's, exactly. */
@@ -356,6 +356,7 @@ export async function stageAgentAttachments(request: AgentAttachmentRequest): Pr
           size: bytes.byteLength,
           preview: sniffed ? ('image' as const) : null,
           url,
+          contentSha256: attachmentContentHash(bytes),
         },
         new Date().toISOString()
       );

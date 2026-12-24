@@ -5,6 +5,7 @@
 import type { MeshCore } from '@dorkos/mesh';
 import type { TaskStore } from '../task-store.js';
 import { configManager } from '../../core/config-manager.js';
+import { isDorkBotOn } from '../../../lib/dorkbot/dorkbot-switch.js';
 import { ScheduleNotices } from './schedule-notices.js';
 import { scheduleNoticeRoom, type ScheduleNoticeRoomDeps } from './schedule-notice-room.js';
 
@@ -34,8 +35,10 @@ export function wireScheduleNotices(
       // same default teammate as their direct chat, without impersonating it.
       const defaultName = configManager.getAll().agents.defaultAgent;
       const agents = deps.mesh?.listWithPaths() ?? [];
+      // With DorkBot off there is no DorkBot fallback (spec `send-to-an-agent` §13.1).
       const fallback =
-        agents.find((a) => a.name === defaultName) ?? agents.find((a) => a.name === 'dorkbot');
+        agents.find((a) => a.name === defaultName) ??
+        (isDorkBotOn() ? agents.find((a) => a.name === 'dorkbot') : undefined);
       return {
         path: fallback?.projectPath ?? null,
         name: fallback?.name ?? 'Agent',

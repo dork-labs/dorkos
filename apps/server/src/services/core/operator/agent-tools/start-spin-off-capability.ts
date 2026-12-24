@@ -118,6 +118,7 @@ async function nativeCaller(deps: CapabilityDeps, context: CapabilityHandlerCont
     neverAsks,
     unattended,
     raisedCard: context.permissionAsked === true,
+    ...(context.signal ? { signal: context.signal } : {}),
     async assertCurrent() {
       await owner.assertCurrent();
       const now = owner.read();
@@ -147,6 +148,7 @@ function callerOf(context: CapabilityHandlerContext) {
     agentPath: identity.agentPath,
     // The gate's own view: a call that came through a card passes no Full on unnamed.
     raisedCard: context.permissionAsked === true,
+    ...(context.signal ? { signal: context.signal } : {}),
     ...(facts
       ? {
           runtime: facts.runtime ?? '',

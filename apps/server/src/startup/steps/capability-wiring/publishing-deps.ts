@@ -13,6 +13,7 @@
 import { clampPublishingLimits } from '@dorkos/shared/config-schema';
 import type { MeshCore } from '@dorkos/mesh';
 import type { PublishingDeps } from '../../../services/publishing/publishing-deps.js';
+import type { WireRoomsResult } from '../rooms.js';
 
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
 import {
@@ -25,7 +26,7 @@ import { configManager } from '../../../services/core/config-manager.js';
 import { EncryptedFileCredentialStore } from '../../../services/core/credential-provider.js';
 import {
   recordMarkRefused,
-  turnReadOutsideWords,
+  keptGateHolds,
 } from '../../../services/core/turn-power/outsider-turn.js';
 import { recordAudit, runAsAgent } from '../../../services/record/audit/audit-trail.js';
 import { createCloudPublishKeySource } from '../../../services/publishing/cloud-publish-key.js';
@@ -66,9 +67,11 @@ function readCopyLimits(read: (key: string) => unknown): PublishCopyLimits {
  * the agent registry.
  *
  * @param meshCore - The agent registry, read per call; absent before mesh starts.
+ * @param roomStore - This computer's rooms, for the room a page's chat sat in.
  */
 export function publishingDepsFor(
-  meshCore: () => MeshCore | undefined
+  meshCore: () => MeshCore | undefined,
+  roomStore: Pick<WireRoomsResult['roomStore'], 'getRoom' | 'sessionLedger'>
 ): Pick<CapabilityDeps, 'publishingDeps'> {
   const dorkHome = resolveDorkHome();
   const keys = createPublishingKeyStore(new EncryptedFileCredentialStore(dorkHome));
@@ -95,8 +98,23 @@ export function publishingDepsFor(
     sharingOn: () => configManager.getDot('publishedPages.enabled') === true,
     agentFolderOf: (agentId) => meshCore()?.agentRegistry.get(agentId)?.projectPath,
     agentIdOf: (folder) => meshCore()?.getByPath(folder)?.id,
+    agentNameOf: (agentId) => {
+      const agent = meshCore()?.get(agentId);
+      return agent?.displayName ?? agent?.name;
+    },
+    // What a person calls the room: `#slug` for a channel, the title otherwise (`roomDisplayTitle`).
+    roomOfChat: (chatId) => {
+      const roomId = roomStore.sessionLedger.bindingForSession(chatId)?.roomId;
+      const room = roomId ? roomStore.getRoom(roomId) : undefined;
+      if (!room) return undefined;
+      return {
+        roomId: room.id,
+        name: room.kind === 'channel' && room.slug ? `#${room.slug}` : room.title,
+      };
+    },
+    // A page outsiders read is an outside send: a gate the Outside text switch never lifts (D9).
     turnReadOutsideWords: (context) =>
-      turnReadOutsideWords(context.sessionId, context.identity?.agentPath),
+      keptGateHolds(context.sessionId, context.identity?.agentPath),
     recordMarkRefused: (context, action) =>
       recordMarkRefused(
         { sessionId: context.sessionId, agentPath: context.identity?.agentPath },
@@ -104,7 +122,12 @@ export function publishingDepsFor(
         'page-share'
       ),
     markOutside: (context) =>
-      markCallerTurnOutsider(context, { kind: 'dorkos-tool', tool: 'page-read' }),
+      // A published page holds words another turn stored: carried, so no arrival time is kept.
+      markCallerTurnOutsider(
+        context,
+        { kind: 'dorkos-tool', tool: 'page-read' },
+        { carried: true }
+      ),
     audit: (context, input) =>
       runAsAgent(context.identity, context.sessionId, () => void recordAudit(input), {
         inSession: context.mcpServer === 'in-session',

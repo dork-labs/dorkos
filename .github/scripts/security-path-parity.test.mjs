@@ -1,7 +1,7 @@
 /* global URL */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,21 +21,9 @@ const referenceList = readFileSync(
 const reference = joinPathEntries(referenceList);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-test('gate pattern equals Security reference and the installed interim checker', () => {
+test('gate pattern equals Security reference', () => {
   assert.equal(securityPathPattern(), reference, 'the gate reads another list than the reference');
   assert.ok(securityDeepPathPattern(), 'the deep-review list is missing');
-  // The host-only interim checker is deliberately absent on CI. Its reviewed
-  // snapshot above always runs; a local installation must also match directly.
-  const common = execFileSync('git', ['rev-parse', '--git-common-dir'], {
-    cwd: root,
-    encoding: 'utf8',
-  }).trim();
-  const interim = resolve(root, common, '..', '.temp/coord/security-paths-check.sh');
-  if (existsSync(interim)) {
-    const pattern = /^re='([^']+)'$/m.exec(readFileSync(interim, 'utf8'))?.[1];
-    assert.ok(pattern, 'interim checker pattern missing');
-    assert.equal(securityPathPattern(), pattern, 'the list differs from the live interim checker');
-  }
 });
 
 /** The entries of a list, one per non-empty line, trimmed, in order. */
@@ -51,7 +39,7 @@ const swiftList = () =>
     readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8')
   )?.[1];
 
-test('the approval helper shows Dorian the same gate pattern', () => {
+test('the approval helper shows the owner the same gate pattern', () => {
   const copy = swiftList();
   assert.ok(copy, 'tools/security-approve/Policy.swift has no gatePathEntries block');
   assert.equal(joinPathEntries(copy), reference, 'Policy.swift gatePathEntries differs');
@@ -239,6 +227,18 @@ const additions = [
   ],
   ['packages/shared/src/space-computers.ts', 'packages/shared/src/space-computers-old.ts'],
   ['apps/server/src/startup/space-computers.ts', 'apps/server/src/startup/space-computer.ts'],
+  // W15 (Security's S4 on #6192): the hand-over that signs a remote run's rules, the hub's key
+  // audit, the steps run once the server listens, and a background copy's deadline.
+  [
+    'apps/server/src/startup/computers/remote-hand-over.ts',
+    'apps/server/src/startup/computers/remote-task-frame.ts',
+  ],
+  ['apps/server/src/startup/hub/key-audit.ts', 'apps/server/src/startup/hub/key-audits.ts'],
+  [
+    'apps/server/src/startup/steps/after-listen.ts',
+    'apps/server/src/startup/steps/before-listen.ts',
+  ],
+  ['apps/server/src/config/background-deadline.ts', 'apps/server/src/config/deadline.ts'],
   // DOR-5484 (C10-3): the tools port (its tool source is under startup/agent-tool-reach/).
   [
     'apps/server/src/services/tools-port/run-of-call.ts',
@@ -474,6 +474,31 @@ for (const [match, miss, deep] of [
   [`${S}/core/tool-names/tool-names.ts`, `${S}/core/tool-name/x.ts`, false],
   // C6 (DOR-5272): the person gate, which hands core/auth's checks to the computer side.
   [`${S}/core/person-gate/person-gate.ts`, `${S}/core/person-gates/person-gate.ts`, true],
+  // C15 (§5.11): the browser seat's room writes left ui-control.ts for the rooms' inner calls.
+  [`${S}/rooms/seat/seat-room-caller.ts`, `${S}/rooms/seats/x.ts`, false],
+  // C15 kit (W13): get_session_count's kit tool, which a kit runner runs on the computer.
+  [
+    `${S}/session/running-chats/chat-count-kit-tool.ts`,
+    `${S}/session/running-chats/chat-count-kit-tools.ts`,
+    false,
+  ],
+  // C15 (§5.11): the canvas's inner reads, and the browser-seat files that call them.
+  [`${S}/canvas/seat/session-document-capability.ts`, `${S}/canvas/seats/x.ts`, false],
+  [
+    `${S}/session/browser-seat/room-canvas-write.ts`,
+    `${S}/session/browser-seat/handlers.ts`,
+    false,
+  ],
+  [
+    `${S}/session/browser-seat/read-canvas-document.ts`,
+    `${S}/session/browser-seat/read-canvas-documents.ts`,
+    false,
+  ],
+  [
+    `${S}/session/browser-seat/ui-state-report.ts`,
+    `${S}/session/browser-seat/ui-state-fold.ts`,
+    false,
+  ],
 ]) {
   test(`${match.slice(S.length + 1)} is on the main list${deep ? ' and the deep list' : ' only'}`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);

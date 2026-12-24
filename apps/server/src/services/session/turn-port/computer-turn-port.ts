@@ -4,11 +4,11 @@
  * the space face saved takes exactly the path every other message takes, and
  * the dispatcher's own hook writes its moments on the run (§4.7).
  *
- * Only `services/runs` calls it, through the face `turn-port/index.ts` hands out
- * (`computer-face.ts`); startup builds it here and installs it. Its requests
- * are plain data (`TurnStartRequest`); what used to be passed beside a
- * message as live objects is resolved here: the runtime and the projector by
- * the launch path itself, Mesh and the room binding as startup references.
+ * Only `services/runs` calls it, through `turn-port/index.ts`; startup builds
+ * and installs it. Its requests are plain data (`TurnStartRequest`): the
+ * runtime and the projector are resolved by the launch path, Mesh and the room
+ * binding read from startup references. A command intent runs on its own path
+ * (`command-intent-launch.ts`).
  *
  * **What it answers.** `accepted`, or a refusal from the closed list in
  * `@dorkos/shared/turn-port`:
@@ -24,17 +24,14 @@
  *
  * **Where the words wait.** A run whose words wait in the composer
  * (`wordsWaitInComposer`) is queued as a row, recorded on its run; never a
- * continuation after a restart, whose words are DorkOS's own. Any other
- * run is handed to the dispatcher without one (`wordsAtSource`): never forced
- * at its wait bound, and handed back to the space side when a launch starts
- * no turn (transition 8, its `start_turn` back to `pending`).
+ * continuation after a restart, whose words are DorkOS's own. Any other run is
+ * handed over without one (`wordsAtSource`): never forced at its wait bound,
+ * and handed back when a launch starts no turn (transition 8).
  *
  * **Who it runs as.** The lock identity names the run, and a mini app's run
  * keeps the extension's prefix, so its turn carries the outsider mark as a
- * mini app's message always has (DOR-4594). A beat's run takes the
- * heartbeat's prefix, so its turn is recorded as a beat chat's. A message sent
- * from the web keeps the relay's prefix, so it is never read as the owner's
- * own clean send (DOR-4693). A chat message runs as the chat that sent it
+ * mini app's message always has (DOR-4594); a beat's takes the heartbeat's;
+ * a web message keeps the relay's, never read as the owner's clean send (DOR-4693). A chat message runs as the chat that sent it
  * (`askedByRef`), which is how the dispatcher holds it to that chat's level,
  * keeps it behind the person's words and joins it with its neighbours; one
  * that names no sending chat is refused before anything is queued (T6). A
@@ -43,21 +40,17 @@
  * sender called it itself (T6b). A message sent by the chat box runs under
  * its window's id and carries the launch details the route always handed the
  * launch path (`chatBox`, T6c), checked in `chat-box-launch.ts`; a steer or a
- * stage that lands without a turn ends its run `superseded` at once.
- *
- * **What a waiting caller hears.** `handOver` answers what `start` answers,
- * plus what this Mac's launch path said: the receipt of an accepted run, or
- * the sentence of a refusal. A caller handing its run over now (a spin-off,
- * the web relay) shows those, as it did when it called the launch path itself.
+ * stage that lands without a turn ends its run `superseded` at once. `handOver`
+ * answers what `start` does, plus an accepted run's receipt or a refusal's sentence.
  *
  * @module services/session/turn-port/computer-turn-port
  */
 import type { MeshCore } from '@dorkos/mesh';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, TurnPermissionBound } from '@dorkos/shared/agent-runtime';
 import {
   isRelayOrigin,
-  originCarriesOutsideWords,
   personsOwnStart,
+  startWords,
   TurnStartRequestSchema,
   wordsWaitInComposer,
   type RefusalReason,
@@ -99,11 +92,24 @@ import { chatMessageLaunchOf, type TodoLaunchReader } from './chat-message-launc
 import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
-import { stopChatBackground } from './stop-background-work.js';
-import { launchReadsOf, watcherWakeRefusal, type LaunchRegistry } from './launch-reads.js';
+import { pauseHere, resumeHere } from './pause/pause-set.js';
+import type { AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
+import { answerRunTurnWith } from './intents/answer-run-turn.js';
+import {
+  holdsChatBackground,
+  stopChatBackground,
+  stopRunTaskWith,
+} from './stop-background-work.js';
+import {
+  launchReadsOf,
+  wakeOnlyBounds,
+  watcherWakeRefusal,
+  type LaunchRegistry,
+} from './launch-reads.js';
 import type { ComputerTurnPort, HandOverResult } from './computer-face.js';
 import { turnPortClientId } from './client-id.js';
 import { launchRoomTurn, type RoomLaunchDeps } from './room-launch.js';
+import { launchCommandIntent, turnTrustOf } from './intents/command-intent-launch.js';
 import { extensionStartHandover, type ExtensionStartDestination } from './extension-start.js';
 
 /** What the computer face needs at startup. */
@@ -165,7 +171,11 @@ export interface ComputerTurnPortDeps {
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (
     sessionId: string
-  ) => Promise<Pick<AgentRuntime, 'stopBackgroundWork' | 'holdsBackgroundWork'>>;
+  ) => Promise<
+    Pick<AgentRuntime, 'stopBackgroundWork' | 'holdsBackgroundWork' | 'stopTask'> & AnswerRuntime
+  >;
+  /** The chat a run ran in, for a task stop after its turn ended. */
+  chatOfRun?: (runId: string) => string | undefined;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -230,6 +240,7 @@ function clientIdOf(runId: string, origin: TurnOrigin): string {
  */
 export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurnPort {
   const dispatch = deps.dispatch ?? dispatchSessionMessage;
+  const stopTask = stopRunTaskWith(deps.runtimeOf, deps.chatOfRun);
   // Hand-overs still inside the launch path (its awaits before the dispatcher
   // has the plan): held as surely as a pending or launching one.
   const inFlight = new Set<string>();
@@ -256,10 +267,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     if (prepared && !holdsCappedLaunch(prepared.reservation, request))
       return { answer: { refused: 'chat_busy' }, capFull: true };
     if (request.room) return handOverRoom(request, request.room);
-    // A continuation after a restart (attempt 2 on) carries DorkOS's own
-    // words, never a person's: they stay at their source, out of every
-    // composer, whatever origin it copied from the turn it picks up (§7.3).
-    // A run with a deadline never waits as a row either (§3.5, T7).
+    // A continuation (attempt 2 on, §7.3) carries DorkOS's own words, never a person's: they
+    // stay at their source, out of every composer, whatever origin it copied. A run with a
+    // deadline never waits as a row either (§3.5, T7).
     const composer = wordsWaitInComposer(request) && request.attempt === 1;
     const chatBusy = chatBusyFor(request);
     if (!composer && chatBusy) return { answer: { refused: 'chat_busy' } };
@@ -279,6 +289,9 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       return { answer: { refused: 'runtime_mismatch' } };
     const unreachable = watcherWakeRefusal(request, deps.registry);
     if (unreachable) return { answer: { refused: unreachable } };
+    // A wake into a scheduled run's chat or an agent's direct chat (one-wake §4.6, O14).
+    const wakeBounds = wakeOnlyBounds(request, deps.registry);
+    const ceiling = boundsBoth(request.permissionCeiling, wakeBounds?.permissionCeiling);
     let agentPath: string | undefined;
     if (request.agentId !== undefined) {
       agentPath = deps.meshCore()?.getProjectPath(request.agentId);
@@ -301,9 +314,18 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       const lineHolds = protectedTurn.lineHolds;
       protectedTurn.lineHolds = () => lineHolds?.() !== false && prepared.ownerIsCurrent();
     }
+    // A command intent runs under the identity its typed message would (W9).
+    if (request.commandIntent && !deps.registry) {
+      throw new Error('This computer does not run command intents');
+    }
     // Nothing awaits between admission's cap check and the launch path's own
     // claim of a slot, which it takes before its first await.
     inFlight.add(request.runId);
+    if (request.commandIntent && deps.registry) {
+      return launchCommandIntent(deps.registry, request, clientId, ceiling).finally(() =>
+        inFlight.delete(request.runId)
+      );
+    }
     const result = await dispatchOrRefuse(dispatch, {
       sessionId: request.sessionId,
       origin: request.origin,
@@ -314,7 +336,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       ...(agentRun ? { chatBirthSource: { agentRun } } : {}),
       ...(composer ? {} : { wordsAtSource: true as const }),
       request: {
-        content: request.content,
+        content: startWords(request),
         ...(request.cwd !== undefined ? { cwd: request.cwd } : {}),
         ...(agentPath !== undefined ? { agentPath } : {}),
         ...(request.seedContext !== undefined ? { seedContext: request.seedContext } : {}),
@@ -331,15 +353,11 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       // A composer's words into a busy chat add no turn beside the running one.
       countsTowardLaunchCap:
         !personsOwnStart(request) && request.origin.kind !== 'room' && !(composer && chatBusy),
-      ...(request.permissionCeiling !== undefined
-        ? { permissionCeiling: request.permissionCeiling }
-        : {}),
-      ...(request.unattended ? { unattended: true } : {}),
+      ...(request.unattended || wakeBounds ? { unattended: true } : {}),
       ...(request.continuationHold ? { continuationHold: true as const } : {}),
       // The space side's rule over the origin it sent: the computer adds, never sources (§6.4).
-      ...(request.carriedMarks || originCarriesOutsideWords(request.origin)
-        ? { carriedMarks: request.carriedMarks ?? { outsider: true as const } }
-        : {}),
+      // A wake's own bounds tighten the ceiling, never loosen it (one-wake §4.6).
+      ...turnTrustOf(request, ceiling),
       turnOptions: {
         ...(request.systemPromptAppend !== undefined
           ? { systemPromptAppend: request.systemPromptAppend }
@@ -439,19 +457,14 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       return true;
     },
     removeQueued: (sessionId, runId) => cancelQueuedMessage(sessionId, runId) !== undefined,
-    async stop(runId) {
-      // Only this run's own turn: the queue and any other run are left alone (§3.6).
-      return stopRunTurn(runId);
-    },
+    // Only this run's own turn, or one item of it: the queue and any other run are left alone.
+    stop: async (runId, backgroundWorkId) =>
+      backgroundWorkId === undefined ? stopRunTurn(runId) : stopTask(runId, backgroundWorkId),
+    answer: answerRunTurnWith(deps.runtimeOf),
+    pause: (pause, runIds) => pauseHere(pause, runIds, { holds, stop: stopRunTurn }),
+    resume: resumeHere,
     stopBackgroundWork: (sessionId) => stopChatBackground(deps.runtimeOf, sessionId),
-    async holdsBackgroundWork(sessionId) {
-      try {
-        const runtime = await deps.runtimeOf?.(sessionId);
-        return runtime?.holdsBackgroundWork?.(sessionId) === true;
-      } catch {
-        return false;
-      }
-    },
+    holdsBackgroundWork: (sessionId) => holdsChatBackground(deps.runtimeOf, sessionId),
     // The three launch reads (T17c), when startup handed this face the runtimes to read.
     ...(deps.registry
       ? launchReadsOf({ registry: deps.registry, roomSessionPlace: deps.roomSessionPlace })
@@ -506,4 +519,26 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       }
     },
   };
+}
+
+/**
+ * One ceiling that is no looser than either: a list of bounds resolves to the
+ * strictest of them (`resolveCeilingLevel`), so the space side's ceiling and a
+ * wake's bound both hold.
+ *
+ * @param sent - The ceiling the start carried.
+ * @param added - The one this computer adds.
+ */
+function boundsBoth(
+  sent: TurnStartRequest['permissionCeiling'],
+  added: TurnPermissionBound | undefined
+): TurnStartRequest['permissionCeiling'] {
+  if (added === undefined) return sent;
+  if (sent === undefined) return added;
+  const bounds: readonly TurnPermissionBound[] = Array.isArray(sent)
+    ? (sent as readonly TurnPermissionBound[])
+    : [sent as TurnPermissionBound];
+  // An empty list is read-only, stricter than anything added: keep it as it is.
+  if (bounds.length === 0) return sent;
+  return [...bounds, added];
 }

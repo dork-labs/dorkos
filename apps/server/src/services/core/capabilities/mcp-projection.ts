@@ -420,6 +420,10 @@ function invokeThroughRegistry(
     ...(context?.mcpServer ? { mcpServer: context.mcpServer } : {}),
     // The home's proof of an agent computer (W12): dropped here, the wire table never ran.
     ...(context?.wireComputer ? { wireComputer: context.wireComputer } : {}),
+    // The tools port's door to the call's inner tools, and an inner call's outer id (§5.11).
+    // Only the port sets them; without this line no in-session or loopback handler had a door.
+    ...(context?.subCall ? { subCall: context.subCall } : {}),
+    ...(context?.subCallOf ? { subCallOf: context.subCallOf } : {}),
     ...((signal ?? context?.signal) ? { signal: signal ?? context?.signal } : {}),
     ...(approvalToken ? { approvalToken } : {}),
     retryChannel: 'mcp-argument',

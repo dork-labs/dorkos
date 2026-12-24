@@ -513,7 +513,9 @@ describe('viewer sessions on the real HTTP chain', () => {
       await registry.close();
       await f.cleanup();
     }
-  });
+    // Six real routes through the cookie/proof chain take ~4.7–5.2s on CI runners,
+    // right at vitest's 5s default; one timed out at 5.8s on #6135.
+  }, 20_000);
 
   it.each([
     ['malformed', { title: 12, text: '' }, false],

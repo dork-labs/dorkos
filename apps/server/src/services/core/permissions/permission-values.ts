@@ -36,7 +36,8 @@ export type PermissionErrorCode =
   | 'UNKNOWN_TRUSTED_SOURCE'
   | 'TOO_MANY_TRUSTED_SOURCES'
   | 'TRUSTED_SOURCE_NEVER_MATCHES'
-  | 'TRUSTED_SOURCE_NOT_YET';
+  | 'TRUSTED_SOURCE_BAD_SCOPE'
+  | 'MCP_SERVER_UNBOUND';
 
 /** A permission write the service refused, with the HTTP status that fits it. */
 export class PermissionError extends Error {
@@ -253,7 +254,8 @@ type StoredDefaults = { areas: Record<string, string>; actions: Record<string, s
  *
  * @param expect - What the caller judged the move against, when it says.
  * @param config - The preset and changes as stored now.
- * @throws {PermissionError} `PERMISSIONS_CHANGED` (409) when they differ.
+ * @throws {PermissionError} `PERMISSIONS_CHANGED` when they differ, which every door answers
+ *   `412 precondition_failed` (`routes/permission-refusals.ts`).
  */
 export function refuseStalePresetMove(
   expect: { preset: string | null; defaults: unknown } | undefined,
