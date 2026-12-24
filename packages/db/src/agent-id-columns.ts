@@ -79,6 +79,7 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'canvas_doc_channels', columns: [id('opener_agent_id')] },
   { table: 'canvas_doc_grants', columns: [id('opener_agent_id'), id('target_agent_id')] },
   { table: 'chat_agent_dms', columns: [id('to_agent_id')] },
+  { table: 'chat_computer_bindings', columns: [id('agent_id')] },
   { table: 'chat_messages', columns: [id('from_agent_id')] },
   // The space keeps the id it was enrolled with until DOR-5610; the join to it
   // is this table's remote member id, which does not change.

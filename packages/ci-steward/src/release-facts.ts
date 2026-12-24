@@ -1,7 +1,8 @@
 /**
  * The two snapshot facts `tracked.merged-to-released` joins (release-lead.ts):
- * the day's merge commits and what each of the day's releases shipped. Kept
- * out of data.ts, which holds every other snapshot schema, by its line limit.
+ * the day's merge commits and what each of the day's releases shipped, and the
+ * Desktop Release runs `tracked.desktop-release-wall-clock` reads. Kept out of
+ * data.ts, which holds every other snapshot schema, by its line limit.
  */
 import { z } from 'zod';
 
@@ -41,3 +42,28 @@ export const ReleaseContentsSchema = z
   .strict();
 /** One published release and the commits it shipped. */
 export type ReleaseContents = z.infer<typeof ReleaseContentsSchema>;
+
+/**
+ * One run of the Desktop Release workflow, with the GitHub Release its ref
+ * names (`tracked.desktop-release-wall-clock`).
+ *
+ * Every run of the workflow is kept, whatever its event, and the metric's
+ * population rules (tag pushes only, the earliest run per tag, nothing slower
+ * than 24 hours) are applied by the reader, `desktopReleaseWallClock` in
+ * verdicts.ts. Keeping the raw runs is what lets the earliest-run rule look
+ * across a day boundary, and lets a rule change without re-collecting.
+ */
+export const DesktopReleaseRunSchema = z
+  .object({
+    /** The run's head branch: the tag, for a tag push. */
+    ref: z.string(),
+    /** `push` for a tag push; `workflow_dispatch` runs are kept and never counted. */
+    event: z.string(),
+    /** The run's `created_at`. */
+    started: z.string(),
+    /** The ref's published GitHub Release when the day was collected; null when none was (draft, missing, or not yet). */
+    published_at: z.string().nullable(),
+  })
+  .strict();
+/** One run of the Desktop Release workflow. */
+export type DesktopReleaseRun = z.infer<typeof DesktopReleaseRunSchema>;

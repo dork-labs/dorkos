@@ -25,6 +25,7 @@ import type { QueuedMessage } from '@dorkos/shared/schemas';
 import { getMessageQueueStore, toQueuedMessage } from './message-queue-store.js';
 import type { MoveTarget } from './message-queue-store.js';
 import { queueKeyOf } from './resolution/session-key-registry.js';
+import { remoteQueueFor } from './remote-queue/remote-queue-seat.js';
 import {
   cancelPendingDispatch,
   emitQueueUpdate,
@@ -80,6 +81,9 @@ export function editQueuedMessage(
   messageId: string,
   edit: QueuedMessageEdit
 ): QueuedMessage | 'not-yours' | 'package-command' | undefined {
+  // A chat bound to another computer keeps its words on the home's remote queue (W15).
+  const remote = remoteQueueFor(sessionId);
+  if (remote) return announced(sessionId, remote.edit(sessionId, messageId, edit));
   const store = getMessageQueueStore();
   if (!store || !isQueuedOn(sessionId, messageId)) return undefined;
   // Another chat's message is not the person's to reword (DOR-3060). Its row
@@ -127,6 +131,8 @@ export function cancelQueuedMessage(
   sessionId: string,
   messageId: string
 ): QueuedMessage | undefined {
+  const remote = remoteQueueFor(sessionId);
+  if (remote) return announced(sessionId, remote.remove(sessionId, messageId));
   const store = getMessageQueueStore();
   if (!store || !isQueuedOn(sessionId, messageId)) return undefined;
   cancelPendingDispatch(messageId);
@@ -168,6 +174,12 @@ export function cancelQueuedMessage(
  *   queue was already empty
  */
 export function clearQueuedMessages(sessionId: string): QueuedMessage[] {
+  const remote = remoteQueueFor(sessionId);
+  if (remote) {
+    const removed = remote.clear(sessionId);
+    if (removed.length > 0) emitQueueUpdate(sessionId);
+    return removed;
+  }
   const store = getMessageQueueStore();
   if (!store) return [];
   const queueKey = queueKeyOf(sessionId);
@@ -178,4 +190,13 @@ export function clearQueuedMessages(sessionId: string): QueuedMessage[] {
   // message is cancelled with the rest, but handing it back as a draft would let
   // a Send put that agent's words to the model as the person's own (DOR-3060).
   return removed.filter((row) => !isChatClientId(row.enqueuedBy)).map(toQueuedMessage);
+}
+
+/** A remote queue's change, announced to every window like this Mac's. */
+function announced(
+  sessionId: string,
+  message: QueuedMessage | undefined
+): QueuedMessage | undefined {
+  if (message) emitQueueUpdate(sessionId);
+  return message;
 }

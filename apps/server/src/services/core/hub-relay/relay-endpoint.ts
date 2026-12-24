@@ -113,7 +113,7 @@ export function setRemoteComputersExperiment(read: () => boolean): void {
 /**
  * Give the relay the hub's long-lived Ed25519 signing function and, for
  * linking computers, its public half. **The one wiring point for the hub key**
- * (lane A's `signWithHubKey` and `hubSigningPublicKey`): until it is called,
+ * (`signRelayTranscriptWithHubKey` and `hubSigningPublicKey`): until it is called,
  * every computer's dial is refused with 503, and so is every link request
  * until the public half is given too. Pass `null` to withdraw both.
  *

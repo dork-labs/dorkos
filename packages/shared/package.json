@@ -645,6 +645,10 @@
       "types": "./src/wire/tools.ts",
       "default": "./dist/wire/tools.js"
     },
+    "./wire/rules": {
+      "types": "./src/wire/rules.ts",
+      "default": "./dist/wire/rules.js"
+    },
     "./wire/kit": {
       "types": "./src/wire/kit.ts",
       "default": "./dist/wire/kit.js"

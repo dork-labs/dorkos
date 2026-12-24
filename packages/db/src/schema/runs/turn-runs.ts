@@ -29,6 +29,7 @@ export const TURN_RUN_ENDINGS = [
   'refused',
   'shutdown',
   'process_died',
+  'lost_contact',
 ] as const;
 
 /** Why a queued run waits (§4.1). Mirrors `WaitReasonSchema`. */
@@ -40,6 +41,11 @@ export const TURN_RUN_WAIT_REASONS = [
   'held_after_restart',
   'source_deferred',
   'account_out',
+  'computer_not_ready',
+  'computer_away',
+  'computer_busy',
+  'moving',
+  'bound_elsewhere',
 ] as const;
 
 /** Who opened a run (§4.1). */
@@ -180,6 +186,11 @@ export const turnRuns = sqliteTable(
     backgroundCalls: integer('background_calls').notNull().default(0),
     /** How long after the run ended its latest helper call came, in ms, from the same records. */
     backgroundElapsedMs: integer('background_elapsed_ms').notNull().default(0),
+    /**
+     * The version of the run's latest signed rules copy (W10): 0 until the
+     * first, raised by one in the transaction that signs each, renewals too.
+     */
+    rulesVersion: integer('rules_version').notNull().default(0),
     /** The playbook it started under; NULL until playbooks exist. */
     playbookId: text('playbook_id'),
     /** The boot epoch of the process running it. */

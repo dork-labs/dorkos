@@ -1,0 +1,117 @@
+/**
+ * The home's status handler for runs on another computer, in the same boot
+ * (spec `space-computer-contract` §5.2 item 6; step W15). Each status the
+ * home applies from a computer is reconciled with the home's own run rows by
+ * `same-boot.ts`, and this writes what it decided:
+ *
+ * - **held, owed or unknown:** the run's lease on the home is renewed from
+ *   the status's arrival (§6.5): its computer is in contact about it;
+ * - **resend:** a `starting` run neither held nor owed never reached the
+ *   computer, so it goes back in line (transition 8) with no wait, which
+ *   reopens its `start_turn`; that sends `rules.put` and `turn.start` again,
+ *   and the computer's `already_held` rule makes a repeat safe;
+ * - **owed, not live, unknown:** nothing is written.
+ *
+ * **Only runs this home sent** (Security's condition for W15): a run the
+ * computer opened, another home's, another computer's or an earlier boot's
+ * is untouched by reconciliation.
+ *
+ * **An earlier boot's runs** are not reconciliation's: {@link decideEarlierBoots},
+ * the decide step's caller (§6.5, under the lease sign-off), takes them,
+ * called after this for the same status.
+ *
+ * @module services/runs/remote-runs/status-handler
+ */
+import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
+import type { RunStore } from '../run-store.js';
+import { decideLeftoverRun, type LeftoverDecision } from '../recovery/decide-leftover.js';
+import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
+import type { RemoteLeases } from './remote-lease.js';
+import { reconcileSameBoot, type SameBootReconciliation } from './same-boot.js';
+
+/** What the handler reads and writes. */
+export interface RemoteStatusDeps {
+  readonly runs: Pick<
+    RunStore,
+    'liveRuns' | 'transaction' | 'get' | 'move' | 'endTurn' | 'annotate' | 'stamp'
+  >;
+  readonly leases: RemoteLeases;
+}
+
+/**
+ * Apply one status from a computer to the runs this home sent it.
+ *
+ * @param deps - The run record and the remote leases.
+ * @param hostId - The computer's record id, `dork:host:` and a ULID.
+ * @param status - The status's runs, as the home applied it.
+ * @param arrivedAt - When the status arrived, on the home's steady clock; now by default.
+ * @returns What was decided, and the runs left untouched.
+ */
+export function applyRemoteStatus(
+  deps: RemoteStatusDeps,
+  hostId: string,
+  status: Pick<ComputerStatusRuns, 'bootId' | 'held' | 'owed' | 'owedMore'>,
+  arrivedAt?: number
+): SameBootReconciliation {
+  const rows = deps.runs
+    .liveRuns()
+    .filter((run) => isOwnedByHost(run.ownerEpoch, hostId))
+    .map((run) => ({
+      runId: run.id,
+      status: run.status,
+      ownerEpoch: run.ownerEpoch,
+      openedBy: run.openedBy,
+    }));
+  const result = reconcileSameBoot(hostId, status, rows);
+  const inContact = new Set(['held', 'owed', 'unknown']);
+  const renewed = result.decisions.filter((d) => inContact.has(d.kind)).map((d) => d.runId);
+  deps.leases.renew(renewed, arrivedAt);
+  for (const decision of result.decisions) {
+    if (decision.kind !== 'resend') continue;
+    deps.runs.transaction(() => {
+      const run = deps.runs.get(decision.runId);
+      // Read again in the write: only a run still `starting` for this very boot.
+      if (run?.status !== 'starting' || !isOwnedBy(run.ownerEpoch, hostId, status.bootId)) return;
+      deps.runs.move(run, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: null });
+      deps.leases.drop(run.id);
+    });
+  }
+  return result;
+}
+
+/**
+ * The decide step's caller (spec §6.5; the lease sign-off), for the same
+ * status: each run an earlier boot of this computer owned that this home sent
+ * is awaiting its computer. While the new boot's status lists it as owed (or
+ * cuts the owed list), its lease is renewed and nothing is written; once it is
+ * not owed, `decideLeftoverRun` decides it. A run the earlier boot opened by
+ * itself is never taken here, and ends with its lease.
+ *
+ * @param deps - The run record and the remote leases.
+ * @param hostId - The computer's record id.
+ * @param status - The new boot's status.
+ * @param arrivedAt - When the status arrived, on the home's steady clock; now by default.
+ * @returns Each run it decided, and how, for the home's log.
+ */
+export function decideEarlierBoots(
+  deps: RemoteStatusDeps,
+  hostId: string,
+  status: Pick<ComputerStatusRuns, 'bootId' | 'owed' | 'owedMore'>,
+  arrivedAt?: number
+): { runId: string; decision: Exclude<LeftoverDecision, 'none'> }[] {
+  const decided: { runId: string; decision: Exclude<LeftoverDecision, 'none'> }[] = [];
+  const hosted = deps.runs.liveRuns().filter((run) => isOwnedByHost(run.ownerEpoch, hostId));
+  const owed = new Set(status.owed);
+  for (const run of hosted) {
+    if (run.openedBy === 'runtime' || isOwnedBy(run.ownerEpoch, hostId, status.bootId)) continue;
+    if (status.owedMore || owed.has(run.id)) {
+      deps.leases.renew([run.id], arrivedAt);
+      continue;
+    }
+    const decision = decideLeftoverRun(deps.runs, run.id, run.ownerEpoch!);
+    if (decision === 'none') continue;
+    deps.leases.drop(run.id);
+    decided.push({ runId: run.id, decision });
+  }
+  return decided;
+}

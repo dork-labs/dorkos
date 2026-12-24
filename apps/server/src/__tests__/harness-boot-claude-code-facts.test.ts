@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bootInProcessTestServer } from '../harness-boot.js';
+import { COLD_START_TIMEOUT_MS } from './cold-start.js';
 import { protectedPathRoots } from '../services/core/protected-paths/protected-path-roots.js';
 import { isCreditsClaudeRoot } from '../services/runtimes/claude-code/credits-root.js';
 import { runtimeUnlessHeld } from '../services/runtimes/claude-code/folder-settings/folder-config-consent.js';
@@ -29,7 +30,7 @@ afterAll(() => {
   fs.rmSync(sandbox, { recursive: true, force: true });
 });
 
-describe('bootInProcessTestServer', () => {
+describe('bootInProcessTestServer', { timeout: COLD_START_TIMEOUT_MS }, () => {
   it('registers Claude Code’s folder facts', async () => {
     // Purpose: fails if the harness boot stops calling registerClaudeCodeFacts.
     expect(() => protectedPathRoots(sandbox)).toThrow(/not registered/u);

@@ -74,8 +74,8 @@ export function checkTurnWords(
  * Whether a turn's words wait as a queue row a person can see, edit, reorder
  * and remove (spec §3.5): a person's own message, another chat's message, a
  * mini app's message to an agent (`ctx.agent.send`), a watcher's wake (spec
- * `one-wake-and-watchers` §5.4), or an agent's message
- * sent by the chat box (an `agent-launch` start that carries `chatBox`, T6c,
+ * `one-wake-and-watchers` §5.4), a direct send (`direct-send`), or an agent's
+ * message sent by the chat box (an `agent-launch` start that carries `chatBox`, T6c,
  * §3.8). Every other start's words stay at their source (a room entry, a
  * wake, a heartbeat raise, a spin-off's prompt) and wait on the space side
  * until the chat is free. On a Mac, a run whose words wait in the composer
@@ -104,6 +104,7 @@ export function wordsWaitInComposer(start: {
   return (
     origin.kind === 'interactive' ||
     origin.kind === 'session-relay' ||
+    origin.kind === 'direct-send' ||
     origin.kind === 'chat-message' ||
     origin.kind === 'extension-message' ||
     origin.kind === 'watcher-wake' ||

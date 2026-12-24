@@ -1,0 +1,112 @@
+/**
+ * The home's status handler for remote runs (spec `space-computer-contract`
+ * §5.2 item 6, D1; Security's condition for W15), on a real run record: a run
+ * this home sent and the computer holds has its lease renewed; one it never
+ * received is sent again; and every run this home did not send to that boot
+ * is left exactly as it was.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { createRunRecord, type RunRecord } from '../../index.js';
+import type { TurnRun } from '../../run-store.js';
+import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
+import { RemoteLeases } from '../remote-lease.js';
+import { applyRemoteStatus } from '../status-handler.js';
+
+const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
+const OTHER_HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
+const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
+const EARLIER_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB00';
+
+let record: RunRecord;
+let close: () => void;
+let clock = 0;
+let leases: RemoteLeases;
+
+beforeEach(() => {
+  const db = createTestDb();
+  close = () => db.$client.close();
+  record = createRunRecord(db, { epoch: 'home-boot', ownerHolds: () => true });
+  clock = 0;
+  leases = new RemoteLeases(() => clock);
+});
+afterEach(() => close());
+
+/** A run in `status`, owned by `owner`, opened by `openedBy`. */
+function runOwnedBy(
+  owner: string,
+  status: 'starting' | 'started' = 'starting',
+  openedBy: TurnRun['openedBy'] = 'caller'
+): TurnRun {
+  const queued = record.store.create({
+    chatKey: `chat-${Math.random()}`,
+    status: 'queued',
+    openedBy,
+    origin: null,
+  });
+  const starting = record.store.move(queued, 'starting', { ownerEpoch: owner, leaseUntil: null });
+  const run = status === 'started' ? record.store.move(starting, 'started') : starting;
+  leases.lease(run.id);
+  return run;
+}
+
+/** A status from this boot. */
+const status = (held: string[], owed: string[] = []) => ({
+  bootId: BOOT,
+  held: held.map((runId) => ({ runId, rulesVersion: 1 })),
+  owed,
+  owedMore: false,
+});
+
+const apply = (s: ReturnType<typeof status>) =>
+  applyRemoteStatus({ runs: record.store, leases }, HOST, s);
+
+describe('applyRemoteStatus', () => {
+  it('renews the lease of a run the computer holds or owes a fact for, and of no other', () => {
+    const held = runOwnedBy(remoteRunOwner(HOST, BOOT));
+    const owed = runOwnedBy(remoteRunOwner(HOST, BOOT));
+    const silent = runOwnedBy(remoteRunOwner(HOST, BOOT), 'started');
+    clock = 400_000; // Past the first lease (390 s): only a renewal holds it now.
+    apply(status([held.id], [owed.id]));
+    expect(leases.holds(held.id)).toBe(true);
+    // Owed a fact: its computer is in contact about it, so it does not lapse meanwhile.
+    expect(leases.holds(owed.id)).toBe(true);
+    expect(leases.holds(silent.id)).toBe(false);
+    expect(record.store.get(held.id)?.status).toBe('starting');
+    expect(record.store.get(owed.id)?.status).toBe('starting');
+  });
+
+  it('sends again a run it started that the computer never received (D1)', () => {
+    const lost = runOwnedBy(remoteRunOwner(HOST, BOOT));
+    apply(status([]));
+    expect(record.store.get(lost.id)).toMatchObject({
+      status: 'queued',
+      ownerEpoch: null,
+      waitReason: null,
+    });
+  });
+});
+
+describe('only runs this home sent (Security, W15), through the real handler', () => {
+  it('never adopts, stops or rewrites a run the computer opened, even when not held', () => {
+    const opened = runOwnedBy(remoteRunOwner(HOST, BOOT), 'started', 'runtime');
+    const before = record.store.get(opened.id);
+    const result = apply(status([]));
+    expect(record.store.get(opened.id)).toEqual(before);
+    expect(result.decisions).toEqual([]);
+  });
+
+  it('never adopts a run another home sent: it is only reported as untouched', () => {
+    const result = apply(status(['01KJXYKJYW4N8QGQ5W4GB6YR99']));
+    expect(result.untouched).toEqual(['01KJXYKJYW4N8QGQ5W4GB6YR99']);
+    expect(record.store.get('01KJXYKJYW4N8QGQ5W4GB6YR99')).toBeUndefined();
+  });
+
+  it('never rewrites a run of an earlier boot or of another computer', () => {
+    const earlier = runOwnedBy(remoteRunOwner(HOST, EARLIER_BOOT));
+    const elsewhere = runOwnedBy(remoteRunOwner(OTHER_HOST, BOOT));
+    const before = [record.store.get(earlier.id), record.store.get(elsewhere.id)];
+    apply(status([]));
+    expect([record.store.get(earlier.id), record.store.get(elsewhere.id)]).toEqual(before);
+  });
+});
