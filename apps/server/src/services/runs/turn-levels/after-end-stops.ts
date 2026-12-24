@@ -10,6 +10,10 @@
  * line, its `halted` reading and its ending stay as the turn left them, and no
  * receipt ever attaches to it.
  *
+ * It also holds the run record's one view of its runs' background work
+ * ({@link BackgroundWorkOfRuns}): that stop, and which run of a chat registered
+ * a background item, where a task stop goes (W9 part 2, `run-background-work.ts`).
+ *
  * @module services/runs/turn-levels/after-end-stops
  */
 import { eq, runBackgroundWork, type Db } from '@dorkos/db';
