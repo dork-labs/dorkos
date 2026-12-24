@@ -14,8 +14,10 @@
  *   level only ever holds tighter: a raised level reaches the agent's next
  *   turn, never a running one. A renewal is not a change and sends nothing
  *   here: it rides the next status answer (`HomeRules.renewalsFor`).
- * - **Before a read.** A copy signed for a run whose agent level was never
- *   read is held to the runtime's own default: missing never means looser.
+ * - **Fail closed.** A level the home cannot read, and a copy signed before
+ *   any read, hold the run to the strictest level (`READ_ONLY_LEVEL`: read
+ *   only, always asking), never the runtime's default: missing never means
+ *   looser.
  * - **The end.** A run the home no longer counts as live is forgotten, and its
  *   copy dropped, before the next renewals are signed ({@link RemoteRunRules.prune}).
  *
@@ -26,7 +28,7 @@ import type {
   TurnPermissionCeiling,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
-import { stricterLevel } from '@dorkos/shared/permission-semantics';
+import { READ_ONLY_LEVEL, stricterLevel } from '@dorkos/shared/permission-semantics';
 import type { TurnRules } from '@dorkos/shared/turn-rules';
 import type { RulesCopy } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../../lib/logger.js';
@@ -49,11 +51,14 @@ interface RemoteRulesBuild extends RemoteRunInputs {
   readonly runId: string;
 }
 
-/** The agent's level for one run as the home reads it: a bound, or `null` when nothing is set. */
+/**
+ * The agent's level for one run as the home reads it, or `null` when nothing
+ * is set. A level it cannot read is the strictest one, never missing.
+ */
 type RemoteLevelOf = (
   runId: string,
   inputs: RemoteRunInputs
-) => Promise<TurnPermissionBound | null>;
+) => Promise<TurnPermissionLevel | null>;
 
 /** What the kept rules read and send through. */
 export interface RemoteRunRulesDeps {
@@ -63,7 +68,7 @@ export interface RemoteRunRulesDeps {
   rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'views'>;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
-  /** The agent's level for a run, as the home reads it now. Never throws. */
+  /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
   levelOf: RemoteLevelOf;
 }
 
@@ -72,9 +77,7 @@ interface Kept {
   readonly inputs: RemoteRunInputs;
   /** The agent's level at its strictest so far. */
   readonly level: TurnPermissionLevel | undefined;
-  /** Held to the runtime's own default: a read failed, or none was made before a copy. */
-  readonly runtimeDefault: boolean;
-  /** Whether the agent's level was read for this run. */
+  /** Whether the agent's level was read for this run; unread holds it to the strictest level. */
   readonly read: boolean;
 }
 
@@ -98,17 +101,12 @@ export class RemoteRunRules {
    */
   keep(runId: string, inputs: RemoteRunInputs): void {
     const before = this.kept.get(runId);
-    this.kept.set(runId, {
-      inputs,
-      level: before?.level,
-      runtimeDefault: before?.runtimeDefault ?? false,
-      read: before?.read ?? false,
-    });
+    this.kept.set(runId, { inputs, level: before?.level, read: before?.read ?? false });
   }
 
   /**
    * Read a kept run's agent level, before its first copy is signed. A copy
-   * signed before any read is held to the runtime's own default, never looser.
+   * signed before any read is held to the strictest level, never looser.
    *
    * @param runId - The run.
    */
@@ -188,28 +186,16 @@ export class RemoteRunRules {
   private async hold(runId: string): Promise<void> {
     const kept = this.kept.get(runId);
     if (!kept) return;
-    const bound = await this.deps.levelOf(runId, kept.inputs);
+    // Fail closed: a read that throws holds the run to the strictest level.
+    const read = await this.deps.levelOf(runId, kept.inputs).catch(() => READ_ONLY_LEVEL);
     const now = this.kept.get(runId);
     if (!now) return;
-    if (bound === null) {
-      this.kept.set(runId, { ...now, read: true });
-      return;
-    }
-    this.kept.set(runId, {
-      ...now,
-      read: true,
-      level:
-        bound === 'runtime-default'
-          ? now.level
-          : now.level
-            ? stricterLevel(now.level, bound)
-            : bound,
-      runtimeDefault: now.runtimeDefault || bound === 'runtime-default',
-    });
+    const level = read === null ? now.level : now.level ? stricterLevel(now.level, read) : read;
+    this.kept.set(runId, { ...now, read: true, level });
   }
 }
 
-/** The start's own bound, then the agent's level and the runtime's default where they hold. */
+/** The start's own bound, then the agent's level, or the strictest level while none was read. */
 function ceilingOf(kept: Kept): TurnPermissionCeiling | undefined {
   const own = kept.inputs.permissionCeiling;
   const bounds: TurnPermissionBound[] =
@@ -219,7 +205,7 @@ function ceilingOf(kept: Kept): TurnPermissionCeiling | undefined {
         ? [...(own as readonly TurnPermissionBound[])]
         : [own as TurnPermissionBound];
   if (kept.level) bounds.push(kept.level);
-  if (kept.runtimeDefault || !kept.read) bounds.push('runtime-default');
+  if (!kept.read) bounds.push(READ_ONLY_LEVEL);
   if (bounds.length === 0) return undefined;
   return bounds.length === 1 ? bounds[0] : bounds;
 }

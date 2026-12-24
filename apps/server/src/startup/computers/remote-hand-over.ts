@@ -13,8 +13,8 @@
  * @module startup/computers/remote-hand-over
  */
 import type { Db } from '@dorkos/db';
-import type { RuntimeCapabilities, TurnPermissionBound } from '@dorkos/shared/agent-runtime';
-import { levelOfMode } from '@dorkos/shared/permission-semantics';
+import type { RuntimeCapabilities, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import type { ServerRole } from '../../lib/server-role.js';
@@ -74,9 +74,11 @@ function registeredCapabilities(type: string): RuntimeCapabilities | undefined {
 
 /**
  * The agent's level for one remote run, as this home reads it: from the
- * agent's home here, through the forwarding runtime's modes. A level that
- * cannot be read holds the run to the runtime's own default, never looser;
- * nothing configured anywhere is no bound, as for a chat on this Mac.
+ * agent's home here, through the forwarding runtime's modes. It fails closed:
+ * a level that cannot be read (no home, no runtime, a read that throws, a mode
+ * the runtime does not declare) holds the run to the strictest level, read
+ * only and always asking, never the runtime's default. Nothing configured
+ * anywhere is no bound, as for a chat on this Mac.
  *
  * @param sources - The agent's home, the chat's runtime and the level reader.
  * @param inputs - The run's inputs.
@@ -85,19 +87,19 @@ function registeredCapabilities(type: string): RuntimeCapabilities | undefined {
 export async function homeLevelOf(
   sources: HomeLevelSources,
   inputs: Pick<RemoteRunInputs, 'agentId' | 'sessionId'>
-): Promise<TurnPermissionBound | null> {
+): Promise<TurnPermissionLevel | null> {
   const agentPath = sources.agentPath(inputs.agentId);
   const type = sources.runtimeOf(inputs.sessionId);
   const capabilities =
     type === null ? undefined : (sources.capabilitiesOf ?? registeredCapabilities)(type);
-  if (agentPath === undefined || capabilities === undefined) return 'runtime-default';
+  if (agentPath === undefined || capabilities === undefined) return READ_ONLY_LEVEL;
   try {
     const read = sources.readLevel ?? resolveAgentLaunchLevel;
     const { mode } = await read({ agentPath, capabilities });
     if (mode === undefined) return null;
-    return levelOfMode(capabilities.permissionModes, mode) ?? 'runtime-default';
+    return levelOfMode(capabilities.permissionModes, mode) ?? READ_ONLY_LEVEL;
   } catch {
-    return 'runtime-default';
+    return READ_ONLY_LEVEL;
   }
 }
 

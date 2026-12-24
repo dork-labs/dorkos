@@ -4,12 +4,13 @@
  * A remote run's rules copy over step 6's builder (spec
  * `space-computer-contract` §5.2, §5.6; W15): the level is every bound that
  * holds the run, and an agent change reaches every live run of that agent as
- * a new copy at a higher version (G9). A renewal is not a change.
+ * a new copy at a higher version (G9). A renewal is not a change. A level the
+ * home cannot read fails closed, to the strictest level.
  */
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
-import { levelOfMode } from '@dorkos/shared/permission-semantics';
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 import { buildTurnRules } from '../../../turn-power/turn-rules/builder.js';
@@ -30,8 +31,8 @@ const ASK = level('default');
 const EDITS = level('acceptEdits');
 const FULL = level('bypassPermissions');
 
-/** The agent's level as the home reads it now, per agent. */
-let levels: Map<string, TurnPermissionBound | null>;
+/** The agent's level as the home reads it now, per agent; `'unreadable'` makes the read throw. */
+let levels: Map<string, TurnPermissionLevel | null | 'unreadable'>;
 /** Every rules.put the computer received, as the copy it carried. */
 let puts: RulesCopy[];
 let channel: RulesChannel;
@@ -61,7 +62,11 @@ beforeEach(() => {
     build: (input) => buildTurnRules(input),
     rules: () => home,
     channel: () => channel,
-    levelOf: async (_runId, inputs) => levels.get(inputs.agentId) ?? null,
+    levelOf: async (_runId, inputs) => {
+      const level = levels.get(inputs.agentId) ?? null;
+      if (level === 'unreadable') throw new Error('The agent file could not be read.');
+      return level;
+    },
   });
   home = new HomeRules(
     {
@@ -102,11 +107,21 @@ describe('a remote run’s rules', () => {
     expect(putsFor(1)[0]?.rules.tier).toBe('owner');
   });
 
-  it('hold a copy signed before any level read to the runtime’s own default', async () => {
+  it('hold a copy signed before any level read to the strictest level', async () => {
     kept.keep(runId(1), { computerId: COMPUTER, sessionId: chat(1), agentId: AGENT });
     const run = { computerId: COMPUTER, agentId: AGENT, runId: runId(1), sessionId: chat(1) };
     expect((await home.putRules(channel, { ...run, phase: 'turn' })).ok).toBe(true);
-    expect(putsFor(1)[0]?.rules.level).toBe('runtime-default');
+    expect(putsFor(1)[0]?.rules.level).toEqual(READ_ONLY_LEVEL);
+  });
+
+  it('fail closed when the level read fails: the strictest level, which a later read never loosens', async () => {
+    levels.set(AGENT, 'unreadable');
+    await startRun(1);
+    expect(putsFor(1)[0]?.rules.level).toEqual(READ_ONLY_LEVEL);
+
+    levels.set(AGENT, FULL);
+    expect(await kept.agentChanged(AGENT)).toEqual([]);
+    expect(kept.rulesOf(putsFor(1)[0]!)?.level).toEqual(READ_ONLY_LEVEL);
   });
 });
 
@@ -142,6 +157,10 @@ describe('G9: two live turns of one agent, then a lowered level', () => {
     expect(await kept.agentChanged(AGENT)).toEqual([]);
     expect(putsFor(1)).toHaveLength(2);
     expect(kept.rulesOf(putsFor(1)[1]!)?.level).toEqual(ASK);
+    // Nor does the next renewal carry the raised level: it reaches the agent's next turn only.
+    const renewed = readRulesCopy(new TextEncoder().encode(home.renewalsFor(COMPUTER)[0]!.copy));
+    if (!renewed.ok) throw new Error(renewed.reason);
+    expect(renewed.copy.rules.level).toEqual(ASK);
   });
 
   it('a plain renewal sends no copy of its own and keeps the level as it was', async () => {

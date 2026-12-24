@@ -6,10 +6,11 @@
  * computer's runtime modes. The agent's synced copy on the computer is never
  * read for it, so a copy there that claims a higher level changes nothing.
  * The cwd half of O7 is `start-remote.test.ts` ("paths on the computer").
+ * A level the home cannot read fails closed, to the strictest level.
  */
 import { describe, expect, it } from 'vitest';
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
-import { levelOfMode } from '@dorkos/shared/permission-semantics';
+import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
 import { homeLevelOf, type HomeLevelSources } from '../remote-hand-over.js';
 
@@ -49,7 +50,7 @@ describe('O7: a synced copy that claims a higher level changes nothing', () => {
     expect(read).toEqual([HOME]);
   });
 
-  it('holds the run to the runtime’s default when the level cannot be read', async () => {
+  it('fails closed to the strictest level, never the runtime’s default, when the level cannot be read', async () => {
     const cases: Partial<HomeLevelSources>[] = [
       { agentPath: () => undefined },
       { runtimeOf: () => null },
@@ -63,7 +64,7 @@ describe('O7: a synced copy that claims a higher level changes nothing', () => {
     ];
     for (const over of cases) {
       const { all } = sources(over);
-      expect(await homeLevelOf(all, { agentId: AGENT, sessionId: CHAT })).toBe('runtime-default');
+      expect(await homeLevelOf(all, { agentId: AGENT, sessionId: CHAT })).toEqual(READ_ONLY_LEVEL);
     }
   });
 
