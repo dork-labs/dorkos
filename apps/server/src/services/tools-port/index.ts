@@ -28,6 +28,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   TOOLS_PORT_REFUSALS,
   ToolsPortContextSchema,
+  toolsPortMayReach,
   toolsPortRefusal,
   type ToolsPort,
   type ToolsPortContext,
@@ -172,6 +173,12 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
     return !caller.runtimeHiddenToolNames.has(tool);
   }
 
+  /** Whether the tool listed under this name may reach this inner tool (§5.11). */
+  function mayReachFrom(outerName: string, inner: string): boolean {
+    const outer = deps.source.capabilityIdOf(outerName);
+    return outer !== undefined && toolsPortMayReach(outer, inner);
+  }
+
   /**
    * Decide a call and, when it is the caller's, run it. A tool's own throw goes on up.
    * An inner call names the outer call's id (`subCallOf`) and is decided afresh.
@@ -226,9 +233,11 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
     const callId = mintCallId();
     // The door carries nothing of its own: the inner call is decided on this call's context and
     // caller, so its run, marks and ceiling come from the home's record, never from its arguments.
-    // Depth is one (Security, §5.11): an inner call's door refuses every call.
+    // Depth is one (Security, §5.11): an inner call's door refuses every call. The door is pinned
+    // to this tool: it reaches only the inner tools the shared map names for it, anything else
+    // reads as missing.
     const subCall: ToolSubCall = (inner, innerInput) =>
-      subCallOf === undefined
+      subCallOf === undefined && mayReachFrom(tool, inner)
         ? plainCall(ctx, caller, inner, innerInput, signal, callId)
         : Promise.resolve(toolsPortRefusal('tool_not_found'));
     // An agent computer's call gets no door (Security, §5.11): until W15 the browser seat's tools
