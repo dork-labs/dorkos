@@ -224,9 +224,63 @@ export function instructionFilesChangedSince(
   ];
   const unique = [...new Set(targets)];
   if (unique.some((target) => treeChanged(target, since, walk, true))) return true;
-  // What those files pull in with `@path`, which the runtime loads with no tool call either.
-  const importers = unique.filter((target) => IMPORTING_NAMES.has(path.basename(target)));
-  return importsChanged(importers, since, walk);
+  // What those files pull in with `@path`, which the runtime loads with no tool call either: the
+  // named instruction files, and the memory files of every Claude folder (its `CLAUDE.md`, and
+  // every Markdown file under its `rules`). Too many to read counts as changed.
+  const claudeFolders = [
+    ...unique.filter((target) => path.basename(target) === '.claude'),
+    expandTilde(`~/${'.claude'}`),
+    ...(claudeRoot === undefined ? [] : [path.resolve(claudeRoot)]),
+  ];
+  const rules = markdownUnder(claudeFolders.map((dir) => path.join(dir, 'rules')));
+  if (rules === 'over') return true;
+  const importers = [
+    ...unique.filter((target) => IMPORTING_NAMES.has(path.basename(target))),
+    ...claudeFolders.map((dir) => path.join(dir, 'CLAUDE.md')),
+    ...rules,
+  ];
+  return importsChanged([...new Set(importers)], since, walk);
+}
+
+/** Whether a path is a folder on disk; anything that can't be read is not one. */
+function isDirectory(target: string): boolean {
+  try {
+    return statSync(target).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Every Markdown file under these folders, links followed once each, or `over` past
+ * {@link IMPORT_BUDGET} entries or when a folder that is there can't be read. A folder that is
+ * not there holds nothing.
+ */
+function markdownUnder(dirs: readonly string[]): string[] | 'over' {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const queue = [...dirs];
+  let left = IMPORT_BUDGET;
+  while (queue.length > 0) {
+    const dir = queue.pop()!;
+    let entries: string[];
+    if (!exists(dir)) continue;
+    try {
+      const real = realpathSync(dir);
+      if (seen.has(real)) continue;
+      seen.add(real);
+      entries = readdirSync(dir);
+    } catch {
+      return 'over';
+    }
+    for (const name of entries) {
+      if ((left -= 1) < 0) return 'over';
+      const full = path.join(dir, name);
+      if (isDirectory(full)) queue.push(full);
+      else if (name.toLowerCase().endsWith('.md')) found.push(full);
+    }
+  }
+  return found;
 }
 
 /** The instruction files whose `@path` lines a runtime follows (Claude Code's `CLAUDE.md`). */

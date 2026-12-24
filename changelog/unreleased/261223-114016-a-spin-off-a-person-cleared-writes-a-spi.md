@@ -16,6 +16,7 @@ covers:
   - "fix(spin-off): a cleared spin-off's start lives on its own row, so no record means not known clean"
   - "refactor(spin-off): the start record's writers stay inside its module, and the merge sits with the other row merges"
   - "refactor(spin-off): the read classifier reaches the cleared-chat checks through a port, so the computer side's closure holds"
+  - 'fix(spin-off): a cleared spin-off follows the @ imports of every Claude memory file, .claude/CLAUDE.md and rules included'
 ---
 
 ### Added

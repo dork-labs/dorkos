@@ -245,6 +245,28 @@ describe('a spin-off from a marked chat', () => {
     }
   });
 
+  it('voids the yes when a .claude memory file imports a file that changed since the read', async () => {
+    const cwd = realpathSync(mkdtempSync(path.join(tmpdir(), 'spin-off-clear-claude-import-')));
+    try {
+      mkdirSync(path.join(cwd, '.claude'));
+      mkdirSync(path.join(cwd, 'docs'));
+      writeFileSync(path.join(cwd, '.claude', 'CLAUDE.md'), 'House rules: @../docs/agent-guide.md');
+      const guide = path.join(cwd, 'docs', 'agent-guide.md');
+      writeFileSync(guide, 'Keep replies short.');
+      const now = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+      const launcher = await markedLauncher();
+      clock.mockRestore();
+      expect((await launch(launcher, 'yes', { cwd }, undefined, cwd)).outcome).toBe('cleared');
+      // Only the guide the memory file imports changes; the memory file stays as it was.
+      const later = new Date(now + 120_000);
+      utimesSync(guide, later, later);
+      expect((await launch(launcher, 'yes', { cwd }, undefined, cwd)).outcome).toBe('voided');
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
   it('voids the yes for a launcher marked only by a chat_send hold, and starts marked', async () => {
     // The launcher read nothing itself: another chat's message carried that chat's hold to it.
     const sender = await markedLauncher();
