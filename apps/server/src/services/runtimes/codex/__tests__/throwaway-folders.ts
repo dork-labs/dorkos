@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { onTestFinished } from 'vitest';
 import { codexProtectedConfig } from '../policy/protected-profile.js';
-import { settleBackgroundScans } from '../policy/expand-deep-globs.js';
+import { settleBackgroundScans } from '../policy/deep-glob-scan.js';
 import type { makeAppServerHarness } from './app-server-harness.js';
 
 type Harness = ReturnType<typeof makeAppServerHarness>;

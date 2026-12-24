@@ -39,7 +39,7 @@ import {
   codexProtectedConfig,
   type CodexFilePolicy,
 } from '../../policy/protected-profile.js';
-import { resetBackgroundScans, settleBackgroundScans } from '../../policy/expand-deep-globs.js';
+import { resetBackgroundScans, settleBackgroundScans } from '../../policy/deep-glob-scan.js';
 import { codexVendoredRg } from '../../policy/deep-glob-rg.js';
 import { forgetSecretFileRenders } from '../../policy/secret-file-activity.js';
 import * as capture from '../../../../session/turn-port/__tests__/record-capture.js';

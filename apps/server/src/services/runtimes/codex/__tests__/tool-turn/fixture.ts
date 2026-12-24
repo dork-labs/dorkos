@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { vi, type MockInstance } from 'vitest';
+import { onTestFinished, vi, type MockInstance } from 'vitest';
 import type { Db } from '@dorkos/db';
 import type { FakeCodexHome } from '../fake-app-server.js';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -49,6 +49,7 @@ export async function toolTurnFixture(
   initConfigManager(path.join(home, 'test-config'));
   const desk = path.join(home, 'worktree');
   await mkdir(desk);
+  await smallPersonHome();
   registerTestHomes([home], { managed: { [desk]: home } });
   const db = createTestDb();
   initAgentIdentityService(db);
@@ -122,6 +123,20 @@ export async function toolTurnFixture(
       await rm(home, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * Point `HOME` at a small folder of its own for the current test: on Linux a
+ * Codex Full start scans the person's home first, and the machine's real one
+ * is far too big for a unit test.
+ */
+export async function smallPersonHome(): Promise<void> {
+  const person = await mkdtemp(path.join(tmpdir(), 'codex-person-'));
+  vi.stubEnv('HOME', person);
+  onTestFinished(async () => {
+    vi.unstubAllEnvs();
+    await rm(person, { recursive: true, force: true });
+  });
 }
 
 /** A throwaway DorkOS config, which a held turn reads to name the folders it may not write. */
