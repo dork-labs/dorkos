@@ -73,10 +73,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A run of the chat whose turn started background task `task-1`, by legal moves only. */
-function runWithTask(): TurnRun {
+/** A run of a chat (this case's, by default) whose turn started background task `task-1`. */
+function runWithTask(chatKey: string = sessionId): TurnRun {
   const runs = getRunRecord()!.store;
-  let run = runs.create({ chatKey: sessionId, status: 'queued', openedBy: 'caller', origin: null });
+  let run = runs.create({ chatKey, status: 'queued', openedBy: 'caller', origin: null });
   run = runs.move(run, 'starting', runs.lease());
   run = runs.move(run, 'started', { runtime: inner.type, runtimeTurnRef: 1 });
   run = runs.move(run, 'running');
@@ -142,5 +142,19 @@ describe('a task stop sent to the route', () => {
     expect(asked).toHaveBeenCalledExactlyOnceWith(run.id, 'task-1');
     expect(inner.stopTask).toHaveBeenCalledExactlyOnceWith(sessionId, 'task-1');
     expect(inner.interruptQuery).not.toHaveBeenCalled();
+  });
+
+  it('from one chat never reaches another chat’s run that registered the same task id', async () => {
+    const linked = linkedComputer();
+    face = linked;
+    const elsewhere = runWithTask(crypto.randomUUID());
+
+    await request(server).delete(`/api/sessions/${sessionId}/tasks/task-1`);
+
+    // The other chat's run is not this chat's: its computer is not asked, and its turn is left alone.
+    expect(linked.stop).not.toHaveBeenCalled();
+    expect(getRunRecord()!.store.get(elsewhere.id)).toMatchObject({ status: 'running' });
+    // This chat registered no such task, so its own runtime is asked, as before.
+    expect(inner.stopTask).toHaveBeenCalledExactlyOnceWith(sessionId, 'task-1');
   });
 });
