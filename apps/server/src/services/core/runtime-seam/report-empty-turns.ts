@@ -17,6 +17,7 @@ import type {
   SessionEndReason,
 } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import {
   emptyTurnFailure,
   watchForEmptyTurn,
@@ -111,9 +112,14 @@ async function* guardTurn(
  * `endSessionsWhere`, or that names an interrupted ending itself; one the
  * runtime held back before it started; and any room turn.
  *
+ * A forwarding runtime is left as it is: it runs no turn here, and the
+ * computer that runs its chats' turns reports their silence itself (spec
+ * `space-computer-contract` §6.2).
+ *
  * @param runtime - The runtime being registered.
  */
 export function reportEmptyTurns(runtime: AgentRuntime): AgentRuntime {
+  if (runtime.type.startsWith(FORWARDING_RUNTIME_PREFIX)) return runtime;
   /** The open turn's watch, by session: `sendMessage` is single-flight per session. */
   const watches = new Map<string, EmptyTurnWatch>();
   const noteStop = (sessionId: string) => watches.get(sessionId)?.noteStop();

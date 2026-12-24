@@ -20,7 +20,7 @@
  *
  * @module services/runs/run-background-work
  */
-import { and, eq, runBackgroundWork, type Db } from '@dorkos/db';
+import { and, desc, eq, runBackgroundWork, type Db } from '@dorkos/db';
 import {
   ComputerRecordSchema,
   type ComputerRecord,
@@ -48,6 +48,13 @@ export interface RunBackgroundWork {
    * @param backgroundWorkId - The runtime's id for the item.
    */
   registered(runId: string, backgroundWorkId: string): RegisteredWork | undefined;
+  /**
+   * The runs that registered an item under an id, newest first: what a task
+   * stop finds the item's run by (W9 part 2).
+   *
+   * @param backgroundWorkId - The runtime's id for the item.
+   */
+  runsOf(backgroundWorkId: string): string[];
 }
 
 /**
@@ -118,5 +125,35 @@ export function createRunBackgroundWork(db: Db, store: RunStore): RunBackgroundW
         )
         .get();
     },
+    runsOf(backgroundWorkId) {
+      return db
+        .select({ runId: runBackgroundWork.runId })
+        .from(runBackgroundWork)
+        .where(eq(runBackgroundWork.backgroundWorkId, backgroundWorkId))
+        .orderBy(desc(runBackgroundWork.registeredAt))
+        .all()
+        .map((row) => row.runId);
+    },
+  };
+}
+
+/**
+ * The run of a chat that registered a background item, the newest when more
+ * than one did: what a task stop sends its stop to (W9 part 2). `undefined`
+ * when no run of that chat registered it.
+ *
+ * @param db - The machine store.
+ * @param store - The run record.
+ * @param chatKeyOf - The chat's key, from any id it answers to.
+ */
+export function workRunOfChat(
+  db: Db,
+  store: RunStore,
+  chatKeyOf: (chatId: string) => string
+): (chatId: string, backgroundWorkId: string) => string | undefined {
+  const work = createRunBackgroundWork(db, store);
+  return (chatId, backgroundWorkId) => {
+    const chatKey = chatKeyOf(chatId);
+    return work.runsOf(backgroundWorkId).find((runId) => store.get(runId)?.sessionId === chatKey);
   };
 }
