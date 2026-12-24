@@ -11,8 +11,8 @@
  * "a paused agent starts no turn from any surface" true for the paths that do
  * not, and for any path added later.
  *
- * Same Proxy shape as the keep-awake and audit decorators. Five members are
- * intercepted, each a way a turn can start or grow:
+ * Same Proxy shape as the keep-awake and audit decorators. Six members are
+ * intercepted, each a way a turn can start or grow (a Beat, `runBeat`, too):
  *
  * - `sendMessage` and `executeCommandIntent` (a summary is a turn too): a
  *   refused turn throws {@link AgentPausedError} on its first `next()`, before
@@ -29,9 +29,12 @@
  * can stop it. A pause that lands while the turn is still launching, before
  * the runtime holds anything to interrupt, is caught at the turn's next event.
  * Which agent a turn belongs to is read from its options, else from the folder
- * its runtime stored for the session.
+ * its runtime stored for the session, through the agent facts port only
+ * (`pause-set.ts`). This is computer code (C17): it reads the computer's pause
+ * set, and a held turn is handed to the space side as a `turn_held` record
+ * with no attribution, which the space stamps from its own run record.
  *
- * @module services/mesh/pause/hold-paused-turns
+ * @module services/session/turn-port/pause/hold-paused-turns
  */
 import type {
   AgentRuntime,
@@ -42,17 +45,37 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import type { StreamEvent } from '@dorkos/shared/types';
-import {
-  AgentPausedError,
-  agentPause,
-  type AgentPauseService,
-  type LiveTurn,
-  type TurnAgentOpts,
-} from './agent-pause.js';
+import type { PausedAgentRef, TurnAgentOpts } from '@dorkos/shared/verify-chat-agent';
+import { logger } from '../../../../lib/logger.js';
+import { trackTurn, type LiveTurn } from './live-turns.js';
+import { pausedAgentOfSessionHere } from './pause-set.js';
+import { AgentPausedError, reportTurnHeld } from './turn-held.js';
 
 /** The session's stored folder, read lazily and never thrown. */
 function storedCwdOf(runtime: AgentRuntime, sessionId: string): () => string | undefined {
   return () => runtime.getSessionCwd?.(sessionId);
+}
+
+/**
+ * Stop one session of a paused agent now: its turn, and everything its runtime
+ * holds for it. For a turn the agent opened on its own, or one a pause caught
+ * while it was still launching.
+ */
+async function stopSession(
+  runtime: Pick<AgentRuntime, 'interruptQuery' | 'endSessionsWhere'>,
+  sessionId: string,
+  agent: PausedAgentRef
+): Promise<void> {
+  try {
+    await runtime.interruptQuery(sessionId);
+    await runtime.endSessionsWhere((session) => session.sessionId === sessionId, 'pause');
+  } catch (err) {
+    logger.warn('[pause] could not stop a turn the agent started', {
+      agentId: agent.id,
+      sessionId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 /** The turn's options, with the session's stored folder when it names none. */
@@ -80,19 +103,18 @@ function withStoredCwd(
  */
 async function* untilPaused(
   runtime: AgentRuntime,
-  pauses: AgentPauseService,
   turn: LiveTurn,
   events: AsyncIterable<StreamEvent>
 ): AsyncGenerator<StreamEvent> {
   for await (const event of events) {
     if (turn.stopRequested) {
-      const paused = pauses.pausedAgentOfSession(
+      const paused = pausedAgentOfSessionHere(
         turn.sessionId,
         storedCwdOf(runtime, turn.sessionId),
         turn.opts
       );
       if (paused) {
-        await pauses.stopSession(runtime, turn.sessionId, paused);
+        await stopSession(runtime, turn.sessionId, paused);
         throw new AgentPausedError(paused);
       }
       // Lifted again before the turn spoke: nothing to stop.
@@ -114,13 +136,12 @@ function refused(error: Error): AsyncGenerator<StreamEvent> {
 /** Pass a turn's events on, and forget it when it ends. */
 async function* tracked(
   runtime: AgentRuntime,
-  pauses: AgentPauseService,
   turn: LiveTurn,
   events: AsyncGenerator<StreamEvent>,
   forget: () => void
 ): AsyncGenerator<StreamEvent> {
   try {
-    yield* untilPaused(runtime, pauses, turn, events);
+    yield* untilPaused(runtime, turn, events);
   } finally {
     forget();
   }
@@ -138,11 +159,9 @@ function holdOrRun(
   opts: MessageOpts | undefined,
   run: () => AsyncGenerator<StreamEvent>
 ): AsyncGenerator<StreamEvent> {
-  const pauses = agentPause();
-  if (!pauses) return run();
-  const paused = pauses.pausedAgentOfSession(sessionId, storedCwdOf(runtime, sessionId), opts);
+  const paused = pausedAgentOfSessionHere(sessionId, storedCwdOf(runtime, sessionId), opts);
   if (paused) {
-    pauses.recordHeld(paused, { via: 'turn', sessionId, runtime: runtime.type });
+    reportTurnHeld({ via: 'turn', sessionId, runtime: runtime.type });
     return refused(new AgentPausedError(paused));
   }
   const turn: LiveTurn = {
@@ -150,8 +169,8 @@ function holdOrRun(
     opts: withStoredCwd(runtime, sessionId, opts),
     interrupt: () => runtime.interruptQuery(sessionId),
   };
-  const forget = pauses.trackTurn(turn);
-  return tracked(runtime, pauses, turn, run(), forget);
+  const forget = trackTurn(turn);
+  return tracked(runtime, turn, run(), forget);
 }
 
 /**
@@ -164,15 +183,10 @@ async function* holdRuntimeTurn(
   sessionId: string,
   events: AsyncIterable<StreamEvent>
 ): AsyncGenerator<StreamEvent> {
-  const pauses = agentPause();
-  if (!pauses) {
-    yield* events;
-    return;
-  }
-  const paused = pauses.pausedAgentOfSession(sessionId, storedCwdOf(runtime, sessionId));
+  const paused = pausedAgentOfSessionHere(sessionId, storedCwdOf(runtime, sessionId));
   if (paused) {
-    pauses.recordHeld(paused, { via: 'turn', sessionId, runtime: runtime.type });
-    void pauses.stopSession(runtime, sessionId, paused);
+    reportTurnHeld({ via: 'turn', sessionId, runtime: runtime.type });
+    void stopSession(runtime, sessionId, paused);
     yield* events;
     return;
   }
@@ -181,9 +195,9 @@ async function* holdRuntimeTurn(
     opts: withStoredCwd(runtime, sessionId, undefined),
     interrupt: () => runtime.interruptQuery(sessionId),
   };
-  const forget = pauses.trackTurn(turn);
+  const forget = trackTurn(turn);
   try {
-    yield* untilPaused(runtime, pauses, turn, events);
+    yield* untilPaused(runtime, turn, events);
   } finally {
     forget();
   }
@@ -198,9 +212,7 @@ async function* holdRuntimeTurn(
  * @param sessionId - The session, in any id it answers to.
  */
 export function isSessionPaused(runtime: AgentRuntime, sessionId: string): boolean {
-  return (
-    agentPause()?.pausedAgentOfSession(sessionId, storedCwdOf(runtime, sessionId)) !== undefined
-  );
+  return pausedAgentOfSessionHere(sessionId, storedCwdOf(runtime, sessionId)) !== undefined;
 }
 
 /**
@@ -233,10 +245,7 @@ export function holdPausedAgents(runtime: AgentRuntime): AgentRuntime {
           // A steer would grow a paused agent's turn, and a stage would boot
           // its process: both are refused, so the server queues or folds them,
           // and the queued message meets the hold above.
-          const paused = agentPause()?.pausedAgentOfSession(
-            sessionId,
-            storedCwdOf(target, sessionId)
-          );
+          const paused = pausedAgentOfSessionHere(sessionId, storedCwdOf(target, sessionId));
           if (paused) {
             // A stage answers `unsupported`, so the words are kept and folded
             // into the next message, which the hold then refuses.
@@ -251,8 +260,22 @@ export function holdPausedAgents(runtime: AgentRuntime): AgentRuntime {
       if (prop === 'canStageSession' && typeof target.canStageSession === 'function') {
         const canStage = target.canStageSession.bind(target);
         return (sessionId: string): boolean =>
-          !agentPause()?.pausedAgentOfSession(sessionId, storedCwdOf(target, sessionId)) &&
+          !pausedAgentOfSessionHere(sessionId, storedCwdOf(target, sessionId)) &&
           canStage(sessionId);
+      }
+      // A Beat (DorkOS's own runtime) is a model turn that never passes `sendMessage`:
+      // refused here for a paused agent, before any model call, and recorded like any held turn.
+      const beat = (target as { runBeat?: unknown }).runBeat;
+      if (prop === 'runBeat' && typeof beat === 'function') {
+        return async (sessionId: string, ...rest: unknown[]) => {
+          const opts = rest[1] as MessageOpts | undefined;
+          const paused = pausedAgentOfSessionHere(sessionId, storedCwdOf(target, sessionId), opts);
+          if (paused) {
+            reportTurnHeld({ via: 'turn', sessionId, runtime: target.type });
+            throw new AgentPausedError(paused);
+          }
+          return beat.call(target, sessionId, ...rest);
+        };
       }
       if (prop === 'onRuntimeTurn' && typeof target.onRuntimeTurn === 'function') {
         const subscribe = target.onRuntimeTurn.bind(target);

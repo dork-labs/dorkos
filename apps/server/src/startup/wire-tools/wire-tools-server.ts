@@ -100,7 +100,7 @@ import {
 } from '../../services/tools-port/index.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { logger } from '../../lib/logger.js';
-import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
+import { agentPausedOnSpace, backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { endHeldCall } from './held-call-ending.js';
@@ -212,6 +212,7 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
   const reads: RunReads = {
     runOfBinding: () => undefined,
     liveRunOf: (chatId) => getRunRecord()?.store.liveRunOf(chatId),
+    agentPaused: agentPausedOnSpace,
     get background() {
       return backgroundCalls();
     },

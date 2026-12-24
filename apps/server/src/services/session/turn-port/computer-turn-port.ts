@@ -92,6 +92,7 @@ import { chatMessageLaunchOf, type TodoLaunchReader } from './chat-message-launc
 import { protectedRuntimeMoved, protectedTurnOf } from './protected-start.js';
 import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
+import { pauseHere, resumeHere } from './pause/pause-set.js';
 import type { AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import { answerRunTurnWith } from './intents/answer-run-turn.js';
 import {
@@ -460,6 +461,8 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     stop: async (runId, backgroundWorkId) =>
       backgroundWorkId === undefined ? stopRunTurn(runId) : stopTask(runId, backgroundWorkId),
     answer: answerRunTurnWith(deps.runtimeOf),
+    pause: (pause, runIds) => pauseHere(pause, runIds, { holds, stop: stopRunTurn }),
+    resume: resumeHere,
     stopBackgroundWork: (sessionId) => stopChatBackground(deps.runtimeOf, sessionId),
     holdsBackgroundWork: (sessionId) => holdsChatBackground(deps.runtimeOf, sessionId),
     // The three launch reads (T17c), when startup handed this face the runtimes to read.

@@ -210,6 +210,16 @@ export interface RunReads {
    */
   liveRunOf(chatId: string): RunRuleView | undefined;
   /**
+   * Whether the space holds the agent paused now, read from the space's own
+   * pause service at the call. A live run's call is refused on it whatever the
+   * run record or the computer says (spec `computer-side-starts-alone` §5.6,
+   * Security M1b), so a computer that drops a pause's stop request still gets
+   * no tool call through.
+   *
+   * @param agentId - The agent's mesh id.
+   */
+  agentPaused(agentId: string): boolean;
+  /**
    * What the rule reads, and the one thing it writes, for a call from a run's
    * background work (C11-3). Absent, every such call is refused.
    */

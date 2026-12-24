@@ -44,7 +44,7 @@ import {
   runtimeMessageIdFor,
 } from './pause-hold.js';
 import { logger } from '../../../lib/logger.js';
-import type { PausedAgentRef } from '../../mesh/pause/agent-pause.js';
+import type { PausedAgentRef } from '@dorkos/shared/verify-chat-agent';
 import type { DispatchPlan, InFlightTurn } from './types.js';
 import { joinWaitingChatRows } from './join-chat-rows.js';
 import { withRunTurn } from './turn-deps.js';

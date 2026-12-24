@@ -43,6 +43,7 @@ import { backgroundWorkOf, type BackgroundWorkOfRuns } from './turn-levels/after
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { isUndecided, type RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
+import { pauseRunsOf, type PauseOrder } from './pause/pause-runs.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
 import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index.js';
@@ -89,7 +90,6 @@ export { RUN_LEASE_MS } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
 export { setQuietTurn } from './effects/turn-notices.js';
 export { ExtensionStartIntents } from './extension-start/intents.js';
-export { stopChatTurn } from './intents/stop-chat-turn.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
 export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
 export type { RoomHold, RoomTrigger } from './room-hold.js';
@@ -670,6 +670,13 @@ export function recordStopRequest(
 }
 
 /**
+ * A pause, told to this computer in the §4.4 order (`pause/pause-runs.ts`). Never throws.
+ *
+ * @param p - The pause the space decided, and who paused.
+ */
+export const pauseOnComputer = (p: PauseOrder) => pauseRunsOf(installed, getComputerTurnPort(), p);
+
+/**
  * Add a stop's receipt to the request {@link recordStopRequest} wrote.
  *
  * @param request - The request {@link recordStopRequest} wrote; nothing happens for `undefined`.
@@ -679,10 +686,9 @@ export function recordStopReceipt(
   request: StopRequestRef | undefined,
   receipt: { outcome: string }
 ): void {
-  const store = installed?.store;
-  if (!store || request === undefined) return;
+  if (!installed || request === undefined) return;
   try {
-    writeStopReceipt(store, request, receipt);
+    writeStopReceipt(installed.store, request, receipt);
   } catch (err) {
     logger.warn('[runs] could not record a stop receipt', {
       runId: request.runId,

@@ -31,9 +31,15 @@ import { recentChats, wireChatReads } from './startup/reads/chat-reads.js';
 import { MainRequestAdmission } from './services/core/lifecycle/main-request-admission.js';
 import { initBoundary } from './lib/boundary.js';
 import { logger } from './lib/logger.js';
-import { registerComputerFacts } from './startup/compose/computer.js';
+import { holdPausesHere, registerComputerFacts } from './startup/compose/computer.js';
 import { openSettings } from './startup/compose/infra.js';
-import { foldAgentIds, wireMembers, wireSpacePorts } from './startup/compose/space.js';
+import {
+  foldAgentIds,
+  pauseEntries,
+  wireMembers,
+  wireSpacePorts,
+  wireTurnHeld,
+} from './startup/compose/space.js';
 import { personSessionRequired } from './services/core/auth/gate-policy.js';
 import { getOrCreateInstanceId } from './lib/instance-id.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
@@ -165,6 +171,9 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     import('./services/runtimes/test-mode/test-mode-runtime.js'),
     import('./startup/test-composition/scenario-world.js'),
   ]);
+  // The computer's pause set, filled before any runtime or dispatcher starts (C17, fail closed).
+  holdPausesHere(pauseEntries(db));
+  wireTurnHeld();
   const testRuntime = new TestModeRuntime();
   testRuntime.useScenarioWorld(composeScenarioWorld());
   runtimeRegistry.register(testRuntime);
