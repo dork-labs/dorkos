@@ -17,7 +17,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 
 import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
-import { createPermissionsRoutes } from '../permissions.js';
+import { permissionDoors } from './permission-write-mount.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { OwnerMadeRecord } from '../../services/core/permissions/owner-made-record.js';
@@ -95,14 +95,12 @@ describe('owner-made routes', () => {
       },
       activity: world.activity,
     });
+    // An Undo is served by the capability mount (DOR-4978), beside the hand routes.
     const built = honoGroupListener(
-      {
-        path: '/api',
-        routes: createPermissionsRoutes({
-          permissions: world.service,
-          isLoginEnabled: () => options.loginEnabled === true,
-        }),
-      },
+      permissionDoors({
+        permissions: world.service,
+        isLoginEnabled: () => options.loginEnabled === true,
+      }),
       {
         before: async (c, next) => {
           if (options.agentIdentity) c.set('agentIdentity', DORKBOT_IDENTITY);

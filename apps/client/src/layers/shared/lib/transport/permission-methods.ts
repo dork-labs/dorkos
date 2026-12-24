@@ -134,7 +134,7 @@ export function createPermissionMethods(baseUrl: string) {
     async setPermissionPreset(
       body: SetPermissionPresetBody
     ): Promise<PermissionWriteResult<PermissionsResponse>> {
-      return (await api.call('permissions.updatePreset', {
+      return (await api.call('permissions.set_preset', {
         body,
       })) as PermissionWriteResult<PermissionsResponse>;
     },
@@ -142,7 +142,7 @@ export function createPermissionMethods(baseUrl: string) {
     async patchPermissionDefaults(
       body: PatchPermissionDefaultsBody
     ): Promise<PermissionWriteResult<PermissionsResponse>> {
-      return (await api.call('permissions.updateDefaults', {
+      return (await api.call('permissions.set_defaults', {
         body,
       })) as PermissionWriteResult<PermissionsResponse>;
     },
@@ -176,7 +176,7 @@ export function createPermissionMethods(baseUrl: string) {
       eventId: string,
       body: UndoPermissionChangeBody = {}
     ): Promise<UndoPermissionChangeResponse> {
-      return (await api.call('permissions.reverse_history_event', {
+      return (await api.call('permissions.undo_change', {
         path: { eventId },
         body,
       })) as UndoPermissionChangeResponse;
