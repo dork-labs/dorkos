@@ -82,7 +82,7 @@ export const roomCanvasReadDoors = [
     httpErrors: {
       404: { description: '`room_not_found`: no such room, or the caller may not see it.' },
     },
-    invoke: (deps, input, context) => {
+    invoke: async (deps, input, context) => {
       const rooms = requireRoomDeps(deps);
       requireCanvasRead(rooms, input.roomId, roomCallerOf(context, 'rooms.list_canvas'));
       return { documents: rooms.canvas.list(input.roomId) };
@@ -107,7 +107,7 @@ export const roomCanvasReadDoors = [
       },
     },
     httpErrors: documentRefusals.httpErrors,
-    invoke: (deps, input, context) => {
+    invoke: async (deps, input, context) => {
       const rooms = requireRoomDeps(deps);
       requireCanvasRead(rooms, input.roomId, roomCallerOf(context, 'rooms.read_canvas_document'));
       const document = rooms.canvas.get(input.roomId, input.documentId);

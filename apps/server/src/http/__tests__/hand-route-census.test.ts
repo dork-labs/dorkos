@@ -55,7 +55,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 343 -> 342: a package source's "Check now" moved onto the capability mount (DOR-4978).
 // 342 -> 339: Settings → Backups' list (behind its own bar), the spend limit and an app's price moved onto the capability mount (DOR-4978).
 // 339 -> 337: a room's files status and a seat's move options moved, with the room caller (DOR-4978).
-const PENDING_CEILING = 337;
+// 337 -> 327: a room's JSON reads (the list, threads, one room, entries, sessions, files, canvas) moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 327;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

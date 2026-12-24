@@ -83,7 +83,7 @@ export const roomReadDoors = [
     output: RoomListResponseSchema,
     surfaces: { http: { method: 'get', path: '/api/rooms', roomCaller: 'after-input' } },
     httpErrors: { 400: { description: 'Validation error.' } },
-    invoke: (deps, input, context) =>
+    invoke: async (deps, input, context) =>
       requireRoomList(deps).list(roomCallerOf(context, 'rooms.list_rooms').viewer(), input),
   }),
   defineCapability({
@@ -98,7 +98,7 @@ export const roomReadDoors = [
     output: ThreadListResponseSchema,
     surfaces: { http: { method: 'get', path: '/api/rooms/threads', roomCaller: 'after-input' } },
     httpErrors: { 400: { description: 'Validation error.' } },
-    invoke: (deps, input, context) => ({
+    invoke: async (deps, input, context) => ({
       threads: requireRoomDeps(deps).listThreads(
         roomCallerOf(context, 'rooms.list_threads').viewer(),
         input.limit
@@ -118,7 +118,7 @@ export const roomReadDoors = [
       http: { method: 'get', path: '/api/rooms/{id}', params: { id: 'roomId' }, roomCaller: true },
     },
     httpErrors: readRoomRefusals.httpErrors,
-    invoke: (deps, input, context) => {
+    invoke: async (deps, input, context) => {
       const caller = roomCallerOf(context, 'rooms.read_room');
       const room = requireRoomDeps(deps).getRoom(input.roomId, caller.viewer());
       if (!room) throw readRoomRefusals.refuse('ROOM_NOT_FOUND');
@@ -147,7 +147,7 @@ export const roomReadDoors = [
       403: { description: '`person_only`: the caller presented an agent identity.' },
       404: { description: '`room_not_found`: no such room, or the caller may not see it.' },
     },
-    invoke: (deps, input, context) => {
+    invoke: async (deps, input, context) => {
       const caller = roomCallerOf(context, 'rooms.list_agent_chats');
       // Visibility first, whoever is asking, so an agent probing room ids gets the 404 a person
       // gets; the 403 is left for the one case honestly about the caller: a member that is not a
@@ -181,7 +181,7 @@ export const roomReadDoors = [
       400: { description: 'Validation error.' },
       404: { description: '`room_not_found`: no such room, or the caller may not see it.' },
     },
-    invoke: (deps, input, context) => {
+    invoke: async (deps, input, context) => {
       const { roomId: id, ...page } = input;
       return requireRoomDeps(deps).listEntryPage(
         id,
