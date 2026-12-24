@@ -8,7 +8,8 @@
  *
  * The computer's answer is information only (condition 5): a receipt is
  * written only on a run the space itself wrote a request on, and nothing in
- * it touches the pause.
+ * it touches the pause. Who asked (`by`) is the space's own pause record's,
+ * never the computer's (Security Must 2).
  *
  * @module services/runs/pause/pause-runs
  */
@@ -23,13 +24,25 @@ import { writeStopReceipt, writeStopRequest, type StopRequestRef } from '../run-
 export interface PauseFace {
   /** Hold the agent paused there; answer a receipt per named run it holds. */
   pause?(
-    agentId: string,
+    pause: PauseTold,
     runIds: readonly string[]
-  ): Promise<{ runs: { runId: string; outcome: string }[] }>;
+  ): Promise<{ runs: { runId: string; outcome: string }[]; chats?: string[] }>;
+}
+
+/** The pause, as plain data the computer is told: its name and time are for words only. */
+interface PauseTold {
+  /** The paused agent's mesh id. */
+  agentId: string;
+  /** Its name. */
+  name: string;
+  /** When the pause began. */
+  pausedAt: string;
+  /** Its home folder. */
+  home: string;
 }
 
 /** What a pause's stop needs: the run record and this computer's face. */
-export interface PauseRunsDeps {
+interface PauseRunsDeps {
   /** The run record. */
   store: RunStore;
   /** The computer face, or `undefined` before startup wired one. */
@@ -44,26 +57,34 @@ export interface PauseRunsResult {
   stoppedChats: ReadonlySet<string>;
 }
 
+/** Who paused, as the stop request's `dork:` reference, from the space's own pause record. */
+type PausedBy = `dork:${string}`;
+
+/** A pause as the space hands it to the run record: the pause, and who paused. */
+export type PauseOrder = PauseTold & { by: PausedBy };
+
 /**
  * Write the pause's stop request on each live run of the agent, ask the
  * computer to pause it, and write the receipts it answers.
  *
  * @param deps - The run record and the computer face.
- * @param agentId - The paused agent.
+ * @param pause - The pause the space decided.
+ * @param by - Who paused, from the space's own pause record.
  * @returns The chats a stop request was written on, and the chats whose stop
  *   the computer acknowledged.
  */
-export async function stopRunsForPause(
+async function stopRunsForPause(
   deps: PauseRunsDeps,
-  agentId: string
+  pause: PauseTold,
+  by: PausedBy
 ): Promise<PauseRunsResult> {
   const asked = new Map<string, { ref: StopRequestRef; sessionId: string }>();
   for (const run of deps.store.liveRuns()) {
-    if (run.agentId !== agentId) continue;
-    const ref = writeStopRequest(deps.store, { runId: run.id }, { via: 'pause' });
+    if (run.agentId !== pause.agentId) continue;
+    const ref = writeStopRequest(deps.store, { runId: run.id }, { via: 'pause', by });
     if (ref) asked.set(run.id, { ref, sessionId: run.sessionId });
   }
-  const answer = await deps.computer?.pause?.(agentId, [...asked.keys()]);
+  const answer = await deps.computer?.pause?.({ ...pause }, [...asked.keys()]);
   const stoppedChats = new Set<string>();
   for (const run of answer?.runs ?? []) {
     const mine = asked.get(run.runId);
@@ -71,6 +92,8 @@ export async function stopRunsForPause(
     writeStopReceipt(deps.store, mine.ref, { outcome: run.outcome });
     if (run.outcome === 'acked' || run.outcome === 'closed') stoppedChats.add(mine.sessionId);
   }
+  // A chat the computer says it stopped counts toward what the pause reports, nothing more.
+  for (const chat of answer?.chats ?? []) if (typeof chat === 'string') stoppedChats.add(chat);
   const askedChats = new Set([...asked.values()].map((run) => run.sessionId));
   return { askedChats, stoppedChats };
 }
@@ -82,19 +105,22 @@ export async function stopRunsForPause(
  *
  * @param record - The installed run record, if any.
  * @param computer - This computer's face, if wired.
- * @param agentId - The paused agent.
+ * @param pause - The pause the space decided, and who paused.
  */
 export async function pauseRunsOf(
   record: { store: RunStore } | undefined,
   computer: PauseFace | undefined,
-  agentId: string
+  pause: PauseOrder
 ): Promise<PauseRunsResult> {
+  const { by, ...told } = pause;
   try {
-    if (record) return await stopRunsForPause({ store: record.store, computer }, agentId);
-    await computer?.pause?.(agentId, []);
+    if (record) return await stopRunsForPause({ store: record.store, computer }, told, by);
+    const answer = await computer?.pause?.(told, []);
+    const chats = (answer?.chats ?? []).filter((chat) => typeof chat === 'string');
+    return { askedChats: new Set(), stoppedChats: new Set(chats) };
   } catch (err) {
     logger.warn('[runs] could not tell this computer about a pause', {
-      agentId,
+      agentId: told.agentId,
       error: err instanceof Error ? err.message : String(err),
     });
   }

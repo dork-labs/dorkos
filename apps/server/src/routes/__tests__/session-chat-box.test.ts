@@ -17,6 +17,12 @@ import type { RequestFacts } from '../../http/request-facts.js';
 import { AccountNotAllowedError } from '../../services/core/usage/account-eligibility.js';
 import { readDraftSource } from '../../services/core/runtime-seam/person-draft-settings.js';
 import { initAgentPause, resetAgentPause } from '../../services/mesh/pause/agent-pause.js';
+import type { AgentHome } from '@dorkos/shared/agent-facts';
+import {
+  sessionAgentFacts,
+  setSessionAgentFacts,
+} from '../../services/session/turn-port/agent-facts.js';
+import { fillPauseSet } from '../../services/session/turn-port/pause/pause-set.js';
 import { dispatchSessionMessage } from '../../services/session/launch/launch-session.js';
 import { endSession } from '../../services/core/auth/sessions/live-connections.js';
 import { resetSignedInTurnsForTests } from '../../services/core/auth/sessions/signed-in-turns.js';
@@ -354,6 +360,15 @@ describe('F43: a paused agent', () => {
 
   it('refuses a person’s message with today’s sentence, and keeps nothing', async () => {
     pause(true);
+    // The launch's own check reads the computer's pause set, its agent by the facts port's home.
+    const facts = sessionAgentFacts();
+    setSessionAgentFacts({
+      ...facts,
+      home: () => ({ kind: 'home', home: AGENT.home as AgentHome, via: 'exact' }),
+    });
+    fillPauseSet([
+      { agentId: AGENT.id, name: 'relay-scout', pausedAt: '2026-12-01T09:00Z', home: AGENT.home },
+    ]);
     try {
       const id = chat();
       const { status, body } = await send(message(id, {}));
@@ -361,6 +376,8 @@ describe('F43: a paused agent', () => {
       expect(body).toMatchObject({ detail: 'relay-scout is paused.', agentId: AGENT.id });
       expect(record.store.listForChat(id)[0]).toMatchObject({ status: 'cancelled' });
     } finally {
+      fillPauseSet([]);
+      setSessionAgentFacts(facts);
       resetAgentPause();
     }
   });

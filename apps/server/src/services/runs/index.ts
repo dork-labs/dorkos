@@ -42,7 +42,7 @@ import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
-import { pauseRunsOf } from './pause/pause-runs.js';
+import { pauseRunsOf, type PauseOrder } from './pause/pause-runs.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
 import { effectHandlers, type EffectHandlerDeps } from './effects/handlers/index.js';
@@ -673,9 +673,9 @@ export function recordStopRequest(
 /**
  * A pause, told to this computer in the §4.4 order (`pause/pause-runs.ts`). Never throws.
  *
- * @param id - The paused agent.
+ * @param p - The pause the space decided, and who paused.
  */
-export const pauseOnComputer = (id: string) => pauseRunsOf(installed, getComputerTurnPort(), id);
+export const pauseOnComputer = (p: PauseOrder) => pauseRunsOf(installed, getComputerTurnPort(), p);
 
 /**
  * A lifted pause, told to this computer. `resume` answers nothing (Security condition 4).

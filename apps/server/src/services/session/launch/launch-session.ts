@@ -49,7 +49,8 @@ import type {
   LaunchAccountResolution,
 } from '../../core/usage/account-eligibility.js';
 import { bindWithProfile } from './launch-account.js';
-import { agentPause } from '../../mesh/pause/agent-pause.js';
+import { pausedAgentOfTurnHere } from '../turn-port/pause/pause-set.js';
+import { reportTurnHeld } from '../turn-port/pause/turn-held.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { adoptCappedLaunch, agentLaunchCapMessage, type PreparedLaunch } from './launch-cap.js';
 import {
@@ -524,7 +525,7 @@ async function launchSessionMessage(
   // same folder and agent the turn itself would carry, the way the hold at the
   // runtime seam asks, and before anything is bound or queued: a refused
   // message is not kept to run later.
-  const paused = agentPause()?.pausedAgentOfTurn({
+  const paused = pausedAgentOfTurnHere({
     cwd: effectiveCwd,
     ...(forAgent !== undefined ? { forAgent } : {}),
   });
@@ -533,11 +534,12 @@ async function launchSessionMessage(
   // Chat messages have a durable queue row: let the dispatcher keep it under
   // the pause. Every other launch retains the refusal before any work starts.
   if (paused && !(origin.kind === 'chat-message' && isChatClientId(clientId))) {
-    agentPause()?.recordHeld(paused, {
-      via: personTyped ? 'message' : 'turn',
-      sessionId,
-    });
-    return { refused: 'AGENT_PAUSED', message: `${paused.name} is paused.`, agentId: paused.id };
+    reportTurnHeld({ via: personTyped ? 'message' : 'turn', sessionId });
+    return {
+      refused: 'AGENT_PAUSED',
+      message: `${paused.name} is paused.`,
+      ...(paused.id ? { agentId: paused.id } : {}),
+    };
   }
 
   if (personTyped) await validateBoundaryOrDorkHome(effectiveCwd ?? DEFAULT_CWD);

@@ -12,12 +12,16 @@
  *   is interrupted, and every session the agent has live is ended from the
  *   runtime's own records (`AgentRuntime.endSessionsWhere`): its warm process,
  *   the background helpers and shells it started, the timers that would wake
- *   it. Its running scheduled runs are stopped. A turn the agent opens on its
- *   own after that is stopped as it opens (`hold-paused-turns.ts`).
+ *   it. Its running scheduled runs are stopped. The computer is told through
+ *   its face (`ComputerTurnPort.pause`), after this side wrote each live run's
+ *   stop request (§4.4); a turn the agent opens on its own after that is
+ *   stopped as it opens (`session/turn-port/pause/hold-paused-turns.ts`).
  * - **Holds what comes next.** Nothing starts a new turn for it until somebody
- *   lifts the pause. The backstop is `hold-paused-turns.ts` at the runtime
- *   registration seam, which every turn passes; the entry points (a person's
- *   message, the scheduler, a room) refuse earlier with a clearer answer.
+ *   lifts the pause. The backstop is the computer's hold at the runtime
+ *   registration seam, which every turn passes, reading the computer's pause
+ *   set; this side refuses the agent's tool calls on its own pause whatever the
+ *   computer does (Security M1), and stamps each `turn_held` record the
+ *   computer hands over from its own run record (Must 2).
  * - **Leaves everything else alone.** The agent stays registered, readable and
  *   messageable. A held trigger is recorded once and dropped: lifting the pause
  *   never replays a pile of stale work at once. The one exception is a message
@@ -58,8 +62,8 @@ import { UNIDENTIFIED_ACCOUNT_ID } from '../../record/audit/account-ids.js';
 import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
 import {
+  getRunRecord,
   pauseOnComputer,
-  recordStopReceipt,
   recordStopRequest,
   resumeOnComputer,
 } from '../../runs/index.js';
@@ -76,13 +80,6 @@ function storedPauseActor(accountId: string, kind: string, name: string): AuditA
 }
 
 export type { PausedAgentRef, TurnAgentOpts };
-
-/**
- * How many sessions the hold remembers the agent of after their turn ended, so
- * a pause can still find a session whose folder is not the agent's home (one
- * dispatched AS the agent). The oldest is forgotten first.
- */
-const REMEMBERED_SESSIONS = 2_000;
 
 /** What started a turn the pause held back. */
 export type HeldVia = 'message' | 'schedule' | 'room' | 'turn';
@@ -103,20 +100,19 @@ const HELD_LABEL: Record<HeldVia, string> = {
   turn: 'a turn',
 };
 
-/** A turn that is running right now, so a pause can stop it. */
-export interface LiveTurn {
-  /** The session it runs in. */
-  sessionId: string;
-  /** The turn's options, read only when a pause asks whose turn it is. */
-  opts: TurnAgentOpts;
-  /** End it. Answers the runtime's receipt; only an acknowledged stop counts. */
-  interrupt: () => Promise<{ outcome: string }>;
-  /**
-   * Set by a pause whatever the runtime answered. A turn still launching (its
-   * runtime awaiting a sign-in or a settings read) answers `not-running`, so
-   * the hold reads this at its next event and ends the turn itself.
-   */
-  stopRequested?: boolean;
+/**
+ * A `turn_held` record as the computer hands it over: what and where, never
+ * who. Its agent and actor are stamped here from this side's own records.
+ */
+export interface ComputerTurnHeld {
+  /** What started it. */
+  readonly via: HeldVia;
+  /** The chat it was for. */
+  readonly sessionId: string;
+  /** The run it was for, when the computer named one. */
+  readonly runId?: string;
+  /** The runtime it would have run on. */
+  readonly runtime?: string;
 }
 
 /** A turn, message or run refused because its agent is paused. */
@@ -195,9 +191,6 @@ function cleanReason(reason: string | undefined): string | undefined {
  */
 export class AgentPauseService {
   private readonly pauses = new Map<string, AgentPause>();
-  private readonly liveTurns = new Set<LiveTurn>();
-  /** Which agent each session the hold ran belongs to, newest last. */
-  private readonly sessionAgents = new Map<string, string>();
   private stopTaskRuns: ((agentId: string) => Promise<number>) | undefined;
   private readonly resumeListeners = new Set<(agentId: string) => void>();
 
@@ -302,7 +295,8 @@ export class AgentPauseService {
   /**
    * The paused agent a session belongs to, or `undefined` when it is not
    * paused: the turn's own folder or agent when it names one, else the agent
-   * the hold last saw run there, else the folder the runtime stored for it.
+   * this side's run record holds for the chat, else the folder the runtime
+   * stored for it.
    *
    * @param sessionId - The session.
    * @param storedCwd - Reads the session's stored folder from its runtime.
@@ -317,23 +311,8 @@ export class AgentPauseService {
     const named = opts?.cwd || opts?.forAgent || opts?.roomTurn;
     const id = named
       ? this.agentIdOfTurn(opts)
-      : (this.sessionAgents.get(sessionId) ?? this.agentIdOfCwd(safeRead(storedCwd)));
+      : (chatAgentOf(sessionId) ?? this.agentIdOfCwd(safeRead(storedCwd)));
     return id ? this.pausedRef(id) : undefined;
-  }
-
-  /**
-   * Remember a running turn until it ends, so a pause can stop it, and which
-   * agent its session belongs to, so a pause can end the session after.
-   *
-   * @param turn - The turn.
-   * @returns Forget it.
-   */
-  trackTurn(turn: LiveTurn): () => void {
-    this.liveTurns.add(turn);
-    this.rememberSession(turn);
-    return () => {
-      this.liveTurns.delete(turn);
-    };
   }
 
   /**
@@ -388,14 +367,16 @@ export class AgentPauseService {
     }
     // The space's own order (§4.4, Security M1a): a stop request on each live run
     // it knows of, then the computer is told, then its receipts. What the computer
-    // answers is information only; the pause above holds whatever it says.
-    const onComputer = await pauseOnComputer(agentId);
-    const interrupted = await this.interruptTurnsOf(agentId, onComputer.askedChats);
-    const stoppedSessions = new Set([...onComputer.stoppedChats, ...interrupted]);
+    // answers is information only; the pause above holds whatever it says. Who
+    // asked is this side's own pause record's, never the computer's (Must 2).
+    const by = pausedByRef(pause.pausedBy);
+    const told = { agentId, name: agent.name, pausedAt: pause.pausedAt, by };
+    const onComputer = await pauseOnComputer({ ...told, home: this.homeOf(agentId) ?? '' });
+    const stoppedSessions = new Set(onComputer.stoppedChats);
     for (const sessionId of await this.endSessionsOf(agentId)) {
       // A chat whose turn already ended: the pause is written on that run, for its
-      // background work (C11-3). An interrupted turn's was written as it was asked.
-      if (!interrupted.has(sessionId)) recordStopRequest(sessionId, { via: 'pause' });
+      // background work (C11-3). A live run's was written before the computer was told.
+      if (!onComputer.askedChats.has(sessionId)) recordStopRequest(sessionId, { via: 'pause', by });
       stoppedSessions.add(sessionId);
     }
     const stoppedTurns = stoppedSessions.size;
@@ -481,9 +462,6 @@ export class AgentPauseService {
     this.deps.db.delete(agentPauses).where(eq(agentPauses.agentId, agentId)).run();
     this.pauses.delete(agentId);
     resumeOnComputer(agentId);
-    for (const [sessionId, owner] of this.sessionAgents) {
-      if (owner === agentId) this.sessionAgents.delete(sessionId);
-    }
     this.changed();
     logger.info('[agent-pause] dropped the pause of a removed agent', { agentId });
     return true;
@@ -528,30 +506,29 @@ export class AgentPauseService {
   }
 
   /**
-   * Stop one session of a paused agent now: its turn, and everything its
-   * runtime holds for it. For a turn the agent opened on its own.
+   * Write the audit row for a trigger the computer's pause held back. The
+   * agent is read from this side's own run record (the chat's run, or the run
+   * the record names in that chat); the record's own words never name it, and
+   * one this side cannot stamp, or whose agent it holds no pause on, is not
+   * written (Security Must 2).
    *
-   * @param runtime - The runtime the session runs on.
-   * @param sessionId - The session.
-   * @param agent - The paused agent, for the log line.
+   * @param held - What the computer held, and where.
    */
-  async stopSession(
-    runtime: Pick<AgentRuntime, 'interruptQuery' | 'endSessionsWhere'>,
-    sessionId: string,
-    agent: PausedAgentRef
-  ): Promise<void> {
-    try {
-      // On the turn's run before the runtime is asked (spec `turns-survive-restarts` §4.4).
-      const stoppedRun = recordStopRequest(sessionId, { via: 'pause' });
-      recordStopReceipt(stoppedRun, await runtime.interruptQuery(sessionId));
-      await runtime.endSessionsWhere((session) => session.sessionId === sessionId, 'pause');
-    } catch (err) {
-      logger.warn('[agent-pause] could not stop a turn the agent started', {
-        agentId: agent.id,
-        sessionId,
-        error: err instanceof Error ? err.message : String(err),
+  recordHeldFromComputer(held: ComputerTurnHeld): void {
+    const agentId = chatAgentOf(held.sessionId, held.runId);
+    const agent = agentId ? this.pausedRef(agentId) : undefined;
+    if (!agent) {
+      logger.warn('[agent-pause] a held turn this side cannot stamp was not recorded', {
+        sessionId: held.sessionId,
+        via: held.via,
       });
+      return;
     }
+    this.recordHeld(agent, {
+      via: held.via,
+      sessionId: held.sessionId,
+      ...(held.runtime ? { runtime: held.runtime } : {}),
+    });
   }
 
   /** The agent a turn belongs to, by mesh id. */
@@ -565,23 +542,6 @@ export class AgentPauseService {
     return cwd ? this.agentIdOfTurn({ cwd }) : undefined;
   }
 
-  /** Note which agent a session belongs to, forgetting the oldest past the cap. */
-  private rememberSession(turn: LiveTurn): void {
-    let agentId: string | undefined;
-    try {
-      agentId = this.agentIdOfTurn(turn.opts);
-    } catch {
-      agentId = undefined;
-    }
-    if (!agentId) return;
-    this.sessionAgents.delete(turn.sessionId);
-    this.sessionAgents.set(turn.sessionId, agentId);
-    if (this.sessionAgents.size > REMEMBERED_SESSIONS) {
-      const oldest = this.sessionAgents.keys().next().value;
-      if (oldest !== undefined) this.sessionAgents.delete(oldest);
-    }
-  }
-
   /** The mesh id of the agent registered at a home folder. */
   private agentIdAt(home: string): string | undefined {
     return this.deps.db
@@ -589,6 +549,15 @@ export class AgentPauseService {
       .from(agents)
       .where(eq(agents.projectPath, home))
       .get()?.id;
+  }
+
+  /** The home folder an agent is registered at. */
+  private homeOf(agentId: string): string | undefined {
+    return this.deps.db
+      .select({ home: agents.projectPath })
+      .from(agents)
+      .where(eq(agents.id, agentId))
+      .get()?.home;
   }
 
   /** An agent by mesh id, named as the team names it, or `undefined`. */
@@ -615,59 +584,17 @@ export class AgentPauseService {
   }
 
   /**
-   * Interrupt every live turn of one agent. Answers the sessions whose stop the
-   * runtime acknowledged: a stop that failed, or found nothing running, is
-   * not counted.
-   */
-  private async interruptTurnsOf(
-    agentId: string,
-    askedChats: ReadonlySet<string>
-  ): Promise<Set<string>> {
-    const mine = [...this.liveTurns].filter((turn) => {
-      try {
-        return this.agentIdOfTurn(turn.opts) === agentId;
-      } catch {
-        return false;
-      }
-    });
-    const stopped = new Set<string>();
-    for (const turn of mine) turn.stopRequested = true;
-    await Promise.all(
-      mine.map(async (turn) => {
-        try {
-          // A chat whose run the space already wrote this pause on gets no second request.
-          const stoppedRun = askedChats.has(turn.sessionId)
-            ? undefined
-            : recordStopRequest(turn.sessionId, { via: 'pause' });
-          const receipt = await turn.interrupt();
-          recordStopReceipt(stoppedRun, receipt);
-          if (receipt.outcome === 'acked' || receipt.outcome === 'closed') {
-            stopped.add(turn.sessionId);
-          }
-        } catch (err) {
-          logger.warn('[agent-pause] could not interrupt a turn', {
-            agentId,
-            sessionId: turn.sessionId,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
-      })
-    );
-    return stopped;
-  }
-
-  /**
    * Ask every runtime to end the sessions it holds live for one agent, read
    * from its own records: a session in the agent's home or a worktree of it,
-   * or one the hold saw run as the agent. Answers the sessions that ended.
+   * or one this side's run record holds for the agent. Answers the sessions that ended.
    */
   private async endSessionsOf(agentId: string): Promise<Set<string>> {
     const ended = new Set<string>();
     const byCwd = new Map<string, string | undefined>();
     const belongs = (session: LiveSessionRef): boolean => {
-      // A session the hold saw run as some agent is that agent's, whatever
-      // folder it stands in: another agent's session in this home is not ours.
-      const owner = this.sessionAgents.get(session.sessionId);
+      // A session this side's run record holds for some agent is that agent's,
+      // whatever folder it stands in: another agent's session in this home is not ours.
+      const owner = chatAgentOf(session.sessionId);
       if (owner !== undefined) return owner === agentId;
       if (!session.cwd) return false;
       if (!byCwd.has(session.cwd)) byCwd.set(session.cwd, this.agentIdOfCwd(session.cwd));
@@ -710,6 +637,28 @@ export class AgentPauseService {
       // Telling the apps is never worth the pause.
     }
   }
+}
+
+/**
+ * The agent this side's run record holds for a chat: the named run's, when it
+ * is that chat's, else the newest open run's, else the last ended one's.
+ */
+function chatAgentOf(sessionId: string, runId?: string): string | undefined {
+  try {
+    const store = getRunRecord()?.store;
+    if (!store) return undefined;
+    if (runId !== undefined) return store.getForChat(runId, sessionId)?.agentId ?? undefined;
+    const { open, lastEnded } = store.shownRunsOf(sessionId);
+    const run = [...open].reverse().find((r) => r.agentId !== null) ?? lastEnded;
+    return run?.agentId ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Who paused, as a stop request's `dork:` reference. */
+function pausedByRef(actor: AuditActor): `dork:${string}` {
+  return `dork:${actor.kind}:${actor.accountId}`;
 }
 
 /** Read a value that must never fail the caller. */

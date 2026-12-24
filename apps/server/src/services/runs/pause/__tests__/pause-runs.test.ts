@@ -6,11 +6,19 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RunStore, type TurnRun } from '../../run-store.js';
-import { stopRunsForPause, type PauseFace } from '../pause-runs.js';
+import { pauseRunsOf, type PauseFace, type PauseOrder } from '../pause-runs.js';
 
 const BOOT = '01BOOTAAAAAAAAAAAAAAAAAAAA';
 const SCOUT = '01SCOUTAGENTULID0000000000';
 const OTHER = '01OTHERAGENTULID0000000000';
+const ORDER: PauseOrder = {
+  agentId: SCOUT,
+  name: 'Scout',
+  pausedAt: '2026-12-01T09:00:00.000Z',
+  home: '/projects/scout',
+  by: 'dork:person:install:made-up',
+};
+const BY = ORDER.by;
 
 let db: Db;
 let store: RunStore;
@@ -37,15 +45,15 @@ describe('a pause’s stop, in the space’s order', () => {
     const run = runningRun('chat-demo-scout', SCOUT);
     const seen: string[] = [];
     const computer: PauseFace = {
-      async pause(agentId, runIds) {
+      async pause(_pause, runIds) {
         // The request is on the run before the computer hears anything (§4.4).
         seen.push(`asked:${pauseRequests(run.id).length}:${pauseRequests(run.id)[0]?.outcome}`);
         return { runs: runIds.map((runId) => ({ runId, outcome: 'acked' })) };
       },
     };
-    const result = await stopRunsForPause({ store, computer }, SCOUT);
+    const result = await pauseRunsOf({ store }, computer, ORDER);
     expect(seen).toEqual(['asked:1:undefined']);
-    expect(pauseRequests(run.id)).toEqual([expect.objectContaining({ outcome: 'acked' })]);
+    expect(pauseRequests(run.id)).toEqual([expect.objectContaining({ outcome: 'acked', by: BY })]);
     expect(store.get(run.id)?.ending).toBe('stopped');
     expect([...result.stoppedChats]).toEqual(['chat-demo-scout']);
   });
@@ -53,9 +61,9 @@ describe('a pause’s stop, in the space’s order', () => {
   it('a computer that ignores the pause still leaves the request the space wrote', async () => {
     const run = runningRun('chat-demo-scout', SCOUT);
     const ignoring: PauseFace = { pause: async () => ({ runs: [] }) };
-    await stopRunsForPause({ store, computer: ignoring }, SCOUT);
+    await pauseRunsOf({ store }, ignoring, ORDER);
     expect(pauseRequests(run.id)).toHaveLength(1);
-    await stopRunsForPause({ store, computer: undefined }, SCOUT);
+    await pauseRunsOf({ store }, undefined, ORDER);
     expect(pauseRequests(run.id)).toHaveLength(2);
   });
 
@@ -65,7 +73,7 @@ describe('a pause’s stop, in the space’s order', () => {
     const overreaching: PauseFace = {
       pause: async () => ({ runs: [{ runId: theirs.id, outcome: 'acked' }] }),
     };
-    const result = await stopRunsForPause({ store, computer: overreaching }, SCOUT);
+    const result = await pauseRunsOf({ store }, overreaching, ORDER);
     expect(pauseRequests(mine.id)).toHaveLength(1);
     expect(pauseRequests(theirs.id)).toHaveLength(0);
     expect(store.get(theirs.id)?.ending).not.toBe('stopped');

@@ -18,7 +18,6 @@
  * @module services/core/agent-identity/unregister-cascade
  */
 import { recordAudit } from '../../record/audit/audit-trail.js';
-import { agentPause } from '../../mesh/pause/agent-pause.js';
 import type { Logger } from '@dorkos/shared/logger';
 import type { AgentIdentityService } from './agent-identity-service.js';
 
@@ -37,17 +36,20 @@ import type { AgentIdentityService } from './agent-identity-service.js';
  *   `undefined` when none is configured.
  * @param logger - Where the outcome is reported. Never throws: an unregister
  *   that already succeeded must not be undone by a revoke that fails after it.
+ * @param forgetPause - Drops the agent's pause; startup hands in the pause
+ *   service's, so this identity code reaches no pause code itself.
  * @returns A callback suitable for `MeshCore.onUnregister`.
  */
 export function createAgentIdentityUnregisterCascade(
   getService: () => AgentIdentityService | undefined,
-  logger: Pick<Logger, 'info' | 'warn'>
+  logger: Pick<Logger, 'info' | 'warn'>,
+  forgetPause?: (agentId: string) => void
 ): (agentId: string, agentPath: string) => void {
   return (agentId, agentPath) => {
     // A removed agent is no longer paused: its pause row goes with it, so a
     // later agent under the same id does not inherit it (spec `audit-trail` PR5).
     try {
-      agentPause()?.forget(agentId);
+      forgetPause?.(agentId);
     } catch (err) {
       logger.warn('[AgentIdentity] Could not drop the pause of an unregistered agent', {
         agentId,

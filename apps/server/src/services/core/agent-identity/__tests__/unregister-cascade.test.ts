@@ -114,7 +114,11 @@ describe('createAgentIdentityUnregisterCascade', () => {
       await pauses.pause('agent-1', { accountId: 'install:x', kind: 'person', name: 'Owner' });
       expect(db.select().from(agentPauses).all()).toHaveLength(1);
 
-      createAgentIdentityUnregisterCascade(() => undefined, logger)('agent-1', AGENT_PATH);
+      createAgentIdentityUnregisterCascade(
+        () => undefined,
+        logger,
+        (id) => pauses.forget(id)
+      )('agent-1', AGENT_PATH);
 
       expect(pauses.isPaused('agent-1')).toBeUndefined();
       expect(db.select().from(agentPauses).all()).toEqual([]);

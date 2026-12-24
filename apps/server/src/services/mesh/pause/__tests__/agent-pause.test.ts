@@ -13,9 +13,11 @@ import { AccountIds } from '../../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import { decorateRuntime } from '../../../core/runtime-seam/decorate-runtime.js';
+import { installRunRecord, uninstallRunRecord, type RunStore } from '../../../runs/index.js';
+import { AgentPausedError } from '../../../session/turn-port/pause/turn-held.js';
+import { holdPausesOnThisComputer } from '../../../session/turn-port/pause/__tests__/pause-face.fixture.js';
 import {
   AgentPauseService,
-  AgentPausedError,
   CannotResumeSelfError,
   initAgentPause,
   resetAgentPause,
@@ -118,6 +120,12 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
   let db: Db;
   let service: AgentPauseService;
 
+  let store: RunStore;
+  let undoComputer: () => void;
+  /** A chat this side's run record holds for an agent. */
+  const chatOf = (chatKey: string, agentId: string) =>
+    store.create({ chatKey, status: 'queued', openedBy: 'caller', origin: null, agentId });
+
   beforeEach(() => {
     db = createTestDb();
     seed(db);
@@ -133,9 +141,13 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     });
     service = new AgentPauseService({ db });
     initAgentPause(service);
+    store = installRunRecord(db, { epoch: '01BOOTAAAAAAAAAAAAAAAAAAAA', ownerHolds: () => true });
+    undoComputer = holdPausesOnThisComputer();
   });
 
   afterEach(() => {
+    undoComputer();
+    uninstallRunRecord();
     resetAgentPause();
     resetAuditTrail();
     setAgentHomeRegistry(undefined);
@@ -214,12 +226,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     const runtime = fakeRuntime();
     const withRuntimes = new AgentPauseService({ db, runtimes: () => [runtime] });
     initAgentPause(withRuntimes);
-    const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
-      storedPermissionModeOf: () => null,
-    });
-    const turn = wrapped.sendMessage('elsewhere', 'go', { cwd: '/tmp/x', forAgent: SCOUT.home });
-    await turn.next();
-    await turn.return(undefined);
+    chatOf('elsewhere', SCOUT.id);
     let picked: boolean | undefined;
     runtime.endSessionsWhere.mockImplementation(async (belongs) => {
       picked = belongs({ sessionId: 'elsewhere', cwd: '/tmp/x' });
@@ -263,12 +270,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     const runtime = fakeRuntime();
     const withRuntimes = new AgentPauseService({ db, runtimes: () => [runtime] });
     initAgentPause(withRuntimes);
-    const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
-      storedPermissionModeOf: () => null,
-    });
-    const turn = wrapped.sendMessage('ana-here', 'go', { cwd: ANA.home });
-    await turn.next();
-    await turn.return(undefined);
+    chatOf('ana-here', ANA.id);
     let picked: boolean | undefined;
     runtime.endSessionsWhere.mockImplementation(async (belongs) => {
       picked = belongs({ sessionId: 'ana-here', cwd: SCOUT.home });
@@ -370,6 +372,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
 
   describe('the hold at the runtime seam', () => {
     it('refuses a paused agent’s turn before the runtime is asked, and records it', async () => {
+      chatOf('s3', SCOUT.id);
       await service.pause(SCOUT.id, PERSON);
       const runtime = fakeRuntime();
       const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
@@ -440,6 +443,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     });
 
     it('stops a turn the agent starts on its own, ends its session, and records it', async () => {
+      chatOf('s10', SCOUT.id);
       const runtime = fakeRuntime();
       runtime.getSessionCwd.mockReturnValue(SCOUT.home);
       const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {

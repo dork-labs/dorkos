@@ -35,9 +35,10 @@ import { holdPausesHere, registerComputerFacts } from './startup/compose/compute
 import { openSettings } from './startup/compose/infra.js';
 import {
   foldAgentIds,
-  pausedAgentIds,
+  pauseEntries,
   wireMembers,
   wireSpacePorts,
+  wireTurnHeld,
 } from './startup/compose/space.js';
 import { personSessionRequired } from './services/core/auth/gate-policy.js';
 import { getOrCreateInstanceId } from './lib/instance-id.js';
@@ -171,7 +172,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
     import('./startup/test-composition/scenario-world.js'),
   ]);
   // The computer's pause set, filled before any runtime or dispatcher starts (C17, fail closed).
-  holdPausesHere(pausedAgentIds(db));
+  holdPausesHere(pauseEntries(db));
+  wireTurnHeld();
   const testRuntime = new TestModeRuntime();
   testRuntime.useScenarioWorld(composeScenarioWorld());
   runtimeRegistry.register(testRuntime);

@@ -12,7 +12,9 @@
  *
  * @module startup/compose/space
  */
-import { agentPauses, type Db } from '@dorkos/db';
+import { agentPauses, agents, eq, type Db } from '@dorkos/db';
+import { agentPause } from '../../services/mesh/pause/agent-pause.js';
+import { setTurnHeldSink, type PauseEntry } from '../../services/session/turn-port/index.js';
 import { initClaudeAccountApplier } from '../../services/core/operator/config-patch.js';
 import { wireComputerAsks } from '../computer-asks.js';
 import { wireAgentFacts, wireAgentHomes } from '../agent-facts.js';
@@ -144,16 +146,37 @@ export function computerRulesInputs(refs: ServerRefs): ComputerRulesInputs {
 }
 
 /**
- * Every paused agent's id, read from the space's `agent_pauses`, for the
- * computer's pause set at boot (spec `computer-side-starts-alone` §5.6, Security
- * condition 2: fail closed, before any runtime or dispatcher starts).
+ * Every pause in force, read from the space's `agent_pauses` and its agents,
+ * for the computer's pause set at boot (spec `computer-side-starts-alone` §5.6,
+ * Security condition 2: fail closed, before any runtime or dispatcher starts).
+ * A pause whose agent is gone has no home to match a turn against and is left out.
  *
  * @param db - The consolidated database.
  */
-export function pausedAgentIds(db: Db): string[] {
+export function pauseEntries(db: Db): PauseEntry[] {
   return db
-    .select({ agentId: agentPauses.agentId })
+    .select({
+      agentId: agentPauses.agentId,
+      pausedAt: agentPauses.pausedAt,
+      name: agents.name,
+      displayName: agents.displayName,
+      home: agents.projectPath,
+    })
     .from(agentPauses)
+    .innerJoin(agents, eq(agents.id, agentPauses.agentId))
     .all()
-    .map((row) => row.agentId);
+    .map((row) => ({
+      agentId: row.agentId,
+      name: row.displayName || row.name,
+      pausedAt: row.pausedAt,
+      home: row.home,
+    }));
+}
+
+/**
+ * Take the computer's `turn_held` records on the space side: the pause service
+ * stamps each from its own run record and writes the audit row (Security Must 2).
+ */
+export function wireTurnHeld(): void {
+  setTurnHeldSink((held) => agentPause()?.recordHeldFromComputer(held));
 }

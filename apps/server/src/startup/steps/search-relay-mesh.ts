@@ -41,6 +41,7 @@ import {
 import { setRunAgentResolver } from '../../services/session/turn-port/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { ensureDorkBot } from '../../services/mesh/ensure-dorkbot.js';
+import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import {
   migrateRoomTranscripts,
@@ -272,7 +273,9 @@ export async function startSearchRelayAndMesh(
     // `agent-token-env.ts` mints tokens under — captured before registry
     // removal, exactly like the sibling cascades below.
     refs.meshCore.onUnregister(
-      createAgentIdentityUnregisterCascade(getAgentIdentityService, logger)
+      createAgentIdentityUnregisterCascade(getAgentIdentityService, logger, (agentId) =>
+        agentPause()?.forget(agentId)
+      )
     );
 
     // A removed Mesh manifest no longer owns any remote enrollment. The

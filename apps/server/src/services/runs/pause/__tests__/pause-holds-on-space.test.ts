@@ -31,7 +31,7 @@ let told: string[];
 /** A computer that keeps no record, stops nothing and answers nothing it was asked. */
 function ignoringComputer(answer: () => object = () => ({ runs: [] })): ComputerTurnPort {
   return {
-    pause: async (agentId: string) => {
+    pause: async ({ agentId }: { agentId: string }) => {
       told.push(`pause:${agentId}`);
       return answer();
     },

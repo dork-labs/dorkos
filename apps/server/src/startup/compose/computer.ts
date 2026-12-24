@@ -18,7 +18,7 @@ import { logger } from '../../lib/logger.js';
 import { wireGitGuardRoots } from '../agent-facts.js';
 import { aggregateSessionList } from '../../services/session/catalog/aggregate-session-list.js';
 import { markRunsShutdown } from '../../services/runs/index.js';
-import { fillPauseSet } from '../../services/session/turn-port/index.js';
+import { fillPauseSet, type PauseEntry } from '../../services/session/turn-port/index.js';
 import {
   createWorkspaceSubsystem,
   resolveWorkspaceRoot,
@@ -46,10 +46,10 @@ export function registerComputerFacts(): void {
  * or dispatcher starts, so a pause that outlived a restart holds from the
  * first turn; messages it holds stay queued.
  *
- * @param agentIds - Every paused agent's id, as the space holds them.
+ * @param entries - Every pause in force, as the space holds them.
  */
-export function holdPausesHere(agentIds: readonly string[]): void {
-  fillPauseSet(agentIds);
+export function holdPausesHere(entries: readonly PauseEntry[]): void {
+  fillPauseSet(entries);
 }
 
 /**

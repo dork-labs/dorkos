@@ -450,7 +450,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       // Only this run's own turn: the queue and any other run are left alone (§3.6).
       return stopRunTurn(runId);
     },
-    pause: (agentId, runIds) => pauseHere(agentId, runIds, { holds, stop: stopRunTurn }),
+    pause: (pause, runIds) => pauseHere(pause, runIds, { holds, stop: stopRunTurn }),
     resume: resumeHere,
     stopBackgroundWork: (sessionId) => stopChatBackground(deps.runtimeOf, sessionId),
     async holdsBackgroundWork(sessionId) {

@@ -22,6 +22,8 @@ import {
   initAgentPause,
   resetAgentPause,
 } from '../../mesh/pause/agent-pause.js';
+import { trackTurn } from '../../session/turn-port/pause/live-turns.js';
+import { holdPausesOnThisComputer } from '../../session/turn-port/pause/__tests__/pause-face.fixture.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomTurnRequest, RoomTurnResult } from '../room-turn-port.js';
 import {
@@ -46,13 +48,13 @@ type Ending = { unanswered: 'failed' } | { throws: Error };
 /**
  * A runner whose turn runs until something interrupts it, then ends as
  * `ending` says, the way a runtime's interrupted turn comes back. The turn is
- * tracked with the pause service exactly as the runtime seam tracks one, so a
- * pause reaches it through `interruptTurnsOf`, not through the test.
+ * tracked on this computer exactly as the runtime seam tracks one, so a pause
+ * reaches it through the computer's face, not through the test.
  */
-function interruptibleRunner(
-  pauses: AgentPauseService,
-  ending: Ending
-): { runner: ScriptedTurnRunner; running: Promise<void> } {
+function interruptibleRunner(ending: Ending): {
+  runner: ScriptedTurnRunner;
+  running: Promise<void>;
+} {
   const base = outcomeRunner(() =>
     'throws' in ending ? { throws: ending.throws } : { text: null, unanswered: 'failed' }
   );
@@ -64,7 +66,7 @@ function interruptibleRunner(
     ...base,
     async run(request: RoomTurnRequest): Promise<RoomTurnResult> {
       await new Promise<void>((interrupted) => {
-        const forget = pauses.trackTurn({
+        const forget = trackTurn({
           sessionId: request.sessionId ?? 'session-ana',
           opts: { forAgent: request.agentPath },
           interrupt: async () => {
@@ -84,6 +86,7 @@ function interruptibleRunner(
 describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
   let db: Db;
   let pauses: AgentPauseService;
+  let undoComputer: () => void;
   let service: RoomService;
   let room: RoomWithRoster;
   let human: string, viewer: ReturnType<typeof createRoomHarness>['viewer'];
@@ -116,9 +119,11 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
     });
     pauses = new AgentPauseService({ db });
     initAgentPause(pauses);
+    undoComputer = holdPausesOnThisComputer();
   });
 
   afterEach(() => {
+    undoComputer();
     resetAgentPause();
     setAgentHomeRegistry(undefined);
   });
@@ -150,7 +155,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
   }
 
   it('says the agent was paused, not that it ran into a problem, when the turn ends unanswered', async () => {
-    const { runner, running } = interruptibleRunner(pauses, { unanswered: 'failed' });
+    const { runner, running } = interruptibleRunner({ unanswered: 'failed' });
     open(runner);
     await pauseMidTurn(running);
 
@@ -159,7 +164,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
   });
 
   it('says the agent was paused, naming nobody, when no person paused it', async () => {
-    const { runner, running } = interruptibleRunner(pauses, { unanswered: 'failed' });
+    const { runner, running } = interruptibleRunner({ unanswered: 'failed' });
     open(runner);
     await pauseMidTurn(running, AGENT);
 
@@ -178,7 +183,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
   });
 
   it('says the agent was paused when the stopped turn throws', async () => {
-    const { runner, running } = interruptibleRunner(pauses, {
+    const { runner, running } = interruptibleRunner({
       throws: new Error('the turn was interrupted'),
     });
     open(runner);
@@ -188,7 +193,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
   });
 
   it('says it once when the next message meets the pause before its turn', async () => {
-    const { runner, running } = interruptibleRunner(pauses, { unanswered: 'failed' });
+    const { runner, running } = interruptibleRunner({ unanswered: 'failed' });
     open(runner);
     await pauseMidTurn(running);
     // The production runner refuses a paused agent's next turn before it starts.

@@ -96,6 +96,9 @@ describe('RuntimeRegistry registration', () => {
       });
       const pauses = new AgentPauseService({ db });
       initAgentPause(pauses);
+      const { holdPausesOnThisComputer } =
+        await import('../../../session/turn-port/pause/__tests__/pause-face.fixture.js');
+      const undoComputer = holdPausesOnThisComputer();
       try {
         await pauses.pause('agent-1', { accountId: 'p', kind: 'person', name: 'Owner' });
         const sent = vi.fn();
@@ -111,6 +114,7 @@ describe('RuntimeRegistry registration', () => {
         await expect(turn.next()).rejects.toMatchObject({ code: 'AGENT_PAUSED' });
         expect(sent).not.toHaveBeenCalled();
       } finally {
+        undoComputer();
         resetAgentPause();
         setAgentHomeRegistry(undefined);
       }
