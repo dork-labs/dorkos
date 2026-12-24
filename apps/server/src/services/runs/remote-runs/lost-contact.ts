@@ -41,8 +41,10 @@ export interface LostContactDeps {
  */
 export function endLostContact(deps: LostContactDeps): string[] {
   const ended: string[] = [];
-  for (const live of deps.runs.liveRuns()) {
-    if (!isRemoteRunOwner(live.ownerEpoch)) continue;
+  const remote = deps.runs.liveRuns().filter((run) => isRemoteRunOwner(run.ownerEpoch));
+  // A lease whose run is no longer live goes, whatever ended it.
+  deps.leases.prune(new Set(remote.map((run) => run.id)));
+  for (const live of remote) {
     deps.leases.ensure(live.id, deps.bootAt);
     if (deps.leases.holds(live.id)) continue;
     const done = deps.runs.transaction(() => {

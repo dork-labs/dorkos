@@ -292,7 +292,10 @@ function reconcileRemoteRuns(recordId: string | null, computerId: string): void 
   try {
     const deps = { runs: record.store, leases: remoteRunLeases };
     applyRemoteStatus(deps, hostRefOf(recordId), report.runs);
-    decideEarlierBoots(deps, hostRefOf(recordId), report.runs);
+    const decided = decideEarlierBoots(deps, hostRefOf(recordId), report.runs);
+    if (decided.length > 0) {
+      logger.info('[SpaceComputers] decided runs of a computer’s earlier boot', { decided });
+    }
   } catch (error) {
     // The next status reconciles again; nothing here is lost by waiting for it.
     logger.warn('[SpaceComputers] could not reconcile a computer’s runs', {

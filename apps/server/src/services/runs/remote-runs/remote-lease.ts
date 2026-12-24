@@ -82,6 +82,16 @@ export class RemoteLeases {
   }
 
   /**
+   * Forget every lease but the live runs' (the lost-contact pass, each time),
+   * so no path that ends a run can leave its lease behind.
+   *
+   * @param live - The live runs a computer owns.
+   */
+  prune(live: ReadonlySet<string>): void {
+    for (const runId of this.ends.keys()) if (!live.has(runId)) this.ends.delete(runId);
+  }
+
+  /**
    * The run ended or went back in line: it holds no lease.
    *
    * @param runId - The run.

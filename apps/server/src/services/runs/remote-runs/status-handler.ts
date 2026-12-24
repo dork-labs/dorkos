@@ -24,7 +24,7 @@
  */
 import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
 import type { RunStore } from '../run-store.js';
-import { decideLeftoverRun } from '../recovery/decide-leftover.js';
+import { decideLeftoverRun, type LeftoverDecision } from '../recovery/decide-leftover.js';
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import type { RemoteLeases } from './remote-lease.js';
 import { reconcileSameBoot, type SameBootReconciliation } from './same-boot.js';
@@ -91,13 +91,15 @@ export function applyRemoteStatus(
  * @param hostId - The computer's record id.
  * @param status - The new boot's status.
  * @param arrivedAt - When the status arrived, on the home's steady clock; now by default.
+ * @returns Each run it decided, and how, for the home's log.
  */
 export function decideEarlierBoots(
   deps: RemoteStatusDeps,
   hostId: string,
   status: Pick<ComputerStatusRuns, 'bootId' | 'owed' | 'owedMore'>,
   arrivedAt?: number
-): void {
+): { runId: string; decision: Exclude<LeftoverDecision, 'none'> }[] {
+  const decided: { runId: string; decision: Exclude<LeftoverDecision, 'none'> }[] = [];
   const hosted = deps.runs.liveRuns().filter((run) => isOwnedByHost(run.ownerEpoch, hostId));
   const owed = new Set(status.owed);
   for (const run of hosted) {
@@ -106,6 +108,10 @@ export function decideEarlierBoots(
       deps.leases.renew([run.id], arrivedAt);
       continue;
     }
-    if (decideLeftoverRun(deps.runs, run.id, run.ownerEpoch!) !== 'none') deps.leases.drop(run.id);
+    const decision = decideLeftoverRun(deps.runs, run.id, run.ownerEpoch!);
+    if (decision === 'none') continue;
+    deps.leases.drop(run.id);
+    decided.push({ runId: run.id, decision });
   }
+  return decided;
 }

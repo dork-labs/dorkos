@@ -12,8 +12,11 @@ import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { endLostContact } from '../lost-contact.js';
 import { RemoteLeases } from '../remote-lease.js';
 import { applyRemoteStatus, decideEarlierBoots } from '../status-handler.js';
+import { RemoteChatQueue } from '../remote-chat-queue.js';
+import type { RemoteStartDeps } from '../../effects/handlers/start-remote.js';
 
 const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
+const OTHER_HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB02';
 const EARLIER = '01KJXYKJYW4N8QGQ5W4GB6YB01';
 /** One remote lease: the copy's 5 minutes plus the 90-second silence timeout. */
@@ -37,7 +40,8 @@ afterEach(() => close());
 function remoteRun(
   status: 'starting' | 'started' | 'running',
   boot = BOOT,
-  openedBy: TurnRun['openedBy'] = 'caller'
+  openedBy: TurnRun['openedBy'] = 'caller',
+  host = HOST
 ): TurnRun {
   const queued = record.store.create({
     chatKey: `chat-${Math.random()}`,
@@ -47,7 +51,7 @@ function remoteRun(
   });
   // A wall-clock lease long past, as an old boot of the home would have saved it.
   let run = record.store.move(queued, 'starting', {
-    ownerEpoch: remoteRunOwner(HOST, boot),
+    ownerEpoch: remoteRunOwner(host, boot),
     leaseUntil: 1,
   });
   if (status !== 'starting') run = record.store.move(run, 'started', { startedAt: 'x' });
@@ -126,7 +130,13 @@ describe('the decide step for an earlier boot', () => {
   it('puts a starting run back in line, and leaves a running one to recovery', () => {
     const starting = remoteRun('starting', EARLIER);
     const running = remoteRun('running', EARLIER);
-    apply(status());
+    // What it decided, for the home's log (Security's S1).
+    expect(decideEarlierBoots({ runs: record.store, leases }, HOST, status())).toEqual(
+      expect.arrayContaining([
+        { runId: starting.id, decision: 'back_in_line' },
+        { runId: running.id, decision: 'ended' },
+      ])
+    );
     expect(record.store.get(starting.id)).toMatchObject({ status: 'queued', ownerEpoch: null });
     expect(record.store.get(running.id)).toMatchObject({ ending: 'process_died' });
     expect(record.store.get(running.id)?.recoveryDecidedAt).toBeNull();
@@ -137,5 +147,64 @@ describe('the decide step for an earlier boot', () => {
     const before = record.store.get(opened.id);
     apply(status());
     expect(record.store.get(opened.id)).toEqual(before);
+  });
+});
+
+describe('the lease map holds only live runs (Security S2)', () => {
+  it('drops a lease when an ended fact or a stop moves the run out of its turn', () => {
+    const remote = {
+      placementOf: () => null,
+      bindingOf: () => undefined,
+      boundHere: () => false,
+      computerOfHost: () => null,
+      agentOfChat: () => undefined,
+      queue: new RemoteChatQueue(createTestDb()),
+      leases,
+    } as unknown as RemoteStartDeps;
+    const rec = createRunRecord(createTestDb(), {
+      epoch: 'home-2',
+      ownerHolds: () => true,
+      remote,
+    });
+    const make = () => {
+      const queued = rec.store.create({
+        chatKey: `c-${Math.random()}`,
+        status: 'queued',
+        openedBy: 'caller',
+        origin: null,
+      });
+      const run = rec.store.move(queued, 'starting', { ownerEpoch: remoteRunOwner(HOST, BOOT) });
+      leases.lease(run.id);
+      return run;
+    };
+    const ended = rec.store.move(make(), 'started', { startedAt: 'x' });
+    rec.store.endTurn(ended, 'completed');
+    expect(leases.holds(ended.id)).toBe(false);
+    const stopped = make();
+    rec.starts.cancel(stopped.id, 'stopped');
+    expect(leases.holds(stopped.id)).toBe(false);
+  });
+
+  it('forgets, at each lost-contact pass, a lease whose run is no longer live', () => {
+    leases.lease('01KJXYKJYW4N8QGQ5W4GB6YR77');
+    expect(leases.holds('01KJXYKJYW4N8QGQ5W4GB6YR77')).toBe(true);
+    pass();
+    expect(leases.holds('01KJXYKJYW4N8QGQ5W4GB6YR77')).toBe(false);
+  });
+});
+
+describe('a status names only its own computer’s runs (Security S3)', () => {
+  it('leaves another computer’s leases untouched, even with its runs named and owed cut', () => {
+    const theirs = remoteRun('running', BOOT, 'caller', OTHER_HOST);
+    const theirsEarlier = remoteRun('started', EARLIER, 'caller', OTHER_HOST);
+    leases.lease(theirs.id);
+    leases.lease(theirsEarlier.id);
+    clock = 300_000;
+    const named = { ...status([theirs.id], [theirsEarlier.id]), owedMore: true };
+    apply(named);
+    clock = LEASE_MS;
+    expect(leases.holds(theirs.id)).toBe(false);
+    expect(leases.holds(theirsEarlier.id)).toBe(false);
+    expect(record.store.get(theirsEarlier.id)?.status).toBe('started');
   });
 });

@@ -91,7 +91,7 @@ import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-tur
 import { remoteStartRefusal, TurnStartRefusedError } from './refusals/start-refusal.js';
 import {
   queueRemoteWords,
-  remoteRowMoved,
+  remoteRunMoved,
   type RemoteQueueSources,
 } from './remote-runs/remote-queue-rows.js';
 
@@ -1107,7 +1107,7 @@ export class SpaceTurnPort {
       }
       this.roomContexts.delete(run.id);
     }
-    remoteRowMoved(this.deps.remote, run);
+    remoteRunMoved(this.deps.remote, run);
     this.watchers.tellAfterCommit(run.id);
   }
 

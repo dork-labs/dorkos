@@ -19,6 +19,7 @@
 import { wordsWaitInComposer, type StartTurnInput } from '@dorkos/shared/turn-port';
 import type { RunStore, TurnRun } from '../run-store.js';
 import type { RemoteChatQueue } from './remote-chat-queue.js';
+import type { RemoteLeases } from './remote-lease.js';
 import { remoteTargetOf, type RemoteTargetSources } from './remote-target.js';
 
 /** The remote queue, and where runs go. */
@@ -28,6 +29,8 @@ export interface RemoteQueueSources extends RemoteTargetSources {
     RemoteChatQueue,
     'enqueue' | 'get' | 'list' | 'markInTurn' | 'markRestored' | 'delivered'
   >;
+  /** The home's leases of remote runs, which a run leaving its turn gives up. */
+  readonly leases?: Pick<RemoteLeases, 'drop'>;
 }
 
 /**
@@ -81,17 +84,29 @@ export function remoteRowTurn(
   return waiting[0]?.id === row.id ? 'next' : 'behind';
 }
 
+/** The statuses in which a run holds a lease on the home. */
+const LEASED = new Set(['starting', 'started', 'running']);
+
 /**
- * Keep a remote row in step with its run, inside the run's move.
+ * Keep a remote run's row and lease in step with it, inside the run's move:
+ * any move out of its turn (an `ended` fact, a stop, a cancel, back in line)
+ * drops its lease, so the lease map holds only live runs.
  *
- * @param remote - The remote queue, when composed.
+ * @param remote - The remote queue and leases, when composed.
  * @param run - The run, as stored after its move.
  */
-export function remoteRowMoved(
-  remote: Pick<RemoteQueueSources, 'queue'> | undefined,
+export function remoteRunMoved(
+  remote: Pick<RemoteQueueSources, 'queue' | 'leases'> | undefined,
   run: TurnRun
 ): void {
-  if (!remote || run.queueMessageId === null) return;
+  if (!remote) return;
+  if (!LEASED.has(run.status)) remote.leases?.drop(run.id);
+  remoteRowMoved(remote, run);
+}
+
+/** Keep a remote row in step with its run. */
+function remoteRowMoved(remote: Pick<RemoteQueueSources, 'queue'>, run: TurnRun): void {
+  if (run.queueMessageId === null) return;
   const row = remote.queue.get(run.queueMessageId);
   if (!row) return;
   if (run.status === 'started') remote.queue.markInTurn(row.id);
