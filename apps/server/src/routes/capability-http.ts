@@ -182,6 +182,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   ...Object.fromEntries(
     [
       'GET /api/connectors/access-changes',
+      'POST /api/connectors/reconciliation/revisions',
       'GET /api/connectors/access-changes/:changeId',
       'GET /api/connectors/connections/:connectionId/writes-back',
       'GET /api/connectors/mini-app-access',
