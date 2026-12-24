@@ -41,7 +41,7 @@ export const TRUSTED_CONNECTION_SCOPES = [
 ] as const;
 
 /** One of {@link TRUSTED_CONNECTION_SCOPES}. */
-export type TrustedConnectionScopeKind = (typeof TRUSTED_CONNECTION_SCOPES)[number];
+type TrustedConnectionScopeKind = (typeof TRUSTED_CONNECTION_SCOPES)[number];
 
 /**
  * The apps whose reads can prove one place inside an account, and the one scope each proves: a

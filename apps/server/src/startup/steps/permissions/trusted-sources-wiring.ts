@@ -1,7 +1,8 @@
 /**
  * Boot wiring for the owner's trusted sources (spec `fewer-asks` §7.2): written only by the
  * person-only routes and the permission Undo, each change one history line and one audit row. A
- * narrowed add is held to the app the connector store says the account belongs to.
+ * narrowed add is held to the app the connector store says the account belongs to, and a connector
+ * read proves its place only while an entry narrows its account.
  *
  * @module startup/steps/permissions/trusted-sources-wiring
  */
@@ -13,6 +14,22 @@ import {
   configTrustedSourceStore,
   setTrustedSourceWrites,
 } from '../../../services/core/permissions/index.js';
+import { connectionIsNarrowed } from '../../../services/core/turn-power/mark-record/trusted-sources.js';
+import {
+  readScopeProver,
+  type ReadScopeDeps,
+  type ReadScopeProver,
+} from '../../../services/connectors/execution/read-scope/read-scope-proof.js';
+
+/**
+ * The prover a connector read runs to name the place inside an account it came from, for an
+ * entry narrowed to it, reading through the same services the read itself uses.
+ *
+ * @param reads - The connector authorization, broker and database.
+ */
+export function wireReadScope(reads: Omit<ReadScopeDeps, 'narrowed'>): ReadScopeProver {
+  return readScopeProver({ ...reads, narrowed: connectionIsNarrowed });
+}
 
 /**
  * Set where the trusted sources are stored and how each change is recorded.

@@ -38,7 +38,10 @@ import { eventFanOut } from '../../../../core/event-fan-out.js';
 import { marksOf, recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 import { resetChosenTurns } from '../../../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
-import { setTrustedSourcesPort } from '../../../../core/turn-power/mark-record/trusted-sources.js';
+import {
+  connectionIsNarrowed,
+  setTrustedSourcesPort,
+} from '../../../../core/turn-power/mark-record/trusted-sources.js';
 import {
   clearTestHomes,
   registerTestHomes,
@@ -233,7 +236,7 @@ describe('a trusted source narrowed to one place inside an account', () => {
         authorization,
         broker,
         access: {} as ConnectorAccessQueryService,
-        readScope: readScopeProver({ authorization, broker, db }),
+        readScope: readScopeProver({ authorization, broker, db, narrowed: connectionIsNarrowed }),
       },
     } as never);
   });

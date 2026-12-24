@@ -32,7 +32,6 @@ import type { ConnectorReadScope } from '@dorkos/shared/computer-records';
 import type { ConnectorExecutionTarget } from '@dorkos/shared/connector-schemas';
 import { connectionScopeValue } from '@dorkos/shared/permissions';
 import type { ServerPrincipalProof } from '../../../core/connections-lease/index.js';
-import { connectionIsNarrowed } from '../../../core/turn-power/mark-record/trusted-sources.js';
 import {
   commentIssue,
   field,
@@ -51,10 +50,16 @@ const READ_REPO = 'GITHUB_GET_A_REPOSITORY';
 const READ_PROJECT = 'LINEAR_GET_LINEAR_PROJECT';
 
 /** What the proof reads through: the same authorization, broker and database the read used. */
-export type ReadScopeDeps = Pick<AllowancePreflightDeps, 'authorization' | 'broker' | 'db'>;
+export type ReadScopeDeps = Pick<AllowancePreflightDeps, 'authorization' | 'broker' | 'db'> & {
+  /**
+   * Whether any trusted entry narrows this connection now (`connectionIsNarrowed` at boot). No
+   * read is spent proving a place no entry could match.
+   */
+  readonly narrowed: (connectionId: string) => boolean;
+};
 
 /** One read the proof is asked about. */
-export interface ReadScopeQuestion {
+interface ReadScopeQuestion {
   /** The read's target, as its surface parsed it. */
   readonly target: ConnectorExecutionTarget;
   /** The turn's verified principal. */
@@ -78,7 +83,7 @@ export type ReadScopeProver = (
 export function readScopeProver(deps: ReadScopeDeps): ReadScopeProver {
   return async ({ target, principal, requestedAgentId, connectionId }) => {
     try {
-      if (!connectionIsNarrowed(connectionId)) return undefined;
+      if (!deps.narrowed(connectionId)) return undefined;
       const agent = requestedAgentId ? { requestedAgentId } : {};
       const read = await deps.authorization.prepare({
         capabilityId: 'connectors.execute_read',
@@ -98,15 +103,8 @@ export function readScopeProver(deps: ReadScopeDeps): ReadScopeProver {
   };
 }
 
-/**
- * The place one rule proves from a read's arguments, reading from the app where the rule says.
- *
- * @param rule - The read's rule.
- * @param args - The read's arguments, as DorkOS checked them.
- * @param read - Runs one read as the same agent, now.
- * @internal Exported for testing.
- */
-export async function scopeOf(
+/** The place one rule proves from a read's arguments, reading from the app where the rule says. */
+async function scopeOf(
   rule: ReadScopeRule,
   args: Record<string, unknown>,
   read: ReadOne

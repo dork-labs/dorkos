@@ -3,6 +3,7 @@ covers:
   - 'feat(permissions): a trusted account narrowed to one team, repo or channel matches only reads proven there (fewer asks 4b)'
   - "refactor(startup): the trusted sources' boot wiring lives beside the other permission wiring"
   - 'feat(permissions): narrow a trusted Linear, GitHub or Slack account to one team, repo or channel (fewer asks 4b)'
+  - 'refactor(connectors): the read-scope proof learns whether an account is narrowed through a port wired at boot'
 ---
 
 ### Added
