@@ -29,7 +29,13 @@ export interface PagesTransport {
    *
    * @param query - The page: `cursor` from the last page, `limit` 1 to 200.
    */
-  listPages(query?: { cursor?: string; limit?: number }): Promise<PageListPage>;
+  // `roomId` and `agentId` narrow to one room's or one agent's pages, on the server.
+  listPages(query?: {
+    cursor?: string;
+    limit?: number;
+    roomId?: string;
+    agentId?: string;
+  }): Promise<PageListPage>;
 
   /**
    * One page, with its versions, newest first.

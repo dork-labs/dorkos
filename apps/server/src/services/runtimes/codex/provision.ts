@@ -27,7 +27,7 @@ import { createNpmProvisioner } from '../shared/program/provision-npm.js';
  * so the provisioned CLI and the SDK never drift. Reversible: a future SDK bump
  * updates this in lockstep.
  */
-export const CODEX_PACKAGE_VERSION = '0.163.0';
+export const CODEX_PACKAGE_VERSION = '0.180.0';
 
 /** Dork-home-scoped directory the provisioned `@openai/codex` package is installed into. */
 export function resolveCodexProvisionDir(): string {

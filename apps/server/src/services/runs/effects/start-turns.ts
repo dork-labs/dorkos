@@ -38,7 +38,7 @@ import type { SpaceTurnPort } from '../turn-port.js';
 import type { EffectStore, TurnEffect } from './effect-store.js';
 import { retryDelayMs } from './worker.js';
 import { workNotStartedNotice } from './work-not-started.js';
-import { restartNotice } from './restart-notices.js';
+import { lostStartCase, restartNotice } from './restart-notices.js';
 import { cutAtRunEnd, cutWordsAtRow } from './composer-words.js';
 import { noteAgentChatCapWait, RUN_ENDS } from '../run-turn-stream.js';
 import { continueRunInChat, followRunToChat, type ContinuedRun } from './move-waiting-run.js';
@@ -108,7 +108,8 @@ export class StartTurns implements HandedStarts {
       // person's own words. Past the age bound, nobody is told.
       const recent = this.lostRecently(run);
       const heard = this.port()?.endedUnwatched(run, recent) === true;
-      if (recent && !heard) this.effects.insert(restartNotice(run, 'start_lost', this.now()));
+      if (recent && !heard)
+        this.effects.insert(restartNotice(run, lostStartCase(this.effects, run), this.now()));
     }
     // A continuation that will never start no longer holds its chat's
     // launches (§7.5): the chat's queue moves now, after this write commits.

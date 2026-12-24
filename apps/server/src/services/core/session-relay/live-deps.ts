@@ -30,6 +30,8 @@ import { clearQueuedMessages } from '../../session/queued-message-edits.js';
 import { resolveSessionCwdOrNull } from '../../session/resolution/resolve-read-cwd.js';
 import { resolveSettingsKey } from '../../session/resolution/session-settings-overlay.js';
 import { peekProjector } from '../../session/session-state-projector.js';
+import type { TurnAnswer } from '@dorkos/shared/turn-answer';
+import { answerAtRuntime, type AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import type { PendingApprovalCard } from './approval-challenges.js';
 import { bumpSignCount, readApprovalKeys } from './approval-key-store.js';
 import { readRelayPin } from './pin-store.js';
@@ -49,8 +51,18 @@ export interface SessionRelayWiring {
   origins: SessionOriginResolvers;
   /** The turn port's hand-over (`handOverTurn` in `services/runs`), for a message sent from the web. */
   handOverTurn: RelayRequestServerDeps['handOverTurn'];
-  /** The run record's Stop writes, for a Stop from the web (DOR-5015). */
-  recordStop?: RelayRequestServerDeps['recordStop'];
+  /** The turn port's stop (`stopChatTurn` in `services/runs`), for a Stop from the web. */
+  stopTurn?: RelayRequestServerDeps['stopTurn'];
+  /**
+   * The turn port's answer (`answerChatTurn` in `services/runs`), for a linked
+   * Mac's approval once its passkey checked out.
+   */
+  answerTurn?: (
+    sessionId: string,
+    interactionId: string,
+    response: TurnAnswer,
+    runtime: AnswerRuntime
+  ) => Promise<boolean> | boolean;
   /**
    * Whether the Remote Access switch is on (`middleware/remote-access-switch.ts`):
    * while it is off the relay neither dials nor stays open (DOR-3650).
@@ -202,10 +214,9 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
     handOverTurn: (input) => wiring()?.handOverTurn(input),
     resolveRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     clearQueuedMessages,
-    recordStop: {
-      request: (sessionId) => wiring()?.recordStop?.request(sessionId),
-      receipt: (request, receipt) => wiring()?.recordStop?.receipt(request, receipt),
-    },
+    // Until start-up hands in the turn port's stop, the runtime is asked and nothing is written.
+    stopTurn: (sessionId, runtime) =>
+      wiring()?.stopTurn?.(sessionId, runtime) ?? runtime.interruptQuery(sessionId),
 
     recordAudit: (input) => {
       recordAudit(input);
@@ -238,13 +249,16 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
         homeDir: relayHomeDir(),
         xdgConfigHome: relayXdgConfigHome(),
       }),
-    approveTool: async (sessionId, toolCallId, approved, options) =>
-      (await runtimeRegistry.resolveForSession(sessionId)).approveTool(
-        sessionId,
-        toolCallId,
-        approved,
-        options
-      ),
+    // Only after the passkey checks above it. Until start-up hands in the turn
+    // port's answer, the runtime is asked, as before (W9).
+    answerTool: async (sessionId, toolCallId, approved, options) => {
+      const runtime = await runtimeRegistry.resolveForSession(sessionId);
+      const response = { kind: 'tool', approved, ...options } as const;
+      const answerTurn = wiring()?.answerTurn;
+      return answerTurn
+        ? answerTurn(sessionId, toolCallId, response, runtime)
+        : answerAtRuntime(runtime, sessionId, toolCallId, response);
+    },
     bumpSignCount: (credentialId, expected, signCount) =>
       bumpSignCount(credentialId, expected, signCount),
   };

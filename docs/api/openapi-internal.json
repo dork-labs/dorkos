@@ -38441,7 +38441,7 @@
             }
           },
           "409": {
-            "description": "`already_resolved`: the first run finished or was dismissed.",
+            "description": "`already_resolved`: the first run finished or was dismissed. `conflict`: DorkBot is off on this server and has no seat in #team.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -47362,13 +47362,18 @@
                                         "team",
                                         "project",
                                         "repo",
-                                        "folder"
+                                        "folder",
+                                        "channel"
                                       ]
                                     },
                                     "value": {
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 200
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                                     }
                                   },
                                   "required": [
@@ -47775,13 +47780,18 @@
                                       "team",
                                       "project",
                                       "repo",
-                                      "folder"
+                                      "folder",
+                                      "channel"
                                     ]
                                   },
                                   "value": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 200
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                                   }
                                 },
                                 "required": [
@@ -48231,13 +48241,18 @@
                                         "team",
                                         "project",
                                         "repo",
-                                        "folder"
+                                        "folder",
+                                        "channel"
                                       ]
                                     },
                                     "value": {
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 200
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                                     }
                                   },
                                   "required": [
@@ -48439,13 +48454,18 @@
                             "team",
                             "project",
                             "repo",
-                            "folder"
+                            "folder",
+                            "channel"
                           ]
                         },
                         "value": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 200
+                        },
+                        "label": {
+                          "type": "string",
+                          "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                         }
                       },
                       "required": [
@@ -48612,13 +48632,18 @@
                           "team",
                           "project",
                           "repo",
-                          "folder"
+                          "folder",
+                          "channel"
                         ]
                       },
                       "value": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
+                      },
+                      "label": {
+                        "type": "string",
+                        "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                       }
                     },
                     "required": [
@@ -48930,13 +48955,18 @@
                                         "team",
                                         "project",
                                         "repo",
-                                        "folder"
+                                        "folder",
+                                        "channel"
                                       ]
                                     },
                                     "value": {
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 200
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                                     }
                                   },
                                   "required": [
@@ -50236,13 +50266,18 @@
                                             "team",
                                             "project",
                                             "repo",
-                                            "folder"
+                                            "folder",
+                                            "channel"
                                           ]
                                         },
                                         "value": {
                                           "type": "string",
                                           "minLength": 1,
                                           "maxLength": 200
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                                         }
                                       },
                                       "required": [
@@ -50552,13 +50587,18 @@
                             "team",
                             "project",
                             "repo",
-                            "folder"
+                            "folder",
+                            "channel"
                           ]
                         },
                         "value": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 200
+                        },
+                        "label": {
+                          "type": "string",
+                          "pattern": "^[^\\p{Cc}\\p{Cf}]{1,120}$/u"
                         }
                       },
                       "required": [

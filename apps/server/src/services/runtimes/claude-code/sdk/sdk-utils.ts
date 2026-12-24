@@ -353,6 +353,12 @@ export function createIdlePrompt(): HeldUserPrompt {
  * detect its absence (the SDK throws rather than falling back to PATH when the
  * optional dependency is missing).
  *
+ * The lookup starts at the SDK's own install, as the SDK's does, not at this
+ * file. Under pnpm the platform package is linked only beside the SDK in the
+ * store, so a lookup from DorkOS's folder walks past it and up to any
+ * `node_modules` above the checkout: on one Mac that was an old SDK's binary in
+ * `~/node_modules`, which a newer SDK refuses to start.
+ *
  * Inside the packaged desktop app `require.resolve` lands on a path INSIDE
  * `app.asar`, which Electron's patched `fs` reports as existing while nothing
  * can spawn it; {@link resolveAsarUnpacked} maps such a path onto the
@@ -363,10 +369,16 @@ export function createIdlePrompt(): HeldUserPrompt {
  */
 export function resolveBundledClaudeBinary(): string | null {
   const ext = process.platform === 'win32' ? '.exe' : '';
+  let fromSdk: NodeJS.Require;
+  try {
+    fromSdk = createRequire(requireFrom.resolve('@anthropic-ai/claude-agent-sdk'));
+  } catch {
+    return null;
+  }
   // Only one variant is ever installed on a given host; try each, take the first.
   for (const pkg of claudePlatformPackages()) {
     try {
-      const resolved = resolveAsarUnpacked(requireFrom.resolve(`${pkg}/claude${ext}`));
+      const resolved = resolveAsarUnpacked(fromSdk.resolve(`${pkg}/claude${ext}`));
       if (existsSync(resolved)) return resolved;
     } catch {
       /* optional dependency not installed for this variant */

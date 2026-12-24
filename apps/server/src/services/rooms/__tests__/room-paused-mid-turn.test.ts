@@ -18,10 +18,11 @@ import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import type { RoomEntry, RoomWithRoster } from '@dorkos/shared/room-schemas';
 import { setAgentHomeRegistry } from '../../core/agent-identity/agent-home.js';
 import {
-  AgentPauseService,
+  type AgentPauseService,
   initAgentPause,
   resetAgentPause,
 } from '../../mesh/pause/agent-pause.js';
+import { createPauseService } from '../../mesh/pause/__tests__/pause-service.fixtures.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomTurnRequest, RoomTurnResult } from '../room-turn-port.js';
 import {
@@ -114,7 +115,7 @@ describe('pausing an agent in the middle of its room turn (DOR-3178)', () => {
       managedWorkspaceOwner: () => null,
       roomsDir: null,
     });
-    pauses = new AgentPauseService({ db });
+    pauses = createPauseService({ db });
     initAgentPause(pauses);
   });
 

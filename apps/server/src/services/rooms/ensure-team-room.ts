@@ -106,6 +106,12 @@ export interface TeamRoomDeps {
    * is that changing it in Settings takes effect without a restart.
    */
   defaultAgentName: () => string | null;
+  /**
+   * Whether DorkBot is on for this server (spec `send-to-an-agent` §13). When
+   * it is off, a default that names nobody falls back to no one rather than
+   * DorkBot. Read per call; absent means on.
+   */
+  dorkBotOn?: () => boolean;
 }
 
 /** The deps of one pass, with the owner's viewer it acts as. */
@@ -406,7 +412,8 @@ function syncDefaultAgent(deps: OwnedTeamRoomDeps, room: Room): void {
  * another machine, and reading the value literally would leave #team with
  * nobody answering — a room that silently swallows what you type. DorkBot is
  * always there (`ensureDorkBot` runs first on every boot), so it is the answer
- * that cannot go missing.
+ * that cannot go missing — unless DorkBot is off on this server, when there is
+ * no fallback and the room is made with the registered agents alone.
  *
  * `null` never means "nobody is the default" — it means this install cannot say
  * who is right now, which {@link syncDefaultAgent} treats as a reason to change
@@ -417,13 +424,17 @@ function syncDefaultAgent(deps: OwnedTeamRoomDeps, room: Room): void {
  * @param deps - The agents and the default-agent setting.
  */
 function resolveDefaultAgentPath(
-  deps: Pick<TeamRoomDeps, 'agents' | 'defaultAgentName'>
+  deps: Pick<TeamRoomDeps, 'agents' | 'defaultAgentName' | 'dorkBotOn'>
 ): string | null {
   try {
     const agents = deps.agents();
     const configured = deps.defaultAgentName()?.trim();
     const named = configured ? agents.find((agent) => agent.name === configured) : undefined;
-    const fallback = agents.find((agent) => agent.name === DORKBOT_AGENT_NAME);
+    // With DorkBot off there is no fallback (spec `send-to-an-agent` §13.1).
+    const fallback =
+      deps.dorkBotOn?.() === false
+        ? undefined
+        : agents.find((agent) => agent.name === DORKBOT_AGENT_NAME);
     return (named ?? fallback)?.path ?? null;
   } catch (err) {
     logger.warn('[Rooms] could not read the default agent', {

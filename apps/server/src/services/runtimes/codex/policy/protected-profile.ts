@@ -211,7 +211,7 @@ async function protectedEntries(
   // `:workspace` also opens /tmp and $TMPDIR (what os.tmpdir() reads) for
   // writes, so they count as opened too.
   const tmp = [...new Set(['/tmp', os.tmpdir()])];
-  const scanned = await keepScansOutOfHiddenFolders(collapsed, [
+  const scanned = keepScansOutOfHiddenFolders(collapsed, [
     ...activeFolders,
     ...writable.flatMap(spellings),
     ...tmp.flatMap(spellings),

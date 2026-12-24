@@ -77,7 +77,6 @@ import { heldRuntimeNotice } from '../folder-settings/held-runtime-notice.js';
 import { applyLaunchHeldFolderDeny } from '../folder-settings/dev-link-deny.js';
 import { loadsAgentToAgentTools } from '../mcp-tools/tool-exposure.js';
 import { helperSpawnMatcher } from '../mcp-tools/helper-calls.js';
-import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { env } from '../../../../env.js';
 import { classifierContextMatcher, isClassifierContextEnabled } from './classifier-context.js';
 import { buildSystemPromptAppend } from './context-builder.js';
@@ -97,13 +96,13 @@ import {
 import type { MessageSenderOpts, ResolvedLaunch } from './message-sender-shared.js';
 import { neverAsks, turnPermissionMode } from '../turn-permission.js';
 import { auditToolHookMatchers, createFileRefusalRecorder } from '../audit-tool-hooks.js';
-import { createHeldTurnHook } from '../tool-gate/held-turn-hook.js';
+import { heldTurnMatcher } from '../tool-gate/held-turn-hook.js';
 import { watchLaunchFolderAllows } from '../tool-gate/folder-file-allows.js';
 import { protectedFileMatcher } from '../tool-gate/protected-file-hook.js';
 import { heldFolderMatchers } from '../tool-gate/dev-link-hook.js';
 import { turnReadRoots } from '../tool-gate/held-turn-reads.js';
 import { shellGuardMatcher } from '../shell-guard/shell-guard-launch.js';
-import { createNeverAskHook, turnOutsideChecks } from '../tool-gate/never-ask-hook.js';
+import { neverAskMatcher, turnOutsideChecks } from '../tool-gate/never-ask-hook.js';
 import { NOTE_WRITES_AFTER, noteWritesBefore } from '../tool-gate/extension-write-note.js';
 import { marksHold } from '../../../core/turn-power/turn-marks.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
@@ -819,18 +818,11 @@ export async function resolveLaunch(args: {
       }),
       // A held turn (DOR-3204): the folder's allow rules become cards, its deny
       // rules still refuse. Below Full, so does a rule nobody approved (DOR-5237).
-      {
-        hooks: [
-          createHeldTurnHook(session, resolveIdentity, logger, heldReadFolders, folderAllows),
-        ],
-      },
+      heldTurnMatcher(session, resolveIdentity, logger, heldReadFolders, folderAllows),
       // Never ask (DOR-3042): the CLI calls no `canUseTool` under `dontAsk`, so
       // DorkOS's own safe tools are let through here, with the gate's own
-      // per-call decision. Answers nothing in any other mode.
-      {
-        matcher: `^${IN_SESSION_TOOL_PREFIX}`,
-        hooks: [createNeverAskHook(session, resolveIdentity, logger, ...outsideChecks, auditTurn)],
-      },
+      // per-call decision. Answers nothing in any other mode. Every guard here fails closed.
+      neverAskMatcher(session, resolveIdentity, logger, ...outsideChecks, auditTurn),
       // Who wrote a mini app's files, so path trust runs only its author's unheld edits (DOR-4528).
       noteWritesBefore(session, { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath }),
       editBaselineMatcher(editBaselineCapture),

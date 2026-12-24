@@ -142,7 +142,9 @@ describe('resolveClaudeCliPath — Hybrid native-binary resolution', () => {
 
   // Purpose: prefer the SDK's version-matched bundled binary over an unrelated global install
   it('prefers the bundled native binary when installed', () => {
+    // The lookup starts at the SDK's own install, then asks for the platform package from there.
     h.resolve = (s) => {
+      if (s === '@anthropic-ai/claude-agent-sdk') return '/pkgs/claude-agent-sdk/sdk.mjs';
       expect(s).toMatch(/^@anthropic-ai\/claude-agent-sdk-.+\/claude(\.exe)?$/);
       return '/pkgs/claude-agent-sdk/claude';
     };

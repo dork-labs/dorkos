@@ -136,3 +136,24 @@ export function dropLegacyMcpKey(store: {
   const { apiKey: _dropped, ...rest } = section as Record<string, unknown>;
   store.set('mcp', rest);
 }
+
+/**
+ * Give the stored `agents` section its DorkBot switch, `'on'` (spec
+ * `send-to-an-agent` §13): every install that already ran keeps the DorkBot it
+ * has. `agents` is a section every stored config already has, so conf's
+ * defaults merge never adds the new member: this body is what writes it. A
+ * value already there is kept, so a data folder written with `off` before its
+ * first boot stays off, and a section that is not an object is left for the
+ * schema to fill. Running it twice changes nothing.
+ *
+ * @param store - The config store conf hands each migration.
+ */
+export function seedDorkBotSwitch(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const section = store.get('agents');
+  if (section === null || typeof section !== 'object' || Array.isArray(section)) return;
+  if ('dorkBot' in section) return;
+  store.set('agents', { ...section, dorkBot: 'on' });
+}
