@@ -40,7 +40,7 @@ import {
 } from '../../services/mesh/agent-path-lookup.js';
 import { setRunAgentResolver } from '../../services/session/turn-port/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import { ensureDorkBot } from '../../services/mesh/ensure-dorkbot.js';
+import { ensureDorkBotUnlessOff, isDorkBotOn } from '../../services/mesh/dorkbot/dorkbot-switch.js';
 import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import {
   migrateRoomTranscripts,
@@ -321,12 +321,15 @@ export async function startSearchRelayAndMesh(
       logger.error('[Mesh] Startup reconciliation failed', logError(err));
     }
 
-    // Ensure DorkBot system agent exists (non-fatal)
+    // Ensure DorkBot system agent exists (non-fatal), unless this server runs
+    // without one (spec `send-to-an-agent` §13): then nothing is made, and a
+    // DorkBot already there is left as it is.
     try {
       // A DorkBot minted now is DorkOS's own (spec `fewer-asks` §7.3).
-      await ensureDorkBot(refs.meshCore, dorkHome, (agentId, folder) =>
+      const dorkBot = await ensureDorkBotUnlessOff(refs.meshCore, dorkHome, (agentId, folder) =>
         ownerMadeRecord()?.recordCreation(agentId, { kind: 'dorkos' }, folder)
       );
+      if (dorkBot === 'off') logger.info('[Mesh] DorkBot is off on this server; not creating it');
     } catch (err) {
       logger.warn('[Mesh] Failed to ensure DorkBot system agent', logError(err));
     }
@@ -496,9 +499,11 @@ export async function startSearchRelayAndMesh(
       });
       // Same agent homes, same fire-and-forget shape: starter text nobody
       // edited catches up with today's template (DOR-2779, ADR-0302 amendment).
-      refreshUntouchedTemplates(workspaces, dorkHome).catch((err: unknown) => {
-        logger.warn('[Mesh] Starter text refresh failed', logError(err));
-      });
+      refreshUntouchedTemplates(workspaces, dorkHome, { dorkBot: isDorkBotOn() }).catch(
+        (err: unknown) => {
+          logger.warn('[Mesh] Starter text refresh failed', logError(err));
+        }
+      );
     } catch (err) {
       logger.warn('[Mesh] Failed to start agent workspace skill backfill', logError(err));
     }

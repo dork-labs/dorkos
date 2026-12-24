@@ -74,6 +74,7 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       // How long Activity keeps the history a person reviews (spec `audit-trail`).
       'activity.retentionDays',
       'agents.defaultDirectory',
+      'agents.dorkBot',
       'auth.enabled',
       'browser.enabled',
       'cloud.credits.agents',

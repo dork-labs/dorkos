@@ -42,6 +42,7 @@ import {
   setWelcomeDeps,
 } from '../services/core/onboarding/welcome-capability.js';
 import { DORKBOT_AGENT_NAME } from '../services/mesh/ensure-dorkbot.js';
+import { isDorkBotOn } from '../services/mesh/dorkbot/dorkbot-switch.js';
 import { getRoomService } from '../services/rooms/index.js';
 import { storeDoeCredential } from '../services/runtimes/connect/doe-credentials.js';
 import type { PresetFetch } from '../services/runtimes/doe/presets.js';
@@ -123,6 +124,7 @@ export function productionOnboardingDeps(
       config: configManager,
       rooms: getRoomService(),
       dorkbotPath: dorkbotPath(),
+      dorkBotOn: () => isDorkBotOn(),
       // An account name that is only the email is no name to greet (DOR-2964).
       personName: () => {
         const owner = readOwnerAccount();
