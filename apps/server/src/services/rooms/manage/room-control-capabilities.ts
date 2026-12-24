@@ -25,8 +25,10 @@
  *
  * **Audit:** each call leaves one row naming the actor (the request's own audit actor), the room
  * and, where there is one, the target author; a refused call is recorded too, with the room's
- * refusal code. A caller the room resolver refuses before the handler (an agent token that does
- * not verify, a write with no session) is answered by the mount and leaves the registry's row.
+ * refusal code. The trail's writer comes from boot (`deps.roomControlAudit`), since the rooms
+ * domain may not import it. A caller the room resolver refuses before the handler (an agent
+ * token that does not verify, a write with no session) is answered by the mount and leaves only
+ * the registry's own row.
  *
  * @module server/services/rooms/manage/room-control-capabilities
  */
@@ -36,12 +38,23 @@ import { HaltRoomResponseSchema, PromoteHoldResponseSchema } from '@dorkos/share
 import {
   CapabilityToolError,
   defineCapability,
+  type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
 import type { RoomCallerFact } from '../../core/capabilities/context/room-caller.js';
 import type { AuditOperation } from '@dorkos/shared/audit-schemas';
-import { recordAudit } from '../../record/audit/audit-trail.js';
+import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import { requireRoomDeps } from '../service/room-capability-answers.js';
 import { RoomError } from '../room-errors.js';
+
+declare module '../../core/capabilities/capability-definition.js' {
+  interface CapabilityDeps {
+    /**
+     * Writes one audit row (the trail's `recordAudit`) for a person's room controls, handed over
+     * at boot (`startup/.../route-door-deps.ts`): the rooms domain may not import the trail.
+     */
+    roomControlAudit?: (input: RecordAuditInput) => unknown;
+  }
+}
 
 /** Why these controls need no permission area. */
 const AREA_NOTE = 'a person’s own room; the room refuses an agent itself';
@@ -87,21 +100,26 @@ interface ControlRow {
  * Run one control and record it, refused or not: the actor is the request's own audit actor,
  * the target the room or one of its members, and a refusal keeps the room's code.
  *
+ * @param recordAudit - The trail's writer, as boot handed it over.
  * @param row - What the row names.
  * @param run - The room service call.
  */
-async function recorded<T>(row: ControlRow, run: () => T | Promise<T>): Promise<T> {
+async function recorded<T>(
+  recordAudit: CapabilityDeps['roomControlAudit'],
+  row: ControlRow,
+  run: () => T | Promise<T>
+): Promise<T> {
   const target = row.authorId
     ? { type: 'room-member', id: row.authorId, containerId: row.roomId }
     : { type: 'room', id: row.roomId };
   const base = { action: row.action, operation: row.operation, target, summary: row.summary };
   try {
     const result = await run();
-    recordAudit({ ...base, outcome: 'ok' });
+    recordAudit?.({ ...base, outcome: 'ok' });
     return result;
   } catch (err) {
     const refused = err instanceof RoomError;
-    recordAudit({
+    recordAudit?.({
       ...base,
       outcome: refused ? 'refused' : 'failed',
       error: refused ? err.code : 'internal_error',
@@ -141,6 +159,7 @@ const removeMemberCapability = defineCapability({
     const rooms = requireRoomDeps(deps);
     const caller = callerOf(context.roomCaller);
     return recorded(
+      deps.roomControlAudit,
       {
         action: 'rooms.member_removed',
         operation: 'remove',
@@ -176,6 +195,7 @@ const haltCapability = defineCapability({
     const rooms = requireRoomDeps(deps);
     const caller = callerOf(context.roomCaller);
     const stopped = await recorded(
+      deps.roomControlAudit,
       {
         action: 'rooms.halted',
         operation: 'execute',
@@ -218,6 +238,7 @@ const haltAgentCapability = defineCapability({
     const rooms = requireRoomDeps(deps);
     const caller = callerOf(context.roomCaller);
     const stopped = await recorded(
+      deps.roomControlAudit,
       {
         action: 'rooms.agent_halted',
         operation: 'execute',
@@ -254,6 +275,7 @@ const promoteHoldCapability = defineCapability({
     const rooms = requireRoomDeps(deps);
     const caller = callerOf(context.roomCaller);
     const promoted = await recorded(
+      deps.roomControlAudit,
       {
         action: 'rooms.hold_promoted',
         operation: 'modify',

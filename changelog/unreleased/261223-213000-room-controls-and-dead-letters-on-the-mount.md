@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(api): a person's room controls and removing dead letters move onto the mount, each with an audit row (DOR-4978)"
+  - "refactor(server): the room controls' audit writer comes from boot, as Relay's does (DOR-4978)"
 ---
 
 ### Changed

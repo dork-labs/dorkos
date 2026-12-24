@@ -26,7 +26,11 @@ import { roomControlCapabilities } from '../../services/rooms/manage/room-contro
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { AuditLog } from '../../services/record/audit/audit-log.js';
 import { AccountIds } from '../../services/record/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
+import {
+  initAuditTrail,
+  recordAudit,
+  resetAuditTrail,
+} from '../../services/record/audit/audit-trail.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { roomRoute } from '../room-route.js';
@@ -75,6 +79,7 @@ function groups() {
   const registry = composeRegistry(domains, {
     logger: noopLogger,
     roomDeps: { rooms: getRoomService() } as never,
+    roomControlAudit: recordAudit,
   });
   return [
     {
