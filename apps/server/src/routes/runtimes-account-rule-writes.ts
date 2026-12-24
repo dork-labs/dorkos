@@ -38,7 +38,7 @@ import {
   writeOnlyProjects,
   writeProjectAccounts,
 } from '../services/core/usage/account-eligibility-writes.js';
-import type { AccountRuleWrites } from '../services/core/runtime-doors/account-rules/account-rule-capabilities.js';
+import type { AccountRuleWrites } from '../services/core/runtime-doors/account-rules/account-rule-port.js';
 import { writerForPosture } from './permissions.js';
 import {
   eligibilityFor,

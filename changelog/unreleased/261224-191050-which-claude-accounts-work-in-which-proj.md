@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): which Claude accounts work in which projects moves onto the capability mount (DOR-4978)'
+  - 'fix(api): a confirmed account-rule widening writes only the roots its sheet showed (DOR-4978)'
 ---
 
 ### Changed

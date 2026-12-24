@@ -24,7 +24,7 @@ import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-re
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
-import { setAccountRuleWrites } from '../../services/core/runtime-doors/account-rules/account-rule-capabilities.js';
+import { setAccountRuleWrites } from '../../services/core/runtime-doors/account-rules/account-rule-port.js';
 import { accountRuleWrites } from '../runtimes-account-rule-writes.js';
 
 const INVOKE = (id: string) => `/api/capabilities/runtimes.${id}/invoke`;
@@ -295,5 +295,71 @@ describe('widening an account rule waits for the owner', () => {
       expect(res.body.heldActionId).toBeUndefined();
     }
     expect(claudeCode().projectAccounts).toEqual({});
+  });
+
+  // Security on 7d52630: a confirmed widening writes the roots its sheet showed, or nothing. A
+  // link repointed between the ask and the confirm moves the folder's root; the write refuses.
+  it.each([
+    ['project-accounts', '/api/runtimes/claude-code/project-accounts'],
+    ['only-projects', '/api/runtimes/claude-code/accounts/default/only-projects'],
+  ] as const)('refuses a %s widening whose root moved before the confirm', async (rule, url) => {
+    const elsewhere = path.join(tmp, `elsewhere-${rule}`);
+    await fs.mkdir(elsewhere);
+    execFileSync('git', ['init', '-q', elsewhere]);
+    const link = path.join(tmp, `link-${rule}`);
+    await fs.symlink(project, link);
+    const narrow =
+      rule === 'project-accounts' ? { project, allow: ['northwind'] } : { projects: [elsewhere] };
+    expect((await owner.call('put', url).send(narrow)).status).toBe(200);
+    const before = JSON.stringify(claudeCode());
+
+    const widen =
+      rule === 'project-accounts' ? { project: link, allow: null } : { projects: [link] };
+    const held = await owner.call('put', url, 'own-tunnel').send(widen);
+    expect(held.status).toBe(428);
+    await fs.rm(link);
+    await fs.symlink(elsewhere, link);
+    expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body).toMatchObject({
+      status: 412,
+      result: {
+        code: 'precondition_failed',
+        detail: 'Where this account may work changed. Try again.',
+      },
+    });
+    expect(JSON.stringify(claudeCode())).toBe(before);
+  });
+
+  // Security on 7d52630: with login off and an owner present, a real API key is a program, never
+  // the person, so it changes no account rule on either door.
+  it.each([
+    ['put', '/api/runtimes/claude-code/project-accounts', { allow: ['northwind'] }],
+    ['put', '/api/runtimes/claude-code/accounts/default/only-projects', { projects: null }],
+    ['put', '/api/runtimes/claude-code/accounts/northwind/no-auto-move', { noAutoMove: true }],
+    [
+      'put',
+      '/api/runtimes/claude-code/accounts/northwind/agents-may-pick',
+      { agentsMayPick: false },
+    ],
+    ['post', INVOKE('set_project_accounts'), { allow: ['northwind'] }],
+    ['post', INVOKE('set_account_only_projects'), { id: 'default', projects: null }],
+    ['post', INVOKE('set_account_no_auto_move'), { id: 'northwind', noAutoMove: true }],
+    ['post', INVOKE('set_account_agents_may_pick'), { id: 'northwind', agentsMayPick: false }],
+  ] as const)('with login off, refuses an API key on %s %s', async (method, url, fields) => {
+    const body = 'allow' in fields ? { project, ...fields } : fields;
+    const userId = readOwnerAccount()!.id;
+    const { key } = await owner.auth()!.api.createApiKey({ body: { userId, name: 'made-up key' } });
+    const before = JSON.stringify(claudeCode());
+    configManager.set('auth', { enabled: false });
+    try {
+      const res = await owner
+        .call(method, url)
+        .unset('Cookie')
+        .set('Authorization', `Bearer ${key}`)
+        .send(body);
+      expect([res.status, res.body.code]).toEqual([403, 'person_only']);
+    } finally {
+      configManager.set('auth', { enabled: true });
+    }
+    expect(JSON.stringify(claudeCode())).toBe(before);
   });
 });

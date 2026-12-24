@@ -63,7 +63,7 @@ import type { SignInFailureReason } from '@dorkos/shared/sign-in-landing';
 import { readQuery } from '../http/request-query.js';
 import { mountAccountEligibilityRoutes } from './runtimes-account-eligibility.js';
 import { accountRuleWrites } from './runtimes-account-rule-writes.js';
-import { setAccountRuleWrites } from '../services/core/runtime-doors/account-rules/account-rule-capabilities.js';
+import { setAccountRuleWrites } from '../services/core/runtime-doors/account-rules/account-rule-port.js';
 import {
   connectErrorProblem,
   refuseNonLocalProvisioning,
