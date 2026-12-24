@@ -147,13 +147,14 @@ export const WAKEABLE_ORIGINS: ReadonlySet<string> = new Set([
 export const BEAT_KEPT_ORIGINS: ReadonlySet<string> = new Set(['heartbeat']);
 
 /**
- * Whether a person typed the words (here, or from the web through the
- * session relay): such a turn never counts toward the launch cap, and a
- * paused agent refuses it rather than holding it (spec §3.5).
+ * Whether a person typed the words (here, from the web through the session
+ * relay, or as a direct send whose caller is the person): such a turn never
+ * counts toward the launch cap, and a paused agent refuses it (spec §3.5).
  *
  * @param origin - What is starting the turn.
  */
 export function personTyped(origin: TurnOrigin): boolean {
+  if (origin.kind === 'direct-send') return origin.caller === 'person';
   return origin.kind === 'interactive' || origin.kind === 'session-relay';
 }
 
@@ -164,8 +165,7 @@ export function personTyped(origin: TurnOrigin): boolean {
  * toward the launch cap, and a paused agent refuses it rather than holding
  * it. Only a move's own launch (`startCarriedTurn`, `fleet/carry-over-launch.ts`)
  * writes `account-handoff`, and it sets `unattended` whenever the move is not
- * a person's. Read by admission and by
- * the computer face, and by nothing else.
+ * a person's. Read by admission and by the computer face, and nothing else.
  *
  * @param start - What is starting the turn, and whether nobody is watching it.
  */
@@ -489,8 +489,7 @@ void _assertRoomStarter;
 
 /**
  * The fields of a turn that its caller decides, shared by both faces' inputs.
- * The space face adds nothing to them and the computer face reads them as
- * given.
+ * The space face adds nothing to them; the computer face reads them as given.
  */
 const callerTurnFields = {
   /** The chat, by its canonical id. */

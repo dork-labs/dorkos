@@ -31,6 +31,13 @@ export function originCarriesOutsideWords(origin: TurnOrigin): boolean {
       return true;
     case 'room':
       return origin.externalAuthor;
+    // A program's or a peer's words are outside words unless its owner trusted
+    // them; an agent's carry its own turn's mark; the person's carry none
+    // (spec `send-to-an-agent` §7.2).
+    case 'direct-send':
+      // A peer is outside whatever its trust flag says (spec §7.1: never trusted).
+      if (origin.marked || origin.caller === 'peer') return true;
+      return origin.caller === 'program' && !origin.wordsTrusted;
     case 'interactive':
     case 'session-relay':
     case 'schedule':
