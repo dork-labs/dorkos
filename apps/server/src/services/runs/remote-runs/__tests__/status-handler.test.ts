@@ -5,13 +5,15 @@
  * received is sent again; and every run this home did not send to that boot
  * is left exactly as it was.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { createRunRecord, type RunRecord } from '../../index.js';
 import type { TurnRun } from '../../run-store.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { RemoteLeases } from '../remote-lease.js';
-import { applyRemoteStatus } from '../status-handler.js';
+import type { RulesChannel } from '../../../core/hub-relay/rules-copy/home-rules.js';
+import { RemoteComputerFace } from '../../../core/hub-relay/remote-face/remote-face.js';
+import { applyRemoteStatus, decideEarlierBoots } from '../status-handler.js';
 
 const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
 const OTHER_HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
@@ -30,7 +32,10 @@ beforeEach(() => {
   clock = 0;
   leases = new RemoteLeases(() => clock);
 });
-afterEach(() => close());
+afterEach(() => {
+  vi.restoreAllMocks();
+  close();
+});
 
 /** A run in `status`, owned by `owner`, opened by `openedBy`. */
 function runOwnedBy(
@@ -59,7 +64,7 @@ const status = (held: string[], owed: string[] = []) => ({
 });
 
 const apply = (s: ReturnType<typeof status>) =>
-  applyRemoteStatus({ runs: record.store, leases }, HOST, s);
+  applyRemoteStatus({ runs: record.store, leases, release: () => {} }, HOST, s);
 
 describe('applyRemoteStatus', () => {
   it('renews the lease of a run the computer holds or owes a fact for, and of no other', () => {
@@ -85,6 +90,19 @@ describe('applyRemoteStatus', () => {
       waitReason: null,
     });
   });
+
+  it('keeps the lease and the sent start when the requeue’s write fails', () => {
+    const lost = runOwnedBy(remoteRunOwner(HOST, BOOT));
+    const released: string[] = [];
+    vi.spyOn(record.store, 'move').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+    const deps = { runs: record.store, leases, release: (runId: string) => released.push(runId) };
+    expect(() => applyRemoteStatus(deps, HOST, status([]))).toThrow('database is locked');
+    expect(record.store.get(lost.id)?.status).toBe('starting');
+    expect(leases.holds(lost.id)).toBe(true);
+    expect(released).toEqual([]);
+  });
 });
 
 describe('only runs this home sent (Security, W15), through the real handler', () => {
@@ -108,5 +126,76 @@ describe('only runs this home sent (Security, W15), through the real handler', (
     const before = [record.store.get(earlier.id), record.store.get(elsewhere.id)];
     apply(status([]));
     expect([record.store.get(earlier.id), record.store.get(elsewhere.id)]).toEqual(before);
+  });
+});
+
+describe('a run put back in line is a new attempt (the S6b ruling)', () => {
+  /** A face whose computer never answers a start, recording each start's blocks. */
+  function silentFace() {
+    const sent: { runId: string; clause: string }[] = [];
+    const channel: RulesChannel = {
+      computerId: 'c1',
+      async sendControl(_features, encode) {
+        const frame = JSON.parse(encode('c1')!) as {
+          request: { run: { runId: string }; blocks: { unmarkedTurnClause: string } };
+        };
+        sent.push({
+          runId: frame.request.run.runId,
+          clause: frame.request.blocks.unmarkedTurnClause,
+        });
+        return { ok: false, error: { status: 503, code: 'internal', message: 'no answer' } };
+      },
+    };
+    const face = new RemoteComputerFace({
+      channel: () => channel,
+      latest: () => null,
+      rules: { putRules: async () => ({ ok: true, version: 1 }) },
+    });
+    return { face, sent };
+  }
+
+  /** A start for one run whose blocks say which render they are. */
+  const startOf = (run: TurnRun, renders: { count: number }) => ({
+    request: {
+      runId: run.id,
+      attempt: 1,
+      sessionId: run.sessionId,
+      agentId: '01KJXYKJYW4N8QGQ5W4GB6YA01',
+      content: 'Deploy the fix.',
+      origin: { kind: 'resume' as const },
+      wireOrigin: 'chat' as const,
+      tier: 'owner' as const,
+    },
+    promptFacts: { tasksEnabled: false, relayEnabled: false, memoryBenched: false },
+    blocks: async () => ({ unmarkedTurnClause: `render ${++renders.count}` }),
+    copy: {
+      computerId: 'c1',
+      agentId: '01KJXYKJYW4N8QGQ5W4GB6YA01',
+      runId: run.id,
+      sessionId: run.sessionId,
+      phase: 'turn' as const,
+    },
+  });
+
+  it('lets go of the sent start, on reconciliation and on the decide step, so the next renders fresh', async () => {
+    const { face, sent } = silentFace();
+    const lost = runOwnedBy(remoteRunOwner(HOST, BOOT));
+    const earlier = runOwnedBy(remoteRunOwner(HOST, EARLIER_BOOT));
+    const renders = { count: 0 };
+    await face.start(startOf(lost, renders));
+    await face.start(startOf(earlier, renders));
+    expect([face.holds(lost.id), face.holds(earlier.id)]).toEqual([true, true]);
+
+    const deps = { runs: record.store, leases, release: (runId: string) => face.release(runId) };
+    applyRemoteStatus(deps, HOST, status([]));
+    expect(record.store.get(lost.id)?.status).toBe('queued');
+    expect(face.holds(lost.id)).toBe(false);
+    // The next start for it is a new attempt: its blocks are rendered again, not resent.
+    await face.start(startOf(lost, renders));
+    expect(sent.at(-1)).toEqual({ runId: lost.id, clause: 'render 3' });
+
+    decideEarlierBoots(deps, HOST, status([]));
+    expect(record.store.get(earlier.id)?.status).toBe('queued');
+    expect(face.holds(earlier.id)).toBe(false);
   });
 });

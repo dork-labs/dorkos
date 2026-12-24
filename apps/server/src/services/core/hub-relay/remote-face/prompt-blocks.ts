@@ -11,7 +11,9 @@
  * **The agent's memory goes only to the computer the agent is placed on.**
  * The placement is the home's own record, read here, when the start is sent;
  * nothing the computer reports is an input. For any other computer the memory
- * is never read, and the start carries none.
+ * is never read, and the start carries none; nor for an agent whose manifest
+ * turns its memory off, as a Mac's turn renders none. An unreadable snapshot
+ * crosses with a plain message, never the provider's own.
  *
  * @module services/core/hub-relay/remote-face/prompt-blocks
  */
@@ -20,6 +22,7 @@ import type { MemorySnapshot } from '@dorkos/shared/memory-provider';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import type { TurnPromptBlocks } from '@dorkos/shared/wire/turns';
+import { logger } from '../../../../lib/logger.js';
 
 /** The port's text blocks, as a Mac's turn reads them. */
 export type PromptBlockFacts = Pick<
@@ -37,11 +40,20 @@ export interface PromptBlocksFor {
   readonly placement: (agentId: string) => string | null;
   /** The agent's home on this home, which its memory is read under. */
   readonly agentHome?: AgentHome;
+  /**
+   * The agent's manifest, as the facts port read it. `conventions.memory:
+   * false` reads and sends no memory, as a Mac's turn renders none.
+   */
+  readonly manifest?: Readonly<Record<string, unknown>>;
   /** The task and its run, for a task's turn. */
   readonly task?: { readonly task: Task; readonly run: TaskRun };
 }
 
-/** A snapshot the provider could not give: the computer renders it as a Mac does, with notes only. */
+/**
+ * A snapshot the provider could not give: the computer renders it as a Mac
+ * does, with notes only. Its message is this plain one, never the provider's:
+ * a Mac keeps that in its own log, out of the prompt.
+ */
 const UNREADABLE: MemorySnapshot = {
   status: 'error',
   content: '',
@@ -49,6 +61,22 @@ const UNREADABLE: MemorySnapshot = {
   truncated: false,
   error: 'The memory could not be read on the home.',
 };
+
+/** Whether the agent's manifest turns its memory off (`conventions.memory: false`). */
+function memoryOff(manifest: Readonly<Record<string, unknown>> | undefined): boolean {
+  const conventions = manifest?.conventions;
+  return (
+    typeof conventions === 'object' &&
+    conventions !== null &&
+    (conventions as { memory?: unknown }).memory === false
+  );
+}
+
+/** An unreadable snapshot as it is sent: the plain one, with what went wrong kept in the log. */
+function unreadable(agentId: string, error: string | undefined): MemorySnapshot {
+  logger.warn('[HubRelay] Memory could not be read for a remote turn', { agentId, error });
+  return UNREADABLE;
+}
 
 /**
  * Build one turn's prompt blocks from the port.
@@ -63,12 +91,15 @@ export async function buildPromptBlocks(
   const blocks: TurnPromptBlocks = { unmarkedTurnClause: facts.unmarkedTurnClause() };
   const agentId = turn.request.agentId;
   const placedHere = agentId !== undefined && turn.placement(agentId) === turn.computerId;
-  if (placedHere && turn.agentHome !== undefined) {
+  if (placedHere && turn.agentHome !== undefined && !memoryOff(turn.manifest)) {
     const home = turn.agentHome;
     // As a Mac's turn reads them: a notes line that cannot be listed is none,
-    // and a snapshot that throws is unreadable (`agent-context.ts`).
+    // and a snapshot that throws or answers an error is unreadable (`agent-context.ts`).
     const notesLine = await facts.memoryNotesLine(agentId, home).catch(() => '');
-    const snapshot = await facts.memorySnapshot(agentId, home).catch(() => UNREADABLE);
+    const snapshot = await facts.memorySnapshot(agentId, home).then(
+      (read) => (read.status === 'error' ? unreadable(agentId, read.error) : read),
+      (err: unknown) => unreadable(agentId, String(err))
+    );
     blocks.memory = { snapshot, notesLine };
   }
   if (turn.task) blocks.taskAppend = facts.taskAppend(turn.task.task, turn.task.run);

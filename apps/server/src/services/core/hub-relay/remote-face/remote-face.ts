@@ -12,8 +12,11 @@
  *   when the start may have reached the computer but no answer came. After
  *   `no_answer` the handler writes nothing and waits for the computer's
  *   status: it never cancels a run that may be running (§5.2 item 5). A
- *   start sent again for the same run carries the blocks it first carried:
- *   a placement change during a turn sends nothing new for that turn.
+ *   start sent again for the same attempt, which the computer has not
+ *   acknowledged, carries exactly the blocks it first carried, so the
+ *   computer's `already_held` rule sees the same start. A run put back in
+ *   line is let go first ({@link RemoteComputerFace.release}): its next start
+ *   is a new attempt, and renders its blocks fresh.
  * - **`holds`** is answered on the home: from the start's send until the
  *   run's `ended` fact, or its decision after lost contact or a new boot
  *   ({@link RemoteComputerFace.release}).
@@ -79,7 +82,7 @@ const START_FEATURES = ['turn.start', 'turn.start.run'] as const;
 export class RemoteComputerFace {
   /** Each run whose start left the home, by the boot it was sent to (`null`: none heard yet). */
   private readonly sent = new Map<string, string | null>();
-  /** The blocks each sent run's start carried, so a start sent again carries the same. */
+  /** The blocks each sent run's attempt carried, so a resend of it carries the same. */
   private readonly sentBlocks = new Map<string, TurnPromptBlocks>();
 
   /**
@@ -159,8 +162,9 @@ export class RemoteComputerFace {
   }
 
   /**
-   * The run's `ended` fact arrived, or its decision after lost contact or a
-   * new boot was written: the home no longer holds it as sent.
+   * The run's `ended` fact arrived, it went back in line, or its decision
+   * after lost contact or a new boot was written: the home no longer holds it
+   * as sent, and its next start, if any, renders fresh.
    *
    * @param runId - The run.
    */

@@ -6,7 +6,8 @@
  * - **The copy's rules** are the turn's rules object from step 6's builder
  *   (C16), less what the envelope says once. Its level is every bound that
  *   holds the run: the start's own bound and the agent's level as the home
- *   read it. Every input is the home's own: nothing a computer reports, its
+ *   read it. Its marks are the run's own, merged as a Mac's turn merges them:
+ *   its bound's, those it carries, and its origin's. Every input is the home's own: nothing a computer reports, its
  *   synced copy of the agent included, is read here (O7).
  * - **A change** ({@link RemoteRunRules.agentChanged}) reads the agent's level
  *   again for each of its live runs and, where the run's rules came out
@@ -42,6 +43,11 @@ export interface RemoteRunInputs {
   readonly agentId: string;
   /** The start's own bound, after marks; absent when it named none. */
   readonly permissionCeiling?: TurnPermissionCeiling;
+  /**
+   * The marks the run carries beside its bound, merged as a Mac's turn merges
+   * them (its carried marks and its origin's); absent when it carries none.
+   */
+  readonly marks?: Pick<TurnPermissionLevel, 'outsider' | 'teammate'>;
   /** Whether nobody can answer a card in this turn. */
   readonly unattended?: boolean;
 }
