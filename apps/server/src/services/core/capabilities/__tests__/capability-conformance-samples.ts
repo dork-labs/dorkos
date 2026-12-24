@@ -340,7 +340,6 @@ export function conformanceSampleInputs(
     // the anonymous call before it runs.
     'runtimes.account_usage': { runtime: 'claude-code' },
     'runtimes.key_status': { type: 'claude-code' },
-    'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },
     // A chat id that does not parse, so the debug read answers its own `DEBUG_CHAT_ID_INVALID`.
     'debug.chat_spine': { sessionId: 'conformance-not-a-chat-id' },
     // A room and a delivery nothing knows: each diagnostic read answers empty (DOR-4978).
@@ -351,7 +350,6 @@ export function conformanceSampleInputs(
     'relay.get_message_trace': { messageId: 'conformance-message' },
     'relay.add_mailbox': { subject: 'conformance.mailbox' },
     'relay.turn_off_connection': { id: 'conformance-connection' },
-    'relay.turn_on_connection': { id: 'conformance-connection' },
     'relay.list_connection_events': { id: 'conformance-connection' },
     'relay.list_connection_chats': { id: 'conformance-connection' },
     // One agent's reads and a persona move on `/api/agents/*` (DOR-4978). The person-only

@@ -42,5 +42,8 @@ export function conformanceMountMoveSamples(
     'rooms.read_file': { roomId, path: 'ROOM.md' },
     'rooms.list_canvas': { roomId },
     'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
+    // Turning a chat connection back on, and keeping credits out of a chat's project.
+    'relay.turn_on_connection': { id: 'conformance-connection' },
+    'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },
   };
 }
