@@ -12,7 +12,8 @@ import type { ClaudeCodeRuntime } from '../services/runtimes/claude-code/claude-
 import type { DoeRuntime } from '../services/runtimes/doe/index.js';
 import type { CreditsRelay } from '../services/core/cloud/credits-relay.js';
 import type { AccountUsageStore } from '../services/core/usage/account-usage-store.js';
-import type { AgentRuntimeLike, RelayCore, AdapterRegistry } from '@dorkos/relay';
+import type { RelayCore, AdapterRegistry } from '@dorkos/relay';
+import type { RelayHeldRuntime } from '../services/relay/relay-turns/port-runtime.js';
 import type { TaskSchedulerService } from '../services/tasks/task-scheduler-service.js';
 import type { ConfirmationProvider } from '../services/marketplace-mcp/confirmation-provider.js';
 import type { MarketplaceInstaller } from '../services/marketplace/installer/marketplace-installer.js';
@@ -83,7 +84,7 @@ export interface ServerRefs {
   // fact drift. AdapterManager keys its runtime map by that type, so the key is
   // always the runtime's actual identity — `test-mode` in test mode, not a
   // hardcoded `claude-code` that no lookup would ever match.
-  relayAgentRuntime: (AgentRuntimeLike & { readonly type: string }) | null;
+  relayAgentRuntime: (RelayHeldRuntime & { readonly type: string }) | null;
   schedulerService: TaskSchedulerService | null;
   relayCore: RelayCore | undefined;
   /**

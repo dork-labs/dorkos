@@ -23,8 +23,8 @@ import {
   describeError,
   TRACE_PRUNE_BATCH,
 } from '@dorkos/relay';
-import type { AgentRuntimeLike, RefusedAskReporter } from '@dorkos/relay';
-import type { TasksStoreLike, TraceStoreLike } from '@dorkos/relay';
+import type { RefusedAskReporter, TasksStoreLike, TraceStoreLike } from '@dorkos/relay';
+import type { RelayHeldRuntime } from './relay-turns/port-runtime.js';
 import type { AdapterManifest, CatalogEntry } from '@dorkos/shared/relay-schemas';
 import type { AdapterStatus } from '@dorkos/relay';
 import { runtimeRegistry } from '../core/runtime-registry.js';
@@ -145,7 +145,8 @@ export interface ActivityEmitter {
 export interface AdapterManagerDeps extends Pick<BindingSubsystemDeps, 'db'> {
   /**
    * Map from runtime type (e.g., `'claude-code'`, `'test-mode'`) to a runtime
-   * instance satisfying the minimal `AgentRuntimeLike` contract.
+   * instance satisfying the `RelayHeldRuntime` contract (`AgentRuntimeLike`,
+   * with the runtime's own answer methods).
    *
    * Passed straight through to the built-in adapter, which picks one PER
    * MESSAGE from what the message names and refuses a runtime it does not hold
@@ -154,7 +155,7 @@ export interface AdapterManagerDeps extends Pick<BindingSubsystemDeps, 'db'> {
    * refuses to build the built-in adapter rather than guessing which runtime
    * it drives.
    */
-  agentRuntimes?: Map<string, AgentRuntimeLike>;
+  agentRuntimes?: Map<string, RelayHeldRuntime>;
   traceStore: TraceStoreLike;
   taskStore?: TasksStoreLike;
   /**
@@ -276,7 +277,7 @@ export class AdapterManager {
   /** Set by {@link shutdown}; stops any in-flight start pass from registering more adapters. */
   private stopped = false;
   /** Normalized runtime-type → agent-runtime map (always populated post-construction). */
-  private readonly agentRuntimes: Map<string, AgentRuntimeLike>;
+  private readonly agentRuntimes: Map<string, RelayHeldRuntime>;
 
   constructor(registry: AdapterRegistry, configPath: string, deps: AdapterManagerDeps) {
     this.registry = registry;

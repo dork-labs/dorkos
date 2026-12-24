@@ -122,6 +122,8 @@ import { chatWindowDomain } from '../runtime-doors/chat-window-capabilities.js';
 import { filesDomain } from '../directory/file-capabilities.js';
 import { docChannelDomain } from '../../canvas/doc-channel/grant-capabilities.js';
 import { browserSeatKitTools } from '../../session/browser-seat/ui-capabilities.js';
+import { canvasSeatDomain } from '../../canvas/seat/session-document-capability.js';
+import { roomsSeatDomain } from '../../rooms/seat/room-canvas-state-capability.js';
 import { capabilitiesDomain } from './capabilities-domain.js';
 import { agentInstructionsKitTool } from '../../runtimes/context-preview/instructions-capability.js';
 import { permissionsDomain } from '../permissions/permission-capabilities.js';
@@ -400,9 +402,8 @@ export function composeDorkOsCapabilityRegistry(
   // A program's claims on work, on `/api/program-claims` behind the program bar (DOR-5463).
   if (deps.programClaimDeps) domains.push(programClaimDomain);
   if (deps.workGraphDeps) domains.push(workGraphDomain);
-  if (deps.auditDeps) domains.push(auditDomain);
   // The work graph's reads take their reader and roster from the audit deps (DOR-4970).
-  if (deps.auditDeps) domains.push(workGraphReadDomain);
+  if (deps.auditDeps) domains.push(auditDomain, workGraphReadDomain);
   if (deps.agentPauseDeps) domains.push(agentPauseDomain);
   if (deps.approvalWithdrawDeps) domains.push(approvalsDomain);
   if (deps.linkDeps) domains.push(linkDomain);
@@ -411,15 +412,14 @@ export function composeDorkOsCapabilityRegistry(
   // switch off. Every install has a filesystem, the builtin provider needs
   // nothing else, and an agent that could not save what it learns is the defect
   // this domain exists to fix — so there is no configuration under which the
-  // right answer is to leave the verb out.
-  domains.push(memoryDomain);
-  // Unconditional for the same reason: there is no handle to switch off. Every
-  // session has a window, and the canvas it reads is resolved per call.
-  domains.push(uiDomain, docChannelDomain);
-  domains.push(capabilitiesDomain);
+  // right answer is to leave the verb out. The `ui` verbs are unconditional for
+  // the same reason: there is no handle to switch off. Every session has a
+  // window, and the canvas it reads is resolved per call.
+  domains.push(memoryDomain, uiDomain, docChannelDomain, capabilitiesDomain);
   // Unconditional too: every agent already receives the text it reads, and the
   // builders it reaches need no service handle (spec `context-viewer` phase 3).
-  domains.push(instructionsDomain);
+  // Nor do the seat's inner canvas and rooms calls (§5.11), resolved per call.
+  domains.push(instructionsDomain, canvasSeatDomain, roomsSeatDomain);
   // Unconditional too: every agent may read its own permissions and ask past a
   // Blocked one (spec `agent-permissions` D8, D9). The request tool reaches the
   // action it asks for through `deps.registry`, back-written below.
@@ -614,6 +614,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     memoryDomain,
     uiDomain,
     docChannelDomain,
+    canvasSeatDomain,
+    roomsSeatDomain,
     capabilitiesDomain,
     instructionsDomain,
     permissionsDomain,

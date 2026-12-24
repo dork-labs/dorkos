@@ -8,6 +8,7 @@
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
 import { conformanceStartInputs } from './capability-conformance-starts.js';
+import { conformanceMountMoveSamples } from './capability-conformance-mount-samples.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
 /**
@@ -270,6 +271,7 @@ export function conformanceSampleInputs(
     'sessions.report_stream_health': { id: 'conformance-not-a-chat-id' },
     'sessions.get_chat_activity': { id: 'conformance-not-a-chat-id' },
     'sessions.get_limit_history': { id: 'conformance-not-a-chat-id' },
+    'sessions.get': { id: 'conformance-not-a-chat-id' },
     'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
@@ -322,25 +324,11 @@ export function conformanceSampleInputs(
     // The account doors, each with its required fields; the person-only door refuses the
     // anonymous call before it runs.
     'cloud.assign_seat': { seatId: 'conformance-seat', subject: { kind: 'user', id: 'u1' } },
-    // One desktop action: no agent computer is mounted here, so it answers unavailable.
-    'computers.send_input': {
-      kind: 'pointer',
-      action: 'move',
-      x: 1,
-      y: 1,
-      leaseId: 'conformance-lease',
-      generation: 1,
-    },
     'cloud.open_billing_page': { page: 'portal' },
     'cloud.start_community': { idempotencyKey: 'conformance-key', name: 'Conformance' },
     'cloud.take_community_claim_link': { communityId: 'conformance-space' },
     'cloud.keep_community': { communityId: 'conformance-space', expectedHeldCommunityIds: [] },
     'cloud.restore_community': { communityId: 'conformance-space' },
-    'cloud.list_org_seats': { orgId: 'conformance-org' },
-    'cloud.list_org_members': { orgId: 'conformance-org' },
-    'cloud.get_move': { moveId: 'conformance-move' },
-    'cloud.release_seat': { seatId: 'conformance-seat' },
-    'cloud.cancel_move': { moveId: 'conformance-move' },
     // The runtime setup reads, each with its required field; the person-only door refuses
     // the anonymous call before it runs.
     'runtimes.account_usage': { runtime: 'claude-code' },
@@ -401,6 +389,15 @@ export function conformanceSampleInputs(
     'connectors.disconnect_impact': { connectionId: 'conformance-connection' },
     'connectors.set_spending_limit': { limit: '40000000' },
     'connectors.set_spending_price': { toolkit: 'github', price: '300000' },
+    // The person's Claude sign-in list (DOR-4978), behind the account-owner bar.
+    'runtimes.add_never_use_organization': {
+      orgId: '22222222-2222-4222-8222-222222222222',
+      label: 'Conformance',
+    },
+    'runtimes.remove_never_use_organization': { id: '22222222-2222-4222-8222-222222222222' },
+    'runtimes.add_never_use_folder': { accountId: 'conformance-account' },
+    'runtimes.remove_never_use_folder': { id: 'conformance-account' },
+    'runtimes.confirm_signin': { id: 'conformance-account' },
     'connectors.rename_connection': { connectionId: 'conformance-connection', label: 'Work' },
     'connectors.remove_connection': { connectionId: 'conformance-connection' },
     'connectors.get_sign_in': { flowId: 'conformance-flow' },
@@ -427,6 +424,14 @@ export function conformanceSampleInputs(
     'connectors.stop_agent_allowance': {
       connectionId: 'conformance-connection',
       agentId: 'agent-a',
+    },
+    'connectors.list_agent_requests': {},
+    'connectors.get_agent_request': { requestId: 'conformance-request' },
+    'connectors.preview_reconciliation': { connectionId: 'conformance-connection' },
+    'connectors.reverse_access_change': { changeId: 'conformance-change' },
+    'connectors.list_app_actions': {
+      toolkit: 'gmail',
+      providerInstanceId: 'conformance-provider',
     },
     'connectors.answer_agent_request': { requestId: 'conformance-request', decision: 'denied' },
     'connectors.start_agent_request_sign_in': {
@@ -581,20 +586,8 @@ export function conformanceSampleInputs(
     'rooms.merge': { roomId: fixture.roomId, summary: 'a conformance merge' },
     'rooms.set_up_files': { roomId: fixture.roomId },
     'rooms.repo_status': { roomId: fixture.roomId },
-    // A person's room controls (DOR-4978): HTTP only, so below the mount each refuses, structured.
-    'rooms.remove_member': { roomId: fixture.roomId, authorId: 'conformance-agent' },
-    'rooms.halt': { roomId: fixture.roomId },
-    'rooms.halt_agent': { roomId: fixture.roomId, authorId: 'conformance-agent' },
-    'rooms.promote_hold': { roomId: fixture.roomId, authorId: 'conformance-agent' },
-    'relay.remove_dead_letters': { source: 'conformance', reason: 'no route' },
-    // The room reads on the mount (DOR-4978): HTTP only, so below the mount each refuses, structured.
-    'rooms.read_room': { roomId: fixture.roomId },
-    'rooms.list_agent_chats': { roomId: fixture.roomId },
-    'rooms.list_entries': { roomId: fixture.roomId },
-    'rooms.list_files': { roomId: fixture.roomId },
-    'rooms.read_file': { roomId: fixture.roomId, path: 'ROOM.md' },
-    'rooms.list_canvas': { roomId: fixture.roomId },
-    'rooms.read_canvas_document': { roomId: fixture.roomId, documentId: 'a-conformance-document' },
+    // The agent computer, DorkOS account and room control doors this lane moved (DOR-4978).
+    ...conformanceMountMoveSamples(fixture.roomId),
     'rooms.handoff_status': { handoffId: 'a-conformance-hand-off' },
     'rooms.read_history': { roomId: fixture.roomId, limit: 5 },
     'rooms.search_history': { roomId: fixture.roomId, query: 'conformance' },
@@ -636,9 +629,16 @@ export function conformanceSampleInputs(
     // The SESSION canvas read (spec `canvas-agent-seat` §1.8). Its input is a
     // document id and nothing else — there is no session argument, which is the
     // whole security property — so the conformance call runs the handler with no
-    // session in context and gets the sentence that says so. That is the verb
-    // really running: a wiring fault would throw instead.
+    // session in context and gets the sentence that says so (a wiring fault would throw).
     'ui.read_canvas_document': { documentId: 'conformance-document' },
+    'canvas.read_session_document': { documentId: 'conformance-document' }, // refuses: no sub-call
+    'canvas.read_session_state': {}, // refuses: no sub-call
+    'rooms.read_room_canvas_state': { roomId: 'conformance-room' }, // refuses: no sub-call
+    'rooms.read_canvas_folders': { roomId: 'conformance-room' }, // refuses: no sub-call
+    'rooms.apply_canvas_command': {
+      roomId: 'conformance-room',
+      command: { action: 'close_canvas' },
+    }, // refuses: no sub-call
     'ui.configure_doc_channel': { documentId: 'conformance-document', channel: { routes: [] } },
     'ui.approve_doc_route': {
       documentId: 'conformance-document',

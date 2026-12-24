@@ -652,6 +652,9 @@ export const CONFIG_WRITE_POLICY = {
   // preference.
   'agents.defaultDirectory': 'operator-only',
   'agents.defaultAgent': 'agent-writable',
+  // Whether this server makes DorkBot (spec `send-to-an-agent` §13.2): a setup
+  // decision about which agents exist, owner-only like the agents folder above.
+  'agents.dorkBot': 'operator-only',
 
   // Which extension code is compiled and loaded into the server process. The app
   // toggles these through `PUT` and `DELETE /api/extensions/:id/enabled`, not

@@ -1,0 +1,419 @@
+#!/usr/bin/env bash
+# Re-runs a pull request's failed test shards once, when every failure in its
+# `test` run is a test file on the known-flake list (DOR-5098).
+#
+# Why this exists: a pull request whose only red is a known flaky test had no
+# way back to green. Agents may not re-run jobs, push empty commits or merge
+# main to refresh a pull request (no local agent touches an open PR), and
+# queue-reentry only handles the merge queue. On 2026-12-23 #6119 sat red for
+# about 8 hours on stock-native-exit.test.ts alone, a test its change did not
+# touch; #6062 hit the same test that morning.
+#
+# .github/workflows/queue-flake-rerun.yml runs `run <run id>` from main's copy
+# when a `test` run for a pull request fails. It reads only the GitHub API and
+# main's ci/known-flakes.txt; nothing from the pull request is checked out or
+# run. The run is re-run (`POST .../actions/runs/<id>/rerun-failed-jobs`, which
+# re-runs the failed jobs and the `test` fan-in after them) only when all of
+# these hold, checked in this order:
+#   - the run is a `pull_request` run of .github/workflows/test.yml, completed
+#     with conclusion `failure`                      else SKIP not-a-pr-run,
+#                                                    not-test-workflow, not-failed
+#   - its head is a branch of this repository        else SKIP fork
+#   - this is the run's first attempt, and no run of this workflow for the
+#     head was ever re-run (by anyone)               else SKIP already-rerun,
+#                                                    head-already-rerun
+#   - it names one open pull request whose head is still the run's head
+#                                                    else SKIP no-pr, pr-closed,
+#                                                    head-moved
+#   - every job finished success, skipped or failure, and every failed job is
+#     a `test-shard (k/n)` job whose failed step runs the suites, or the `test`
+#     fan-in failing only at "Require all shards green"
+#                                                    else SKIP job-<conclusion>,
+#                                                    other-job-failed,
+#                                                    other-step-failed
+#   - each failed shard's log names its failing test files, unambiguously
+#     (every "FAIL" line parses; the vitest summaries count exactly those files;
+#     every vitest run that started printed a summary; no unhandled error; every
+#     package the runner reported failed has a FAIL line)
+#                                                    else SKIP unreadable-log,
+#                                                    unparseable-log,
+#                                                    no-failing-test
+#   - every one of those files is on the list        else SKIP unlisted-failure
+# So a pull request gets at most one automatic retry per head, and only for a
+# failure the list already explains. Any input that cannot be read is a SKIP.
+#
+# The log reading is a heuristic over text the pull request's own tests print,
+# not a proof: a test could print lines that look like a listed flake. That is
+# acceptable only because the most it buys is one more run of the same code,
+# which can turn nothing green that was not. Never hang a stronger decision
+# (skipping a check, excusing a failure) on this parser.
+#
+# Every verdict is one fixed-shape line:
+#   flake-rerun run=<id> head=<sha> pr=<n> verdict=RERUN|SKIP reason=<word>
+# then `flake-rerun run=<id> head=<sha> rerun requested`, or on a refusal
+#   ::warning title=flake-rerun::rerun failed run=<id> head=<sha>
+# It never exits non-zero on the live path. Nothing from a log is printed
+# except test paths that match a strict character set.
+#
+# Usage:
+#   flake-rerun.sh run <run id> [--dry-run]   live: GH_TOKEN, REPO; FLAKES
+#                                             (default ci/known-flakes.txt)
+#   flake-rerun.sh verdict <dir>              the decision over saved inputs:
+#     <dir>/run.json        GET actions/runs/<id>
+#     <dir>/jobs.json       GET actions/runs/<id>/jobs
+#     <dir>/head-runs.json  GET actions/workflows/<wf>/runs?head_sha=<sha>
+#     <dir>/pr.json         GET pulls/<n>
+#     <dir>/known-flakes.txt
+#     <dir>/logs/<job id>.log  GET actions/jobs/<job id>/logs, failed shards only
+#   flake-rerun.sh files <log>                the failing test files a shard log
+#                                             names, as `<label><TAB><path>`
+#   flake-rerun.sh check-list <file>          exit 1 on any entry with no owner
+#                                             or ticket
+# Fixtures: scripts/test-flake-rerun.sh. Ledger: ci/ledger/*-flake-rerun.md.
+
+set -uo pipefail
+
+GH=${GH:-gh}
+export LC_ALL=C
+work_dir=''
+trap '[ -z "$work_dir" ] || rm -rf "$work_dir"' EXIT
+
+test_path_re='^[A-Za-z0-9._@+/-]+\.(test|spec)\.(ts|tsx|js|jsx|mts|cts|mjs|cjs)$'
+shard_job_re='^test-shard \([1-9][0-9]*/[1-9][0-9]*\)$'
+# The shard steps that run suites (test.yml): the PR leg, the full sweep and the
+# text-only lane. A failure in any other step (install, build, a proof) is not
+# a test failure and is never retried.
+suite_step_re="^(Run the affected packages' test suites|Run every package's test suite|Run the tests a text-only change can reach)( \\(shard [0-9]+/[0-9]+\\))?$"
+
+# The entries of a known-flake list that carry an owner and a ticket, one path
+# per line. Anything else on a line is ignored, so a bad line can never widen it.
+list_entries() {
+  local line path rest
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    path=${line%%#*}
+    path=${path//[[:space:]]/}
+    rest=${line#*#}
+    [ "$rest" != "$line" ] || continue
+    [[ $path =~ $test_path_re ]] || continue
+    [[ $path != *..* && $path != /* ]] || continue
+    [[ $rest =~ (^|[[:space:]])owner=[^[:space:]]+ ]] || continue
+    [[ $rest =~ (^|[[:space:]])ticket=[A-Z]+-[0-9]+([[:space:]]|$) ]] || continue
+    printf '%s\n' "$path"
+  done <"$1"
+}
+
+check_list() {
+  local file=$1 line bad=0 n=0 total=0
+  [ -r "$file" ] || { echo "flake-rerun: cannot read $file" >&2; return 1; }
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    total=$((total + 1))
+    if [ -z "$(list_entries <(printf '%s\n' "$line"))" ]; then
+      echo "flake-rerun: $file:$n: not '<repo path to a test file>  # owner=<who> ticket=<KEY-n>'" >&2
+      bad=$((bad + 1))
+    fi
+  done <"$file"
+  [ "$bad" -eq 0 ] || return 1
+  echo "flake-rerun: $file: $total entr$([ "$total" -eq 1 ] && echo y || echo ies), each with an owner and a ticket"
+}
+
+# The failing test files a shard's log names, as `<label>\t<path>`, sorted and
+# unique; exit 1 with a reason on stderr when the log does not say so plainly.
+# <label> is the vitest project name (or the turbo package), <path> is as
+# vitest printed it (relative to that package).
+failing_files() {
+  local log=$1 line label path turbo_label rest
+  local -a fails=() orchestrated=()
+  local summaries=0 started=0 failed_files=0
+  [ -r "$log" ] || { echo unreadable-log >&2; return 1; }
+
+  # Timestamps and colour codes off (the API's log has raw escapes; `gh run
+  # view` prints them as ^[), then only the lines that matter.
+  while IFS= read -r line; do
+    turbo_label=''
+    if [[ $line =~ ^(@[A-Za-z0-9._-]+/)?([A-Za-z0-9._-]+):test:\ (.*)$ ]]; then
+      turbo_label=${BASH_REMATCH[2]}
+      line=${BASH_REMATCH[3]}
+    fi
+    if [[ $line =~ ^[[:space:]]*FAIL[[:space:]] ]]; then
+      rest=${line#*FAIL}
+      # ` FAIL  <project>  <path> > <test>` or ` FAIL  <path> > <test>`; a
+      # failed suite ends in ` [ <path> ]` instead.
+      label=''
+      path=''
+      if [[ $rest =~ ^[[:space:]]+([A-Za-z0-9._@-]+)[[:space:]]+([^[:space:]]+)([[:space:]]+([>]|[[]).*)?[[:space:]]*$ ]]; then
+        label=${BASH_REMATCH[1]}
+        path=${BASH_REMATCH[2]}
+      fi
+      if ! [[ $path =~ $test_path_re ]]; then
+        label=$turbo_label
+        path=''
+        if [[ $rest =~ ^[[:space:]]+([^[:space:]]+)([[:space:]]+([>]|[[]).*)?[[:space:]]*$ ]]; then
+          path=${BASH_REMATCH[1]}
+        fi
+      fi
+      if ! [[ $path =~ $test_path_re ]]; then
+        echo unparseable-log >&2
+        return 1
+      fi
+      [[ $path != *..* ]] || { echo unparseable-log >&2; return 1; }
+      fails+=("$label"$'\t'"$path")
+    elif [[ $line =~ Test\ Files[[:space:]]+([0-9]+)\ failed ]]; then
+      failed_files=$((failed_files + BASH_REMATCH[1]))
+      summaries=$((summaries + 1))
+    elif [[ $line =~ Test\ Files[[:space:]] || $line =~ No\ test\ files\ found ]]; then
+      summaries=$((summaries + 1))
+    elif [[ $line =~ ^[[:space:]]*RUN[[:space:]]+v[0-9] ]]; then
+      started=$((started + 1))
+    elif [[ $line =~ Unhandled\ (Error|Rejection) || $line =~ ^[[:space:]]*Errors[[:space:]]+[0-9]+\ error ||
+      $line =~ [Ff]ailed\ to\ load\ config || $line =~ Startup\ Error ]]; then
+      echo unparseable-log >&2
+      return 1
+    elif [[ $line =~ ^[[:space:]]*Failed:[[:space:]]+(.+)$ ]]; then
+      # turbo's summary: `Failed:    @scope/a#test, @scope/b#test`
+      local task tasks=()
+      read -r -a tasks <<<"${BASH_REMATCH[1]//,/ }"
+      for task in "${tasks[@]}"; do
+        task=${task%%#*}
+        orchestrated+=("${task##*/}")
+      done
+    elif [[ $line =~ pr-related-tests:\ failed\ in\ (.+)$ ]]; then
+      local package packages=()
+      read -r -a packages <<<"${BASH_REMATCH[1]}"
+      for package in "${packages[@]}"; do orchestrated+=("${package##*/}"); done
+    fi
+  done < <(sed -E \
+    -e 's/\r$//' \
+    -e 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' \
+    -e $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' \
+    -e 's/\^\[\[[0-9;?]*[A-Za-z]//g' \
+    "$log" |
+    grep -E 'FAIL[[:space:]]|Test Files[[:space:]]|No test files found|RUN[[:space:]]+v[0-9]|Unhandled (Error|Rejection)|Errors[[:space:]]+[0-9]+ error|[Ff]ailed to load config|Startup Error|Failed:[[:space:]]|pr-related-tests: failed in')
+
+  [ ${#fails[@]} -gt 0 ] || { echo no-failing-test >&2; return 1; }
+  local unique
+  unique=$(printf '%s\n' "${fails[@]}" | sort -u)
+  # Every started vitest run ended in a summary, and the summaries count
+  # exactly the files the FAIL lines name: a run that died, or a failure
+  # printed some other way, leaves these unequal.
+  if [ "$started" -ne "$summaries" ] || [ "$failed_files" -ne "$(wc -l <<<"$unique" | tr -d ' ')" ]; then
+    echo unparseable-log >&2
+    return 1
+  fi
+  # Every package the runner reported failed has a FAIL line of its own.
+  local pkg
+  for pkg in "${orchestrated[@]+"${orchestrated[@]}"}"; do
+    cut -f1 <<<"$unique" | grep -xF -- "$pkg" >/dev/null || { echo unparseable-log >&2; return 1; }
+  done
+  printf '%s\n' "$unique"
+}
+
+# Whether a failing (label, path) is on the list: the path itself from the
+# repository root, or apps/<label>/<path> or packages/<label>/<path>.
+listed() {
+  local label=$1 path=$2 entries=$3
+  grep -qxF -- "$path" <<<"$entries" && return 0
+  [ -n "$label" ] || return 1
+  grep -qxF -- "apps/$label/$path" <<<"$entries" ||
+    grep -qxF -- "packages/$label/$path" <<<"$entries"
+}
+
+# The decision. Prints `<RERUN|SKIP> <reason>` and the pr number on a second
+# line; `stage=pre` stops before the logs (the live path reads them only then).
+decide() {
+  local dir=$1 stage=${2:-full}
+  local run=$dir/run.json
+  jq -e 'type == "object" and (.id | type == "number")' "$run" >/dev/null 2>&1 || { echo 'SKIP unreadable-run'; return; }
+  [ "$(jq -r '.event // ""' "$run")" = pull_request ] || { echo 'SKIP not-a-pr-run'; return; }
+  [ "$(jq -r '.path // ""' "$run")" = .github/workflows/test.yml ] || { echo 'SKIP not-test-workflow'; return; }
+  [ "$(jq -r '"\(.status // "")/\(.conclusion // "")"' "$run")" = completed/failure ] || { echo 'SKIP not-failed'; return; }
+  local repo head_repo head
+  repo=$(jq -r '.repository.full_name // ""' "$run")
+  head_repo=$(jq -r '.head_repository.full_name // ""' "$run")
+  head=$(jq -r '.head_sha // ""' "$run")
+  [ -n "$repo" ] && [ "$repo" = "$head_repo" ] || { echo 'SKIP fork'; return; }
+  [[ $head =~ ^[0-9a-f]{40}$ ]] || { echo 'SKIP unreadable-run'; return; }
+  [ "$(jq -r '.run_attempt // 0' "$run")" = 1 ] || { echo 'SKIP already-rerun'; return; }
+
+  jq -e '.workflow_runs | type == "array"' "$dir/head-runs.json" >/dev/null 2>&1 || { echo 'SKIP unreadable-head-runs'; return; }
+  if jq -e --arg h "$head" --argjson wf "$(jq '.workflow_id // 0' "$run")" '
+      [.workflow_runs[] | select(.head_sha == $h and .workflow_id == $wf and ((.run_attempt // 1) >= 2))]
+      | length > 0' "$dir/head-runs.json" >/dev/null 2>&1; then
+    echo 'SKIP head-already-rerun'; return
+  fi
+
+  local pr
+  pr=$(jq -r 'if (.pull_requests | type == "array") and (.pull_requests | length) == 1
+              then (.pull_requests[0].number | tostring) else "" end' "$run" 2>/dev/null) || pr=
+  [[ $pr =~ ^[0-9]+$ ]] || { echo 'SKIP no-pr'; return; }
+  jq -e --argjson n "$pr" '.number == $n' "$dir/pr.json" >/dev/null 2>&1 || { printf 'SKIP unreadable-pr\n%s\n' "$pr"; return; }
+  [ "$(jq -r '.state // ""' "$dir/pr.json")" = open ] || { printf 'SKIP pr-closed\n%s\n' "$pr"; return; }
+  [ "$(jq -r '.head.sha // ""' "$dir/pr.json")" = "$head" ] || { printf 'SKIP head-moved\n%s\n' "$pr"; return; }
+  [ "$(jq -r '.head.repo.full_name // ""' "$dir/pr.json")" = "$repo" ] || { printf 'SKIP fork\n%s\n' "$pr"; return; }
+
+  local jobs=$dir/jobs.json
+  jq -e '(.jobs | type == "array") and (.jobs | length) > 0 and ((.total_count // 0) == (.jobs | length))' "$jobs" >/dev/null 2>&1 ||
+    { printf 'SKIP unreadable-jobs\n%s\n' "$pr"; return; }
+  local odd
+  odd=$(jq -r '[.jobs[] | (.conclusion // "none") | select(. != "success" and . != "skipped" and . != "failure")] | first // ""' "$jobs")
+  [ -z "$odd" ] || { printf 'SKIP job-%s\n%s\n' "$(tr -cd 'a-z_' <<<"$odd")" "$pr"; return; }
+
+  local name steps shards=() id
+  while IFS=$'\t' read -r id name steps; do
+    if [[ $name =~ $shard_job_re ]]; then
+      local step ok=1
+      [ -n "$steps" ] || ok=0
+      while IFS= read -r step; do
+        [ -z "$step" ] || [[ $step =~ $suite_step_re ]] || ok=0
+      done < <(tr '\037' '\n' <<<"$steps")
+      [ "$ok" = 1 ] || { printf 'SKIP other-step-failed\n%s\n' "$pr"; return; }
+      [[ $id =~ ^[0-9]+$ ]] || { printf 'SKIP unreadable-jobs\n%s\n' "$pr"; return; }
+      shards+=("$id")
+    elif [ "$name" = test ]; then
+      [ "$steps" = 'Require all shards green' ] || { printf 'SKIP other-step-failed\n%s\n' "$pr"; return; }
+    else
+      printf 'SKIP other-job-failed\n%s\n' "$pr"; return
+    fi
+  done < <(jq -r '.jobs[] | select(.conclusion == "failure")
+                  | [(.id | tostring), .name,
+                     ([.steps[]? | select(.conclusion == "failure") | .name] | join("\u001f"))] | @tsv' "$jobs")
+  [ ${#shards[@]} -gt 0 ] || { printf 'SKIP no-failed-shard\n%s\n' "$pr"; return; }
+
+  if [ "$stage" = pre ]; then
+    printf 'READY %s\n%s\n' "${shards[*]}" "$pr"
+    return
+  fi
+
+  local entries files label path why
+  entries=$(list_entries "$dir/known-flakes.txt" 2>/dev/null) || entries=
+  for id in "${shards[@]}"; do
+    if ! files=$(failing_files "$dir/logs/$id.log" 2>"$dir/why.txt"); then
+      why=$(tr -cd 'a-z-' <"$dir/why.txt")
+      printf 'SKIP %s\n%s\n' "${why:-unparseable-log}" "$pr"; return
+    fi
+    local row
+    while IFS= read -r row; do
+      # Split by hand: `read` with a tab IFS drops an empty first field.
+      label=${row%%$'\t'*}
+      path=${row#*$'\t'}
+      if ! listed "$label" "$path" "$entries"; then
+        printf 'SKIP unlisted-failure\n%s\n' "$pr"; return
+      fi
+      echo "flake-rerun: shard job $id: listed flake ${label:+$label }$path" >&2
+    done <<<"$files"
+  done
+  printf 'RERUN known-flake\n%s\n' "$pr"
+}
+
+verdict_line() { # run, head, pr, verdict words
+  printf 'flake-rerun run=%s head=%s pr=%s verdict=%s reason=%s\n' "$1" "$2" "${3:--}" "${4%% *}" "${4#* }"
+}
+
+cmd_verdict() {
+  local dir=$1 out first pr run head
+  out=$(decide "$dir")
+  first=$(head -n1 <<<"$out")
+  pr=$(sed -n 2p <<<"$out")
+  run=$(jq -r '.id // "-"' "$dir/run.json" 2>/dev/null | tr -cd '0-9') || run=
+  head=$(jq -r '.head_sha // "-"' "$dir/run.json" 2>/dev/null | tr -cd '0-9a-f') || head=
+  verdict_line "${run:--}" "${head:--}" "$pr" "$first"
+}
+
+cmd_run() {
+  local id=$1 dry=$2
+  local flakes=${FLAKES:-ci/known-flakes.txt}
+  [[ $id =~ ^[1-9][0-9]*$ ]] || { verdict_line - - - 'SKIP bad-run-id'; return 0; }
+  [ -n "${REPO:-}" ] && [[ $REPO =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { verdict_line "$id" - - 'SKIP no-repo'; return 0; }
+  local dir
+  dir=$(mktemp -d) || { verdict_line "$id" - - 'SKIP no-temp'; return 0; }
+  work_dir=$dir
+  mkdir -p "$dir/logs"
+  cp "$flakes" "$dir/known-flakes.txt" 2>/dev/null || : >"$dir/known-flakes.txt"
+
+  "$GH" api "repos/$REPO/actions/runs/$id" >"$dir/run.json" 2>/dev/null || : >"$dir/run.json"
+  local head wf pr
+  head=$(jq -r '.head_sha // ""' "$dir/run.json" 2>/dev/null) || head=
+  wf=$(jq -r '.workflow_id // ""' "$dir/run.json" 2>/dev/null) || wf=
+  pr=$(jq -r '.pull_requests[0].number // ""' "$dir/run.json" 2>/dev/null) || pr=
+  if [[ $head =~ ^[0-9a-f]{40}$ ]] && [[ $wf =~ ^[0-9]+$ ]]; then
+    "$GH" api "repos/$REPO/actions/workflows/$wf/runs?head_sha=$head&per_page=100" >"$dir/head-runs.json" 2>/dev/null || : >"$dir/head-runs.json"
+  fi
+  if [[ $pr =~ ^[0-9]+$ ]]; then
+    "$GH" api "repos/$REPO/pulls/$pr" >"$dir/pr.json" 2>/dev/null || : >"$dir/pr.json"
+  fi
+  "$GH" api "repos/$REPO/actions/runs/$id/jobs?per_page=100" >"$dir/jobs.json" 2>/dev/null || : >"$dir/jobs.json"
+
+  # Cheap checks first; the logs (megabytes each) only for a run that passes them.
+  local pre
+  pre=$(decide "$dir" pre | head -n1)
+  if [[ $pre == READY* ]]; then
+    local job
+    for job in ${pre#READY }; do
+      # gh refuses to write a body holding terminal escapes without the flag;
+      # vitest's colours are exactly that. The text is only parsed, never shown.
+      "$GH" api --allow-escape-sequences "repos/$REPO/actions/jobs/$job/logs" >"$dir/logs/$job.log" 2>/dev/null ||
+        rm -f "$dir/logs/$job.log"
+    done
+  fi
+
+  local line
+  line=$(cmd_verdict "$dir")
+  echo "$line"
+  [[ $line == *" verdict=RERUN "* ]] || return 0
+  head=$(tr -cd '0-9a-f' <<<"$head")
+  if [ "$dry" = true ]; then
+    echo "flake-rerun run=$id head=$head dry run: nothing re-run"
+    return 0
+  fi
+  # Re-read the run and the pull request just before acting: another rerun (a
+  # person, a second copy of this workflow), a push or a close may have
+  # happened since the reads above.
+  if [ "$("$GH" api "repos/$REPO/actions/runs/$id" --jq '"\(.run_attempt)/\(.status)/\(.head_sha)"' 2>/dev/null)" != "1/completed/$head" ]; then
+    echo "flake-rerun run=$id head=$head verdict=SKIP reason=run-changed"
+    return 0
+  fi
+  if [ "$("$GH" api "repos/$REPO/pulls/$pr" --jq '"\(.state)/\(.head.sha)"' 2>/dev/null)" != "open/$head" ]; then
+    echo "flake-rerun run=$id head=$head verdict=SKIP reason=pr-changed"
+    return 0
+  fi
+  if [ "$("$GH" api "repos/$REPO/actions/workflows/$wf/runs?head_sha=$head&per_page=100" \
+    --jq '[.workflow_runs[] | select((.run_attempt // 1) >= 2)] | length' 2>/dev/null)" != 0 ]; then
+    echo "flake-rerun run=$id head=$head verdict=SKIP reason=head-changed"
+    return 0
+  fi
+  if "$GH" api -X POST "repos/$REPO/actions/runs/$id/rerun-failed-jobs" >/dev/null 2>&1; then
+    echo "flake-rerun run=$id head=$head rerun requested"
+  else
+    echo "::warning title=flake-rerun::rerun failed run=$id head=$head"
+  fi
+  return 0
+}
+
+case ${1:-} in
+  run)
+    [ $# -ge 2 ] || { echo 'usage: flake-rerun.sh run <run id> [--dry-run]' >&2; exit 2; }
+    dry=false
+    [ "${3:-}" = --dry-run ] && dry=true
+    cmd_run "$2" "$dry"
+    ;;
+  verdict)
+    [ $# -eq 2 ] || { echo 'usage: flake-rerun.sh verdict <dir>' >&2; exit 2; }
+    cmd_verdict "$2"
+    ;;
+  files)
+    [ $# -eq 2 ] || { echo 'usage: flake-rerun.sh files <log>' >&2; exit 2; }
+    failing_files "$2"
+    ;;
+  check-list)
+    [ $# -eq 2 ] || { echo 'usage: flake-rerun.sh check-list <file>' >&2; exit 2; }
+    check_list "$2"
+    ;;
+  *)
+    echo 'usage: flake-rerun.sh run|verdict|files|check-list ...' >&2
+    exit 2
+    ;;
+esac

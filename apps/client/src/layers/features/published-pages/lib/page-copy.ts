@@ -72,25 +72,6 @@ export function addedText(result: Pick<PageListAddOutput, 'added' | 'notice'>): 
 }
 
 /**
- * The version line: the version people see when they open it.
- *
- * @param page - The page.
- */
-export function versionText(page: Pick<PageRow, 'shownVersion'>): string {
-  return `Version ${page.shownVersion}`;
-}
-
-/**
- * What a pinned page says under its row (§12.6): updates are saved, but people
- * keep seeing the pinned version.
- *
- * @param shown - The version people see.
- */
-export function pinnedText(shown: number): string {
-  return `Showing version ${shown}. Newer versions are saved but hidden.`;
-}
-
-/**
  * What the screen says once a new version is saved: shown at once, or saved
  * behind a pinned version.
  *

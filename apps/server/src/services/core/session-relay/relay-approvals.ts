@@ -59,8 +59,8 @@ export interface RelayApprovalDeps extends RelayAuditDeps {
    * with the chat's folder; see `relayApprovableCard`.
    */
   approvableCard: (card: PendingApprovalCard, cwd: string | null) => boolean;
-  /** Answer the tool call, once. Never passed `alwaysAllow`. */
-  approveTool: (
+  /** Answer the tool call, once, through the turn port's answer. Never passed `alwaysAllow`. */
+  answerTool: (
     sessionId: string,
     toolCallId: string,
     approved: boolean,
@@ -226,7 +226,7 @@ export async function respondApproval(
   );
   if (!recorded) return refused(RELAY_APPROVAL_PROOF_FAILED, 'key-changed', label);
   const owner = deps.owner().name.trim();
-  const ok = await deps.approveTool(sessionId, toolCallId, decision === 'approve', {
+  const ok = await deps.answerTool(sessionId, toolCallId, decision === 'approve', {
     ...(owner ? { answeredBy: owner } : {}),
   });
   recordRelayAudit(deps, {

@@ -172,9 +172,8 @@ if (process.env.DORKOS_TEST_STOCK_NATIVE_EXIT === 'worker') {
         await expect(lstat(join(root, 'ordinary-cleanup'))).rejects.toMatchObject({
           code: 'ENOENT',
         });
-        await expect(lstat(join(root, 'worker-exit.json'))).rejects.toMatchObject({
-          code: 'ENOENT',
-        });
+        for (const receiptFile of ['worker-exit.part', 'worker-exit.json'])
+          await expect(lstat(join(root, receiptFile))).rejects.toMatchObject({ code: 'ENOENT' });
         diagnostics.phase = 'native-gone-worker-held';
         diagnostics.observed = Date.now();
         expect(Date.now()).toBeLessThan(held.deadline);

@@ -90,6 +90,9 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.queue': 'outside',
   // What a chat sent other chats, and why another chat stopped it: the words of both (DOR-4978).
   'sessions.get_chat_activity': 'outside',
+  // A chat and the latest chats: titles, which a chat's own words may set (DOR-4978).
+  'sessions.get': 'outside',
+  'sessions.list_recent': 'outside',
   // ── Files in a folder the caller names ─────────────────────────────────────
   // Any file's text inside it, a cloned repo's included; a doc's title too.
   'diff.baseline': 'outside',

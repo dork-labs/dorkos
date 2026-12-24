@@ -36,7 +36,7 @@ import type { AgentIdentity } from '../../services/core/agent-identity/index.js'
 import { AuditLog } from '../../services/record/audit/audit-log.js';
 import { AccountIds } from '../../services/record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
-import { AgentPauseService } from '../../services/mesh/pause/agent-pause.js';
+import { createPauseService } from '../../services/mesh/pause/__tests__/pause-service.fixtures.js';
 import { agentPauseDomain } from '../../services/mesh/pause/pause-capabilities.js';
 import { mcpDomain } from '../../services/mesh/mcp-capabilities.js';
 import { AgentMcpServerService } from '../../services/mesh/agent-mcp-server-service.js';
@@ -572,7 +572,7 @@ describe('agent pause, served by the mount', () => {
     initCapabilityTierGate({ approvals: new ApprovalService(createTestDb()) });
     registry = composeRegistry([agentPauseDomain], {
       logger: noopLogger,
-      agentPauseDeps: { pauses: new AgentPauseService({ db }) },
+      agentPauseDeps: { pauses: createPauseService({ db }) },
     });
   });
 
@@ -620,7 +620,7 @@ describe('agent pause, served by the mount', () => {
 
 describe('agent pause from a network sign-in, through both doors', () => {
   let registry: CapabilityRegistry;
-  let pauses: AgentPauseService;
+  let pauses: ReturnType<typeof createPauseService>;
 
   beforeEach(() => {
     const db = createTestDb();
@@ -641,7 +641,7 @@ describe('agent pause from a network sign-in, through both doors', () => {
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
     });
     initCapabilityTierGate({ approvals: new ApprovalService(createTestDb()) });
-    pauses = new AgentPauseService({ db });
+    pauses = createPauseService({ db });
     registry = composeRegistry([agentPauseDomain], {
       logger: noopLogger,
       agentPauseDeps: { pauses },

@@ -257,6 +257,7 @@ export const NO_RISK_DEFAULTS: readonly string[] = [
   'profile.away.note',
   'agents.defaultDirectory',
   'agents.defaultAgent',
+  'agents.dorkBot',
   'workspace.enabled',
   'workspace.rootPath',
   'workspace.portBase',

@@ -38,7 +38,7 @@ export function optionalPlatformOmission(pkg: LockedPackage): boolean {
 /** Refuse registry escapes and a substituted top-level pin before installing. */
 export function validatePluginLock(lock: Lock): void {
   const plugin = lock.packages['node_modules/@opencode-ai/plugin'];
-  if (plugin?.version !== '1.19.3') throw new Error('Wrong locked plugin pin');
+  if (plugin?.version !== '1.19.6') throw new Error('Wrong locked plugin pin');
   for (const [name, pkg] of Object.entries(lock.packages)) {
     if (!name) continue;
     if (!name.startsWith('node_modules/') || name.split('/').includes('..'))

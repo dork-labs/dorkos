@@ -34,6 +34,7 @@ import {
   portBackedRuntime,
   RelayTurnNotes,
   setRelayTaskRunWords,
+  type RelayHeldRuntime,
 } from '../relay-turns/port-runtime.js';
 import { installRelayPort, uninstallRelayPort, type RelayPort } from './relay-port-harness.js';
 
@@ -46,7 +47,7 @@ async function* answer(): AsyncGenerator<StreamEvent> {
 }
 
 /** A runtime the relay is handed and must never drive: a start, a steer or a stop throws. */
-function tripwire(): AgentRuntimeLike & Record<string, ReturnType<typeof vi.fn>> {
+function tripwire(): RelayHeldRuntime & Record<string, ReturnType<typeof vi.fn>> {
   const refuse = (what: string) =>
     vi.fn(() => {
       throw new Error(`the relay reached the runtime directly: ${what}`);
@@ -58,7 +59,7 @@ function tripwire(): AgentRuntimeLike & Record<string, ReturnType<typeof vi.fn>>
     interruptQuery: refuse('interruptQuery'),
     approveTool: vi.fn(() => false),
     getInternalSessionId: vi.fn(() => undefined),
-  } as unknown as AgentRuntimeLike & Record<string, ReturnType<typeof vi.fn>>;
+  } as unknown as RelayHeldRuntime & Record<string, ReturnType<typeof vi.fn>>;
 }
 
 function relayStub(): RelayPublisher & { publish: ReturnType<typeof vi.fn> } {
@@ -136,7 +137,7 @@ afterEach(async () => {
 });
 
 /** The built-in adapter as the server builds it, over the runtime the relay is handed. */
-async function portAdapter(handed: AgentRuntimeLike): Promise<RelayAdapter> {
+async function portAdapter(handed: RelayHeldRuntime): Promise<RelayAdapter> {
   const built = await createAdapter(
     {
       id: 'claude-code',

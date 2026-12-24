@@ -98,7 +98,7 @@ describe('SessionRelayRequestServer', () => {
           },
         });
       }
-      expect(h.deps.approveTool).not.toHaveBeenCalled();
+      expect(h.deps.answerTool).not.toHaveBeenCalled();
       expect(h.audits.filter((a) => a.action === 'relay.interaction.approval')).toHaveLength(2);
       expect(h.audits.filter((a) => a.action === 'relay.interaction.challenge')).toHaveLength(1);
     });

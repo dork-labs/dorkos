@@ -15,7 +15,7 @@ vi.mock('../../../lib/boundary.js', async (importOriginal) =>
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import request from '@dorkos/test-utils/supertest';
 import { MainRequestAdmission } from '../../../services/core/lifecycle/main-request-admission.js';
-import { composedListener } from '../../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../../http/__tests__/composed-listener.js';
 import { initBoundary } from '../../../lib/boundary.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
 import {
@@ -33,7 +33,9 @@ import {
   uninstallWorkLinkStore,
 } from '../../../services/work-graph/index.js';
 
-const server = listeningServer(composedListener(new MainRequestAdmission(), { sessions: {} }));
+const server = listeningServer(
+  composedListener(new MainRequestAdmission(), withTurnControls({ sessions: {} }))
+);
 
 useSessionsApp({ runtimeRegistry, disposeProjector, initBoundary, initConfigManager });
 

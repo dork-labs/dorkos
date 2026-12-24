@@ -35,6 +35,8 @@ import {
   type InProcessCaller,
   type SourceTool,
   type ToolSource,
+  SUB_CALL_TOOLS,
+  type SourceCallDoor,
 } from '../../services/tools-port/index.js';
 import { factsAtFrozenLevel, invokeInSessionCapability } from './in-session-call.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
@@ -44,6 +46,24 @@ import { invokeWireToolCall } from './wire-tool-call.js';
 function connectionToolOf(registry: CapabilityRegistry, name: string, caller: InProcessCaller) {
   if (!caller.connectorTools || !isConnectorRuntimeCapabilityId(name)) return undefined;
   return registry.get(name);
+}
+
+/**
+ * A call's facts with the port's door to its inner tools added (§5.11).
+ *
+ * @param facts - The caller's per-call facts.
+ * @param door - The door, bound to this caller and run, and the outer call's id.
+ */
+function withDoor(facts: InProcessCaller['facts'], door: SourceCallDoor): InProcessCaller['facts'] {
+  return async (capabilityId, signal) => {
+    const resolved = await facts(capabilityId, signal);
+    if (!resolved) return resolved;
+    return {
+      ...resolved,
+      subCall: door.subCall,
+      ...(door.subCallOf ? { subCallOf: door.subCallOf } : {}),
+    };
+  };
 }
 
 /**
@@ -92,11 +112,14 @@ export function registryToolSource(
         connectionToolOf(registry, name, caller) !== undefined
       );
     },
-    async invoke(name, input, caller, signal, frozen) {
-      const capability = capabilityNamed(name);
+    async invoke(name, input, caller, signal, frozen, door) {
+      // An inner call reaches an internal capability by id; nothing else names one (§5.11).
+      const internal = door?.subCallOf !== undefined && SUB_CALL_TOOLS.includes(name);
+      const capability = capabilityNamed(name) ?? (internal ? registry.get(name) : undefined);
       if (caller.transport === 'in-process') {
         // An ended run's background work is decided at the level that run ended at (C11-3).
-        const facts = frozen ? factsAtFrozenLevel(caller.facts, frozen) : caller.facts;
+        const frozenFacts = frozen ? factsAtFrozenLevel(caller.facts, frozen) : caller.facts;
+        const facts = door ? withDoor(frozenFacts, door) : frozenFacts;
         const how = { facts, ...(caller.hold ? { hold: caller.hold } : {}) };
         if (capability) {
           return invokeInSessionCapability(
@@ -112,7 +135,8 @@ export function registryToolSource(
         return invokeInSessionCapability(registry, principalBound, input, how, signal);
       }
       if (!capability) throw new Error(`No in-session tool named ${name}.`);
-      // A call from an agent computer (W12, `wire-tool-call.ts`).
+      // A call from an agent computer (W12, `wire-tool-call.ts`). It gets no door to inner tools:
+      // the browser seat's tools run on the home only until W15 (Security, §5.11).
       if (caller.transport === 'wire') {
         return invokeWireToolCall(registry, capability, input, caller, signal, frozen);
       }
@@ -129,6 +153,8 @@ export function registryToolSource(
           serverPrincipal: caller.principal,
           runtimeHiddenToolNames: caller.runtimeHiddenToolNames,
           mcpServer: 'in-session',
+          ...(door ? { subCall: door.subCall } : {}),
+          ...(door?.subCallOf ? { subCallOf: door.subCallOf } : {}),
         },
         // A fresh ask waits for the person when the turn can hold one (C10-5b), else polls.
         holdOf ? await holdOf(caller, signal) : undefined,

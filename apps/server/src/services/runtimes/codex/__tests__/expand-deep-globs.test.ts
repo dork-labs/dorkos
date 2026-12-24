@@ -24,11 +24,11 @@ import {
   settleBackgroundScans,
 } from '../policy/expand-deep-globs.js';
 import {
+  codexVendoredRg,
   ripgrepScanner,
   type DeepGlobScanner,
   type DeepGlobWatchListener,
 } from '../policy/deep-glob-rg.js';
-import { codexVendoredRg } from '../policy/hidden-folder-scans.js';
 
 /** The profile keys that refuse exactly `file`, each refusal its own rule (a folder also its contents). */
 const denied = Object.assign(

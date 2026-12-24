@@ -53,6 +53,7 @@ import {
 } from '../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
+import { signinCapabilities } from './signin-capabilities.js';
 
 /**
  * What the reads ask the computer that runs the runtimes. Each one answers
@@ -291,7 +292,10 @@ const doeModelSetupCapability = defineCapability({
   },
 });
 
-/** The app's runtime setup reads; on every server. */
+/**
+ * The app's runtime setup reads, and the person's Claude sign-in list
+ * (`signin-capabilities.ts`); on every server.
+ */
 export const runtimeReadsDomain: CapabilityDomain = {
   name: 'runtimes',
   capabilities: [
@@ -301,5 +305,6 @@ export const runtimeReadsDomain: CapabilityDomain = {
     runtimeKeyStatusCapability,
     openCodeKeySetupCapability,
     doeModelSetupCapability,
+    ...signinCapabilities,
   ],
 };

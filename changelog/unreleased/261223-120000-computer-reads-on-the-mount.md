@@ -2,6 +2,7 @@
 covers:
   - "feat(api): the agent computer's doors move onto the capability mount, with the window as a declared request fact and control in the audit log (DOR-4978)"
   - "fix(server): class the agent computer's doors for outside-text marks (DOR-4978)"
+  - "feat(api): the agent computer's state and screen move onto the capability mount, with the window as a declared request fact (DOR-4978)"
 ---
 
 ### Changed

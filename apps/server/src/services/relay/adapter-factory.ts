@@ -59,6 +59,7 @@ import {
   relayTaskRunWords,
   relayTurnPort,
   RelayTurnNotes,
+  type RelayHeldRuntime,
 } from './relay-turns/port-runtime.js';
 
 /** Dependencies for constructing runtime adapters. */
@@ -69,7 +70,7 @@ export interface AdapterFactoryDeps {
    * ClaudeCodeAdapter receives its default entry). Throws {@link AdapterError}
    * `NO_AGENT_RUNTIMES` when the map is empty.
    */
-  agentRuntimes: Map<string, AgentRuntimeLike>;
+  agentRuntimes: Map<string, RelayHeldRuntime>;
   traceStore: TraceStoreLike;
   taskStore?: TasksStoreLike;
   /**

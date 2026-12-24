@@ -5,11 +5,8 @@ import type { Logger } from '@dorkos/shared/logger';
 import { AgentIdentityService } from '../agent-identity-service.js';
 import { createAgentIdentityUnregisterCascade } from '../unregister-cascade.js';
 import { agents, agentPauses } from '@dorkos/db';
-import {
-  AgentPauseService,
-  initAgentPause,
-  resetAgentPause,
-} from '../../../mesh/pause/agent-pause.js';
+import { initAgentPause, resetAgentPause } from '../../../mesh/pause/agent-pause.js';
+import { createPauseService } from '../../../mesh/pause/__tests__/pause-service.fixtures.js';
 
 const AGENT_PATH = '/projects/researcher';
 
@@ -108,7 +105,7 @@ describe('createAgentIdentityUnregisterCascade', () => {
         updatedAt: now,
       })
       .run();
-    const pauses = new AgentPauseService({ db });
+    const pauses = createPauseService({ db });
     initAgentPause(pauses);
     try {
       await pauses.pause('agent-1', { accountId: 'install:x', kind: 'person', name: 'Owner' });

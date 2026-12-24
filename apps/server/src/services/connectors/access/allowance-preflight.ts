@@ -184,25 +184,50 @@ async function allowanceFactOf(
   return { ...fact, writesLastHour, ...(touchedTeams ? { touchedTeams } : {}) };
 }
 
-/** One id argument, when it is one plain, non-empty string; anything else (an array) asks. */
-function oneId(value: unknown): string | undefined {
+/**
+ * One id argument, when it is one plain, non-empty string; anything else (an array) asks.
+ *
+ * @param value - The argument.
+ */
+export function oneId(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
-/** A plain object's field, or `undefined`. */
-function field(value: unknown, key: string): unknown {
+/**
+ * A plain object's field, or `undefined`.
+ *
+ * @param value - The object, untrusted.
+ * @param key - The field.
+ */
+export function field(value: unknown, key: string): unknown {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)[key]
     : undefined;
 }
 
-type ReadOne = (slug: string, args: Record<string, unknown>) => Promise<unknown>;
+/** Runs one read as the same agent, and answers its data, or `undefined` on any failure. */
+export type ReadOne = (slug: string, args: Record<string, unknown>) => Promise<unknown>;
 
-/** The issue's team id, read from the app, or `undefined`. */
-async function issueTeam(read: ReadOne, issueId: string): Promise<string | undefined> {
+/**
+ * The issue's team id, read from the app now, or `undefined`.
+ *
+ * @param read - Runs one read as the same agent.
+ * @param issueId - The issue's id or identifier.
+ */
+export async function issueTeam(read: ReadOne, issueId: string): Promise<string | undefined> {
   return oneId(
     field(field(field(await read(READ_ISSUE, { issue_id: issueId }), 'issue'), 'team'), 'id')
   );
+}
+
+/**
+ * The issue a comment is on, read from the app now, or `undefined`.
+ *
+ * @param read - Runs one read as the same agent.
+ * @param commentId - The comment's id.
+ */
+export async function commentIssue(read: ReadOne, commentId: string): Promise<string | undefined> {
+  return oneId(field(field(await read(READ_COMMENT, { id: commentId }), 'issue'), 'id'));
 }
 
 /** The one argument each covered write may name a team by; any other team-like key asks. */
@@ -253,7 +278,7 @@ async function teamsTouched(
   if (slug === 'LINEAR_UPDATE_LINEAR_COMMENT') {
     const commentId = oneId(args.comment_id);
     if (!commentId) return undefined;
-    const issueId = oneId(field(field(await read(READ_COMMENT, { id: commentId }), 'issue'), 'id'));
+    const issueId = await commentIssue(read, commentId);
     const team = issueId ? await issueTeam(read, issueId) : undefined;
     return team ? [team] : undefined;
   }
@@ -263,10 +288,17 @@ async function teamsTouched(
 /**
  * Run one read as the same agent through the broker, and hand back its data, or `undefined` on
  * any failure. Tries the read's newest revisions until one this agent may run; a paid one is
- * never run.
+ * never run. It never marks a turn and never reaches the model: only the caller reads its answer.
+ *
+ * @param deps - The authorization, broker and database.
+ * @param write - The call this read is made for, prepared as the agent: its connection and app.
+ * @param principal - The turn's verified principal.
+ * @param requestedAgentId - The agent a program or person named, when one did.
+ * @param slug - The read's exact name.
+ * @param args - The read's arguments.
  */
-async function readOne(
-  deps: AllowancePreflightDeps,
+export async function readOne(
+  deps: Pick<AllowancePreflightDeps, 'authorization' | 'broker' | 'db'>,
   write: AuthorizedConnectorExecution,
   principal: ServerPrincipalProof,
   requestedAgentId: string | undefined,

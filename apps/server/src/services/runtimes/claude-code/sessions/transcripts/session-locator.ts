@@ -129,10 +129,12 @@ export class SessionLocator {
     this.located.delete(sessionId);
 
     if (options.cwdHint) {
-      const slug = projectSlug(options.cwdHint);
+      const hint = options.cwdHint;
       const hit = await this.settle(
         sessionId,
-        roots.map((root) => path.join(root, 'projects', slug, `${sessionId}.jsonl`))
+        roots.map((root) =>
+          path.join(root, 'projects', projectSlug(hint, root), `${sessionId}.jsonl`)
+        )
       );
       if (hit) return hit;
     }

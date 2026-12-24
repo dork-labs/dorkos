@@ -55,6 +55,7 @@ const TurnStartParamsSchema = z.strictObject({
   clientUserMessageId: z.string().optional(),
   cwd: z.string(),
   approvalPolicy: AskForApprovalSchema,
+  approvalsReviewer: z.literal('user'),
   permissions: z.string().min(1),
   model: z.string().optional(),
   effort: z.string().optional(),

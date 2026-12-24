@@ -9,6 +9,7 @@
 import type { BackgroundStopAnswer } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { HandOverReceipt, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
+import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import type {
   ChatAccountOutRequest,
   ContinueChatAnswer,
@@ -104,6 +105,19 @@ export interface ComputerTurnPort extends ComputerLaunchReads {
    *   the run has no turn running on this computer.
    */
   stop(runId: string): Promise<InterruptReceipt | undefined>;
+  /**
+   * Give a person's answer to what one run's turn waits on, at the runtime
+   * that turn runs on here (§3.1). The caller has already checked the
+   * person's proof; this never does. Absent on a face that cannot, and then
+   * the caller asks the chat's runtime itself.
+   *
+   * @param runId - The run.
+   * @param interactionId - The ask: a tool call's id, or an elicitation's.
+   * @param response - The answer, as plain data.
+   * @returns The runtime's answer (false when nothing of that id was waiting),
+   *   or `undefined` at once when the run has no turn running on this computer.
+   */
+  answer?(runId: string, interactionId: string, response: TurnAnswer): Promise<boolean> | undefined;
   /**
    * What this computer knows about the accounts a run could use (DOR-5190):
    * the account it would use, its room, and the accounts it could move to,

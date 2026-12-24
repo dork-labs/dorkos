@@ -40,7 +40,7 @@ import {
   type CodexFilePolicy,
 } from '../../policy/protected-profile.js';
 import { resetBackgroundScans, settleBackgroundScans } from '../../policy/expand-deep-globs.js';
-import { codexVendoredRg } from '../../policy/hidden-folder-scans.js';
+import { codexVendoredRg } from '../../policy/deep-glob-rg.js';
 import { forgetSecretFileRenders } from '../../policy/secret-file-activity.js';
 import * as capture from '../../../../session/turn-port/__tests__/record-capture.js';
 import { codexShellEnv } from '../../transport/shell-env.js';
@@ -114,7 +114,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
       },
       writable: [project!],
     };
-    // Codex 0.163 on Linux refuses Full beside a Claude Code backup (DOR-3965).
+    // Codex 0.163 on Linux refused Full beside a Claude Code backup (DOR-3965).
     const withBackups = !(mode === 'bypassPermissions' && process.platform === 'linux');
     completeHostFixture(policy, [home!, data!, codexHome!, account!], {
       withoutClaudeBackups: !withBackups,
@@ -804,8 +804,9 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
       const ordinary = path.join(project, 'ordinary.txt');
       fs.writeFileSync(ordinary, 'original-ordinary');
       if (process.platform === 'linux' && mode !== 'bypassPermissions') {
-        // Bubblewrap below Full read these secrets through every spelling; see
-        // the measuring row below. Refused before any Codex process starts.
+        // Codex 0.163's bubblewrap below Full read these secrets through every
+        // spelling; see the measuring row below. DorkOS refuses before any
+        // Codex process starts.
         await expect(probe(root, project, mode, 'true')).rejects.toThrow(
           'On Linux, Codex needs Full for a folder with * ? [ ] { } in its path.'
         );
@@ -943,8 +944,8 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
     );
   });
 
-  // Why Linux refuses below Full: an escaped glob, and a scoped exact key
-  // beside a glob, each measured at Edit on this platform's binary.
+  // An escaped glob, and a scoped exact key beside a glob, each measured at
+  // Edit on this platform's binary: does the deny key hide the file?
   it('measures escaped and scoped keys below Full', async () => {
     const root = tempRoot();
     const bracketed = path.join(root, 'site [old]');
@@ -974,8 +975,10 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
       denied[name] = !output.includes(`CANARY-${path.basename(dir)}`);
     }
     console.info('Codex glob-character keys below Full', { platform: process.platform, denied });
-    // Linux below Full misses the escaped glob, hence its refusal there; the
-    // scoped key holds on both.
-    expect(denied).toEqual({ escaped: process.platform !== 'linux', scoped: true });
+    // Both keys hold on both platforms. Codex 0.163's `rg` scan on Linux missed
+    // the escaped glob, which is why DorkOS refuses such a folder below Full
+    // there. Since 0.168 (#59711) Codex matches it in process, so that refusal
+    // is now stricter than Codex needs; it stays until it is lifted on purpose.
+    expect(denied).toEqual({ escaped: true, scoped: true });
   });
 });
