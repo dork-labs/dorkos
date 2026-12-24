@@ -22,12 +22,17 @@
  * Fail closed: when a base that must be covered has no result this can vouch
  * for, or when the keys added would pass {@link MAX_LINUX_GLOB_MATCHES}, the
  * start refuses with `CodexHiddenPathsUnheldError`. A base that must be
- * covered is every working base, and at `everywhere` every base. A background
- * base that is not ready yet is waited for, up to `waitMs`.
+ * covered is every working base, and at `everywhere` every base. No result is
+ * a base this process can't look at or list, a scan that failed, timed out or
+ * met a folder the person shut, and every background result
+ * `backgroundFiles` can't vouch for; only a base that is no longer there names
+ * nothing instead. A background base that is not ready yet is waited for, up
+ * to `waitMs`.
  *
  * Never scanned: `node_modules` and `.git/objects` (as on macOS), and folders
  * the profile already denies whole. Links are not followed; a link that
- * matches is found beside the scan (`deep-glob-rg.ts`). A tracked `.npmrc`
+ * matches, or that sits inside a matching folder, is found beside the scan
+ * (`deep-glob-rg.ts`) and named by its real path. A tracked `.npmrc`
  * gets its exact key like any other match: its glob hides it here anyway.
  *
  * @module services/runtimes/codex/policy/linux-glob-matches
@@ -41,7 +46,6 @@ import {
   deepPatternsByBase,
   deniedWholeUnder,
   globsFor,
-  isFolder,
   matchOf,
   neverScanned,
   runningBackgroundScan,
@@ -157,16 +161,24 @@ function listedMatches(base: string, names: readonly RegExp[]): string[] | null 
 }
 
 /**
- * Whether `base` is no longer there, so a scan that failed had nothing to
- * find: it went away while being scanned. Any other error keeps the refusal.
+ * What `base` is now: a folder, something else, not there, or a path this
+ * process can't look at (`unreadable`).
  */
-function gone(base: string): boolean {
+function baseKind(base: string): 'folder' | 'other' | 'gone' | 'unreadable' {
   try {
-    fs.statSync(base);
-    return false;
+    return fs.statSync(base).isDirectory() ? 'folder' : 'other';
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    return code === 'ENOENT' || code === 'ENOTDIR';
+    return code === 'ENOENT' || code === 'ENOTDIR' ? 'gone' : 'unreadable';
+  }
+}
+
+/** Whether `file` is a link itself. */
+function isLink(file: string): boolean {
+  try {
+    return fs.lstatSync(file).isSymbolicLink();
+  } catch {
+    return false;
   }
 }
 
@@ -176,20 +188,18 @@ function gone(base: string): boolean {
  * link that leads nowhere.
  */
 function heldPath(file: string): string | undefined {
-  let link: boolean;
+  if (!isLink(file)) return file;
   try {
-    link = fs.lstatSync(file).isSymbolicLink();
-  } catch {
-    return file;
-  }
-  try {
-    return link ? fs.realpathSync.native(file) : file;
+    return fs.realpathSync.native(file);
   } catch {
     return undefined;
   }
 }
 
-/** The literal paths a deep base's found files name: each file, or its matching folder. */
+/**
+ * The literal paths a deep base's found files name: each file, or its matching
+ * folder, and a link inside that folder too, whose real path may be elsewhere.
+ */
 function deepMatches(
   base: string,
   files: readonly string[],
@@ -203,7 +213,9 @@ function deepMatches(
     if (deniedWhole.some((dir) => within(relative, dir))) continue;
     for (const pattern of patterns) {
       const match = matchOf(pattern, relative);
-      if (match !== undefined) found.push(`${base}/${match}`);
+      if (match === undefined) continue;
+      found.push(`${base}/${match}`);
+      if (match !== relative && isLink(file)) found.push(file);
     }
   }
   return found;
@@ -243,10 +255,19 @@ export async function withLinuxGlobMatches(
   const unheld: string[] = [];
   // Each base's matches, as literal paths.
   const matches = new Map<string, string[]>();
-  const found = (base: string, paths: readonly string[]) => {
+  // The one rule for every base that must be covered: its matches are named,
+  // or, with no result to vouch for (`null`), the start refuses, unless the
+  // base is no longer there and so holds nothing to name.
+  const settle = (base: string, paths: readonly string[] | null) => {
+    if (paths === null) {
+      if (baseKind(base) !== 'gone') unheld.push(base);
+      return;
+    }
     const held = paths.flatMap((file) => heldPath(file) ?? []);
     if (held.length > 0) matches.set(base, [...(matches.get(base) ?? []), ...held]);
   };
+  const named = (base: string, files: readonly string[] | null, patterns: DeepPattern[]) =>
+    files && deepMatches(base, files, patterns, deniedWholeUnder(base, entries));
   const waiting: Array<{ base: string; patterns: DeepPattern[]; globs: string[] }> = [];
   const wholeDenied = Object.keys(entries).filter(
     (key) => entries[key] === 'deny' && !GLOB.test(key)
@@ -255,31 +276,24 @@ export async function withLinuxGlobMatches(
     const working = options.working.some((folder) => within(base, folder));
     if (!working && writable !== 'everywhere') continue;
     if (wholeDenied.some((dir) => within(base, dir))) continue;
-    if (shallow.length > 0) {
-      const listed = listedMatches(base, shallow);
-      if (listed === null) unheld.push(base);
-      else found(base, listed);
-    }
-    if (deep.length === 0 || !isFolder(base)) continue;
+    if (shallow.length > 0) settle(base, listedMatches(base, shallow));
+    if (deep.length === 0) continue;
+    const kind = baseKind(base);
+    if (kind === 'unreadable') settle(base, null);
+    if (kind !== 'folder') continue;
     const globs = globsFor(base, deep, entries);
-    const files = working
-      ? scanner.files(base, globs)
-      : backgroundFiles(base, deep, globs, scanner, now);
-    if (files !== null)
-      found(base, deepMatches(base, files, deep, deniedWholeUnder(base, entries)));
-    else if (gone(base)) continue;
-    else if (working) unheld.push(base);
-    else waiting.push({ base, patterns: deep, globs });
+    if (working) settle(base, named(base, scanner.files(base, globs), deep));
+    else {
+      const files = backgroundFiles(base, deep, globs, scanner, now);
+      if (files !== null || baseKind(base) === 'gone') settle(base, named(base, files, deep));
+      else waiting.push({ base, patterns: deep, globs });
+    }
   }
   // A background base not ready yet: wait for its scan once, then look again.
   const running = waiting.flatMap(({ base, globs }) => runningBackgroundScan(base, globs) ?? []);
   if (running.length > 0) await waitAtMost(running, options.waitMs ?? DEFAULT_WAIT_MS);
-  for (const { base, patterns, globs } of waiting) {
-    const files = backgroundFiles(base, patterns, globs, scanner, now);
-    if (files === null) {
-      if (!gone(base)) unheld.push(base);
-    } else found(base, deepMatches(base, files, patterns, deniedWholeUnder(base, entries)));
-  }
+  for (const { base, patterns, globs } of waiting)
+    settle(base, named(base, backgroundFiles(base, patterns, globs, scanner, now), patterns));
   const atFull = writable === 'everywhere';
   if (unheld.length > 0) throw new CodexHiddenPathsUnheldError([...new Set(unheld)].sort(), atFull);
   const added = new Set([...matches.values()].flat().filter((match) => result[match] !== 'deny'));
