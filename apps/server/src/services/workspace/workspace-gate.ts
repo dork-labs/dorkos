@@ -126,7 +126,7 @@ async function listLinks(root: string): Promise<WorkspaceLink[]> {
  */
 async function readClone(staged: string): Promise<[string, TreeDisclosures, WorkspaceLink[]]> {
   const [{ hashTree }, { readTreeDisclosures }] = await Promise.all([
-    import('../marketplace/lib/content-hash.js'),
+    import('./package-hash.js'),
     import('../core/agent-templates/template-gate.js'),
   ]);
   return Promise.all([

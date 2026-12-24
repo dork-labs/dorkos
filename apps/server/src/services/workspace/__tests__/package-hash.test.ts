@@ -7,15 +7,13 @@ import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { assertShipsNoRuntimeState, hashTree, packageContentHash } from '../package-hash.js';
 import {
-  assertShipsNoRuntimeState,
-  hashTree,
   isRuntimeStatePath,
-  packageContentHash,
   RUNTIME_STATE_PATHS,
   ShipsRuntimeStateError,
   TreeUnhashableError,
-} from '../content-hash.js';
+} from '@dorkos/shared/package-runtime-state';
 
 let root = '';
 

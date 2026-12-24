@@ -20,6 +20,8 @@ import type { MeshCore } from '@dorkos/mesh';
 import { wireComputerAsks } from '../computer-asks.js';
 import { watchPlacedAgentChanges } from '../space-computers.js';
 import { wireAgentFacts, wireAgentHomes } from '../agent-facts.js';
+import { packageHasher } from '../../services/workspace/package-hash.js';
+import { setPackageHasher } from '../../services/marketplace/lib/content-hash.js';
 import { setRoomWorktreeManager } from '../../services/rooms/index.js';
 import type { RoomWorktreeManager } from '../../services/rooms/repo/index.js';
 import { setAgentSessionSources } from '../../services/session/index.js';
@@ -48,6 +50,8 @@ import type { ComputerRulesInputs } from './computer-rules.js';
 export function wireSpacePorts(): void {
   wireComputerAsks();
   wireAgentFacts();
+  // The space asks this computer's package hash through its port (C23b part 2b).
+  setPackageHasher(packageHasher);
   wirePersonGate();
   wireComputerOwner();
   setSeatRoomTurnReader((sessionId) => uiTurnFacts.read(sessionId).roomTurn);

@@ -17,6 +17,14 @@
       "types": "./src/mcp-limits.ts",
       "default": "./dist/mcp-limits.js"
     },
+    "./package-runtime-state": {
+      "types": "./src/package-runtime-state.ts",
+      "default": "./dist/package-runtime-state.js"
+    },
+    "./file-digest": {
+      "types": "./src/file-digest.ts",
+      "default": "./dist/file-digest.js"
+    },
     "./account-usage": {
       "types": "./src/account-usage.ts",
       "default": "./dist/account-usage.js"

@@ -56,6 +56,8 @@ const pairs = [
     'apps/server/src/startup/records/relay-audit-writer.ts',
     'apps/server/src/startup/records/relay-audit-writerx.ts',
   ],
+  ['packages/shared/src/package-runtime-state.ts', 'packages/shared/src/package-runtime-statex.ts'],
+  ['packages/shared/src/file-digest.ts', 'packages/shared/src/file-digestx.ts'],
   [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',
     'apps/server/src/services/runtimes/claude-code/tool-gatex/x.ts',

@@ -71,6 +71,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/record-producer/
 ^apps/server/src/startup/records/record-ports\.ts$
 ^apps/server/src/startup/records/relay-audit-writer\.ts$
+^packages/shared/src/(package-runtime-state|file-digest)\.ts$
 ^apps/server/src/services/conversations/chat-origin/carried-level\.ts$
 ^apps/server/src/services/notifications/computer-records/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
