@@ -2492,8 +2492,12 @@ jobs:
         run: pnpm exec turbo run build --filter='@dorkos/server^...'
       - name: Run the real Codex binary and protected-file controls
         timeout-minutes: 20
+        # One file at a time (Dec 24, stopgap, ledger 261224-073000): run in parallel, a
+        # sandbox run in one file can leave /tmp/.git in view of another file's turn, which
+        # then fails to open (ENOENT stat '/tmp/.git'; 4 of 14 runs Dec 23-24). Remove when
+        # project-config-activity.ts treats a vanished .git as absent.
         run: |
-          pnpm vitest run apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/protocol-snapshot.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/background-endings.binary.test.ts apps/server/src/services/runtimes/codex/__tests__/credits-provider.binary.test.ts --reporter=default --reporter=json --outputFile=vitest-shard-report.json
+          pnpm vitest run --no-file-parallelism apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/protocol-snapshot.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/background-endings.binary.test.ts apps/server/src/services/runtimes/codex/__tests__/credits-provider.binary.test.ts --reporter=default --reporter=json --outputFile=vitest-shard-report.json
       - name: Require both protected probes and reject missing binaries or skipped tests
         run: |
           node --input-type=module <<'NODE'
