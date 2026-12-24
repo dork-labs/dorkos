@@ -53,11 +53,26 @@ export interface RelayRowWho {
 }
 
 /**
+ * The space's answer for a runtime's tool call with no live run (Security's
+ * R1 ruling, `runless.ts`): never the computer's claim.
+ */
+export interface RunlessToolUse {
+  /** The agent it was, or `null` for DorkOS (no agent, or a chat more than one agent ran in). */
+  agentId: string | null;
+  /** The runtime the chat ran on, or `null` when no run says. */
+  runtime: string | null;
+  /** Whether the computer claimed another actor or runtime: the row says so. */
+  claimDiffered: boolean;
+}
+
+/**
  * What a writer knows beyond the record: the run it was checked against, if it names one.
  */
 export interface RecordContext {
   /** The record's run, live and this computer's. */
   run?: TurnRun;
+  /** A runtime's tool call with no live run: who the space says it was (R1). */
+  runless?: RunlessToolUse;
   /** Whether the record came from this Mac's own in-process sink (compared by identity). */
   local?: boolean;
   /** The computer that reported it, when another computer did (step W14): its row says so. */
@@ -104,6 +119,8 @@ export interface RecordPorts {
       agentPath?: string;
       /** A call still running, or a helper started (W14): written under the same action, its summary from a fixed table. */
       phase?: ToolCallPhase;
+      /** A call with no live run (R1): the row says so, and whether the computer claimed another actor. */
+      runless?: { claimDiffered: boolean };
     },
     outcome: 'ok' | 'failed' | 'refused',
     error?: string

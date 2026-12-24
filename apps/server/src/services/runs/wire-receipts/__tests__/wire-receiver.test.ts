@@ -162,10 +162,15 @@ describe('a report that does not hold is dropped, answered the same, and counted
     ],
     ['a run this Mac owns', () => put(toolUse(runOf(chat(), 'running', EPOCH)))],
     [
-      'a tool use that names no run',
+      // One with no run is kept (R1, `records/runless.ts`); one with no chat names nobody's.
+      'a tool use that names no run and no chat',
       () => {
         const run = runOf(chat(), 'running');
-        const { runId: _runId, ...record } = toolUse(run) as ComputerRecord & { runId?: string };
+        const {
+          runId: _runId,
+          chatId: _chatId,
+          ...record
+        } = toolUse(run) as ComputerRecord & { runId?: string; chatId?: string };
         return put(record);
       },
     ],

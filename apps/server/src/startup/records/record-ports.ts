@@ -109,18 +109,22 @@ export function chatAgentOf(db: Db, chatId: string): 'agent' | 'none' | 'unknown
  *   §5.5, DOR-5152). {@link wireRecordPorts} wires it here; its own test imports it.
  */
 export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
-  { agentPath, phase, ...call },
+  { agentPath, phase, runless, ...call },
   outcome,
   error
 ) => {
   const accounts = auditTrail()?.accounts;
   if (!accounts) return;
+  // With no run and no agent the space can name, it is DorkOS's, never a guess (R1).
   const actor =
     agentPath !== undefined
       ? accounts.agentAtHome(agentPath)
-      : accounts.unidentified(`A ${call.runtime} session outside any agent's home`);
+      : runless
+        ? accounts.system()
+        : accounts.unidentified(`A ${call.runtime} session outside any agent's home`);
+  const reason = runless ? runlessReason(runless.claimDiffered) : undefined;
   if (phase === undefined) {
-    recordRuntimeToolCall({ ...call, actor }, outcome, error);
+    recordRuntimeToolCall({ ...call, actor, ...(reason ? { reason } : {}) }, outcome, error);
     return;
   }
   // Another computer's call still running, or its helper started (W14): one action, the
@@ -143,9 +147,17 @@ export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
     // A helper's later calls name it (`causedBy: helper:<id>`), so its row is the helper.
     target: helper ? { type: 'helper', id: call.toolCallId } : null,
     outcome: 'ok',
+    ...(reason ? { reason } : {}),
     summary: PHASE_SUMMARY[phase](call.name),
   });
 };
+
+/** What a row with no run says (R1): that it had none, and when the computer named someone else. */
+function runlessReason(claimDiffered: boolean): string {
+  return claimDiffered
+    ? 'No turn was running; the computer named a different actor than DorkOS’s own record'
+    : 'No turn was running';
+}
 
 /** What a row in each phase says, around the tool's already-cleaned name. */
 const PHASE_SUMMARY: Record<ToolCallPhase, (name: string) => string> = {
