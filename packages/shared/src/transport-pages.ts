@@ -29,7 +29,7 @@ export interface PagesTransport {
    *
    * @param query - The page: `cursor` from the last page, `limit` 1 to 200.
    */
-  // TEMP (DOR-5778): roomId/agentId are the DOR-5777 server filter, names provisional.
+  // `roomId` and `agentId` narrow to one room's or one agent's pages, on the server.
   listPages(query?: {
     cursor?: string;
     limit?: number;
