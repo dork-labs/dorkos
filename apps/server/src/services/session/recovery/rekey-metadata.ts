@@ -34,6 +34,9 @@ import {
   roomHoldsSessionIn,
 } from '@dorkos/shared/turn-start-hooks';
 import { mergedSessionRow } from '../../core/runtime-seam/session-metadata-columns.js';
+// Loads the rooms store so it hands in its reads wherever the runtime registry loads, tests
+// included. The last crossing here; it goes when the computer entry composes the hooks (C23c).
+import '../../rooms/reseat/required-launch-store.js';
 type Metadata = typeof sessionMetadata.$inferSelect;
 
 /** The notification source can carry its own saved destination inside a native rekey. */
