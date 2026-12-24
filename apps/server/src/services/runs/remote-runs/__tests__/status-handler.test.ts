@@ -5,7 +5,7 @@
  * received is sent again; and every run this home did not send to that boot
  * is left exactly as it was.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { createRunRecord, type RunRecord } from '../../index.js';
 import type { TurnRun } from '../../run-store.js';
@@ -32,7 +32,10 @@ beforeEach(() => {
   clock = 0;
   leases = new RemoteLeases(() => clock);
 });
-afterEach(() => close());
+afterEach(() => {
+  vi.restoreAllMocks();
+  close();
+});
 
 /** A run in `status`, owned by `owner`, opened by `openedBy`. */
 function runOwnedBy(
@@ -86,6 +89,19 @@ describe('applyRemoteStatus', () => {
       ownerEpoch: null,
       waitReason: null,
     });
+  });
+
+  it('keeps the lease and the sent start when the requeue’s write fails', () => {
+    const lost = runOwnedBy(remoteRunOwner(HOST, BOOT));
+    const released: string[] = [];
+    vi.spyOn(record.store, 'move').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+    const deps = { runs: record.store, leases, release: (runId: string) => released.push(runId) };
+    expect(() => applyRemoteStatus(deps, HOST, status([]))).toThrow('database is locked');
+    expect(record.store.get(lost.id)?.status).toBe('starting');
+    expect(leases.holds(lost.id)).toBe(true);
+    expect(released).toEqual([]);
   });
 });
 

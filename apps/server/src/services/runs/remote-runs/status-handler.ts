@@ -76,14 +76,19 @@ export function applyRemoteStatus(
   deps.leases.renew(renewed, arrivedAt);
   for (const decision of result.decisions) {
     if (decision.kind !== 'resend') continue;
-    deps.runs.transaction(() => {
+    const requeued = deps.runs.transaction(() => {
       const run = deps.runs.get(decision.runId);
       // Read again in the write: only a run still `starting` for this very boot.
-      if (run?.status !== 'starting' || !isOwnedBy(run.ownerEpoch, hostId, status.bootId)) return;
+      if (run?.status !== 'starting' || !isOwnedBy(run.ownerEpoch, hostId, status.bootId)) {
+        return false;
+      }
       deps.runs.move(run, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: null });
-      deps.leases.drop(run.id);
-      deps.release(run.id);
+      return true;
     });
+    // Held in memory, so let go only once the requeue has committed.
+    if (!requeued) continue;
+    deps.leases.drop(decision.runId);
+    deps.release(decision.runId);
   }
   return result;
 }
