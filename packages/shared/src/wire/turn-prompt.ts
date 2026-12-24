@@ -22,8 +22,13 @@ import { MemorySnapshotSchema } from '../memory-provider.js';
 export const TURN_PROMPT_BLOCK_CAPS = {
   /** The agent's memory snapshot and its notes line. */
   memory: 28_672,
-  /** The scheduler frame a task run is told (`taskAppend`). */
-  taskAppend: 8_192,
+  /**
+   * The scheduler frame a task run is told (`taskAppend`). A valid task's
+   * frame with every bounded field at its most (a 64-byte name, 20 approved
+   * reads with 128-byte ids) is 10,490 bytes on demand, so this leaves a cron
+   * of up to 271 bytes. A task's cron has no cap of its own.
+   */
+  taskAppend: 10_752,
   /** The turn's document events, rendered and fenced (`renderDocEvents`). */
   docEvents: 8_192,
   /** The clause naming what carries no outsider mark in the home's boot (`unmarkedTurnClause`). */

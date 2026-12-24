@@ -84,12 +84,19 @@ describe('the byte budget (O19)', () => {
 
   it('refuses a prompt block over its own cap, naming the block and the cap, never cutting it', () => {
     const blockCaps = Object.values(TURN_PROMPT_BLOCK_CAPS).reduce((sum, cap) => sum + cap, 0);
-    expect(blockCaps).toBeLessThan(TURN_START_FIELD_CAPS.promptFacts);
-    const taskAppend = 'x'.repeat(TURN_PROMPT_BLOCK_CAPS.taskAppend);
+    // Every block at its cap, with the switches and the keys, still fits the prompt facts.
+    const empty = { memory: '', taskAppend: '', docEvents: '', unmarkedTurnClause: '' };
+    const keys = JSON.stringify({
+      promptFacts: { tasksEnabled: false, relayEnabled: false, memoryBenched: false },
+      blocks: empty,
+    }).length;
+    expect(blockCaps + keys - 2 * 4).toBeLessThanOrEqual(TURN_START_FIELD_CAPS.promptFacts);
+    const cap = TURN_PROMPT_BLOCK_CAPS.taskAppend;
+    const taskAppend = 'x'.repeat(cap);
     const breach = turnStartBudgetBreach(FULL_REQUEST, FACTS, { ...BLOCKS, taskAppend });
-    expect(breach).toEqual({ part: { block: 'taskAppend' }, cap: 8_192, bytes: 8_194 });
+    expect(breach).toEqual({ part: { block: 'taskAppend' }, cap, bytes: cap + 2 });
     expect(turnStartBudgetReason(breach!)).toBe(
-      'The taskAppend prompt block is 8194 bytes, over its cap of 8192.'
+      `The taskAppend prompt block is ${cap + 2} bytes, over its cap of ${cap}.`
     );
     const start = { ...START, blocks: { ...BLOCKS, taskAppend } };
     expect(TurnStartRunSchema.safeParse(start).success).toBe(false);
