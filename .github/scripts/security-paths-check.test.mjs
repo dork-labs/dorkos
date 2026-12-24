@@ -176,6 +176,23 @@ const pairs = [
   ],
   ['apps/server/src/env.ts', 'apps/server/src/envx.ts'],
   ['apps/server/src/index.ts', 'apps/server/src/indexer.ts'],
+  ['apps/server/src/computer-entry.ts', 'apps/server/src/computer-entryx.ts'],
+  [
+    'apps/server/src/__tests__/computer-entry-imports.test.ts',
+    'apps/server/src/__tests__/computer-entry-importsx.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/computer-entry-imports-baseline.json',
+    'apps/server/src/__tests__/computer-entry-importsx-baseline.json',
+  ],
+  [
+    'apps/server/src/services/core/request-code/request-code.ts',
+    'apps/server/src/services/core/request-codex/request-code.ts',
+  ],
+  [
+    'apps/server/src/services/notifications/declared/sign-in-check-notifications.ts',
+    'apps/server/src/services/notifications/declaredx/sign-in-check-notifications.ts',
+  ],
   ['apps/server/src/lib/process/network-fault.ts', 'apps/server/src/lib/processx/x.ts'],
   [
     'apps/server/src/services/extensions/settings/extension-settings.ts',

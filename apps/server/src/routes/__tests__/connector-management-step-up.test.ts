@@ -15,7 +15,7 @@ import {
   resetHeldStepUpsForTests,
   stepUpActionHash,
 } from '../../services/core/auth/step-up/step-up-holds.js';
-import { requestCodeForHash } from '../../services/core/auth/step-up/request-code.js';
+import { requestCodeForHash } from '../../services/core/request-code/request-code.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;

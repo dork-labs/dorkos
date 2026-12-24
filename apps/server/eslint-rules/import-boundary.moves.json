@@ -65,6 +65,11 @@
       "from": "activity",
       "to": "record",
       "ticket": "DOR-4929"
+    },
+    {
+      "from": "core/auth/step-up/request-code.ts",
+      "to": "core/request-code",
+      "ticket": "DOR-5158"
     }
   ]
 }

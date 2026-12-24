@@ -56,7 +56,7 @@ import {
   clearRemotePasswordFailures,
   noteRemotePasswordFailure,
 } from '../services/core/auth/step-up/remote-password-failures.js';
-import { requestCodeForHash } from '../services/core/auth/step-up/request-code.js';
+import { requestCodeForHash } from '../services/core/request-code/request-code.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
 import { presentsProgram } from '../lib/caller-authority.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';

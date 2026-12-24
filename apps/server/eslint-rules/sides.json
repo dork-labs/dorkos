@@ -114,6 +114,7 @@
       "core/openapi-registry.ts",
       "core/person-gate",
       "core/project-root",
+      "core/request-code",
       "core/room-conventions",
       "core/room-turn-ref",
       "core/room-worktree-name",

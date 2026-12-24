@@ -49,7 +49,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { newApprovalRow, APPROVAL_TOKEN_BYTES } from './approval-new-row.js';
 import { approvalStepUpHash } from './model/approval-step-up-binding.js';
 import { approvalMismatch } from './model/approval-mismatch.js';
-import { requestCodeForHash } from '../auth/step-up/request-code.js';
+import { requestCodeForHash } from '../request-code/request-code.js';
 import { purgeExpiredApprovals } from './approval-retention.js';
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, approvals, type Db } from '@dorkos/db';
 import type { ApprovalVerdictData } from '@dorkos/shared/additional-context';

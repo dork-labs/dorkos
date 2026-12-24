@@ -20,11 +20,8 @@
 import path from 'node:path';
 import { and, authors, eq, isNull, type Db } from '@dorkos/db';
 import { canonicalDir, type AgentFactsPort } from '@dorkos/shared/agent-facts';
-import { resolveAgentsDirectory } from '../lib/agents-home.js';
 import { logger } from '../lib/logger.js';
-import { configManager } from '../services/core/config-manager.js';
 import { setAgentHomeRegistry } from '../services/core/agent-identity/agent-home.js';
-import { setGitGuardRoots } from '../services/core/agent-identity/may-run-git.js';
 import {
   agentIdentityFacts,
   setAgentFactSources,
@@ -57,7 +54,6 @@ import { setSessionAgentFacts } from '../services/session/turn-port/agent-facts.
 import { setWorkspaceFacts } from '../services/workspace/agent-facts.js';
 import { setHarnessPackageFacts } from '../services/harness/agent-facts.js';
 import { packageFacts } from '../services/marketplace/package-facts.js';
-import { resolveWorkspaceRoot } from '../services/workspace/index.js';
 import type { ServerRefs } from './server-refs.js';
 
 /**
@@ -181,18 +177,4 @@ export async function registeredAgents(): Promise<{ id: string; projectPath: str
 /** Every registered agent's home, from its facts: the repos the boot-time baselines pin. */
 export async function agentHomes(): Promise<string[]> {
   return (await agentFacts.list()).map((facts) => facts.home);
-}
-
-/**
- * Tell the git kill switch the folders it must never run git in besides the
- * data directory (DOR-3343). Config can move the agents and workspace
- * directories out of the data dir, so they are read per call.
- *
- * @param dorkHome - The DorkOS data directory.
- */
-export function wireGitGuardRoots(dorkHome: string): void {
-  setGitGuardRoots(() => [
-    resolveWorkspaceRoot({ dorkHome, config: configManager.get('workspace') }),
-    resolveAgentsDirectory(configManager.get('agents').defaultDirectory),
-  ]);
 }

@@ -7,9 +7,15 @@
  * One row per factor. It names the kind and, for a passkey, the address it
  * works on: never a key, a code or a secret.
  *
- * @module services/core/auth/factors/sign-in-check-notifications
+ * It lived in `core/auth/factors/` and moved here, beside the registry that
+ * reads it (spec `computer-side-starts-alone` C23a, Security condition C12):
+ * it is notification metadata, no sign-in check, and keeping it in `core/auth`
+ * put that folder on the computer side's import graph. Both rows stay
+ * `relay: 'never'`, so no chat bridge ever carries a sign-in change.
+ *
+ * @module services/notifications/declared/sign-in-check-notifications
  */
-import type { NotificationRegistryEntry } from '../../../notifications/notification-registry.js';
+import type { NotificationRegistryEntry } from '../notification-registry.js';
 
 /** The payloads, joined into `NotificationPayloads`. */
 export interface SignInCheckPayloads {
