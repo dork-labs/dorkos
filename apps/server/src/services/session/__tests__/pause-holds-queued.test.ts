@@ -42,6 +42,7 @@ import { rearmChatQueues } from '../message-dispatcher/queue-upkeep.js';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { disposeProjector, getOrCreateProjector } from '../session-state-projector.js';
+import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 
 /** A made-up agent B, the one being paused. */
 const BETA = { id: '01BETAAGENTULID00000000000', home: '/demo/agents/beta' } as const;
@@ -154,7 +155,7 @@ beforeEach(() => {
     return { outcome: 'acked', runtime: inner.type };
   });
   runtimeRegistry.setDb(db);
-  runtimeRegistry.register(inner);
+  registerWithTestRunIds(runtimeRegistry, inner);
   runtimeRegistry.setDefault(inner.type);
   sessionId = crypto.randomUUID();
   db.insert(sessionMetadata)

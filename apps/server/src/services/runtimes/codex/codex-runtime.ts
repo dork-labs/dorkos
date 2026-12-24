@@ -858,7 +858,7 @@ export class CodexRuntime implements AgentRuntime {
     this.activeTurns.set(sessionId, controller);
     const toolTurn = new CodexToolTurnContext(
       () => this.activeTurns.get(sessionId) === controller,
-      () => codexToolTurnModes(settings.permissionMode, prepared.chosenMode, opts),
+      () => codexToolTurnModes(settings.permissionMode, prepared.chosen, opts),
       controller.signal
     );
     Object.assign(controller, { toolTurn, stopWork: () => this.stopBackgroundWork(sessionId) });

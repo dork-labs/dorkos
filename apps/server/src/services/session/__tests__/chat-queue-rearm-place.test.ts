@@ -26,6 +26,7 @@ import {
 } from '../message-dispatcher.js';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { disposeProjector, peekProjector } from '../session-state-projector.js';
+import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 
 const AGENT = '/demo/agents/beta';
 
@@ -46,7 +47,7 @@ beforeEach(() => {
   runtime = new FakeAgentRuntime('rearm-place').withScenarios([quick]);
   runtime.getInternalSessionId.mockReturnValue(undefined);
   runtimeRegistry.setDb(db);
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   runtimeRegistry.setDefault(runtime.type);
   sessionId = crypto.randomUUID();
   setQueuedChatCeilingResolver(() => 'runtime-default');

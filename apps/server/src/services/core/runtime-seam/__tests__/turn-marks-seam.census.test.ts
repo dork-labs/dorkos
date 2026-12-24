@@ -32,6 +32,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../agent-identity/__tests__/agent-home-fixture.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -233,9 +234,9 @@ describe('every registered runtime applies turn marks', () => {
     async (type) => {
       const registry = new RuntimeRegistry();
       for (const earlier of ['claude-code', 'codex']) {
-        if (earlier !== type) registry.register(fake(earlier).runtime);
+        if (earlier !== type) registerWithTestRunIds(registry, fake(earlier).runtime);
       }
-      registry.register(fake(type).runtime);
+      registerWithTestRunIds(registry, fake(type).runtime);
       const runtime = registry.get(type);
 
       const plain = runtime.sendMessage(`${type}-plain`, 'hi', { cwd: home });
@@ -254,7 +255,7 @@ describe('every registered runtime applies turn marks', () => {
   it('counts a turn a registered runtime starts on its own under a marked turn', async () => {
     const registry = new RuntimeRegistry();
     const { runtime, startOwnTurn } = fake('codex');
-    registry.register(runtime);
+    registerWithTestRunIds(registry, runtime);
     const registered = registry.get('codex');
     for await (const _event of registered.sendMessage('codex-wake', 'hi', {
       ...marked,

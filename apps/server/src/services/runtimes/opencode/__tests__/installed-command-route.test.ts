@@ -59,6 +59,7 @@ import {
   installedCommandWorkspace,
   scriptedInstalledCommandSidecar,
 } from './installed-command-sidecar-fixture.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 let sessionId: string;
 let root: string, workspace: string, dorkHome: string;
@@ -113,7 +114,7 @@ const harness = frontDoorStepUpHarness(() => {
     provider,
   });
   runtimeRegistry.setDb(db);
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   runtimeRegistry.setDefault('opencode');
   runtime.setSessionSettings(runtimeRegistry);
   setMessageQueueStore(new MessageQueueStore(db));
@@ -163,11 +164,7 @@ afterAll(async () => {
   if (root) await rm(root, { recursive: true, force: true });
 });
 
-function post(
-  content: string,
-  extra: Record<string, unknown> = {},
-  as: Record<string, string> = {}
-) {
+function post(content: string, extra: object = {}, as: Record<string, string> = {}) {
   return harness
     .call('post', '/api/sessions/' + sessionId + '/messages')
     .set('X-Client-Id', 'fixture-owner-window')

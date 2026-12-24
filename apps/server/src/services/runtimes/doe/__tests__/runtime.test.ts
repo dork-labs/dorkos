@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/index.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 it('constructs and lists metadata without resolving model authentication', async () => {
   const resolveModel = vi.fn();
@@ -150,7 +151,7 @@ it('an empty Doe reply says so once registered, as every runtime’s does (DOR-3
       })),
   });
   const registry = new RuntimeRegistry();
-  registry.register(runtime);
+  registerWithTestRunIds(registry, runtime);
   const id = randomUUID();
   runtime.ensureSession(id, { cwd: projectDir, permissionMode: 'default' });
   const events = await collect(registry.get('doe').sendMessage(id, 'Hello', { cwd: projectDir }));

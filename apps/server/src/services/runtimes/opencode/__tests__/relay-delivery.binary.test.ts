@@ -14,6 +14,7 @@ import type { RelayPort } from '../../../relay/__tests__/relay-port-harness.js';
 import type { TraceStore } from '../../../relay/trace-store.js';
 import { createPinnedManagerCustody } from './pinned-manager-custody.js';
 import { OFFLINE_PROXY_ENV, pinnedOpenCode } from './pinned-opencode.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 const BINARY = pinnedOpenCode();
 const TARGET = '01JRZ7AGENTDR1627000000000';
@@ -206,8 +207,8 @@ describe.skipIf(BINARY === null)('registered Relay delivery on native OpenCode',
     runtime.setSessionSettings(registry);
     const { FakeAgentRuntime } = await import('@dorkos/test-utils');
     defaultRuntime = new FakeAgentRuntime('claude-code');
-    registry.register(defaultRuntime);
-    registry.register(runtime);
+    registerWithTestRunIds(registry, defaultRuntime);
+    registerWithTestRunIds(registry, runtime);
     registry.setDefault('claude-code');
 
     const { createAdapter } = await import('../../../relay/adapter-factory.js');

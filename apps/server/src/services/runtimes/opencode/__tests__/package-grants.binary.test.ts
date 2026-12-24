@@ -36,6 +36,7 @@ import { MARKETPLACE_BACKUP_DIR_MARKER } from '@dorkos/shared/marketplace-schema
 import type { StreamEvent } from '@dorkos/shared/types';
 import { createPinnedManagerCustody } from './pinned-manager-custody.js';
 import { OFFLINE_PROXY_ENV, pinnedOpenCode } from './pinned-opencode.js';
+import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 const BINARY = pinnedOpenCode();
 
@@ -143,7 +144,9 @@ describe.skipIf(BINARY === null)('a global package on the real OpenCode (DOR-438
   ): Promise<StreamEvent[]> {
     runtime.ensureSession(sessionId, { permissionMode, cwd: project });
     const events: StreamEvent[] = [];
-    for await (const event of runtime.sendMessage(sessionId, 'go', { cwd: project })) {
+    for await (const event of throughTestSeam(runtime).sendMessage(sessionId, 'go', {
+      cwd: project,
+    })) {
       events.push(event);
       if (event.type === 'permission_denied') deniedAt = Date.now();
       if (event.type === 'approval_required') {
@@ -350,7 +353,7 @@ describe.skipIf(BINARY === null)('a global package on the real OpenCode (DOR-438
       const before = bodies.length;
       const toolsBefore = toolServedAt;
       const events: StreamEvent[] = [];
-      for await (const event of runtime.sendMessage(id, content, {
+      for await (const event of throughTestSeam(runtime).sendMessage(id, content, {
         cwd: project,
         model: 'fake/x',
         permissionMode: 'default',

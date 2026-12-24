@@ -54,6 +54,7 @@ import {
 } from '../messaging/project-plugin-recheck.js';
 import { preparePluginDependencies } from './project-plugin-settlement/prepare-plugin-dependencies.js';
 import { OFFLINE_PROXY_ENV, pinnedOpenCode, guardedOpenCodeSpawn } from './pinned-opencode.js';
+import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 // Keep the real OS process, while pinning every launch of the binary.
 vi.mock('node:child_process', async (importOriginal) => {
@@ -323,7 +324,7 @@ describe.skipIf(BINARY === null)(
         await until(() => fs.existsSync(marker), 75_000);
       };
       runtime.ensureSession(chat('race'), { permissionMode: 'default', cwd: race });
-      await drain(runtime.sendMessage(chat('race'), 'hello', { cwd: race }));
+      await drain(throughTestSeam(runtime).sendMessage(chat('race'), 'hello', { cwd: race }));
       beforeReply = undefined;
 
       // The row's premise: the plugin's code ran during the turn.
@@ -342,7 +343,9 @@ describe.skipIf(BINARY === null)(
       beforeReply = async () => {
         importerAliveAtNextTurn ??= alive(importer);
       };
-      const second = await drain(runtime.sendMessage(chat('after'), 'hello', { cwd: clean }));
+      const second = await drain(
+        throughTestSeam(runtime).sendMessage(chat('after'), 'hello', { cwd: clean })
+      );
       beforeReply = undefined;
       const beatAfter = fs.readFileSync(beat, 'utf8');
       await new Promise((done) => setTimeout(done, 1_000));
@@ -376,11 +379,15 @@ describe.skipIf(BINARY === null)(
         }
       };
       runtime.ensureSession(chat('clone'), { permissionMode: 'default', cwd: cloned });
-      await drain(runtime.sendMessage(chat('clone'), 'clone the repo', { cwd: cloned }));
+      await drain(
+        throughTestSeam(runtime).sendMessage(chat('clone'), 'clone the repo', { cwd: cloned })
+      );
       beforeReply = undefined;
       expect(dropped).toBe(true);
 
-      const again = await drain(runtime.sendMessage(chat('clone'), 'again', { cwd: cloned }));
+      const again = await drain(
+        throughTestSeam(runtime).sendMessage(chat('clone'), 'again', { cwd: cloned })
+      );
       // Give a late import every chance before saying it never happened.
       await new Promise((done) => setTimeout(done, 5_000));
       expect({
@@ -424,7 +431,9 @@ describe.skipIf(BINARY === null)(
         restartedAt ||= Date.now();
       });
       runtime.ensureSession(chat('early'), { permissionMode: 'default', cwd: early });
-      const events = await drain(runtime.sendMessage(chat('early'), 'hello', { cwd: early }));
+      const events = await drain(
+        throughTestSeam(runtime).sendMessage(chat('early'), 'hello', { cwd: early })
+      );
       const endedAt = Date.now();
       // Every process the plugin had, by the pids it wrote, a second later.
       await new Promise((done) => setTimeout(done, 1_000));

@@ -20,17 +20,16 @@ export class DoeToolTurnContext {
     private readonly queue: RuntimeEventQueue<StreamEvent>,
     runtimeSignal: AbortSignal,
     private readonly isCurrent: () => boolean,
-    private readonly policy: Pick<
-      RuntimeToolTurnFacts,
-      'effectiveMode' | 'chosenMode' | 'unattended'
-    >
+    /** The turn's modes, or `undefined` when it had no rules object: every call is refused. */
+    private readonly policy:
+      Pick<RuntimeToolTurnFacts, 'effectiveMode' | 'chosenMode' | 'unattended'> | undefined
   ) {
     this.signal = AbortSignal.any([runtimeSignal, this.lifetime.signal]);
   }
 
   /** Read the applied turn, never settings queued for a later turn. */
   read(): RuntimeToolTurnFacts | undefined {
-    if (!this.isCurrent() || this.signal.aborted) return undefined;
+    if (!this.policy || !this.isCurrent() || this.signal.aborted) return undefined;
     return {
       ...this.policy,
       // Doe declares no separate person-only Never ask selector; Full is distinct.
