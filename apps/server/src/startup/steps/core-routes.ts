@@ -59,11 +59,10 @@ import {
   createArrivalStep,
   createPermissionService,
   seedPersonSetOnBoot,
-  configTrustedSourceStore,
-  setTrustedSourceWrites,
 } from '../../services/core/permissions/index.js';
 import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import { wireOutsideText } from './permissions/outside-text-wiring.js';
+import { wireTrustedSourceWrites } from './permissions/trusted-sources-wiring.js';
 import {
   setOnAgentCreated,
   type CreatedAgentInfo,
@@ -601,13 +600,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     personSet: personSetPermissions,
     levelReach: levelReachFor(db, configManager),
   });
-  // The owner's trusted sources (spec `fewer-asks` §7.2): written only by the person-only routes
-  // and the permission Undo, each change one history line and one audit row.
-  setTrustedSourceWrites({
-    store: configTrustedSourceStore(configManager),
-    activity: activityService,
-    audit: recordAudit,
-  });
+  // The owner's trusted sources (spec `fewer-asks` §7.2).
+  wireTrustedSourceWrites(db, activityService);
   // Outside text (spec `fewer-asks` §7.1): the person-only writes, and the switch the mark reads.
   wireOutsideText({
     config: configManager,

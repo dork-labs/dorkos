@@ -57,25 +57,36 @@ on:
   merge_group:
 
 concurrency:
-  # A push to a pull request makes its older runs here worthless, so they cancel.
-  # Only `pull_request` and `pull_request_target` runs share a group (one per
-  # workflow and pull request). Every other event, `merge_group` included, is
-  # keyed on its own run id, so nothing can cancel it or replace it while it is
-  # pending. The newest run in a group is never the cancelled one, so the
-  # newest head always reports (ledger 261031-020633).
+  # Every run is its own group and nothing is ever cancelled (ledger
+  # 261224-042136). Both jobs are REQUIRED, and GitHub
+  # reads a required context from the NEWEST run of its workflow at the head:
+  # when that run is cancelled before any job starts, both checks read
+  # "expected" and the pull request can never queue, however many older runs
+  # passed.
   #
-  # Except it was, once (#4054, 2026-11-20): a burst of label edits queued
-  # several runs at one head in that group, GitHub cancelled the NEWEST before
-  # any job started, and a required context is read from the newest run of its
-  # workflow, so both checks read as "expected" and the PR could not queue. So
-  # a label event that cannot change the answer (any label but
-  # `skip-changelog`) now gets its own run-id group and is never cancelled: at
-  # worst a few extra one-minute runs. `opened`, `reopened`, `synchronize` and
-  # `skip-changelog` edits keep the shared group, where a newer push or a
-  # newer skip decision really does make the older run worthless (ledger
-  # 261120-201356).
-  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') && !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'skip-changelog') && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') && !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'skip-changelog') }}
+  # History. Pull request runs used to share one group per pull request and
+  # cancel each other, since a newer push makes an older run worthless (ledger
+  # 261031-020633). #4054 (2026-11-20) showed a burst of events at one head
+  # can cancel the newest run instead, so label edits other than
+  # `skip-changelog` moved to their own groups (ledger 261120-201356).
+  # `opened`, `synchronize` and `skip-changelog` edits still arrive together.
+  # scripts/open-pr.sh already passes every label at creation, but GitHub's
+  # create call takes no labels, so gh adds them in a second call and each
+  # still fires its own `labeled` event, in the same second as `opened`.
+  # GitHub does not settle a group in the order it created the runs. #6169
+  # (2026-12-24) had five runs at one head (`opened` and four `labeled`); the
+  # newest was cancelled with no job and the pull request sat green and
+  # unqueueable. `cancel-in-progress:
+  # false` alone would not stop that: a group still cancels a waiting run when
+  # a newer one arrives. Hence no shared group at all.
+  #
+  # What it costs: a push burst runs every run to the end, a minute each
+  # (measured p95 0.70 min). What it cannot break: an older run with older
+  # labels may finish red, but it is not the newest, so it decides nothing
+  # (merged #6029 and #6130 each carried such a red). Runs already parked by
+  # an empty newest run are re-run once by scripts/queue-reentry.sh.
+  group: ${{ github.workflow }}-run-${{ github.run_id }}
+  cancel-in-progress: false
 
 # Opt into Node 24 for every JavaScript-based action ahead of GitHub's Sept 2026
 # hard cutoff for Node 20 runtime.

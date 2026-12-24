@@ -81,6 +81,12 @@ export function dorkbotWelcomeText(
 }
 
 /**
+ * What a feature that needs DorkBot says on a server running without it (spec
+ * `send-to-an-agent` §13.1).
+ */
+export const DORKBOT_OFF_MESSAGE = 'DorkBot is off on this server.';
+
+/**
  * DorkBot's lines on the one-time sidebar cards that ask for a name, a handle
  * and the kind of work a person does, for installs that never answered.
  *

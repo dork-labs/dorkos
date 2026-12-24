@@ -36,6 +36,8 @@
 #        label.
 #      - `needs-design` when a user-visible UI path is touched outside tests
 #        (UI_RE and UI_SKIP_RE, the design gate's own lists).
+#      A HEAD with no `pnpm check preopen` proof gets a warning, never a
+#      refusal: that run is optional, and CI judges the PR either way.
 #      Security's pre-open read (Dec 16): when the diff changes a path the cloud
 #      review refuses (ci/security/lens-refused-paths, matched by
 #      scripts/ci/security-read.sh scope), the PR gets no cloud verdict, so
@@ -337,6 +339,14 @@ for label in ${extra[@]+"${extra[@]}"}; do add_label "$label"; done
 
 if [ "$want_skip" = 0 ] && [ -z "$fragments" ] && grep -qE "$USER_FACING_COMMIT_RE" <<<"$subjects"; then
   echo "open-pr: warning: user-facing files and feat/fix commits, but no changelog fragment; fragment-present will fail" >&2
+fi
+
+# A local preopen pass is optional (contributing/ci.md: open the PR and let CI
+# judge), so a missing one only warns and never changes the exit code. The proof
+# CLI reads it, from the same place `pnpm check preopen` writes it
+# (<git-common-dir>/dorkos-verify-proof/<sha>.preopen; a full proof counts too).
+if ! node "$REPO_ROOT/scripts/verify-proof/cli.ts" check "$head_sha" --level preopen >/dev/null 2>&1; then
+  echo "open-pr: warning: no preopen proof for ${head_sha:0:12}; \`pnpm check preopen\` runs the repo-wide checks CI runs first (optional; CI still judges)" >&2
 fi
 
 # --- 3. The provenance line. ------------------------------------------------

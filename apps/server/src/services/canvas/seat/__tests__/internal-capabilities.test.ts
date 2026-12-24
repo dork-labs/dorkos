@@ -6,7 +6,10 @@
  */
 import { describe, expect, it } from 'vitest';
 // The frozen list where production reads it; the registry and the port both hold this one.
-import { TOOLS_PORT_INNER_TOOLS as INTERNAL_CAPABILITY_IDS } from '@dorkos/shared/tools-port';
+import {
+  TOOLS_PORT_INNER_TOOLS as INTERNAL_CAPABILITY_IDS,
+  TOOLS_PORT_INNER_TOOLS_OF,
+} from '@dorkos/shared/tools-port';
 import { isInternalCapability } from '../../../core/capabilities/declarations/internal-capabilities.js';
 import { capabilitiesForMcpServer } from '../../../core/capabilities/mcp-projection.js';
 import { composeCapabilityRegistryForDocs } from '../../../core/self-description/dorkos-registry.js';
@@ -31,6 +34,22 @@ describe('internal capabilities', () => {
       expect(isInternalCapability(id)).toBe(true);
     }
     expect(isInternalCapability('ui.read_canvas_document')).toBe(false);
+  });
+
+  it('are each pinned to one outer tool, which is in the registry', () => {
+    // Pinned exactly (Security, §5.11): a tool reaches only its own inner tools.
+    expect(TOOLS_PORT_INNER_TOOLS_OF).toEqual({
+      'ui.control': ['rooms.read_canvas_folders', 'rooms.apply_canvas_command'],
+      'ui.state': ['rooms.read_room_canvas_state', 'canvas.read_session_state'],
+      'ui.read_canvas_document': ['canvas.read_session_document'],
+    });
+    expect(Object.isFrozen(TOOLS_PORT_INNER_TOOLS_OF)).toBe(true);
+    const pinned = Object.values(TOOLS_PORT_INNER_TOOLS_OF).flat();
+    expect([...pinned].sort()).toEqual([...INTERNAL_CAPABILITY_IDS].sort());
+    for (const [outer, inner] of Object.entries(TOOLS_PORT_INNER_TOOLS_OF)) {
+      expect(registry.get(outer)).toBeDefined();
+      expect(Object.isFrozen(inner)).toBe(true);
+    }
   });
 
   it('carry no surface, so no agent tool list, /mcp listing or catalog names them', () => {

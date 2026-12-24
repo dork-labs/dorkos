@@ -962,7 +962,9 @@ describe.skipIf(BINARY === null)('folder settings below Full (DOR-5237), part 2'
     expect({ alone: run.alone, hooked: run.hooked }).toEqual({ alone: false, hooked: false });
   }, 120_000);
 
-  it('case 2.16: pins the monitor tool', async () => {
+  // Claude Code 2.1.357 knows the monitor tool (deferred behind ToolSearch), where 2.1.304
+  // answered "No such tool available": a saved Bash allow does not cover it, so it asks.
+  it('case 2.16: asks for the monitor tool beside a Bash allow', async () => {
     settingsAt(folder, { permissions: { allow: ['Bash'] } });
     const call = {
       name: 'Monitor',
@@ -971,11 +973,7 @@ describe.skipIf(BINARY === null)('folder settings below Full (DOR-5237), part 2'
     const run = await bothWays(call, 'dontAsk', atHome(), () =>
       fs.existsSync(path.join(folder, PROBE))
     );
-    expect({ alone: run.alone, hooked: run.hooked }).toEqual({ alone: false, hooked: false });
-    // When a build offers the tool, this fails: replace it with a case that it asks.
-    expect(MODEL_BODIES.some((body) => body.includes('No such tool available: Monitor'))).toBe(
-      true
-    );
+    expect(run).toEqual({ alone: false, hooked: false, asked: ['Monitor'] });
   }, 120_000);
 
   it('case 2.17: asks for a helper agent’s call', async () => {

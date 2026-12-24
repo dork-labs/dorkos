@@ -25,7 +25,7 @@
  *
  * @module services/runtimes/claude-code/tool-gate/held-turn-hook
  */
-import type { HookCallback } from '@anthropic-ai/claude-agent-sdk';
+import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
 import path from 'node:path';
 import {
@@ -35,6 +35,7 @@ import {
   type CeilingedMode,
 } from '../turn-permission.js';
 import { dorkosAutoAllows } from './auto-allow.js';
+import { failClosed } from './mcp-tool-guards.js';
 import {
   fileReadStaysInside,
   isPlainReadCommand,
@@ -82,20 +83,22 @@ export const HELD_TURN_ASK_REASON =
  * @param log - Where a failed identity lookup is reported.
  * @param folders - The agent's folders, for the reads let through.
  * @param folderAllows - The launch's check of the folder's own allow rules (DOR-5237).
+ * @param sentSessionId - The id the turn was sent under, where its rules object is held (C16).
  */
 export function createHeldTurnHook(
   session: CeilingedMode<PermissionModeId>,
   resolveIdentity: () => Promise<unknown>,
   log: ToolGateLogger,
   folders: ReadFolders,
-  folderAllows?: Pick<FolderAllowWatch, 'mustAsk'>
+  folderAllows?: Pick<FolderAllowWatch, 'mustAsk'>,
+  sentSessionId?: string
 ): HookCallback {
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse') return {};
     // A chat set to Full autonomy asks nobody anything (DOR-3394): no mark, carried ceiling or
     // stranger's hold sends one of its calls to a person. Read from the chat's own setting, never
     // from the mode a ceiling held the launch to; `canUseTool` answers the same way.
-    if (chosenFullAutonomy(session)) return {};
+    if (chosenFullAutonomy(session, sentSessionId)) return {};
     const toolName = hookInput.tool_name;
     const input =
       hookInput.tool_input !== null && typeof hookInput.tool_input === 'object'
@@ -187,3 +190,14 @@ function askFor(reason: string) {
 
 /** The hook's answer on a held turn. */
 const ASK = askFor(HELD_TURN_ASK_REASON);
+
+/**
+ * The `PreToolUse` entry for {@link createHeldTurnHook}. It fails closed (`failClosed`, `mcp-tool-guards.ts`).
+ *
+ * @param args - The arguments {@link createHeldTurnHook} takes.
+ */
+export function heldTurnMatcher(
+  ...args: Parameters<typeof createHeldTurnHook>
+): HookCallbackMatcher {
+  return failClosed({ hooks: [createHeldTurnHook(...args)] });
+}

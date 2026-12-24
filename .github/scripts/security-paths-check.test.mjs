@@ -33,6 +33,18 @@ const pairs = [
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
   ],
+  [
+    'apps/server/src/services/runtimes/claude-code/messaging/launch/launch-base-options.ts',
+    'apps/server/src/services/runtimes/claude-code/messaging/launch/launch-base-optionsx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/turn-bounds.ts',
+    'apps/server/src/services/runtimes/claude-code/turn-boundsx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/codex/tool-turn/prepared-turn-settings.ts',
+    'apps/server/src/services/runtimes/codex/tool-turn/prepared-turn-settingsx.ts',
+  ],
   ['packages/shared/src/turn-start-hooks.ts', 'packages/shared/src/turn-start-hooksx.ts'],
   [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',

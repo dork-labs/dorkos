@@ -13032,7 +13032,7 @@ export interface paths {
         };
         /**
          * Read the MCP servers that can be trusted
-         * @description Every MCP server this computer can bind a trusted source to, by server name: where its config came from, its endpoint in words (an address, or a command with its arguments, folder and variable names, never their values), and whether its code can change under the same endpoint. An add names one by its id. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         * @description Every MCP server this computer can bind a trusted source to, by server name: where its config came from, its endpoint in words (an address with its query parameters by name, or a command with its arguments, folder and variable names, never their values), and whether its code can change under the same endpoint. An add names one by its id. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
          */
         get: operations["permissions.view_mcp_trust_candidates"];
         put?: never;
@@ -16278,8 +16278,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -18469,8 +18470,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22725,8 +22727,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22817,8 +22820,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22919,8 +22923,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22963,8 +22968,9 @@ export interface components {
                 toolkit?: string;
                 scope?: {
                     /** @enum {string} */
-                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                     value: string;
+                    label?: string;
                 };
                 id: string;
                 /** Format: date-time */
@@ -23002,8 +23008,9 @@ export interface components {
                 toolkit?: string;
                 scope?: {
                     /** @enum {string} */
-                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                     value: string;
+                    label?: string;
                 };
             } | {
                 /** @enum {string} */
@@ -23072,8 +23079,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -23367,8 +23375,9 @@ export interface components {
                             toolkit?: string;
                             scope?: {
                                 /** @enum {string} */
-                                kind: "workspace" | "team" | "project" | "repo" | "folder";
+                                kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                                 value: string;
+                                label?: string;
                             };
                             id: string;
                             /** Format: date-time */
@@ -23435,8 +23444,9 @@ export interface components {
                 toolkit?: string;
                 scope?: {
                     /** @enum {string} */
-                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                     value: string;
+                    label?: string;
                 };
                 id: string;
                 /** Format: date-time */
@@ -108198,7 +108208,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `already_resolved`: the first run finished or was dismissed. */
+            /** @description `already_resolved`: the first run finished or was dismissed. `conflict`: DorkBot is off on this server and has no seat in #team. */
             409: {
                 headers: {
                     [name: string]: unknown;

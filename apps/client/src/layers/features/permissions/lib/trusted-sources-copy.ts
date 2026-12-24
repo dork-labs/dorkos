@@ -98,6 +98,40 @@ export const TRUSTED_SOURCE_ACCOUNT_PLACEHOLDER = 'Pick an account';
 /** No account to pick. */
 export const TRUSTED_SOURCE_NO_ACCOUNTS = 'No connected accounts yet.';
 
+/** The optional field that narrows an account to one place, by app. */
+export const TRUSTED_SOURCE_SCOPE_LABEL = {
+  linear: 'Team (optional)',
+  github: 'Repo (optional)',
+  slack: 'Channel ID (optional)',
+} as const;
+
+/** The team picker's choice that narrows nothing. */
+export const TRUSTED_SOURCE_WHOLE_ACCOUNT = 'Whole account';
+
+/** The team picker while no agent can read the account's teams. */
+export const TRUSTED_SOURCE_TEAMS_UNAVAILABLE =
+  'Couldn’t read this account’s teams. Trust the whole account instead.';
+
+/** Who else can write in a narrowed place. A Security Must: said plainly. */
+export const SCOPE_OTHER_WRITERS = {
+  linear: 'Guests and intake apps can write in a team too.',
+  github: 'Outside collaborators can push to a repo too.',
+  slack: 'Slack Connect and external members can post in a channel too.',
+} as const;
+
+/** What a narrowed repo covers. A Security Must: said plainly. */
+export const REPO_SCOPE_COVERS =
+  'Only code, commits and branches count. Issues, pull requests and comments still ask first.';
+
+/** A typed repo that isn't one. */
+export const TRUSTED_SOURCE_BAD_REPO = 'Enter a repo like owner/name.';
+
+/** A typed channel that isn't a channel id. */
+export const TRUSTED_SOURCE_BAD_CHANNEL = 'Enter a channel ID like C0123ABCD.';
+
+/** A team that couldn't be used. */
+export const TRUSTED_SOURCE_PICK_TEAM = 'Pick a team from the list.';
+
 /** The host field. */
 export const TRUSTED_SOURCE_HOST_LABEL = 'Host';
 

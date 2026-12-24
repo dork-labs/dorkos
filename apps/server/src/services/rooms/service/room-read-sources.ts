@@ -10,9 +10,10 @@
  *   not: a post by anyone but the owner or an agent the owner made (one who has left, an author
  *   nobody can place) passes on `room`. The team's own words pass on nothing. A post by one of our
  *   agents written from a chat that had read outside words passes on that chat's sources as they
- *   stood when it was written (`chain-origin.ts`); one whose sources were not kept (a restart, a
- *   stand-in) passes on an unknown source. Any other post that holds outside words (a mini app's
- *   reply or forwarded comment, a post held for who was calling) passes on `room`.
+ *   stood when it was written, kept on its row (`writer_sources`, `chain-origin.ts`) so a restart
+ *   keeps them; one whose sources were not kept (a stand-in, a row from before the column, one
+ *   that does not read back) passes on an unknown source. Any other post that holds outside words
+ *   (a mini app's reply or forwarded comment, a post held for who was calling) passes on `room`.
  *
  * Anything that cannot be read fails closed: the room's stranger source.
  *
@@ -23,7 +24,7 @@ import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { env } from '../../../env.js';
 import { readOwnerAccount } from '../../core/auth/index.js';
 import { authorOrigin, type AuthorRegistry } from '../author-registry.js';
-import { entrySourcesOf } from '../limits/chain-origin.js';
+import { entrySourcesOf, storedEntrySourcesOf } from '../limits/chain-origin.js';
 import {
   answersOutsideWords,
   postCarriesWriterWords,
@@ -94,10 +95,16 @@ function postSources(
   const record = authors.getMany([entry.authorId]).get(entry.authorId);
   if (record?.kind !== 'system' && !team(entry.authorId)) return [ROOM];
   if (agentPostWithWriterWords(authors, roomId, entry)) {
-    const sources = entrySourcesOf(entry.id) ?? [];
+    const sources = entrySourcesOf(entry.id, roomId) ?? [];
     return sources.length > 0 ? sources : [UNKNOWN];
   }
-  return holds(roomId, [entry]) ? [ROOM] : [];
+  if (holds(roomId, [entry])) return [ROOM];
+  if (record?.kind !== 'agent') return [];
+  // A clean post whose row names sources anyway (one an edit widened, or only trusted reads)
+  // passes them on, and one whose row names none passes on nothing. A stored value that does not
+  // read back was never written by this server: unknown.
+  const stored = storedEntrySourcesOf(entry.id, roomId);
+  return stored === undefined ? [UNKNOWN] : (stored ?? []);
 }
 
 /**

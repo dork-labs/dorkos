@@ -14,7 +14,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { childEnvironment } from '../../shared/runtime-environment-config.js';
-import { codexVendoredRg } from './hidden-folder-scans.js';
+import { resolveCodexVendoredBinary } from '../check-dependencies.js';
 import { trackedUnchangedNpmrc } from './tracked-npmrc.js';
 
 /**
@@ -156,6 +156,28 @@ function outputFiles(base: string, out: string): string[] {
     .split('\0')
     .filter(Boolean)
     .map((line) => (path.isAbsolute(line) ? line : path.join(base, line)));
+}
+
+let vendored: string | null | undefined;
+
+/**
+ * The `rg` Codex ships beside its binary, or `null` when it is not installed.
+ * Resolved once per process, for the platform it runs on; `null` means the
+ * macOS scan has no result. Tests that render as another platform call this
+ * first, so the remembered answer is the real platform's.
+ *
+ * @internal Exported for testing.
+ */
+export function codexVendoredRg(): string | null {
+  if (vendored !== undefined) return vendored;
+  try {
+    const binary = resolveCodexVendoredBinary();
+    const rg = binary && path.join(path.dirname(path.dirname(binary)), 'codex-path', 'rg');
+    vendored = rg && fs.existsSync(rg) ? rg : null;
+  } catch {
+    vendored = null;
+  }
+  return vendored;
 }
 
 /** The production scanner: Codex's vendored `rg`, and a recursive folder watch. */

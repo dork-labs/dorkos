@@ -108,6 +108,7 @@ Every environment variable read by the DorkOS server and the dorkos command. A n
 - `DORKOS_DESKTOP_VERSION`: The desktop app's version, so a server that drifted from its app can say so.
 - `DORKOS_DISTRIBUTION`: Which kind of DorkOS this is, such as the desktop app, npm, Homebrew, Docker or a repo checkout.
 - `DORKOS_DOCS_BASE_URL`: Address of the DorkOS docs that agents are told to read.
+- `DORKOS_DORKBOT`: Set to off to run this server with no DorkBot. It never removes a DorkBot that exists.
 - `DORKOS_HOST`: Network address the server listens on. When set, the network access switch in Settings stands down.
 - `DORKOS_HUB_INSTANCE_KEY`: Key a DorkOS in the cloud uses to fetch who it belongs to. Required for that role, and removed once read. _Secret._
 - `DORKOS_LOCAL_BROWSER_BRIDGE`: Set by the desktop app: where the server reaches the app's browser bridge. Removed once read.

@@ -28,6 +28,17 @@ import {
   type DbTransaction,
 } from '@dorkos/db';
 import type { RoomAttachment, RoomAttachmentPreview } from '@dorkos/shared/room-schemas';
+import { createHash } from 'crypto';
+
+/**
+ * The hex SHA-256 of a file's bytes, kept on its record when it is stored, so a later read of a
+ * copy can tell the posted bytes from changed ones (spec `fewer-asks` §8.2.1).
+ *
+ * @param bytes - The bytes as stored.
+ */
+export function attachmentContentHash(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
 
 /** One `room_attachments` row, as this module hands it around. */
 export interface AttachmentRow {
@@ -44,11 +55,18 @@ export interface AttachmentRow {
   /** `'image'` only when the BYTES were verified previewable. */
   preview: RoomAttachmentPreview | null;
   url: string;
+  /** The hex SHA-256 of the bytes as stored, or `null` when none was kept (a mirrored file). */
+  contentSha256: string | null;
   createdAt: string;
 }
 
-/** What {@link AttachmentRowStore.create} needs; the rest it stamps itself. */
-export type NewAttachmentRow = Omit<AttachmentRow, 'entryId' | 'createdAt'>;
+/**
+ * What {@link AttachmentRowStore.create} needs; the rest it stamps itself. A row with no content
+ * hash is never tied back to its post when a copy of it is read, which is the safe side.
+ */
+export type NewAttachmentRow = Omit<AttachmentRow, 'entryId' | 'createdAt' | 'contentSha256'> & {
+  contentSha256?: string | null;
+};
 
 /**
  * The one place a row becomes the shape a reader sees.
@@ -83,7 +101,7 @@ export class AttachmentRowStore {
   create(row: NewAttachmentRow, createdAt: string): void {
     this.db
       .insert(roomAttachments)
-      .values({ ...row, entryId: null, createdAt })
+      .values({ ...row, contentSha256: row.contentSha256 ?? null, entryId: null, createdAt })
       .run();
   }
 
@@ -129,6 +147,23 @@ export class AttachmentRowStore {
       .where(and(eq(roomAttachments.roomId, roomId), eq(roomAttachments.id, attachmentId)))
       .get();
     return row ? toRow(row) : null;
+  }
+
+  /**
+   * The rows bound to one entry under one id, in any room: what a read of a projected copy is
+   * tied back to (`attachment-read-sources.ts`). Ids are ULIDs, so more than one row is a state
+   * the caller refuses rather than chooses from.
+   *
+   * @param entryId - The entry the file was posted with.
+   * @param attachmentId - The attachment id.
+   */
+  boundTo(entryId: string, attachmentId: string): AttachmentRow[] {
+    return this.db
+      .select()
+      .from(roomAttachments)
+      .where(and(eq(roomAttachments.entryId, entryId), eq(roomAttachments.id, attachmentId)))
+      .all()
+      .map(toRow);
   }
 
   /**

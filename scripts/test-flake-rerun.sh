@@ -429,5 +429,213 @@ check 'live: and exits 0' 0 "$rc"
 out=$(env GH="$stub" GH_FIX="$tmp" REPO=acme/widgets bash "$SCRIPT" run '1;rm' 2>&1)
 check 'live: a run id that is not a number is refused' yes "$(has "$out" 'reason=bad-run-id')"
 
+# --- the sweep, against a stubbed gh -----------------------------------------
+#
+# A sweep folder holds many pull requests and runs: pulls-<page>.json, and per
+# head, run, job and pull request a file of its own. The same `run` path judges
+# each run the sweep picks, so these pin only what the sweep adds: which pull
+# requests and which run it picks, the cap, and once per head across both legs.
+
+sweep_stub=$tmp/gh-sweep-stub.sh
+cat >"$sweep_stub" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$GH_FIX/calls"
+args=("$@")
+[ "${args[0]}" = api ] || exit 1
+method=GET; path=''; jqf=''
+i=1
+while [ $i -lt ${#args[@]} ]; do
+  case ${args[$i]} in
+    -X) method=${args[$((i + 1))]}; i=$((i + 2)) ;;
+    --jq) jqf=${args[$((i + 1))]}; i=$((i + 2)) ;;
+    --allow-escape-sequences) i=$((i + 1)) ;;
+    *) path=${args[$i]}; i=$((i + 1)) ;;
+  esac
+done
+if [ "$method" = POST ]; then echo '{}'; exit 0; fi
+case $path in
+  */pulls\?*) f=pulls-${path##*page=}.json ;;
+  */pulls/*) f=prs/${path##*/}.json ;;
+  */actions/workflows/*/runs\?head_sha=*) h=${path#*head_sha=}; f=heads/${h%%&*}.json ;;
+  */actions/runs/*/jobs*) id=${path%/jobs*}; f=jobs/${id##*/}.json ;;
+  */actions/runs/*) f=runs/${path##*/}.json ;;
+  */actions/jobs/*/logs) id=${path%/logs}; f=logs/${id##*/}.log ;;
+  *) exit 1 ;;
+esac
+[ -f "$GH_FIX/$f" ] || exit 1
+if [ -n "$jqf" ]; then jq -r "$jqf" "$GH_FIX/$f"; else cat "$GH_FIX/$f"; fi
+STUB
+chmod +x "$sweep_stub"
+
+NOW=$(jq -n '"2026-12-23T18:00:00Z" | fromdateiso8601')
+SETTLED=2026-12-23T16:15:00Z
+h() { printf '%040x' "$1"; }
+
+sweep_dir() {
+  local d=$tmp/$1
+  mkdir -p "$d/heads" "$d/runs" "$d/jobs" "$d/prs" "$d/logs"
+  echo '[]' >"$d/pulls-1.json"
+  printf '%s  # owner=ci-steward ticket=DOR-5098\n' "$FLAKE" >"$d/known-flakes.txt"
+  echo "$d"
+}
+add_pr() { # dir, number, head, [jq edit]
+  local d=$1
+  jq --argjson n "$2" --arg head "$3" '. + [{number: $n, state: "open", draft: false,
+      base: {ref: "main"}, head: {sha: $head, repo: {full_name: "acme/widgets"}}, labels: []}
+      | '"${4:-.}"']' "$d/pulls-1.json" >"$d/pulls.new" && mv "$d/pulls.new" "$d/pulls-1.json"
+  jq -n --argjson n "$2" --arg head "$3" '{number: $n, state: "open",
+    head: {sha: $head, repo: {full_name: "acme/widgets"}}}' >"$d/prs/$2.json"
+}
+add_run() { # dir, run id, pr, head, [attempt], [conclusion], [status], [updated], [log: flake|real]
+  local d=$1 id=$2 pr=$3 head=$4 attempt=${5:-1} concl=${6:-failure} status=${7:-completed}
+  local updated=${8:-$SETTLED} log=${9:-flake}
+  local shard=$((id * 10 + 3)) fanin=$((id * 10 + 9))
+  jq -n --argjson id "$id" --argjson pr "$pr" --arg head "$head" --argjson a "$attempt" \
+    --arg c "$concl" --arg s "$status" --arg u "$updated" '{
+    id: $id, workflow_id: 55, path: ".github/workflows/test.yml", event: "pull_request",
+    status: $s, conclusion: $c, run_attempt: $a, head_sha: $head, updated_at: $u,
+    repository: {full_name: "acme/widgets"}, head_repository: {full_name: "acme/widgets"},
+    pull_requests: [{number: $pr}]}' >"$d/runs/$id.json"
+  [ -f "$d/heads/$head.json" ] || echo '{"total_count": 0, "workflow_runs": []}' >"$d/heads/$head.json"
+  jq --slurpfile r "$d/runs/$id.json" '.workflow_runs += $r | .total_count = (.workflow_runs | length)' \
+    "$d/heads/$head.json" >"$d/heads/$head.new" && mv "$d/heads/$head.new" "$d/heads/$head.json"
+  jobs_json | jq --argjson s "$shard" --argjson f "$fanin" \
+    '(.jobs[] | select(.id == 3) | .id) = $s | (.jobs[] | select(.id == 9) | .id) = $f' >"$d/jobs/$id.json"
+  if [ "$log" = flake ]; then
+    flake_log >"$d/logs/$shard.log"
+  else
+    { vitest_run apps/server server src/routes/__tests__/rooms.test.ts; printf 'Failed:    @dorkos/server#test\n'; } >"$d/logs/$shard.log"
+  fi
+}
+sweep() { # dir, args...; SWEEP_MAX / SWEEP_JUDGE_MAX pass through
+  local d=$1
+  shift
+  : >"$d/calls"
+  out=$(env GH="$sweep_stub" GH_FIX="$d" REPO=acme/widgets FLAKES="$d/known-flakes.txt" NOW_EPOCH="$NOW" \
+    ${SWEEP_MAX:+SWEEP_MAX=$SWEEP_MAX} ${SWEEP_JUDGE_MAX:+SWEEP_JUDGE_MAX=$SWEEP_JUDGE_MAX} \
+    bash "$SCRIPT" sweep "$@" 2>&1)
+}
+reason_for() { # pr number: the reason on its sweep or verdict line
+  sed -n "s/.* pr=$1 .*reason=\([a-z_-]*\).*/\1/p" <<<"$out" | head -n1
+}
+posted() { grep '^api -X POST' "$1/calls" | sed 's|.*/runs/\([0-9]*\)/rerun-failed-jobs|\1|' | tr '\n' ' ' | sed 's/ $//'; }
+
+# One sweep over every case, the pull requests listed out of order.
+d=$(sweep_dir sweep-main)
+add_pr "$d" 13 "$(h 13)"
+add_pr "$d" 7 "$(h 7)"
+add_pr "$d" 9 "$(h 9)" '.draft = true'
+add_pr "$d" 6 "$(h 6)"
+add_pr "$d" 8 "$(h 8)"
+add_pr "$d" 10 "$(h 10)" '.labels = [{name: "Hold"}]'
+add_pr "$d" 11 "$(h 11)" '.head.repo.full_name = "someone/widgets"'
+add_pr "$d" 12 "$(h 12)"
+add_pr "$d" 14 "$(h 14)"
+add_pr "$d" 15 "$(h 15)"
+add_pr "$d" 16 "$(h 16)"
+add_pr "$d" 17 "$(h 17)" '.labels = [{name: "holdover"}]'
+add_run "$d" 61 6 "$(h 6)" 1 failure completed "$SETTLED" real
+add_run "$d" 71 7 "$(h 7)"
+# PR 8 failed on a flake at an older head; its current head has no run yet.
+add_run "$d" 81 8 "$(h 80)"
+cp "$d/heads/$(h 80).json" "$d/heads/$(h 8).json"
+add_run "$d" 91 9 "$(h 9)"
+add_run "$d" 101 10 "$(h 10)"
+add_run "$d" 111 11 "$(h 11)"
+# PR 12: the event leg already re-ran its run (attempt 2, failed again).
+add_run "$d" 121 12 "$(h 12)" 2
+# PR 13: an older run at the head was re-run; the newest one failed on a flake.
+add_run "$d" 131 13 "$(h 13)" 2 success
+add_run "$d" 132 13 "$(h 13)"
+add_run "$d" 141 14 "$(h 14)" 1 success
+add_run "$d" 151 15 "$(h 15)" 1 '' in_progress
+add_run "$d" 161 16 "$(h 16)" 1 failure completed 2026-12-23T17:55:00Z
+add_run "$d" 171 17 "$(h 17)"
+sweep "$d"
+rc=$?
+check 'sweep: only the flake-only PR at its current head is re-run' '71 171' "$(posted "$d")"
+check 'sweep: it says so' yes "$(has "$out" "flake-rerun run=71 head=$(h 7) rerun requested")"
+check 'sweep: an unlisted failure stays red' unlisted-failure "$(reason_for 6)"
+check 'sweep: a failed run at an old head is not the current head' no-run "$(reason_for 8)"
+check 'sweep: a draft is left alone' draft "$(reason_for 9)"
+check 'sweep: a held PR is left alone, any case' held "$(reason_for 10)"
+check 'sweep: a label that only contains "hold" is not a hold' RERUN \
+  "$(sed -n 's/.* pr=17 .*verdict=\([A-Z]*\).*/\1/p' <<<"$out")"
+check 'sweep: a fork is left alone' fork "$(reason_for 11)"
+check 'sweep: a run the event leg re-ran is not re-run again' already-rerun "$(reason_for 12)"
+check 'sweep: a head with any re-run run is not re-run again' head-already-rerun "$(reason_for 13)"
+check 'sweep: a green run is left alone' not-failed "$(reason_for 14)"
+check 'sweep: a running run is left alone' run-pending "$(reason_for 15)"
+check 'sweep: a failure under ten minutes old is the event leg'"'"'s' too-fresh "$(reason_for 16)"
+check 'sweep: draft, held and fork heads are never read' no \
+  "$(grep -qE "head_sha=($(h 9)|$(h 10)|$(h 11))" "$d/calls" && echo yes || echo no)"
+check 'sweep: lowest PR number first' '6 7 8 9 10 11 12 13 14 15 16 17' \
+  "$(grep -oE '^flake-rerun (sweep )?(run=[0-9]+ head=[0-9a-f]+ )?pr=[0-9]+ ' <<<"$out" | sed 's/.*pr=//' | tr -d ' ' | tr '\n' ' ' | sed 's/ $//')"
+check 'sweep: the summary line' yes "$(has "$out" 'flake-rerun sweep open=12 judged=5 rerun=2 dry=false')"
+check 'sweep: exits 0' 0 "$rc"
+
+sweep "$d" --dry-run
+check 'sweep: a dry run re-runs nothing' '' "$(posted "$d")"
+check 'sweep: a dry run says what it would do' yes "$(has "$out" "flake-rerun run=71 head=$(h 7) dry run: nothing re-run")"
+check 'sweep: and counts it' yes "$(has "$out" 'flake-rerun sweep open=12 judged=5 rerun=2 dry=true')"
+
+# Once per head across both legs: after the sweep re-ran run 71, the event leg
+# leaves that run, and any other run at the head, alone.
+edit "$d/runs/71.json" '.run_attempt = 2'
+edit "$d/heads/$(h 7).json" '.workflow_runs[0].run_attempt = 2'
+add_run "$d" 72 7 "$(h 7)"
+edit "$d/heads/$(h 7).json" '.workflow_runs[0].run_attempt = 2'
+: >"$d/calls"
+out=$(env GH="$sweep_stub" GH_FIX="$d" REPO=acme/widgets FLAKES="$d/known-flakes.txt" bash "$SCRIPT" run 71 2>&1)
+check 'event leg: a run the sweep re-ran is not re-run again' yes "$(has "$out" 'verdict=SKIP reason=already-rerun')"
+out=$(env GH="$sweep_stub" GH_FIX="$d" REPO=acme/widgets FLAKES="$d/known-flakes.txt" bash "$SCRIPT" run 72 2>&1)
+check 'event leg: another run at a head the sweep re-ran is not re-run' yes "$(has "$out" 'verdict=SKIP reason=head-already-rerun')"
+check 'event leg: neither posted' '' "$(posted "$d")"
+
+d=$(sweep_dir sweep-cap)
+for n in 23 21 22; do
+  add_pr "$d" "$n" "$(h "$n")"
+  add_run "$d" "${n}1" "$n" "$(h "$n")"
+done
+SWEEP_MAX=2 sweep "$d"
+check 'sweep: at most SWEEP_MAX re-runs, lowest numbers first' '211 221' "$(posted "$d")"
+check 'sweep: the rest wait for the next sweep' cap "$(reason_for 23)"
+
+d=$(sweep_dir sweep-judge-cap)
+add_pr "$d" 31 "$(h 31)"
+add_run "$d" 311 31 "$(h 31)" 1 failure completed "$SETTLED" real
+add_pr "$d" 32 "$(h 32)"
+add_run "$d" 321 32 "$(h 32)"
+SWEEP_JUDGE_MAX=1 sweep "$d"
+check 'sweep: at most SWEEP_JUDGE_MAX runs judged' cap "$(reason_for 32)"
+check 'sweep: and nothing past it is re-run' '' "$(posted "$d")"
+
+d=$(sweep_dir sweep-mismatch)
+add_pr "$d" 41 "$(h 41)"
+add_run "$d" 411 42 "$(h 41)"
+sweep "$d"
+check 'sweep: a run that names another PR is left alone' pr-mismatch "$(reason_for 42)"
+check 'sweep: and not re-run' '' "$(posted "$d")"
+
+d=$(sweep_dir sweep-down)
+echo 'HTTP 502' >"$d/pulls-1.json"
+sweep "$d"
+rc=$?
+check 'sweep: an unreadable PR list is one skip line' 'flake-rerun sweep pr=- head=- verdict=SKIP reason=unreadable-prs' "$out"
+check 'sweep: and reads nothing else' 1 "$(wc -l <"$d/calls" | tr -d ' ')"
+check 'sweep: and exits 0' 0 "$rc"
+
+d=$(sweep_dir sweep-runs-down)
+add_pr "$d" 51 "$(h 51)"
+sweep "$d"
+check 'sweep: an unreadable run list for a head: skip' unreadable-runs "$(reason_for 51)"
+
+out=$(env GH="$sweep_stub" GH_FIX="$tmp" REPO='acme/widgets;x' bash "$SCRIPT" sweep 2>&1)
+check 'sweep: a bad repository name is refused' yes "$(has "$out" 'reason=no-repo')"
+
+check 'sweep: the hold labels are queue-reentry.sh'"'"'s, verbatim' \
+  "$(grep -m1 '^HOLD_LABELS=' "$repo_root/scripts/queue-reentry.sh")" \
+  "$(grep -m1 '^HOLD_LABELS=' "$SCRIPT")"
+
 echo "flake-rerun fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

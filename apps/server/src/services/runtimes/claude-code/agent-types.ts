@@ -180,6 +180,8 @@ export interface AgentSession {
    * own.
    */
   turnPermissionCeiling?: TurnPermissionCeiling;
+  /** The turn in flight's run record id (`MessageOpts.runId`), when it has one. */
+  turnRunId?: string;
   /**
    * The mode THIS turn starts from in place of {@link permissionMode}: its
    * agent's level, for a chat that follows its agent up

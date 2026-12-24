@@ -476,6 +476,8 @@ export interface ToolApprovalContext {
  *   (DOR-4209): the person's answer is the gate now, so the call never waits in line again. It must
  *   never throw (a throw would reject this callback instead of raising the card); the launch's
  *   `releaseCall` guards itself.
+ * @param sentSessionId - The id the turn was sent under, where its rules object is held (C16).
+ *   Absent, chosen Full is read the old way, which gives the same answer.
  */
 export function createCanUseTool(
   session: InteractiveSession & CeilingedMode<PermissionModeId>,
@@ -486,7 +488,8 @@ export function createCanUseTool(
     ? { cwd: session.cwd, roots: [session.cwd] }
     : undefined,
   outsideChecks = FAIL_CLOSED_CHECKS,
-  onCard: (toolUseId: string) => void = () => {}
+  onCard: (toolUseId: string) => void = () => {},
+  sentSessionId?: string
 ): (
   toolName: string,
   input: Record<string, unknown>,
@@ -503,7 +506,7 @@ export function createCanUseTool(
     // the turn's mode, not the session's: a turn held to a ceiling must not be
     // auto-allowed on the strength of the level a person chose for others, and
     // nor may background work an earlier ceilinged turn left running.
-    const full = chosenFullAutonomy(session);
+    const full = chosenFullAutonomy(session, sentSessionId);
     const decision = full ? 'allow' : resolveModeDecision(gatePermissionMode(session));
     // "Never ask": `neverAsks` also covers a chat set to it whose turn a
     // stricter ceiling holds to Plan, which would otherwise ask.

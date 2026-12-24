@@ -145,6 +145,8 @@ export const REPO_WIDE_SUITES = [
   // Reads the security path list (.github/scripts/fixtures/) through the classifier (DOR-4834).
   '__tests__/text-only-scope.test.ts',
   '__tests__/tsconfig-extends-resolve.test.ts',
+  // Checks that the server's tool census tests it names exist (ledger 261224-000015).
+  '__tests__/verify-preopen-plan.test.ts',
   '__tests__/vitest-projects.test.ts',
   // Runs git ls-files and reads AGENTS.md, the rubric, the heartbeat and every skill (DOR-5064).
   '__tests__/work-order-callers.test.ts',

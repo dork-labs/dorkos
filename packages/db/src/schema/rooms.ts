@@ -708,6 +708,15 @@ export const roomEntries = sqliteTable(
     turnMarks: text('turn_marks'),
 
     /**
+     * Where the words of the chats that wrote the post came from (spec `fewer-asks` §8.2.1): JSON
+     * sources as `lib/mark-sources` stores them, `[]` for a known clean post,
+     * and NULL when nobody knows (no calling chat, a hand-off's stand-in, a row from before this
+     * column), which a reader counts as an unknown source. Written only by the server, in the
+     * insert's own transaction; an edit stores the union, never a replacement. Off the wire.
+     */
+    writerSources: text('writer_sources'),
+
+    /**
      * Whether the turns this post starts, and the beats that read it, are held
      * to the runtime's default: a person wrote it from the network (DOR-3037). Kept on
      * the row so the hold outlives a restart. Off the wire, like `dispatchId`.
@@ -998,6 +1007,13 @@ export const roomAttachments = sqliteTable(
      * Community cleans names on upload, and two files may share a name and a size.
      */
     communityAttachmentId: text('community_attachment_id'),
+
+    /**
+     * The SHA-256 of the bytes as they were stored, hex (spec `fewer-asks` §8.2.1). A read of a
+     * copy of this file passes on its post's sources only while the copy still hashes to this;
+     * NULL (a mirrored file, a row from before this column) never does.
+     */
+    contentSha256: text('content_sha256'),
 
     createdAt: text('created_at').notNull(),
   },

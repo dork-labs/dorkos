@@ -8,6 +8,7 @@
  *
  * @module services/core/capabilities/kit/kit-home-capabilities
  */
+import { TOOLS_PORT_INNER_TOOLS_OF } from '@dorkos/shared/tools-port';
 import {
   KitImageResult,
   KitToolError,
@@ -36,14 +37,11 @@ export interface KitHomeSteps {
 }
 
 /**
- * The kit tools that make inner calls (§5.11): only these are handed the tools
- * port's sub-call door, so no other home tool can reach an internal capability.
+ * The kit tools that make inner calls (§5.11), read from the door's own pin:
+ * only these are handed the tools port's sub-call door, so no other home tool
+ * can reach an internal capability.
  */
-const SUB_CALLERS: ReadonlySet<string> = new Set([
-  'ui.control',
-  'ui.state',
-  'ui.read_canvas_document',
-]);
+const SUB_CALLERS: ReadonlySet<string> = new Set(Object.keys(TOOLS_PORT_INNER_TOOLS_OF));
 
 /**
  * The home's live facts of a call, for a home-only kit tool only: never put on

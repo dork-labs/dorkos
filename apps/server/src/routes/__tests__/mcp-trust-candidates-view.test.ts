@@ -24,6 +24,8 @@ import { mcpEndpointOf } from '../../services/runtimes/shared/mcp-endpoints/mcp-
 const KEY = 'live-key-for-mcp-candidates';
 const URL_PATH = '/api/permissions/trusted-sources/mcp-candidates';
 const SECRET = 'fake-notes-token-value';
+const QUERY_SECRET = 's3cr3t-made-up';
+const ARG_SECRET = 'made-up-api-key-value';
 
 const target = swappableServer();
 let home: string;
@@ -41,7 +43,13 @@ beforeEach(() => {
     endpointOf: mcpEndpointOf,
     recent: () => [],
     globalServers: () => [
-      { name: 'docs', connection: { transport: 'http', url: 'https://docs.example.com/mcp' } },
+      {
+        name: 'docs',
+        connection: {
+          transport: 'http',
+          url: `https://docs.example.com/mcp?token=${QUERY_SECRET}&org=acme`,
+        },
+      },
     ],
     agentServers: () => [
       {
@@ -50,7 +58,7 @@ beforeEach(() => {
           notes: {
             transport: 'stdio',
             command: process.execPath,
-            args: ['notes-server.js'],
+            args: ['notes-server.js', '--api-key', ARG_SECRET, '--mode', 'team'],
             env: { NOTES_TOKEN: SECRET },
           },
         },
@@ -91,7 +99,7 @@ describe('GET /api/permissions/trusted-sources/mcp-candidates', () => {
         id: expect.stringMatching(/^mcpc_[0-9a-f]{24}$/),
         server: 'docs',
         origin: 'global',
-        endpoint: { transport: 'http', url: 'https://docs.example.com/mcp' },
+        endpoint: { transport: 'http', url: 'https://docs.example.com/mcp?token=…&org=…' },
         unpinned: false,
       },
       {
@@ -101,7 +109,7 @@ describe('GET /api/permissions/trusted-sources/mcp-candidates', () => {
         endpoint: {
           transport: 'stdio',
           command: process.execPath,
-          args: ['notes-server.js'],
+          args: ['notes-server.js', '--api-key', '…', '--mode', 'team'],
           cwd: '/agents/test-bot',
           envNames: ['NOTES_TOKEN'],
         },
@@ -109,6 +117,8 @@ describe('GET /api/permissions/trusted-sources/mcp-candidates', () => {
       },
     ]);
     expect(res.text).not.toContain(SECRET);
+    expect(res.text).not.toContain(QUERY_SECRET);
+    expect(res.text).not.toContain(ARG_SECRET);
     expect(res.text).not.toContain('fingerprint');
   });
 
