@@ -5,6 +5,18 @@
  */
 
 /**
+ * The chat-connection switches the connection doors call (turn off, turn back on): every
+ * call answers nothing, so each door reaches its own refusal or its no-op.
+ */
+export const conformanceConnectionSwitches = {
+  reload: async () => undefined,
+  disable: async () => undefined,
+  enable: async () => undefined,
+  getAdapter: () => undefined,
+  resolveAdapterName: (id: string) => id,
+};
+
+/**
  * Each door's sample input. Below the mount, with no agent computer, account or room caller,
  * each answers or refuses on its own, structured, as the suite asks of a wired capability.
  *
