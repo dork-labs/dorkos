@@ -8,7 +8,8 @@
  * an outside file was "opened" and then drew an empty card.
  *
  * Real files in a temp tree, a real boundary at its root, a real canvas writer
- * over an in-memory database.
+ * over an in-memory database, and real rooms the agent is a member of: a room
+ * write is the rooms' own inner call, which checks membership first (§5.11).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,8 +25,15 @@ import {
 import { CapabilityToolError } from '../../../core/capabilities/index.js';
 import { initBoundary } from '../../../../lib/boundary.js';
 import { setRoomRepoService, setRoomService } from '../../../rooms/index.js';
+import {
+  agentLookupFor,
+  createRoomHarness,
+  scriptedRunner,
+  type RoomHarness,
+} from '../../../rooms/__tests__/room-test-harness.js';
 import { controlUi } from '../ui-control.js';
 import { uiTurnFacts } from '../ui-turn-facts.js';
+import { withInnerReads } from './inner-read-fixture.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
@@ -33,20 +41,25 @@ import { registerClaudeCodeFacts } from '../../../../startup/register-claude-cod
 registerClaudeCodeFacts();
 
 const SESSION = 'sess-3519';
-const ROOM = 'room-3519';
 
 let root: string;
 let agent: string;
 let outside: string;
 let db: Db;
 let canvas: CanvasService;
+let harness: RoomHarness;
+/** A room the agent is in, and a second one it is in too. */
+let ROOM: string;
+let OTHER: string;
 
-/** Run `control_ui` from the agent's folder and report a refusal as a value. */
+/** Run `control_ui` from the agent's folder, as the agent, and report a refusal as a value. */
 async function control(
   args: Record<string, unknown>
 ): Promise<{ payload: Record<string, unknown>; isError: boolean }> {
+  const identity = { agentPath: agent, displayName: 'Media', createdAt: '2026-01-01T00:00:00Z' };
   try {
-    return { payload: await controlUi(args, { sessionId: SESSION, cwd: agent }), isError: false };
+    const caller = withInnerReads({ sessionId: SESSION, cwd: agent, identity });
+    return { payload: await controlUi(args, caller), isError: false };
   } catch (err) {
     if (err instanceof CapabilityToolError) {
       return { payload: err.payload as Record<string, unknown>, isError: true };
@@ -85,6 +98,18 @@ beforeEach(async () => {
   });
   setCanvasService(canvas);
   uiTurnFacts.clear();
+  harness = createRoomHarness({
+    agents: agentLookupFor({ [agent]: { name: 'media', displayName: 'Media' } }),
+    runner: scriptedRunner(() => null),
+  });
+  setRoomService(harness.service);
+  const room = (title: string) =>
+    harness.service.createRoom(
+      { kind: 'channel', title, members: [], agentPaths: [agent] },
+      harness.viewer
+    ).id;
+  ROOM = room('Media');
+  OTHER = room('Other');
 });
 
 afterEach(() => {
@@ -117,7 +142,7 @@ describe("a local file outside the agent folder, on a room's canvas (DOR-3519)",
     expect(String(payload.error)).toContain(src);
     expectCanvasLimit(String(payload.error));
     // Refused before anything is written: no document exists in the room.
-    expect(canvas.list(ROOM)).toEqual([]);
+    expect(harness.service.canvas.list(ROOM)).toEqual([]);
   });
 
   it.each([
@@ -216,7 +241,7 @@ describe('a local file outside the agent folder, in a one-on-one chat (DOR-3519)
         action: 'open_canvas',
         content: {
           type: 'image',
-          src: `/api/rooms/${ROOM}/canvas/media/${'c'.repeat(16)}-${'b'.repeat(64)}.png`,
+          src: `/api/rooms/room-3519/canvas/media/${'c'.repeat(16)}-${'b'.repeat(64)}.png`,
         },
       },
     ],
@@ -227,7 +252,6 @@ describe('a local file outside the agent folder, in a one-on-one chat (DOR-3519)
 });
 
 describe("a room's own folders, on that room's canvas (DOR-3519, Security)", () => {
-  const OTHER = 'room-other';
   let rooms: string;
   let copy: string;
   let repo: string;
@@ -260,22 +284,12 @@ describe("a room's own folders, on that room's canvas (DOR-3519, Security)", () 
       fs.writeFileSync(path.join(dir, 'notes.md'), 'made-up room notes');
     }
     fs.symlinkSync(outside, path.join(copy, 'link'));
-    applied = [];
-    // Only the two seams this path reads: where a room's shared files are, and
-    // the room canvas writer, which records what reached it.
+    // Where a room's shared files are, and the room's real writer, watched for what reached it.
     setRoomRepoService({
       repoPathFor: (roomId: string) => path.join(rooms, roomId, 'repo'),
     } as never);
-    setRoomService({
-      handoffs: { reports: undefined },
-      canvas: {
-        apply: (input: unknown) => {
-          applied.push(input);
-          return { applied: true, documentId: 'doc-1', rev: 1, viewers: 0 };
-        },
-        list: () => [],
-      },
-    } as never);
+    const apply = vi.spyOn(harness.service.canvas, 'apply');
+    applied = apply.mock.calls;
   });
 
   it.each([

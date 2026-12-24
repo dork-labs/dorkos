@@ -1,6 +1,6 @@
 /**
- * The person's access-change doors: owner only, with the reason exactly as written. The list
- * and one change are capabilities on the mount (DOR-4978) behind the same bar as the Undo route.
+ * The person's access-change doors: owner only, with the reason exactly as written. The list,
+ * one change and Undo are capabilities on the mount (DOR-4978), all behind the same bar.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,13 +16,15 @@ import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { AccessNarrowingError } from '../../services/connectors/access/access-narrowing.js';
-import { createConnectorAccessChangeRoutes } from '../connector-access-changes.js';
 import { accessChangeReads } from '../../services/connectors/access/access-change-ledger.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import {
   connectionAccessDomain,
   type ConnectionAccessDeps,
 } from '../../services/connectors/owner-access/owner-access-capabilities.js';
+import { connectionRequestDomain } from '../../services/connectors/owner-requests/owner-request-capabilities.js';
+import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
+import { managedCloudRefusalCode } from '../managed-cloud-error.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const fixtureTarget = swappableServer();
@@ -53,6 +55,10 @@ describe('access-change routes', () => {
       isAccountOwner: (user: RequestUser | undefined) => user?.userId === 'user-a',
     };
     const doors = { ledger: accessChangeReads(db) } as unknown as ConnectionAccessDeps;
+    const owned = {
+      narrowing,
+      cloudRefusalCode: managedCloudRefusalCode,
+    } as unknown as ConnectionOwnerDeps;
     return honoGroupListener(
       [
         capabilityGroup(
@@ -60,10 +66,11 @@ describe('access-change routes', () => {
           { connectionAccessDeps: doors },
           { accountDecision: bar }
         ),
-        {
-          path: '/api/connectors',
-          routes: createConnectorAccessChangeRoutes({ narrowing, ...bar }),
-        },
+        capabilityGroup(
+          connectionRequestDomain,
+          { connectionOwnerDeps: owned },
+          { accountDecision: bar }
+        ),
       ],
       {
         before: async (c, next) => {

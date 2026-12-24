@@ -34,6 +34,8 @@ export const NOTIFICATION_DISPOSITION: Record<ServerNotificationMethod, Notifica
   'thread/reverted': 'ignored',
   'skills/changed': 'ignored',
   'thread/name/updated': 'ignored',
+  // A sidebar section move; DorkOS keeps no Codex sections.
+  'thread/section/changed': 'ignored',
   'thread/attachment/updated': 'ignored',
   'thread/goal/updated': 'ignored',
   'thread/prediction/updated': 'ignored',
@@ -45,6 +47,8 @@ export const NOTIFICATION_DISPOSITION: Record<ServerNotificationMethod, Notifica
   'thread/environment/disconnected': 'ignored',
   'thread/settings/updated': 'ignored',
   'thread/tokenUsage/updated': 'turn',
+  // Answers `thread/sample`, which DorkOS never sends.
+  'thread/sample/textDelta': 'ignored',
   'turn/started': 'turn',
   'hook/started': 'ignored',
   'turn/completed': 'turn',
@@ -60,6 +64,8 @@ export const NOTIFICATION_DISPOSITION: Record<ServerNotificationMethod, Notifica
   'item/plan/delta': 'ignored',
   'command/exec/outputDelta': 'ignored',
   'process/outputDelta': 'ignored',
+  // Answers `thread/search/stream`, which DorkOS never sends.
+  'thread/search/partial': 'ignored',
   'process/exited': 'ignored',
   'item/commandExecution/outputDelta': 'turn',
   'item/commandExecution/terminalInteraction': 'turn',

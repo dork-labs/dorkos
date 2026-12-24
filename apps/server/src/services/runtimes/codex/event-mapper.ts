@@ -408,6 +408,17 @@ function mapThreadItem(item: ThreadItem, phase: ItemPhase, ctx: CodexEventContex
       return mapWebSearch(item, phase, ctx);
     case 'todo_list':
       return mapTodoList(item, ctx);
+    // Shown nowhere, as on app-server (`notification-mapper.ts` ITEM_HANDLERS):
+    // DorkOS registers no dynamic tools (`tool_call`), a hook prompt and a
+    // supplied result are not the agent's own work, and a spawn
+    // (`collab_tool_call`) would count each helper twice beside its activity.
+    // `sub_agent_activity` carries no child thread here to key a task on.
+    case 'tool_call':
+    case 'collab_tool_call':
+    case 'function_call_output':
+    case 'hook_prompt':
+    case 'sub_agent_activity':
+      return [];
     case 'error': {
       // Codex 0.147 reports these known warnings as error items even when the
       // turn continues. Keep them in the transient status strip, not the red

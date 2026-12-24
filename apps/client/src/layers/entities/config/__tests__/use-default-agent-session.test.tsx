@@ -14,6 +14,9 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => mockNavigate,
 }));
 
+const mockToastError = vi.fn();
+vi.mock('sonner', () => ({ toast: { error: (message: string) => mockToastError(message) } }));
+
 let mockConfig: Partial<ServerConfig> | undefined;
 vi.mock('../model/use-config', () => ({
   useConfig: () => ({ data: mockConfig }),
@@ -87,5 +90,16 @@ describe('useDefaultAgentSession', () => {
     // No registered match — the last-resort compose is used.
     await waitFor(() => expect(mockListMeshAgentPaths).toHaveBeenCalled());
     expect(result.current.defaultAgentDir).toBe('~/.dork/agents/dorkbot');
+  });
+
+  it('says there is no default agent once the registry names none (DorkBot off)', async () => {
+    mockAgentPaths = [{ id: '2', name: 'scout', projectPath: '/home/kai/projects/scout' }];
+    const { result } = renderHook(() => useDefaultAgentSession(), { wrapper });
+    await waitFor(() => expect(mockListMeshAgentPaths).toHaveBeenCalled());
+    await waitFor(() => {
+      result.current.startSession();
+      expect(mockToastError).toHaveBeenCalledWith('No default agent. Pick one in Settings.');
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

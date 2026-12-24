@@ -12,7 +12,8 @@
   },
   "agents": {
     "defaultAgent": "dorkbot",
-    "defaultDirectory": "~/.dork/agents"
+    "defaultDirectory": "~/.dork/agents",
+    "dorkBot": "on"
   },
   "approvals": {
     "standingGrants": false,

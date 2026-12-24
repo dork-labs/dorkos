@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
+import { NO_AGENT_DORKBOT_OFF_MESSAGE, isDorkBotOn } from '../../../lib/dorkbot/dorkbot-switch.js';
 import { folderMayHoldTurns } from '../../core/computer-reads/computer-reads.js';
 import { isProtectedPath } from '../../core/protected-paths/protected-path-check.js';
 import { protectedPathRoots } from '../../core/protected-paths/protected-path-roots.js';
@@ -58,11 +59,21 @@ export function decideRunPlacement(placement: {
  * The placement a run may use, or a throw that records the run failed.
  *
  * @param placement - Where the folder chain put the run, and the agent's home.
+ * @param dorkBotOn - Whether DorkBot is on for this server; read from config by default.
  * @returns The same placement, the agent's own folder, or a fresh run folder.
- * @throws When an agent's own folder is itself protected, or the scheduled-runs
- *   folder is not a private folder holding only run folders.
+ * @throws When an agent's own folder is itself protected, the scheduled-runs
+ *   folder is not a private folder holding only run folders, or the run has no
+ *   agent while DorkBot is off.
  */
-export function guardRunPlacement<T extends { cwd: string; agentPath?: string }>(placement: T): T {
+export function guardRunPlacement<T extends { cwd: string; agentPath?: string }>(
+  placement: T,
+  dorkBotOn: () => boolean = isDorkBotOn
+): T {
+  // A task with no agent of its own has nobody to run it while DorkBot is off
+  // (spec `send-to-an-agent` §13.1).
+  if (placement.agentPath === undefined && !dorkBotOn()) {
+    throw new Error(NO_AGENT_DORKBOT_OFF_MESSAGE);
+  }
   const decision = decideRunPlacement(placement);
   if (decision === 'keep') return placement;
   if (decision === 'fresh') return { ...placement, cwd: freshRunFolder() };

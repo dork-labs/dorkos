@@ -169,10 +169,11 @@ Adapter-to-agent bindings are persisted to `~/.dork/relay/bindings.json`. The fi
 
 The `agents` section configures agent storage defaults:
 
-| Key                       | Type   | Default          | Description                                                                             |
-| ------------------------- | ------ | ---------------- | --------------------------------------------------------------------------------------- |
-| `agents.defaultDirectory` | string | `~/.dork/agents` | Default directory for agent storage. Resolve it with `resolveAgentsDirectory()` (below) |
-| `agents.defaultAgent`     | string | `dorkbot`        | Default agent ID used when no agent is specified                                        |
+| Key                       | Type              | Default          | Description                                                                                                                                                                                                                                           |
+| ------------------------- | ----------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agents.defaultDirectory` | string            | `~/.dork/agents` | Default directory for agent storage. Resolve it with `resolveAgentsDirectory()` (below)                                                                                                                                                               |
+| `agents.defaultAgent`     | string            | `dorkbot`        | Default agent ID used when no agent is specified                                                                                                                                                                                                      |
+| `agents.dorkBot`          | `'on'` \| `'off'` | `'on'`           | Whether this server makes DorkBot (spec `send-to-an-agent` §13). `off` from a data folder's first boot runs it with only the owner's agents; it never removes a DorkBot that exists. `DORKOS_DORKBOT` overrules it when set. `operator-only` to write |
 
 The default is a **portable spelling of `{dorkHome}/agents`, not a literal path**.
 `~/.dork` is the DorkOS data directory only in a normal production install — a dev

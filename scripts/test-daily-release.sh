@@ -1475,6 +1475,39 @@ contains 'desktop-release.yml titles its run as the facts read it' "run-name: $d
 contains 'publish-docker.yml titles its run as the facts read it' "run-name: $dk \${{ inputs.tag }}" \
   "$(cat "$repo_root/.github/workflows/publish-docker.yml")"
 
+# The post-publish check's wake (ledger 261223-222053): its dispatched publish
+# runs start no workflow_run, so the release dispatches release-postpub.yml
+# itself: a read-only job asks release-postpub.sh `wake` (its own fixtures in
+# scripts/test-release-postpub.sh), then one literal dispatch.
+pd=$(job postpub-due)
+pw=$(job postpub-wake)
+perms() { awk '/^    permissions:$/ {on = 1; next} on && /^    [a-z]/ {exit} on && !/^ *#/ {print}' | paste -sd'|' -; }
+check 'postpub-due: after advance, so a Homebrew dispatch this run made reads as going' '    needs: [plan, advance]' \
+  "$(grep '^    needs:' <<<"$pd")"
+contains 'postpub-due: only when live, never on a rehearsal, and after a skipped advance too' \
+  $'    if: >-\n      !cancelled() && needs.plan.result == \'success\' && needs.plan.outputs.live == \'true\' &&\n      !inputs.rehearse\n' "$pd"
+check 'postpub-due: reads contents, issues and actions, and writes nothing' '      contents: read|      issues: read|      actions: read' \
+  "$(perms <<<"$pd")"
+contains "postpub-due: main's copy of the script, without stored credentials" \
+  $'          ref: ${{ github.sha }}\n          path: tools\n          persist-credentials: false\n          sparse-checkout: |\n            scripts/release/release-postpub.sh\n' "$pd"
+check 'postpub-due: runs the wake question' '        run: bash tools/scripts/release/release-postpub.sh wake' "$(grep 'run:' <<<"$pd")"
+contains 'postpub-due: hands on the answer' '      wake: ${{ steps.wake.outputs.wake }}' "$pd"
+check "postpub-wake: only when due's answer is wake" \
+  "    if: \"!cancelled() && needs.postpub-due.result == 'success' && needs.postpub-due.outputs.wake == 'true'\"" \
+  "$(grep '^    if:' <<<"$pw")"
+check 'postpub-wake: actions write and nothing else' '      actions: write' "$(perms <<<"$pw")"
+check 'postpub-wake: no checkout, no action, no script' 0 "$(grep -cE 'uses:|tools/|bash ' <<<"$pw")"
+check 'postpub-wake: one literal dispatch of release-postpub.yml, on main' \
+  '        run: gh workflow run release-postpub.yml --repo "$REPO" --ref main' "$(grep 'run:' <<<"$pw")"
+check 'postpub-wake: with the workflow token' '          GH_TOKEN: ${{ github.token }}' "$(grep 'GH_TOKEN:' <<<"$pw")"
+check 'release-postpub.yml is dispatched in that one place' '1 1' \
+  "$(grep -c 'gh workflow run release-postpub' "$wf") $(grep -c 'gh workflow run release-postpub' <<<"$pw")"
+check 'neither postpub job reads a secret or an environment' 0 "$(grep -cE 'secrets\.|environment:' <<<"$pd$pw")"
+check 'neither postpub job has an expression inside a run' 0 "$(grep -E '^ +run: ' <<<"$pd$pw" | grep -c '\${{')"
+check 'release-postpub never wakes the release (no loop)' no "$(grep -qx 'release-postpub' <<<"$listened" && echo yes || echo no)"
+check 'every job has a time limit' "$(grep -cE '^  [A-Za-z0-9_-]+:$' <<<"$(awk '/^jobs:$/ {on = 1; next} on' "$wf")")" \
+  "$(grep -c '^    timeout-minutes:' "$wf")"
+
 # --- usage ---
 "$SCRIPT" >/dev/null 2>&1
 check 'no arguments is a usage error' 2 "$?"

@@ -104,6 +104,7 @@ import { backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { endHeldCall } from './held-call-ending.js';
+import { runInToolCallScope } from '../../services/record/audit/index.js';
 import { KIT_CALL_NEEDS_UPDATE, withoutKitTools, type IsKitTool } from './kit-tools.js';
 import { forwardingKitRunner, type SendKitCall } from './kit-forwarding.js';
 import { withKitRunnerFor } from '../../services/core/capabilities/kit/kit-runner-scope.js';
@@ -230,6 +231,7 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
         runs: reads,
         tellLeftOut: (left) =>
           logger.warn('[wire-tools] tools were left out of an agent computer’s list', left),
+        callScope: runInToolCallScope,
       });
       ports.set(registry, port);
     }

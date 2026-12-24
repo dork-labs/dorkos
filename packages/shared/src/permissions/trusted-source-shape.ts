@@ -9,11 +9,15 @@
  * An entry names a place by its kind:
  *
  * - `connection`: one connected account, by the connection DorkOS verified. `scope` narrows it to
- *   a workspace, team, project, repo or folder inside that account; a narrowed entry matches
- *   nothing until that app's reads can name the scope, so it never trusts more than it says.
+ *   one place inside that account: a Linear team, a GitHub repo or a Slack channel
+ *   ({@link NARROWABLE_TOOLKIT_SCOPES}). A narrowed entry matches only a read the server proved
+ *   came from that place, so it never trusts more than it says.
  * - `host`: a network host, for every reader alike (shell commands, web pages). `path` narrows it
  *   to an `owner` or `owner/name` on that host.
- * - `mcp-server`: another MCP server, by the name it is configured under.
+ * - `mcp-server`: another MCP server, by the name it is configured under and the endpoint it was
+ *   added with (`endpoint`, a SHA-256 hex the server computed from the server's address or command).
+ *   A stored entry with no endpoint matches nothing. A person never types the endpoint: an add
+ *   names one of the server's MCP candidates (`TrustedSourceAddSchema`), and the server resolves it.
  * - `local-path`: a folder or file on this computer, by its absolute path.
  *
  * @module shared/permissions/trusted-source-shape
@@ -33,7 +37,58 @@ export const TRUSTED_CONNECTION_SCOPES = [
   'project',
   'repo',
   'folder',
+  'channel',
 ] as const;
+
+/** One of {@link TRUSTED_CONNECTION_SCOPES}. */
+type TrustedConnectionScopeKind = (typeof TRUSTED_CONNECTION_SCOPES)[number];
+
+/**
+ * The apps whose reads can prove one place inside an account, and the one scope each proves: a
+ * Linear team, a GitHub repo, a Slack channel. A new add may narrow only these, and only to that
+ * scope; any other narrowing would never match.
+ */
+export const NARROWABLE_TOOLKIT_SCOPES = {
+  linear: 'team',
+  github: 'repo',
+  slack: 'channel',
+} as const satisfies Record<string, TrustedConnectionScopeKind>;
+
+/** A Linear team id. */
+const LINEAR_TEAM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** `owner/name` on GitHub. */
+const GITHUB_REPO = /^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9._-]{1,100}$/;
+
+/** A Slack channel id: public (`C…`) or private (`G…`). */
+const SLACK_CHANNEL_ID = /^[CG][A-Z0-9]{8,20}$/;
+
+/**
+ * A scope's value as entries and reads compare it, or `undefined` when it is not one: a Linear
+ * team id in lowercase, a GitHub `owner/name` in lowercase, a Slack channel id in uppercase. Every
+ * other scope kind has no value a read can prove.
+ *
+ * @param kind - The scope's kind.
+ * @param raw - The value as typed, stored or read.
+ */
+export function connectionScopeValue(kind: string, raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const value = raw.trim();
+  switch (kind) {
+    case 'team':
+      return LINEAR_TEAM_ID.test(value.toLowerCase()) ? value.toLowerCase() : undefined;
+    case 'repo': {
+      const repo = value.toLowerCase();
+      return GITHUB_REPO.test(repo) && !repo.endsWith('/.') && !repo.endsWith('/..')
+        ? repo
+        : undefined;
+    }
+    case 'channel':
+      return SLACK_CHANNEL_ID.test(value.toUpperCase()) ? value.toUpperCase() : undefined;
+    default:
+      return undefined;
+  }
+}
 
 /**
  * The hosts whose addresses start with `owner/name`, so a read there can name its repo. A host
@@ -63,7 +118,15 @@ const ConnectionEntry = z.strictObject({
     .regex(/^[\w.-]{1,80}$/)
     .optional(),
   scope: z
-    .strictObject({ kind: z.enum(TRUSTED_CONNECTION_SCOPES), value: z.string().min(1).max(200) })
+    .strictObject({
+      kind: z.enum(TRUSTED_CONNECTION_SCOPES),
+      value: z.string().min(1).max(200),
+      /** What the page calls the place (a team's name), for its label only; never matched. */
+      label: z
+        .string()
+        .regex(/^[^\p{Cc}\p{Cf}]{1,120}$/u)
+        .optional(),
+    })
     .optional(),
 });
 
@@ -74,11 +137,27 @@ const HostEntry = z.strictObject({
   path: HostPathSchema.optional(),
 });
 
-/** Another MCP server, by its configured name. */
+/** An MCP server's endpoint fingerprint: SHA-256, lowercase hex. */
+export const McpEndpointFingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** An MCP server's configured name. No `__`: `mcp__<server>__<tool>` could not say where it ends. */
+export const TrustedMcpServerNameSchema = z.string().regex(/^(?!.*__)[\w.:-]{1,120}$/);
+
+/** Another MCP server, by its configured name and the endpoint it was added with. */
 const McpServerEntry = z.strictObject({
   kind: z.literal('mcp-server'),
-  // No `__`: a tool name `mcp__<server>__<tool>` could not say where such a name ends.
-  server: z.string().regex(/^(?!.*__)[\w.:-]{1,120}$/),
+  server: TrustedMcpServerNameSchema,
+  /** Required on every new add; an entry stored without one parses, and matches nothing. */
+  endpoint: McpEndpointFingerprintSchema.optional(),
+});
+
+/** An MCP trust candidate's id, issued by the server's candidate read. */
+export const McpTrustCandidateIdSchema = z.string().regex(/^mcpc_[0-9a-f]{24}$/);
+
+/** An MCP server as a person adds it: the candidate they picked, which the server resolves. */
+const McpServerPick = z.strictObject({
+  kind: z.literal('mcp-server'),
+  candidate: McpTrustCandidateIdSchema,
 });
 
 /** A folder or file on this computer. */
@@ -87,7 +166,7 @@ const LocalPathEntry = z.strictObject({
   path: z.string().min(2).max(1024).regex(/^\//, 'an absolute path'),
 });
 
-/** A trusted source as a person adds it: everything but the id and time. */
+/** A trusted source as it is stored, before its id and time: what the list keys and labels. */
 export const NewTrustedSourceSchema = z.discriminatedUnion('kind', [
   ConnectionEntry,
   HostEntry,
@@ -95,8 +174,22 @@ export const NewTrustedSourceSchema = z.discriminatedUnion('kind', [
   LocalPathEntry,
 ]);
 
-/** A trusted source as a person adds it. */
+/** A trusted source as it is stored, before its id and time. */
 export type NewTrustedSource = z.infer<typeof NewTrustedSourceSchema>;
+
+/**
+ * A trusted source as a person adds it: a connection, host or folder as stored, or an MCP server
+ * by the candidate the server issued, never by an endpoint the caller typed.
+ */
+export const TrustedSourceAddSchema = z.discriminatedUnion('kind', [
+  ConnectionEntry,
+  HostEntry,
+  McpServerPick,
+  LocalPathEntry,
+]);
+
+/** A trusted source as a person adds it. */
+export type TrustedSourceAdd = z.infer<typeof TrustedSourceAddSchema>;
 
 /** The fields every stored entry carries. */
 const StoredFields = {
@@ -142,7 +235,8 @@ export function trustedSourcePlaceKey(entry: NewTrustedSource): string {
     case 'host':
       return JSON.stringify([entry.kind, entry.host, entry.path?.toLowerCase() ?? null]);
     case 'mcp-server':
-      return JSON.stringify([entry.kind, entry.server]);
+      // The same name at another endpoint is another place.
+      return JSON.stringify([entry.kind, entry.server, entry.endpoint ?? null]);
     case 'local-path':
       return JSON.stringify([entry.kind, entry.path.replace(/\/+$/, '') || '/']);
   }
@@ -157,7 +251,9 @@ export function trustedSourceLabel(entry: NewTrustedSource): string {
   switch (entry.kind) {
     case 'connection': {
       const app = entry.toolkit ? `${entry.toolkit} connection` : 'A connection';
-      return entry.scope ? `${app} (${entry.scope.kind} ${entry.scope.value})` : app;
+      return entry.scope
+        ? `${app} (${entry.scope.kind} ${entry.scope.label ?? entry.scope.value})`
+        : app;
     }
     case 'host':
       return entry.path ? `${entry.host}/${entry.path}` : entry.host;

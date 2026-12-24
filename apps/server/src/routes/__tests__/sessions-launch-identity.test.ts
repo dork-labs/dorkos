@@ -99,6 +99,7 @@ vi.mock('../../services/session/message-dispatcher.js', async (importOriginal) =
 import { Hono } from 'hono';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { createSessionRoutes } from '../sessions.js';
+import { mountSessionRoutes } from './chat-read-routes.js';
 import { createRelayRoutes } from '../relay.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { dispatchMessage } from '../../services/session/message-dispatcher.js';
@@ -183,18 +184,17 @@ interface Caller {
   headers?: Record<string, string>;
 }
 
-/** The session routes behind a stand-in for the chain's identity steps. */
+/** The session routes and the chat reads behind a stand-in for the chain's identity steps. */
 function post(pathAndQuery: string, body: unknown, caller: Caller = {}, method = 'POST') {
-  const router = createSessionRoutes({ meshCore: mesh() });
-  const app = new Hono<ApiEnv>()
-    .use('*', async (c, next) => {
-      if (caller.identity) c.set('agentIdentity', caller.identity);
-      if (caller.user) c.set('user', caller.user);
-      // The chain's body step, which this stand-in replaces.
-      c.set('body', body);
-      await next();
-    })
-    .route('/api/sessions', router);
+  const app = new Hono<ApiEnv>().use('*', async (c, next) => {
+    if (caller.identity) c.set('agentIdentity', caller.identity);
+    if (caller.user) c.set('user', caller.user);
+    // The chain's body step, which this stand-in replaces.
+    c.set('body', body);
+    await next();
+  });
+  // `GET /api/sessions/:id` is `sessions.get` on the capability mount (DOR-4978).
+  mountSessionRoutes(app, createSessionRoutes({ meshCore: mesh() }));
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     // At this computer: a loopback peer and a loopback Host.

@@ -19,6 +19,7 @@ export const CONFIRM_FIRST_ROUTES = [
   'post /api/cloud/communities/{communityId}/restorations',
   'post /api/cloud/link-flows',
   'post /api/cloud/seats/{seatId}/assign',
+  'post /api/connectors/access-changes/{changeId}/reversal',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
   'post /api/connectors/agent-requests/{requestId}/decision',
   'post /api/marketplace/packages/{name}/reversal',

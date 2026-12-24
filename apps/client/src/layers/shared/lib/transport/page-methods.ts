@@ -35,7 +35,9 @@ export function createPageMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   const copyApi = createTransportApiClient(baseUrl, COPY_TIMEOUT_MS);
   return {
-    async listPages(query: { cursor?: string; limit?: number } = {}): Promise<PageListPage> {
+    async listPages(
+      query: { cursor?: string; limit?: number; roomId?: string; agentId?: string } = {}
+    ): Promise<PageListPage> {
       const answer = await api.call('page.list', { query });
       return answer as PageListPage;
     },

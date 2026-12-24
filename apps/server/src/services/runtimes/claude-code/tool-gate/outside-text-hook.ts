@@ -18,6 +18,7 @@ import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   toolReadsOutsideText,
+  withMcpEndpoint,
 } from '../../shared/tools/outside-text-tools.js';
 import { outsideTextSourceOf } from '../../shared/tools/outside-text-source.js';
 
@@ -58,8 +59,13 @@ export function outsideTextHookMatcher(
         }
         if (!reads) return {};
         try {
-          const source = outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd);
-          markRunningTurnOutsider(sessionId(), agentPath ?? undefined, source);
+          const id = sessionId();
+          const source = withMcpEndpoint(
+            'claude-code',
+            id,
+            outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd)
+          );
+          markRunningTurnOutsider(id, agentPath ?? undefined, source);
           return {};
         } catch {
           return {

@@ -45,6 +45,7 @@ import { resolveDecisionAuthority } from '../services/core/approvals/index.js';
 import { getUserById, readOwnerAccount } from '../services/core/auth/index.js';
 import { configManager } from '../services/core/config-manager.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { answerChatTurn } from '../services/runs/intents/answer-chat-turn.js';
 import { resolveAnswererName } from '../services/identity/operator-profile.js';
 
 /**
@@ -230,6 +231,12 @@ async function approveOne(
 ): Promise<Response> {
   const network = refuseApprovalYesFromNetwork(facts);
   if (network) return problem(c, 'not_from_network', { detail: network.error });
+  const yes = {
+    kind: 'tool',
+    approved: true,
+    alwaysAllow,
+    ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
+  } as const;
   const held = holdRemoteToolApproval(
     c,
     { sessionId, ids: [toolCallId], always: alwaysAllow, breadth: alwaysAllowBreadth },
@@ -241,11 +248,15 @@ async function approveOne(
         return { status: 403, body: problemBody('not_from_network', { detail: standing.error }) };
       const runtime = await resolveRuntime(sessionId);
       if (pendingToolApprovalHash(sessionId, [toolCallId]) !== hash) return DIFFERENT_TOOL_APPROVAL;
-      const approved = runtime.approveTool(sessionId, toolCallId, true, {
-        alwaysAllow,
-        ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
-        ...answeredBy(confirming),
-      });
+      const approved = await answerChatTurn(
+        sessionId,
+        toolCallId,
+        {
+          ...yes,
+          ...answeredBy(confirming),
+        },
+        runtime
+      );
       return approved
         ? { status: 200, body: { ok: true } }
         : runtime.hasSession(sessionId)
@@ -255,11 +266,12 @@ async function approveOne(
   );
   if (held) return held;
   const runtime = await resolveRuntime(sessionId);
-  const approved = runtime.approveTool(sessionId, toolCallId, true, {
-    alwaysAllow,
-    ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
-    ...answeredBy(facts),
-  });
+  const approved = await answerChatTurn(
+    sessionId,
+    toolCallId,
+    { ...yes, ...answeredBy(facts) },
+    runtime
+  );
   if (!approved) {
     if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
     return sendProblem(c, NOTHING_PENDING('approval'));
@@ -285,10 +297,12 @@ async function denyOne(
   const denyReason = reason?.trim() ? reason.trim() : undefined;
   const typed = refuseDenyReason(facts, runtime, sessionId, denyReason);
   if (typed) return problem(c, 'not_from_network', { detail: typed.error });
-  const denied = runtime.approveTool(sessionId, toolCallId, false, {
-    denyReason,
-    ...answeredBy(facts),
-  });
+  const denied = await answerChatTurn(
+    sessionId,
+    toolCallId,
+    { kind: 'tool', approved: false, denyReason, ...answeredBy(facts) },
+    runtime
+  );
   if (!denied) {
     if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
     return sendProblem(c, NOTHING_PENDING('approval'));
@@ -322,10 +336,12 @@ async function answerBatch(
   }
   const runtime = await resolveRuntime(sessionId);
   const answerer = answeredBy(facts);
-  const results = toolCallIds.map((id) => ({
-    toolCallId: id,
-    ok: runtime.approveTool(sessionId, id, approved, { ...answerer }),
-  }));
+  // One at a time, in order, as the runtime was asked before.
+  const results: { toolCallId: string; ok: boolean }[] = [];
+  for (const id of toolCallIds) {
+    const response = { kind: 'tool', approved, ...answerer } as const;
+    results.push({ toolCallId: id, ok: await answerChatTurn(sessionId, id, response, runtime) });
+  }
   return c.json({ results });
 }
 
@@ -343,7 +359,12 @@ async function answerQuestion(
   const runtime = await resolveRuntime(sessionId);
   const typed = refuseTypedAnswers(facts, runtime, sessionId, toolCallId, answers);
   if (typed) return problem(c, 'not_from_network', { detail: typed.error });
-  const ok = runtime.submitAnswers(sessionId, toolCallId, answers, answeredBy(facts));
+  const ok = await answerChatTurn(
+    sessionId,
+    toolCallId,
+    { kind: 'question', answers, ...answeredBy(facts) },
+    runtime
+  );
   if (!ok) {
     if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
     return sendProblem(c, NOTHING_PENDING('question'));
@@ -361,12 +382,11 @@ async function answerElicitation(
   const runtime = await resolveRuntime(sessionId);
   const typed = refuseTypedElicitation(facts, runtime, sessionId, interactionId, action, content);
   if (typed) return problem(c, 'not_from_network', { detail: typed.error });
-  const ok = runtime.submitElicitation(
+  const ok = await answerChatTurn(
     sessionId,
     interactionId,
-    action,
-    content,
-    answeredBy(facts)
+    { kind: 'elicitation', action, content, ...answeredBy(facts) },
+    runtime
   );
   if (!ok) {
     if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());

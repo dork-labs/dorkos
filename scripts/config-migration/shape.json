@@ -6,6 +6,7 @@
   "agents": "object (default)",
   "agents.defaultAgent": "string (default)",
   "agents.defaultDirectory": "string (default)",
+  "agents.dorkBot": "\"off\" | \"on\" (default)",
   "auth": "object (default)",
   "auth.enabled": "boolean (default)",
   "browser": "object (default)",

@@ -1,0 +1,22 @@
+# Known flaky test files: the only failures .github/workflows/queue-flake-rerun.yml
+# retries on a pull request (scripts/flake-rerun.sh). When every failing test in a
+# pull request's `test` run is in a file listed here, and nothing else in that run
+# failed, the failed shards are re-run once for that head. Anything else stays red.
+#
+# The workflow reads main's copy of this file, never a pull request's, so an
+# entry counts only once it has merged.
+#
+# ONE ENTRY PER LINE: the test file's path from the repository root, then a
+# comment naming who owns the fix and the ticket that tracks it:
+#
+#   apps/<pkg>/src/.../<name>.test.ts  # owner=<who> ticket=DOR-<n> since=<YYYY-MM-DD>
+#
+# An entry with no owner= or no ticket= is ignored (and `bash scripts/flake-rerun.sh
+# check-list` fails on it, which scripts/test-flake-rerun.sh runs). Add a file
+# only after it failed without a cause on at least one pull request and passed on
+# a re-run, and link that evidence in the ticket. Remove the line in the pull
+# request that fixes the test: a list that only grows retries real breaks.
+
+# OpenCode custody: the native-exit receipt is read before it is fully written
+# (`Unexpected end of JSON input`); failed alone on #6062 and #6119, 2026-12-23.
+apps/server/src/services/runtimes/opencode/__tests__/custody/stock-native-exit.test.ts  # owner=ci-steward ticket=DOR-5098 since=2026-12-23

@@ -26,7 +26,8 @@ import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-
 import { AuditLog } from '../../../record/audit/audit-log.js';
 import { AccountIds } from '../../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
-import { AgentPauseService } from '../agent-pause.js';
+import type { AgentPauseService } from '../agent-pause.js';
+import { createPauseService } from './pause-service.fixtures.js';
 import { agentPauseDomain } from '../pause-capabilities.js';
 
 const SCOUT = { id: '01SCOUTAGENTULID0000000000', home: '/projects/scout' } as const;
@@ -77,7 +78,7 @@ describe('agent.pause and agent.resume (spec audit-trail PR5)', () => {
       log: new AuditLog(db),
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
     });
-    pauses = new AgentPauseService({ db });
+    pauses = createPauseService({ db });
     initCapabilityTierGate({ approvals: new ApprovalService(createTestDb()) });
     registry = composeRegistry([agentPauseDomain], {
       logger: { debug() {}, info() {}, warn() {}, error() {} },

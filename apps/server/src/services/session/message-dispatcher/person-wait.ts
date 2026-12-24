@@ -37,8 +37,8 @@ export const PERSON_WAIT_RECHECK_MS = 15_000;
  * Starts at `turn_start` and must be stopped before the turn's run ends: the
  * stop tells the run the wait is over if it still was, so only a turn the
  * process lost mid-wait is left marked as waiting. Every start of a turn that
- * has a run starts one: the dispatcher's launch and a turn the runtime opened
- * (`person-wait.test.ts` holds the list).
+ * has a run starts one: the dispatcher's launch, a command intent's run and a
+ * turn the runtime opened (`person-wait.test.ts` holds the list).
  *
  * The chat's projector is looked up at each look, never kept: one dropped and
  * built again while the turn runs is read as it is now. Its id is followed

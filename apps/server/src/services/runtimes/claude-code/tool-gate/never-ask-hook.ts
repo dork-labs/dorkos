@@ -43,13 +43,18 @@
  *
  * @module services/runtimes/claude-code/tool-gate/never-ask-hook
  */
-import type { HookCallback, PreToolUseHookInput } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  HookCallback,
+  HookCallbackMatcher,
+  PreToolUseHookInput,
+} from '@anthropic-ai/claude-agent-sdk';
 import { CHAT_SEND_TOOL } from '@dorkos/shared/chat-messages';
 import { chatReadOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
 import { marksHold, recordMarkRefused } from '../../../core/turn-power/turn-marks.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { NEVER_ASK_MODE_ID } from '../runtime-constants.js';
-import { inSessionToolName } from '../../../core/tool-names/tool-names.js';
+import { IN_SESSION_TOOL_PREFIX, inSessionToolName } from '../../../core/tool-names/tool-names.js';
+import { failClosed } from './mcp-tool-guards.js';
 import { ceilingOn, gatePermissionMode, heldForOutsider } from '../turn-permission.js';
 import { DORKOS_AGENT_TOOLS, dorkosAutoAllows } from './auto-allow.js';
 import {
@@ -291,4 +296,19 @@ export function createNeverAskHook(
     recordMarkRefused({ sessionId: hookInput.session_id }, hookInput.tool_name, 'never-ask');
     return DENY_OWN_GRANTS_MARKED;
   };
+}
+
+/**
+ * The `PreToolUse` entry for {@link createNeverAskHook}, on DorkOS's own tools only. It fails
+ * closed (`failClosed`, `mcp-tool-guards.ts`).
+ *
+ * @param args - The arguments {@link createNeverAskHook} takes.
+ */
+export function neverAskMatcher(
+  ...args: Parameters<typeof createNeverAskHook>
+): HookCallbackMatcher {
+  return failClosed({
+    matcher: `^${IN_SESSION_TOOL_PREFIX}`,
+    hooks: [createNeverAskHook(...args)],
+  });
 }

@@ -136,6 +136,8 @@ const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
   'connectors.get_connection',
   'connectors.disconnect_connection',
   'connectors.pause_connection',
+  // The owner's reconciliation preview (`owner-requests/owner-request-capabilities.ts`).
+  'connectors.preview_reconciliation',
 ]);
 
 /** What a commit answers when its confirmation was not for the call it ran. */

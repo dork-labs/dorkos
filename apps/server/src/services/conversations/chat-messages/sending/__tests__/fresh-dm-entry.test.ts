@@ -23,10 +23,11 @@ import {
   resetAgentIdentityService,
 } from '../../../../core/agent-identity/agent-identity-service.js';
 import {
-  AgentPauseService,
+  type AgentPauseService,
   initAgentPause,
   resetAgentPause,
 } from '../../../../mesh/pause/agent-pause.js';
+import { createPauseService } from '../../../../mesh/pause/__tests__/pause-service.fixtures.js';
 import {
   describeSessionFor,
   isSessionBusy,
@@ -125,7 +126,7 @@ function open(migrate: boolean) {
   runtimeRegistry.setDb(db);
   runtimeRegistry.register(runtime);
   runtimeRegistry.setDefault('opencode');
-  pauses = new AgentPauseService({ db });
+  pauses = createPauseService({ db });
   initAgentPause(pauses);
   queue = new MessageQueueStore(db);
   setMessageQueueStore(queue);

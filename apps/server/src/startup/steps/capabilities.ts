@@ -54,6 +54,7 @@ import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principa
 import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
+import { wireReadScope } from './permissions/trusted-sources-wiring.js';
 import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import {
@@ -279,6 +280,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         operationsNote: (agentId, connectionId, toolkit) =>
           operationsListNote(db, agentId, connectionId, toolkit),
         allowance: allowanceReads, // what a write's or archive's preflight reads it through
+        readScope: wireReadScope(allowanceReads), // a read's place, for a narrowed trusted source
       },
       // Agents changing connection access (spec `agent-grant-autonomy` phases 2-3).
       accessChangeDeps: {
@@ -293,7 +295,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
       ...telemetryDestinationDepsFor(telemetryDestinations),
-      ...publishingDepsFor(() => refs.meshCore), // published pages (publish-and-share §8)
+      ...publishingDepsFor(() => refs.meshCore, roomStore), // published pages (publish-and-share §8)
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.

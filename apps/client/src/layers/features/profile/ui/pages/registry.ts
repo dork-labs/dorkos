@@ -67,6 +67,12 @@ const PROFILE_PAGES: Partial<Record<ProfilePageId, ProfilePageDefinition>> = {
       import('./PullRequestsPage').then((m) => ({ default: m.PullRequestsPage }))
     ),
   },
+  'published-pages': {
+    title: 'Published pages',
+    component: lazy(() =>
+      import('./PublishedPagesPage').then((m) => ({ default: m.PublishedPagesPage }))
+    ),
+  },
   tasks: {
     title: 'Schedules',
     component: lazy(() => import('./TasksPage').then((m) => ({ default: m.TasksPage }))),
