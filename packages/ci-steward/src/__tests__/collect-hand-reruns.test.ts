@@ -93,6 +93,13 @@ describe('handReruns', () => {
   it('leaves pr null when GitHub no longer links the run to a PR', () => {
     expect(handReruns([run({ pull_requests: [] })], DAY)[0]!.pr).toBeNull();
   });
+
+  it('keeps a plain branch name and drops any other (a fork author picks it)', () => {
+    expect(handReruns([run({ head_branch: 'fix/a-b_c.1' })], DAY)[0]!.branch).toBe('fix/a-b_c.1');
+    for (const bad of ['has space', 'x'.repeat(101), 'emoji-✓', '', null]) {
+      expect(handReruns([run({ head_branch: bad })], DAY)[0]!.branch).toBeNull();
+    }
+  });
 });
 
 describe('fillHandRerunPrs', () => {
@@ -109,6 +116,37 @@ describe('fillHandRerunPrs', () => {
     });
     fillHandRerunPrs(gh, 'o/r', items, runs);
     expect(items[0]!.pr).toBe(7);
+  });
+
+  it('credits no PR when several share the commit and none is on the run s branch', () => {
+    const runs = [run({ pull_requests: [] })];
+    const many = handReruns(runs, DAY);
+    fillHandRerunPrs(
+      replayGh({
+        rest: {
+          'repos/o/r/commits/aaa/pulls?per_page=10': [
+            { number: 9, head: { ref: 'other' } },
+            { number: 8, head: { ref: 'another' } },
+          ],
+        },
+      }),
+      'o/r',
+      many,
+      runs
+    );
+    expect(many[0]!.pr).toBeNull();
+    const lone = handReruns(runs, DAY);
+    fillHandRerunPrs(
+      replayGh({
+        rest: {
+          'repos/o/r/commits/aaa/pulls?per_page=10': [{ number: 9, head: { ref: 'other' } }],
+        },
+      }),
+      'o/r',
+      lone,
+      runs
+    );
+    expect(lone[0]!.pr).toBe(9);
   });
 
   it('leaves pr null when the read fails or the budget is spent', () => {

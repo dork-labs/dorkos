@@ -49,6 +49,14 @@ export const PIPELINE_ACTORS: ReadonlySet<string> = new Set([
   'dorkos-merge-tail[bot]',
 ]);
 
+/** A branch name the snapshot may carry; anything else (a fork's name included) is dropped. */
+const BRANCH_SHAPE = /^[A-Za-z0-9._/-]{1,100}$/;
+
+/** The head branch if it has a plain shape, else null: a fork PR's author picks this text. */
+export function safeBranch(branch: string | null | undefined): string | null {
+  return typeof branch === 'string' && BRANCH_SHAPE.test(branch) ? branch : null;
+}
+
 /**
  * The day's hand re-runs, oldest first, with `pr` from the run's own links
  * (null when GitHub no longer links one; `fillHandRerunPrs` looks those up).
@@ -69,7 +77,7 @@ export function handReruns(runs: readonly Run[], day: string): HandRerun[] {
     )
     .map((r) => ({
       pr: r.pull_requests?.[0] ?? null,
-      branch: r.head_branch,
+      branch: safeBranch(r.head_branch),
       run_id: r.id,
       attempt: r.run_attempt,
       actor: r.triggering_actor!,
@@ -83,7 +91,7 @@ export function handReruns(runs: readonly Run[], day: string): HandRerun[] {
 /**
  * Fill in `pr` for hand re-runs GitHub no longer links to one (a merged PR's
  * runs lose their `pull_requests`), with one `commits/{sha}/pulls` read per
- * head SHA. The PR whose head branch matches wins, else the first. A failed
+ * head SHA. The PR whose head branch matches wins, else a lone PR. A failed
  * read, or a spent budget, leaves `pr` null: the branch still names it.
  *
  * @param gh - The client.
@@ -111,7 +119,11 @@ export function fillHandRerunPrs(
           number?: unknown;
           head?: { ref?: unknown };
         }[];
-        const hit = prs.find((p) => p.head?.ref === item.branch) ?? prs[0];
+        // A commit shared by several PRs is credited only to the one whose
+        // branch matches; with no match, only a lone PR is unambiguous.
+        const hit =
+          prs.find((p) => item.branch !== null && p.head?.ref === item.branch) ??
+          (prs.length === 1 ? prs[0] : undefined);
         bySha.set(sha, Number.isInteger(hit?.number) ? Number(hit!.number) : null);
       } catch (e) {
         if (e instanceof BudgetExhausted) return items;
