@@ -42,7 +42,7 @@ import {
   setWelcomeDeps,
 } from '../services/core/onboarding/welcome-capability.js';
 import { DORKBOT_AGENT_NAME } from '../services/mesh/ensure-dorkbot.js';
-import { isDorkBotOn } from '../services/mesh/dorkbot/dorkbot-switch.js';
+import { isDorkBotOn } from '../lib/dorkbot/dorkbot-switch.js';
 import { getRoomService } from '../services/rooms/index.js';
 import { storeDoeCredential } from '../services/runtimes/connect/doe-credentials.js';
 import type { PresetFetch } from '../services/runtimes/doe/presets.js';

@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { NO_AGENT_DORKBOT_OFF_MESSAGE, isDorkBotOn } from '../../mesh/dorkbot/dorkbot-switch.js';
+import { NO_AGENT_DORKBOT_OFF_MESSAGE, isDorkBotOn } from '../../../lib/dorkbot/dorkbot-switch.js';
 import { folderMayHoldTurns } from '../../core/computer-reads/computer-reads.js';
 import { isProtectedPath } from '../../core/protected-paths/protected-path-check.js';
 import { protectedPathRoots } from '../../core/protected-paths/protected-path-roots.js';

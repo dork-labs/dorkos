@@ -112,7 +112,7 @@ export const serverEnvSchema = z.object({
   // The gateway also needs Relay and Mesh running.
   DORKOS_A2A_ENABLED: boolFlag,
   // Overrides `agents.dorkBot` when set (spec `send-to-an-agent` §13): `off` boots with no
-  // DorkBot. Never removes one that exists (services/mesh/dorkbot-switch.ts).
+  // DorkBot. Never removes one that exists (lib/dorkbot/dorkbot-switch.ts).
   DORKOS_DORKBOT: z.enum(['on', 'off']).optional(),
   // DOR-3858: turns from someone other than the owner on Telegram, Slack or in a room carry the
   // outsider mark, so raises, grants, connector sends and destructive actions ask a person or are

@@ -22,11 +22,8 @@ import { initBoundary } from '../../../lib/boundary.js';
 import { postFirstRunWelcome } from '../../core/onboarding/welcome.js';
 import { guardRunPlacement } from '../../tasks/execution/run-place-guard.js';
 import { DORKBOT_OFF_MESSAGE } from '@dorkos/shared/dorkbot-templates';
-import {
-  NO_AGENT_DORKBOT_OFF_MESSAGE,
-  ensureDorkBotUnlessOff,
-  isDorkBotOn,
-} from '../dorkbot/dorkbot-switch.js';
+import { NO_AGENT_DORKBOT_OFF_MESSAGE, isDorkBotOn } from '../../../lib/dorkbot/dorkbot-switch.js';
+import { ensureDorkBotUnlessOff } from '../dorkbot/dorkbot-switch.js';
 
 let tmpRoot: string;
 let dorkHome: string;

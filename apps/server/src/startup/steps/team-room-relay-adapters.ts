@@ -42,7 +42,7 @@ import {
 } from '../../services/notifications/escalation-service.js';
 import { needsScheduleApprovalAttention } from '../../services/tasks/schedule-permission-clamp.js';
 import { resolveScheduleParkPayload } from '../../services/notifications/emitters/schedule-park.js';
-import { isDorkBotOn } from '../../services/mesh/dorkbot/dorkbot-switch.js';
+import { isDorkBotOn } from '../../lib/dorkbot/dorkbot-switch.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { WireRoomsResult } from './rooms.js';

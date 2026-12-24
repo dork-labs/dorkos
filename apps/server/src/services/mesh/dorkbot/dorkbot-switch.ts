@@ -1,35 +1,13 @@
 /**
- * The DorkBot switch (spec `send-to-an-agent` §13): whether this server makes
- * DorkBot, and the sentences a feature that needs it says when it is off.
- *
- * `agents.dorkBot` in config, with `DORKOS_DORKBOT` winning when set. Off means
- * boot never creates DorkBot; it never removes one that exists, because a
+ * Boot's DorkBot step under the switch (spec `send-to-an-agent` §13; the switch
+ * itself is `lib/dorkbot/dorkbot-switch`). Off means boot never creates DorkBot; it never removes one that exists, because a
  * system agent cannot be unregistered.
  *
  * @module services/mesh/dorkbot/dorkbot-switch
  */
 import type { MeshCore } from '@dorkos/mesh';
-import { DORKBOT_OFF_MESSAGE } from '@dorkos/shared/dorkbot-templates';
-import { env } from '../../../env.js';
-import { configManager } from '../../core/config-manager.js';
+import { isDorkBotOn } from '../../../lib/dorkbot/dorkbot-switch.js';
 import { ensureDorkBot } from '../ensure-dorkbot.js';
-
-/** What a background task with no agent of its own answers while the switch is off. */
-export const NO_AGENT_DORKBOT_OFF_MESSAGE = `No agent to run this. ${DORKBOT_OFF_MESSAGE}`;
-
-/**
- * Whether this server makes DorkBot. Before config is loaded (a unit test that
- * never starts it) it reads as on, today's behaviour.
- *
- * @param stored - The stored `agents.dorkBot`; read from config when omitted.
- * @param override - `DORKOS_DORKBOT`, which wins when set.
- */
-export function isDorkBotOn(
-  stored: 'on' | 'off' | undefined = configManager?.get('agents')?.dorkBot,
-  override: 'on' | 'off' | undefined = env.DORKOS_DORKBOT
-): boolean {
-  return (override ?? stored ?? 'on') === 'on';
-}
 
 /**
  * Boot's DorkBot step: make sure DorkBot exists, unless the switch is off. Off,
