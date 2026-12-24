@@ -325,9 +325,9 @@ function isAgentNamePart(name: string, knownDigests: ReadonlySet<string>): boole
  * Slug folders in one projects root that name a room worktree of a registered
  * agent, whether or not that worktree is still on disk.
  *
- * The one shape this misses is a slug the SDK truncated past 200 characters (its
- * hash suffix replaces the digest); a worktree still on disk is found by its
- * path instead, so only a reaped worktree with a very long path is left behind.
+ * It misses a slug the SDK cut (past 200, or 143 where Linux refuses long names:
+ * a hash replaces the digest), so its pattern uses the UNCUT rooms slug. A live
+ * worktree is found by its path instead; only a long reaped one is left behind.
  *
  * A folder that has the shape and ends in a registered agent's digest but whose
  * name part is refused is not moved, and is named in the marker's `nearMisses`
@@ -656,7 +656,7 @@ export async function migrateRoomTranscripts(
     const projects = path.join(root, 'projects');
     const sources = new Map<string, string>();
     for (const { path: worktree, agentPath } of worktrees) {
-      if (agentPath !== null) sources.set(projectSlug(worktree), agentPath);
+      if (agentPath !== null) sources.set(projectSlug(worktree, root), agentPath);
     }
     for (const [slug, agentPath] of await reapedWorktreeSlugs(
       projects,
@@ -670,7 +670,7 @@ export async function migrateRoomTranscripts(
     for (const [slug, agentPath] of sources) {
       await moveSlugFolder(
         path.join(projects, slug),
-        path.join(projects, projectSlug(agentPath)),
+        path.join(projects, projectSlug(agentPath, root)),
         now.getTime(),
         tally
       );

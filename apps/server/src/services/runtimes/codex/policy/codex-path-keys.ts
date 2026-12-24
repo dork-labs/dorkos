@@ -12,7 +12,7 @@
  *   whatever the path holds (the `.` subpath has no glob characters);
  * - a backslash in a glob escapes the next character, so `a\b` matches `ab`.
  *   `\\` matches it on macOS, but Linux searches from the text before the
- *   first glob character as a real folder (read in codex-rs `split_pattern_for_ripgrep`),
+ *   first glob character as a real folder (read in codex-rs `split_glob_pattern`),
  *   and `a\\b` is no folder there; `[\\]` misses it on macOS. No spelling
  *   holds on both, so a glob over such a folder refuses instead.
  *

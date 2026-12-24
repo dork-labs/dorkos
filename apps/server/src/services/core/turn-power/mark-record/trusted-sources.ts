@@ -23,7 +23,9 @@
  * - the source lacks what its match needs: a shell command or page that may have reached another
  *   host too (`soleHost`), a repo it did not name alone (`soleRepo`), a file whose real path is
  *   not known;
- * - the entry is narrowed to a place inside a connection, which no read names yet;
+ * - the entry is narrowed to a place inside a connection, and the read's source carries no proven
+ *   `scope` for that same place (kind and value): only the connector read sets one, after proving
+ *   it in the same call (`connectors/execution/read-scope/`);
  * - the read is of a room's attachments, which anyone in the room can write, whatever folder
  *   entry would cover the path.
  *
@@ -34,7 +36,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { TrustedSourceSchema, type TrustedSource } from '@dorkos/shared/permissions';
+import {
+  connectionScopeValue,
+  TrustedSourceSchema,
+  type TrustedSource,
+} from '@dorkos/shared/permissions';
 import { logger } from '../../../../lib/logger.js';
 import type { MarkRecordSource } from './mark-source.js';
 
@@ -106,12 +112,18 @@ function pathCovers(entryPath: string, repo: string): boolean {
 /** Whether one entry covers one source. */
 function covers(entry: TrustedSource, source: MarkRecordSource): boolean {
   switch (source.kind) {
-    case 'connector':
+    case 'connector': {
+      if (entry.kind !== 'connection' || entry.connectionId !== source.connectionId) return false;
+      if (entry.scope === undefined) return true;
+      // A narrowed entry matches only the place the server proved this read came from.
+      const want = connectionScopeValue(entry.scope.kind, entry.scope.value);
       return (
-        entry.kind === 'connection' &&
-        entry.scope === undefined &&
-        entry.connectionId === source.connectionId
+        want !== undefined &&
+        source.scope !== undefined &&
+        source.scope.kind === entry.scope.kind &&
+        source.scope.value === want
       );
+    }
     case 'shell-network':
     case 'web': {
       if (entry.kind !== 'host' || source.soleHost !== true || !source.host) return false;
@@ -176,6 +188,29 @@ export function trustedSourceFor(
   } catch (err) {
     logger.debug('[trusted-sources] could not check a source; it marks', { err: String(err) });
     return undefined;
+  }
+}
+
+/**
+ * Whether any entry narrows this connection to a place inside it, read now: a connector read only
+ * spends the extra reads that prove its place when one could match. Answers no when the list can't
+ * be read.
+ *
+ * @param connectionId - The connection the server verified.
+ */
+export function connectionIsNarrowed(connectionId: string): boolean {
+  try {
+    return (port?.list() ?? []).some((raw) => {
+      const entry = TrustedSourceSchema.safeParse(raw);
+      return (
+        entry.success &&
+        entry.data.kind === 'connection' &&
+        entry.data.connectionId === connectionId &&
+        entry.data.scope !== undefined
+      );
+    });
+  } catch {
+    return false;
   }
 }
 

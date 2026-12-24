@@ -92,6 +92,8 @@ export function codexTurnParams(
     // Sent every turn (they are sticky): a mode or model change between turns lands.
     cwd: request.cwd,
     approvalPolicy: approvalPolicyFor(request.settings),
+    // Approvals go to a person, never Codex's automatic review (its default since 0.180).
+    approvalsReviewer: 'user',
     permissions: codexPermissionProfile(request.settings),
     ...(request.settings.model !== undefined ? { model: request.settings.model } : {}),
     ...(effort !== undefined ? { effort } : {}),

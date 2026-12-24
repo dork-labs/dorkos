@@ -13,6 +13,7 @@ import { createShellRefusalRecorder, type AuditToolHookOptions } from '../audit-
 import { resolveClaudeRootSet } from '../claude-config-dir.js';
 import type { CeilingedMode } from '../turn-permission.js';
 import { heldShellFolders, type FolderHold } from '../folder-settings/dev-link-deny.js';
+import { failClosed } from '../tool-gate/mcp-tool-guards.js';
 import { goingOnWithoutCheck, guardHost } from './guard-service.js';
 import type { ShellGuardRoots } from './shell-check.js';
 import { createShellPathGuardHook } from './shell-path-guard.js';
@@ -137,7 +138,7 @@ export function shellGuardMatcher(
   session: CeilingedMode<PermissionModeId> & { sdkSessionId?: string },
   launch: ShellGuardLaunch
 ): HookCallbackMatcher {
-  return {
+  return failClosed({
     matcher: 'Bash|Monitor|PowerShell',
     hooks: [
       createShellPathGuardHook(session, {
@@ -149,5 +150,5 @@ export function shellGuardMatcher(
         log: logger,
       }),
     ],
-  };
+  });
 }

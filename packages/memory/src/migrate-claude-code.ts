@@ -39,11 +39,8 @@ export interface MigrationInput {
   accountDirs: readonly string[];
   /** The agents on this machine, from the registry. */
   agents: readonly MigrationAgent[];
-  /**
-   * Claude Code's project slug for a path: how the agent's path is matched to a
-   * memory folder. Passed in so the planner uses exactly the runtime's own rule.
-   */
-  slugOf: (agentPath: string) => string;
+  /** Claude Code's project slug for a path in one account folder (the runtime's own rule; a Linux account that refuses long names cuts them). */
+  slugOf: (agentPath: string, accountDir: string) => string;
   /** Today, `YYYY-MM-DD`: the date every migrated note records. */
   date: string;
   /**
@@ -149,15 +146,16 @@ const MAX_CLASH_SUFFIX = 100;
  * @param input - The accounts, the agents, the slug rule and today's date.
  */
 export async function planClaudeMemoryMigration(input: MigrationInput): Promise<MigrationPlan> {
-  const bySlug = new Map<string, MigrationAgent | 'two-agents'>();
-  for (const agent of input.agents) {
-    const slug = input.slugOf(agent.path);
-    const seen = bySlug.get(slug);
-    bySlug.set(
-      slug,
-      seen && seen !== 'two-agents' && seen.path !== agent.path ? 'two-agents' : agent
-    );
-  }
+  const agentsBySlug = (accountDir: string) => {
+    const bySlug = new Map<string, MigrationAgent | 'two-agents'>();
+    for (const agent of input.agents) {
+      const slug = input.slugOf(agent.path, accountDir);
+      const seen = bySlug.get(slug);
+      const two = seen && seen !== 'two-agents' && seen.path !== agent.path;
+      bySlug.set(slug, two ? 'two-agents' : agent);
+    }
+    return bySlug;
+  };
 
   const plans = new Map<string, AgentMigrationPlan>();
   const unmatched: UnmatchedFolder[] = [];
@@ -169,6 +167,7 @@ export async function planClaudeMemoryMigration(input: MigrationInput): Promise<
     const account = path.basename(accountDir).replace(/^\./, '');
     const named = !/^claude\d*$/.test(account) && !input.includeAccounts?.includes(account);
     const projects = path.join(accountDir, 'projects');
+    const bySlug = agentsBySlug(accountDir);
     for (const slug of (await listOrEmpty(projects)).sort()) {
       const folder = path.join(projects, slug, 'memory');
       const files = (await listOrEmpty(folder)).filter((file) => file.endsWith('.md')).sort();

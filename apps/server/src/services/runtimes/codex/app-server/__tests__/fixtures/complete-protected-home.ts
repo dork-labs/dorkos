@@ -10,9 +10,9 @@ export const FIXTURE_BACKUP_NAME = '.claude.json.backup.1794126006599';
 /** What a complete synthetic home leaves out. Every default plants everything. */
 export interface CompleteHostOptions {
   /**
-   * Opt out of the Claude Code sign-in backups. Only for rows that must start
-   * at Full, which Codex 0.163 on Linux refuses while a backup sits in a
-   * hidden folder (DOR-3965); the pinned refusal rows cover that case.
+   * Opt out of the Claude Code sign-in backups. Only for rows that start at
+   * Full, which Codex 0.163 on Linux refused while a backup sat in a hidden
+   * folder (DOR-3965); the Full backup rows cover that case.
    */
   withoutClaudeBackups?: boolean;
 }

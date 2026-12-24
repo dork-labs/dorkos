@@ -48,6 +48,7 @@ vi.mock('@/layers/entities/config', () => ({
   useConfig: () => ({ data: {} }),
   usePanelTabPlacements: () => [],
   useSetPanelTabPlacement: () => ({ setPlacement: vi.fn(), isPending: false }),
+  usePublishedPagesAvailable: () => false,
 }));
 
 vi.mock('react-resizable-panels', async () => {
@@ -234,9 +235,6 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-// Helper to create a minimal LucideIcon stub
-const MockIcon = () => null;
-
 function makeContribution(
   id: string,
   overrides: Partial<RightPanelContribution> = {}
@@ -244,7 +242,8 @@ function makeContribution(
   return {
     id,
     title: `Tab ${id}`,
-    icon: MockIcon as unknown as RightPanelContribution['icon'],
+    // A minimal LucideIcon stub.
+    icon: (() => null) as unknown as RightPanelContribution['icon'],
     component: () => <div data-testid={`tab-content-${id}`}>Content {id}</div>,
     ...overrides,
   };
