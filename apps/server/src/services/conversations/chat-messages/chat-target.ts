@@ -3,7 +3,7 @@
  * (spec `spin-off-chats` §4).
  *
  * `to` is tried as an agent first, through the one send resolver
- * (`@dorkos/shared/send-target`): an agent id or a `dork:agent:`
+ * (`lib/sends/send-target`): an agent id or a `dork:agent:`
  * reference sends to the DM chat the sending agent keeps with that agent. A
  * `dork:` name that is no agent is refused there. Otherwise it is a chat id, which must be
  * one this server bound and one a chat may write into
@@ -18,7 +18,11 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 import { DORK_SCHEME } from '@dorkos/shared/dork-ref';
-import { ADDRESSES_NOT_YET, resolveSendTarget, SEND_TO_AN_AGENT } from '@dorkos/shared/send-target';
+import {
+  ADDRESSES_NOT_YET,
+  resolveSendTarget,
+  SEND_TO_AN_AGENT,
+} from '../../../lib/sends/send-target.js';
 import type { ChatMessageKind } from '@dorkos/shared/chat-messages';
 import type { SessionFacts } from '../../extensions/agent-send/agent-send-defaults.js';
 import { ChatMessageError } from './chat-message-error.js';

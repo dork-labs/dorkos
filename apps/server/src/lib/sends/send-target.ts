@@ -12,13 +12,13 @@
  * check refuses learns nothing about whether the agent exists.
  *
  * Shared by every door: `chat.send`'s agent branch calls it, and `agent.send`
- * will. It lives here, pure, so each server domain reaches the same code
+ * will. It lives in `lib/`, pure, so each server domain reaches the same code
  * without importing another domain.
  *
- * @module shared/send-target
+ * @module lib/sends/send-target
  */
-import { parseDorkAddress } from './dork-address.js';
-import { DORK_ID_PATTERN, DORK_SCHEME, parseAnyDorkReference } from './dork-ref.js';
+import { DORK_ID_PATTERN, DORK_SCHEME, parseAnyDorkReference } from '@dorkos/shared/dork-ref';
+import { parseEntityRef } from '@dorkos/shared/entity-ref';
 
 /** The detail a missing agent and a refused one both get, word for word (§5.3). */
 export const NO_AGENT_TO_SEND_TO = 'No agent you can send to has that name.';
@@ -93,6 +93,9 @@ function nameOf(to: string): SendTargetResolution {
   // An address needs this install's own space slug to match its space part (§5.1).
   // Until item 2 brings one, a well-formed address gets its own answer instead of
   // a "not found" that would read as "no such agent".
-  if (parseDorkAddress(to).ok) return { ok: false, reason: 'address-unsupported' };
+  const entity = parseEntityRef(to);
+  if (!entity.ok && entity.reason === 'is-address') {
+    return { ok: false, reason: 'address-unsupported' };
+  }
   return NOT_FOUND;
 }

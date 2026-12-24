@@ -761,10 +761,6 @@
       "types": "./src/dork-ref.ts",
       "default": "./dist/dork-ref.js"
     },
-    "./send-target": {
-      "types": "./src/send-target.ts",
-      "default": "./dist/send-target.js"
-    },
     "./entity-ref": {
       "types": "./src/entity-ref.ts",
       "default": "./dist/entity-ref.js"
