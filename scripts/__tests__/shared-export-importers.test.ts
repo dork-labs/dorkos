@@ -110,6 +110,10 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     'The agent facts port between the space side and the computer side (C18, DOR-5462); both sides live in the server today.',
   'approval-text':
     'The asks port between the space side and the computer side (C14, DOR-5459); both sides live in the server today.',
+  'secret-text':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the audit log's redaction and a turn's context record sweep free text for credentials with the same rules. Both sides live in the server today.",
+  'mcp-limits':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the space side's MCP routes and a runtime's connector listener bound a request the same way. Both sides live in the server today.",
   'consent-entries':
     'The asks port between the space side and the computer side (C14, DOR-5459); both sides live in the server today.',
   'folder-allows-card':
