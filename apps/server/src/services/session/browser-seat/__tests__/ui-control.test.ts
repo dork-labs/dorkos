@@ -3,7 +3,7 @@ import { createDb, runMigrations, type Db } from '@dorkos/db';
 import type { RawSessionEvent } from '../../session-state-projector.js';
 import type { UiState } from '@dorkos/shared/types';
 import { CanvasDocumentStore, CanvasService, setCanvasService } from '../../../canvas/index.js';
-import { CapabilityToolError } from '../../../core/capabilities/index.js';
+import { KitToolError } from '../../../core/capability-kit/capability-kit.js';
 import { logger } from '../../../../lib/logger.js';
 import { roomErrorStatus } from '../../../../routes/room-error-response.js';
 import { controlUi, getUiState, type UiCallerContext } from '../ui-control.js';
@@ -49,7 +49,7 @@ async function control(
   try {
     return { payload: await controlUi(args, caller), isError: false };
   } catch (err) {
-    if (err instanceof CapabilityToolError) {
+    if (err instanceof KitToolError) {
       return { payload: err.payload as Record<string, unknown>, isError: true };
     }
     throw err;
@@ -254,9 +254,9 @@ describe('a surface with no session', () => {
   });
 
   it('get_ui_state returns an error instead of fabricated defaults', async () => {
-    await expect(getUiState({})).rejects.toBeInstanceOf(CapabilityToolError);
+    await expect(getUiState({})).rejects.toBeInstanceOf(KitToolError);
     await getUiState({}).catch((err: unknown) => {
-      const payload = (err as CapabilityToolError).payload as Record<string, unknown>;
+      const payload = (err as KitToolError).payload as Record<string, unknown>;
       expect(payload.error).toMatch(/require an attached interactive session/i);
       expect(payload.canvas).toBeUndefined();
     });
@@ -316,9 +316,9 @@ describe('get_ui_state when the room service is not there', () => {
     // held it; this one did not until it was asked to (round-1 review, finding 6).
     uiTurnFacts.bindTurn(SESSION, { roomTurn: { roomId: 'r', authorId: 'a', turnId: 't' } });
 
-    await expect(getUiState(withInnerReads(CALLER))).rejects.toBeInstanceOf(CapabilityToolError);
+    await expect(getUiState(withInnerReads(CALLER))).rejects.toBeInstanceOf(KitToolError);
     await getUiState(withInnerReads(CALLER)).catch((err: unknown) => {
-      const payload = (err as CapabilityToolError).payload as Record<string, unknown>;
+      const payload = (err as KitToolError).payload as Record<string, unknown>;
       expect(payload.surface).toBe('room');
       expect(payload.roomId).toBe('r');
       expect(String(payload.error)).toMatch(/could not be reached/i);

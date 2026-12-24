@@ -410,7 +410,7 @@
     "session -> canvas": 2,
     "session -> core": 19,
     "session -> core/approvals": 1,
-    "session -> core/capabilities": 6,
+    "session -> core/capabilities": 4,
     "session -> core/cloud": 3,
     "session -> core/openapi": 4,
     "session -> core/project-root": 1,

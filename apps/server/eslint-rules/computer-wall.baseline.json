@@ -381,18 +381,13 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/browser-seat/devtools-reads.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/browser-seat/protected-file-checks.ts": {
       "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
     "src/services/session/browser-seat/ui-control.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },

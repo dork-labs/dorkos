@@ -22,7 +22,7 @@ import {
   sessionScope,
   setCanvasService,
 } from '../../../canvas/index.js';
-import { CapabilityToolError } from '../../../core/capabilities/index.js';
+import { KitToolError } from '../../../core/capability-kit/capability-kit.js';
 import { initBoundary } from '../../../../lib/boundary.js';
 import { setRoomRepoService, setRoomService } from '../../../rooms/index.js';
 import {
@@ -61,7 +61,7 @@ async function control(
     const caller = withInnerReads({ sessionId: SESSION, cwd: agent, identity });
     return { payload: await controlUi(args, caller), isError: false };
   } catch (err) {
-    if (err instanceof CapabilityToolError) {
+    if (err instanceof KitToolError) {
       return { payload: err.payload as Record<string, unknown>, isError: true };
     }
     throw err;
