@@ -39,8 +39,7 @@ import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
-import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
-import { workRunOfChat } from './run-background-work.js';
+import { backgroundWorkOf, type BackgroundWorkOfRuns } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
 import { isUndecided, type RunBootOptions } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
@@ -146,10 +145,11 @@ export interface RunRecord {
   wakes: WakeStore;
   /** What people see of watches (one-wake §8): a chat's set, fences by nonce, mini apps. */
   wakeView: WakeView;
-  /** A stop or pause asked after a chat's turn ended, onto that run, for its background work (C11-3). */
-  afterEndStop: (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined;
-  /** The run of a chat that registered a background item: where a task stop goes (W9 part 2). */
-  workRunOf: (chatId: string, backgroundWorkId: string) => string | undefined;
+  /**
+   * The runs' background work: a stop or pause asked after a chat's turn ended
+   * (C11-3), and the run a background item belongs to, for a task stop (W9 part 2).
+   */
+  work: BackgroundWorkOfRuns;
   /** After a restart, before the worker's first pass: a room slot per live room run (§3.10). */
   rebuildRoomSlots: () => void;
 }
@@ -442,8 +442,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
       chat: (chatKey) => chatWakesOf(db, chatKey, viewDeps),
       appsByNonce: (chatKeys, nonces) => wakeAppsByNonce(db, chatKeys, nonces),
     },
-    afterEndStop: afterEndStopWriter(db, store, opts.endedRunOf),
-    workRunOf: workRunOfChat(db, store, chatKeyOf),
+    work: backgroundWorkOf(db, store, opts.endedRunOf, chatKeyOf),
     rebuildRoomSlots: () => {
       const slotted = seat();
       if (!slotted) return;
@@ -660,7 +659,7 @@ export function recordStopRequest(
   try {
     const chatKey = chatKeyOf(sessionId);
     // With no live turn, onto the run that ended last, for its background work (C11-3).
-    return writeStopRequest(store, chatKey, request) ?? installed?.afterEndStop(chatKey, request);
+    return writeStopRequest(store, chatKey, request) ?? installed?.work.stopEnded(chatKey, request);
   } catch (err) {
     logger.warn('[runs] could not record a stop request', {
       sessionId,

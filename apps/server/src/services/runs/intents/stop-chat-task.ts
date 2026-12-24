@@ -32,7 +32,7 @@ export async function stopChatTask(
   fallback: Pick<AgentRuntime, 'stopTask'>
 ): Promise<InterruptReceipt> {
   const record = getRunRecord();
-  const runId = record?.workRunOf(sessionId, taskId);
+  const runId = record?.work.runOf(sessionId, taskId);
   const viaPort =
     runId !== undefined ? await record?.port.stop(runId, undefined, taskId) : undefined;
   return viaPort ?? fallback.stopTask(sessionId, taskId);

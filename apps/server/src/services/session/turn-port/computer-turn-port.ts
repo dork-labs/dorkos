@@ -94,8 +94,11 @@ import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
 import type { AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import { answerRunTurnWith } from './intents/answer-run-turn.js';
-import { holdsChatBackground, stopChatBackground } from './stop-background-work.js';
-import { stopRunTaskWith } from './intents/stop-run-task.js';
+import {
+  holdsChatBackground,
+  stopChatBackground,
+  stopRunTaskWith,
+} from './stop-background-work.js';
 import {
   launchReadsOf,
   wakeOnlyBounds,

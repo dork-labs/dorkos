@@ -15,6 +15,7 @@
 import { eq, runBackgroundWork, type Db } from '@dorkos/db';
 import { SESSIONS } from '../../../config/constants.js';
 import type { RunStopRequest, RunStore } from '../run-store.js';
+import { workRunOfChat } from '../run-background-work.js';
 
 /**
  * Write a stop or pause onto the run the chat's ended-run marker names, for its
@@ -55,18 +56,36 @@ function writeAfterEndStop(
   return undefined;
 }
 
+/** The run record's reads and writes of its runs' background work. */
+export interface BackgroundWorkOfRuns {
+  /**
+   * Write a stop or pause asked after a chat's turn ended onto the run the
+   * chat's ended-run marker names, for its background work (C11-3).
+   */
+  stopEnded: (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined;
+  /**
+   * The run of a chat that registered a background item, the newest when more
+   * than one did: where a task stop goes (W9 part 2). `undefined` for none.
+   */
+  runOf: (chatId: string, backgroundWorkId: string) => string | undefined;
+}
+
 /**
- * The run record's writer of a stop or pause asked after a chat's turn ended:
- * onto the run the chat's ended-run marker names, read from `endedRunOf`.
+ * The run record's background work, over the machine store.
  *
  * @param db - The machine store.
  * @param store - The run record.
  * @param endedRunOf - The run a chat's ended-run marker names in this process, if wired.
+ * @param chatKeyOf - A chat's key, from any id it answers to.
  */
-export function afterEndStopWriter(
+export function backgroundWorkOf(
   db: Db,
   store: RunStore,
-  endedRunOf: ((chatKey: string) => string | undefined) | undefined
-): (chatKey: string, request: Pick<RunStopRequest, 'by' | 'via'>) => undefined {
-  return (chatKey, request) => writeAfterEndStop(db, store, endedRunOf?.(chatKey), request);
+  endedRunOf: ((chatKey: string) => string | undefined) | undefined,
+  chatKeyOf: (chatId: string) => string
+): BackgroundWorkOfRuns {
+  return {
+    stopEnded: (chatKey, request) => writeAfterEndStop(db, store, endedRunOf?.(chatKey), request),
+    runOf: workRunOfChat(db, store, chatKeyOf),
+  };
 }
