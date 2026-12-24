@@ -91,12 +91,17 @@ export function PageRowMeta({ page, parts }: { page: PageRow; parts: MetaParts }
   }
   return (
     <p className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs">
-      {items.map((item, index) => (
-        <Fragment key={index}>
-          {index > 0 && <span aria-hidden>·</span>}
-          {item}
-        </Fragment>
-      ))}
+      {/* Each dot stays with the part after it, so a wrapped line never ends on one. */}
+      {items.map((item, index) =>
+        index === 0 ? (
+          <Fragment key={index}>{item}</Fragment>
+        ) : (
+          <span key={index} className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
+            <span aria-hidden>·</span>
+            {item}
+          </span>
+        )
+      )}
     </p>
   );
 }
