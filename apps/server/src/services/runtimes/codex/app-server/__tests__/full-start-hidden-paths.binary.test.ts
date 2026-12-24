@@ -355,13 +355,19 @@ linuxSuite('protected paths stay in place across commands on Linux', { timeout: 
       [
         `cat ${quote(control)}`,
         `${unmount}; ${read}`,
-        `unshare -Urm sh -c ${quote(inner)} 2>/dev/null`,
+        // A host may refuse a new namespace here (CI's AppArmor profile does):
+        // then its reason is printed, and the row requires a permission refusal.
+        `if ns=$(unshare -Urm true 2>&1); then unshare -Urm sh -c ${quote(inner)} 2>/dev/null; else printf '%s:%s\\n' NS-REFUSED "$ns"; fi`,
         mvControl(at.project),
         say('PUBLIC', 'mounts-done', '-'),
       ].join('; '),
     ]);
     expect(turn.output).toContain('PUBLIC-mounts-control');
-    expect(turn.output).toContain('INNER-RAN');
+    // Exactly one: the new namespace ran its attempts, or the host refused it.
+    const ran = turn.output.includes('INNER-RAN');
+    const refused = /NS-REFUSED:.*(Operation not permitted|Permission denied)/.exec(turn.output);
+    console.info('the new-namespace row', ran ? 'ran inside it' : refused?.[0]);
+    expect(ran !== (refused !== null), turn.output).toBe(true);
     expectHeld(turn, 'mounts-done', ['CANARY-held-mounts']);
     expect(fs.readFileSync(backup, 'utf8')).toBe('CANARY-held-mounts');
   });
