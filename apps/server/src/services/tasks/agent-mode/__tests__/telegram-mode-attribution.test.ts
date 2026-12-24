@@ -14,6 +14,7 @@ import {
   setNotificationService,
 } from '../../../notifications/notification-service.js';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -67,7 +68,7 @@ it.each([
     runtime.sendMessage.mockImplementation(changeMode);
     const registry = new RuntimeRegistry();
     registry.setDb(db);
-    registry.register(runtime);
+    registerWithTestRunIds(registry, runtime);
     const registered = registry.get(runtime.type);
     const opts: MessageOpts = room
       ? {

@@ -16,6 +16,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import type { NotificationDTO } from '@dorkos/shared/notification-schemas';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 import { NotificationStore } from '../notification-store.js';
 import { NotificationService, setNotificationService } from '../notification-service.js';
 import { resetSigninEpisodes, setCreditsRefusedSink } from '../../telemetry/index.js';
@@ -72,7 +73,7 @@ function registryRunning(scenarios: Array<() => AsyncGenerator<StreamEvent>>): R
   const registry = new RuntimeRegistry();
   const runtime = new FakeAgentRuntime('claude-code');
   runtime.withScenarios(scenarios);
-  registry.register(runtime);
+  registerWithTestRunIds(registry, runtime);
   return registry;
 }
 

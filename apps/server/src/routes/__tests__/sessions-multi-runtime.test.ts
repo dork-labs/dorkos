@@ -68,9 +68,9 @@ import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import type { SessionRouteDeps } from '../../routes/sessions.js';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { sessionMetadata, eq } from '@dorkos/db';
-import type { Db } from '@dorkos/db';
+import { sessionMetadata, eq, type Db } from '@dorkos/db';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import { ClaudeCodeRuntime } from '../../services/runtimes/claude-code/claude-code-runtime.js';
 import { TestModeRuntime } from '../../services/runtimes/test-mode/test-mode-runtime.js';
 import { peekProjector, disposeProjector } from '../../services/session/session-state-projector.js';
@@ -110,8 +110,8 @@ function registerBothRuntimes(db: Db): {
   // (`index.ts`): without it a settings change writes nothing, which is the very
   // path the seeding tests below are about.
   claude.setSessionSettings(runtimeRegistry);
-  runtimeRegistry.register(claude);
-  runtimeRegistry.register(testMode);
+  registerWithTestRunIds(runtimeRegistry, claude);
+  registerWithTestRunIds(runtimeRegistry, testMode);
   runtimeRegistry.setDefault('claude-code');
   return { claude, testMode };
 }
