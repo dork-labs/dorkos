@@ -27,11 +27,14 @@
 #                                                    else SKIP no-pr, pr-closed,
 #                                                    head-moved
 #   - every job finished success, skipped or failure, and every failed job is
-#     a `test-shard (k/n)` job whose failed step runs the suites, or the `test`
-#     fan-in failing only at "Require all shards green"
+#     a `test-shard (k/n)` job whose failed step runs the suites, a job on the
+#     JOB FLAKES table below failed at exactly its one step, or the `test`
+#     fan-in failing only at "Require all shards green" (when a shard failed)
+#     or only at that job's roll-up step (when no shard failed)
 #                                                    else SKIP job-<conclusion>,
 #                                                    other-job-failed,
-#                                                    other-step-failed
+#                                                    other-step-failed,
+#                                                    no-failed-shard
 #   - each failed shard's log names its failing test files, unambiguously
 #     (every "FAIL" line parses; the vitest summaries count exactly those files;
 #     every vitest run that started printed a summary; no unhandled error; every
@@ -40,8 +43,22 @@
 #                                                    unparseable-log,
 #                                                    no-failing-test
 #   - every one of those files is on the list        else SKIP unlisted-failure
+#   - each failed JOB FLAKES job's log contains, as a fixed string, one of the
+#     signatures main's ci/known-job-flakes.txt lists for that job
+#                                                    else SKIP unreadable-log,
+#                                                    unlisted-job-failure
+# Then RERUN known-flake (shards only) or RERUN known-job-flake (a listed job).
 # So a pull request gets at most one automatic retry per head, and only for a
-# failure the list already explains. Any input that cannot be read is a SKIP.
+# failure the lists already explain. Any input that cannot be read is a SKIP.
+#
+# JOB FLAKES. A few jobs other than the shards fail on known races that no test
+# file names (codex-sandbox: a Codex policy check stats a /tmp/.git another
+# binary test creates and removes). Those jobs are named in job_flake_step and
+# job_flake_fanin_step below, each with the one step it may fail at and the one
+# `test` fan-in step that reports it; ci/known-job-flakes.txt then lists, per
+# job, the log lines that explain the failure. A job not in the table is
+# other-job-failed whatever the list says, so the list can never widen the set
+# of jobs. Signatures are matched with grep -F, never as a pattern.
 #
 # The log reading is a heuristic over text the pull request's own tests print,
 # not a proof: a test could print lines that look like a listed flake. That is
@@ -82,7 +99,9 @@
 #
 # Usage:
 #   flake-rerun.sh run <run id> [--dry-run]   live: GH_TOKEN, REPO; FLAKES
-#                                             (default ci/known-flakes.txt)
+#                                             (default ci/known-flakes.txt),
+#                                             JOB_FLAKES (default
+#                                             ci/known-job-flakes.txt)
 #   flake-rerun.sh sweep [--dry-run]          the same, over every open pull
 #                                             request; SWEEP_MAX, SWEEP_JUDGE_MAX,
 #                                             NOW_EPOCH (fixtures only)
@@ -92,11 +111,14 @@
 #     <dir>/head-runs.json  GET actions/workflows/<wf>/runs?head_sha=<sha>
 #     <dir>/pr.json         GET pulls/<n>
 #     <dir>/known-flakes.txt
-#     <dir>/logs/<job id>.log  GET actions/jobs/<job id>/logs, failed shards only
+#     <dir>/known-job-flakes.txt
+#     <dir>/logs/<job id>.log  GET actions/jobs/<job id>/logs, failed shards
+#                              and failed JOB FLAKES jobs only
 #   flake-rerun.sh files <log>                the failing test files a shard log
 #                                             names, as `<label><TAB><path>`
 #   flake-rerun.sh check-list <file>          exit 1 on any entry with no owner
 #                                             or ticket
+#   flake-rerun.sh check-job-list <file>      the same for ci/known-job-flakes.txt
 # Fixtures: scripts/test-flake-rerun.sh. Ledger: ci/ledger/*-flake-rerun.md.
 
 set -uo pipefail
@@ -112,6 +134,85 @@ shard_job_re='^test-shard \([1-9][0-9]*/[1-9][0-9]*\)$'
 # text-only lane. A failure in any other step (install, build, a proof) is not
 # a test failure and is never retried.
 suite_step_re="^(Run the affected packages' test suites|Run every package's test suite|Run the tests a text-only change can reach)( \\(shard [0-9]+/[0-9]+\\))?$"
+
+# JOB FLAKES: the jobs of test.yml other than the shards that may be re-run on
+# a listed log signature, the one step each may fail at, and the one step of
+# the `test` fan-in that reports it. Exit 1 for any other job.
+job_flake_step() {
+  case $1 in
+    codex-sandbox) echo 'Run the real Codex binary and protected-file controls' ;;
+    *) return 1 ;;
+  esac
+}
+job_flake_fanin_step() {
+  case $1 in
+    codex-sandbox) echo 'Require the real Codex sandbox proof green' ;;
+    *) return 1 ;;
+  esac
+}
+
+# The signatures ci/known-job-flakes.txt lists for one job, one per line: lines
+# of exactly `<job><TAB><signature><TAB><owner=… ticket=…>`, the job on the
+# table above, the signature 20 to 200 printable characters with no leading or
+# trailing space. Anything else is ignored, so a bad line can never widen it.
+job_list_entries() { # file, [job: only its signatures]
+  local file=$1 want=${2:-} line job sig meta extra
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    IFS=$'\t' read -r job sig meta extra <<<"$line"
+    [ -z "$extra" ] && [ "$line" = "$job"$'\t'"$sig"$'\t'"$meta" ] || continue
+    job_flake_step "$job" >/dev/null || continue
+    [ -z "$want" ] || [ "$job" = "$want" ] || continue
+    [[ $sig =~ ^[[:print:]]{20,200}$ && $sig != [[:space:]]* && $sig != *[[:space:]] ]] || continue
+    [[ $meta =~ (^|[[:space:]])owner=[^[:space:]]+ ]] || continue
+    [[ $meta =~ (^|[[:space:]])ticket=[A-Z]+-[0-9]+([[:space:]]|$) ]] || continue
+    printf '%s\n' "$sig"
+  done <"$file"
+}
+
+check_job_list() {
+  local file=$1 line bad=0 n=0 total=0
+  [ -r "$file" ] || { echo "flake-rerun: cannot read $file" >&2; return 1; }
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    total=$((total + 1))
+    if [ -z "$(job_list_entries <(printf '%s\n' "$line"))" ]; then
+      echo "flake-rerun: $file:$n: not '<job><TAB><signature, 20-200 chars><TAB>owner=<who> ticket=<KEY-n>' for a job flake-rerun.sh knows" >&2
+      bad=$((bad + 1))
+    fi
+  done <"$file"
+  [ "$bad" -eq 0 ] || return 1
+  echo "flake-rerun: $file: $total entr$([ "$total" -eq 1 ] && echo y || echo ies), each with a known job, an owner and a ticket"
+}
+
+# A job log without timestamps or colour codes.
+clean_log() {
+  sed -E \
+    -e 's/\r$//' \
+    -e 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//' \
+    -e $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' \
+    -e 's/\^\[\[[0-9;?]*[A-Za-z]//g' \
+    "$1"
+}
+
+# Whether a failed JOB FLAKES job's log holds one of its listed signatures, as
+# a fixed string. Exit 1 with a reason on stderr when not.
+job_signature_listed() { # log, signatures (one per line)
+  local log=$1 sigs=$2 sig
+  [ -r "$log" ] && [ -s "$log" ] || { echo unreadable-log >&2; return 1; }
+  # Cleaned to a file first: `grep -q` on a pipe would end it early, and
+  # pipefail would read the writer's SIGPIPE as no match.
+  clean_log "$log" >"$log.clean" 2>/dev/null || { echo unreadable-log >&2; return 1; }
+  while IFS= read -r sig; do
+    [ -n "$sig" ] || continue
+    if grep -qF -e "$sig" "$log.clean"; then return 0; fi
+  done <<<"$sigs"
+  echo unlisted-job-failure >&2
+  return 1
+}
 
 # The entries of a known-flake list that carry an owner and a ticket, one path
 # per line. Anything else on a line is ignored, so a bad line can never widen it.
@@ -290,7 +391,7 @@ decide() {
   odd=$(jq -r '[.jobs[] | (.conclusion // "none") | select(. != "success" and . != "skipped" and . != "failure")] | first // ""' "$jobs")
   [ -z "$odd" ] || { printf 'SKIP job-%s\n%s\n' "$(tr -cd 'a-z_' <<<"$odd")" "$pr"; return; }
 
-  local name steps shards=() id
+  local name steps shards=() job_ids=() job_names=() fanin='' fanin_seen=0 id
   while IFS=$'\t' read -r id name steps; do
     if [[ $name =~ $shard_job_re ]]; then
       local step ok=1
@@ -301,24 +402,44 @@ decide() {
       [ "$ok" = 1 ] || { printf 'SKIP other-step-failed\n%s\n' "$pr"; return; }
       [[ $id =~ ^[0-9]+$ ]] || { printf 'SKIP unreadable-jobs\n%s\n' "$pr"; return; }
       shards+=("$id")
+    elif job_flake_step "$name" >/dev/null; then
+      [ "$steps" = "$(job_flake_step "$name")" ] || { printf 'SKIP other-step-failed\n%s\n' "$pr"; return; }
+      [[ $id =~ ^[0-9]+$ ]] || { printf 'SKIP unreadable-jobs\n%s\n' "$pr"; return; }
+      job_ids+=("$id")
+      job_names+=("$name")
     elif [ "$name" = test ]; then
-      [ "$steps" = 'Require all shards green' ] || { printf 'SKIP other-step-failed\n%s\n' "$pr"; return; }
+      [ "$fanin_seen" = 0 ] || { printf 'SKIP unreadable-jobs\n%s\n' "$pr"; return; }
+      fanin_seen=1
+      fanin=$steps
     else
       printf 'SKIP other-job-failed\n%s\n' "$pr"; return
     fi
   done < <(jq -r '.jobs[] | select(.conclusion == "failure")
                   | [(.id | tostring), .name,
                      ([.steps[]? | select(.conclusion == "failure") | .name] | join("\u001f"))] | @tsv' "$jobs")
-  [ ${#shards[@]} -gt 0 ] || { printf 'SKIP no-failed-shard\n%s\n' "$pr"; return; }
+  [ ${#shards[@]} -gt 0 ] || [ ${#job_ids[@]} -gt 0 ] || { printf 'SKIP no-failed-shard\n%s\n' "$pr"; return; }
+  # The fan-in stops at its first red step: "Require all shards green" when a
+  # shard failed, else the roll-up step of a listed job that failed.
+  if [ "$fanin_seen" = 1 ]; then
+    local fanin_ok=0
+    if [ ${#shards[@]} -gt 0 ]; then
+      [ "$fanin" != 'Require all shards green' ] || fanin_ok=1
+    else
+      for name in "${job_names[@]}"; do
+        [ "$fanin" != "$(job_flake_fanin_step "$name")" ] || fanin_ok=1
+      done
+    fi
+    [ "$fanin_ok" = 1 ] || { printf 'SKIP other-step-failed\n%s\n' "$pr"; return; }
+  fi
 
   if [ "$stage" = pre ]; then
-    printf 'READY %s\n%s\n' "${shards[*]}" "$pr"
+    printf 'READY %s\n%s\n' "${shards[*]+"${shards[*]}"} ${job_ids[*]+"${job_ids[*]}"}" "$pr"
     return
   fi
 
   local entries files label path why
   entries=$(list_entries "$dir/known-flakes.txt" 2>/dev/null) || entries=
-  for id in "${shards[@]}"; do
+  for id in "${shards[@]+"${shards[@]}"}"; do
     if ! files=$(failing_files "$dir/logs/$id.log" 2>"$dir/why.txt"); then
       why=$(tr -cd 'a-z-' <"$dir/why.txt")
       printf 'SKIP %s\n%s\n' "${why:-unparseable-log}" "$pr"; return
@@ -334,7 +455,20 @@ decide() {
       echo "flake-rerun: shard job $id: listed flake ${label:+$label }$path" >&2
     done <<<"$files"
   done
-  printf 'RERUN known-flake\n%s\n' "$pr"
+
+  [ ${#job_ids[@]} -gt 0 ] || { printf 'RERUN known-flake\n%s\n' "$pr"; return; }
+  local i sigs
+  for i in "${!job_ids[@]}"; do
+    id=${job_ids[$i]}
+    name=${job_names[$i]}
+    sigs=$(job_list_entries "$dir/known-job-flakes.txt" "$name" 2>/dev/null) || sigs=
+    if ! job_signature_listed "$dir/logs/$id.log" "$sigs" 2>"$dir/why.txt"; then
+      why=$(tr -cd 'a-z-' <"$dir/why.txt")
+      printf 'SKIP %s\n%s\n' "${why:-unlisted-job-failure}" "$pr"; return
+    fi
+    echo "flake-rerun: $name job $id: listed signature" >&2
+  done
+  printf 'RERUN known-job-flake\n%s\n' "$pr"
 }
 
 verdict_line() { # run, head, pr, verdict words
@@ -364,7 +498,7 @@ make_root() {
 # found for; a run that names another is left alone.
 judge_run() { # run id, dry (true|false), [expect pr]
   local id=$1 dry=$2 expect=${3:-}
-  local flakes=${FLAKES:-ci/known-flakes.txt}
+  local flakes=${FLAKES:-ci/known-flakes.txt} job_flakes=${JOB_FLAKES:-ci/known-job-flakes.txt}
   [[ $id =~ ^[1-9][0-9]*$ ]] || { verdict_line - - - 'SKIP bad-run-id'; return 0; }
   [ -n "${REPO:-}" ] && [[ $REPO =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { verdict_line "$id" - - 'SKIP no-repo'; return 0; }
   local dir
@@ -374,6 +508,7 @@ judge_run() { # run id, dry (true|false), [expect pr]
   fi
   mkdir -p "$dir/logs"
   cp "$flakes" "$dir/known-flakes.txt" 2>/dev/null || : >"$dir/known-flakes.txt"
+  cp "$job_flakes" "$dir/known-job-flakes.txt" 2>/dev/null || : >"$dir/known-job-flakes.txt"
 
   "$GH" api "repos/$REPO/actions/runs/$id" >"$dir/run.json" 2>/dev/null || : >"$dir/run.json"
   local head wf pr
@@ -576,8 +711,12 @@ case ${1:-} in
     [ $# -eq 2 ] || { echo 'usage: flake-rerun.sh check-list <file>' >&2; exit 2; }
     check_list "$2"
     ;;
+  check-job-list)
+    [ $# -eq 2 ] || { echo 'usage: flake-rerun.sh check-job-list <file>' >&2; exit 2; }
+    check_job_list "$2"
+    ;;
   *)
-    echo 'usage: flake-rerun.sh run|verdict|files|check-list ...' >&2
+    echo 'usage: flake-rerun.sh run|sweep|verdict|files|check-list|check-job-list ...' >&2
     exit 2
     ;;
 esac

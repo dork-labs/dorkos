@@ -1,7 +1,8 @@
 name: queue-flake-rerun
 
 # Re-runs a pull request's failed test shards once, when every failure in its
-# `test` run is a test file on ci/known-flakes.txt (DOR-5098).
+# `test` run is a test file on ci/known-flakes.txt, or a codex-sandbox job whose
+# log holds a signature on ci/known-job-flakes.txt (DOR-5098).
 #
 # WHY. A pull request whose only red is a known flaky test had no way back to
 # green: no local agent touches an open PR (no re-runs, no empty pushes, no
@@ -16,10 +17,13 @@ name: queue-flake-rerun
 # `pull_request` run of test.yml from a branch of this repository, failed on
 # its first attempt, for an open pull request still at that head, with no run
 # of test.yml for the head ever re-run, where every failed job is a
-# `test-shard (k/n)` job failed at its suite step (or the `test` fan-in failing
-# only on the shards), and every failing test file those shards' logs name is
-# on the list. Then `rerun-failed-jobs`, which re-runs those shards and the
-# fan-in. Once per head, never twice. Ledger: ci/ledger/*-flake-rerun.md.
+# `test-shard (k/n)` job failed at its suite step or a codex-sandbox job failed
+# at its binary-suite step (or the `test` fan-in failing only on those), every
+# failing test file those shards' logs name is on the list, and each failed
+# codex-sandbox log contains, as a fixed string, a signature
+# ci/known-job-flakes.txt lists for it. Then `rerun-failed-jobs`, which re-runs
+# those jobs and the fan-in. Once per head, never twice. Ledger:
+# ci/ledger/*-flake-rerun.md and ci/ledger/*-flake-rerun-job-signatures.md.
 #
 # WHEN IT RUNS. When a `test` run finishes; only a failed `pull_request` run
 # from this repository gets a runner. And every 30 minutes, a sweep (`sweep`
@@ -34,8 +38,8 @@ name: queue-flake-rerun
 # a median gap of about 162 minutes against a 10-minute ask), so the sweep is
 # a backstop, not the main path. `workflow_run` and `schedule` run the default
 # branch's copy of this file, and the checkout pins the default branch (a
-# dispatch from a branch too), so the script and the list are main's: a pull
-# request cannot add its own failure to the list or change the rule that
+# dispatch from a branch too), so the script and the lists are main's: a pull
+# request cannot add its own failure to a list or change the rule that
 # judges it. Nothing from a pull request is checked out or run; its logs are
 # only read, as text, through the API.
 #
@@ -116,6 +120,7 @@ jobs:
           sparse-checkout: |
             scripts/flake-rerun.sh
             ci/known-flakes.txt
+            ci/known-job-flakes.txt
           sparse-checkout-cone-mode: false
 
       - name: Re-run the failed shards once if every failure is a known flake
