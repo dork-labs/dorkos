@@ -214,6 +214,17 @@ describe('the turn’s end with background work', () => {
     expect(ack.sent[1].frame.request.op).toBe('rules.drop');
   });
 
+  it('signs whole milliseconds on a steady clock with fractions, as performance.now is', async () => {
+    let now = 1_000.25;
+    const home = new HomeRules(ports(), () => (now += 0.5));
+    const ack = acking();
+    await expect(
+      home.endTurn(ack.end, run(1), { backgroundWorkIds: ['task-1'] })
+    ).resolves.toMatchObject({ ok: true });
+    const put = ack.sent[0].frame.request as { copy: string };
+    expect(copyOf(put.copy)).toMatchObject({ deadlineMs: CEILING - 1, lifeMs: 300_000 });
+  });
+
   it('renews it while the deadline holds, never past it, and then stops', async () => {
     let now = 0;
     const home = new HomeRules(ports(), () => now);

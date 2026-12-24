@@ -189,7 +189,7 @@ export class HomeRules {
       ...base,
       phase: 'background',
       backgroundWorkIds: [...work.backgroundWorkIds],
-      deadlineMs: backgroundTimeLeftMs(endedAt, now),
+      deadlineMs: wholeMsLeft(endedAt, now),
     };
     return this.putRules(channel, background, backgroundLife(endedAt, now));
   }
@@ -248,7 +248,7 @@ export class HomeRules {
       return null;
     }
     return {
-      run: { ...run, deadlineMs: backgroundTimeLeftMs(endedAt, now) },
+      run: { ...run, deadlineMs: wholeMsLeft(endedAt, now) },
       lifeMs: backgroundLife(endedAt, now),
     };
   }
@@ -267,7 +267,15 @@ export class HomeRules {
   }
 }
 
+/**
+ * The time left until the deadline in whole milliseconds, rounded down: the
+ * steady clock (`performance.now`) has fractions, and a copy carries integers.
+ */
+function wholeMsLeft(endedAt: number, now: number): number {
+  return Math.floor(backgroundTimeLeftMs(endedAt, now));
+}
+
 /** A background copy's life: 5 minutes, or the time left until the deadline when less. */
 function backgroundLife(endedAt: number, now: number): number {
-  return Math.max(1, Math.min(RULES_COPY_MAX_LIFE_MS, backgroundTimeLeftMs(endedAt, now)));
+  return Math.max(1, Math.min(RULES_COPY_MAX_LIFE_MS, wholeMsLeft(endedAt, now)));
 }
