@@ -15,13 +15,13 @@ import {
 } from '@/layers/shared/lib';
 
 /** The agent filter's value for a page with no publisher on record. */
-export const UNKNOWN_PUBLISHER = 'unknown';
+const UNKNOWN_PUBLISHER = 'unknown';
 
 /** The room filter's value for a page published from a direct chat. */
-export const DIRECT_CHAT = 'direct';
+const DIRECT_CHAT = 'direct';
 
 /** Who can open a page, one value per way in. "Only you" is a page with none. */
-export const ACCESS = ['only-you', 'password', 'list', 'link'] as const;
+const ACCESS = ['only-you', 'password', 'list', 'link'] as const;
 
 /** One of {@link ACCESS}. */
 export type Access = (typeof ACCESS)[number];
@@ -46,7 +46,7 @@ const UPDATED_WINDOWS: Readonly<Record<string, number>> = {
  *
  * @param page - The page.
  */
-export function accessOf(page: Pick<PageRow, 'waysIn'>): Access[] {
+function accessOf(page: Pick<PageRow, 'waysIn'>): Access[] {
   const ways = (['password', 'list', 'link'] as const).filter((way) => page.waysIn[way]);
   return ways.length > 0 ? ways : ['only-you'];
 }
@@ -66,7 +66,7 @@ export function widestAccess(page: Pick<PageRow, 'waysIn'>): Access {
  *
  * @param page - The page.
  */
-export function publisherKey(page: Pick<PageRow, 'publisher'>): string {
+function publisherKey(page: Pick<PageRow, 'publisher'>): string {
   return page.publisher?.agentId ?? UNKNOWN_PUBLISHER;
 }
 
@@ -75,7 +75,7 @@ export function publisherKey(page: Pick<PageRow, 'publisher'>): string {
  *
  * @param page - The page.
  */
-export function roomKey(page: Pick<PageRow, 'room'>): string {
+function roomKey(page: Pick<PageRow, 'room'>): string {
   return page.room?.roomId ?? DIRECT_CHAT;
 }
 

@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(published-pages): one pages list with publisher, room and filters (DOR-5778)'
+  - 'fix(published-pages): icon size tokens, the house spring, and no unused exports (DOR-5778)'
 ---
 
 ### Changed

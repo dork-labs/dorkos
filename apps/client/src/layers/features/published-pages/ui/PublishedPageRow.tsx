@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { PageRow } from '@dorkos/shared/publishing-schemas';
-import { cn } from '@/layers/shared/lib';
+import { cn, SPRING } from '@/layers/shared/lib';
 import { Badge, Button, ExternalLinkAnchor } from '@/layers/shared/ui';
 import { ACCESS_LABELS, widestAccess, type Access } from '../lib/page-filters';
 import { PageRowDialogs, usePageRowActions } from './PageRowDialogs';
@@ -33,7 +33,7 @@ const ROW_MOTION = {
   exit: { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0 },
   transition: {
     default: { duration: 0.2, ease: 'easeIn' },
-    layout: { type: 'spring', stiffness: 400, damping: 30 },
+    layout: SPRING.snap,
   },
 } as const;
 
@@ -108,7 +108,7 @@ export function PublishedPageRow({
         aria-hidden
         className="bg-secondary text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md max-md:size-10"
       >
-        <KindIcon className="size-4 max-md:size-5" />
+        <KindIcon className="size-(--size-icon-sm) max-md:size-(--size-icon-md)" />
       </span>
       <div className="min-w-0 flex-1 space-y-0.5">
         {/* The badge wraps under a long title on a phone, rather than squeezing it. */}
@@ -137,7 +137,7 @@ export function PublishedPageRow({
               access === 'link' ? 'text-status-warning-fg' : 'text-muted-foreground'
             )}
           >
-            <AccessIcon className="size-3.5" aria-hidden />
+            <AccessIcon className="size-(--size-icon-xs)" aria-hidden />
             {ACCESS_LABELS[access]}
           </p>
         )}
@@ -155,7 +155,7 @@ export function PublishedPageRow({
             access === 'link' ? 'text-status-warning-fg' : 'text-muted-foreground'
           )}
         >
-          <AccessIcon className="size-3.5" aria-hidden />
+          <AccessIcon className="size-(--size-icon-xs)" aria-hidden />
           {ACCESS_LABELS[access]}
         </span>
       )}

@@ -35,7 +35,7 @@ export function PageRowMenu({ actions, open, onOpenChange }: PageRowMenuProps) {
           disabled={actions.takingDown}
           aria-label={`More for ${page.title}`}
         >
-          <MoreHorizontal className="size-(--size-icon-sm) max-md:size-5" />
+          <MoreHorizontal className="size-(--size-icon-sm) max-md:size-(--size-icon-md)" />
         </Button>
       </ResponsiveDropdownMenuTrigger>
       <ResponsiveDropdownMenuContent align="end" className="w-52">

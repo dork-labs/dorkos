@@ -5,4 +5,4 @@
  * @module features/published-pages
  */
 export { PublishedPagesList } from './ui/PublishedPagesList';
-export type { PagesScope, PublishedPagesListProps } from './ui/PublishedPagesList';
+export type { PagesScope } from './ui/PublishedPagesList';
