@@ -167,13 +167,28 @@ function teamOnlyNow(core: RoomCore, roomId: string): boolean {
     if (core.store.getRoom(roomId) === null) return false;
     if (core.bridges.findBridgeByRoom(roomId) !== null) return false;
     if (core.triggers.deps.isSpaceRoom?.(roomId) === true) return false;
-    const members = core.store.listMembers(roomId);
+    const all = core.store.listMembers(roomId);
+    const records = core.authors.getMany(all.map((member) => member.authorId));
+    // DorkOS's own voice is passed over, and a room with nobody else in it is not team-only.
+    const members = all.filter((member) => !isSystemVoice(records.get(member.authorId)));
     if (members.length === 0) return false;
-    const records = core.authors.getMany(members.map((member) => member.authorId));
     return members.every((member) => isTeamMember(core, records.get(member.authorId)));
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether a member is DorkOS's own voice, the author its notices are written by. It is no person
+ * and no agent: it reads nothing and sends nothing on, so as a member it brings nobody outside the
+ * team into the room. Only membership reads it; a post it wrote is judged by its words.
+ */
+function isSystemVoice(record: AuthorRecord | undefined): boolean {
+  return (
+    record?.kind === 'system' &&
+    record.naturalKey === 'system' &&
+    authorOrigin(record.naturalKey) === 'local'
+  );
 }
 
 /**

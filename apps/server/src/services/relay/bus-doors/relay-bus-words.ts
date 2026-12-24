@@ -28,6 +28,9 @@ const RELAY_BUS_SENTENCES = {
   reloadFailed: 'Couldn’t reload connections. Try again.',
   noConnection: 'That connection doesn’t exist.',
   turnOffFailed: 'Couldn’t turn that connection off. Try again.',
+  turnOnFailed: 'Couldn’t turn that connection on. Try again.',
+  /** The adapter refusal `NO_AGENT_RUNTIMES`, as `routes/relay-adapter-http.ts` words it. */
+  noRuntimes: 'DorkOS couldn’t start this connection. Restart DorkOS, then try again.',
 } as const;
 
 /** One refusal: its problem code, its fixed sentence and, for one, the fields it carries. */
@@ -68,4 +71,7 @@ export const RELAY_BUS_TOOL_REFUSALS: Readonly<Record<string, RelayBusRefusal>> 
   RELAY_RELOAD_FAILED: { code: 'internal_error', detail: S.reloadFailed },
   RELAY_TURN_OFF_NOT_FOUND: { code: 'not_found', detail: S.noConnection },
   RELAY_TURN_OFF_FAILED: { code: 'internal_error', detail: S.turnOffFailed },
+  RELAY_TURN_ON_NOT_FOUND: { code: 'not_found', detail: S.noConnection },
+  RELAY_TURN_ON_NO_RUNTIMES: { code: 'internal_error', detail: S.noRuntimes },
+  RELAY_TURN_ON_FAILED: { code: 'internal_error', detail: S.turnOnFailed },
 };

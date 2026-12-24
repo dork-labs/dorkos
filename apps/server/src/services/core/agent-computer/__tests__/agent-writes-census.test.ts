@@ -470,7 +470,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/rooms/:id/repo',
       'POST /api/rooms/:id/repo/main/repair',
       'POST /api/rooms/:id/repo/merge',
-      'PUT /api/rooms/:id/canvas/:documentId/diff',
+      'PUT /api/rooms/:id/canvas/documents/:documentId/diff',
       'PUT /api/rooms/:id/files/content',
       'PUT /api/rooms/:id/follow',
       'POST /api/rooms/:id/members/:authorId/reseat',

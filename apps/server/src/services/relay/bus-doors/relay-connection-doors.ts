@@ -1,21 +1,23 @@
 /**
- * Four chat-connection doors the mount serves on `/api/relay/adapters` (DOR-4978):
+ * Five chat-connection doors the mount serves on `/api/relay/adapters` (DOR-4978):
  *
  * | Capability                     | Path                                        |
  * | ------------------------------ | ------------------------------------------- |
  * | `relay.reload_connections`     | `POST /api/relay/adapters/reloads`          |
  * | `relay.turn_off_connection`    | `DELETE /api/relay/adapters/{id}/enabled`   |
+ * | `relay.turn_on_connection`     | `PUT /api/relay/adapters/{id}/enabled`      |
  * | `relay.list_connection_events` | `GET /api/relay/adapters/{id}/events`       |
  * | `relay.list_connection_chats`  | `GET /api/relay/adapters/{id}/chats`        |
  *
- * None of the hand routes asked who was calling, so none is person-only and
- * none has a permission area: an agent or a key reaches them as before, now
+ * Apart from turning one back on, none of the hand routes asked who was
+ * calling, so none is person-only and none has a permission area: an agent or
+ * a key reaches them as before, now
  * also through `dorkos call`, and gets no MCP tool for them (the agent tools
  * `relay_reload_adapters` and `relay_disable_adapter` keep their own gate).
  * Re-reading and turning one off from a device on your network stay refused by
  * the central network list before any route, as before. Turning one back on
- * asks the owner and stays by hand, as does testing a chat route, which keeps
- * its rate limit (`routes/relay-adapters.ts`).
+ * asks the owner (`relay-connection-turn-on.ts`). Testing a chat route stays by
+ * hand, with its rate limit (`routes/relay-adapters.ts`).
  *
  * Composed on every server. While Relay or its chat-connection manager is not
  * running, each path's `relay-connections` precheck answers the bare `/api` 404
@@ -40,6 +42,7 @@ import {
   relayConnectionDoorDepsOf,
   tracesOf,
 } from './relay-bus-deps.js';
+import { turnOnConnectionCapability } from './relay-connection-turn-on.js';
 
 /** The chat-connection manager the hand routes held. */
 const managerOf = (deps: CapabilityDeps) => relayConnectionDoorDepsOf(deps).adapterManager;
@@ -208,6 +211,7 @@ export const relayConnectionDoorsDomain: CapabilityDomain = {
   capabilities: [
     reloadConnectionsCapability,
     turnOffConnectionCapability,
+    turnOnConnectionCapability,
     listConnectionEventsCapability,
     listConnectionChatsCapability,
   ],

@@ -278,7 +278,7 @@ export function roomCanvasSources(
 
 /**
  * What the worktree-diff review reads through (`canvas-diff-review.ts`), from the room's own
- * services: shared by `rooms.read_canvas_diff` and `PUT /api/rooms/:id/canvas/:documentId/diff`,
+ * services: shared by `rooms.read_canvas_diff` and `rooms.update_canvas_diff`,
  * so the read and the write see one table. Here because this module already reads a document's
  * source path.
  *

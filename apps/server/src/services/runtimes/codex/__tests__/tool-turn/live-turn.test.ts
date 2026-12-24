@@ -2,7 +2,7 @@ import { runtimeTurnPermissionConformance } from '@dorkos/test-utils';
 import { appServerTurnPermissionFixture } from '../app-server-conformance.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
-import { throwawayConfig, toolTurnFixture } from './fixture.js';
+import { smallPersonHome, throwawayConfig, toolTurnFixture } from './fixture.js';
 import type { RuntimeToolTurnFacts } from '../../../../core/connections-lease/index.js';
 import { RuntimeToolContextUnavailableError } from '@dorkos/shared/connections-lease';
 import { feedProjector } from '../../../../session/session-event-normalizer.js';
@@ -37,6 +37,7 @@ function deferred() {
 
 runtimeTurnPermissionConformance('Codex app-server', async () => {
   await throwawayConfig();
+  await smallPersonHome();
   return appServerTurnPermissionFixture('/projects/conformance');
 });
 
