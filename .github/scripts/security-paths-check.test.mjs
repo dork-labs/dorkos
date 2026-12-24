@@ -30,6 +30,10 @@ const pairs = [
     'apps/server/src/services/core/runtime-seam/attach-turn-rulesx.ts',
   ],
   [
+    'apps/server/src/startup/runtimes/turn-rules-wiring.ts',
+    'apps/server/src/startup/runtimes/turn-rules-wiringx.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
   ],

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect, it, vi, onTestFinished } from 'vitest';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import { disposeProjector } from '../../services/session/session-state-projector.js';
 import { onDispatchLifecycle } from '../../services/session/message-dispatcher.js';
 import { doeCredentialId } from '../../services/runtimes/connect/doe-credentials.js';
@@ -49,7 +50,7 @@ it('freezes only the winning account through first send and reopen, and refuses 
     resolveModel,
   };
   const runtime = makeRuntime(options);
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   const location = await harness.call('post', '/api/session-locations').send({ cwd: projectCwd });
   expect(location.status).toBe(201);
   const ack = await harness
@@ -121,7 +122,7 @@ it('freezes only the winning account through first send and reopen, and refuses 
   await runtime.shutdown();
   const reopened = makeRuntime(options);
   expect(await reopened.getSession(projectCwd, id)).toMatchObject({ accountId: winner });
-  runtimeRegistry.register(reopened);
+  registerWithTestRunIds(runtimeRegistry, reopened);
   const followUp = await harness
     .call('post', `/api/sessions/${id}/messages`)
     .send({ cwd: projectCwd, create: false, content: 'Continue' });
@@ -168,7 +169,10 @@ it.each(['named', 'default'])(
       ...model,
       id: config.model,
     }));
-    runtimeRegistry.register(makeRuntime({ profiles: () => profiles, resolveModel }));
+    registerWithTestRunIds(
+      runtimeRegistry,
+      makeRuntime({ profiles: () => profiles, resolveModel })
+    );
     const bind = runtimeRegistry.persistSessionRuntime.bind(runtimeRegistry);
     let resume!: () => void;
     const wait = new Promise<void>((resolve) => {
@@ -219,7 +223,7 @@ it.each(['named', 'default'])(
 it('retries an earlier incomplete default launch without inventing a named account', async () => {
   const id = randomUUID();
   const runtime = makeRuntime();
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   await runtimeRegistry.persistSessionRuntime(id, 'doe', { kind: 'interactive' });
   const settled = vi.fn();
   const off = onDispatchLifecycle((event) => {

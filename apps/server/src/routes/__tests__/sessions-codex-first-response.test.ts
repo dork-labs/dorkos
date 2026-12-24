@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { eq, sessionMetadata, sql } from '@dorkos/db';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import { CodexRuntime } from '../../services/runtimes/codex/codex-runtime.js';
 import { CodexThreadMap } from '../../services/runtimes/codex/thread-map.js';
 import {
@@ -34,7 +35,7 @@ it.each([
     modelCatalog: { getSupportedModels: async () => [] },
     defaultCwd: cwd,
   });
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   runtimeRegistry.setDefault('codex');
   runtime.setSessionSettings(runtimeRegistry);
   const location = await harness.call('post', '/api/session-locations').send({ cwd });

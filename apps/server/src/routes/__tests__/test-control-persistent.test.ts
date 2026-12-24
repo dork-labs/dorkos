@@ -29,6 +29,7 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestControlRoutes } from '../test-control.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import { heldProcesses } from '../../services/runtimes/test-mode/held-process.js';
 import { TestModeRuntime } from '../../services/runtimes/test-mode/test-mode-runtime.js';
 
@@ -48,7 +49,7 @@ const FOREIGN = 'ccccccc1-cccc-4ccc-8ccc-cccccccccccc';
 describe('the held-process controls', () => {
   beforeEach(() => {
     runtimeRegistry.setDb(createTestDb());
-    runtimeRegistry.register(new TestModeRuntime());
+    registerWithTestRunIds(runtimeRegistry, new TestModeRuntime());
     runtimeRegistry.setDefault('test-mode');
     fixtureTarget.mount(
       honoGroupListener({ path: '/api/test', routes: createTestControlRoutes() })
@@ -124,7 +125,7 @@ describe('the held-process controls', () => {
     // a session to another instance entirely — so an opt-in written for a
     // session some OTHER adapter owns would sit there unread, and the failure
     // would surface much later as a Steer row that never appeared.
-    runtimeRegistry.register(new FakeAgentRuntime('not-test-mode'));
+    registerWithTestRunIds(runtimeRegistry, new FakeAgentRuntime('not-test-mode'));
     await runtimeRegistry.persistSessionRuntime(FOREIGN, 'not-test-mode', { kind: 'interactive' });
 
     const res = await request(fixtureServer)

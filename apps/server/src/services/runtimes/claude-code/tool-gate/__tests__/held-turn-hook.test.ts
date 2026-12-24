@@ -12,6 +12,7 @@ import {
   FOLDER_RULE_ASK_REASON,
   HELD_TURN_ASK_REASON,
 } from '../held-turn-hook.js';
+import { heldTestTurn } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 
 /** A `PreToolUse` input for one call, as Claude Code hands it. */
 function call(
@@ -53,7 +54,16 @@ async function decide(
   input: HookInput,
   identity: unknown = { identity: { agentPath: '/a' } }
 ) {
-  const hook = createHeldTurnHook(session, async () => identity, noopLog, FOLDERS);
+  // Its turn holds its rules object, as every sent turn does (C16).
+  const live = { ...session };
+  const hook = createHeldTurnHook(
+    live,
+    async () => identity,
+    noopLog,
+    FOLDERS,
+    undefined,
+    heldTestTurn(live)
+  );
   return hook(input, 'tool-1', signal);
 }
 
@@ -219,12 +229,14 @@ describe('a folder rule nobody approved, below Full (DOR-5237)', () => {
     answer: boolean
   ) {
     const { check } = folderCheck(answer);
+    const live = { ...session };
     const hook = createHeldTurnHook(
-      session,
+      live,
       async () => ({ identity: { agentPath: '/a' } }),
       noopLog,
       FOLDERS,
-      check
+      check,
+      heldTestTurn(live)
     );
     return hook(input, 'tool-1', signal);
   }

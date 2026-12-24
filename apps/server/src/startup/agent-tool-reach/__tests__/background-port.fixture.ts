@@ -41,6 +41,7 @@ import type { TriggerTurnDeps } from '../../../services/session/trigger-turn.js'
 import { createBackgroundCalls, setBackgroundCalls } from '../background-call-reads.js';
 import { countBackgroundCallsInto } from '../background-calls.js';
 import { composeDorkOsToolServer } from '../in-session-tools.js';
+import { heldTestTurn } from '../../../__tests__/setup/turn-rules-wiring.js';
 import type { FrozenTurnLevel } from '../../../services/runs/turn-levels/run-turn-levels.js';
 
 /** A hook's input, as Claude Code hands it (the SDK's own type stays in its adapter). */
@@ -176,6 +177,8 @@ export async function warmServer(world: World): Promise<Call> {
     dorkHome: `${HOME}-home`,
     meshCore: { getSubjectByPath: () => ({ subject: 'agent.probe', agentId: AGENT }) },
   } as unknown as AgentToolDeps;
+  // The chat's run holds its rules object while its helpers work, as the seam keeps it (C4).
+  heldTestTurn(world.session as { turnRunId?: string }, CHAT);
   const server = composeDorkOsToolServer(
     deps,
     world.session as never,

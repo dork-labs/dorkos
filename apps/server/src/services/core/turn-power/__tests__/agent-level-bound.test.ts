@@ -56,6 +56,7 @@ import { lastTurnLevelOf } from '../turn-levels.js';
 import { levelBinds } from '../agent-level-bound.js';
 import { createChatRiseFacts, setChatRiseFacts } from '../chat-rise-facts.js';
 import { setContinuationHoldDb } from '../continuation-hold.js';
+import { withTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 /** What a person set each agent's Files & commands to; absent = nothing configured. */
 const agentStops = new Map<string, PermissionStop>();
@@ -88,6 +89,8 @@ interface Launch {
   sessionId: string;
   mode: string;
   ceiling: TurnPermissionCeiling | undefined;
+  /** Whether the chat read as set to Full while the turn held its rules object. */
+  full: boolean;
 }
 
 /** A runtime that launches the way Claude Code does, and remembers each launch. */
@@ -115,7 +118,16 @@ function launchingRuntime(
             ceiling === undefined ? start : clampModeToCeiling(declared, start, ceiling))(
             opts?.levelPermissionMode ?? chosen
           );
-    launches.push({ sessionId, mode, ceiling });
+    // Whether the chat is set to Full, read while the turn holds its rules object (C16).
+    const full = chosenFullAutonomy(
+      {
+        permissionMode: mode,
+        ...(ceiling !== undefined ? { turnPermissionCeiling: ceiling } : {}),
+        ...(opts?.runId !== undefined ? { turnRunId: opts.runId } : {}),
+      },
+      sessionId
+    );
+    launches.push({ sessionId, mode, ceiling, full });
   };
   const runtime = {
     type,
@@ -179,7 +191,8 @@ describe('an agent’s level bounds every turn it starts (DOR-3175)', () => {
     const fake = launchingRuntime(type, capabilities, (id) => registry.storedPermissionModeOf(id));
     launches = fake.launches;
     registry.register(fake.runtime);
-    return registry.get(type);
+    // Its run id, as the dispatcher's run record gives a send one.
+    return withTestRunIds(registry.get(type));
   }
 
   /** A chat as its launch left it: an own origin, not held, stored at `mode`. */
@@ -256,15 +269,10 @@ describe('an agent’s level bounds every turn it starts (DOR-3175)', () => {
       seedChat('dm-1', 'bypassPermissions', { launchOrigin: 'chat-message' });
       await run(runtime.sendMessage('dm-1', 'do it', { cwd: ANA }));
 
-      const { mode, ceiling } = launches.at(-1)!;
+      const { mode, ceiling, full } = launches.at(-1)!;
       expect(mode).toBe('bypassPermissions');
       expect(ceiling).toBeUndefined();
-      expect(
-        chosenFullAutonomy({
-          permissionMode: mode,
-          ...(ceiling !== undefined ? { turnPermissionCeiling: ceiling } : {}),
-        })
-      ).toBe(true);
+      expect(full).toBe(true);
       expect(writeCards(mode)).toBe(false);
     });
   });
@@ -440,12 +448,7 @@ describe('an agent’s level bounds every turn it starts (DOR-3175)', () => {
       // The agent's level rides the ceiling beside the hold, so what reads the level the chat is
       // set to (the hold set aside) still sees Ask, not the stored Full.
       expect(JSON.stringify(turn.ceiling)).toContain('runtime-default');
-      expect(
-        chosenFullAutonomy({
-          permissionMode: 'bypassPermissions',
-          ...(turn.ceiling !== undefined ? { turnPermissionCeiling: turn.ceiling } : {}),
-        })
-      ).toBe(false);
+      expect(turn.full).toBe(false);
       expect(choseFullAutonomy('seat-lwp')).toBe(false);
       // So what a marked turn may do only at Full is refused again: the account usage read.
       const usage = await runAccountsUsage({ coreReach: createCoreToolReach() } as never, () => ({

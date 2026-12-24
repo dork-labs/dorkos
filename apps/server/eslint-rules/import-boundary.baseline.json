@@ -391,7 +391,7 @@
     "runtimes -> core/room-worktree-name": 1,
     "runtimes -> core/runtime-seam": 8,
     "runtimes -> core/skills-ledger": 1,
-    "runtimes -> core/turn-power": 22,
+    "runtimes -> core/turn-power": 17,
     "runtimes -> core/usage": 16,
     "runtimes -> diff": 2,
     "runtimes -> extensions": 1,

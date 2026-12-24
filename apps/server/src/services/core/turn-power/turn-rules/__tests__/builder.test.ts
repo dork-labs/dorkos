@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { chosenModeWithinRules, TurnRulesSchema } from '@dorkos/shared/turn-rules';
-import { buildTurnRules, TURN_RULES_LEASE_MS } from '../builder.js';
 import {
-  chosenModeWithinOwnBounds,
-  noteChosenTurn,
-  resetChosenTurns,
-} from '../../full-autonomy.js';
+  chosenModeWithinCarriedBound,
+  chosenModeWithinRules,
+  TurnRulesSchema,
+} from '@dorkos/shared/turn-rules';
+import { buildTurnRules, TURN_RULES_LEASE_MS } from '../builder.js';
+import { noteChosenTurn, resetChosenTurns } from '../../full-autonomy.js';
 import {
   holdTurnRulesForRun,
   resetTurnRules,
@@ -55,7 +55,7 @@ describe('the rules object (R3)', () => {
         const rules = build(ceiling);
         for (const mode of [...modes.values.map((entry) => entry.id), 'not-a-mode', undefined]) {
           expect(chosenModeWithinRules(modes, mode, rules)).toBe(
-            chosenModeWithinOwnBounds(modes, mode, ceiling)
+            chosenModeWithinCarriedBound(modes, mode, ceiling)
           );
         }
       }
@@ -90,7 +90,7 @@ describe('freeze and only-tighten', () => {
   it('holds the object frozen for its chat', () => {
     holdTurnRulesForRun(build(EDIT), TURN_RULES_LEASE_MS);
     // Read at the build's own clock: a real clock is past this object's notAfter.
-    const held = turnRulesOf('chat-a', 1_000)!;
+    const held = turnRulesOf('chat-a', 'run-a', 1_000)!;
     expect(held.level).toEqual(EDIT);
     expect(Object.isFrozen(held)).toBe(true);
   });

@@ -39,6 +39,7 @@ import {
 import { OpenCodeRuntime } from '../opencode-runtime.js';
 import { OpenCodeSessionMap } from '../sessions/session-map.js';
 import { COMMAND, installFixture } from './installed-command-package-fixture.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 let root: string, workspace: string, dorkHome: string, mesh: MeshCore;
 let runtime: OpenCodeRuntime;
@@ -83,8 +84,8 @@ const harness = frontDoorStepUpHarness(() => {
     },
   });
   runtimeRegistry.setDb(db);
-  runtimeRegistry.register(claude);
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, claude);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   runtimeRegistry.setDefault('claude-code');
   runtime.setSessionSettings(runtimeRegistry);
   setMessageQueueStore(new MessageQueueStore(db));

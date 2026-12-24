@@ -10,6 +10,7 @@ import {
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import { OpenCodeRuntime } from '../../services/runtimes/opencode/opencode-runtime.js';
 import { OpenCodeSessionMap } from '../../services/runtimes/opencode/sessions/session-map.js';
 import { AuthorRegistry } from '../../services/rooms/author-registry.js';
@@ -29,7 +30,7 @@ import {
 } from './sessions-person-birth.fixture.js';
 
 afterEach(() => {
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   configManager.set('auth', { enabled: true });
   resetAgentIdentityService();
 });
@@ -76,7 +77,7 @@ function settingsRuntime() {
     runsOnCredits: () => false,
   });
   openCode.setSessionSettings(runtimeRegistry);
-  runtimeRegistry.register(openCode);
+  registerWithTestRunIds(runtimeRegistry, openCode);
   return { openCode, getClient };
 }
 
@@ -138,7 +139,7 @@ it.each(['legacy', 'minted'] as const)(
       expect(getClient).not.toHaveBeenCalled();
     } finally {
       stop();
-      runtimeRegistry.register(runtime);
+      registerWithTestRunIds(runtimeRegistry, runtime);
     }
   }
 );

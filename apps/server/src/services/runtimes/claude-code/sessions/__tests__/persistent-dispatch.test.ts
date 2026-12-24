@@ -218,6 +218,7 @@ import { shutdownSessionPumps } from '../session-pump-registry.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { setTurnContextStore } from '../../../../session/turn-context/record-turn-context.js';
 import { TurnContextStore } from '../../../../session/turn-context/turn-context-store.js';
+import { throughTestSeam } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 
 const CWD = '/projects/pump';
 const mockedQuery = vi.mocked(query);
@@ -229,8 +230,7 @@ let sessionSeq = 0;
 
 /** A fresh session id per case, so no two cases share a pump. */
 function nextSession(): string {
-  sessionSeq += 1;
-  const id = `pump-session-${sessionSeq}`;
+  const id = `pump-session-${(sessionSeq += 1)}`;
   runtime.ensureSession(id, { cwd: CWD, permissionMode: 'default' });
   return id;
 }
@@ -276,7 +276,8 @@ beforeEach(() => {
   // A data directory of its own per case: the runtime writes its background
   // work record there (DOR-2065), and no case may write into a shared one.
   dorkHome = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'persistent-dispatch-'));
-  runtime = new ClaudeCodeRuntime(dorkHome, CWD);
+  // Sent to through the registration seam, as a registered runtime is (C16).
+  runtime = throughTestSeam(new ClaudeCodeRuntime(dorkHome, CWD));
   const settingsOwner = new RuntimeRegistry();
   settingsDb = createTestDb();
   settingsOwner.setDb(settingsDb);

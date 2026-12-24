@@ -12,6 +12,7 @@ import { AuditLog } from '../../../record/audit/audit-log.js';
 import { AccountIds } from '../../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
+import { testRunOpts } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { decorateRuntime } from '../../../core/runtime-seam/decorate-runtime.js';
 import { installRunRecord, uninstallRunRecord, type RunStore } from '../../../runs/index.js';
 import { AgentPausedError } from '../../../session/turn-port/pause/turn-held.js';
@@ -189,7 +190,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
       storedPermissionModeOf: () => null,
     });
-    const turn = wrapped.sendMessage('s1', 'go', { cwd: SCOUT.home });
+    const turn = wrapped.sendMessage('s1', 'go', testRunOpts({ cwd: SCOUT.home }));
     const drained = (async () => {
       for await (const _event of turn) {
         // drain
@@ -251,7 +252,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
       storedPermissionModeOf: () => null,
     });
-    const turn = wrapped.sendMessage('s-launch', 'go', { cwd: SCOUT.home });
+    const turn = wrapped.sendMessage('s-launch', 'go', testRunOpts({ cwd: SCOUT.home }));
     const first = turn.next();
     // Wait until the runtime itself was asked, so the pause catches it mid-launch.
     await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalled());
@@ -286,7 +287,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
       storedPermissionModeOf: () => null,
     });
-    const turn = wrapped.sendMessage('s2', 'go', { cwd: ANA.home });
+    const turn = wrapped.sendMessage('s2', 'go', testRunOpts({ cwd: ANA.home }));
     const drained = (async () => {
       for await (const _event of turn) {
         // drain
@@ -379,7 +380,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
       const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
         storedPermissionModeOf: () => null,
       });
-      const turn = wrapped.sendMessage('s3', 'go', { cwd: SCOUT.home } as MessageOpts);
+      const turn = wrapped.sendMessage('s3', 'go', testRunOpts({ cwd: SCOUT.home } as MessageOpts));
       await expect(turn.next()).rejects.toBeInstanceOf(AgentPausedError);
       expect(runtime.sendMessage).not.toHaveBeenCalled();
       expect(rows(db).at(-1)).toMatchObject({
@@ -397,7 +398,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
       const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
         storedPermissionModeOf: () => null,
       });
-      const turn = wrapped.sendMessage('s4', 'go', { forAgent: SCOUT.home });
+      const turn = wrapped.sendMessage('s4', 'go', testRunOpts({ forAgent: SCOUT.home }));
       await expect(turn.next()).rejects.toMatchObject({ code: 'AGENT_PAUSED' });
     });
 
@@ -408,7 +409,9 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
       const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
         storedPermissionModeOf: () => null,
       });
-      await expect(wrapped.sendMessage('s7', 'go').next()).rejects.toBeInstanceOf(AgentPausedError);
+      await expect(wrapped.sendMessage('s7', 'go', testRunOpts()).next()).rejects.toBeInstanceOf(
+        AgentPausedError
+      );
       expect(runtime.getSessionCwd).toHaveBeenCalledWith('s7');
       expect(runtime.sendMessage).not.toHaveBeenCalled();
     });
@@ -512,7 +515,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
         storedPermissionModeOf: () => null,
       });
       const events: StreamEvent[] = [];
-      for await (const event of wrapped.sendMessage('s5', 'go', { cwd: ANA.home })) {
+      for await (const event of wrapped.sendMessage('s5', 'go', testRunOpts({ cwd: ANA.home }))) {
         events.push(event);
       }
       expect(events).toHaveLength(1);
@@ -525,7 +528,7 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
       const wrapped = decorateRuntime(runtime as unknown as AgentRuntime, {
         storedPermissionModeOf: () => null,
       });
-      const turn = wrapped.sendMessage('s6', 'go', { cwd: SCOUT.home });
+      const turn = wrapped.sendMessage('s6', 'go', testRunOpts({ cwd: SCOUT.home }));
       await expect(turn.next()).resolves.toMatchObject({ done: false });
       expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
       await turn.return(undefined);

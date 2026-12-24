@@ -1,5 +1,4 @@
 /** One existing OpenCode active turn's live policy and tool lifetime. */
-import { chosenModeWithinOwnBounds } from '../../../core/turn-power/full-autonomy.js';
 import { chosenModeOfTurn } from '../../shared/policy/turn-chosen-mode.js';
 import { effectiveApprovalMode } from '../messaging/approvals.js';
 import { OPENCODE_CAPABILITIES } from '../runtime-constants.js';
@@ -45,14 +44,16 @@ export class OpenCodeToolTurnContext {
   read(): RuntimeToolTurnFacts | undefined {
     if (!this.delivery || !this.isCurrent() || this.signal.aborted) return undefined;
     const mode = this.readMode();
+    // From the turn's rules object; with none, the call is refused.
+    const chosen = chosenModeOfTurn(OPENCODE_CAPABILITIES.permissionModes, mode, {
+      sessionId: this.sessionId,
+      runId: this.turn?.runId,
+      ceiling: this.turn?.permissionCeiling,
+    });
+    if (chosen === undefined) return undefined;
     return {
       effectiveMode: effectiveApprovalMode(mode, this.turn?.permissionCeiling),
-      chosenMode: chosenModeOfTurn(OPENCODE_CAPABILITIES.permissionModes, mode, {
-        sessionId: this.sessionId,
-        runId: this.turn?.runId,
-        ceiling: this.turn?.permissionCeiling,
-        fallback: chosenModeWithinOwnBounds,
-      }),
+      chosenMode: chosen.chosenMode,
       // OpenCode declares no person-only Never ask selector; Full is distinct.
       neverAsks: false,
       // Nobody to answer: a scheduled run or an event's turn (C10-5b).

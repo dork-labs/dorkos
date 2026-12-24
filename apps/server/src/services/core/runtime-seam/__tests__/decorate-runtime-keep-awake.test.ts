@@ -13,6 +13,7 @@ import { UNWIRED_AGENT_FACTS, type AgentHome } from '@dorkos/shared/agent-facts'
 import { setSessionAgentFacts } from '../../../session/turn-port/agent-facts.js';
 import { isSessionPaused } from '../../../session/turn-port/pause/hold-paused-turns.js';
 import { fillPauseSet } from '../../../session/turn-port/pause/pause-set.js';
+import { withTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 const EVENT = { type: 'text_delta', data: { text: 'hi' } } as StreamEvent;
 
@@ -74,7 +75,9 @@ describe('decorateRuntime: keep-awake and a paused agent', () => {
   it('holds nothing for a turn a paused agent starts on its own', async () => {
     setPaused(true);
     const { runtime, startTurn } = fakeRuntime('fake-seam-paused-late');
-    const decorated = decorateRuntime(runtime, { storedPermissionModeOf: () => undefined });
+    const decorated = withTestRunIds(
+      decorateRuntime(runtime, { storedPermissionModeOf: () => undefined })
+    );
     const before = chats();
     const seen: number[] = [];
     let done!: Promise<void>;
@@ -92,7 +95,9 @@ describe('decorateRuntime: keep-awake and a paused agent', () => {
   it('lets go of background work once its agent is paused', async () => {
     setPaused(false);
     const { runtime, state } = fakeRuntime('fake-seam-paused-background');
-    const decorated = decorateRuntime(runtime, { storedPermissionModeOf: () => undefined });
+    const decorated = withTestRunIds(
+      decorateRuntime(runtime, { storedPermissionModeOf: () => undefined })
+    );
     const before = chats();
     state.background = true;
 
