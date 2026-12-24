@@ -253,6 +253,7 @@ export function conformanceSampleInputs(
     // The pause verbs reach the (stub) pause service with a parseable id.
     'agent.pause': { agentId: 'conformance-agent' },
     'agent.resume': { agentId: 'conformance-agent' },
+    'agent.get_send_policy': { agentId: '01J0000000000000000000000A' },
     // A room the operator is in, so the link reaches the real rooms service and opens it.
     'link.resolve': { uri: `dork:room:${fixture.roomId}` },
     // No such to-do, so the handler answers its own `TODO_NOT_FOUND`.

@@ -1,9 +1,11 @@
 [
   "agent.current tier=observe area=- audience=- mcp=-",
+  "agent.get_send_policy tier=observe area=- audience=person mcp=-",
   "agent.list_paused tier=observe area=- audience=- mcp=in-session,external",
   "agent.migrate_persona tier=act area=- audience=person mcp=-",
   "agent.pause tier=act area=- audience=- mcp=in-session,external",
   "agent.resume tier=act area=- audience=- mcp=in-session,external",
+  "agent.set_send_policy tier=act area=- audience=person mcp=-",
   "agents.create_agent tier=act area=agents audience=- mcp=in-session,external",
   "approvals.withdraw tier=act area=- audience=- mcp=in-session,external",
   "audit.account_timeline tier=observe area=- audience=- mcp=in-session,external",

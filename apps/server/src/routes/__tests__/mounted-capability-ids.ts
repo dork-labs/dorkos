@@ -236,6 +236,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'agent.list_paused',
   'agent.migrate_persona',
   'agent.current',
+  'agent.get_send_policy',
+  'agent.set_send_policy',
   'link.resolve',
   'memory.tidy_status',
   'memory.tidy_runs',

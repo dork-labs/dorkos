@@ -103,7 +103,7 @@ import {
   projectComputerPlacement,
   projectComputerPlacementById,
 } from '../../routes/computer-placement.js';
-import { agentPersonaDeps } from './agent-persona-deps.js';
+import { agentDoorDeps } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
@@ -324,7 +324,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       },
       // `agent.pause` / `agent.resume`: anyone may stop any agent (spec `audit-trail` PR5).
       agentPauseDeps: { pauses: agentPauses },
-      agentHomeDeps: agentPersonaDeps, // a persona move finds its agent (DOR-4978)
+      // A persona move finds its agent (DOR-4978); who may send to it directly (DOR-5314).
+      ...agentDoorDeps(db, () => refs.meshCore),
       // `approvals.withdraw`: an agent takes back its own waiting request (DOR-4586).
       approvalWithdrawDeps: { db },
       // `link.resolve`: what a `/r/<dork-uri>` link opens, for the caller (DOR-5046).
