@@ -5,10 +5,6 @@ covers:
   - 'feat(permissions): narrow a trusted Linear, GitHub or Slack account to one team, repo or channel (fewer asks 4b)'
   - 'refactor(connectors): the read-scope proof learns whether an account is narrowed through a port wired at boot'
   - 'fix(connectors): a repo read whose path could leave the repo, or that names a pull request ref, proves no place'
-  - "fix(permissions): an MCP endpoint's command is looked up the way its runtime starts it (fewer asks 4b)"
-  - "fix(permissions): the MCP add card shows an address's query parameters by name only (fewer asks 4b)"
-  - 'fix(permissions): the MCP add card shows a secret-named argument without its value (fewer asks 4b)'
-  - 'fix(permissions): a Claude Code launch whose folder settings set any variable records no stdio endpoint'
 ---
 
 ### Added
