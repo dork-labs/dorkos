@@ -25,7 +25,6 @@ import {
   ComputerStartRefusedError,
   startComputer,
 } from '../computer-entry.js';
-import { DataHomeTakenError } from '../startup/compose/infra.js';
 import { createSpaceDouble, DOUBLE_BEARER } from '../startup/compose/__tests__/space-double.js';
 
 const AGENT_ID = ulid();
@@ -185,7 +184,7 @@ describe('E4: one data directory, one server', () => {
       const double = createSpaceDouble({ id: AGENT_ID, name: 'tide-reader', home });
       await expect(
         startComputer(double.ports, { dorkHome, port: 0, runtimes: [], onRefused: 'throw' })
-      ).rejects.toBeInstanceOf(DataHomeTakenError);
+      ).rejects.toThrow(/Another DorkOS instance is already using this data directory/u);
     } finally {
       const exited = new Promise((resolve) => holder.once('exit', resolve));
       holder.kill('SIGTERM');

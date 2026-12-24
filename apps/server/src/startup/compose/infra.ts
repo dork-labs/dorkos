@@ -60,7 +60,7 @@ export interface ClaimDataHomeOptions {
 }
 
 /** Another DorkOS already holds the data directory (the instance lock refused). */
-export class DataHomeTakenError extends Error {
+class DataHomeTakenError extends Error {
   /**
    * Carry the lock's own message, which names the holder and the fix.
    *
