@@ -9,8 +9,9 @@
  * An entry names a place by its kind:
  *
  * - `connection`: one connected account, by the connection DorkOS verified. `scope` narrows it to
- *   a workspace, team, project, repo or folder inside that account; a narrowed entry matches
- *   nothing until that app's reads can name the scope, so it never trusts more than it says.
+ *   one place inside that account: a Linear team, a GitHub repo or a Slack channel
+ *   ({@link NARROWABLE_TOOLKIT_SCOPES}). A narrowed entry matches only a read the server proved
+ *   came from that place, so it never trusts more than it says.
  * - `host`: a network host, for every reader alike (shell commands, web pages). `path` narrows it
  *   to an `owner` or `owner/name` on that host.
  * - `mcp-server`: another MCP server, by the name it is configured under and the endpoint it was
@@ -36,7 +37,58 @@ export const TRUSTED_CONNECTION_SCOPES = [
   'project',
   'repo',
   'folder',
+  'channel',
 ] as const;
+
+/** One of {@link TRUSTED_CONNECTION_SCOPES}. */
+export type TrustedConnectionScopeKind = (typeof TRUSTED_CONNECTION_SCOPES)[number];
+
+/**
+ * The apps whose reads can prove one place inside an account, and the one scope each proves: a
+ * Linear team, a GitHub repo, a Slack channel. A new add may narrow only these, and only to that
+ * scope; any other narrowing would never match.
+ */
+export const NARROWABLE_TOOLKIT_SCOPES = {
+  linear: 'team',
+  github: 'repo',
+  slack: 'channel',
+} as const satisfies Record<string, TrustedConnectionScopeKind>;
+
+/** A Linear team id. */
+const LINEAR_TEAM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** `owner/name` on GitHub. */
+const GITHUB_REPO = /^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9._-]{1,100}$/;
+
+/** A Slack channel id: public (`C…`) or private (`G…`). */
+const SLACK_CHANNEL_ID = /^[CG][A-Z0-9]{8,20}$/;
+
+/**
+ * A scope's value as entries and reads compare it, or `undefined` when it is not one: a Linear
+ * team id in lowercase, a GitHub `owner/name` in lowercase, a Slack channel id in uppercase. Every
+ * other scope kind has no value a read can prove.
+ *
+ * @param kind - The scope's kind.
+ * @param raw - The value as typed, stored or read.
+ */
+export function connectionScopeValue(kind: string, raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const value = raw.trim();
+  switch (kind) {
+    case 'team':
+      return LINEAR_TEAM_ID.test(value.toLowerCase()) ? value.toLowerCase() : undefined;
+    case 'repo': {
+      const repo = value.toLowerCase();
+      return GITHUB_REPO.test(repo) && !repo.endsWith('/.') && !repo.endsWith('/..')
+        ? repo
+        : undefined;
+    }
+    case 'channel':
+      return SLACK_CHANNEL_ID.test(value.toUpperCase()) ? value.toUpperCase() : undefined;
+    default:
+      return undefined;
+  }
+}
 
 /**
  * The hosts whose addresses start with `owner/name`, so a read there can name its repo. A host
@@ -66,7 +118,15 @@ const ConnectionEntry = z.strictObject({
     .regex(/^[\w.-]{1,80}$/)
     .optional(),
   scope: z
-    .strictObject({ kind: z.enum(TRUSTED_CONNECTION_SCOPES), value: z.string().min(1).max(200) })
+    .strictObject({
+      kind: z.enum(TRUSTED_CONNECTION_SCOPES),
+      value: z.string().min(1).max(200),
+      /** What the page calls the place (a team's name), for its label only; never matched. */
+      label: z
+        .string()
+        .regex(/^[^\p{Cc}\p{Cf}]{1,120}$/u)
+        .optional(),
+    })
     .optional(),
 });
 
@@ -191,7 +251,9 @@ export function trustedSourceLabel(entry: NewTrustedSource): string {
   switch (entry.kind) {
     case 'connection': {
       const app = entry.toolkit ? `${entry.toolkit} connection` : 'A connection';
-      return entry.scope ? `${app} (${entry.scope.kind} ${entry.scope.value})` : app;
+      return entry.scope
+        ? `${app} (${entry.scope.kind} ${entry.scope.label ?? entry.scope.value})`
+        : app;
     }
     case 'host':
       return entry.path ? `${entry.host}/${entry.path}` : entry.host;

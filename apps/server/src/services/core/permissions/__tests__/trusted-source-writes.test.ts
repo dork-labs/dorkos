@@ -174,6 +174,31 @@ describe('adding and removing', () => {
     expect(world.events).toEqual([]);
   });
 
+  it("narrows an account only to the one place its app's reads can prove, held to its real app", async () => {
+    setTrustedSourceWrites({
+      store: configTrustedSourceStore(config),
+      activity: world.activity,
+      connectionToolkit: (id) => ({ 'conn-github': 'github', 'conn-mail': 'gmail' })[id],
+    });
+    const repo = (toolkit: string, kind: string, value: string, connectionId = 'conn-github') =>
+      addTrustedSource(
+        { kind: 'connection', connectionId, toolkit, scope: { kind, value } } as never,
+        LOCAL
+      );
+    const { trustedSources } = await repo('github', 'repo', ' Acme/Garden ');
+    expect(trustedSources[0]).toMatchObject({ scope: { kind: 'repo', value: 'acme/garden' } });
+    for (const refused of [
+      repo('github', 'team', 'acme/garden'),
+      repo('github', 'repo', 'not a repo'),
+      // The caller names GitHub for an account the store says is mail.
+      repo('github', 'repo', 'acme/shed', 'conn-mail'),
+      repo('gmail', 'folder', 'Inbox', 'conn-mail'),
+    ]) {
+      await expect(refused).rejects.toMatchObject({ code: 'TRUSTED_SOURCE_BAD_SCOPE' });
+    }
+    expect(listTrustedSources()).toHaveLength(1);
+  });
+
   it('drops a stored entry that no longer fits its shape from what it answers', async () => {
     config = configStore([{ kind: 'author', name: 'x' }]);
     setTrustedSourceWrites({ store: configTrustedSourceStore(config), activity: world.activity });

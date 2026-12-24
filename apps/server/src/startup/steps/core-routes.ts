@@ -13,6 +13,7 @@ import {
 } from '../../services/connectors/access/access-change-ledger.js';
 import { writesBackStore } from '../../services/connectors/access/writes-back-store.js';
 import path from 'node:path';
+import { connections, eq } from '@dorkos/db';
 import { setStepUpExtensionRiskInputs } from '../../services/extensions/step-up/step-up-extension-risk.js';
 import { useStepUpRiskLedgerFile } from '../../services/extensions/step-up/step-up-risk-ledger.js';
 import { usePageStampKeyFile } from '../../services/extensions/step-up/page-stamp.js';
@@ -608,6 +609,13 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     store: configTrustedSourceStore(configManager),
     activity: activityService,
     audit: recordAudit,
+    // A narrowed add is held to the app the connector store says the account is.
+    connectionToolkit: (id) =>
+      db
+        .select({ toolkit: connections.toolkit })
+        .from(connections)
+        .where(eq(connections.id, id))
+        .get()?.toolkit,
   });
   // Outside text (spec `fewer-asks` §7.1): the person-only writes, and the switch the mark reads.
   wireOutsideText({
