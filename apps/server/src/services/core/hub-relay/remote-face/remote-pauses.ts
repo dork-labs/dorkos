@@ -36,8 +36,12 @@ import { STRICTER_ACK_MS, type RulesChannel } from '../rules-copy/home-rules.js'
 /** The longest the home's view of any copy lasts from now (§5.6). */
 const COPY_VIEW_MAX_MS = RULES_COPY_MAX_LIFE_MS + HUB_RELAY_SILENCE_TIMEOUT_MS;
 
-/** Whether an error says nothing reached the computer. */
-const notCarried = (error: RelayError) => error.status === 503 || error.code === 'needs_update';
+/**
+ * Whether an error says the channel was down, so nothing reached the computer.
+ * A refusal the computer sends back, whatever its code, is an answer that is
+ * not an acknowledgement: the clocks keep running on it.
+ */
+const notCarried = (error: RelayError) => error.status === 503;
 
 /** What the pauses read and act through. */
 export interface RemotePausesDeps {

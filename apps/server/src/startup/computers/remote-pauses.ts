@@ -101,7 +101,13 @@ function systemBy(): `dork:${string}` | undefined {
 /** One audit row about a computer and a pause. */
 function recordPauseRow(
   hostRef: string,
-  what: { action: string; summary: string; runId?: string; outcome: 'ok' | 'failed' }
+  what: {
+    action: string;
+    summary: string;
+    runId?: string;
+    agentId?: string;
+    outcome: 'ok' | 'failed';
+  }
 ): void {
   const system = auditTrail()?.accounts.system();
   recordAudit({
@@ -112,7 +118,9 @@ function recordPauseRow(
     outcome: what.outcome,
     target: what.runId
       ? { type: 'run', id: what.runId, containerId: hostRef }
-      : { type: 'computer', id: hostRef },
+      : what.agentId
+        ? { type: 'agent', id: what.agentId, containerId: hostRef }
+        : { type: 'computer', id: hostRef },
     summary: what.summary,
   });
 }
@@ -129,17 +137,25 @@ function stopAgentRunsOn(hostRef: string, agentId: string): void {
   const by = systemBy();
   for (const run of record.store.liveRuns()) {
     if (run.agentId !== agentId || !isOwnedByHost(run.ownerEpoch, hostRef)) continue;
-    recordPauseRow(hostRef, {
-      action: 'hub.relay.agent.pause_unacknowledged',
-      summary: 'Stopped a run: its computer did not acknowledge a pause',
-      runId: run.id,
-      outcome: 'ok',
-    });
-    void record.port.stop(run.id, by).catch((error: unknown) => {
-      logger.warn('[SpaceComputers] could not stop a run its computer left paused unacknowledged', {
-        error: (error as Error).name,
+    const row = (outcome: 'ok' | 'failed') =>
+      recordPauseRow(hostRef, {
+        action: 'hub.relay.agent.pause_unacknowledged',
+        summary: 'Stopped a run: its computer did not acknowledge a pause',
+        runId: run.id,
+        outcome,
       });
-    });
+    void record.port.stop(run.id, by).then(
+      () => row('ok'),
+      (error: unknown) => {
+        row('failed');
+        logger.warn(
+          '[SpaceComputers] could not stop a run its computer left paused unacknowledged',
+          {
+            error: (error as Error).name,
+          }
+        );
+      }
+    );
   }
 }
 
@@ -179,12 +195,13 @@ export function composeRemotePauses(input: RemotePausesInput): RemotePauses {
       const hostRef = hostRefOfChannel(computerId);
       if (hostRef !== null) stopAgentRunsOn(hostRef, agentId);
     },
-    unhealthy: (computerId) => {
+    unhealthy: (computerId, agentId) => {
       if (unhealthy.has(computerId)) return;
       unhealthy.add(computerId);
       recordPauseRow(hostRefOfChannel(computerId) ?? computerId, {
         action: 'hub.relay.computer.unhealthy',
-        summary: 'A computer did not acknowledge a pause: its runs wait until it does',
+        summary: 'A computer did not acknowledge an agent’s pause: its runs wait until it does',
+        agentId,
         outcome: 'failed',
       });
     },

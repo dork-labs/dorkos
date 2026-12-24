@@ -20,9 +20,10 @@ import { RemotePauses, type RemotePausesDeps } from '../remote-pauses.js';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const OTHER = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
 const DROPPED: RelayError = { status: 503, code: 'internal', message: 'Not connected.' };
+const REFUSED: RelayError = { status: 501, code: 'needs_update', message: 'Not understood.' };
 
-/** What the fake computer does with a request: answer it, leave it open, or drop it. */
-type Reply = 'answer' | 'silent' | 'drop';
+/** What the fake computer does with a request: answer it, leave it open, drop it, or refuse it. */
+type Reply = 'answer' | 'silent' | 'drop' | 'refuse';
 
 /** The computer's end of the control lane: each request it got. */
 function computerEnd(reply: () => Reply) {
@@ -34,6 +35,7 @@ function computerEnd(reply: () => Reply) {
       got.push(frame.request);
       const how = reply();
       if (how === 'drop') return { ok: false, error: DROPPED };
+      if (how === 'refuse') return { ok: false, error: REFUSED };
       if (how === 'silent') return new Promise(() => {});
       const request = frame.request;
       const body =
@@ -76,6 +78,15 @@ describe('a pause the computer does not acknowledge (G7)', () => {
     expect(deps.unacknowledged).toHaveBeenCalledWith('computer-1', AGENT);
     expect(deps.unhealthy).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(55_000);
+    expect(deps.unhealthy).toHaveBeenCalledWith('computer-1', AGENT);
+  });
+
+  it('keeps both clocks running on a refusal the computer sends back', async () => {
+    const { channel } = computerEnd(() => 'refuse');
+    const { deps, pauses } = pausesOver(channel);
+    await pauses.changed(AGENT, true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(deps.unacknowledged).toHaveBeenCalledWith('computer-1', AGENT);
     expect(deps.unhealthy).toHaveBeenCalledWith('computer-1', AGENT);
   });
 
