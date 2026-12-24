@@ -80,7 +80,7 @@ function liveFactsOf(
     ...(turnNarrowsReads(session) ? { narrowedReads: true as const } : {}),
     // Read live and frozen for this call: whether the chat is at Full and whether a ceiling
     // holds the turn, so create_extension approves only what an agent at Full may (S2, C9b).
-    ...(session ? { sessionTurnFacts: sessionTurnFactsOf(session) } : {}),
+    ...(session ? { sessionTurnFacts: sessionTurnFactsOf(session, sessionId) } : {}),
   };
 }
 

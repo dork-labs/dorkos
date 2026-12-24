@@ -43,7 +43,7 @@ export const HELD_WRITES = new Set([
   // A person's undo of a package update (DOR-4852).
   'post /api/marketplace/packages/{name}/reversal',
   'put /api/mcp-servers/{name}',
-  // Letting more agents run one of them holds mid-write (`routes/mcp-servers.ts`).
+  // Letting more agents run one of them holds mid-write (`mcp.set_global_server_access`).
   'patch /api/mcp-servers/{name}',
   // Adding a place usage data goes, sending to one more widely, and dorkos.ai again (DOR-5000).
   'post /api/telemetry-destinations',

@@ -112,6 +112,11 @@ interface ConfirmFirstCommon<Input> {
    * record the call would change), never the request.
    */
   readonly when?: (input: Input, deps: CapabilityDeps) => boolean;
+  /**
+   * A call `when` lets through tries its write first, and the handler holds it when the write
+   * refuses for want of a confirm (`try-first.ts`). Requires `when`.
+   */
+  readonly tryFirst?: true;
 }
 
 /**
@@ -197,10 +202,16 @@ export function personConfirmed(capabilityId: string, input: unknown, heldState?
  *
  * @param capabilityId - The capability that was held.
  * @param inputHash - The held input's hash, as `hashApprovalInput` made it.
+ * @param heldState - The sealed server state its statement was built from, if any
+ *   ({@link StepUpRequired.heldState}).
  * @returns An opaque, single-use confirmation for exactly that call.
  */
-export function personConfirmedHash(capabilityId: string, inputHash: string): unknown {
-  return new PersonConfirmation(capabilityId, inputHash, undefined);
+export function personConfirmedHash(
+  capabilityId: string,
+  inputHash: string,
+  heldState?: string
+): unknown {
+  return new PersonConfirmation(capabilityId, inputHash, heldState);
 }
 
 /**
@@ -262,11 +273,37 @@ export function requireConfirmation(
     return;
   }
   if (hold.when && !hold.when(parsed, deps)) return;
+  throw heldRefusal(hold, parsed, deps);
+}
+
+/**
+ * The refusal that holds one call, built from its capability's own declaration: a
+ * {@link ConfirmFirstRequired} with its sheet (its `heldState` sealed), or a
+ * {@link StepUpRequired} with its statement (likewise).
+ *
+ * @param hold - The capability's confirm-first or step-up declaration.
+ * @param parsed - The call's parsed input.
+ * @param deps - The registry's deps, for the sheet or the statement.
+ * @returns The refusal to throw.
+ * @throws The sheet's or statement's own refusal, before anything is held.
+ */
+export function heldRefusal(
+  hold: CapabilityConfirmFirst | CapabilityStepUpHold,
+  parsed: unknown,
+  deps: CapabilityDeps
+): ConfirmFirstRequired | StepUpRequired {
   if (!('bar' in hold)) {
-    throw new StepUpRequired(hashApprovalInput(parsed), hold.statement(deps, parsed), hold.action);
+    // The state read stays on the server, sealed; the refusal carries only what the sheet shows.
+    const { heldState, ...shown } = hold.statement(deps, parsed);
+    return new StepUpRequired(
+      hashApprovalInput(parsed),
+      shown,
+      hold.action,
+      heldState === undefined ? undefined : sealHeldState(heldState)
+    );
   }
   const sheet = hold.bar === 'front-door' ? hold.sheet(deps, parsed) : undefined;
-  throw new ConfirmFirstRequired(
+  return new ConfirmFirstRequired(
     parsed,
     hold,
     sheet?.heldState === undefined ? sheet : { ...sheet, heldState: sealHeldState(sheet.heldState) }

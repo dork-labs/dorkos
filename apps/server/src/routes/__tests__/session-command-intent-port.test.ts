@@ -127,6 +127,17 @@ describe('a /compact sent to the route, through the turn port', () => {
     );
   });
 
+  it('gets its run’s turn-usage row, as a message’s run does (O18)', async () => {
+    // A runtime the ledger knows; the double's own name is not one.
+    (inner as { type: string }).type = 'codex';
+    expect((await compact()).status).toBe(202);
+
+    await vi.waitFor(() => expect(getRunRecord()!.store.get(handedRun!)?.status).toBe('ended'));
+    await vi.waitFor(() =>
+      expect(getRunRecord()!.usage.get(handedRun!)).toMatchObject({ runId: handedRun })
+    );
+  });
+
   it('is refused at once on a busy chat, and never runs afterwards', async () => {
     chatBusy();
     const { status, body } = await compact();
@@ -208,6 +219,47 @@ describe('a /compact sent to the route, through the turn port', () => {
     // The person was told it failed: the turn ending later starts nothing.
     await busyTurnEnds(busy);
     await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(inner.executeCommandIntent).not.toHaveBeenCalled();
+  });
+});
+
+describe('a /compact the computer face refuses because its agent is paused', () => {
+  it('answers agent_paused with the refusal’s sentence and agent, never session_locked', async () => {
+    const refusing = {
+      handOver: async () => ({
+        kind: 'refused' as const,
+        runId: 'run-paused-1',
+        reason: 'agent_paused' as const,
+        refusal: {
+          code: 'AGENT_PAUSED',
+          message: 'Scout is paused.',
+          agentId: '01SCOUTAGENTULID0000000000',
+        },
+      }),
+      port: () => getRunRecord()!.port,
+    };
+    const start: StartTurnInput = {
+      sessionId,
+      cwd: FOLDER,
+      commandIntent: { id: 'compact' },
+      origin: { kind: 'interactive' },
+      tier: 'owner',
+    };
+    const app = new Hono();
+    app.post(
+      '/c',
+      async (c) => (await handOverIntent(c as never, refusing, start, inner)) ?? c.body(null, 500)
+    );
+
+    const res = await app.request('/c', { method: 'POST' });
+    const body = (await res.json()) as Record<string, unknown>;
+
+    expect(res.status).toBe(409);
+    expect(body).toMatchObject({
+      code: 'agent_paused',
+      detail: 'Scout is paused.',
+      agentId: '01SCOUTAGENTULID0000000000',
+    });
     expect(inner.executeCommandIntent).not.toHaveBeenCalled();
   });
 });

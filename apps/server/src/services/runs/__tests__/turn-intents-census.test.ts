@@ -26,21 +26,11 @@ const DIRECT =
 const SKIPPED = /(^|\/)(__tests__|services\/runtimes)\/|\.(test|spec)\.ts$/u;
 
 /**
- * Space-side callers W9 moves onto the space face. Each entry may only fall.
- * `stop` exists today; `answer`, `stop(runId, by, backgroundWorkId)` and
- * `commandIntent` on the start request are W9's to add (spec §17.1 items 1 and 4).
+ * Space-side callers still to move onto the space face. Each entry may only
+ * fall; never add one: a new caller goes through the port instead.
  */
 const TO_MOVE: Record<string, number> = {
-  'routes/sessions.ts': 1, // a task stop → stop(runId, by, backgroundWorkId)
-  'services/mesh/pause/hold-paused-turns.ts': 3, // the sendMessage/executeCommandIntent wrapper
-  'services/core/runtime-seam/report-empty-turns.ts': 1, // the wrapper W9 unwraps
-  // The web Stop's and a linked Mac's approval's runtime fallbacks, before
-  // start-up wires the port's stop and answer in.
-  'services/core/session-relay/live-deps.ts': 2,
-  // A chat message's stop, before start-up wires the port's stop in.
-  'services/conversations/chat-messages/sending/recorded-stop.ts': 1,
-  // Calls the TurnControl seam (whose body is `routes/sessions.ts`), not a runtime.
-  'services/core/runtime-doors/turn-control-capabilities.ts': 1,
+  // Empty since C17 moved the pause hold behind the computer face (below).
 };
 
 /**
@@ -52,6 +42,8 @@ const TO_MOVE: Record<string, number> = {
 const SPACE_FALLBACKS: Record<string, number> = {
   'services/runs/intents/stop-chat-turn.ts': 1,
   'services/runs/intents/answer-chat-turn.ts': 1,
+  // A task no run of the chat registered came from a turn the port did not start.
+  'services/runs/intents/stop-chat-task.ts': 1,
 };
 
 /**
@@ -62,6 +54,9 @@ const COMPUTER_SIDE: Record<string, number> = {
   // The one mapping from an answer to a runtime's answer methods, and the computer face's answer.
   'lib/computer/answer-at-runtime.ts': 3,
   'services/session/turn-port/intents/answer-run-turn.ts': 1,
+  // "Stop all background work", and the face's stop of one background item of a
+  // run (`turn.stop { runId, backgroundWorkId }`).
+  'services/session/turn-port/stop-background-work.ts': 1,
   'services/session/turn-port/room-launch.ts': 1,
   'services/session/message-dispatcher/turn-deps.ts': 5,
   'services/session/runtime-turns/runtime-turn.ts': 1,
@@ -74,6 +69,13 @@ const COMPUTER_SIDE: Record<string, number> = {
   // it is the runtime, as every caller on this computer holds it, answering a
   // Stop for a send still waiting on its tools. It calls no runtime around a port.
   'services/core/runtime-seam/wait-for-turn-tools.ts': 1,
+  // Another decorator at that seam, the runtime as this computer holds it, which
+  // does not wrap a forwarding runtime (W9 part 2): the empty-turn report noting
+  // a stop on its way in.
+  'services/core/runtime-seam/report-empty-turns.ts': 1,
+  // The computer's pause hold, behind the computer face since C17: the live turns it
+  // tracks, and a turn the agent opened on its own, stopped on this computer.
+  'services/session/turn-port/pause/hold-paused-turns.ts': 4,
 };
 
 /** Every non-test server file, relative to `src`. */

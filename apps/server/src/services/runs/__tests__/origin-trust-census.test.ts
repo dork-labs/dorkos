@@ -76,7 +76,10 @@ const BASELINE: Record<string, number> = {
   'server/services/core/permissions/existing-chats-raise.ts': 5,
   'server/services/core/runtime-seam/bind-session-write.ts': 25,
   'server/services/core/runtime-seam/session-birth-write.ts': 2,
-  'server/services/core/runtime-seam/session-metadata-columns.ts': 1,
+  // A spin-off's start record (fewer asks item 12, Security PASS on #6163): an `agent-launch`
+  // chat with no readable record reads as possibly cleared, so its reads fail closed.
+  'server/services/core/runtime-seam/session-metadata-columns.ts': 2,
+  'server/services/core/runtime-seam/spin-off-start.ts': 1,
   'server/services/core/session-relay/relay-serves.ts': 14,
   'server/services/notifications/emitters/run-lifecycle.ts': 2,
   'server/services/record/audit/session-visibility.ts': 1,
@@ -106,7 +109,7 @@ const BASELINE: Record<string, number> = {
   'server/services/session/launch/launch-session.ts': 8,
   'server/services/session/launch/protected-launch.ts': 1,
   'server/services/session/local-browser/outside-turn.ts': 3,
-  'server/services/session/origin/turn-origin.ts': 28,
+  'server/services/session/origin/turn-origin.ts': 42, // + wordsFromOrigin, Security 12-23/24
   'server/services/session/package-commands/package-command-turn.ts': 1,
   'server/services/session/turn-port/chat-box-launch.ts': 2,
   'server/services/session/turn-port/chat-message-launch.ts': 2,

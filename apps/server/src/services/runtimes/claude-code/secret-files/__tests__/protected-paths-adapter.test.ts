@@ -38,6 +38,7 @@ const DATA = [
   'dork*.db*',
   'relay/adapters.json*',
   'relay/.adapters.json.*.tmp',
+  'relay/access-rules.json*',
   'mcp/global-servers.json*',
   'mcp/.global-servers.json.*.tmp',
   'push/**',
@@ -141,6 +142,7 @@ describe('Claude Code protected-path adapter', () => {
       'cache/shell-guard',
       'marketplace',
       'plugins',
+      'relay/mailboxes',
       'browser-profiles',
       'local-browser/saved-logins',
       'browser/profile',
@@ -161,6 +163,9 @@ describe('Claude Code protected-path adapter', () => {
       'dork*.db*',
       'relay/bindings.json*',
       'relay/.bindings.json.*.tmp',
+      'relay/agent-sessions.json*',
+      'relay/.agent-sessions.json.*.tmp',
+      'relay/access-rules.json*',
       'browser/storage-state.json',
       'browser/.storage-state.json.*.tmp',
       'browser/agent-browser-guard.json*',
@@ -168,6 +173,7 @@ describe('Claude Code protected-path adapter', () => {
     expect(PROJECT_PLUGIN_DENY_RULES).toEqual([
       'Edit(//**/.dork/plugins/**)',
       'Write(//**/.dork/plugins/**)',
+      'MultiEdit(//**/.dork/plugins/**)',
       'NotebookEdit(//**/.dork/plugins/**)',
     ]);
   });
@@ -233,5 +239,11 @@ describe('Claude Code protected-path adapter', () => {
     for (const tool of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']) {
       expect(HOME_PERSON_ONLY_FULL_RULES).toContain(`${tool}(~/.gnupg/**)`);
     }
+  });
+
+  it('refuses a Full launch’s writes to the default data folder’s person-only files', () => {
+    for (const glob of ['permissions/**', 'dork*.db*', 'relay/.agent-sessions.json.*.tmp'])
+      for (const tool of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+        expect(HOME_PERSON_ONLY_FULL_RULES).toContain(`${tool}(~/.dork/${glob})`);
   });
 });

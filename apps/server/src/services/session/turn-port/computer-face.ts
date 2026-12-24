@@ -22,6 +22,7 @@ import type {
 import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { LaunchReservation, PreparedLaunch } from '../launch/launch-cap.js';
 import type { ExtensionStartHandover } from './extension-start.js';
+import type { ComputerPauseAnswer, PauseEntry } from './pause/pause-set.js';
 
 export type { LaunchReservation } from '../launch/launch-cap.js';
 import type { ComputerLaunchReads } from '@dorkos/shared/turn-launch-facts';
@@ -98,13 +99,15 @@ export interface ComputerTurnPort extends ComputerLaunchReads {
   removeQueued(sessionId: string, runId: string): boolean;
   /**
    * Stop one run's turn, leaving the chat's queue and every other run alone
-   * (§3.1, §3.6).
+   * (§3.1, §3.6); with `backgroundWorkId`, only that one background item of
+   * the run, leaving its turn alone (`turn.stop { runId, backgroundWorkId }`).
    *
    * @param runId - The run.
+   * @param backgroundWorkId - The runtime's id for one item the run started.
    * @returns The runtime's receipt (ADR 260823-021312), or `undefined` when
-   *   the run has no turn running on this computer.
+   *   the run has nothing running on this computer.
    */
-  stop(runId: string): Promise<InterruptReceipt | undefined>;
+  stop(runId: string, backgroundWorkId?: string): Promise<InterruptReceipt | undefined>;
   /**
    * Give a person's answer to what one run's turn waits on, at the runtime
    * that turn runs on here (§3.1). The caller has already checked the
@@ -177,6 +180,23 @@ export interface ComputerTurnPort extends ComputerLaunchReads {
    * @param sessionId - The chat.
    */
   holdsBackgroundWork(sessionId: string): Promise<boolean>;
+  /**
+   * Hold an agent paused on this computer, and stop the named runs it holds
+   * (spec `computer-side-starts-alone` §5.6). The space has already written
+   * each run's stop request and holds the pause on its own; the answer is
+   * information only, keyed by the runs this computer holds. Absent on a face
+   * that cannot; the space side's pause holds either way.
+   *
+   * @param pause - The pause the space decided: plain data, its name and time for words only.
+   * @param runIds - The agent's live runs, as the space knows them.
+   */
+  pause?(pause: PauseEntry, runIds: readonly string[]): Promise<ComputerPauseAnswer>;
+  /**
+   * Stop holding an agent paused on this computer, because the space lifted it.
+   *
+   * @param agentId - The agent.
+   */
+  resume?(agentId: string): void;
 }
 
 let installed: ComputerTurnPort | undefined;

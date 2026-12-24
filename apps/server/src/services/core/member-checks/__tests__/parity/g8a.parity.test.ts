@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ApiEnv } from '../../../../../http/api-chain.js';
 import roomRoutes from '../../../../../routes/rooms.js';
+import { roomDoorGroup } from '../../../../../http/__tests__/composed-listener.js';
 import { PROBLEM_BY_CODE } from '../../../../../routes/room-error-response.js';
 import { createSearchRoutes } from '../../../../../routes/search.js';
 import type { RoomErrorCode } from '../../../../rooms/index.js';
@@ -88,6 +89,7 @@ async function door(cell: ParityCell, path: string) {
     c.set('agentIdentity', facts.agentIdentity);
     await next();
   });
+  app.route('/', roomDoorGroup().routes); // `GET /api/rooms` is on the mount (DOR-4978)
   app.route('/api/rooms', roomRoutes);
   const answer = (asked: { rooms: unknown }) => ({ ok: true, response: (scope = asked.rooms) });
   app.route('/api/search', createSearchRoutes({ answer: answer as never }));

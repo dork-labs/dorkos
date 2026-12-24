@@ -16,7 +16,8 @@
  * - the agent's placement does not name this computer (G15);
  * - the run's chat ended;
  * - a main-thread call's run is not the chat's live run now, is still
- *   starting, or was asked to stop or pause (G10);
+ *   starting, was asked to stop or pause, or its agent is paused on the
+ *   space (G10, Security M1b);
  * - a call from background work does not pass the background rules of
  *   `run-of-call.ts`: the item registered, inside the deadline the home
  *   counts from its own end time, the agent not paused, its level still
@@ -28,7 +29,7 @@
  * @module services/tools-port/run-of-wire-call
  */
 import type { ToolsPortContext } from '@dorkos/shared/tools-port';
-import { runOfBackgroundCall, type RunOfCall } from './run-of-call.js';
+import { liveRunRefusal, runOfBackgroundCall, type RunOfCall } from './run-of-call.js';
 import type { RunReads, WireCaller } from './types.js';
 
 /**
@@ -75,11 +76,7 @@ export async function runOfWireCall(
     return runOfBackgroundCall(reads, reads.background, helper, named, now);
   }
   const live = reads.liveRunOf(run.sessionId);
-  if (live?.id !== run.id || live.status === 'starting') {
-    return { refused: 'a run that is not live' };
-  }
-  if ((live.endingDetail.stopRequests ?? []).length > 0) {
-    return { refused: 'a run asked to stop or pause' };
-  }
-  return { run: live };
+  if (live?.id !== run.id) return { refused: 'a run that is not live' };
+  const why = liveRunRefusal(reads, live, run.agentId);
+  return why !== undefined ? { refused: why } : { run: live };
 }

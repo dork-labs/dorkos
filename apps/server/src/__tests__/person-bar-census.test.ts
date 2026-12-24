@@ -80,11 +80,11 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // `PATCH /api/mesh/agents/:id` moved out of routes/mesh.ts with its bar (DOR-4355).
   'routes/mesh-agent-patch-http.ts': ['clearsTheAgentBar'],
   // A server for every agent runs in every session (DOR-3213, Security's M1).
-  // Widening stays a hand route; the arguments check, removal, tool check and Undo are
-  // person-only capabilities (DOR-4978): the mount's person bar, then the front-door bar
-  // as a request fact the dispatcher works out. The two lists are person-only too, and
-  // still ask the agent bar's answer.
-  'routes/mcp-servers.ts': ['refuseFrontDoorChange'],
+  // The arguments check, removal, tool check and Undo are person-only capabilities
+  // (DOR-4978): the mount's person bar, then the front-door bar as a request fact the
+  // dispatcher works out. Widening is behind the mount's front-door caller bar. The two
+  // lists are person-only too, and still ask the agent bar's answer.
+  'services/mesh/global-mcp/global-mcp-access-capability.ts': ["callerBar: 'front-door'"],
   'services/mesh/global-mcp/global-mcp-person-capabilities.ts': [
     "audience: 'person'",
     'frontDoorOwner',

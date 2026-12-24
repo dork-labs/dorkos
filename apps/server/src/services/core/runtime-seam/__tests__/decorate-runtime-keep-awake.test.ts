@@ -4,17 +4,15 @@
  * keep nothing awake. Fails if `decorateRuntime` stops handing keep-awake the
  * pause probe.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { decorateRuntime } from '../decorate-runtime.js';
 import { keepAwakeService } from '../../keep-awake/keep-awake-service.js';
-import {
-  initAgentPause,
-  resetAgentPause,
-  type AgentPauseService,
-} from '../../../mesh/pause/agent-pause.js';
-import { isSessionPaused } from '../../../mesh/pause/hold-paused-turns.js';
+import { UNWIRED_AGENT_FACTS, type AgentHome } from '@dorkos/shared/agent-facts';
+import { setSessionAgentFacts } from '../../../session/turn-port/agent-facts.js';
+import { isSessionPaused } from '../../../session/turn-port/pause/hold-paused-turns.js';
+import { fillPauseSet } from '../../../session/turn-port/pause/pause-set.js';
 
 const EVENT = { type: 'text_delta', data: { text: 'hi' } } as StreamEvent;
 
@@ -22,15 +20,26 @@ async function* events(n: number): AsyncGenerator<StreamEvent> {
   for (let i = 0; i < n; i++) yield EVENT;
 }
 
-/** A pause service stub whose one agent is paused while `state.paused` is true. */
-function stubPauses(state: { paused: boolean }): AgentPauseService {
-  return {
-    pausedAgentOfSession: () => (state.paused ? { id: 'agent-1', name: 'Agent' } : undefined),
-    recordHeld: () => {},
-    stopSession: async () => {},
-    trackTurn: () => () => {},
-  } as unknown as AgentPauseService;
+const HOME = '/projects/agent-one';
+const ENTRY = {
+  agentId: 'agent-1',
+  name: 'Agent',
+  pausedAt: '2026-12-01T09:00:00.000Z',
+  home: HOME,
+};
+
+/** Pause or lift the one agent on this computer's pause set. */
+function setPaused(paused: boolean): void {
+  fillPauseSet(paused ? [ENTRY] : []);
 }
+
+beforeEach(() => {
+  setSessionAgentFacts({
+    ...UNWIRED_AGENT_FACTS,
+    home: (dir) =>
+      dir === HOME ? { kind: 'home', home: HOME as AgentHome, via: 'exact' } : { kind: 'none' },
+  });
+});
 
 /** A runtime with controllable background work and self-started turns. */
 function fakeRuntime(type: string) {
@@ -41,7 +50,7 @@ function fakeRuntime(type: string) {
     sendMessage: () => events(1),
     isHelperWorking: () => false,
     holdsBackgroundWork: () => state.background,
-    getSessionCwd: () => undefined,
+    getSessionCwd: () => HOME,
     onRuntimeTurn: (l: (sessionId: string, events: AsyncIterable<StreamEvent>) => void) => {
       listener = l;
       return () => {};
@@ -57,13 +66,13 @@ function fakeRuntime(type: string) {
 const chats = () => keepAwakeService.status().working.chats;
 
 afterEach(() => {
-  resetAgentPause();
+  fillPauseSet([]);
+  setSessionAgentFacts(undefined);
 });
 
 describe('decorateRuntime: keep-awake and a paused agent', () => {
   it('holds nothing for a turn a paused agent starts on its own', async () => {
-    const pause = { paused: true };
-    initAgentPause(stubPauses(pause));
+    setPaused(true);
     const { runtime, startTurn } = fakeRuntime('fake-seam-paused-late');
     const decorated = decorateRuntime(runtime, { storedPermissionModeOf: () => undefined });
     const before = chats();
@@ -81,8 +90,7 @@ describe('decorateRuntime: keep-awake and a paused agent', () => {
   });
 
   it('lets go of background work once its agent is paused', async () => {
-    const pause = { paused: false };
-    initAgentPause(stubPauses(pause));
+    setPaused(false);
     const { runtime, state } = fakeRuntime('fake-seam-paused-background');
     const decorated = decorateRuntime(runtime, { storedPermissionModeOf: () => undefined });
     const before = chats();
@@ -93,21 +101,17 @@ describe('decorateRuntime: keep-awake and a paused agent', () => {
     }
     expect(chats()).toBe(before + 1);
 
-    pause.paused = true;
+    setPaused(true);
     keepAwakeService.sweepIdleTurns();
     expect(chats()).toBe(before);
   });
 });
 
 describe('isSessionPaused', () => {
-  it('reads the pause service, and is false when there is none', () => {
+  it('reads the computer’s pause set, and is false when nothing is paused', () => {
     const { runtime } = fakeRuntime('fake-is-paused');
     expect(isSessionPaused(runtime, 's1')).toBe(false);
-
-    const pause = { paused: false };
-    initAgentPause(stubPauses(pause));
-    expect(isSessionPaused(runtime, 's1')).toBe(false);
-    pause.paused = true;
+    setPaused(true);
     expect(isSessionPaused(runtime, 's1')).toBe(true);
   });
 });

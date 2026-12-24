@@ -4,6 +4,13 @@ import type { SerializedCapability } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../capability-definition.js';
 
 /**
+ * A part Zod cannot describe (a `z.custom`, such as a canvas widget's definition, which the
+ * OpenAPI document already shows as a bare object) renders as `{}`, any value, instead of throwing,
+ * so one such schema cannot take the whole catalog down.
+ */
+const JSON_SCHEMA_OPTIONS = { unrepresentable: 'any' } as const;
+
+/**
  * Convert one capability to its serializable catalog entry: drop `invoke` and
  * render both Zod schemas as JSON Schema via Zod v4's native conversion.
  *
@@ -25,8 +32,8 @@ export function serializeCapability(capability: CapabilityDefinition): Serialize
     title: capability.title,
     description: capability.description,
     tier: capability.tier,
-    inputSchema: z.toJSONSchema(capability.input),
-    outputSchema: z.toJSONSchema(capability.output),
+    inputSchema: z.toJSONSchema(capability.input, JSON_SCHEMA_OPTIONS),
+    outputSchema: z.toJSONSchema(capability.output, JSON_SCHEMA_OPTIONS),
     surfaces: capability.surfaces,
     area: capability.area,
     // Only a definition the host built for a running extension has a source;

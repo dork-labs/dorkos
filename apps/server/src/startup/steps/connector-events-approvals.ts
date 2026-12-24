@@ -33,6 +33,14 @@ import {
   createComputerAsks,
   setAskApprovals,
 } from '../../services/core/approvals/computer-asks/index.js';
+import { setSpinOffClearApprovals } from '../../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
+import { familyInputHash } from '../../services/core/approvals/approval-retirement.js';
+import {
+  aliasClearedSpinOff,
+  setClearedStartRecord,
+} from '../../services/core/turn-power/chat-outside-words.js';
+import { setChatAliasListener } from '../../services/core/turn-power/outside-words.js';
+import { spinOffStartRecord } from '../../services/core/runtime-seam/spin-off-start.js';
 import { DocChannelMetrics } from '../../services/telemetry/doc-channel-metrics.js';
 import { createDocChannelHttpComposition } from '../../services/canvas/doc-channel/http-composition.js';
 import { identifyCaller } from '../../services/core/capabilities/context/caller.js';
@@ -248,6 +256,11 @@ export async function wireConnectorEventsAndApprovals(
   // computer-side-starts-alone §5.7). The runtime starts before this step, so
   // the asks are handed the service here.
   setAskApprovals(approvalService);
+  // The card a marked chat's spin-off raises to start unmarked (Fewer asks item 12).
+  setSpinOffClearApprovals(approvalService, familyInputHash);
+  // And, across a restart, which chats such a card cleared: each chat's own row says so.
+  setClearedStartRecord(spinOffStartRecord(db));
+  setChatAliasListener(aliasClearedSpinOff);
   // A quiet Needs-you row a restart left open is waited on again, so a yes given
   // after it records and projects (DOR-3427). Here, not with the marketplace,
   // because this step runs on every server, relay on or off.

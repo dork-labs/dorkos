@@ -201,7 +201,8 @@ export async function* executeSdkQuery(
   const heldPrompt = createHeldUserPrompt(
     enrichedContent,
     beforeSend ? messageId : undefined,
-    beforeSend
+    beforeSend,
+    resolved.origin
   );
   // The per-PROCESS probes run once the servers are handed over: what this
   // subprocess supports, asked once per launch and never awaited. Shared with the

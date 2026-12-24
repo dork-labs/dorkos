@@ -456,6 +456,8 @@ export interface TriggerTurnOpts extends DispatchSendChecks {
   beforeSelectedCommandDispatch?: () => void;
   /** The source of this send, for notices only. */
   turnStarter?: MessageOpts['turnStarter'];
+  /** Where this send's words came from (`MessageOpts.wordsFrom`). */
+  wordsFrom?: MessageOpts['wordsFrom'];
   sessionId: string;
   clientId: string;
   content: string;

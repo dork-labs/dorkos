@@ -39,7 +39,7 @@ import { connectorExecutionDomain } from '../../connectors/execution/execution-c
 import { agentShellDomain } from '../../connectors/agent-shell/agent-shell-capabilities.js';
 import { connectorHoldDomain } from '../../connectors/execution/hold-capabilities.js';
 import { mcpDomain } from '../../mesh/mcp-capabilities.js';
-import { roomsDomain } from '../../rooms/room-capabilities.js';
+import { ROOM_DOMAINS } from '../../rooms/doors/index.js';
 import { memoryDomain } from '../../memory/memory-capabilities.js';
 import { kitDomain, kitRuns } from '../capabilities/kit/kit-capabilities.js';
 import { compactionKitTool } from '../../session/agent-compaction/compaction-capabilities.js';
@@ -105,8 +105,9 @@ import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.j
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
 import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
-import { CLOUD_FOLDER_READS, createCloudReadDomain } from '../cloud/cloud-read-capabilities.js';
-import { createCloudAccountDomain } from '../cloud/cloud-account-capabilities.js';
+import { CLOUD_FOLDER_READS } from '../cloud/cloud-read-capabilities.js';
+import { createCloudDomains } from '../cloud/doors/cloud-domains.js';
+import { communityMoveUploads } from '../cloud/community-move-upload.js';
 import { onboardingDomain } from '../onboarding/welcome-capability.js';
 import { spendingDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
@@ -253,18 +254,17 @@ async function readRemoteAccessReport() {
 }
 
 /**
- * The DorkOS account's reads (DOR-4978): this folder's own, plus the link summary
- * and the hosted-space switch, which live in other domains.
+ * The DorkOS account's reads and doors (DOR-4978), handed the link manager and the hosted-space
+ * switch here, which live in other domains.
  */
-const cloudReadDomain = createCloudReadDomain({
+const cloudDomains = createCloudDomains({
   ...CLOUD_FOLDER_READS,
   linkSummary: () => getCloudLinkManager().getSummary(),
-  spacesEnabled,
-});
-
-/** The DorkOS account's held writes (DOR-4978), handed the link manager's start here. */
-const cloudAccountDomain = createCloudAccountDomain({
   startLink: (options) => getCloudLinkManager().startLink(options),
+  cancelLink: () => getCloudLinkManager().cancelLink(),
+  checkLink: () => getCloudLinkManager().checkLink(),
+  spacesEnabled,
+  uploads: communityMoveUploads,
 });
 
 /**
@@ -382,7 +382,8 @@ export function composeDorkOsCapabilityRegistry(
   // Relay's message and connection doors, on every server: while Relay or its chat-connection
   // manager is off, each path's precheck answers the `/api` 404 first (DOR-4978).
   domains.push(...RELAY_BUS_DOMAINS);
-  if (deps.roomDeps) domains.push(roomsDomain);
+  // The room reads on their REST paths, beside the room tools (DOR-4978).
+  if (deps.roomDeps) domains.push(...ROOM_DOMAINS);
   if (kitRuns(deps, sessionDomain)) domains.push(sessionDomain);
   if (deps.chatMessageDeps) domains.push(chatDomainWithStops);
   if (deps.todoPromiseDeps) domains.push(todoPromisesDomain);
@@ -478,13 +479,7 @@ export function composeDorkOsCapabilityRegistry(
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
   // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
-  domains.push(
-    turnControlDomain,
-    chatWindowDomain,
-    cloudReadDomain,
-    cloudAccountDomain,
-    onboardingDomain
-  );
+  domains.push(turnControlDomain, chatWindowDomain, ...cloudDomains, onboardingDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // Unconditional too: the folder picker, the diff review, the workspace reads, the file browser
   // and the docs read what every server has, so their paths answer wherever the hand routes did
@@ -595,7 +590,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySetupReadDomain,
     claimFeedDomain,
     ...RELAY_BUS_DOMAINS,
-    roomsDomain,
+    ...ROOM_DOMAINS,
     sessionDomain,
     chatDomainWithStops,
     todoPromisesDomain,
@@ -641,8 +636,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     turnControlDomain,
     chatWindowDomain,
     continueOptionsDomain,
-    cloudReadDomain,
-    cloudAccountDomain,
+    ...cloudDomains,
     onboardingDomain,
     spendingDomain,
     connectionAccessDomain,
@@ -693,6 +687,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],
     roomDeps: {} as CapabilityDeps['roomDeps'],
+    roomListDeps: {} as CapabilityDeps['roomListDeps'],
     kit: { runner: { runs: () => true } } as unknown as CapabilityDeps['kit'],
     chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],
     todoPromiseDeps: {} as CapabilityDeps['todoPromiseDeps'],

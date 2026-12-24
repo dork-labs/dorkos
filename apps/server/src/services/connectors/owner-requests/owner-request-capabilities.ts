@@ -56,10 +56,11 @@ import {
   PERSON_ONLY_NOTE,
   connectionOwnerDepsOf,
   connectionRefusal,
+  heldTo,
   knownConnectionRefusal,
+  managementRefusal,
   ownerOf,
 } from '../resources/owner-capabilities.js';
-import { heldTo, managementRefusal } from '../resources/owner-management-capabilities.js';
 import { AGENT_REQUESTS_OFF_TOOL_CODE, connectionToolCode } from '../resources/owner-refusals.js';
 
 /** What the owner reads beside the agent's own view of a request. */

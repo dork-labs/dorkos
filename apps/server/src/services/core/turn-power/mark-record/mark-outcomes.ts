@@ -2,7 +2,8 @@
  * What a mark cost, on the record (spec `fewer-asks` §5.2–§5.5): one `turn.mark_refused` row each
  * time a gate refuses, reroutes or declines because a turn is marked, and `turn.mark_card` rows for
  * each card a mark raised, when it is asked and again when it is answered, and
- * `turn.mark_pending_edit` rows for a memory edit that waits for a clean turn (§8.3). Every row names the
+ * `turn.mark_pending_edit` rows for a memory edit that waits for a clean turn (§8.3), and one
+ * `turn.mark_spin_off_clear` row for each card asking to start a spin-off unmarked. Every row names the
  * turn, the action and its outcome, and links the turn's `turn.marked` rows
  * (`links.markEvents`, {@link markEventsOf}), so the audit log alone says which read cost what.
  *
@@ -109,7 +110,15 @@ export type MarkOutcomeRow = {
       outcome: PendingEditOutcome;
       reason?: PendingEditDropReason;
     }
+  | { kind: 'spin-off-clear'; approvalId: string; outcome: SpinOffClearOutcome }
 );
+
+/**
+ * What a card asking to start a spin-off unmarked came to: a person's yes that cleared the
+ * launcher's carried mark, a no, no answer (the hold ran out, or the card was taken back), a yes
+ * the launch no longer matched, so it starts marked, or a launch that never started.
+ */
+export type SpinOffClearOutcome = 'cleared' | 'denied' | 'no-answer' | 'voided' | 'not-started';
 
 /** Where a memory edit a marked turn left stands (spec §8.3): waiting, applied, or dropped. */
 export type PendingEditOutcome = 'queued' | 'applied' | 'dropped';
@@ -216,6 +225,37 @@ export function recordPendingMemoryEdit(
     });
   } catch (err) {
     logger.debug('[mark-record] could not record a pending memory edit', { err: String(err) });
+  }
+}
+
+/**
+ * Write the one `turn.mark_spin_off_clear` row for a card asking to start a spin-off without its
+ * launcher's mark, before the hand-over (or when the launch ends without one): named for the new
+ * chat, so it is the card's record a person reads; a restart reads the chat's own row instead
+ * (`core/runtime-seam/spin-off-start.ts`). The chat's first `turn.marked` row names the
+ * same card (`approvalId`), which is how the two link. Never throws.
+ *
+ * @param turn - The spin-off's session and agent.
+ * @param approvalId - The card's approval id.
+ * @param outcome - What the card came to.
+ */
+export function recordSpinOffClear(
+  turn: MarkTurn,
+  approvalId: string,
+  outcome: SpinOffClearOutcome
+): void {
+  try {
+    const fields = turnFields(turn);
+    sink?.({
+      kind: 'spin-off-clear',
+      ...fields,
+      markEvents: [],
+      action: 'chat.start_spin_off',
+      approvalId,
+      outcome,
+    });
+  } catch (err) {
+    logger.debug('[mark-record] could not record a spin-off card', { err: String(err) });
   }
 }
 

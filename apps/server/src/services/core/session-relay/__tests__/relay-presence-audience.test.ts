@@ -23,6 +23,8 @@ const PIECES = {
   origins: {},
   remoteAccessOn: () => false,
   handOverTurn: () => undefined,
+  stopTurn: async () => ({ outcome: 'not-running' as const, runtime: 'claude-code' }),
+  answerTurn: () => false,
 };
 
 describe('the relay presence audience', () => {

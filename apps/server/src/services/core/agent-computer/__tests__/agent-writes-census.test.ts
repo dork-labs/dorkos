@@ -420,6 +420,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'DELETE /api/mesh/agents/:id/data',
       'DELETE /api/mesh/denied',
       'PATCH /api/agents/:agentId/permissions',
+      'PUT /api/agents/:agentId/send-policy',
       'PATCH /api/agents/current',
       // Pausing stays open (anyone may stop any agent); resuming one a person
       // paused is that person's call, never an agent's.

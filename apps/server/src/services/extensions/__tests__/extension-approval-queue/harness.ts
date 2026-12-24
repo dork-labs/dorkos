@@ -225,6 +225,9 @@ afterEach(async () => {
   // A prior manager change can still be handling approvals. Wait before
   // another test replaces the shared notification service and event capture.
   await h.queue.sync({ announce: false });
+  // The running-skills ledger is written off the caller's path; removing the
+  // home mid-write fails with ENOTEMPTY on its temp file.
+  await h.manager.whenSkillsSettled();
   setNotificationService(null);
   vi.restoreAllMocks();
   fs.rmSync(h.dorkHome, { recursive: true, force: true });

@@ -110,12 +110,12 @@ export const CloudSeatActionSchema = z.union([
 ]);
 
 /** A hosted space, as the service sent it (`HostedCommunitySchema` in `@dork-labs/cloud-api`). */
-const HostedSpaceSchema = z
+export const HostedSpaceSchema = z
   .looseObject({ communityId: z.string(), name: z.string() })
   .describe('The hosted space, as the service sent it.');
 
 /** What a hosted-space write says when it did not happen, with HTTP 200. */
-const SpaceRefusals = [
+export const SpaceRefusals = [
   z.object({
     ok: z.literal(false),
     problem: CloudProblemSchema,

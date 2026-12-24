@@ -243,9 +243,10 @@ contains '... loudly, naming the version' '::error::v0.150.0 was not checked wit
 latest v0.150.0 $((NOW - 90000 + 60))
 check 'due: still red at 24h59m' 1 "$(due | cut -d' ' -f1)"
 latest v0.150.0 $((NOW - 86400))
-art() { # <name> <created epoch> [expired] [id]
-  jq -n --arg t "$(iso "$2")" --argjson x "${3:-false}" --argjson id "${4:-1}" \
-    '{artifacts: [{id: $id, name: "x", created_at: $t, expired: $x}]}' >"$FX/art-$1"
+art() { # <name> <created epoch> [expired] [id] [head repository id]: a run of this repo (id 9) unless told
+  jq -n --arg t "$(iso "$2")" --argjson x "${3:-false}" --argjson id "${4:-1}" --argjson h "${5:-9}" \
+    '{artifacts: [{id: $id, name: "x", created_at: $t, expired: $x,
+      workflow_run: {id: 5, repository_id: 9, head_repository_id: $h, head_branch: "main"}}]}' >"$FX/art-$1"
 }
 art release-postpub-v0.150.0-pass $((NOW - 80000))
 check 'due: 24 hours with a PASS artifact is quietly over' '0 due=false' "$(due | cut -d' ' -f1-2)"
@@ -281,6 +282,10 @@ art release-postpub-v0.150.0-pass $((NOW - 600))
 check 'due: with no issue, a PASS artifact stands down (no full check every hour)' '0 due=false' "$(due | cut -d' ' -f1-2)"
 art release-postpub-v0.150.0-pass $((NOW - 600)) true
 check 'due: an expired PASS artifact does not count' "0 due=true version=0.150.0 issue= sha=$SHA" "$(due)"
+art release-postpub-v0.150.0-pass $((NOW - 600)) false 1 31
+check "due: a PASS artifact from a fork's run does not count" "0 due=true version=0.150.0 issue= sha=$SHA" "$(due)"
+jq '.artifacts[0].workflow_run = null' "$FX/art-release-postpub-v0.150.0-pass" >"$FX/a" && mv "$FX/a" "$FX/art-release-postpub-v0.150.0-pass"
+check '... nor one whose run is not named' "0 due=true version=0.150.0 issue= sha=$SHA" "$(due)"
 rm -f "$FX/art-release-postpub-v0.150.0-pass"
 art release-postpub-v0.150.0-fail $((NOW - 3600))
 check 'due: the hourly net leaves a FAIL an hour old alone' '0 due=false' "$(EVENT=schedule due | cut -d' ' -f1-2)"
@@ -539,6 +544,14 @@ sed -i.bak 's/^v0.150.0 /v0.149.0 /' "$tmp/rt/verdict/verdict.txt"
 rm -f "$FX/zip-502.zip"
 (cd "$tmp/rt/verdict" && zip -q "$FX/zip-502.zip" verdict.txt)
 check "due: a marker naming another version is not posted" '0 due=false' "$(due | cut -d' ' -f1-2)"
+marker_zip 503 pass 79
+art release-postpub-v0.150.0-pass $((NOW - 600)) false 503 31
+check "due: a fork's PASS marker is neither posted nor downloaded" "0 due=true version=0.150.0 issue=12 sha=$SHA 0" \
+  "$(due | cut -d' ' -f1-5) $(grep -c 'artifacts/503/zip' "$GH_LOG")"
+art release-postpub-v0.150.0-fail $((NOW - 600)) false 501 31
+rm -f "$FX/art-release-postpub-v0.150.0-pass"
+check "due: nor is a fork's FAIL marker" "0 due=true version=0.150.0 issue=12 sha=$SHA 0" \
+  "$(due | cut -d' ' -f1-5) $(grep -c 'artifacts/501/zip' "$GH_LOG")"
 rm -f "$FX/art-release-postpub-v0.150.0-pass" "$FX/art-release-postpub-v0.150.0-fail"
 
 # --- wake: daily-release.yml's dispatch of this workflow (ledger 261223-222053) ---

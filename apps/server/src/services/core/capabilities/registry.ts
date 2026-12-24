@@ -19,6 +19,7 @@
  */
 import { assertNarrowDeclarations } from './declarations/narrow-declarations.js';
 import { requireConfirmation } from './declarations/confirm-first.js';
+import { isHeldForConfirmation, runTryingFirst } from './declarations/try-first.js';
 import { SPACE_NOT_FOUND, spaceInCall } from './context/request-facts.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { assertHttpSurface } from './input-projection.js';
@@ -782,7 +783,8 @@ export function composeRegistry(
         const result = await runAsAgent(
           invocationContext.identity,
           supplied.sessionId,
-          () => capability.invoke(deps, parsed, invocationContext),
+          // A `tryFirst` handler may hold its own call (`declarations/try-first.ts`).
+          () => runTryingFirst(capability, parsed, deps, invocationContext),
           agentScope(supplied, capability)
         );
         rememberPackageReview?.(result, invocationContext.approval);
@@ -809,7 +811,9 @@ export function composeRegistry(
         notify(onInvocation, capability, invocationContext, supplied, true);
         return result;
       } catch (err) {
-        notify(onInvocation, capability, invocationContext, supplied, false, err);
+        // A call held for the person's confirm ran nothing; its commit reports itself.
+        if (!isHeldForConfirmation(err))
+          notify(onInvocation, capability, invocationContext, supplied, false, err);
         throw err;
       }
     },

@@ -299,7 +299,7 @@ async function deliverByDisposition(
   requested: Exclude<MessageDisposition, 'queue'>,
   caps: RuntimeCapabilities
 ): Promise<LadderRung> {
-  const { sessionId, clientId, content, projector, runtime } = opts;
+  const { sessionId, clientId, content, projector, runtime, wordsFrom } = opts;
   const messageId = crypto.randomUUID();
   const canonicalId = runtime.getInternalSessionId(sessionId) ?? sessionId;
   const queueKey = queueKeyOf(sessionId);
@@ -319,7 +319,14 @@ async function deliverByDisposition(
     // message does (AC4). {@link deliverSteer} does not probe this, so the router
     // must.
     if (projector.hasPendingInteractions()) return { degrade: 'pending-interaction' };
-    const result = await deliverSteer({ sessionId, clientId, content, messageId, runtime });
+    const result = await deliverSteer({
+      sessionId,
+      clientId,
+      content,
+      messageId,
+      runtime,
+      wordsFrom,
+    });
     if (result.delivered) return landed({ messageId, requested, applied: 'steer' });
     // Declared the capability but could not deliver it — a declaration arriving
     // ahead of its mechanism is an adapter bug, logged as one, and degraded
@@ -384,7 +391,14 @@ async function deliverByDisposition(
   // receipt would mean the adapter declared ahead of its mechanism BOTH times, so
   // it is logged and recorded as one. This is now the ONLY route to that log: a
   // fold the design intends never reaches it (DOR-1307).
-  const result = await deliverStage({ sessionId, clientId, content, messageId, runtime });
+  const result = await deliverStage({
+    sessionId,
+    clientId,
+    content,
+    messageId,
+    runtime,
+    wordsFrom,
+  });
   if (result.delivered) {
     if (result.foldedBecause !== undefined) {
       // deliverStage ALREADY folded — it held the text and emitted the
@@ -794,7 +808,7 @@ export async function dispatchCommandIntent(
         acquireLock: (sid, cid, lifecycle, tok) => runtime.acquireLock(sid, cid, lifecycle, tok),
         releaseLock: (sid, cid, tok) => runtime.releaseLock(sid, cid, tok),
         // Metered as a message's turn is: a summary costs tokens too (DOR-5696).
-        ...commandIntentTurns(runtime),
+        ...commandIntentTurns(runtime, opts.runId),
         // Omitted rather than stubbed, for the reason `turnDeps` gives.
         ...(runtime.settleOpenTurn !== undefined
           ? { settleOpenTurn: (sid: string) => runtime.settleOpenTurn!(sid) }
@@ -876,6 +890,7 @@ export async function deliverSteer(opts: DeliverSteerOpts): Promise<SteerDeliver
     const result = await runtime.deliverIntoTurn(sessionId, opts.content, {
       mode: 'steer',
       messageId: opts.messageId,
+      ...(opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {}),
       ...(opts.additionalContext !== undefined
         ? { additionalContext: opts.additionalContext }
         : {}),
@@ -948,6 +963,7 @@ export async function deliverStage(opts: DeliverStageOpts): Promise<StageDeliver
       ? await runtime.deliverIntoTurn(sessionId, content, {
           mode: 'stage',
           messageId,
+          ...(opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {}),
           ...(opts.additionalContext !== undefined
             ? { additionalContext: opts.additionalContext }
             : {}),

@@ -32,7 +32,11 @@ const port = () =>
       capabilityIdOf: () => undefined,
       invoke,
     },
-    runs: { runOfBinding: () => undefined, liveRunOf: (chat) => store.liveRunOf(chat) },
+    runs: {
+      runOfBinding: () => undefined,
+      liveRunOf: (chat) => store.liveRunOf(chat),
+      agentPaused: () => false,
+    },
     tellLeftOut: () => {},
   });
 

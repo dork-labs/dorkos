@@ -90,6 +90,13 @@ export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
   'cloud.nudge',
   'cloud.offers',
   'cloud.check_community_name',
+  'cloud.list_orgs',
+  'cloud.list_org_seats',
+  'cloud.list_org_members',
+  'cloud.get_credits',
+  'cloud.list_hosted_communities',
+  'cloud.check_move_room',
+  'cloud.get_move',
 ]);
 
 /** The facts about an action both lists are read against. */

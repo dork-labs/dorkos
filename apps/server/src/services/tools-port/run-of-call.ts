@@ -15,7 +15,8 @@
  *   another run;
  * - that run is not the chat's live run now, or is still starting (an ended
  *   run's call is refused: it has no registered background work in C10);
- * - somebody asked that run to stop or pause.
+ * - somebody asked that run to stop or pause, or the space holds its agent
+ *   paused (read from the space's own pause, not the run: Security M1b).
  *
  * An in-process call (Claude Code's in-session server, C11-2b) has no
  * binding: its run is the one the chat's entry names at the call, which startup
@@ -115,10 +116,8 @@ export async function runOfCall(
   if (live?.id !== run.id || run.status === 'starting' || live.status === 'starting') {
     return { refused: 'a run that is not live' };
   }
-  if ((live.endingDetail.stopRequests ?? []).length > 0) {
-    return { refused: 'a run asked to stop or pause' };
-  }
-  return { run: live };
+  const why = liveRunRefusal(reads, live, claims.agentId);
+  return why !== undefined ? { refused: why } : { run: live };
 }
 
 /** The run rule for an in-process call: its run is the one its chat's entry names now. */
@@ -155,10 +154,8 @@ async function runOfInProcessCall(
   if (live.agentId !== null && live.agentId !== caller.agentId) {
     return { refused: 'another agent’s run' };
   }
-  if ((live.endingDetail.stopRequests ?? []).length > 0) {
-    return { refused: 'a run asked to stop or pause' };
-  }
-  return { run: live };
+  const why = liveRunRefusal(reads, live, caller.agentId);
+  return why !== undefined ? { refused: why } : { run: live };
 }
 
 /**
@@ -171,10 +168,24 @@ function chatEnded(reads: RunReads, chatId: string, run: RunRuleView): boolean {
   return reads.background.chatEnded(chatId, run.id);
 }
 
-/** The checks a live run's call passes: it is not still starting and nobody asked it to stop. */
-function liveRunRefusal(live: RunRuleView): string | undefined {
+/**
+ * The checks a live run's call passes, on every transport: it is not still
+ * starting, nobody asked it to stop, and the space does not hold its agent
+ * paused. The last is the space's own read, so a pause refuses the call even
+ * when the run carries no stop request (a computer that dropped it; Security M1b).
+ *
+ * @param reads - The run record's reads.
+ * @param live - The chat's live run, as just read.
+ * @param agentId - The calling agent.
+ */
+export function liveRunRefusal(
+  reads: Pick<RunReads, 'agentPaused'>,
+  live: RunRuleView,
+  agentId: string
+): string | undefined {
   if (live.status === 'starting') return 'a run that is not live';
   if ((live.endingDetail.stopRequests ?? []).length > 0) return 'a run asked to stop or pause';
+  if (reads.agentPaused(agentId)) return 'a paused agent';
   return undefined;
 }
 
@@ -219,7 +230,7 @@ export async function runOfBackgroundCall(
     if (!owners.includes(live.id) && caller.helperSpawnedInRun !== true) {
       return { refused: 'a helper not seen spawning in this run' };
     }
-    const why = liveRunRefusal(live);
+    const why = liveRunRefusal(reads, live, caller.agentId);
     return why !== undefined
       ? { refused: why }
       : { run: live, liveRunHelper: named.backgroundWorkId };

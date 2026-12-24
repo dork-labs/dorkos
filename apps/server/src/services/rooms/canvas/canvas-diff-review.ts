@@ -55,6 +55,19 @@ export interface CanvasDiffReviewDeps {
   mainCopy(roomId: string, sourcePath: string): Promise<string | null>;
 }
 
+/**
+ * What an agent is told when it reaches for the review of a worktree diff.
+ *
+ * **The review reads and writes somebody ELSE's working copy**, which is the one
+ * thing this domain has never let an agent do: `read_canvas` hands an agent the
+ * contents of a tree only when it is that agent's own (spec `room-canvas` §8.1),
+ * and a reject here would leave a colleague's checkout dirty — the exact state
+ * that then refuses that colleague's own merge. So it is the person's, on the
+ * same instrument `PUT /:id/files/content` already uses.
+ */
+export const REVIEWING_IS_A_PERSONS =
+  'can review somebody else’s working copy. Merge your own work instead, or ask them to change it.';
+
 /** What a caller is told when the document is not one that can be reviewed. */
 const NOT_A_REVIEW =
   'That document is not a review of somebody’s working copy, so there is nothing to compare.';

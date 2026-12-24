@@ -46,8 +46,8 @@ import {
   connectionOwnerDepsOf,
   knownConnectionRefusal,
   ownerOf,
+  heldTo,
 } from '../resources/owner-capabilities.js';
-import { heldTo } from '../resources/owner-management-capabilities.js';
 
 /** The agent a path names. */
 const AgentId = z.string().min(1).describe('The agent.');

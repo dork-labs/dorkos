@@ -1,7 +1,6 @@
 /**
  * The host's own settings in the API document: the person's own tunnel, DorkOS
- * managed remote access, the settings read and the switches on an MCP server
- * every agent gets. These entries
+ * managed remote access and the settings read. These entries
  * describe what the hand routes answer today; they validate nothing (the
  * routes in `routes/` do).
  *
@@ -19,10 +18,6 @@ import {
   TunnelStatusSchema,
 } from '@dorkos/shared/schemas';
 import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
-import {
-  GlobalMcpServerPatchSchema,
-  GlobalMcpServerViewSchema,
-} from '@dorkos/shared/global-mcp-schemas';
 import { problemResponse as error } from '../problem-openapi.js';
 
 /** The login gate's answer to a read with no sign-in or key. */
@@ -144,49 +139,9 @@ function registerSettingsReadsOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** Turning an MCP server every agent gets on or off, or changing who skips it. */
-function registerGlobalMcpPatchOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'patch',
-    path: '/api/mcp-servers/{name}',
-    tags: ['Mcp'],
-    summary: 'Turn an MCP server every agent gets on or off',
-    description:
-      'Changes one or both switches of a server every agent gets: `enabled`, and the agents it ' +
-      'skips. Only the install’s owner, using the app at this computer or over an encrypted ' +
-      'link, may change them: never an agent or an API key. Once there is an owner, a ' +
-      'change that lets more agents run the server waits for "Confirm it’s you" (428); ' +
-      'turning it off or keeping an agent from it answers at once. Secret values never come ' +
-      'back. ' +
-      NOT_FROM_NETWORK,
-    request: {
-      params: z.object({ name: z.string().min(1).describe('The server’s name.') }),
-      body: {
-        required: true,
-        content: { 'application/json': { schema: GlobalMcpServerPatchSchema } },
-      },
-    },
-    responses: {
-      200: { description: 'The server as it is now', ...json(GlobalMcpServerViewSchema) },
-      400: error('Nothing to change, or anything besides the two switches (`invalid_request`)'),
-      401: WRITE_401,
-      403: error(
-        'Not the owner using the app at this computer or over an encrypted link ' +
-          '(`operator_only`); a change that waits for confirming from a caller with no browser ' +
-          'sign-in (`person_only`); or from another device on your network over plain `http` ' +
-          '(`not_from_network`)'
-      ),
-      404: error('No server by that name (`not_found`)'),
-      503: error(
-        'The saved servers could not be read, so nothing changed (`temporarily_unavailable`)'
-      ),
-    },
-  });
-}
-
 /**
- * Register the host settings routes: the own tunnel, managed remote access, the
- * settings read and an MCP server's switches.
+ * Register the host settings routes: the own tunnel, managed remote access and the
+ * settings read.
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -194,5 +149,4 @@ export function registerHostSettingsOpenApi(registry: OpenAPIRegistry): void {
   registerTunnelOpenApi(registry);
   registerRemoteAccessOpenApi(registry);
   registerSettingsReadsOpenApi(registry);
-  registerGlobalMcpPatchOpenApi(registry);
 }

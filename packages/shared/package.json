@@ -185,6 +185,10 @@
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
     },
+    "./send-policy-schemas": {
+      "types": "./src/send-policy-schemas.ts",
+      "default": "./dist/send-policy-schemas.js"
+    },
     "./publishing-schemas": {
       "types": "./src/publishing-schemas.ts",
       "default": "./dist/publishing-schemas.js"

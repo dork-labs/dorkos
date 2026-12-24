@@ -10,6 +10,7 @@ import type { CapabilityRegistry } from '../services/core/capabilities/index.js'
 import { capabilityByActionId } from '../services/core/capabilities/declarations/gate-action.js';
 import { describeAgentRaiseCapability } from '../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { describeComputerAskCapability } from '../services/core/approvals/computer-asks/index.js';
+import { describeSpinOffClearCapability } from '../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
 import { describeGlobalActivationCapability } from '../services/marketplace/consent/ask-withheld-global-plugins.js';
 import {
   describeTemplateCreationCapability,
@@ -37,13 +38,15 @@ export function describeApprovalCapability(
   }
   // The ids that are not capabilities anyone can invoke: a package's hook-file write
   // (DOR-522), a global package's activation (DOR-2306), the template and workspace
-  // creation cards, and an agent's front-door raise.
+  // creation cards, an agent's front-door raise, and a marked chat's ask to start a spin-off
+  // without its mark.
   return (
     describeComputerAskCapability(capabilityId) ??
     describeGlobalActivationCapability(capabilityId) ??
     describeTemplateCreationCapability(capabilityId) ??
     describeWorkspaceCreationCapability(capabilityId) ??
-    describeAgentRaiseCapability(capabilityId)
+    describeAgentRaiseCapability(capabilityId) ??
+    describeSpinOffClearCapability(capabilityId)
   );
 }
 

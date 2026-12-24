@@ -381,6 +381,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'mcp.add_global_server': 'local',
   'mcp.replace_global_server': 'local',
   'mcp.remove_global_server': 'local',
+  'mcp.set_global_server_access': 'local',
   'mcp.undo_global_allow': 'local',
   // A person's own API keys (DOR-5313): agents are refused, and each returns the owner's own settings.
   'program.create': 'local',
@@ -456,6 +457,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'approvals.withdraw': 'local',
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
+  // The Agent browser's human controls (DOR-4978): its modes, and profiles a person named.
+  'local-browser.get_modes': 'local',
+  'local-browser.list_profiles': 'local',
+  'local-browser.stop_profile_share': 'local',
   'memory.write': 'local',
   // A person's memory tidy doors (DOR-4308): a mode, counts, a time and yes-or-no answers.
   'memory.tidy_status': 'local',
@@ -640,14 +645,17 @@ export function dorkosToolReadOf(name: string): DorkosToolRead {
  */
 export function markAfterDorkosTool(name: string, caller: CallerTurn, returned?: unknown): void {
   const read = dorkosToolReadOf(name);
+  // What a DorkOS tool returns is words DorkOS stored, so when they first came in is not now:
+  // carried, which leaves the reader's first outside time unknown (fails closed).
+  const carried = { carried: true };
   if (read === 'answer') {
     const source = answeredSource(returned);
     if (source !== null)
-      markCallerTurnOutsider(caller, source ?? { kind: 'dorkos-tool', tool: name });
+      markCallerTurnOutsider(caller, source ?? { kind: 'dorkos-tool', tool: name }, carried);
     return;
   }
   if (read === 'outside' || (typeof read === 'function' && holdsOutside(read, returned))) {
-    markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name });
+    markCallerTurnOutsider(caller, { kind: 'dorkos-tool', tool: name }, carried);
   }
 }
 

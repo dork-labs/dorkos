@@ -8,6 +8,7 @@
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
 import { conformanceStartInputs } from './capability-conformance-starts.js';
+import { conformanceMountMoveSamples } from './capability-conformance-mount-samples.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
 /**
@@ -44,8 +45,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
  * parity check sees them. Kept here so the suite file stays under its line budget.
  *
- * @returns The chat, audit, pause, chat-connection read and Shape list domains' deps, each
- *   answering on its own.
+ * @returns The chat, audit, pause, chat-connection read, Shape list and room list domains' deps,
+ *   each answering on its own.
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
@@ -57,8 +58,11 @@ export function conformanceRestDeps(): Pick<
   | 'relayConnectionDoorDeps'
   | 'programClaimDeps'
   | 'shapeListDeps'
+  | 'roomListDeps'
 > {
   return {
+    // `GET /api/rooms` on the mount (DOR-4978): no rooms here, and no other community.
+    roomListDeps: { list: async () => ({ rooms: [], warnings: [] }) },
     // `GET /api/shapes` (DOR-4978): a data directory with no Shapes installed.
     shapeListDeps: { dorkHome: '/nonexistent-conformance-home', activeShape: () => null },
     // The chat-connection setup reads on `/api/relay` (DOR-4978): nothing set up, routes starting.
@@ -87,6 +91,7 @@ export function conformanceRestDeps(): Pick<
         registerEndpoint: async (subject: string) =>
           ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
         getDeadLetters: async () => [],
+        removeDeadLetter: async () => undefined,
         getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
       },
     },
@@ -251,6 +256,7 @@ export function conformanceSampleInputs(
     // The pause verbs reach the (stub) pause service with a parseable id.
     'agent.pause': { agentId: 'conformance-agent' },
     'agent.resume': { agentId: 'conformance-agent' },
+    'agent.get_send_policy': { agentId: '01J0000000000000000000000A' },
     // A room the operator is in, so the link reaches the real rooms service and opens it.
     'link.resolve': { uri: `dork:room:${fixture.roomId}` },
     // No such to-do, so the handler answers its own `TODO_NOT_FOUND`.
@@ -366,6 +372,7 @@ export function conformanceSampleInputs(
       connection: { transport: 'stdio', command: 'npx', args: ['-y', 'conformance-mcp@1.0.0'] },
     },
     'mcp.remove_global_server': { name: 'conformance-srv' },
+    'mcp.set_global_server_access': { server: 'conformance-srv', enabled: false },
     // The chat-connection setup reads (DOR-4978): nothing has these ids.
     'relay.get_connection': { id: 'conformance-connection' },
     'relay.get_chat_route': { id: 'conformance-route' },
@@ -420,6 +427,7 @@ export function conformanceSampleInputs(
       connectionId: 'conformance-connection',
       agentId: 'agent-a',
     },
+    'connectors.apply_reconciliation': { previewId: 'conformance-preview', grants: [] },
     'connectors.list_agent_requests': {},
     'connectors.get_agent_request': { requestId: 'conformance-request' },
     'connectors.preview_reconciliation': { connectionId: 'conformance-connection' },
@@ -581,6 +589,8 @@ export function conformanceSampleInputs(
     'rooms.merge': { roomId: fixture.roomId, summary: 'a conformance merge' },
     'rooms.set_up_files': { roomId: fixture.roomId },
     'rooms.repo_status': { roomId: fixture.roomId },
+    // The agent computer, DorkOS account and room control doors this lane moved (DOR-4978).
+    ...conformanceMountMoveSamples(fixture.roomId),
     'rooms.handoff_status': { handoffId: 'a-conformance-hand-off' },
     'rooms.read_history': { roomId: fixture.roomId, limit: 5 },
     'rooms.search_history': { roomId: fixture.roomId, query: 'conformance' },

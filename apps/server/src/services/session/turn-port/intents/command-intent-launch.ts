@@ -53,6 +53,9 @@ export function turnTrustOf(
  * @param runtimes - Where the chat's runtime is found.
  * @param request - The run's start, carrying `commandIntent`.
  * @param clientId - The lock identity a typed message of this start runs under.
+ * @param ceiling - The ceiling the computer face worked out (`turnTrustOf`): the
+ *   start's own, unless a wake's bound tightened it. Never looser than the start's.
+ *   Required, so no caller can launch an intent without saying which it is.
  * @returns Accepted once the intent runs; `chat_busy` when the chat's writer is held.
  * @throws When the chat's runtime does not run the intent: its caller checked
  *   that before it started the run, so a throw here is a start that skipped it.
@@ -60,7 +63,8 @@ export function turnTrustOf(
 export async function launchCommandIntent(
   runtimes: CommandIntentRuntimes,
   request: TurnStartRequest,
-  clientId: string
+  clientId: string,
+  ceiling: TurnStartRequest['permissionCeiling']
 ): Promise<HandOverResult> {
   const { sessionId, commandIntent } = request;
   if (!commandIntent) throw new Error('Only a command intent’s run launches here');
@@ -82,7 +86,7 @@ export async function launchCommandIntent(
     projector,
     runtime,
     runId: request.runId,
-    trust: turnTrustOf(request),
+    trust: turnTrustOf(request, ceiling),
     onError: (err) => {
       logger.warn('[turn-port] a command intent run failed', {
         sessionId,

@@ -106,6 +106,12 @@ export const MESH_TOOL_REFUSALS: Readonly<Record<string, MeshToolRefusal>> = {
   MESH_DENIAL_PATH_MISSING: { code: 'invalid_request', detail: 'Send the folder as `path`.' },
   MESH_DENIAL_PATH_NOT_ALLOWED: { code: 'invalid_request', detail: 'That path isn’t allowed.' },
   MESH_ACCESS_RULE_REFUSED: { code: 'invalid_request', detail: 'That access rule isn’t allowed.' },
+  // Who may send to an agent directly (`send-policy/send-policy-capabilities.ts`, DOR-5314).
+  SEND_POLICY_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent has that id.' },
+  SEND_POLICY_PERSON_ONLY: {
+    code: 'person_only',
+    detail: 'Only the owner sets who may message an agent, in the app.',
+  },
 };
 
 /** A tool code of {@link MESH_TOOL_REFUSALS}. */

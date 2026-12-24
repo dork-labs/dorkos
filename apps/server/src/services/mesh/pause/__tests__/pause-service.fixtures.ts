@@ -3,7 +3,8 @@
  * writes, exactly as startup hands them in (`wire-agent-pause.ts`), so a
  * test's pause stops a turn the way a real one does.
  */
-import { recordStopRequest, stopChatTurn } from '../../../runs/index.js';
+import { getRunRecord, pauseOnComputer, recordStopRequest } from '../../../runs/index.js';
+import { getComputerTurnPort } from '../../../session/turn-port/index.js';
 import { AgentPauseService, initAgentPause, type AgentPauseServiceDeps } from '../agent-pause.js';
 
 /** The teardown for {@link installPauseService}. */
@@ -20,7 +21,17 @@ type PauseServiceOptions = Omit<AgentPauseServiceDeps, 'turnStops'> &
  * @param deps - The service's deps; `turnStops` defaults to the run record's.
  */
 export function createPauseService(deps: PauseServiceOptions): AgentPauseService {
-  return new AgentPauseService({ turnStops: { recordStopRequest, stopChatTurn }, ...deps });
+  return new AgentPauseService({
+    turnStops: {
+      recordStopRequest,
+      pauseOnComputer,
+      // Startup resumes through the installed run record's computer; many tests install
+      // none, so here the computer face startup wired is told directly.
+      resumeOnComputer: (agentId) => getComputerTurnPort()?.resume?.(agentId),
+      runRecord: getRunRecord,
+    },
+    ...deps,
+  });
 }
 
 /**

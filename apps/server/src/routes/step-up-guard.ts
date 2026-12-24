@@ -36,7 +36,7 @@ import { ApprovalInputNotBindableError } from '../services/core/approvals/approv
 /**
  * Whether the person at this computer goes on with no "Confirm it's you"
  * sheet: only while no owner exists, so there is no password to ask for (the
- * `runOrHold` rule in `routes/mcp-servers.ts`).
+ * `runOrHold` rule the MCP servers' routes kept).
  *
  * A loaded mini app an agent can edit is NOT a reason to skip the sheet. Its
  * code could script anything the page holds (the cookie, the person proof), so
