@@ -3,7 +3,8 @@
  * reads (spec `space-computer-contract` §5.5 and §5.6): an agent's facts
  * (`agents.sync`, W11), the rules copy (`rules.put`, `rules.drop`, W10) and
  * the whole start of a turn (`turn.start` under `turn.start.run`, W15), and
- * its stop, a person's answer and the end of chats (W16).
+ * its stop, a person's answer and the end of chats (W16), and an agent's
+ * pause and resume and the config notice (W19).
  * Each is handed over only once both sides agreed its feature; otherwise the
  * home is answered with the feature it needs, and the connection stays.
  *
@@ -17,6 +18,7 @@ import {
   type AgentsSyncRequestFrame,
 } from '@dorkos/shared/wire/agents';
 import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wire/features';
+import { PauseConfigFrameSchema, type PauseConfigFrame } from '@dorkos/shared/wire/pause-config';
 import { RulesRequestFrameSchema, type RulesRequestFrame } from '@dorkos/shared/wire/rules';
 import {
   TurnControlFrameSchema,
@@ -40,9 +42,10 @@ export type ServedRequest =
   | { kind: 'rules'; frame: RulesRequestFrame }
   /**
    * A turn's whole start, after its rules copy (W15); or its stop, a person's
-   * answer to one of its asks, or the end of chats (W16).
+   * answer to one of its asks, or the end of chats (W16); or an agent's pause
+   * or resume, or the config notice, for the computer face (W19).
    */
-  | { kind: 'turn'; frame: TurnRequestFrame };
+  | { kind: 'turn'; frame: TurnRequestFrame | PauseConfigFrame };
 
 /** What {@link servedRequest} comes to: a request to serve, or an error to answer. */
 export type ServedRead = ServedRequest | { kind: 'refuse'; id: string; error: RelayError };
@@ -59,6 +62,8 @@ export type ServedRead = ServedRequest | { kind: 'refuse'; id: string; error: Re
  * - `turn.stop`, `turn.answer`, `sessions.end`: each once its own feature is
  *   agreed (W16). A pin whose role is `computer` never gets here: it decodes
  *   only the chat frames, and closes on any of these.
+ * - `agent.pause`, `agent.resume`: once `agent.pause` is agreed;
+ *   `config.changed` once its own feature is (W19).
  *
  * @param agreed - The features both sides agreed.
  * @param frame - The request frame, decoded by the home-to-computer schema.
@@ -87,6 +92,13 @@ export function servedRequest(
     if (!agreed.includes(op)) return refuse(op);
     const control = TurnControlFrameSchema.safeParse(frame);
     return control.success ? { kind: 'turn', frame: control.data } : refuse(op);
+  }
+  if (op === 'agent.pause' || op === 'agent.resume' || op === 'config.changed') {
+    const feature = op === 'config.changed' ? 'config.changed' : 'agent.pause';
+    if (!agreed.includes(feature)) return refuse(feature);
+    // Strict: a view with one key it does not name is refused whole (W19 condition 5).
+    const control = PauseConfigFrameSchema.safeParse(frame);
+    return control.success ? { kind: 'turn', frame: control.data } : refuse(feature);
   }
   if (op !== 'agents.sync') return null;
   if (!agreed.includes('agents.sync')) return refuse('agents.sync');
