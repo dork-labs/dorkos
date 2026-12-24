@@ -125,6 +125,11 @@ export const serverEnvDocs = {
     description: 'Turns on the A2A gateway, so agents on other systems can reach your agents.',
     secret: false,
   },
+  DORKOS_DORKBOT: {
+    description:
+      'Set to off to run this server with no DorkBot. It never removes a DorkBot that exists.',
+    secret: false,
+  },
   DORKOS_MARK_STRANGER_TURNS: {
     description:
       'Marks turns started by someone other than the owner, so risky actions need a yes. Set to false to stop.',

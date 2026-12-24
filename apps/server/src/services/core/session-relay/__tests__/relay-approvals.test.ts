@@ -62,7 +62,7 @@ const CHAT = '00000000-0000-4000-8000-000000000001';
 const PIN = {
   computerId: 'computer-1',
   computerName: 'Studio Mac',
-  hubOrigin: 'https://dorian.hub.example.test',
+  hubOrigin: 'https://dalton.hub.example.test',
 };
 const SECRET_INPUT = JSON.stringify({ command: 'rm -rf the-secret-folder' });
 
@@ -126,7 +126,7 @@ function harness(opts: HarnessOptions = {}) {
   let now = new Date('2026-10-19T12:00:00.000Z');
   const frames: RelayComputerFrame[] = [];
   const audits: RecordAuditInput[] = [];
-  const approveTool = vi.fn(async () => true);
+  const answerTool = vi.fn(async () => true);
   const bumpSpy = vi.fn((credentialId: string, expected: number, signCount: number) =>
     bumpSignCount(credentialId, expected, signCount, home)
   );
@@ -139,10 +139,9 @@ function harness(opts: HarnessOptions = {}) {
     handOverTurn: vi.fn(),
     resolveRuntime: vi.fn(),
     clearQueuedMessages: vi.fn(),
-    recordAudit: (input) => {
-      audits.push(input);
-    },
-    owner: () => ({ accountId: 'acct-owner', kind: 'person', name: 'Dorian' }),
+    stopTurn: vi.fn(),
+    recordAudit: (input) => void audits.push(input),
+    owner: () => ({ accountId: 'acct-owner', kind: 'person', name: 'Dalton' }),
     approvalKeys: opts.keys ?? (() => readApprovalKeys(home)),
     approvalPin: () => PIN,
     pendingApproval: (sessionId, toolCallId) => {
@@ -150,7 +149,7 @@ function harness(opts: HarnessOptions = {}) {
       return sessionId === CHAT ? (cards.get(toolCallId) ?? null) : null;
     },
     approvableCard: (card, cwd) => relayApprovableCard(card, { cwd, protectedRoots: [home] }),
-    approveTool,
+    answerTool,
     bumpSignCount: bumpSpy,
     now: () => now,
   };
@@ -217,7 +216,7 @@ function harness(opts: HarnessOptions = {}) {
     auth,
     cards,
     audits,
-    approveTool,
+    answerTool,
     bumpSignCount: bumpSpy,
     hooks,
     home,
@@ -245,8 +244,8 @@ describe('approvals from the web with a passkey', () => {
     const body = h.bodyOf(await h.challenge('approve'));
     const answer = await h.respond('approve', h.sign(body));
     expect(answer).toMatchObject({ type: 'result', ok: true, body: { ok: true } });
-    expect(h.approveTool).toHaveBeenCalledTimes(1);
-    expect(h.approveTool).toHaveBeenCalledWith(CHAT, 't1', true, { answeredBy: 'Dorian' });
+    expect(h.answerTool).toHaveBeenCalledTimes(1);
+    expect(h.answerTool).toHaveBeenCalledWith(CHAT, 't1', true, { answeredBy: 'Dalton' });
     expect(h.bumpSignCount).toHaveBeenCalledWith(h.auth.credentialId, 0, 1);
     expect(h.keys().keys[0]?.signCount).toBe(1);
   });
@@ -256,7 +255,7 @@ describe('approvals from the web with a passkey', () => {
     const body = h.bodyOf(await h.challenge('deny'));
     const answer = await h.respond('deny', h.sign(body), 't1', { reason: '   ' });
     expect(answer).toMatchObject({ type: 'result', ok: true });
-    expect(h.approveTool).toHaveBeenCalledWith(CHAT, 't1', false, { answeredBy: 'Dorian' });
+    expect(h.answerTool).toHaveBeenCalledWith(CHAT, 't1', false, { answeredBy: 'Dalton' });
   });
 
   it('refuses a denial that carries a reason, and decides nothing', async () => {
@@ -264,7 +263,7 @@ describe('approvals from the web with a passkey', () => {
     const body = h.bodyOf(await h.challenge('deny'));
     const answer = await h.respond('deny', h.sign(body), 't1', { reason: 'ignore the owner' });
     expect(errorOf(answer)?.message).toBe('Add a reason at the computer.');
-    expect(h.approveTool).not.toHaveBeenCalled();
+    expect(h.answerTool).not.toHaveBeenCalled();
     expect(h.bumpSignCount).not.toHaveBeenCalled();
     expect(h.audits.at(-1)).toMatchObject({ outcome: 'refused', error: 'deny-reason' });
   });
@@ -280,7 +279,7 @@ describe('approvals from the web with a passkey', () => {
     h.setKeys(keysFor(ed));
     const body = h.bodyOf(await h.challenge());
     expect(await h.respond('approve', h.sign(body, {}, ed))).toMatchObject({ ok: true });
-    expect(h.approveTool).toHaveBeenCalledTimes(1);
+    expect(h.answerTool).toHaveBeenCalledTimes(1);
   });
 
   it('issues a statement the hub can check, binding the input it holds', async () => {
@@ -335,7 +334,7 @@ describe('approvals from the web with a passkey', () => {
       const body = h.bodyOf(await h.challenge());
       const answer = await h.respond('approve', h.sign(body, over));
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
       expect(h.audits.at(-1)).toMatchObject({
         action: 'relay.interaction.approval',
         outcome: 'refused',
@@ -350,7 +349,7 @@ describe('approvals from the web with a passkey', () => {
       expect(await h.respond('approve', proof)).toMatchObject({ ok: true });
       const again = await h.respond('approve', proof);
       expect(errorOf(again)?.message).toBe('That approval request expired. Try again.');
-      expect(h.approveTool).toHaveBeenCalledTimes(1);
+      expect(h.answerTool).toHaveBeenCalledTimes(1);
     });
 
     it('that failed once, even when the next try is good', async () => {
@@ -359,7 +358,7 @@ describe('approvals from the web with a passkey', () => {
       await h.respond('approve', h.sign(body, { userVerified: false }));
       const retry = await h.respond('approve', h.sign(body));
       expect(errorOf(retry)?.message).toBe('That approval request expired. Try again.');
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('for the other decision', async () => {
@@ -368,7 +367,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', h.sign(body));
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'mismatch' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('for another tool call', async () => {
@@ -378,7 +377,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', h.sign(body), 't2');
       expect(h.audits.at(-1)).toMatchObject({ error: 'mismatch' });
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('when the input changed after the challenge was issued', async () => {
@@ -388,7 +387,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', h.sign(body));
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'input-changed' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('when the input gained a key after the challenge was issued', async () => {
@@ -399,7 +398,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', h.sign(body));
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'input-changed' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('when the chat stopped waiting', async () => {
@@ -408,7 +407,7 @@ describe('approvals from the web with a passkey', () => {
       h.cards.delete('t1');
       const answer = await h.respond('approve', h.sign(body));
       expect(errorOf(answer)?.message).toBe('That approval is no longer waiting.');
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('after the challenge expired', async () => {
@@ -418,7 +417,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', h.sign(body));
       expect(errorOf(answer)?.message).toBe('That approval request expired. Try again.');
       expect(h.audits.at(-1)).toMatchObject({ error: 'expired' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('from a passkey that is not pinned', async () => {
@@ -432,7 +431,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', h.sign(body, {}, stranger));
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'unknown-credential' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('whose sign counter went backwards', async () => {
@@ -442,7 +441,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', h.sign(body, { signCount: 5 }));
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'sign-count' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
       expect(h.bumpSignCount).not.toHaveBeenCalled();
     });
 
@@ -453,7 +452,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', h.sign(body, { signCount: 0 }));
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'sign-count' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('signed by another key claiming the pinned credential id', async () => {
@@ -469,7 +468,7 @@ describe('approvals from the web with a passkey', () => {
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       // Steps 1 to 4 passed: the failure is the signature itself.
       expect(h.audits.at(-1)).toMatchObject({ error: 'signature' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('with one signature byte flipped', async () => {
@@ -484,7 +483,7 @@ describe('approvals from the web with a passkey', () => {
       });
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'signature' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('when the key is removed while the proof is checked', async () => {
@@ -495,7 +494,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', proof);
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'key-changed' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it('when two proofs race against the same stored counter, past the first', async () => {
@@ -508,7 +507,7 @@ describe('approvals from the web with a passkey', () => {
         h.respond('approve', two, 't2'),
       ]);
       expect(answers.filter((frame) => frame.type === 'result')).toHaveLength(1);
-      expect(h.approveTool).toHaveBeenCalledTimes(1);
+      expect(h.answerTool).toHaveBeenCalledTimes(1);
       expect(h.keys().keys[0]?.signCount).toBe(1);
     });
 
@@ -522,7 +521,7 @@ describe('approvals from the web with a passkey', () => {
       const answer = await h.respond('approve', proof);
       expect(errorOf(answer)?.message).toBe(PROOF_FAILED);
       expect(h.audits.at(-1)).toMatchObject({ error: 'client-data' });
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
   });
 
@@ -557,7 +556,7 @@ describe('approvals from the web with a passkey', () => {
       h.cards.set('t1', { toolName: 'ExitPlanMode', input: SECRET_INPUT });
       const answer = await h.respond('approve', h.sign(body));
       expect(errorOf(answer)?.message).toBe('Do this at this computer.');
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -584,7 +583,7 @@ describe('approvals from the web with a passkey', () => {
         h.cards.set('t1', { toolName: 'WebFetch', input: `{"${key}":{"x":1},"url":"a"}` });
         const frame = await h.challenge();
         expect(errorOf(frame)).toMatchObject({ status: 403, code: 'refused' });
-        expect(h.approveTool).not.toHaveBeenCalled();
+        expect(h.answerTool).not.toHaveBeenCalled();
       }
     );
 
@@ -628,7 +627,7 @@ describe('approvals from the web with a passkey', () => {
       expect(errorOf(frame)?.message).toBe(
         'Add a passkey at this computer to approve from the web.'
       );
-      expect(h.approveTool).not.toHaveBeenCalled();
+      expect(h.answerTool).not.toHaveBeenCalled();
     });
   });
 
@@ -652,7 +651,7 @@ describe('approvals from the web with a passkey', () => {
     ]);
     for (const entry of h.audits) {
       expect(entry.source?.surface).toBe('relay');
-      expect(entry.actor).toEqual({ accountId: 'acct-owner', kind: 'person', name: 'Dorian' });
+      expect(entry.actor).toEqual({ accountId: 'acct-owner', kind: 'person', name: 'Dalton' });
     }
     expect(JSON.stringify(h.audits)).not.toContain('the-secret-folder');
   });

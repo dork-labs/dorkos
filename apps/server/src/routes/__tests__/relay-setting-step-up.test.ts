@@ -178,7 +178,7 @@ beforeEach(() => {
         enabled: true,
         builtin: false,
         config: {
-          inbound: { subject: 'relay.webhook.wh', secret: '***' },
+          subject: 'relay.webhook.wh',
           outbound: { url: URL_A, secret: '***', headers: { Authorization: '***' } },
         },
       },
@@ -299,7 +299,7 @@ async function withStrangerMarkFlag<T>(enabled: boolean, run: () => Promise<T>):
 }
 
 const TYPED_SECRETS = {
-  inbound: { subject: 'relay.webhook.wh', secret: 'made-up-inbound-secret' },
+  subject: 'relay.webhook.wh',
   outbound: {
     url: URL_B,
     secret: 'made-up-outbound-secret',

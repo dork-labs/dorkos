@@ -23,6 +23,7 @@ import { noteScaffoldTrusted } from '../../pin/path-trust-edits.js';
 import { grantsDigestOf, bundleDigestOf } from '../../pin/extension-path-trust.js';
 import { liveDigestOf } from '../../pin/extension-content-pin.js';
 import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
+import { APPROVAL_WHY_MAX_LENGTH } from '../../extension-approval-queue.js';
 
 useRealComputerReads();
 
@@ -310,5 +311,32 @@ describe('an approved copy changed outside file tools', () => {
     } finally {
       await h.manager.stopFileWatcher();
     }
+  });
+});
+
+describe('a copy an agent built, waiting after a rebuild', () => {
+  const PER_BUILD = 'Approve this version. A rebuilt version asks again.';
+
+  it('says a yes covers this build only, where a copy from the installer does not', async () => {
+    await installPlugin();
+    const [installed] = await pending();
+    expect(installed!.why).not.toContain(PER_BUILD);
+
+    // create_extension's own pin, to files that are no longer the ones on disk.
+    state.extensions.approvedToRun = [EXT_ID];
+    state.extensions.approvedSources = {
+      [EXT_ID]: {
+        path: extensionDir('flow'),
+        plugin: 'flow',
+        digest: 'sha256:older-build',
+        autoApprovedBy: 'create_extension',
+      },
+    };
+    await h.manager.reload();
+    await h.queue.sync();
+    const [rebuilt] = await pending();
+    expect(rebuilt!.why).toContain(PER_BUILD);
+    expect(String(rebuilt!.why).endsWith('It runs as you.')).toBe(true);
+    expect(String(rebuilt!.why).length).toBeLessThanOrEqual(APPROVAL_WHY_MAX_LENGTH);
   });
 });

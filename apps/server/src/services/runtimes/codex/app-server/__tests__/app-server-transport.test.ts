@@ -339,8 +339,7 @@ describe('a turn', () => {
     );
     for (const event of events) StreamEventSchema.parse(event);
     expect(texts(events)).toBe('pong');
-    expect(dones(events)).toHaveLength(1);
-    expect(events.at(-1)?.type).toBe('done');
+    expect([dones(events).length, events.at(-1)?.type]).toEqual([1, 'done']);
     expect(events.find((e) => e.type === 'session_status')).toMatchObject({
       data: { terminalReason: 'completed', contextTokens: 1200, contextMaxTokens: 200000 },
     });
@@ -354,6 +353,7 @@ describe('a turn', () => {
       clientUserMessageId: 'm1',
       cwd: '/project',
       approvalPolicy: 'on-request',
+      approvalsReviewer: 'user',
       permissions: 'dorkos-files-read-only',
       model: 'gpt-x',
       effort: 'xhigh',

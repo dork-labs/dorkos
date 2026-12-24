@@ -25,6 +25,7 @@ import {
   waitForExtensions,
 } from '../../services/extensions/boot/extension-readiness.js';
 import { mountRelayRoutes } from './relay-routes.js';
+import { connectorEventMiniApps } from './capability-wiring/connector-event-mini-apps.js';
 import type { SessionOriginResolvers } from '../../services/session/index.js';
 import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
 import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
@@ -58,11 +59,10 @@ import {
   createArrivalStep,
   createPermissionService,
   seedPersonSetOnBoot,
-  configTrustedSourceStore,
-  setTrustedSourceWrites,
 } from '../../services/core/permissions/index.js';
 import { ownerMadeRecord } from '../../services/core/owner-made.js';
 import { wireOutsideText } from './permissions/outside-text-wiring.js';
+import { wireTrustedSourceWrites } from './permissions/trusted-sources-wiring.js';
 import {
   setOnAgentCreated,
   type CreatedAgentInfo,
@@ -90,6 +90,7 @@ import type { ServerRefs } from '../server-refs.js';
 import { appScreenRunsIn } from '../../routes/app-screen-runs.js';
 import { personSessionRequired } from '../../services/core/auth/gate-policy.js';
 import { wireConnectorSpending } from '../../services/connectors/spending/spending-port.js';
+import { personActivityActor } from '../../services/record/activity/activity-actor.js';
 import { connectorStoreUnavailable } from '../../routes/connector-owner-boundary.js';
 import { wireSessionListSpaceView, wireSessionRelayStep } from '../space-views.js';
 
@@ -109,11 +110,9 @@ export interface MountCoreRoutesInput {
   catalogLogos: WireConnectorServicesResult['catalogLogos'];
   connectorAuthenticationFlows: WireConnectorServicesResult['connectorAuthenticationFlows'];
   connectorLifecycle: WireConnectorServicesResult['connectorLifecycle'];
-  connectorAppActions: WireConnectorServicesResult['connectorAppActions'];
   db: OpenConfigAndDatabaseResult['db'];
   sessionConnectorAttachmentStore: WireCoreStoresResult['sessionConnectorAttachmentStore'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
-  connectorAccessNarrowing: WireConnectorServicesResult['connectorAccessNarrowing'];
   deps: WireMcpTasksAndSkillsResult['deps'];
   mountedRouters: string[];
   relayEnabled: StartSearchRelayAndMeshResult['relayEnabled'];
@@ -156,11 +155,9 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     catalogLogos,
     connectorAuthenticationFlows,
     connectorLifecycle,
-    connectorAppActions,
     db,
     sessionConnectorAttachmentStore,
     connectorHolds,
-    connectorAccessNarrowing,
     deps,
     mountedRouters,
     relayEnabled,
@@ -188,8 +185,9 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     resolveOwner: () => connectorOwner,
     loginEnabled: personSessionRequired,
   };
-  // The monthly spend limit on paid app actions (DOR-4204 PR 2): one meter for the routes, the gate and the broker.
-  const connectorSpending = wireConnectorSpending(db, activityService);
+  // The monthly spend limit on paid app actions (DOR-4204 PR 2): one meter for the spending
+  // capabilities, the gate and the broker, read through `connectorSpending()`.
+  wireConnectorSpending(db, activityService, personActivityActor());
   // The owner's access doors on the mount (DOR-4978) and the writes-back switch's hand route,
   // bound here so neither holds db.
   const switchStore = writesBackStore(db);
@@ -216,6 +214,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       grants: connectorEventGrants,
       settings: connectorEventSettings,
       managed: managedEventConsent,
+      miniApps: connectorEventMiniApps(refs, dorkHome, db),
       ...connectorOwnerBoundary,
     },
     management: {
@@ -223,20 +222,15 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       reviews: connectorManagementReviews,
       reconciliation: connectorReconciliation,
       ...connectorOwnerBoundary,
-      ...(refs.connectorAgentRequests && { agentRequests: refs.connectorAgentRequests }),
-      agentApprovals: (requestId: string) => approvedByField(db, requestId),
     },
     resources: {
       query: connectorOperatorQueries,
       logos: catalogLogos,
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,
-      actions: connectorAppActions,
       ...connectorOwnerBoundary,
     },
     holds: { holds: connectorHolds },
-    spending: { spending: connectorSpending, activity: activityService },
-    accessChanges: { ...connectorOwnerBoundary, narrowing: connectorAccessNarrowing },
     // A person's per-app switch; never reachable by an agent (DOR-4794).
     writesBack: { ...connectorOwnerBoundary, store: switchStore, activity: activityService },
     // Read at request time: the extension manager starts after these routes.
@@ -607,13 +601,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     personSet: personSetPermissions,
     levelReach: levelReachFor(db, configManager),
   });
-  // The owner's trusted sources (spec `fewer-asks` §7.2): written only by the person-only routes
-  // and the permission Undo, each change one history line and one audit row.
-  setTrustedSourceWrites({
-    store: configTrustedSourceStore(configManager),
-    activity: activityService,
-    audit: recordAudit,
-  });
+  // The owner's trusted sources (spec `fewer-asks` §7.2).
+  wireTrustedSourceWrites(db, activityService);
   // Outside text (spec `fewer-asks` §7.1): the person-only writes, and the switch the mark reads.
   wireOutsideText({
     config: configManager,
@@ -730,6 +719,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     connectorOwnerBoundary,
     connectorRoutes,
     connectionAccessDeps,
+    // Who approved an agent's request, for the owner's request doors on the mount (DOR-4978).
+    connectorAgentApprovals: (requestId: string) => approvedByField(db, requestId),
     shapeScheduleService,
     permissionService,
     seedPersonSet,

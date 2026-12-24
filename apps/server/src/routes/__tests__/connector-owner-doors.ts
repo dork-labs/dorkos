@@ -20,6 +20,7 @@ import { connectionManagementDomain } from '../../services/connectors/resources/
 import { connectionListDomain } from '../../services/connectors/owner-lists/owner-list-capabilities.js';
 import { connectionAccountDomain } from '../../services/connectors/owner-accounts/owner-account-capabilities.js';
 import { connectionAllowanceDomain } from '../../services/connectors/owner-access/agent-allowance-capabilities.js';
+import { connectionRequestDomain } from '../../services/connectors/owner-requests/owner-request-capabilities.js';
 import {
   connectionAccessDomain,
   type ConnectionAccessDeps,
@@ -62,6 +63,7 @@ export function withOwnerDoors<D extends DoorDeps>(
     capabilityGroup(connectionAccountDomain, doors, ports),
     capabilityGroup(connectionAllowanceDomain, doors, ports),
     capabilityGroup(connectionAccessDomain, doors, ports),
+    capabilityGroup(connectionRequestDomain, doors, ports),
     { path: '/api/connectors', routes: build(deps) },
   ];
 }

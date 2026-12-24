@@ -348,9 +348,12 @@ cat >"$tmp/gate" <<'EOF'
 #!/usr/bin/env bash
 printf 'gate %s\n' "$*" >>"$GH_LOG"
 case "$1" in
-  facts) echo "{\"p\":\"$3\"}"; [ "$3" != "${GATE_UNREADABLE:-}" ] || exit 2 ;;
-  decide) p=$(jq -r .p "$2")
-    if grep -qxF "$p" "$FX/ship"; then echo SHIP
+  facts) echo "{\"p\":\"$3\",\"v\":\"$2\"}"; [ "$3" != "${GATE_UNREADABLE:-}" ] || exit 2 ;;
+  decide) p=$(jq -r .p "$2") v=$(jq -r .v "$2")
+    # GATE_SHIP_VERSION: only a RELEASE-OK for that version covers the range.
+    if [ -n "${GATE_SHIP_VERSION:-}" ] && [ "$v" != "$GATE_SHIP_VERSION" ]; then
+      echo "REFUSE Security has not reviewed #9 at the merged head; a Security RELEASE-OK for v$v at P ${p:0:12} overrides"
+    elif grep -qxF "$p" "$FX/ship"; then echo SHIP
     elif [ -f "$FX/signoffs" ] && grep -qxF "$p" "$FX/signoffs"; then echo "REFUSE ${SIGNOFF_REFUSAL:-no QA GO} for v${GATE_GO_VERSION:-0.141.0} at P $p; QA must post it for this exact version and full P on a release-ok issue, with its provenance line"
     else echo "REFUSE required check typecheck has no merge-queue run on P ${p:0:12}"; fi ;;
   # release-qa.yml's newest run for the version and P, from $FX/qarun.
@@ -550,7 +553,7 @@ check 'the back-merge PR lookup is namespaced to this owner' yes "$(grep -qF 'pu
 echo '[{"number":5,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":2}}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'a back-merge PR from another repository is not the back-merge' none "$(jq -r .inflight.backmerge "$tmp/facts.json")"
-echo '[{"number":5,"state":"closed","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}}},{"number":6,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}},"user":{"login":"dorian","type":"User"}}]' >"$tmp/fx/backmerge"
+echo '[{"number":5,"state":"closed","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}}},{"number":6,"state":"open","merged_at":null,"base":{"ref":"main","repo":{"id":1}},"head":{"ref":"release-backmerge/v0.142.0","repo":{"id":1}},"user":{"login":"dalton","type":"User"}}]' >"$tmp/fx/backmerge"
 NPM_ANSWER=0.142.0 facts
 check 'an open back-merge is seen' open "$(jq -r .inflight.backmerge "$tmp/facts.json")"
 rm "$tmp/fx/desktopruns"
@@ -629,8 +632,8 @@ printf '%s\n%s\n' "$B" "$A" >"$tmp/fx/ship"
 : >"$GH_LOG"
 out=$("$SCRIPT" pick 0.141.0)
 check 'the newest commit with a green full run that the gate ships' "P $B" "$out"
-check 'a commit whose newest full run failed never reaches the gate' no "$(grep -qF "gate facts 0.141.0 $C" "$GH_LOG" && echo yes || echo no)"
-check 'a cancelled full run never reaches the gate' no "$(grep -qF "gate facts 0.141.0 $D" "$GH_LOG" && echo yes || echo no)"
+check 'a commit whose newest full run failed never reaches the gate' no "$(grep -qF "gate facts 0.142.0 $C" "$GH_LOG" && echo yes || echo no)"
+check 'a cancelled full run never reaches the gate' no "$(grep -qF "gate facts 0.142.0 $D" "$GH_LOG" && echo yes || echo no)"
 check 'the window starts 48 h back' yes "$(grep -qF 'since=2026-11-22T15:00:00Z' "$GH_LOG" && echo yes || echo no)"
 check 'the full runs are read from main, completed, in the window' yes \
   "$(grep -qF 'browser-test.yml/runs?branch=main&status=completed&created=%3E%3D2026-11-22T15:00:00Z' "$GH_LOG" && echo yes || echo no)"
@@ -649,6 +652,32 @@ out=$(GATE_UNREADABLE=$B "$SCRIPT" pick 0.141.0)
 check 'a gate that cannot read its facts is a refusal' "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: the gate could not read its facts)" "$out"
 out=$(FULL_RUN_WORKFLOWS='browser-test.yml browser-test.yml' "$SCRIPT" pick 0.141.0)
 check 'every full-run workflow must be green' "P $B" "$out"
+# The gate reads the range since the newest tag below the version it is given,
+# so pick asks with a version the cut makes, never the previous release's.
+: >"$GH_LOG"
+out=$("$SCRIPT" pick 0.141.0)
+check 'pick asks the gate with the next minor, the version a cut that adds something makes' \
+  "P $B yes no" "$out $(grep -qF "gate facts 0.142.0 $B" "$GH_LOG" && echo yes || echo no) $(grep -qF 'gate facts 0.141.0 ' "$GH_LOG" && echo yes || echo no)"
+: >"$GH_LOG"
+out=$(GATE_SHIP_VERSION=0.142.0 "$SCRIPT" pick 0.141.0)
+check 'a RELEASE-OK for the next minor cuts, asked once' "P $B 1" "$out $(grep -c "gate facts .* $B" "$GH_LOG" | tr -d ' ')"
+: >"$GH_LOG"
+out=$(GATE_SHIP_VERSION=0.141.1 "$SCRIPT" pick 0.141.0)
+check 'a RELEASE-OK for the next patch cuts, asked again at the patch' "P $B yes" "$out $(grep -qF "gate facts 0.141.1 $B" "$GH_LOG" && echo yes || echo no)"
+out=$(GATE_SHIP_VERSION=0.141.0 "$SCRIPT" pick 0.141.0)
+check 'a RELEASE-OK for the previous version does not cut, and the refusal names the next minor' \
+  "NONE none of the newest 2 main commits with a green full run passed the gate (newest, ${B:0:12}: Security has not reviewed #9 at the merged head; a Security RELEASE-OK for v0.142.0 at P ${B:0:12} overrides)" "$out"
+: >"$tmp/fx/ship"
+: >"$GH_LOG"
+out=$("$SCRIPT" pick 0.141.0)
+check 'a refusal no RELEASE-OK could lift is not asked again at the patch' no "$(grep -qF 'gate facts 0.141.1 ' "$GH_LOG" && echo yes || echo no)"
+printf '%s\n' "$B" >"$tmp/fx/ship"
+: >"$GH_LOG"
+out=$(IN_VERSION=0.150.0 GATE_SHIP_VERSION=0.150.0 "$SCRIPT" pick 0.141.0)
+check "a dispatch's version is the one the gate is asked with" "P $B no" "$out $(grep -qF 'gate facts 0.142.0 ' "$GH_LOG" && echo yes || echo no)"
+out=$(GATE_SHIP_VERSION=0.142.0 "$SCRIPT" pin 0.141.0 "$B")
+check 'pin keeps the version it is given (a rollback or a resume names its own)' \
+  "NONE the gate refuses ${B:0:12}: Security has not reviewed #9 at the merged head; a Security RELEASE-OK for v0.141.0 at P ${B:0:12} overrides" "$out"
 # The cut comes before QA can check P (DOR-5689); Security's part still holds.
 : >"$tmp/fx/ship"
 printf '%s\n' "$B" >"$tmp/fx/signoffs"
@@ -1445,6 +1474,39 @@ contains 'desktop-release.yml titles its run as the facts read it' "run-name: $d
   "$(cat "$repo_root/.github/workflows/desktop-release.yml")"
 contains 'publish-docker.yml titles its run as the facts read it' "run-name: $dk \${{ inputs.tag }}" \
   "$(cat "$repo_root/.github/workflows/publish-docker.yml")"
+
+# The post-publish check's wake (ledger 261223-222053): its dispatched publish
+# runs start no workflow_run, so the release dispatches release-postpub.yml
+# itself: a read-only job asks release-postpub.sh `wake` (its own fixtures in
+# scripts/test-release-postpub.sh), then one literal dispatch.
+pd=$(job postpub-due)
+pw=$(job postpub-wake)
+perms() { awk '/^    permissions:$/ {on = 1; next} on && /^    [a-z]/ {exit} on && !/^ *#/ {print}' | paste -sd'|' -; }
+check 'postpub-due: after advance, so a Homebrew dispatch this run made reads as going' '    needs: [plan, advance]' \
+  "$(grep '^    needs:' <<<"$pd")"
+contains 'postpub-due: only when live, never on a rehearsal, and after a skipped advance too' \
+  $'    if: >-\n      !cancelled() && needs.plan.result == \'success\' && needs.plan.outputs.live == \'true\' &&\n      !inputs.rehearse\n' "$pd"
+check 'postpub-due: reads contents, issues and actions, and writes nothing' '      contents: read|      issues: read|      actions: read' \
+  "$(perms <<<"$pd")"
+contains "postpub-due: main's copy of the script, without stored credentials" \
+  $'          ref: ${{ github.sha }}\n          path: tools\n          persist-credentials: false\n          sparse-checkout: |\n            scripts/release/release-postpub.sh\n' "$pd"
+check 'postpub-due: runs the wake question' '        run: bash tools/scripts/release/release-postpub.sh wake' "$(grep 'run:' <<<"$pd")"
+contains 'postpub-due: hands on the answer' '      wake: ${{ steps.wake.outputs.wake }}' "$pd"
+check "postpub-wake: only when due's answer is wake" \
+  "    if: \"!cancelled() && needs.postpub-due.result == 'success' && needs.postpub-due.outputs.wake == 'true'\"" \
+  "$(grep '^    if:' <<<"$pw")"
+check 'postpub-wake: actions write and nothing else' '      actions: write' "$(perms <<<"$pw")"
+check 'postpub-wake: no checkout, no action, no script' 0 "$(grep -cE 'uses:|tools/|bash ' <<<"$pw")"
+check 'postpub-wake: one literal dispatch of release-postpub.yml, on main' \
+  '        run: gh workflow run release-postpub.yml --repo "$REPO" --ref main' "$(grep 'run:' <<<"$pw")"
+check 'postpub-wake: with the workflow token' '          GH_TOKEN: ${{ github.token }}' "$(grep 'GH_TOKEN:' <<<"$pw")"
+check 'release-postpub.yml is dispatched in that one place' '1 1' \
+  "$(grep -c 'gh workflow run release-postpub' "$wf") $(grep -c 'gh workflow run release-postpub' <<<"$pw")"
+check 'neither postpub job reads a secret or an environment' 0 "$(grep -cE 'secrets\.|environment:' <<<"$pd$pw")"
+check 'neither postpub job has an expression inside a run' 0 "$(grep -E '^ +run: ' <<<"$pd$pw" | grep -c '\${{')"
+check 'release-postpub never wakes the release (no loop)' no "$(grep -qx 'release-postpub' <<<"$listened" && echo yes || echo no)"
+check 'every job has a time limit' "$(grep -cE '^  [A-Za-z0-9_-]+:$' <<<"$(awk '/^jobs:$/ {on = 1; next} on' "$wf")")" \
+  "$(grep -c '^    timeout-minutes:' "$wf")"
 
 # --- usage ---
 "$SCRIPT" >/dev/null 2>&1

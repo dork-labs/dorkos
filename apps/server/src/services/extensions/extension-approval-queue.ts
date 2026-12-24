@@ -88,7 +88,7 @@ import {
   namesThisCopy,
   type ExtensionApprovals,
 } from './extension-load-policy.js';
-import { addedSince, declaredSet, wakeGrantsOf } from './isolation/permission-coverage.js';
+import { addedSince, cardGrantsOf, declaredSet } from './isolation/permission-coverage.js';
 import { waitingPlacesOf } from './isolation/place-grace.js';
 import { calledAppsView } from './isolation/called-apps.js';
 import { screenWrites } from './isolation/screen-writes.js';
@@ -98,6 +98,7 @@ import {
   changedFilesSince,
 } from './pin/extension-content-pin.js';
 import { PROGRAM_NOT_FOUND } from './isolation/resolve-program.js';
+import { PER_BUILD_LINE } from './connections/mini-app-words.js';
 import {
   alsoWantsSentence,
   approvedVersionBefore,
@@ -121,6 +122,20 @@ export const APPROVAL_NAME_MAX_LENGTH = 60;
 
 /** The one sentence every why line ends with. Never cut. */
 const RUNS_AS_YOU = 'It runs as you.';
+
+/**
+ * The never-cut end of a copy's why line. A copy one of our agents built
+ * (`create_extension`'s own pin) also says that a yes covers this build only
+ * (spec `one-wake-and-watchers` §10.5): fixed host words, never the manifest's.
+ *
+ * @param record - The extension record.
+ */
+function whyTail(record: ExtensionRecord): string {
+  const source = configManager.get('extensions').approvedSources?.[record.id];
+  return source?.autoApprovedBy === 'create_extension'
+    ? `${PER_BUILD_LINE} ${RUNS_AS_YOU}`
+    : RUNS_AS_YOU;
+}
 
 /** Statuses of an extension a person is not asked about. */
 const NOT_ASKED_STATUSES = new Set(['disabled', 'invalid', 'incompatible']);
@@ -338,9 +353,10 @@ function whyLine(
   const Subject = `${subject.charAt(0).toUpperCase()}${subject.slice(1)}`;
   // The screen-only row is one short block of its own (app copy: at most 15 words).
   if (change?.screenOnly) return SCREEN_CHANGED;
+  const tail = whyTail(record);
   // A changed copy says what changed and nothing else: the person already
   // knows what it adds (DOR-3068).
-  if (change) return `${changeOpening(name, record, change, added)} ${RUNS_AS_YOU}`;
+  if (change) return `${changeOpening(name, record, change, added, tail)} ${tail}`;
   const opening =
     provenance.kind === 'installer'
       ? `You installed ${subject} from ${provenance.from}.`
@@ -357,10 +373,10 @@ function whyLine(
     middle = /[.!?]$/.test(text) ? text : `${text}.`;
   }
 
-  const fixed = opening.length + RUNS_AS_YOU.length + 1;
+  const fixed = opening.length + tail.length + 1;
   const room = APPROVAL_WHY_MAX_LENGTH - fixed - 1;
   if (middle.length > room) middle = room > 1 ? `${middle.slice(0, room - 1).trimEnd()}…` : '';
-  return [opening, middle, RUNS_AS_YOU].filter(Boolean).join(' ');
+  return [opening, middle, tail].filter(Boolean).join(' ');
 }
 
 /**
@@ -391,19 +407,21 @@ interface ApprovalChange {
  * @param record - The extension record.
  * @param change - What changed.
  * @param added - What it asks for beyond its last approval.
+ * @param tail - The never-cut end the line closes with, from {@link whyTail}.
  */
 function changeOpening(
   name: string,
   record: ExtensionRecord,
   change: ApprovalChange,
-  added: ExtensionApprovalAdditions | null
+  added: ExtensionApprovalAdditions | null,
+  tail: string
 ): string {
   if (change.updatedFrom) {
     const opening = updatedSentence(change.updatedFrom, record.manifest.version);
     const files = changedFilesList(change.files, record.id);
     // The hosts and programs are the author's: the part after the versions is
     // cut so the whole line, "It runs as you." included, stays in the cap.
-    const room = APPROVAL_WHY_MAX_LENGTH - opening.length - RUNS_AS_YOU.length - 2;
+    const room = APPROVAL_WHY_MAX_LENGTH - opening.length - tail.length - 2;
     const rest = alsoWantsSentence(added) ?? (files ? `Changed${files}.` : '');
     return [opening, cut(rest, room)].filter(Boolean).join(' ');
   }
@@ -599,7 +617,7 @@ export async function permissionsOf(
         ? { writes: [] }
         : {}),
     ...(called.length > 0 ? { apps: called } : {}),
-    ...wakeGrantsOf(record.manifest),
+    ...cardGrantsOf(record.manifest),
   };
   const isolation = record.isolation;
   if (!isolation) {

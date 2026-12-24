@@ -51,6 +51,7 @@ export default defineConfig({
     './src/schema/unclaimed-chats.ts',
     './src/schema/connectors/connections.ts',
     './src/schema/connectors/connector-events.ts',
+    './src/schema/connectors/connector-event-app-routes.ts',
     './src/schema/connectors/connector-review-requests.ts',
     './src/schema/connectors/connector-usage.ts',
     './src/schema/connectors/connector-execution-state.ts',

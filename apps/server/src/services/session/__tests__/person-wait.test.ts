@@ -196,6 +196,8 @@ function serviceSources(): string[] {
 describe('every start of a turn that has a run starts the watcher (census)', () => {
   // Where a run's `started` fact is sent, and the file whose start of that turn starts the watcher.
   const STARTS: Record<string, string> = {
+    'session/message-dispatcher/command-intent-run.ts':
+      'session/message-dispatcher/command-intent-run.ts',
     'session/message-dispatcher/run-turn.ts': 'session/message-dispatcher/launch.ts',
     'session/runtime-turns/runtime-turn.ts': 'session/runtime-turns/runtime-turn.ts',
   };

@@ -80,8 +80,8 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const { setAccountUsageStore } = await import('../../../core/usage/current-usage-store.js');
   const { initAccountSigninPolicy, accountSigninPolicy } =
     await import('../../../health/account-signin-policy.js');
-  const { AgentPauseService, initAgentPause, resetAgentPause } =
-    await import('../../../mesh/pause/agent-pause.js');
+  const { installPauseService, resetAgentPause } =
+    await import('../../../mesh/pause/__tests__/pause-service.fixtures.js');
   const { createRoomHarness, agentLookupFor, roomVoice } =
     await import('../../../rooms/__tests__/room-test-harness.js');
   const { directRoomRunner } = await import('../../../rooms/__tests__/room-door.fixture.js');
@@ -135,7 +135,7 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   const database: Db = db.createDb(p.databasePath);
   db.runMigrations(database);
   runtimeRegistry.setDb(database);
-  initAgentPause(new AgentPauseService({ db: database }));
+  installPauseService({ db: database });
   database
     .insert(db.agents)
     .values({

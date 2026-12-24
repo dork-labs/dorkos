@@ -84,7 +84,7 @@ import {
 import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
 import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
 import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
-import { setRemoteQueueSeat } from '../services/session/remote-queue/remote-queue-seat.js';
+import { setRemoteQueueSeat } from '../services/session/resolution/session-key-registry.js';
 import { RemoteWaitWaker } from '../services/runs/remote-runs/remote-waits.js';
 import type { RemoteComputerState } from '../services/runs/remote-runs/remote-admission.js';
 

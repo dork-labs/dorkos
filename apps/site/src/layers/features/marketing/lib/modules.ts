@@ -5,8 +5,6 @@ export interface SystemModule {
   description: string;
   status: 'available' | 'coming-soon';
   group: 'platform' | 'engine-capability' | 'extension';
-  /** External URL for modules with their own website (opens in new tab). */
-  url?: string;
 }
 
 export const systemModules: SystemModule[] = [
@@ -63,15 +61,5 @@ export const systemModules: SystemModule[] = [
       'Your always-on AI companion. Remembers what matters, helps you plan, keeps you accountable, and gives AI agents persistent context about your goals and life.',
     status: 'coming-soon',
     group: 'extension',
-  },
-  {
-    id: 'loop',
-    name: 'Loop',
-    label: 'Improvement Engine',
-    description:
-      'Closes the feedback loop. Turns signals into hypotheses, hypotheses into tasks, and outcomes into the next iteration. Your system gets better while you’re not looking.',
-    status: 'available',
-    group: 'extension',
-    url: 'https://www.looped.me/',
   },
 ];

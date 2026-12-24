@@ -10,10 +10,13 @@
  * resolves the session's runtime, and gates on
  * `capabilities.commandIntents[intent].supported`: an unsupported runtime is an
  * HONEST `422` (the adapter is NEVER called), never a silent no-op. When
- * supported, it drives `runtime.executeCommandIntent` through the durable
+ * supported, it starts the intent through the turn port (W9, DOR-5296), whose
+ * computer face drives `runtime.executeCommandIntent` through the durable
  * projector + session lock via the message dispatcher (trigger-only, `202`;
  * the compaction is delivered solely over `/events`, e.g. a `compact_boundary`).
- * A lock held by another turn `409`s `session_locked`, exactly like `/messages`.
+ * A chat busy with the same window's turn holds it for a bounded wait; any other
+ * busy chat, or the end of that wait, `409`s `session_locked`, and then it never
+ * runs (`session-command-intent-handover.ts`).
  * The session must already exist (a compact operates on live context): mirroring
  * `/ui-action`, a session present in runtime storage cold-starts, one that exists
  * nowhere `404`s (this route never creates sessions).
@@ -24,11 +27,17 @@ import type { Context } from 'hono';
 import { z } from 'zod';
 import { COMMAND_INTENTS } from '@dorkos/shared/command-intents';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
+import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
+import { honoRequestFacts } from '../http/request-facts.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { parseSessionId } from '../lib/route-utils.js';
+import { httpLaunchOf } from './session-launcher.js';
+import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
 import { invalidSessionId, sessionLocked, sessionNotFound } from './session-route-replies.js';
+import { STILL_STARTING, type SessionTurns } from './session-chat-box.js';
+import { handOverIntent } from './session-command-intent-handover.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { logger } from '../lib/logger.js';
 import {
@@ -62,13 +71,23 @@ function parseRuntimeIntent(param: unknown): RuntimeCommandIntentId | null {
 
 /**
  * Handler for `POST /api/sessions/:id/command-intents/:intent`, mounted by
- * `sessions.ts`; see the module doc for semantics.
+ * `sessions.ts`; see the module doc for semantics. With the turn port, the
+ * intent starts through it (W9); a bare test server, which has none, takes the
+ * dispatcher directly.
  *
- * @param c - The request context (`:id` + `:intent` route params; optional
- *   JSON body `{ instructions?: string }`); answers 202 trigger / 400 / 404 /
- *   409 / 422
+ * @param turns - The turn port, as startup hands it to the session routes.
+ * @returns The handler: 202 trigger / 400 / 404 / 409 / 422 / 503 while starting.
  */
-export async function sessionCommandIntentHandler(c: Context<ApiEnv>): Promise<Response> {
+export function sessionCommandIntentHandler(
+  turns: SessionTurns | undefined
+): (c: Context<ApiEnv>) => Promise<Response> {
+  return (c) => commandIntent(c, turns);
+}
+
+async function commandIntent(
+  c: Context<ApiEnv>,
+  turns: SessionTurns | undefined
+): Promise<Response> {
   const sessionId = parseSessionId(c.req.param('id'));
   if (!sessionId) return invalidSessionId(c);
 
@@ -126,6 +145,29 @@ export async function sessionCommandIntentHandler(c: Context<ApiEnv>): Promise<R
     intent,
     hasInstructions: instructions !== undefined,
   });
+
+  if (turns) {
+    // Who asked decides the trust it runs under, exactly as for a typed message
+    // (`session-chat-box.ts`): the origin, and the ceiling and marks its caller
+    // carries (the network hold, an agent's marks, the Direct chat bound).
+    const launch = httpLaunchOf(honoRequestFacts(c), sessionId);
+    const start: StartTurnInput = {
+      sessionId,
+      cwd,
+      commandIntent: { id: intent, ...(instructions !== undefined ? { instructions } : {}) },
+      origin: httpTurnOrigin(launch.launcher.kind !== 'person'),
+      tier: 'owner',
+      launcher: launch.launcher,
+      ...(launch.permissionCeiling !== undefined
+        ? { permissionCeiling: launch.permissionCeiling }
+        : {}),
+      ...(launch.carriedMarks ? { carriedMarks: launch.carriedMarks } : {}),
+    };
+    return (
+      (await handOverIntent(c, turns, start, runtime, c.req.header('x-client-id') || undefined)) ??
+      problem(c, 'temporarily_unavailable', { detail: STILL_STARTING })
+    );
+  }
 
   // Persist completed runs (DOR-189), mirroring /messages so the
   // compact_boundary survives a restart.

@@ -67,6 +67,7 @@ vi.mock('ulidx', async (importOriginal) => ({
 }));
 
 vi.mock('@dorkos/shared/dorkbot-templates', () => ({
+  DORKBOT_OFF_MESSAGE: 'DorkBot is off on this server.',
   dorkbotClaudeMdTemplate: vi.fn(() => '# DorkBot\n\nYou are DorkBot.'),
 }));
 

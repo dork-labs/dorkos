@@ -37,6 +37,9 @@ gate_help="$(dirname "$0")/lib/gate-help.sh"
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
+# Two entries (the home folder and the backup drive) carry the owner's name on purpose:
+# this list is what keeps those paths out of the repo, so it is an allowed exception to
+# DOR-5760, not a leak.
 MACHINE=(
   '/Users/doriancollier'
   '/Volumes/ext-ssd-1'
@@ -45,9 +48,6 @@ MACHINE=(
 
 # path prefix | reason
 ALLOWED=(
-  'tools/security-approve/tests/PolicyTests.swift|pins the approve policy to the one real runner account it guards'
-  'scripts/agent-computer/qualify.ts|attended qualification on the shared host; its lock is machine-wide by design'
-  '.agents/skills/auditing-ui/assets/reference-implementation/|frozen record of the 2026-09 audit run, kept as an example'
   'specs/|historical task records, not code'
   '.dork/visual-companion/|tool session state'
 )

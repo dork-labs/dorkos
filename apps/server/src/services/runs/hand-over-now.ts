@@ -32,7 +32,7 @@
  *
  * @module services/runs/hand-over-now
  */
-import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
+import { startWords, type StartTurnInput, type WaitReason } from '@dorkos/shared/turn-port';
 import { logger } from '../../lib/logger.js';
 import { RESTORED_COMMAND_WAITING, type HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import { accountOutLine } from '@dorkos/shared/turn-account';
@@ -166,7 +166,7 @@ async function letGoNow(
   if (account && 'wait' in account)
     waitForAccount(deps.runs, deps.starts, run, account, deps.now());
   const verdict = account ?? opened;
-  // A run that may not wait for a busy chat (a room's turn) is refused at once.
+  // A run that may not wait for a busy chat (a room's turn, a command intent) is refused at once.
   const refusedBusy = (): HandOverNowAnswer => {
     deps.starts.cancel(runId, 'refused_busy');
     return { kind: 'refused', runId, reason: 'chat_busy' };
@@ -231,7 +231,10 @@ async function letGoNow(
     const request = requestOf(
       run,
       run.origin!,
-      deps.port.wordsOf(run) ?? input.content,
+      deps.port.wordsOf(run) ??
+        deps.port.commandIntentOf(runId) ??
+        input.commandIntent ??
+        startWords(input),
       start,
       verdict,
       input.room?.context

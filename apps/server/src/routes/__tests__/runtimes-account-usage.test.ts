@@ -8,18 +8,15 @@ vi.mock('../../services/core/config-manager.js', () => ({
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
-import { runtimeSettingsReader } from '../runtime-settings-reader.js';
-import {
-  runtimeReadsDomain,
-  setRuntimeSettingsReader,
-} from '../../services/core/runtime-doors/runtime-read-capabilities.js';
+import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
+import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AccountUsageStore } from '../../services/core/usage/account-usage-store.js';
 import { setAccountUsageStore } from '../../services/core/usage/current-usage-store.js';
 
 // The capability mount serves the read (`runtimes.account_usage`, DOR-4978).
-setRuntimeSettingsReader(runtimeSettingsReader());
+wireRuntimeSettingsDoors();
 const server = listeningServer(honoGroupListener(capabilityGroup(runtimeReadsDomain)));
 
 const usage = { runtime: 'codex', accountId: 'default' } as AccountUsage;

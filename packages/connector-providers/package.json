@@ -1,6 +1,6 @@
 {
   "name": "@dork-labs/connector-providers",
-  "version": "0.159.0",
+  "version": "0.161.0",
   "description": "Confined external connector SDK adapters and the connector contract shared by DorkOS runtimes and hosted services.",
   "license": "MIT",
   "repository": {
@@ -103,7 +103,7 @@
     "@dorkos/typescript-config": "workspace:*",
     "@types/node": "^24",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "zod": "^4.6.6"
   },
   "keywords": [

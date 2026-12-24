@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds only; signing and Keychain provisioning belong to Dorian.
+# Builds only; signing and Keychain provisioning belong to the owner.
 set -eu
 out=${1:?Usage: build.sh /absolute/output/security-approve}
 case "$out" in /*) ;; *) echo 'Output must be absolute' >&2; exit 1;; esac

@@ -457,7 +457,7 @@ if (isMain()) {
       }
       console.log(
         `pnpm check preopen runs ${steps.map((step) => step.name).join(', ')}; ` +
-          'the package tests are left to CI, and arming never reads this proof'
+          'the package test sweep is left to CI, and arming never reads this proof'
       );
       return runPreopen(steps, (step) => runner.pnpm(step.args));
     });

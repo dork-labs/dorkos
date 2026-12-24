@@ -122,11 +122,8 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { createRuntimesRoutes } from '../runtimes.js';
 import { localOnlyRoutes } from './runtimes-connect-local-routes.js';
-import { runtimeSettingsReader } from '../runtime-settings-reader.js';
-import {
-  runtimeReadsDomain,
-  setRuntimeSettingsReader,
-} from '../../services/core/runtime-doors/runtime-read-capabilities.js';
+import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
+import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { logger } from '../../lib/logger.js';
@@ -156,7 +153,7 @@ import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-
 
 const admission = new MainRequestAdmission();
 // The key, form and model reads are capabilities the mount serves (`runtimes.*`, DOR-4978).
-setRuntimeSettingsReader(runtimeSettingsReader());
+wireRuntimeSettingsDoors();
 const app = composedListener(admission, {
   capabilities: composeRegistry([runtimeReadsDomain], { logger: noopLogger }),
 });

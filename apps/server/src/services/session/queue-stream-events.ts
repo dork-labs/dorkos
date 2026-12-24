@@ -9,9 +9,8 @@
 import type { MessageDeliveryOutcome } from '@dorkos/shared/schemas';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import { getMessageQueueStore, toQueuedMessage } from './message-queue-store.js';
-import { remoteQueueFor } from './remote-queue/remote-queue-seat.js';
 import { peekProjector } from './session-state-projector.js';
-import { projectorFor, queueKeyOf } from './resolution/session-key-registry.js';
+import { projectorFor, queueKeyOf, remoteQueueFor } from './resolution/session-key-registry.js';
 
 /**
  * The `queue_update` member as an emitter builds it — the projector stamps the

@@ -160,7 +160,7 @@ describe('RoomService — who may change a roster', () => {
  * `AuthorRegistry.isOwner` rather than a stub.
  */
 describe('RoomService — a human who is not the owner is not the operator', () => {
-  const OWNER_USER = 'user-dorian';
+  const OWNER_USER = 'user-dalton';
   let service: RoomService;
   let authors: AuthorRegistry;
   let owner: string;
@@ -341,7 +341,7 @@ describe('RoomService — enabling login moves nothing', () => {
     });
     harness.service.setReadCursor(room.id, viewerOf(harness.service, before), second.seq);
 
-    const after = harness.setOwner('user-dorian');
+    const after = harness.setOwner('user-dalton');
 
     expect(after).toBe(before);
     const reopened = harness.service.getRoom(room.id, viewerOf(harness.service, after));

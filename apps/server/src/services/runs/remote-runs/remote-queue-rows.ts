@@ -49,12 +49,14 @@ export function queueRemoteWords(
   start: StartTurnInput,
   run: TurnRun
 ): TurnRun {
-  if (!remote || !wordsWaitInComposer(start)) return run;
+  // A command intent (W9) carries no words to keep in the composer.
+  const content = start.content;
+  if (!remote || content === undefined || !wordsWaitInComposer(start)) return run;
   if (remoteTargetOf(remote, start.sessionId, start.agentId).kind === 'here') return run;
   remote.queue.enqueue({
     id: run.id,
     sessionId: start.sessionId,
-    content: start.content,
+    content,
     ...(start.chatBox ? { clientMessageId: start.chatBox.window } : {}),
   });
   runs.annotate(run.id, { queueMessageId: run.id });

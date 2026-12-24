@@ -145,9 +145,13 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.list_exclusions`, DOR-4982; and `connectors.list_connections`,
     // `connectors.get_connection`, `connectors.disconnect_connection`,
     // `connectors.pause_connection`, DOR-4978; `connectors.list_agent_allowances`,
-    // `connectors.allow_agent_writes`, `connectors.stop_agent_allowance`, DOR-5645), behind
+    // `connectors.allow_agent_writes`, `connectors.stop_agent_allowance`, DOR-5645;
+    // `connectors.list_agent_requests`, `connectors.get_agent_request`,
+    // `connectors.preview_reconciliation`, `connectors.reverse_access_change`,
+    // `connectors.list_app_actions`, DOR-4978), behind
     // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request,
-    // start_agent_request_sign_in and allow_agent_writes also wait for the owner to confirm it's them.
+    // start_agent_request_sign_in, allow_agent_writes and reverse_access_change also wait for the
+    // owner to confirm it's them.
     covers: ['connector.', 'connectors.'],
     areas: ['permissions'],
     gate: 'per-app grant',
@@ -354,6 +358,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'instructions.',
       'capabilities.list',
       'operator.feedback_draft',
+      // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their own.
+      'feedback.list_mine',
       // The app's crash reports (DOR-4978) ride here with no words of their own.
       'errors.report',
       // Closing a terminal (DOR-4978) rides here with no words of its own: it only narrows,
@@ -371,6 +377,13 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.key_status',
       'runtimes.opencode_key_setup',
       'runtimes.doe_model_setup',
+      // The person's Claude sign-in list (DOR-4978) rides here too: the account owner only.
+      'runtimes.claude_signins',
+      'runtimes.add_never_use_organization',
+      'runtimes.remove_never_use_organization',
+      'runtimes.add_never_use_folder',
+      'runtimes.remove_never_use_folder',
+      'runtimes.confirm_signin',
       // An OpenRouter sign-in's status (DOR-4978) rides here too, with no words of its own. It is
       // not person-only: any caller at this computer without a program key may read it.
       'runtimes.openrouter_sign_in_status',
@@ -394,6 +407,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The default agent (DOR-4978) rides here too, with no words of its own: no MCP tool,
       // reached through `dorkos call`.
       'config.set_default_agent',
+      // Settings → Backups' list (DOR-4978): person-only, no MCP tool.
+      'config.list_backups',
     ],
     areas: ['settings', 'permissions'],
   },

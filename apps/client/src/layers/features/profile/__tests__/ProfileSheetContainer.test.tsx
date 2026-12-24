@@ -42,7 +42,7 @@ import { useProfileStore } from '../model/profile-store';
 import { ProfileSheetContainer } from '../ui/ProfileSheetContainer';
 
 const WARDEN = 'agent-warden';
-const OPERATOR = 'person-dorian';
+const OPERATOR = 'person-dalton';
 
 const testSearchSchema = mergeDialogSearch(z.object({}));
 const HookSlotContext = createContext<ReactNode>(null);
@@ -56,7 +56,7 @@ function HookSlot() {
  * container's deep-link hooks read and write the same params they do in the app.
  */
 /** Where the roster says Warden lives, which is what the fleet map keys on. */
-const WARDEN_PATH = '/Users/dorian/agents/warden';
+const WARDEN_PATH = '/Users/dalton/agents/warden';
 
 /** The fleet as `GET /api/mesh/agent-paths` returns it. */
 const FLEET = [{ id: WARDEN, name: 'Warden', projectPath: WARDEN_PATH }];
@@ -248,7 +248,7 @@ describe('resolving ?profilePage=', () => {
     const harness = renderContainer({ url: `/?profile=${OPERATOR}&profilePage=not-a-page` });
     await harness.ready();
 
-    expect(await screen.findByRole('heading', { name: 'Dorian' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Dalton' })).toBeInTheDocument();
     expect(document.body.querySelector('[data-slot="profile-page"]')).toBeNull();
   });
 
@@ -325,7 +325,7 @@ describe('the address rule', () => {
     const harness = renderContainer({ url: `/session?profile=${OPERATOR}` });
     await harness.ready();
 
-    expect(await screen.findByRole('heading', { name: 'Dorian' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Dalton' })).toBeInTheDocument();
     expect(useAppStore.getState().rightPanelOpen).toBe(false);
   });
 

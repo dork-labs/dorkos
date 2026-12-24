@@ -7,7 +7,7 @@ function person(id: string, self: boolean, accountId?: string, isViewer = true):
   return {
     id,
     kind: 'human',
-    displayName: 'Dorian',
+    displayName: 'Dalton',
     handle: null,
     isSelf: self,
     ownerId: null,
@@ -77,9 +77,9 @@ describe('describeReportsTo', () => {
 
   it('names the owner, not "You", to someone else reading', () => {
     const roster = [person('p1', true, 'acct-1', false), agent('A', 'Atlas')];
-    expect(describeReportsTo({}, roster).label).toBe('Dorian (default)');
-    expect(describeReportsTo({ reportsTo: 'acct-1' }, roster).label).toBe('Dorian');
-    expect(reportsToOptions('A', roster).map((option) => option.label)).toEqual(['Dorian']);
+    expect(describeReportsTo({}, roster).label).toBe('Dalton (default)');
+    expect(describeReportsTo({ reportsTo: 'acct-1' }, roster).label).toBe('Dalton');
+    expect(reportsToOptions('A', roster).map((option) => option.label)).toEqual(['Dalton']);
   });
 
   it('skips a manager the roster no longer has, like the server does', () => {

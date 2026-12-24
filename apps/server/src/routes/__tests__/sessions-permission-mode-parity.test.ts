@@ -60,7 +60,7 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionMetadata, type Db } from '@dorkos/db';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -75,7 +75,7 @@ import {
 } from '../../services/session/resolution/session-key-registry.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withTurnControls()));
 
 /** The id DorkOS minted, which the runtime has since retired. */
 const RETIRED_ID = '11111111-1111-4111-8111-111111111111';

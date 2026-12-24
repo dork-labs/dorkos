@@ -14,7 +14,7 @@ import {
   editQueuedMessage,
 } from '../queued-message-edits.js';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
-import { setRemoteQueueSeat } from '../remote-queue/remote-queue-seat.js';
+import { setRemoteQueueSeat } from '../resolution/session-key-registry.js';
 
 const REMOTE = 'chat-on-another-computer';
 const HERE = 'chat-on-this-mac';

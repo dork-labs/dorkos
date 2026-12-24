@@ -139,6 +139,14 @@ tracked:
       main, read by `pnpm check:computer-wall` (DOR-5158). It only goes down; each
       seam step lowers it and `--update` locks the drop in. Read by hand from the
       baseline; not computed by the daily collector.
+  - id: tracked.computer-closure-files
+    unit: count
+    definition: >-
+      The files the computer side's roots reach by relative value imports:
+      `files` in scripts/computer-closure/baseline.json on main, read by
+      `pnpm check:computer-closure` (DOR-5158, ahead of C23). It only goes down;
+      `--update` locks a drop in. Read by hand from the baseline; not computed by
+      the daily collector.
   - id: tracked.owner-checks-counted
     unit: count
     definition: >-
@@ -306,6 +314,16 @@ tracked:
       the reading. Read by hand with `scripts/queue-reentry.sh sweep
       --dry-run` (an `ARM` line for a pull request opened that long ago is
       one); not computed by the daily collector. Lower is better.
+  - id: tracked.flake-only-pr-wait
+    unit: minutes
+    definition: >-
+      For pull_request runs of test.yml in the window whose only failures are
+      test files on ci/known-flakes.txt (scripts/flake-rerun.sh answers
+      `verdict=RERUN`, or would have), the longest wait in minutes from the
+      run's finish to its second attempt starting, or to the reading when
+      none started. Read by hand from queue-flake-rerun.yml's run logs and the
+      runs API (`run_attempt`, `run_started_at`); not computed by the daily
+      collector. Lower is better.
   - id: tracked.review-head-resolve-failures
     unit: count
     definition: >-
@@ -395,6 +413,14 @@ tracked:
       but, when it was queued, lacked a `qa-real-data` label added after it.
       Read by hand from each PR's file list and label events, arm-door.yml's
       verdict lines and the arm log; not computed by the daily collector.
+  - id: tracked.pm-text-merges-unlabelled
+    unit: count
+    definition: >-
+      Pull requests merged to main per 7 days whose change touches a PM case
+      in ci/pm-go-paths.json (scripts/ci/pm-go-paths.sh hits on the squash's
+      files and patches) and that did not carry the `pm-go-needed` label when
+      they merged. Read by hand from main's first-parent history and each PR's
+      labels; not computed by the daily collector.
   - id: tracked.merge-tail-unknown-skips
     unit: count
     definition: >-
@@ -574,6 +600,27 @@ tracked:
       1440. Read by hand from the release-ok issues and `gh run list -w
       release-postpub.yml` (ledger 261221-192745); not computed by the daily
       collector.
+  - id: tracked.warnings-per-failure-key
+    unit: count
+    definition: >-
+      Mean CI warnings per distinct failure key over the window. A warning
+      is any automated or agent-posted issue, comment, PR or room post that
+      reports a CI failure (main-red, after-merge-failure, red-budget and
+      ci-alert issues and their repeat comments, after-merge, bisect,
+      queue-ejection and repeat-queue-failure notes, auto-revert PRs,
+      digest items). A key is check + first failing test id + normalised
+      error line. Read by hand with the baseline scripts in ci-steward's
+      docs/baselines/ (ledger 261223-132842); not computed by the daily
+      collector.
+  - id: tracked.repeat-keys-owned-within-1wd
+    unit: ratio
+    definition: >-
+      Share of failure keys (as in tracked.warnings-per-failure-key) with 2
+      or more warnings in the window that got a named owner within 1
+      working day of the first one: an Owner line in the alert, a non-bot
+      comment, or a room post naming the owner. The shared GitHub login
+      never counts as an owner. Read by hand with the same scripts; not
+      computed by the daily collector.
 
 slo_metrics:
   - headroom

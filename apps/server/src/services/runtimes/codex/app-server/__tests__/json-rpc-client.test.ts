@@ -100,6 +100,7 @@ describe('requests', () => {
       input: [{ type: 'text', text: 'hi', text_elements: [] }],
       cwd: '/p',
       approvalPolicy: 'never',
+      approvalsReviewer: 'user',
       permissions: 'dorkos-files-danger-full-access',
       summary: 'auto',
     });
@@ -251,10 +252,10 @@ describe('server requests', () => {
 
   it('answers a request with no refusal shape with a JSON-RPC error', async () => {
     const peer = makePeer();
-    peer.send({ id: 7, method: 'currentTime/read', params: {} });
+    peer.send({ id: 7, method: 'attestation/generate', params: {} });
     await peer.flush();
     expect(peer.sent).toEqual([
-      { id: 7, error: { code: -32601, message: 'DorkOS does not handle currentTime/read' } },
+      { id: 7, error: { code: -32601, message: 'DorkOS does not handle attestation/generate' } },
     ]);
   });
 });

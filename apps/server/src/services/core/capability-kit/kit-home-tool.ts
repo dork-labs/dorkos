@@ -11,6 +11,7 @@
 import type { z } from 'zod';
 import type { KitCallContext } from '@dorkos/shared/computer-kit';
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
+import type { ToolSubCall } from '../capabilities/context/invocation-context.js';
 import type { KitDeps, KitToolDefinition, KitToolResult } from './kit-tool.js';
 
 /** Live facts of a home-side call, handed only to a home-only kit tool. */
@@ -24,6 +25,11 @@ export interface KitHomeExtras {
   agent?: { readonly name: string; readonly folder: string };
   /** The call's process-authenticated principal, when the surface proved one. */
   serverPrincipal?: ServerPrincipalProof;
+  /**
+   * The tools port's door to this call's inner tools, bound to the same caller
+   * and run (§5.11). A live function of the home's call, so never on the wire.
+   */
+  subCall?: ToolSubCall;
 }
 
 /**

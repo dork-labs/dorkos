@@ -127,7 +127,7 @@ function leadOf(raw: Raw, roomId: string): string | null {
 
 function fixture(): Raw {
   const raw = databaseAtOldShape();
-  author(raw, 'person', 'human', 'dorian');
+  author(raw, 'person', 'human', 'dalton');
   author(raw, 'ana', 'agent', 'ana');
   author(raw, 'bo', 'agent', 'bo');
   author(raw, 'steward', 'agent', null, 'LifeOS');

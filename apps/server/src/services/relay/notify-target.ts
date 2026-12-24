@@ -24,6 +24,7 @@
  * @module services/relay/notify-target
  */
 import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
+import { mayApprove } from '@dorkos/relay/approver-allowlist';
 import { bindingStillBridges } from './chat-bridge/bound-subject.js';
 import { bindingAllowsInitiate } from './initiate-consent.js';
 
@@ -303,4 +304,188 @@ export function resolveNotifyTarget(agentId: string, deps: NotifyTargetDeps): No
     notifyOnTaskComplete: best.binding.notifyOnTaskComplete,
     bridged: best.bridged,
   };
+}
+
+/** The adapter list, read for each adapter's Approvers list as well as its type. */
+interface ApproverAdapters {
+  listAdapters(): Array<{ config: { id: string; type: string; config?: unknown } }>;
+}
+
+/** What the owner-alone check reads: the target's own lookups, with the Approvers lists. */
+export type OwnerAloneDeps = Omit<NotifyTargetDeps, 'adapterManager'> & {
+  adapterManager?: ApproverAdapters;
+};
+
+/**
+ * Whether a resolved target is the owner's own one-to-one chat (spec `fewer-asks` §8.2.1): a turn
+ * that read outside words may send a proactive message there unasked, and nowhere else. That is a
+ * chat its binding knows is one-to-one (`platformChatType: 'private'`), not bridged into a room,
+ * whose other end is on the connection's Approvers list (a Telegram private chat's id is the
+ * person's own). Anything not shown counts as not the owner: a group, a binding with no chat
+ * type, a Slack DM (its id names the conversation, not the person).
+ *
+ * @param target - The chat a proactive message would go to.
+ * @param deps - The bindings and adapters it was resolved from.
+ */
+export function targetIsOwnerAlone(
+  target: Extract<NotifyTarget, { ok: true }>,
+  deps: OwnerAloneDeps
+): boolean {
+  if (target.bridged) return false;
+  const binding = deps.bindingStore.getAll().find((one) => one.id === target.bindingId);
+  if (binding?.platformChatType !== 'private') return false;
+  const adapter = deps.adapterManager?.listAdapters().find((a) => a.config.id === target.adapterId);
+  const settings = adapter?.config.config as { approverAllowlist?: unknown } | undefined;
+  return mayApprove(settings?.approverAllowlist, target.chatId);
+}
+
+/** The chat a proactive message was checked against: its binding and chat. */
+export interface CheckedNotifyTarget {
+  bindingId: string;
+  chatId: string;
+}
+
+/** How many checked targets are kept, oldest dropped first. */
+const MAX_CHECKED = 500;
+
+/** One call's check: the chat, its card's words, and whether a later check found another chat. */
+interface CheckedEntry {
+  target: CheckedNotifyTarget | null;
+  label: string;
+  changed: boolean;
+}
+
+/**
+ * Chats a marked turn's `relay_notify_user` was checked against, by chat and what it asked to
+ * send: the chat, or `null` for the owner alone (their own chat, or their DorkOS DM). Kept until
+ * the call sends, so it goes only where it was first checked, the chat a person's card showed.
+ */
+const checkedTargets = new Map<string, CheckedEntry>();
+
+/** The key one call is kept under. */
+function checkedKey(sessionId: string, input: { message?: unknown; channel?: unknown }): string {
+  return JSON.stringify([sessionId, String(input.channel ?? ''), String(input.message ?? '')]);
+}
+
+/** Whether two checks found the same chat. */
+function sameTarget(a: CheckedNotifyTarget | null, b: CheckedNotifyTarget | null): boolean {
+  return a === null || b === null ? a === b : a.bindingId === b.bindingId && a.chatId === b.chatId;
+}
+
+/**
+ * The chat a held message was checked against, for its card to name, or `undefined`.
+ *
+ * @param input - The call's input: its message and channel.
+ * @param sessionId - The calling chat, so two chats sending the same words see their own.
+ */
+export function checkedNotifyTargetLabel(input: unknown, sessionId?: string): string | undefined {
+  if (!sessionId) return undefined;
+  const call = (input ?? {}) as { message?: unknown; channel?: unknown };
+  return checkedTargets.get(checkedKey(sessionId, call))?.label;
+}
+
+/**
+ * Keep where a marked turn's message was checked to land (spec `fewer-asks` §8.2.1). The first
+ * check holds: the retry a person's yes allows checks again, and a different chat by then is kept
+ * as changed, so the send is refused rather than going where the card never named. A check that
+ * finds the owner alone needs no yes, so it starts over.
+ *
+ * @param sessionId - The calling chat.
+ * @param input - The call's input: its message and channel.
+ * @param target - The chat it was checked against, or `null` for the owner alone.
+ * @param words - What the card calls that chat, in words a person reads.
+ */
+export function noteCheckedNotifyTarget(
+  sessionId: string,
+  input: { message?: unknown; channel?: unknown },
+  target: CheckedNotifyTarget | null,
+  words = 'a connected chat'
+): void {
+  const key = checkedKey(sessionId, input);
+  const prior = checkedTargets.get(key);
+  const label = target === null ? 'your own chat' : words;
+  const changed = prior !== undefined && (prior.changed || !sameTarget(prior.target, target));
+  const entry: CheckedEntry =
+    prior === undefined || target === null
+      ? { target, label, changed: false }
+      : changed
+        ? { ...prior, label: 'a chat that changed since it was checked', changed }
+        : prior;
+  checkedTargets.delete(key);
+  checkedTargets.set(key, entry);
+  if (checkedTargets.size > MAX_CHECKED) checkedTargets.delete(checkedTargets.keys().next().value!);
+}
+
+/**
+ * Take where a call was checked to land, once: `undefined` when it never was (a clean turn, or an
+ * entry gone since), `'changed'` when a later check found another chat.
+ *
+ * @param sessionId - The calling chat.
+ * @param input - The call's input: its message and channel.
+ */
+export function takeCheckedNotifyTarget(
+  sessionId: string | undefined,
+  input: { message?: unknown; channel?: unknown }
+): CheckedNotifyTarget | null | 'changed' | undefined {
+  if (!sessionId) return undefined;
+  const key = checkedKey(sessionId, input);
+  const entry = checkedTargets.get(key);
+  checkedTargets.delete(key);
+  if (entry === undefined) return undefined;
+  return entry.changed ? 'changed' : entry.target;
+}
+
+/** How the send reads a calling chat's mark and records what the mark refused. */
+export interface NotifyTurnMarks {
+  /** Whether the chat's turn read outside words, read as the gate reads it, with its agent. */
+  marked(sessionId: string, agentPath?: string): boolean;
+  /** Record that a marked call was refused because nothing says where it may go. */
+  refused(sessionId: string): void;
+}
+
+/** Wired at startup, so relay imports no turn code. Unwired, every chat counts as marked. */
+let turnMarks: NotifyTurnMarks = { marked: () => true, refused: () => {} };
+
+/**
+ * Wire how the send reads a calling chat's mark, so a marked call whose check is gone is refused.
+ *
+ * @param marks - The mark reader and refusal record.
+ */
+export function setNotifyTurnMarks(marks: NotifyTurnMarks): void {
+  turnMarks = marks;
+}
+
+/**
+ * Record that a calling chat's marked call was refused at the send.
+ *
+ * @param sessionId - The calling chat.
+ */
+export function noteNotifyRefused(sessionId: string | undefined): void {
+  if (sessionId) turnMarks.refused(sessionId);
+}
+
+/**
+ * Whether a calling chat's turn read outside words, as wired by {@link setNotifyTurnMarks}. A call
+ * with no chat has no mark to read, and unknown is never clean, so it counts as marked.
+ *
+ * @param sessionId - The calling chat.
+ * @param agentPath - The calling agent's home, from its verified identity.
+ */
+export function notifyTurnMarked(sessionId: string | undefined, agentPath?: string): boolean {
+  return sessionId === undefined || sessionId === '' || turnMarks.marked(sessionId, agentPath);
+}
+
+/**
+ * The chat a message would go to now, checked: `null` when it lands with the owner alone.
+ *
+ * @param agentId - The agent sending.
+ * @param deps - The bindings and adapters, and an optional channel the call names.
+ */
+export function checkNotifyTarget(
+  agentId: string,
+  deps: OwnerAloneDeps
+): CheckedNotifyTarget | null {
+  const target = resolveNotifyTarget(agentId, deps);
+  if (!target.ok || targetIsOwnerAlone(target, deps)) return null;
+  return { bindingId: target.bindingId, chatId: target.chatId };
 }

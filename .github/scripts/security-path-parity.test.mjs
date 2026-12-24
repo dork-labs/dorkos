@@ -51,7 +51,7 @@ const swiftList = () =>
     readFileSync(resolve(root, 'tools/security-approve/Policy.swift'), 'utf8')
   )?.[1];
 
-test('the approval helper shows Dorian the same gate pattern', () => {
+test('the approval helper shows the owner the same gate pattern', () => {
   const copy = swiftList();
   assert.ok(copy, 'tools/security-approve/Policy.swift has no gatePathEntries block');
   assert.equal(joinPathEntries(copy), reference, 'Policy.swift gatePathEntries differs');
@@ -474,6 +474,31 @@ for (const [match, miss, deep] of [
   [`${S}/core/tool-names/tool-names.ts`, `${S}/core/tool-name/x.ts`, false],
   // C6 (DOR-5272): the person gate, which hands core/auth's checks to the computer side.
   [`${S}/core/person-gate/person-gate.ts`, `${S}/core/person-gates/person-gate.ts`, true],
+  // C15 (§5.11): the browser seat's room writes left ui-control.ts for the rooms' inner calls.
+  [`${S}/rooms/seat/seat-room-caller.ts`, `${S}/rooms/seats/x.ts`, false],
+  // C15 kit (W13): get_session_count's kit tool, which a kit runner runs on the computer.
+  [
+    `${S}/session/running-chats/chat-count-kit-tool.ts`,
+    `${S}/session/running-chats/chat-count-kit-tools.ts`,
+    false,
+  ],
+  // C15 (§5.11): the canvas's inner reads, and the browser-seat files that call them.
+  [`${S}/canvas/seat/session-document-capability.ts`, `${S}/canvas/seats/x.ts`, false],
+  [
+    `${S}/session/browser-seat/room-canvas-write.ts`,
+    `${S}/session/browser-seat/handlers.ts`,
+    false,
+  ],
+  [
+    `${S}/session/browser-seat/read-canvas-document.ts`,
+    `${S}/session/browser-seat/read-canvas-documents.ts`,
+    false,
+  ],
+  [
+    `${S}/session/browser-seat/ui-state-report.ts`,
+    `${S}/session/browser-seat/ui-state-fold.ts`,
+    false,
+  ],
 ]) {
   test(`${match.slice(S.length + 1)} is on the main list${deep ? ' and the deep list' : ' only'}`, () => {
     assert.ok(existsSync(resolve(root, match)), `${match} no longer exists`);

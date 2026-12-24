@@ -50,12 +50,6 @@
       "reason": "A refused chat connection change's problem detail (DOR-4979): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
     },
     {
-      "path": "apps/server/src/routes/relay-webhooks.ts",
-      "terms": ["connection"],
-      "contains": "This connection posts to an address DorkOS keeps",
-      "reason": "The webhook receiver's refusal for a webhook connection aimed at an address DorkOS keeps (DOR-4979): the connection is the Connections-domain entity whose settings need changing."
-    },
-    {
       "path": "docs/self-hosting/securing-your-instance.mdx",
       "terms": ["wi-fi"],
       "contains": "a phone or tablet on the same Wi-Fi",
@@ -918,13 +912,13 @@
       "reason": "DOR-2789. Text only an agent reads (an MCP tool description or tool result), which the ticket leaves out of scope; a person never sees it. `contains` pins this one string, so a person-facing title in the same file is still checked."
     },
     {
-      "path": "apps/server/src/services/session/browser-seat/ui-control.ts",
+      "path": "apps/server/src/services/session/browser-seat/ui-state-report.ts",
       "terms": ["session"],
       "contains": "These tools drive and read a live DorkOS window bound to a s",
       "reason": "DOR-2789. Text only an agent reads (an MCP tool description or tool result), which the ticket leaves out of scope; a person never sees it. `contains` pins this one string, so a person-facing title in the same file is still checked."
     },
     {
-      "path": "apps/server/src/services/session/browser-seat/ui-control.ts",
+      "path": "apps/server/src/services/session/browser-seat/ui-state-report.ts",
       "terms": ["session"],
       "contains": "The current surface has no session attached, so there is no",
       "reason": "DOR-2789. Text only an agent reads (an MCP tool description or tool result), which the ticket leaves out of scope; a person never sees it. `contains` pins this one string, so a person-facing title in the same file is still checked."

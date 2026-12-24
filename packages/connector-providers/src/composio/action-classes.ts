@@ -234,7 +234,7 @@ function exactActions(slugs: readonly string[]): ReadonlySet<string> {
 }
 
 /**
- * Security's persistence rule; Dorian may overrule it.
+ * Security's persistence rule; the owner may overrule it.
  * These repository actions stay hand-picked even if their catalog hints change.
  */
 const REPOSITORY_PERSISTENCE_ACTIONS = exactActions([

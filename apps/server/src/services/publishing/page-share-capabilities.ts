@@ -51,7 +51,7 @@ import type { CapabilityHandlerContext } from '../core/capabilities/registry.js'
 import { provenanceOf, recordPageAudit, withPublishClient } from './page-access.js';
 import { isAgentCaller, isPersonCalling } from './page-copy.js';
 import { pageDoor } from './page-read-capabilities.js';
-import { pageRowOf } from './page-view.js';
+import { pageRowFor } from './page-attribution.js';
 import { againstLivePage, onlyPersonOrAgent, pageSubject } from './page-write-capabilities.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
 import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
@@ -116,11 +116,13 @@ function shareSubject(deps: CapabilityDeps, pageId: string) {
  * between, read it again and send the call once more (step 5). A second change
  * is the refusal, with the page as it is now.
  *
+ * @param publishing - The page deps, for the refusal's row.
  * @param client - The client for this install's key.
  * @param pageId - The page.
  * @param attempt - The call, against the page as read. It checks the page first.
  */
 async function againstFreshPage<T>(
+  publishing: PublishingDeps,
   client: PublishClient,
   pageId: string,
   attempt: (page: PublishPage) => Promise<T>
@@ -134,7 +136,7 @@ async function againstFreshPage<T>(
     }
   }
   const { page: again } = await onService(() => client.getPage(pageId));
-  return againstLivePage(client, pageId, () => attempt(again));
+  return againstLivePage(publishing, client, pageId, () => attempt(again));
 }
 
 /** What the turn was, for the row: whether it had read words from outside the team. */
@@ -166,7 +168,7 @@ export const pageSharePasswordCapability = defineCapability({
     const answer = await withPublishClient(
       publishing,
       (client) =>
-        againstFreshPage(client, pageId, (page) => {
+        againstFreshPage(publishing, client, pageId, (page) => {
           passwordState(page, 'off');
           return client.setWays(pageId, { password: true }, publishExpectOf(page));
         }),
@@ -184,7 +186,7 @@ export const pageSharePasswordCapability = defineCapability({
       summary: `Shared “${answer.page.title}” with a password`,
     });
     return {
-      page: pageRowOf(answer.page),
+      page: await pageRowFor(publishing, answer.page),
       ...(answer.password && passwordGoesTo(context) ? { password: answer.password } : {}),
     };
   },
@@ -214,7 +216,7 @@ export const pageNewPasswordCapability = defineCapability({
     const answer = await withPublishClient(
       publishing,
       (client) =>
-        againstFreshPage(client, pageId, (page) => {
+        againstFreshPage(publishing, client, pageId, (page) => {
           passwordState(page, 'on');
           return client.newPassword(pageId, publishExpectOf(page));
         }),
@@ -232,7 +234,7 @@ export const pageNewPasswordCapability = defineCapability({
       summary: `Gave “${answer.page.title}” a new password`,
     });
     return {
-      page: pageRowOf(answer.page),
+      page: await pageRowFor(publishing, answer.page),
       ...(passwordGoesTo(context) ? { password: answer.password } : {}),
     };
   },
@@ -267,7 +269,7 @@ export const pageShareLinkCapability = defineCapability({
     const answer = await withPublishClient(
       publishing,
       (client) =>
-        againstFreshPage(client, pageId, (page) => {
+        againstFreshPage(publishing, client, pageId, (page) => {
           if (page.waysIn.link) throw linkAlreadyOn();
           before = page;
           return client.setWays(pageId, { link: true }, publishExpectOf(page));
@@ -286,7 +288,7 @@ export const pageShareLinkCapability = defineCapability({
       ],
       summary: `Shared “${answer.page.title}” with anyone who has the link`,
     });
-    return { page: pageRowOf(answer.page) };
+    return { page: await pageRowFor(publishing, answer.page) };
   },
 });
 
@@ -324,7 +326,7 @@ export const pageListAddCapability = defineCapability({
     const answer = await withPublishClient(
       publishing,
       (client) =>
-        againstFreshPage(client, pageId, (page) => {
+        againstFreshPage(publishing, client, pageId, (page) => {
           before = page.list.length;
           return client.addListEntry(pageId, add, publishExpectOf(page));
         }),
@@ -335,7 +337,7 @@ export const pageListAddCapability = defineCapability({
       (entry) => entry.kind === add.kind && entry.value === add.value.toLowerCase()
     ) ?? { kind: add.kind, value: add.value.toLowerCase() };
     if (answer.page.list.length === before) {
-      return { page: pageRowOf(answer.page), added };
+      return { page: await pageRowFor(publishing, answer.page), added };
     }
     recordPageAudit(publishing, context, {
       action: 'page.shared',
@@ -349,7 +351,7 @@ export const pageListAddCapability = defineCapability({
           : `Let one email address open “${answer.page.title}”`,
     });
     return {
-      page: pageRowOf(answer.page),
+      page: await pageRowFor(publishing, answer.page),
       added,
       ...(answer.notice ? { notice: answer.notice } : {}),
     };
@@ -418,7 +420,8 @@ export const pageUnshareCapability = defineCapability({
           // Each call answers the page after it, so the next is sent against that.
           const step = async (change: (page: PublishPage) => Promise<{ page: PublishPage }>) => {
             const against = current;
-            current = (await againstLivePage(client, pageId, () => change(against))).page;
+            current = (await againstLivePage(publishing, client, pageId, () => change(against)))
+              .page;
             seen.now = current;
           };
           if (current.waysIn.link) {
@@ -439,6 +442,6 @@ export const pageUnshareCapability = defineCapability({
       throw error;
     }
     record(true);
-    return { page: pageRowOf(after) };
+    return { page: await pageRowFor(publishing, after) };
   },
 });

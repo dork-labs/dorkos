@@ -87,6 +87,13 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
     out: 'says which turn a page’s events start (`room:self` is the agent’s own seat); posts nothing, and a person allows the route',
   },
   'link.resolve': { out: 'reads' },
+  // Internal, with no surface: only `control_ui` reaches them, as an inner call, and
+  // `ui.control` above is held before it makes one.
+  'rooms.apply_canvas_command': {
+    out: 'internal; only `control_ui`’s door is pinned to it, and `control_ui` is held',
+  },
+  'rooms.read_room_canvas_state': { out: 'internal read for `control_ui`' },
+  'rooms.read_canvas_folders': { out: 'internal read for `control_ui`' },
   // Reads.
   'rooms.repo_status': { out: 'reads' },
   'rooms.read_history': { out: 'reads' },
@@ -100,6 +107,7 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.handoff_status': { out: 'reads' },
   'todos.view_list': { out: 'reads' },
   'debug.room_bindings': { out: 'reads' },
+  'page.list': { out: 'reads: the room only filters the owner’s pages' },
 };
 
 /**

@@ -15,7 +15,7 @@
 import { z } from 'zod';
 import type { NotificationRegistryEntry } from '../../notifications/notification-registry.js';
 import type { TurnRun } from '../run-store.js';
-import type { NewEffect } from './effect-store.js';
+import type { EffectStore, NewEffect } from './effect-store.js';
 import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
 
 /** The cases a person is told about. */
@@ -25,6 +25,7 @@ const RESTART_NOTICE_CASES = [
   'waited_on_you',
   'chain_cap',
   'start_lost',
+  'command_lost',
 ] as const;
 
 /** One case. See {@link RESTART_NOTICE_CASES}. */
@@ -61,6 +62,7 @@ const TITLES: Record<RestartNoticeCase, string> = {
   waited_on_you: 'DorkOS restarted while a chat waited on you',
   chain_cap: 'A reply stopped again after another restart',
   start_lost: 'A turn didn’t start before DorkOS restarted',
+  command_lost: 'A summary didn’t run before DorkOS restarted',
 };
 
 /** The second line, at most 15 plain words. */
@@ -70,6 +72,7 @@ const BODIES: Record<RestartNoticeCase, string> = {
   waited_on_you: 'Send a message to continue.',
   chain_cap: 'Send a message to retry.',
   start_lost: 'Its start wasn’t saved, so it won’t run.',
+  command_lost: 'Send /compact again to summarize the chat.',
 };
 
 /** The entry, spread into the registry's `ENTRIES`. */
@@ -92,6 +95,26 @@ export const RESTART_NOTICE_ENTRIES: {
     relay: 'never',
   },
 };
+
+/**
+ * Which case a lost start is: a command intent's (a `/compact`, whose
+ * instructions are held in the process only) when its saved start names one,
+ * so the person is told to ask again, else any other lost start's. Read from
+ * the start the run saved, never from its origin.
+ *
+ * @param effects - The outbox.
+ * @param run - The run, cancelled `start_lost`.
+ */
+export function lostStartCase(
+  effects: Pick<EffectStore, 'listForRun'>,
+  run: Pick<TurnRun, 'id'>
+): 'start_lost' | 'command_lost' {
+  const named = effects.listForRun(run.id).some((effect) => {
+    const saved: unknown = effect.kind === 'start_turn' ? effect.payload : null;
+    return typeof saved === 'object' && saved !== null && 'commandIntent' in saved;
+  });
+  return named ? 'command_lost' : 'start_lost';
+}
 
 /**
  * The notice for a run a restart touched.

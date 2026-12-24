@@ -11,40 +11,15 @@
  *   handed it back), which cannot reach an agent on another computer until
  *   the browser tables' tie to the space is cut (DOR-5281).
  *
- * Its own file so `turn-port.ts` stays under its line limit; `turn-port.ts`
- * re-exports {@link TurnStartRefusedError}.
+ * Its own file so `turn-port.ts` stays under its line limit. The error is the
+ * door's own {@link TurnStartRefusedError} (`intents/start-door.ts`).
  *
  * @module services/runs/refusals/start-refusal
  */
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { turnStartBudgetBreach, turnStartBudgetReason } from '@dorkos/shared/wire/turns';
 import { remoteTargetOf, type RemoteTargetSources } from '../remote-runs/remote-target.js';
-
-/** Why the space face refused a start before saving anything. */
-type SpaceRefusalReason =
-  | 'content_too_long'
-  | 'invalid_input'
-  | 'invalid_agent_path'
-  | 'agent_paused'
-  | 'too_large'
-  | 'browser_remote';
-
-/** A start refused at `start()`: nothing was saved. */
-export class TurnStartRefusedError extends Error {
-  /**
-   * Refuse a start.
-   *
-   * @param reason - Which check refused it.
-   * @param message - The plain sentence a caller shows.
-   */
-  constructor(
-    readonly reason: SpaceRefusalReason,
-    message: string
-  ) {
-    super(message);
-    this.name = 'TurnStartRefusedError';
-  }
-}
+import { TurnStartRefusedError } from '../intents/start-door.js';
 
 /** The start key a browser hand-back's wake is saved under (`wakeStartKey('hand-back', …)`). */
 const BROWSER_HAND_BACK_KEY = 'wake:hand-back:';

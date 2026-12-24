@@ -35,6 +35,7 @@ import { uiTurnFacts } from '../../../../session/index.js';
 import { uiDomain } from '../../../../core/self-description/dorkos-registry.js';
 import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import { setRoomService } from '../../../../rooms/index.js';
+import { withInnerReads } from '../../../../session/browser-seat/__tests__/inner-read-fixture.js';
 import {
   agentLookupFor,
   createRoomHarness,
@@ -80,7 +81,14 @@ describe('control_ui through the real MCP layer', () => {
     });
     registerInSessionTools(
       server.instance,
-      inSessionCapabilityTools(registry, { facts: async () => ({ sessionId: SESSION }) })
+      inSessionCapabilityTools(registry, {
+        // Ana's verified identity: the room write acts as the caller, through the port's door.
+        facts: async () =>
+          withInnerReads({
+            sessionId: SESSION,
+            identity: { agentPath: ANA, displayName: 'Ana', createdAt: '2026-01-01T00:00:00.000Z' },
+          }),
+      })
     );
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     client = new Client({ name: 'canvas-probe', version: '0.0.0' });

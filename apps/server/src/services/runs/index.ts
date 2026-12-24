@@ -13,7 +13,7 @@
  */
 import type { Db } from '@dorkos/db';
 import type { ChatRun } from '@dorkos/shared/run-schemas';
-import type { TurnUsageStore, WakeRequest } from '@dorkos/shared/turn-port';
+import type { StartTurnInput, TurnUsageStore, WakeRequest } from '@dorkos/shared/turn-port';
 import {
   chatKeyOf,
   getComputerTurnPort,
@@ -33,6 +33,7 @@ import {
   runTurnWaitsOnPerson,
   withDispatchMutex,
   emitWakesUpdate,
+  type ComputerTurnPort,
 } from '../session/turn-port/index.js';
 import { logger } from '../../lib/logger.js';
 import { linkingFactsSink } from './run-bindings.js';
@@ -40,13 +41,14 @@ import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
 import { freezingAtEnd } from './turn-levels/run-turn-levels.js';
 import { afterEndStopWriter } from './turn-levels/after-end-stops.js';
 import { RUN_LEASE_RENEW_MS, RunStore, type RunStopRequest, type TurnRun } from './run-store.js';
+import { isUndecided } from './run-types.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from './run-stops.js';
 import { EffectStore } from './effects/effect-store.js';
 import { TurnNotices } from './effects/turn-notices.js';
 import { effectHandlers } from './effects/handlers/index.js';
 import { EffectWorker } from './effects/worker.js';
 import { StartTurns } from './effects/start-turns.js';
-import { startTurnHandler } from './effects/handlers/start-turn.js';
+import { startTurnHandler, type RunSlots } from './effects/handlers/start-turn.js';
 import { wakeChatHandler } from './effects/handlers/wake-chat.js';
 import { saveWake, WAKE_SOURCE, wakeWords } from './effects/wakes.js';
 import type { WakeStore } from './wakes/wake-store.js';
@@ -71,10 +73,7 @@ import { RUN_ENDS } from './run-turn-stream.js';
 import type { RunRecordOptions } from './record-setup/run-record-options.js';
 
 export type { RunRecordOptions } from './record-setup/run-record-options.js';
-import { isUndecided } from './run-types.js';
 import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
-import type { RunSlots } from './effects/handlers/start-turn.js';
-import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
 export { RunStore, type RunEndingDetail, type RunStopRequest, type TurnRun } from './run-store.js';
@@ -92,6 +91,7 @@ export { RUN_LEASE_MS } from './run-store.js';
 export { createRunFactsSink } from './run-facts-sink.js';
 export { setQuietTurn } from './effects/turn-notices.js';
 export { ExtensionStartIntents } from './extension-start/intents.js';
+export { stopChatTurn } from './intents/stop-chat-turn.js';
 export type { ScheduleCapSource } from './schedule-cap.js';
 export type { RoomSlotHolder, RoomSlotSeat } from './room-admission.js';
 export type { RoomHold, RoomTrigger } from './room-hold.js';
@@ -117,6 +117,8 @@ export interface RunRecord {
   notices: TurnNotices;
   /** The space face of the turn port (§3.1). */
   port: SpaceTurnPort;
+  /** The computer face the record hands its runs to: what a chat's stop and answer ask (W9). */
+  readonly computer: () => ComputerTurnPort | undefined;
   /** What a run's moves do to its `start_turn` (§6.2). */
   starts: StartTurns;
   /** A chat's runs as every device reads them (§4.6), by any id the chat answers to. */
@@ -399,6 +401,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     worker,
     notices: new TurnNotices(effects, now),
     port,
+    computer: dispatch.computer,
     starts,
     view,
     recovery,

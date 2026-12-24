@@ -13,7 +13,7 @@ import { deriveRelationship } from '../lib/profile-relationship';
 
 const byId = (id: string): TeamMember => MOCK_TEAM_ROSTER.find((member) => member.id === id)!;
 
-const SELF = byId('person-dorian');
+const SELF = byId('person-dalton');
 const BRIDGED = byId('person-miguel');
 const MANAGED = byId('agent-warden');
 const DORKBOT = byId('agent-dorkbot');
@@ -68,7 +68,7 @@ describe('you', () => {
 
   it('keeps your email visible and unopenable, with the reason attached', () => {
     const email = flat(build(SELF)).find((row) => row.id === 'email')!;
-    expect(email.value).toBe('dorian@dorkos.ai');
+    expect(email.value).toBe('dalton@example.com');
     expect(email.lockedReason).toContain('sign in');
     // No setting changes the email, so the reason must not point at one (DOR-2964).
     expect(email.lockedReason).not.toContain('Settings');
@@ -124,7 +124,7 @@ describe('someone bridged in', () => {
 describe('an agent you manage', () => {
   const WITH_FOLDER: TeamMember = {
     ...MANAGED,
-    agent: { ...MANAGED.agent!, projectPath: '/Users/dorian/code/dorkos' },
+    agent: { ...MANAGED.agent!, projectPath: '/Users/dalton/code/dorkos' },
   };
 
   it('keeps five rows in view, then folds Work, Setup and Files', () => {
@@ -147,6 +147,7 @@ describe('an agent you manage', () => {
       'Rooms nav',
       'Chats nav',
       'Pull requests nav',
+      'Published pages nav',
       'Schedules nav',
       'To-dos nav',
       'Heartbeat nav',
@@ -231,7 +232,7 @@ describe('an agent you manage', () => {
   it('copies the real path while showing the short one', () => {
     const folder = flat(build(WITH_FOLDER)).find((row) => row.id === 'folder')!;
     expect(folder.value).toBe('~/code/dorkos');
-    expect(folder.copyValue).toBe('/Users/dorian/code/dorkos');
+    expect(folder.copyValue).toBe('/Users/dalton/code/dorkos');
   });
 
   it('drops the Folder row when the roster does not know where the agent lives', () => {
@@ -327,6 +328,7 @@ describe('DorkBot', () => {
       'Rooms nav',
       'Chats nav',
       'Pull requests nav',
+      'Published pages nav',
       'Schedules nav',
       'To-dos nav',
       'Heartbeat nav',

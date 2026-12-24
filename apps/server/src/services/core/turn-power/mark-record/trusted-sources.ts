@@ -16,12 +16,16 @@
  * - no list is set (before boot, and in tests), or it cannot be read;
  * - the agent is not named, or is not one the owner made (§7.3, from the owner-made record, never a
  *   manifest): an agent from anywhere else takes no global trusted source;
- * - the source's kind is not one an entry can name (a room, a chat, memory, a start, `unknown`),
- *   or another MCP server's tool, until an entry can be bound to the server's address;
+ * - the source's kind is not one an entry can name (a room, a chat, memory, a start, `unknown`);
+ * - an MCP read whose endpoint this turn's own launch did not report (`mcp-endpoint-capture.ts`),
+ *   or whose endpoint is not the one its entry was added with, or an entry with no endpoint: a
+ *   server's name alone never matches;
  * - the source lacks what its match needs: a shell command or page that may have reached another
  *   host too (`soleHost`), a repo it did not name alone (`soleRepo`), a file whose real path is
  *   not known;
- * - the entry is narrowed to a place inside a connection, which no read names yet;
+ * - the entry is narrowed to a place inside a connection, and the read's source carries no proven
+ *   `scope` for that same place (kind and value): only the connector read sets one, after proving
+ *   it in the same call (`connectors/execution/read-scope/`);
  * - the read is of a room's attachments, which anyone in the room can write, whatever folder
  *   entry would cover the path.
  *
@@ -32,7 +36,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { TrustedSourceSchema, type TrustedSource } from '@dorkos/shared/permissions';
+import {
+  connectionScopeValue,
+  TrustedSourceSchema,
+  type TrustedSource,
+} from '@dorkos/shared/permissions';
 import { logger } from '../../../../lib/logger.js';
 import type { MarkRecordSource } from './mark-source.js';
 
@@ -104,12 +112,18 @@ function pathCovers(entryPath: string, repo: string): boolean {
 /** Whether one entry covers one source. */
 function covers(entry: TrustedSource, source: MarkRecordSource): boolean {
   switch (source.kind) {
-    case 'connector':
+    case 'connector': {
+      if (entry.kind !== 'connection' || entry.connectionId !== source.connectionId) return false;
+      if (entry.scope === undefined) return true;
+      // A narrowed entry matches only the place the server proved this read came from.
+      const want = connectionScopeValue(entry.scope.kind, entry.scope.value);
       return (
-        entry.kind === 'connection' &&
-        entry.scope === undefined &&
-        entry.connectionId === source.connectionId
+        want !== undefined &&
+        source.scope !== undefined &&
+        source.scope.kind === entry.scope.kind &&
+        source.scope.value === want
       );
+    }
     case 'shell-network':
     case 'web': {
       if (entry.kind !== 'host' || source.soleHost !== true || !source.host) return false;
@@ -125,8 +139,15 @@ function covers(entry: TrustedSource, source: MarkRecordSource): boolean {
     }
     case 'mcp':
       // A name alone can't say which server ran: a project's own MCP config can define one by the
-      // same name. Until an entry is bound to its server's address, no MCP read is trusted.
-      return false;
+      // same name. The endpoint this turn's launch reported must be the one the entry was added with.
+      return (
+        entry.kind === 'mcp-server' &&
+        source.server !== undefined &&
+        entry.server === source.server &&
+        source.endpoint !== undefined &&
+        entry.endpoint !== undefined &&
+        entry.endpoint === source.endpoint
+      );
     case 'file-place':
       // A room's attachments are files anyone in the room put there: no folder entry covers them.
       return (
@@ -167,6 +188,29 @@ export function trustedSourceFor(
   } catch (err) {
     logger.debug('[trusted-sources] could not check a source; it marks', { err: String(err) });
     return undefined;
+  }
+}
+
+/**
+ * Whether any entry narrows this connection to a place inside it, read now: a connector read only
+ * spends the extra reads that prove its place when one could match. Answers no when the list can't
+ * be read.
+ *
+ * @param connectionId - The connection the server verified.
+ */
+export function connectionIsNarrowed(connectionId: string): boolean {
+  try {
+    return (port?.list() ?? []).some((raw) => {
+      const entry = TrustedSourceSchema.safeParse(raw);
+      return (
+        entry.success &&
+        entry.data.kind === 'connection' &&
+        entry.data.connectionId === connectionId &&
+        entry.data.scope !== undefined
+      );
+    });
+  } catch {
+    return false;
   }
 }
 

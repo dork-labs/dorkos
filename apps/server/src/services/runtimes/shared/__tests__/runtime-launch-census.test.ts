@@ -19,9 +19,6 @@ const expected: Record<string, number> = {
   'codex/app-server/process-pool.ts': 1,
   'codex/app-server/protocol/snapshot.ts': 2,
   'codex/policy/mount-target-guard.ts': 1,
-  // hasPathCopy only: Codex's vendored rg via execFileAsync, no shell, fixed
-  // `--files --hidden --no-ignore --glob` flags; DorkOS sets the root and glob.
-  'codex/policy/hidden-folder-scans.ts': 1,
   // DOR-4358: the same vendored rg, once on the turn's path (a working folder)
   // and once off it (the home's background scan). No shell, fixed flags,
   // `childEnvironment` env; DorkOS sets the root and globs from its own list.
@@ -286,14 +283,6 @@ describe('runtime launch adoption census', () => {
     const projection = "env: childEnvironment('codex', 'process-inspection'),";
     expect(source).toContain(projection);
     expect(census(source.replace(projection, ''), name).unprojected).toEqual(['spawn']);
-  });
-
-  it('rejects a hidden-folder copy check that drops its inspection projection', () => {
-    const name = 'codex/policy/hidden-folder-scans.ts';
-    const source = readFileSync(path.join(root, name), 'utf8');
-    const projection = "env: childEnvironment('codex', 'process-inspection'),";
-    expect(source).toContain(projection);
-    expect(census(source.replace(projection, ''), name).unprojected).toEqual(['execFileAsync']);
   });
 
   it('rejects a Codex model probe that drops projection or restores ambient inheritance', () => {

@@ -199,7 +199,7 @@ name: test
 # scripts/should-arm-automerge.sh refuses to arm on any failing or cancelled
 # check regardless of name.
 #
-# THE ROLLING FULL RUN ON MAIN (DOR-5130, Dorian Nov 24: "the merge queue runs
+# THE ROLLING FULL RUN ON MAIN (DOR-5130, the owner Nov 24: "the merge queue runs
 # what its batch changed plus everything that depends on it; the full suite
 # runs on main (rolling) + daily canary + pre-release"). The push-to-main
 # trigger, dropped on 2026-08-23 as a third full-price copy per merge, is back
@@ -1081,7 +1081,7 @@ jobs:
       # merge_group it answers full without looking (the push run on main, the
       # canary and a pull request into release/ run every suite).
       #
-      # THE MERGE QUEUE RUNS ITS PLAN TOO (DOR-5130, Dorian Nov 24: "the merge
+      # THE MERGE QUEUE RUNS ITS PLAN TOO (DOR-5130, the owner Nov 24: "the merge
       # queue runs what its batch changed plus everything that depends on it").
       # A queue entry is ONE squash commit on the entry ahead of it (or main):
       # `gh-readonly-queue/main/pr-<n>-<parent sha>`, whose head has exactly

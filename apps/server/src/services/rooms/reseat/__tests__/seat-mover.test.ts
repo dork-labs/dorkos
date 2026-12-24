@@ -13,7 +13,7 @@ import { AGENT_MAY_RESEAT_OWN_SEAT, mayReseatByHand } from '../seat-mover.js';
 import { mover, OPTS, row, SEAT } from './seat-mover.fixture.js';
 
 /** A person's move to an account with room: the mover's own move, for the rows about what a move carries. */
-const BY_HAND = { accountId: 'claude3', by: 'Dorian', hideAccounts: false };
+const BY_HAND = { accountId: 'claude3', by: 'Dalton', hideAccounts: false };
 
 describe('RoomSeatMover', () => {
   it('remembers the seat the old session held, so reports follow it (DOR-3720)', async () => {
@@ -233,21 +233,21 @@ describe('RoomSeatMover', () => {
       ranking: async () => [row('claude4'), credits, row('claude2', { fiveHour: 99 })],
     });
     expect(
-      await m.byHand(SEAT, { accountId: CREDITS_ACCOUNT_ID, by: 'Dorian', hideAccounts: false })
+      await m.byHand(SEAT, { accountId: CREDITS_ACCOUNT_ID, by: 'Dalton', hideAccounts: false })
     ).toBeNull();
     expect(
-      await m.byHand(SEAT, { accountId: 'claude2', by: 'Dorian', hideAccounts: false })
+      await m.byHand(SEAT, { accountId: 'claude2', by: 'Dalton', hideAccounts: false })
     ).toBeNull();
     expect(
-      await m.byHand({ ...SEAT, sessionId: null }, { by: 'Dorian', hideAccounts: false })
+      await m.byHand({ ...SEAT, sessionId: null }, { by: 'Dalton', hideAccounts: false })
     ).toBe('nothing-to-move');
   });
 
   it('by hand: moves to the named account and says who did it', async () => {
     const { m, activity } = mover();
-    const move = await m.byHand(SEAT, { accountId: 'claude3', by: 'Dorian', hideAccounts: false });
-    expect(move).toMatchObject({ reason: { kind: 'by-hand', by: 'Dorian', to: 'claude3' } });
-    expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Dorian' })]);
+    const move = await m.byHand(SEAT, { accountId: 'claude3', by: 'Dalton', hideAccounts: false });
+    expect(move).toMatchObject({ reason: { kind: 'by-hand', by: 'Dalton', to: 'claude3' } });
+    expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Dalton' })]);
   });
 
   it('never carries a seat on to a kept-out account on its own after a limit', async () => {
@@ -280,13 +280,13 @@ describe('RoomSeatMover', () => {
     const named = mover({ ranking: async () => ranking });
     const move = await named.m.byHand(SEAT, {
       accountId: 'claude-ab1',
-      by: 'Dorian',
+      by: 'Dalton',
       hideAccounts: false,
     });
     expect(move).toMatchObject({ reason: { kind: 'by-hand', to: 'claude-ab1' } });
 
     const best = mover({ ranking: async () => ranking });
-    await best.m.byHand(SEAT, { by: 'Dorian', hideAccounts: false });
+    await best.m.byHand(SEAT, { by: 'Dalton', hideAccounts: false });
     expect(best.m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({
       accountHint: 'claude3',
     });
@@ -318,7 +318,7 @@ describe('RoomSeatMover', () => {
     expect((await only.m.afterLimit(SEAT, 'entry-2', OPTS)).kind).toBe('none');
 
     const best = mover({ ranking: async () => ranking });
-    await best.m.byHand(SEAT, { by: 'Dorian', hideAccounts: false });
+    await best.m.byHand(SEAT, { by: 'Dalton', hideAccounts: false });
     expect(best.m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({
       accountHint: 'claude3',
     });
@@ -339,14 +339,14 @@ describe('RoomSeatMover', () => {
     ]);
     const move = await m.byHand(SEAT, {
       accountId: 'claude-so',
-      by: 'Dorian',
+      by: 'Dalton',
       hideAccounts: false,
     });
-    expect(move).toMatchObject({ reason: { kind: 'by-hand', by: 'Dorian', to: 'claude-so' } });
+    expect(move).toMatchObject({ reason: { kind: 'by-hand', by: 'Dalton', to: 'claude-so' } });
     expect(m.pendingLaunch('room-1', 'ana', 'new-seat')).toMatchObject({
       accountHint: 'claude-so',
     });
-    expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Dorian' })]);
+    expect(activity).toEqual([expect.objectContaining({ trigger: 'person', by: 'Dalton' })]);
   });
 
   it('offers every allowed account but the seat’s own, marking which can take work', async () => {
@@ -375,11 +375,11 @@ describe('mayReseatByHand (Must 5)', () => {
     markedTurn: false,
   };
 
-  it('ships with agents switched on, after Dorian’s yes (DOR-3145)', () => {
+  it('ships with agents switched on, after the owner’s yes (DOR-3145)', () => {
     expect(AGENT_MAY_RESEAT_OWN_SEAT).toBe(true);
   });
 
-  // Red when: the own-seat or the marked-turn half of `mayReseatByHand` is removed. Dorian's
+  // Red when: the own-seat or the marked-turn half of `mayReseatByHand` is removed. The owner's
   // fourth limit: no move from a turn that read outside words.
   it('as shipped: a person moves any seat; an agent only its own, never from a marked turn', () => {
     expect(mayReseatByHand(person)).toBe(true);

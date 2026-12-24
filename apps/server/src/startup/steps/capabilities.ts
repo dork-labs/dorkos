@@ -14,6 +14,7 @@ import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools
 import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
+import { registerNotifyUserHold } from './capability-wiring/notify-user-hold.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { wireApprovalSubjectNames } from './capability-wiring/approval-subject-names.js';
 import { routeDoorDeps } from './capability-wiring/route-door-deps.js';
@@ -53,6 +54,7 @@ import { agentScopedPrincipals } from '../agent-tool-reach/agent-scoped-principa
 import { nativeToolTurns } from '../agent-tool-reach/native-tool-turns.js';
 import { createConnectorRuntimeMcpServer } from '../../services/connectors/execution/runtime-mcp-server.js';
 import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
+import { wireReadScope } from './permissions/trusted-sources-wiring.js';
 import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
 import {
@@ -94,6 +96,7 @@ import {
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
+import { feedbackHistoryDeps } from '../../services/telemetry/reporters/feedback-history-capability.js';
 import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { experimentOn } from '../../services/core/config/describe-experiments.js';
@@ -212,10 +215,10 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // made by an agent that presented an identity token (spec `agent-trust`
   // §3.1). Unattributed calls write nothing, so the no-token path is unchanged.
   //
-  // The MCP-server-management domain's deps: `capability-wiring/mcp-capability-deps.ts`.
   const mcpDeps = mcpCapabilityDepsOf(refs);
   // Every gate asks an agent's allowance through the tool's own preflight (DOR-5645).
   const allowanceReads = wireAllowanceGate(connectorAuthorization, connectorBroker, db);
+  registerNotifyUserHold(() => refs.mcpToolDeps);
   refs.capabilityRegistry = composeDorkOsCapabilityRegistry(
     {
       logger,
@@ -226,8 +229,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       },
       // The file browser's saves share the installation's one file gate (DOR-4978).
       fileDeps: { save: (input, owner) => savePersonFile(docChannelHttp.fileWrites, input, owner) },
-      // An agent's approved `change_permission` writes through the same owner
-      // Settings does (spec `agent-permissions` D9).
+      // An agent's approved `change_permission` writes as Settings does (`agent-permissions` D9).
       permissionService,
       // A permission request finds no capability behind an experiment that is off (DOR-4978).
       experimentOn,
@@ -238,6 +240,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the dev-server port check, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      // This install's own feedback reports, read from the site, on every server (DOR-4978).
+      feedbackHistoryDeps,
       // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
       // route reached, read at call time.
       readStateDoorDeps,
@@ -273,6 +277,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         operationsNote: (agentId, connectionId, toolkit) =>
           operationsListNote(db, agentId, connectionId, toolkit),
         allowance: allowanceReads, // what a write's or archive's preflight reads it through
+        readScope: wireReadScope(allowanceReads), // a read's place, for a narrowed trusted source
       },
       // Agents changing connection access (spec `agent-grant-autonomy` phases 2-3).
       accessChangeDeps: {
@@ -287,7 +292,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
       // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
       ...telemetryDestinationDepsFor(telemetryDestinations),
-      ...publishingDepsFor(() => refs.meshCore), // published pages (publish-and-share §8)
+      ...publishingDepsFor(() => refs.meshCore, roomStore), // published pages (publish-and-share §8)
       // The owner's programs (DOR-5313); building them sweeps and says the carried-over notice.
       // A revoke ends the program's claims at once (DOR-5463). The same hook, through the real
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.

@@ -11,14 +11,7 @@
  * @module services/session/browser-seat/read-canvas-document
  */
 import type { CanvasDocument } from '@dorkos/shared/room-schemas';
-import {
-  SESSION_AGENT_AUTHOR,
-  canvasSourcePath,
-  peekCanvasService,
-  readCanvasFileText,
-  sessionScope,
-  withCanvasReadMark,
-} from '../../canvas/index.js';
+import type { ToolsPortOutcome } from '@dorkos/shared/tools-port';
 import {
   bridgeKeyFor,
   bridgeTargetForUrl,
@@ -27,15 +20,47 @@ import {
 } from '../../workbench-serve/bridge-ledger.js';
 
 /**
+ * The internal canvas capability this read reaches through the tools port
+ * (§5.11): `canvas/seat/session-document-capability.ts`.
+ */
+const INNER = 'canvas.read_session_document';
+
+/** The tool an unnamed read is marked as: the one the agent called. */
+const OUTER_TOOL = 'ui.read_canvas_document';
+
+/**
+ * Where an answer's words came from, under the registry's read-mark symbol
+ * (`core/capabilities/dorkos-tool-reads.ts`, fewer-asks §6). The inner read
+ * names it as data, because a mark does not survive the port.
+ */
+const READ_MARK = Symbol.for('dorkos.readMark');
+
+/** What the inner read answers (`SessionDocumentRead`), as plain data. */
+type InnerRead =
+  | { kind: 'no-canvas' }
+  | { kind: 'missing' }
+  | {
+      kind: 'document';
+      document: CanvasDocument;
+      tree: string | null;
+      file?: object;
+      readMark: unknown;
+    };
+
+/** The caller facts this read uses, and the port's door to its inner read. */
+interface ReadContext {
+  sessionId?: string;
+  cwd?: string;
+  subCall?: (tool: string, input: unknown) => Promise<ToolsPortOutcome>;
+}
+
+/**
  * What an agent is told when it reaches this verb from a surface with no session
  * behind it.
  *
  * The same shape the DevTools reads use, and for the same reason: a tool that
  * reads a live window must not pretend to succeed where there is none.
  */
-/** The tool a mark from this read names. */
-const TOOL = 'ui.read_canvas_document';
-
 const SESSIONLESS_UI_ERROR =
   'read_canvas_document reads the canvas of the session you are talking through. ' +
   'This surface has no session attached, so there is no canvas to read.';
@@ -66,49 +91,78 @@ const UNTRUSTED_NOTE =
  * is this session's agent's own words, written clean (`canvas/canvas-read-marks.ts`).
  *
  * @param documentId - The document, from `get_ui_state`.
- * @param context - Who is calling: `sessionId`, and `cwd` for a page's folder.
+ * @param context - Who is calling: `sessionId`, `cwd` for a page's folder, and the
+ *   tools port's door to the inner canvas read.
  * @returns The document's metadata and, where there is one, its content.
  */
 export async function readSessionCanvasDocument(
   documentId: string,
-  context: { sessionId?: string; cwd?: string }
+  context: ReadContext
 ): Promise<unknown> {
-  const sessionId = context.sessionId;
   // DorkOS's own refusals carry nobody's words.
-  const own = (answer: object) => withCanvasReadMark(answer, [], SESSION_AGENT_AUTHOR, TOOL);
-  if (sessionId === undefined) return own({ error: SESSIONLESS_UI_ERROR });
-  const canvas = peekCanvasService();
-  if (!canvas) return own({ error: SESSIONLESS_UI_ERROR });
-
-  const scope = sessionScope(sessionId);
-  const document = canvas.get(scope, documentId);
-  if (!document) {
+  const own = (answer: object) => marked(answer, null);
+  if (context.sessionId === undefined || context.subCall === undefined) {
+    return own({ error: SESSIONLESS_UI_ERROR });
+  }
+  const outcome = await context.subCall(INNER, { documentId });
+  if (!outcome.ok) return own({ error: outcome.message });
+  const read = innerReadOf(outcome.output);
+  // A gate's refusal or ask is an `ok` answer that is not a read: hand it on as it came.
+  if (read === undefined) return outcome.output;
+  if (read.kind === 'no-canvas') return own({ error: SESSIONLESS_UI_ERROR });
+  if (read.kind === 'missing') {
     return own({
       error: 'There is nothing on your canvas with that id. Call get_ui_state to see what is open.',
     });
   }
-  return withCanvasReadMark(
-    await answerFor(canvas, document, scope, context.cwd),
-    [document],
-    SESSION_AGENT_AUTHOR,
-    TOOL
-  );
+  // A read that names no source is not clean: it marks as a DorkOS tool's read does.
+  const source =
+    read.readMark === undefined ? { kind: 'dorkos-tool', tool: OUTER_TOOL } : read.readMark;
+  return marked(await answerFor(read, context.cwd), source);
+}
+
+/**
+ * The answer with where its words came from attached, as `withCanvasReadMark` attaches it.
+ *
+ * @param answer - The answer.
+ * @param source - The read mark the inner read named, or `null` for DorkOS's own words.
+ */
+function marked<T extends object>(answer: T, source: unknown): T {
+  Object.defineProperty(answer, READ_MARK, { value: source ?? null, enumerable: false });
+  return answer;
+}
+
+/**
+ * The inner read, from its output: an object, or the JSON text of one.
+ *
+ * @param output - The inner call's output.
+ */
+function innerReadOf(output: unknown): InnerRead | undefined {
+  let value = output;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return undefined;
+    }
+  }
+  const kind = (value as { kind?: unknown } | null)?.kind;
+  return kind === 'no-canvas' || kind === 'missing' || kind === 'document'
+    ? (value as InnerRead)
+    : undefined;
 }
 
 /**
  * One document's answer: its metadata and, where there is one, its content.
  *
- * @param canvas - The canvas service.
- * @param document - The document, found on this session's canvas.
- * @param scope - This session's canvas scope.
+ * @param read - The inner read of the document.
  * @param callerCwd - The calling session's folder, for a page's folder.
  */
 async function answerFor(
-  canvas: NonNullable<ReturnType<typeof peekCanvasService>>,
-  document: CanvasDocument,
-  scope: string,
+  read: Extract<InnerRead, { kind: 'document' }>,
   callerCwd: string | undefined
 ): Promise<object> {
+  const { document } = read;
   const metadata = {
     documentId: document.id,
     type: document.contentType,
@@ -122,17 +176,10 @@ async function answerFor(
   // **A file document is read off DISK, not out of the row.** The row records
   // WHICH file this tab is, and the file has very likely changed since it was
   // opened — handing back the stored blob would answer with the past and call it
-  // the present. It goes through the same boundary check and the same byte cap
-  // the file route uses, so nothing here widens what this session can reach.
-  const filePath = canvasSourcePath(document.content);
-  if (filePath !== null) {
-    const cwd = canvas.resolvedTreeOf(scope, document.id);
-    return {
-      note: UNTRUSTED_NOTE,
-      ...metadata,
-      ...(await readCanvasFileText(cwd, filePath, { documentPath: filePath })),
-    };
-  }
+  // the present. The inner read takes it through the same boundary check and the
+  // same byte cap the file route uses, so nothing here widens what this session
+  // can reach.
+  if (read.file !== undefined) return { note: UNTRUSTED_NOTE, ...metadata, ...read.file };
   // A browser or url document is where it points and nothing else; a widget is
   // its definition; a json document is its data. All of them are already in the
   // row, because that is what the row IS for these types.
@@ -144,7 +191,7 @@ async function answerFor(
     // the same boundary checks as the sign and serve routes against it, so this
     // can name only a file the session could already have served, and it reads
     // nothing but the recorded decision.
-    const cwd = canvas.resolvedTreeOf(scope, document.id) ?? callerCwd ?? null;
+    const cwd = read.tree ?? callerCwd ?? null;
     const bridge = await describeFrameBridge(content.url, cwd);
     return { note: UNTRUSTED_NOTE, ...metadata, content, ...(bridge ? { bridge } : {}) };
   }

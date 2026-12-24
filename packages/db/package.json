@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
-    "drizzle-orm": "^0.45.3"
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@dorkos/eslint-config": "workspace:*",
@@ -27,6 +27,6 @@
     "@types/better-sqlite3": "^7.6.13",
     "drizzle-kit": "^0.31.11",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

@@ -14,11 +14,15 @@
  */
 import { randomBytes } from 'node:crypto';
 import {
+  connectionScopeValue,
   MAX_TRUSTED_SOURCES,
+  McpTrustCandidateIdSchema,
+  NARROWABLE_TOOLKIT_SCOPES,
   TRUSTED_CODE_HOSTS,
   TrustedSourceSchema,
   trustedSourcePlaceKey,
   type NewTrustedSource,
+  type TrustedSourceAdd,
   type PermissionChange,
   type PermissionSurface,
   type PermissionUndoSkip,
@@ -29,6 +33,7 @@ import type { ActivityService } from '../../record/activity/activity-service.js'
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import { recordPermissionChange, type PermissionWriter } from './permission-history.js';
 import { PermissionError } from './permission-values.js';
+import { mcpTrustCandidateById } from './mcp-trust/trusted-mcp-candidates.js';
 
 /** The value a `trusted-source` change records for "on the list". */
 export const TRUSTED = 'trusted';
@@ -61,6 +66,12 @@ export interface TrustedSourceWriteDeps {
   activity?: Pick<ActivityService, 'emit'>;
   /** Where each change's audit row goes (`recordAudit` at boot). */
   audit?: (input: RecordAuditInput) => unknown;
+  /**
+   * The app a connected account belongs to, from the connector store, or `undefined` when there
+   * is no such account. A narrowed add is held to it, never to the app the caller named. Absent
+   * (tests), the caller's app is checked alone.
+   */
+  connectionToolkit?: (connectionId: string) => string | undefined;
 }
 
 let deps: TrustedSourceWriteDeps | undefined;
@@ -109,8 +120,10 @@ function newId(): string {
 /** How an entry reads in the audit row's summary. */
 function placeWords(entry: NewTrustedSource): string {
   switch (entry.kind) {
-    case 'connection':
-      return entry.toolkit ? `a ${entry.toolkit} connection` : 'a connection';
+    case 'connection': {
+      const account = entry.toolkit ? `a ${entry.toolkit} connection` : 'a connection';
+      return entry.scope ? `one ${entry.scope.kind} in ${account}` : account;
+    }
     case 'host':
       return entry.path ? `${entry.host}/${entry.path}` : entry.host;
     case 'mcp-server':
@@ -165,33 +178,74 @@ export interface TrustedSourceWriteResult {
 }
 
 /**
+ * A connection add as it is stored. A connection-wide one is kept as named. A narrowed one must
+ * name the one scope its app's reads can prove (`NARROWABLE_TOOLKIT_SCOPES`), for the app the
+ * connector store says the account belongs to, with a value of that scope's shape, stored as the
+ * reads compare it. Anything else would never match, so the list would say a place is trusted
+ * that never is.
+ */
+function narrowedConnection(
+  entry: Extract<TrustedSourceAdd, { kind: 'connection' }>
+): NewTrustedSource {
+  if (!entry.scope) return entry;
+  const actual = deps?.connectionToolkit?.(entry.connectionId)?.toLowerCase();
+  const toolkit = entry.toolkit?.toLowerCase();
+  const wanted =
+    toolkit && Object.hasOwn(NARROWABLE_TOOLKIT_SCOPES, toolkit)
+      ? NARROWABLE_TOOLKIT_SCOPES[toolkit as keyof typeof NARROWABLE_TOOLKIT_SCOPES]
+      : undefined;
+  const value = connectionScopeValue(entry.scope.kind, entry.scope.value);
+  const known = deps?.connectionToolkit === undefined || actual === toolkit;
+  if (!known || wanted !== entry.scope.kind || value === undefined) {
+    throw new PermissionError(
+      'TRUSTED_SOURCE_BAD_SCOPE',
+      'Only a Linear team, GitHub repo or Slack channel narrows an account.',
+      400
+    );
+  }
+  return { ...entry, ...(toolkit ? { toolkit } : {}), scope: { ...entry.scope, value } };
+}
+
+/**
+ * The place an add names, as it is stored. An MCP server is named by the candidate the person
+ * picked, and bound to the endpoint the server computed for it: never to an endpoint the caller
+ * brought, and never by its name alone (a project can define a server by the same name).
+ */
+function placeOf(entry: TrustedSourceAdd): NewTrustedSource {
+  if (entry.kind === 'connection') return narrowedConnection(entry);
+  if (entry.kind !== 'mcp-server') return entry;
+  const id = McpTrustCandidateIdSchema.safeParse((entry as { candidate?: unknown }).candidate);
+  const candidate = id.success ? mcpTrustCandidateById(id.data) : undefined;
+  if (!candidate) {
+    throw new PermissionError(
+      'MCP_SERVER_UNBOUND',
+      'An MCP server is trusted only at an endpoint this computer reported. Pick it again.',
+      400
+    );
+  }
+  return { kind: 'mcp-server', server: candidate.server, endpoint: candidate.fingerprint };
+}
+
+/**
  * Add a trusted source. One already listed for the same place is answered as it is, with no
  * change recorded.
  *
- * @param entry - The place, as a person named it.
+ * @param added - The place, as a person named it: an MCP server by the candidate they picked.
  * @param writer - Who is adding it.
  * @param surface - Where they added it.
  */
 export function addTrustedSource(
-  entry: NewTrustedSource,
+  added: TrustedSourceAdd,
   writer: PermissionWriter,
   surface: PermissionSurface = 'settings'
 ): Promise<TrustedSourceWriteResult> {
   return exclusive(async () => {
     const { store, activity } = needDeps();
+    const entry = placeOf(added);
     const list = listTrustedSources();
     const key = trustedSourcePlaceKey(entry);
     if (list.some((kept) => trustedSourcePlaceKey(kept) === key)) {
       return { changes: [], trustedSources: list };
-    }
-    // A server's name alone can't say which server ran (a project can define one by the same
-    // name), so an MCP entry would trust whatever took that name. Refused until it can be bound.
-    if (entry.kind === 'mcp-server') {
-      throw new PermissionError(
-        'TRUSTED_SOURCE_NOT_YET',
-        'An MCP server cannot be trusted yet. Trust a connection, a host or a folder.',
-        400
-      );
     }
     // A path narrows only a code host, where a read can name its repo; anywhere else it would
     // never match, and the list would say a source is trusted that never is.

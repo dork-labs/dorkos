@@ -147,46 +147,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/spending/limit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set, lower or clear the monthly spend limit
-         * @description A first limit or a higher one waits for Confirm it’s you; lowering never does.
-         */
-        put: operations["connectors.updateSpendingLimit"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/spending/prices/{toolkit}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set or clear an app’s price per run
-         * @description A first price or a lower one waits for Confirm it’s you; raising never does.
-         */
-        put: operations["connectors.updateSpendingPrices"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sessions/{sessionId}/continue": {
         parameters: {
             query?: never;
@@ -651,26 +611,6 @@ export interface paths {
          *     Sends a test message through the chat route’s matching, without starting the agent, and answers where it would have gone. At most 10 tests a minute per caller; every attempt counts.
          */
         post: operations["relay.createBindingsTests"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/access-changes/{changeId}/reversal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Undo an agent's change to an agent's access
-         * @description Owner only. Puts back the access the change took away, including letting an agent back into a share. Refused when access changed since, so a later choice is never overwritten.
-         */
-        post: operations["connectors.reverse_access_change"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2009,46 +1949,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/agent-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List agents’ requests for an app
-         * @description Only the owner of this DorkOS, in the app. An agent, an approval token or a program is refused, and so, with login on, is anyone signed in who is not the owner. Newest first, a page at a time: pass `nextCursor` back as `cursor` until it is null. `state` keeps the requests still waiting on someone (`pending`) or the ones settled (`resolved`); `sessionId` keeps one chat’s. A request answered while paging with `state` can repeat or be missed.
-         */
-        get: operations["connectors.listAgentRequests"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/agent-requests/{requestId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one agent’s request for an app
-         * @description Only the owner of this DorkOS, in the app. An agent, an approval token or a program is refused, and so, with login on, is anyone signed in who is not the owner. One request and where it stands. Its shape depends on `status`: a `granted` request also names the account and what access it got. A request that has run out is marked `expired` as it is read.
-         */
-        get: operations["connectors.getAgentRequests"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -2106,51 +2006,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/recent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List recent sessions across all agents
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Fans out session listing across every registered agent (DOR-329) and returns one page, latest activity first (`updatedAt`, then id), with a per-agent latest-activity map and per-runtime `warnings[]` (ADR-0310); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. With `touchedSince`, the first page also holds every session whose `lastTouchedByYouAt` is at or after that time, beyond `limit`, in its `updatedAt` place, and later pages leave out the ones it held (a chat opened again while paging can repeat); a later page asked with another `touchedSince`, or without it, is refused 400. An agent caller lists agent work only, and its cursor works only for it; another caller's cursor, or one from before a restart, is refused 400.
-         */
-        get: operations["sessions.listRecent"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get session details */
-        get: operations["sessions.get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update session settings
-         * @description The chosen mode is always saved. When it could not also be delivered to a reply already in flight AND it was a tightening (the agent must now ask more, or may reach less far), the answer is `202` with `permissionModePendingUntilNextTurn: true` — saved, in force from the next reply, and NOT governing the reply already running. A loosening in the same position stays a plain `200`: it costs a few extra approval prompts for the rest of one turn and corrects itself.
-         *
-         *     A session with no recorded runtime is answered with the inference reads fall back to, which can differ from the `runtime` hint you sent — so that answer carries `runtimeUnbound: true` and you can tell a guess from a binding. This is not only a brand-new session: the binding is written by an interactive session's first turn and by nothing else, so a scheduled or room-driven session can have run many turns and still have no owner. The field is absent once one is recorded, and it never appears as `false`.
-         */
-        patch: operations["sessions.update"];
         trace?: never;
     };
     "/api/sessions/{sessionId}/messages": {
@@ -2212,6 +2067,32 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one chat
+         * @description One chat: its title, runtime, permission mode, model and settings as saved, where it came from (a room, a schedule), its account and live status with the account’s usage, and any tools it was opened without. `cwd` names the chat’s folder when the server cannot place it. A chat a mini app started that is still opening answers `409 session_start_pending` with its `runId`, `startState` and `startTitle`, to the person only. An agent reads only a chat it may read.
+         */
+        get: operations["sessions.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update session settings
+         * @description The chosen mode is always saved. When it could not also be delivered to a reply already in flight AND it was a tightening (the agent must now ask more, or may reach less far), the answer is `202` with `permissionModePendingUntilNextTurn: true` — saved, in force from the next reply, and NOT governing the reply already running. A loosening in the same position stays a plain `200`: it costs a few extra approval prompts for the rest of one turn and corrects itself.
+         *
+         *     A session with no recorded runtime is answered with the inference reads fall back to, which can differ from the `runtime` hint you sent — so that answer carries `runtimeUnbound: true` and you can tell a guess from a binding. This is not only a brand-new session: the binding is written by an interactive session's first turn and by nothing else, so a scheduled or room-driven session can have run many turns and still have no owner. The field is absent once one is recorded, and it never appears as `false`.
+         */
+        patch: operations["sessions.update"];
         trace?: never;
     };
     "/api/sessions/{sessionId}/queue/{messageId}": {
@@ -2575,26 +2456,6 @@ export interface paths {
          * @description The name goes in the `name` query parameter, never the path: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. Only the person running DorkOS may remove a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. The source's cached listing is removed with it, so a later source given the same name starts clean.
          */
         delete: operations["marketplace.deleteSourcesByQuery"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/sources/refreshes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Force refetch of a source marketplace.json
-         * @description Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
-         */
-        post: operations["marketplace.create_source_refresh"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3019,26 +2880,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/apps/{toolkit}/actions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List what an app lets agents do through one configured way
-         * @description Owner only. Returns every action the app offers at one exact service version, each with the safety classification the grant review stores and execution enforces. The list is kept for 24 hours and served at once while it refreshes. A way that cannot list trusted actions answers `unlisted`; a list that stopped part way says `complete: false`.
-         */
-        get: operations["connectors.getAppsActions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/connectors/connections/{connectionId}/reconnect": {
         parameters: {
             query?: never;
@@ -3124,23 +2965,6 @@ export interface paths {
         put?: never;
         /** Resolve one pending connector review */
         post: operations["connectors.createReviewsDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/connectors/reconciliation/previews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Preview a complete immutable grant revision */
-        post: operations["connectors.createReconciliationPreviews"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4557,6 +4381,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marketplace/sources/refreshes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a package source now
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
+         */
+        post: operations["marketplace.create_source_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shell/connections/{connectionId}/operations": {
         parameters: {
             query?: never;
@@ -5839,6 +5685,116 @@ export interface paths {
          *     The Linear teams one agent can see on one connected account, read through that agent’s own Read access, for picking the teams it may change without asking, by name, a page at a time: pass `nextCursor` back as `cursor` for the next. Each page reads the app again, so a team added or removed between pages can repeat or be missed. `available` is false when they can’t be read. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_allowance_teams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/agent-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See agents’ requests for an app
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Agents’ requests for a connected app, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. `state` keeps the ones still waiting (`pending`) or the ones settled (`resolved`); `sessionId` keeps one chat’s. One answered while paging with `state` can repeat or be missed. Only the owner of this DorkOS.
+         */
+        get: operations["connectors.list_agent_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/agent-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See one agent’s request for an app
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One agent’s request for a connected app and where it stands. A `granted` request also names the account and what access it got; one that ran out reads `expired`. Only the owner of this DorkOS.
+         */
+        get: operations["connectors.get_agent_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/reconciliation/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview who may use a connected account
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     A snapshot of one connected account: every action it offers, every agent, and what each may do now, for the owner to change and save. Changes nothing. Only the owner of this DorkOS.
+         */
+        post: operations["connectors.preview_reconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/access-changes/{changeId}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo an agent’s change to an agent’s access
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Put back the access an agent’s change took away, including letting an agent back into a share. Refused when access changed since, so a later choice is never overwritten. Waits for the owner to confirm it’s them. Only the owner of this DorkOS.
+         */
+        post: operations["connectors.reverse_access_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/apps/{toolkit}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See what an app lets agents do
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every action an app offers at one exact service version, each with the safety class the access review stores and running it enforces. Kept for 24 hours and served at once while it refreshes. A way that can’t list trusted actions answers `unlisted`; a list that stopped part way says `complete: false`. Only the owner of this DorkOS.
+         */
+        get: operations["connectors.list_app_actions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8051,6 +8007,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the latest chats across every agent
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One page of chats across every registered agent, latest activity first (`updatedAt`, then id), with each agent’s latest activity in `agentActivity` and each runtime that failed or timed out in `warnings`; pass `nextCursor` as `cursor` for the next page. With `touchedSince`, the first page also holds every chat you opened or wrote in at or after that time, beyond `limit`, and later pages leave them out; a later page asked with another `touchedSince`, or without it, is refused. An agent lists agent work only, and its cursor works only for it.
+         */
+        get: operations["sessions.list_recent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{sessionId}/continue-options": {
         parameters: {
             query?: never;
@@ -8396,6 +8374,50 @@ export interface paths {
          */
         get: operations["connectors.get_spending"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/spending/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the monthly spend limit
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Sets the monthly limit on what agents may spend in connected apps without asking, in micro-units as an integer string, or `null` to ask every time. A raise waits for the owner to confirm it’s them (`428`); a lower limit applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        put: operations["connectors.set_spending_limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/spending/prices/{toolkit}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an app’s price per run
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Sets what one run in a connected app counts as against the monthly limit, in micro-units as an integer string, or `null` to clear it. A first or lower price lets more runs through quietly, so it waits for the owner to confirm it’s them (`428`); a higher one applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        put: operations["connectors.set_spending_price"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8975,6 +8997,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the database backup copies on this computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every copy a DorkOS writer made in `<data dir>/backups`: daily and before-update copies, both the `dork-auto-` ones DorkOS prunes and older `dork-` ones it never touches. Only regular files with a writer’s name are listed; symbolic links never are. Person-only: a caller naming itself an agent, an approval token, a program credential, another site, or a request from another computer (except the owner over an encrypted link) is refused before anything is read. There is no MCP tool for this.
+         */
+        get: operations["config.list_backups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/templates": {
         parameters: {
             query?: never;
@@ -9057,28 +9101,6 @@ export interface paths {
          * @description Runs one capability with the body as its input, through the same permission check, audit record and approval as its MCP tool, its CLI verb and its own REST path. `GET /api/capabilities/catalog` lists the ids and each input schema. A call that needs a person answers 202; retry it with the same body and the `X-DorkOS-Approval` header once they allow it.
          */
         post: operations["capabilities.invoke"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/config/backups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the database backup copies on this computer
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every copy a DorkOS writer made in `<data dir>/backups`: daily and before-update copies, both the `dork-auto-` ones DorkOS prunes and older `dork-` ones it never touches. Only regular files with a writer’s name are listed; symbolic links never are. Person-only: a caller naming itself an agent, an approval token, a program credential, another site, or a request from another computer (except the owner over an encrypted connection) is refused before anything is read. There is no MCP tool for this.
-         */
-        get: operations["config.listBackups"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10665,126 +10687,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runtimes/claude-code/signins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Claude sign-in identity and exclusions
-         * @description The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned.
-         */
-        get: operations["runtimes.getClaudeCodeSignins"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/claude-code/signins/organizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Exclude an organization
-         * @description The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.
-         */
-        post: operations["runtimes.createClaudeCodeSigninsOrganizations"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/claude-code/signins/organizations/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove an organization exclusion
-         * @description The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.
-         */
-        delete: operations["runtimes.deleteClaudeCodeSigninsOrganizations"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/claude-code/signins/folders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Exclude a registered folder
-         * @description The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.
-         */
-        post: operations["runtimes.createClaudeCodeSigninsFolders"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/claude-code/signins/folders/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove a folder exclusion
-         * @description The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.
-         */
-        delete: operations["runtimes.deleteClaudeCodeSigninsFolders"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/claude-code/signins/{id}/confirmation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm a folder’s current identity
-         * @description The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.
-         */
-        put: operations["runtimes.confirm_signin"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runtimes/{type}/login": {
         parameters: {
             query?: never;
@@ -11962,26 +11864,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/feedback/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the reports this install sent
-         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200.
-         */
-        get: operations["feedback.getMine"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/feedback/room-transcript": {
         parameters: {
             query?: never;
@@ -12421,7 +12303,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read the trusted sources
+         * @description Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         */
+        get: operations["permissions.view_trusted_sources"];
         put?: never;
         /**
          * Trust a source
@@ -13130,6 +13016,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/permissions/trusted-sources/mcp-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the MCP servers that can be trusted
+         * @description Every MCP server this computer can bind a trusted source to, by server name: where its config came from, its endpoint in words (an address with its query parameters by name, or a command with its arguments, folder and variable names, never their values), and whether its code can change under the same endpoint. An add names one by its id. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         */
+        get: operations["permissions.view_mcp_trust_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runtimes/{type}/accounts/usage": {
         parameters: {
             query?: never;
@@ -13227,6 +13133,126 @@ export interface paths {
          */
         get: operations["runtimes.opencode_key_setup"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/signins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Claude sign-ins
+         * @description Every registered Claude account with the sign-in its folder holds (masked email only), and the organizations and folders DorkOS must never use. A folder on the Never use list is never read. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        get: operations["runtimes.claude_signins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/signins/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Never use a Claude organization
+         * @description Adds an organization to the Never use list: a sign-in in it can never be accepted, and no account signed in to it is picked. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        post: operations["runtimes.add_never_use_organization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/signins/organizations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Use a Claude organization again
+         * @description Takes an organization off the Never use list. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        delete: operations["runtimes.remove_never_use_organization"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/signins/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Never use a Claude account folder
+         * @description Adds a registered account’s folder to the Never use list, by its registry id: every account read and launch there stops. The folder is resolved on the server. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        post: operations["runtimes.add_never_use_folder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/signins/folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Use a Claude account folder again
+         * @description Takes an account’s folder off the Never use list, by its registry id. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        delete: operations["runtimes.remove_never_use_folder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/signins/{id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm a Claude sign-in
+         * @description Confirms the sign-in a registered account’s folder holds now, or keeps a changed one. A folder confirmed for the first time starts kept out of automatic moves. A sign-in in an organization on the Never use list can never be confirmed (`409`). Answers with the sign-in as it stands. Only the owner of this DorkOS, in the DorkOS app.
+         */
+        put: operations["runtimes.confirm_signin"];
         post?: never;
         delete?: never;
         options?: never;
@@ -13936,6 +13962,26 @@ export interface paths {
          * @description Relay a crash the app caught (`name`, `message`, `stack`) to DorkOS’s crash reports, when the person turned them on. The server rebuilds and scrubs the report and never sends the message. Always answers 202 with `{ ok: true }`, sent or not: a body outside the bounds is dropped, never refused.
          */
         post: operations["errors.report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reports this install sent
+         * @description This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200. A site that could not be read answers `502 upstream_unavailable`.
+         */
+        get: operations["feedback.list_mine"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14827,10 +14873,6 @@ export interface components {
             reason?: string;
             details?: string;
         };
-        ConnectorAccessChangeUndo: {
-            changeId: string;
-            undoId: string;
-        };
         ConnectorWritesBackChange: {
             connectionId: string;
             writesBackUnasked: boolean;
@@ -15701,6 +15743,7 @@ export interface components {
             lastError?: components["schemas"]["ErrorEvent"];
             limit?: components["schemas"]["SessionLimit"];
             activity?: components["schemas"]["SessionActivity"];
+            phase?: components["schemas"]["SessionPhase"];
             steerable?: boolean;
         };
         SessionContextUsage: {
@@ -15759,6 +15802,8 @@ export interface components {
             toolName: string;
             target?: string;
         };
+        /** @enum {string} */
+        SessionPhase: "reasoning" | "tool" | "text";
         InteractionPendingEvent: {
             sessionId: string;
             cwd: string;
@@ -16226,8 +16271,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -16244,6 +16290,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -16289,183 +16336,6 @@ export interface components {
             /** @enum {string} */
             surface?: "agent-page" | "settings";
         };
-        ConnectorAgentRequestOwnerItem: {
-            requestId: string;
-            serviceSlug: string;
-            reason: string;
-            /** @enum {string} */
-            access: "read" | "read-write";
-            requestedEvents: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            note: string;
-            /** @enum {string} */
-            status: "awaiting_owner";
-            agent: {
-                id: string;
-                displayName: string;
-            };
-            /** @description The chat whose turn asked. */
-            sessionId: string;
-            /** @description The room whose turn asked, when a room’s agent asked. */
-            roomId?: string;
-            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
-        } | {
-            requestId: string;
-            serviceSlug: string;
-            reason: string;
-            /** @enum {string} */
-            access: "read" | "read-write";
-            requestedEvents: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            note: string;
-            /** @enum {string} */
-            status: "access_pending";
-            agent: {
-                id: string;
-                displayName: string;
-            };
-            /** @description The chat whose turn asked. */
-            sessionId: string;
-            /** @description The room whose turn asked, when a room’s agent asked. */
-            roomId?: string;
-            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
-        } | {
-            requestId: string;
-            serviceSlug: string;
-            reason: string;
-            /** @enum {string} */
-            access: "read" | "read-write";
-            requestedEvents: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            note: string;
-            /** @enum {string} */
-            status: "granted";
-            connectionId: string;
-            grantedOperationRevisionIds: string[];
-            grantedEvents: string[];
-            notGranted: ("read" | "write")[];
-            agent: {
-                id: string;
-                displayName: string;
-            };
-            /** @description The chat whose turn asked. */
-            sessionId: string;
-            /** @description The room whose turn asked, when a room’s agent asked. */
-            roomId?: string;
-            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
-        } | {
-            requestId: string;
-            serviceSlug: string;
-            reason: string;
-            /** @enum {string} */
-            access: "read" | "read-write";
-            requestedEvents: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            note: string;
-            /** @enum {string} */
-            status: "denied";
-            agent: {
-                id: string;
-                displayName: string;
-            };
-            /** @description The chat whose turn asked. */
-            sessionId: string;
-            /** @description The room whose turn asked, when a room’s agent asked. */
-            roomId?: string;
-            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
-        } | {
-            requestId: string;
-            serviceSlug: string;
-            reason: string;
-            /** @enum {string} */
-            access: "read" | "read-write";
-            requestedEvents: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            note: string;
-            /** @enum {string} */
-            status: "expired";
-            agent: {
-                id: string;
-                displayName: string;
-            };
-            /** @description The chat whose turn asked. */
-            sessionId: string;
-            /** @description The room whose turn asked, when a room’s agent asked. */
-            roomId?: string;
-            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
-        } | {
-            requestId: string;
-            serviceSlug: string;
-            reason: string;
-            /** @enum {string} */
-            access: "read" | "read-write";
-            requestedEvents: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            note: string;
-            /** @enum {string} */
-            status: "authentication_failed";
-            agent: {
-                id: string;
-                displayName: string;
-            };
-            /** @description The chat whose turn asked. */
-            sessionId: string;
-            /** @description The room whose turn asked, when a room’s agent asked. */
-            roomId?: string;
-            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
-        } | {
-            requestId: string;
-            serviceSlug: string;
-            reason: string;
-            /** @enum {string} */
-            access: "read" | "read-write";
-            requestedEvents: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-            note: string;
-            /** @enum {string} */
-            status: "target_deleted";
-            agent: {
-                id: string;
-                displayName: string;
-            };
-            /** @description The chat whose turn asked. */
-            sessionId: string;
-            /** @description The room whose turn asked, when a room’s agent asked. */
-            roomId?: string;
-            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
-        };
-        /** @description Another agent that approved it for reading, when one did. */
-        ConnectorAgentApproval: {
-            agentId: string;
-            displayName: string | null;
-            color?: string;
-            icon?: string;
-            /** Format: date-time */
-            approvedAt: string;
-            /** Format: date-time */
-            undoneAt?: string;
-        };
         HealthResponse: {
             status: string;
             version: string;
@@ -16483,15 +16353,6 @@ export interface components {
             runtime: string;
             message: string;
             account?: string;
-        };
-        RecentSessionsResponse: {
-            sessions: components["schemas"]["Session"][];
-            /** @description Pass as `cursor` for the next page; null on the last one. */
-            nextCursor: string | null;
-            agentActivity: {
-                [key: string]: string;
-            };
-            warnings?: components["schemas"]["SessionListWarning"][];
         };
         HistoryRead: {
             messages: components["schemas"]["HistoryMessage"][];
@@ -16788,7 +16649,7 @@ export interface components {
         };
         ApprovalSubject: {
             /** @enum {string} */
-            kind: "agent" | "task" | "room" | "agent_request" | "page" | "wake";
+            kind: "agent" | "task" | "room" | "agent_request" | "page" | "wake" | "chat";
             label: string;
             id: string;
             place?: string;
@@ -18602,8 +18463,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -18620,6 +18482,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -19660,6 +19523,21 @@ export interface components {
             passwordGeneration: number;
             createdAt: string;
             lastChangedAt: string;
+            /** @description The agent that published it. Null for a person, or when no agent is known. */
+            publisher: {
+                agentId: string;
+                name: string;
+            } | null;
+            /** @description The room whose chat published it: `#slug` for a channel. Null for a direct chat. */
+            room: {
+                roomId: string;
+                name: string;
+            } | null;
+            /**
+             * @description A doc, or a site (web files or a mini app). Null when the app has no record.
+             * @enum {string|null}
+             */
+            kind: "doc" | "site" | null;
         };
         ConnectorGrantExclusionChange: {
             connectionId: string;
@@ -19717,6 +19595,187 @@ export interface components {
             id: string;
             name: string;
             key: string | null;
+        };
+        ConnectorAgentRequestOwnerItem: {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "awaiting_owner";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "access_pending";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "granted";
+            connectionId: string;
+            grantedOperationRevisionIds: string[];
+            grantedEvents: string[];
+            notGranted: ("read" | "write")[];
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "denied";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "expired";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "authentication_failed";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        } | {
+            requestId: string;
+            serviceSlug: string;
+            reason: string;
+            /** @enum {string} */
+            access: "read" | "read-write";
+            requestedEvents: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            note: string;
+            /** @enum {string} */
+            status: "target_deleted";
+            agent: {
+                id: string;
+                displayName: string;
+            };
+            /** @description The chat whose turn asked. */
+            sessionId: string;
+            /** @description The room whose turn asked, when a room’s agent asked. */
+            roomId?: string;
+            approvedBy?: components["schemas"]["ConnectorAgentApproval"];
+        };
+        /** @description Another agent that approved it for reading, when one did. */
+        ConnectorAgentApproval: {
+            agentId: string;
+            displayName: string | null;
+            color?: string;
+            icon?: string;
+            /** Format: date-time */
+            approvedAt: string;
+            /** Format: date-time */
+            undoneAt?: string;
+        };
+        ConnectorAccessChangeUndo: {
+            changeId: string;
+            undoId: string;
         };
         ExtensionListPage: {
             extensions: components["schemas"]["ExtensionListItem"][];
@@ -19845,13 +19904,8 @@ export interface components {
             approverAllowlist: string[];
         };
         WebhookAdapterConfig: {
-            inbound: components["schemas"]["WebhookInboundConfig"];
-            outbound: components["schemas"]["WebhookOutboundConfig"];
-        };
-        WebhookInboundConfig: {
             subject: string;
-            secret: string;
-            previousSecret?: string;
+            outbound: components["schemas"]["WebhookOutboundConfig"];
         };
         WebhookOutboundConfig: {
             /** Format: uri */
@@ -21069,6 +21123,15 @@ export interface components {
         };
         /** @enum {string} */
         LimitResolution: "moved" | "resumed-reset" | "resumed-model" | "resumed-early";
+        RecentSessionsResponse: {
+            sessions: components["schemas"]["Session"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+            agentActivity: {
+                [key: string]: string;
+            };
+            warnings?: components["schemas"]["SessionListWarning"][];
+        };
         ContinueOptionsResponse: {
             plan: components["schemas"]["LimitPlan"];
             ranking: {
@@ -22400,22 +22463,6 @@ export interface components {
             /** @description One line a person can act on. It never holds the key. */
             message: string;
         };
-        FeedbackListItem: {
-            /** @description The report’s id, also its public tracking page’s. */
-            id: string;
-            /** @enum {string} */
-            kind: "feedback" | "bug" | "idea";
-            /** @description The words the reporter sent. */
-            message: string;
-            /** @enum {string} */
-            status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
-            /** @description When it arrived, ISO 8601. */
-            createdAt: string;
-            /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
-            shippedVersion?: string;
-            hasScreenshot: boolean;
-            hasTranscript: boolean;
-        };
         AnswerOwnerMadePromptBody: {
             /** @enum {string} */
             answer: "confirmed" | "dismissed";
@@ -22543,6 +22590,9 @@ export interface components {
                 slots?: string[];
                 wakes?: boolean;
                 watchTools?: string[];
+                connectionEvents?: {
+                    [key: string]: string[];
+                };
             };
             expectedDigest?: string;
         };
@@ -22670,8 +22720,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22688,6 +22739,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22761,8 +22813,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22779,6 +22832,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22862,8 +22916,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -22880,6 +22935,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22905,8 +22961,9 @@ export interface components {
                 toolkit?: string;
                 scope?: {
                     /** @enum {string} */
-                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                     value: string;
+                    label?: string;
                 };
                 id: string;
                 /** Format: date-time */
@@ -22923,6 +22980,7 @@ export interface components {
                 /** @enum {string} */
                 kind: "mcp-server";
                 server: string;
+                endpoint?: string;
                 id: string;
                 /** Format: date-time */
                 addedAt: string;
@@ -22943,8 +23001,9 @@ export interface components {
                 toolkit?: string;
                 scope?: {
                     /** @enum {string} */
-                    kind: "workspace" | "team" | "project" | "repo" | "folder";
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                     value: string;
+                    label?: string;
                 };
             } | {
                 /** @enum {string} */
@@ -22954,7 +23013,7 @@ export interface components {
             } | {
                 /** @enum {string} */
                 kind: "mcp-server";
-                server: string;
+                candidate: string;
             } | {
                 /** @enum {string} */
                 kind: "local-path";
@@ -23013,8 +23072,9 @@ export interface components {
                         toolkit?: string;
                         scope?: {
                             /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder";
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                             value: string;
+                            label?: string;
                         };
                         id: string;
                         /** Format: date-time */
@@ -23031,6 +23091,7 @@ export interface components {
                         /** @enum {string} */
                         kind: "mcp-server";
                         server: string;
+                        endpoint?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -23099,6 +23160,9 @@ export interface components {
                         slots?: string[];
                         wakes?: boolean;
                         watchTools?: string[];
+                        connectionEvents?: {
+                            [key: string]: string[];
+                        };
                     };
                 };
             }[];
@@ -23108,6 +23172,9 @@ export interface components {
                 agentTools: string[];
                 agents: string[];
                 wakes?: string[];
+                connectionEvents?: {
+                    [key: string]: string[];
+                };
                 network: {
                     anything: boolean;
                     hosts: string[];
@@ -23128,6 +23195,9 @@ export interface components {
             agents: boolean;
             wakes?: boolean;
             watchTools?: string[];
+            connectionEvents?: {
+                [key: string]: string[];
+            };
             hasPage: boolean;
             slots?: string[];
             writes?: ("data" | "canvas" | "inbox" | "work" | "files" | "rooms" | "forward")[];
@@ -23181,6 +23251,9 @@ export interface components {
             slots?: string[];
             wakes?: boolean;
             watchTools?: string[];
+            connectionEvents?: {
+                [key: string]: string[];
+            };
         } | null;
         ExtensionAgentToolSummary: {
             name: string;
@@ -23295,8 +23368,9 @@ export interface components {
                             toolkit?: string;
                             scope?: {
                                 /** @enum {string} */
-                                kind: "workspace" | "team" | "project" | "repo" | "folder";
+                                kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
                                 value: string;
+                                label?: string;
                             };
                             id: string;
                             /** Format: date-time */
@@ -23313,6 +23387,7 @@ export interface components {
                             /** @enum {string} */
                             kind: "mcp-server";
                             server: string;
+                            endpoint?: string;
                             id: string;
                             /** Format: date-time */
                             addedAt: string;
@@ -23353,6 +23428,72 @@ export interface components {
             askPerson: boolean;
             /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
+        };
+        TrustedSourceListResponse: {
+            trustedSources: ({
+                /** @enum {string} */
+                kind: "connection";
+                connectionId: string;
+                toolkit?: string;
+                scope?: {
+                    /** @enum {string} */
+                    kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
+                    value: string;
+                    label?: string;
+                };
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "host";
+                host: string;
+                path?: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "mcp-server";
+                server: string;
+                endpoint?: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            } | {
+                /** @enum {string} */
+                kind: "local-path";
+                path: string;
+                id: string;
+                /** Format: date-time */
+                addedAt: string;
+            })[];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
+        McpTrustCandidateListResponse: {
+            candidates: components["schemas"]["McpTrustCandidate"][];
+            /** @description Pass as `cursor` for the next page; null on the last one. */
+            nextCursor: string | null;
+        };
+        McpTrustCandidate: {
+            id: string;
+            server: string;
+            /** @enum {string} */
+            origin: "global" | "project" | "plugin" | "injected" | "other";
+            endpoint: {
+                /** @enum {string} */
+                transport: "http" | "sse";
+                url: string;
+            } | {
+                /** @enum {string} */
+                transport: "stdio";
+                command: string;
+                args: string[];
+                cwd: string | null;
+                envNames: string[];
+            };
+            unpinned: boolean;
         };
         FoundClaudeFolder: {
             path: string;
@@ -23561,6 +23702,22 @@ export interface components {
             entries: components["schemas"]["DirectoryEntry"][];
             parent: string | null;
         };
+        FeedbackListItem: {
+            /** @description The report’s id, also its public tracking page’s. */
+            id: string;
+            /** @enum {string} */
+            kind: "feedback" | "bug" | "idea";
+            /** @description The words the reporter sent. */
+            message: string;
+            /** @enum {string} */
+            status: "received" | "triaged" | "in_progress" | "shipped" | "closed";
+            /** @description When it arrived, ISO 8601. */
+            createdAt: string;
+            /** @description The DorkOS version it shipped in, once `status` is `shipped`. */
+            shippedVersion?: string;
+            hasScreenshot: boolean;
+            hasTranscript: boolean;
+        };
         WorkbenchProbeResponse: {
             listening: boolean;
         };
@@ -23694,6 +23851,9 @@ export interface components {
                     slots?: string[];
                     wakes?: boolean;
                     watchTools?: string[];
+                    connectionEvents?: {
+                        [key: string]: string[];
+                    };
                 };
             }[];
             setHash: string;
@@ -23993,6 +24153,10 @@ export interface operations {
                                 problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                             } | null;
                             chatSessionId: string | null;
+                            miniApp?: {
+                                id: string;
+                                name: string;
+                            };
                         }[];
                         nextCursor?: string;
                     };
@@ -24053,6 +24217,7 @@ export interface operations {
                     requestId: string;
                     /** @default false */
                     manageExistingTrigger?: boolean;
+                    extensionId?: string;
                 };
             };
         };
@@ -24093,6 +24258,10 @@ export interface operations {
                             problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                         } | null;
                         chatSessionId: string | null;
+                        miniApp?: {
+                            id: string;
+                            name: string;
+                        };
                     };
                 };
             };
@@ -24132,6 +24301,10 @@ export interface operations {
                             problem: "unreachable" | "refused" | "changed" | "cancelled" | "expired" | "unknown_outcome" | null;
                         } | null;
                         chatSessionId: string | null;
+                        miniApp?: {
+                            id: string;
+                            name: string;
+                        };
                     };
                 };
             };
@@ -24208,6 +24381,12 @@ export interface operations {
                         /** Format: uri */
                         endpoint: string | null;
                         reason: string | null;
+                        /** @description Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most 16 event types. Absent when none qualify. */
+                        miniApps?: {
+                            id: string;
+                            name: string;
+                            eventTypes: string[];
+                        }[];
                     };
                 };
             };
@@ -24272,6 +24451,12 @@ export interface operations {
                         /** Format: uri */
                         endpoint: string | null;
                         reason: string | null;
+                        /** @description Only running mini apps that declare this service's events and hold a read grant for this connection, sorted by name, then id. Each lists at most 16 event types. Absent when none qualify. */
+                        miniApps?: {
+                            id: string;
+                            name: string;
+                            eventTypes: string[];
+                        }[];
                     };
                 };
             };
@@ -24497,160 +24682,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "connectors.updateSpendingLimit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    limit: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description This month’s limit, prices and spending. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        currency: string;
-                        limitMicro: string | null;
-                        maxMicro: string;
-                        resetsAt: string;
-                        prices: {
-                            [key: string]: string;
-                        };
-                        meterReadable: boolean;
-                        month?: string;
-                        usedMicro?: string;
-                        leftMicro?: string | null;
-                        overMicro?: string | null;
-                        approximate?: boolean;
-                        byApp?: {
-                            toolkit: string;
-                            runs: number;
-                            amountMicro: string;
-                            estimated: boolean;
-                            unknownRuns: number;
-                        }[];
-                    };
-                };
-            };
-            /** @description `invalid_request`: the amount is below $0.01, above the maximum, or not a number. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` or `owner_only`: only the person who owns this DorkOS can change spending. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "connectors.updateSpendingPrices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                toolkit: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    price: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description This month’s limit, prices and spending. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        currency: string;
-                        limitMicro: string | null;
-                        maxMicro: string;
-                        resetsAt: string;
-                        prices: {
-                            [key: string]: string;
-                        };
-                        meterReadable: boolean;
-                        month?: string;
-                        usedMicro?: string;
-                        leftMicro?: string | null;
-                        overMicro?: string | null;
-                        approximate?: boolean;
-                        byApp?: {
-                            toolkit: string;
-                            runs: number;
-                            amountMicro: string;
-                            estimated: boolean;
-                            unknownRuns: number;
-                        }[];
-                    };
-                };
-            };
-            /** @description `invalid_request`: the amount is below $0.01, above the maximum, or not a number. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` or `owner_only`: only the person who owns this DorkOS can change spending. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
         };
@@ -26500,7 +26531,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `inbound.subject`), never their values. */
+            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -26579,7 +26610,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `inbound.subject`), never their values. */
+            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -26854,57 +26885,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "connectors.reverse_access_change": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                changeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Put back */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectorAccessChangeUndo"];
-                };
-            };
-            /** @description `not_found`: nothing to undo under that id */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: access changed since */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
         };
@@ -32517,131 +32497,6 @@ export interface operations {
             };
         };
     };
-    "connectors.listAgentRequests": {
-        parameters: {
-            query?: {
-                /** @description The `nextCursor` of the page before; leave it out for the first page. */
-                cursor?: string;
-                /** @description How many this page holds, 1 to 200. */
-                limit?: number;
-                state?: "pending" | "resolved";
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One page of requests */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        requests: components["schemas"]["ConnectorAgentRequestOwnerItem"][];
-                        /** @description Pass as `cursor` for the next page; null on the last one. */
-                        nextCursor: string | null;
-                    };
-                };
-            };
-            /** @description `invalid_request`: a query field not listed or out of range, or a cursor this list did not give */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated`: DorkOS couldn’t confirm who owns this account */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `origin_not_allowed`: a page DorkOS does not serve; `person_only`: an agent, an approval token or a program, or with login on no one signed in; `owner_only`: signed in, but not the owner */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: agent identity is off, or connected apps didn’t start */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "connectors.getAgentRequests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The request */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConnectorAgentRequestOwnerItem"];
-                };
-            };
-            /** @description `unauthenticated`: DorkOS couldn’t confirm who owns this account */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `origin_not_allowed`: a page DorkOS does not serve; `person_only`: an agent, an approval token or a program, or with login on no one signed in; `owner_only`: signed in, but not the owner */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such request, or it is not yours */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: agent identity is off, or connected apps didn’t start */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "health.get": {
         parameters: {
             query?: never;
@@ -32719,140 +32574,6 @@ export interface operations {
             };
             /** @description Validation error */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.listRecent": {
-        parameters: {
-            query?: {
-                /** @description The `nextCursor` of the page before; leave it out for the first page. */
-                cursor?: string;
-                /** @description How many this page holds, 1 to 200. */
-                limit?: number;
-                touchedSince?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One page of recent sessions, with the per-agent activity map */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecentSessionsResponse"];
-                };
-            };
-            /** @description Validation error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.get": {
-        parameters: {
-            query?: {
-                /** @description Project directory (boundary-checked). */
-                cwd?: string;
-            };
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Session details */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
-            };
-            /** @description Session not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `session_start_pending`: this person’s original mini-app run has no readable chat yet. The response includes its runId, startState and optional startTitle. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.update": {
-        parameters: {
-            query?: {
-                /** @description Project directory (boundary-checked). */
-                cwd?: string;
-            };
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UpdateSessionRequest"];
-            };
-        };
-        responses: {
-            /** @description Updated session */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SessionUpdateResponse"];
-                };
-            };
-            /** @description Saved, but a stricter permission mode did not reach the reply already in flight — it applies from the next reply */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SessionUpdateResponse"];
-                };
-            };
-            /** @description Validation error, or a permission mode the runtime does not declare */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Session not found */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33565,6 +33286,182 @@ export interface operations {
                     "application/json": {
                         tasks: components["schemas"]["TaskItem"][];
                     };
+                };
+            };
+            /** @description Session not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.get": {
+        parameters: {
+            query?: {
+                /** @description The chat’s folder, when the server cannot place it. */
+                cwd?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one chat result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary`: the chat’s folder is outside the ones DorkOS may use, or `forbidden`: DorkOS may not read it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: no such chat, or an agent caller may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_start_pending`: this person’s original mini-app run has no readable chat yet. The response includes its runId, startState and optional startTitle. Or `conflict`: the chat id matches more than one chat. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        runId?: string;
+                        startState?: string;
+                        startTitle?: string;
+                    };
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.update": {
+        parameters: {
+            query?: {
+                /** @description Project directory (boundary-checked). */
+                cwd?: string;
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdateSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionUpdateResponse"];
+                };
+            };
+            /** @description Saved, but a stricter permission mode did not reach the reply already in flight — it applies from the next reply */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionUpdateResponse"];
+                };
+            };
+            /** @description Validation error, or a permission mode the runtime does not declare */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Session not found */
@@ -35613,80 +35510,6 @@ export interface operations {
             };
             /** @description `operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app) */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "marketplace.create_source_refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @description The source name */
-                    name: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The listing, fetched now or (when `stale`) the last cached copy */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        marketplace: {
-                            name: string;
-                            plugins: ({
-                                name: string;
-                                source: string;
-                                description?: string;
-                                version?: string;
-                            } & {
-                                [key: string]: unknown;
-                            })[];
-                        } & {
-                            [key: string]: unknown;
-                        };
-                        /** @description When this copy of the listing was fetched */
-                        fetchedAt: string;
-                        /** @description True when the source could not be reached */
-                        stale: boolean;
-                        /** @description Why the source could not be reached; present only when `stale` */
-                        reason?: string;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the body does not name one source */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: source not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the source could not be fetched and nothing is cached */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38839,86 +38662,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "connectors.getAppsActions": {
-        parameters: {
-            query: {
-                providerInstanceId: string;
-            };
-            header?: never;
-            path: {
-                toolkit: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The app’s actions, or an honest unlisted answer */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status: "listed";
-                        toolkit: string;
-                        toolkitVersion: string;
-                        actions: {
-                            operationSlug: string;
-                            displayName?: string;
-                            /** @enum {string} */
-                            capabilityClassification: "read" | "write" | "destructive";
-                            important: boolean;
-                        }[];
-                        /** @enum {string} */
-                        completeness: "complete" | "too_large" | "interrupted";
-                        /** Format: date-time */
-                        fetchedAt: string;
-                    } | {
-                        /** @enum {string} */
-                        status: "unlisted";
-                        toolkit: string;
-                    };
-                };
-            };
-            /** @description Invalid app id or query */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Only the owner can read this, from the DorkOS app */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The named way of reaching apps is not set up */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The service could not list the app’s actions just now */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -43358,90 +43101,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "connectors.createReconciliationPreviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    connectionId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Complete immutable grant preview */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        previewId: string;
-                        connection: {
-                            connectionId: string;
-                            toolkit: string;
-                            label: string;
-                            /** @enum {string} */
-                            status: "active" | "expired" | "revoked" | "pending" | "paused";
-                            /** @enum {string} */
-                            custody: "managed" | "self-host" | "external";
-                            /** @enum {string} */
-                            reconciliationStatus: "ready" | "migration_needs_reconcile";
-                        };
-                        candidates: {
-                            operationRevisionId: string;
-                            toolkit: string;
-                            operationSlug: string;
-                            toolkitVersion: string;
-                            /** @enum {string} */
-                            capabilityClassification: "read" | "write" | "destructive";
-                            /** @enum {string} */
-                            retryPolicy: "never" | "provider_idempotency_key";
-                            inputSchema: {
-                                [key: string]: unknown;
-                            };
-                            supported: boolean;
-                        }[];
-                        agents: {
-                            agentId: string;
-                            displayName: string;
-                        }[];
-                        currentGrants: {
-                            agentId: string;
-                            operationRevisionIds: string[];
-                            /** @enum {string} */
-                            level?: "read" | "read-write";
-                        }[];
-                        everyAgent: {
-                            available: boolean;
-                            operationRevisionIds: string[];
-                            /** @enum {string} */
-                            level?: "read" | "read-write";
-                        };
-                        /** @enum {boolean} */
-                        catalogComplete: true;
-                        /** Format: date-time */
-                        createdAt: string;
-                        /** Format: date-time */
-                        expiresAt: string;
-                    };
-                };
-            };
-            /** @description The connection must be reconciled before it can be edited */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -50320,6 +49979,143 @@ export interface operations {
             };
         };
     };
+    "marketplace.create_source_refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The source name */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Check a package source now result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        marketplace: {
+                            name: string;
+                            plugins: ({
+                                name: string;
+                                source: string;
+                                description?: string;
+                                version?: string;
+                            } & {
+                                [key: string]: unknown;
+                            })[];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @description When this copy of the listing was fetched */
+                        fetchedAt: string;
+                        /** @description True when the source could not be reached */
+                        stale: boolean;
+                        /** @description Why the source could not be reached; present only when `stale` */
+                        reason?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: source not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "connectors.shell_list_granted_operations": {
         parameters: {
             query?: never;
@@ -54379,6 +54175,10 @@ export interface operations {
                 cursor?: string;
                 /** @description How many this page holds, 1 to 200. */
                 limit?: number;
+                /** @description Only pages published from this room`s chats. A page may hold more or fewer rows. */
+                roomId?: string;
+                /** @description Only pages this agent published. A page may hold more or fewer rows. */
+                agentId?: string;
             };
             header?: never;
             path?: never;
@@ -61542,6 +61342,665 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectorAllowanceTeams"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.list_agent_requests": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+                /** @description Only waiting (`pending`) or only settled (`resolved`) ones; both when left out. */
+                state?: "pending" | "resolved";
+                /** @description Only this chat’s requests. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See agents’ requests for an app result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        requests: components["schemas"]["ConnectorAgentRequestOwnerItem"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.get_agent_request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s request. */
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See one agent’s request for an app result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAgentRequestOwnerItem"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.preview_reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    connectionId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview who may use a connected account result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewId: string;
+                        connection: {
+                            connectionId: string;
+                            toolkit: string;
+                            label: string;
+                            /** @enum {string} */
+                            status: "active" | "expired" | "revoked" | "pending" | "paused";
+                            /** @enum {string} */
+                            custody: "managed" | "self-host" | "external";
+                            /** @enum {string} */
+                            reconciliationStatus: "ready" | "migration_needs_reconcile";
+                        };
+                        candidates: {
+                            operationRevisionId: string;
+                            toolkit: string;
+                            operationSlug: string;
+                            toolkitVersion: string;
+                            /** @enum {string} */
+                            capabilityClassification: "read" | "write" | "destructive";
+                            /** @enum {string} */
+                            retryPolicy: "never" | "provider_idempotency_key";
+                            inputSchema: {
+                                [key: string]: unknown;
+                            };
+                            supported: boolean;
+                        }[];
+                        agents: {
+                            agentId: string;
+                            displayName: string;
+                        }[];
+                        currentGrants: {
+                            agentId: string;
+                            operationRevisionIds: string[];
+                            /** @enum {string} */
+                            level?: "read" | "read-write";
+                        }[];
+                        everyAgent: {
+                            available: boolean;
+                            operationRevisionIds: string[];
+                            /** @enum {string} */
+                            level?: "read" | "read-write";
+                        };
+                        /** @enum {boolean} */
+                        catalogComplete: true;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.reverse_access_change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s access change. */
+                changeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undo an agent’s change to an agent’s access result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAccessChangeUndo"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.list_app_actions": {
+        parameters: {
+            query: {
+                providerInstanceId: string;
+            };
+            header?: never;
+            path: {
+                /** @description The app, e.g. `gmail`. */
+                toolkit: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See what an app lets agents do result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "listed";
+                        toolkit: string;
+                        toolkitVersion: string;
+                        actions: {
+                            operationSlug: string;
+                            displayName?: string;
+                            /** @enum {string} */
+                            capabilityClassification: "read" | "write" | "destructive";
+                            important: boolean;
+                        }[];
+                        /** @enum {string} */
+                        completeness: "complete" | "too_large" | "interrupted";
+                        /** Format: date-time */
+                        fetchedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        status: "unlisted";
+                        toolkit: string;
+                    };
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -75763,6 +76222,122 @@ export interface operations {
             };
         };
     };
+    "sessions.list_recent": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+                touchedSince?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the latest chats across every agent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentSessionsResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: a query value is not valid, or the cursor was not given by this list for this caller and this `touchedSince`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "sessions.get_continue_options": {
         parameters: {
             query?: never;
@@ -78236,6 +78811,319 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.set_spending_limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    limit: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Set the monthly spend limit result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        limitMicro: string | null;
+                        maxMicro: string;
+                        resetsAt: string;
+                        prices: {
+                            [key: string]: string;
+                        };
+                        meterReadable: boolean;
+                        month?: string;
+                        usedMicro?: string;
+                        leftMicro?: string | null;
+                        overMicro?: string | null;
+                        approximate?: boolean;
+                        byApp?: {
+                            toolkit: string;
+                            runs: number;
+                            amountMicro: string;
+                            estimated: boolean;
+                            unknownRuns: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description The body, the amount or the app name is not one this accepts (`invalid_request`).
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`AMOUNT_TOO_SMALL`): “Enter at least $0.01, or leave it empty.”
+             *     - `invalid_request` (`AMOUNT_TOO_LARGE`): “Enter $10,000.00 or less.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.set_spending_price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The app, by its toolkit name. */
+                toolkit: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    price: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Set an app’s price per run result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        limitMicro: string | null;
+                        maxMicro: string;
+                        resetsAt: string;
+                        prices: {
+                            [key: string]: string;
+                        };
+                        meterReadable: boolean;
+                        month?: string;
+                        usedMicro?: string;
+                        leftMicro?: string | null;
+                        overMicro?: string | null;
+                        approximate?: boolean;
+                        byApp?: {
+                            toolkit: string;
+                            runs: number;
+                            amountMicro: string;
+                            estimated: boolean;
+                            unknownRuns: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description The body, the amount or the app name is not one this accepts (`invalid_request`).
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`AMOUNT_TOO_SMALL`): “Enter at least $0.01, or leave it empty.”
+             *     - `invalid_request` (`AMOUNT_TOO_LARGE`): “Enter $10,000.00 or less.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
             /** @description `internal_error`: something went wrong running it */
@@ -81719,6 +82607,116 @@ export interface operations {
             };
         };
     };
+    "config.list_backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the database backup copies on this computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupList"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "templates.list": {
         parameters: {
             query?: never;
@@ -82355,44 +83353,6 @@ export interface operations {
             };
             /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "config.listBackups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The copies and their total size */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BackupList"];
-                };
-            };
-            /** @description Login is enabled and the caller is not signed in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: only a person can see this (`person_only`), or only at this computer (`operator_only`) */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89342,476 +90302,6 @@ export interface operations {
             };
         };
     };
-    "runtimes.getClaudeCodeSignins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Owner policy and masked account identities */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        deniedOrganizations: {
-                            /** Format: uuid */
-                            id: string;
-                            label: string;
-                        }[];
-                        folders: {
-                            accountId: string;
-                            path: string;
-                            label: string;
-                        }[];
-                        accounts: {
-                            accountId: string;
-                            path: string;
-                            name: string;
-                            identity: {
-                                /** @enum {string} */
-                                state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
-                                email?: string;
-                                previousEmail?: string;
-                                orgChanged?: boolean;
-                            };
-                            /** @description An opaque key for the Claude login the folder holds, the same for two folders on one login and plan. It names no account, organization or email, and changes when the server restarts. Absent when the sign-in cannot be read. */
-                            login?: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description The request is refused */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.createClaudeCodeSigninsOrganizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    orgId: string;
-                    label: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Policy saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        identity?: {
-                            /** @enum {string} */
-                            state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
-                            email?: string;
-                            previousEmail?: string;
-                            orgChanged?: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description The request is refused */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.deleteClaudeCodeSigninsOrganizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description Policy saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        identity?: {
-                            /** @enum {string} */
-                            state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
-                            email?: string;
-                            previousEmail?: string;
-                            orgChanged?: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description The request is refused */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.createClaudeCodeSigninsFolders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    accountId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Policy saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        identity?: {
-                            /** @enum {string} */
-                            state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
-                            email?: string;
-                            previousEmail?: string;
-                            orgChanged?: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description The request is refused */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.deleteClaudeCodeSigninsFolders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description Policy saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        identity?: {
-                            /** @enum {string} */
-                            state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
-                            email?: string;
-                            previousEmail?: string;
-                            orgChanged?: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description The request is refused */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.confirm_signin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description Policy saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        identity?: {
-                            /** @enum {string} */
-                            state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
-                            email?: string;
-                            previousEmail?: string;
-                            orgChanged?: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description The request is refused */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "runtimes.createLogin": {
         parameters: {
             query?: never;
@@ -96244,35 +96734,6 @@ export interface operations {
             };
         };
     };
-    "feedback.getMine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description This install’s reports */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FeedbackListItem"][];
-                };
-            };
-            /** @description `upstream_unavailable`: the feedback site could not be read */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "feedback.getRoomTranscript": {
         parameters: {
             query: {
@@ -97680,6 +98141,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+        };
+    };
+    "permissions.view_trusted_sources": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the trusted sources result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedSourceListResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: an agent or a program holding a key. `not_from_network`: asked from your network; the list is read only at this computer.
+             *
+             *     Says:
+             *
+             *     - `not_from_network` (`PERMISSIONS_TRUSTED_SOURCES_NOT_FROM_NETWORK`): “Trusted sources show only at this computer.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -102228,6 +102810,127 @@ export interface operations {
             };
         };
     };
+    "permissions.view_mcp_trust_candidates": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the MCP servers that can be trusted result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpTrustCandidateListResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: an agent or a program holding a key. `not_from_network`: asked from your network; the list is read only at this computer.
+             *
+             *     Says:
+             *
+             *     - `not_from_network` (`PERMISSIONS_MCP_CANDIDATES_NOT_FROM_NETWORK`): “MCP servers to trust show only at this computer.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "runtimes.account_usage": {
         parameters: {
             query?: never;
@@ -102844,6 +103547,807 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.claude_signins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read Claude sign-ins result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deniedOrganizations: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                        folders: {
+                            accountId: string;
+                            path: string;
+                            label: string;
+                        }[];
+                        accounts: {
+                            accountId: string;
+                            path: string;
+                            name: string;
+                            identity: {
+                                /** @enum {string} */
+                                state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
+                                /** @description The masked email of the sign-in. */
+                                email?: string;
+                                /** @description For `changed`: the masked email it had. */
+                                previousEmail?: string;
+                                /** @description For `changed`: whether the organization changed. */
+                                orgChanged?: boolean;
+                            };
+                            /** @description An opaque key for the Claude login the folder holds, the same for two folders on one login and plan. It names no account, organization or email, and changes when the server restarts. Absent when the sign-in cannot be read. */
+                            login?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Sign-in checks have not loaded yet (`temporarily_unavailable`).
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.add_never_use_organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The organization’s id.
+                     */
+                    orgId: string;
+                    /** @description What you call it. */
+                    label: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Never use a Claude organization result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Sign-in checks have not loaded yet (`temporarily_unavailable`).
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.remove_never_use_organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organization’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Use a Claude organization again result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Sign-in checks have not loaded yet (`temporarily_unavailable`).
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.add_never_use_folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The account’s registry id. */
+                    accountId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Never use a Claude account folder result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No registered account has that id (`not_found`).
+             *
+             *     Says:
+             *
+             *     - `not_found` (`SIGNIN_ACCOUNT_NOT_REGISTERED`): “That account is not registered.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Sign-in checks have not loaded yet (`temporarily_unavailable`).
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.remove_never_use_folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account’s registry id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Use a Claude account folder again result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Sign-in checks have not loaded yet (`temporarily_unavailable`).
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.confirm_signin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account’s registry id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirm a Claude sign-in result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        identity: {
+                            /** @enum {string} */
+                            state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
+                            /** @description The masked email of the sign-in. */
+                            email?: string;
+                            /** @description For `changed`: the masked email it had. */
+                            previousEmail?: string;
+                            /** @description For `changed`: whether the organization changed. */
+                            orgChanged?: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No registered account has that id (`not_found`).
+             *
+             *     Says:
+             *
+             *     - `not_found` (`SIGNIN_ACCOUNT_NOT_REGISTERED`): “That account is not registered.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description This sign-in can’t be used: its organization is on the Never use list.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`SIGNIN_REFUSED`): “This sign-in can’t be used. Sign in again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A new account could not be kept out of automatic moves; nothing changed.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`SIGNIN_SAVE_FAILED`): “Couldn’t save. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Sign-in checks have not loaded yet (`temporarily_unavailable`).
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”
+             */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -106570,7 +108074,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `already_resolved`: the first run finished or was dismissed. */
+            /** @description `already_resolved`: the first run finished or was dismissed. `conflict`: DorkBot is off on this server and has no seat in #team. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -107370,6 +108874,116 @@ export interface operations {
                         /** @enum {boolean} */
                         ok: true;
                     };
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "feedback.list_mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the reports this install sent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackListItem"][];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
                 };
             };
             /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */

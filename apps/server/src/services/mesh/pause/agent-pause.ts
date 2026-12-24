@@ -57,7 +57,7 @@ import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { UNIDENTIFIED_ACCOUNT_ID } from '../../record/audit/account-ids.js';
 import { logger } from '../../../lib/logger.js';
 import { recordPausedQueueActivity } from './paused-queue-activity.js';
-import { recordStopReceipt, recordStopRequest } from '../../runs/index.js';
+import type { recordStopRequest, stopChatTurn } from '../../runs/index.js';
 import { reportAgentPaused } from '../../../lib/telemetry-events/product-events.js';
 
 /**
@@ -177,6 +177,18 @@ export interface AgentPauseServiceDeps {
    * agent's sessions from its own records. Absent in tests that do not care.
    */
   runtimes?: () => readonly Pick<AgentRuntime, 'type' | 'endSessionsWhere'>[];
+  /**
+   * The run record's stop writes (`services/runs`), handed in by startup so the
+   * turn code that reaches this service never imports the run record. Every
+   * stop a pause makes goes through them; `stopChatTurn` asks the runtime itself
+   * for a turn the port did not start.
+   */
+  turnStops: {
+    /** Write a stop request on a chat's live run. */
+    recordStopRequest: typeof recordStopRequest;
+    /** Stop a chat's live turn through the turn port, else at the fallback given. */
+    stopChatTurn: typeof stopChatTurn;
+  };
 }
 
 /** Trim a reason to what the log keeps, or drop an empty one. */
@@ -386,7 +398,8 @@ export class AgentPauseService {
     for (const sessionId of await this.endSessionsOf(agentId)) {
       // A chat whose turn already ended: the pause is written on that run, for its
       // background work (C11-3). An interrupted turn's was written as it was asked.
-      if (!interrupted.has(sessionId)) recordStopRequest(sessionId, { via: 'pause' });
+      if (!interrupted.has(sessionId))
+        this.deps.turnStops.recordStopRequest(sessionId, { via: 'pause' });
       stoppedSessions.add(sessionId);
     }
     const stoppedTurns = stoppedSessions.size;
@@ -531,8 +544,7 @@ export class AgentPauseService {
   ): Promise<void> {
     try {
       // On the turn's run before the runtime is asked (spec `turns-survive-restarts` §4.4).
-      const stoppedRun = recordStopRequest(sessionId, { via: 'pause' });
-      recordStopReceipt(stoppedRun, await runtime.interruptQuery(sessionId));
+      await this.deps.turnStops.stopChatTurn(sessionId, { via: 'pause' }, runtime);
       await runtime.endSessionsWhere((session) => session.sessionId === sessionId, 'pause');
     } catch (err) {
       logger.warn('[agent-pause] could not stop a turn the agent started', {
@@ -621,9 +633,11 @@ export class AgentPauseService {
     await Promise.all(
       mine.map(async (turn) => {
         try {
-          const stoppedRun = recordStopRequest(turn.sessionId, { via: 'pause' });
-          const receipt = await turn.interrupt();
-          recordStopReceipt(stoppedRun, receipt);
+          const receipt = await this.deps.turnStops.stopChatTurn(
+            turn.sessionId,
+            { via: 'pause' },
+            turn.interrupt
+          );
           if (receipt.outcome === 'acked' || receipt.outcome === 'closed') {
             stopped.add(turn.sessionId);
           }

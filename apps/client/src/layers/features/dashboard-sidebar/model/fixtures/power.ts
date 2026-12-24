@@ -60,7 +60,7 @@ const rooms: RoomSummary[] = Array.from({ length: ROOM_COUNT }, (_, index) =>
           title: `Person ${index}`,
           unreadCount: 2,
           participants: [
-            person('person:dorian', 'Dorian'),
+            person('person:dalton', 'Dalton'),
             person(`person-${index}`, `Person ${index}`),
           ],
         })

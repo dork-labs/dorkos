@@ -56,8 +56,8 @@ base() {
     labels: {nodes: [{name: "review:deep"}]},
     labelEvents: {nodes: []},
     events: {nodes: [
-      {__typename: "AutoMergeEnabledEvent", createdAt: "2026-11-24T09:00:00Z", actor: {login: "doriancollier"}},
-      {__typename: "AddedToMergeQueueEvent", createdAt: "2026-11-24T11:00:00Z", actor: {login: "doriancollier"}},
+      {__typename: "AutoMergeEnabledEvent", createdAt: "2026-11-24T09:00:00Z", actor: {login: "daltonpryce"}},
+      {__typename: "AddedToMergeQueueEvent", createdAt: "2026-11-24T11:00:00Z", actor: {login: "daltonpryce"}},
       {__typename: "RemovedFromMergeQueueEvent", createdAt: "2026-11-24T12:00:00Z", reason: "failed_checks", actor: {login: "github-merge-queue"}}]},
     removals: {nodes: [
       {createdAt: "2026-11-24T12:00:00Z", reason: "failed_checks",
@@ -80,7 +80,7 @@ verdict_of() { # jq filter applied to base(), then the verdict
 # Events helpers for the filters below.
 BOT='{login: "github-merge-queue"}'
 APP='{login: "dorkos-merge-tail"}'
-ME='{login: "doriancollier"}'
+ME='{login: "daltonpryce"}'
 
 # --- verdict ------------------------------------------------------------------
 
@@ -400,6 +400,17 @@ case "$1 $2" in
     [[ "${FAKE_FAIL:-}" == comments ]] && exit 1
     cat "$FIX/comments-$n.txt" 2>/dev/null || :
     ;;
+  "api -X")
+    id=$(sed -E 's#.*/actions/runs/([0-9]+)/rerun$#\1#' <<<"$4")
+    echo "RERUN $id token=${GH_TOKEN:-}" >>"$GH_LOG"
+    [[ "${FAKE_FAIL:-}" == rerun ]] && { echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; }
+    :
+    ;;
+  "api repos/"*"/actions/runs/"*)
+    id=${2##*/}
+    echo "RUNREAD $id token=${GH_TOKEN:-}" >>"$GH_LOG"
+    cat "$FIX/run-$id.txt" 2>/dev/null || exit 1
+    ;;
   "pr comment")
     n=$3
     echo "POST $n" >>"$GH_LOG"
@@ -529,9 +540,9 @@ check 'no REPO: a warning, exit 0' "yes 0" "$(has "$out" '::warning::') $rc"
 NOW=$(jq -n '"2026-12-07T12:00:00Z" | fromdateiso8601')
 export QUEUE_REENTRY_NOW=$NOW
 stuck_base() {
-  base | jq '.autoMergeRequest = {enabledAt: "2026-12-05T06:11:00Z", enabledBy: {login: "doriancollier"}}
+  base | jq '.autoMergeRequest = {enabledAt: "2026-12-05T06:11:00Z", enabledBy: {login: "daltonpryce"}}
     | .isInMergeQueue = false | .mergeStateStatus = "CLEAN"
-    | .events.nodes = [{__typename: "AutoMergeEnabledEvent", createdAt: "2026-12-05T06:11:00Z", actor: {login: "doriancollier"}}]
+    | .events.nodes = [{__typename: "AutoMergeEnabledEvent", createdAt: "2026-12-05T06:11:00Z", actor: {login: "daltonpryce"}}]
     | .commits.nodes[0].commit.checkSuites = {totalCount: 1, nodes: [
         {createdAt: "2026-12-05T06:12:00Z", workflowRun: {event: "pull_request", workflow: {databaseId: 102}}}]}
     | .commits.nodes[0].commit.statusCheckRollup.contexts.nodes |= map(
@@ -681,7 +692,7 @@ relist_all() {
 relist_all
 
 sweep --dry-run
-check 'stuck dry run: #21 would be queued, with who armed it' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by doriancollier at 2026-12-05T06:11:00Z, head '"$HEAD"' (dry run: not queued)')"
+check 'stuck dry run: #21 would be queued, with who armed it' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by daltonpryce at 2026-12-05T06:11:00Z, head '"$HEAD"' (dry run: not queued)')"
 check 'stuck dry run: nothing queued' no "$(has "$log" ENQUEUE)"
 check 'stuck dry run: nothing posted' no "$(has "$log" POST)"
 
@@ -690,7 +701,7 @@ check 'stuck sweep: exit 0' 0 "$rc"
 check 'stuck sweep: #21 queued once, pinned to the head it judged' 1 "$(grep -cx "ENQUEUE PR_21 $HEAD" <<<"$log")"
 check 'stuck sweep: #24 (BLOCKED, all green) queued once' 1 "$(grep -cx "ENQUEUE PR_24 $HEAD" <<<"$log")"
 check 'stuck sweep: oldest arming first' "24 21" "$(grep '^ENQUEUE' <<<"$log" | sed -E 's/ENQUEUE PR_([0-9]+).*/\1/' | tr '\n' ' ' | sed 's/ $//')"
-check 'stuck sweep: logs who armed it before the call' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by doriancollier at 2026-12-05T06:11:00Z')"
+check 'stuck sweep: logs who armed it before the call' yes "$(has "$out" 'PR #21 -> ENQUEUE: auto-merge armed by daltonpryce at 2026-12-05T06:11:00Z')"
 check 'stuck sweep: #21 marker written' yes "$(has "$(cat "$fix/comments-21.txt")" "<!-- queue-reentry enqueue head=$HEAD -->")"
 check 'stuck sweep: #22 armed 20 minutes ago: not even read' no "$(has "$log" 'STUCK 22')"
 check 'stuck sweep: #23 read, a check still running: not queued' "yes no" "$(has "$log" 'STUCK 23') $(has "$log" 'PR_23')"
@@ -755,6 +766,158 @@ check '... and left without a note' "no no" "$(has "$log" 'POST 36') $(has "$log
 sweep
 check 'next sweep: the 2 deferred are queued' "ENQUEUE PR_36 $HEAD ENQUEUE PR_37 $HEAD" "$(grep '^ENQUEUE' <<<"$log" | tr '\n' ' ' | sed 's/ $//')"
 
+# --- rerun-verdict: a newest run cancelled over a green one -------------------
+
+# The #6169 pattern (2026-12-24): lint's workflow (102) ran twice at the head in
+# the same second. The older run (suite 501, run 9001) passed lint; the newer
+# (suite 502, run 9002) was cancelled before any job, so GitHub reads lint as
+# expected. Every other required check is green.
+CANCEL="$SUITES = {totalCount: 2, nodes: [
+    {databaseId: 501, createdAt: \"2026-12-05T06:12:00Z\", status: \"COMPLETED\", conclusion: \"SUCCESS\",
+     workflowRun: {databaseId: 9001, event: \"pull_request\", workflow: {databaseId: 102}}},
+    {databaseId: 502, createdAt: \"2026-12-05T06:12:00Z\", status: \"COMPLETED\", conclusion: \"CANCELLED\",
+     workflowRun: {databaseId: 9002, event: \"pull_request\", workflow: {databaseId: 102}}}]}
+  | ($ADDC.nodes[] | select(.name == \"lint\") | .checkSuite.databaseId) = 501"
+LINT_IN_502="{__typename: \"CheckRun\", name: \"lint\", status: \"COMPLETED\", conclusion: \"CANCELLED\",
+  startedAt: \"2026-12-05T06:11:00Z\", completedAt: \"2026-12-05T06:11:01Z\", isRequired: true,
+  checkSuite: {databaseId: 502, createdAt: \"2026-12-05T06:12:00Z\", workflowRun: {event: \"pull_request\", workflow: {databaseId: 102}}}}"
+rerun_of() { # jq filter applied to stuck_base() with CANCEL, then the verdict
+  stuck_base | jq "$CANCEL" | jq "$1" >"$tmp/rerun.json"
+  out=$(bash "$SCRIPT" rerun-verdict "$tmp/rerun.json" 2>&1)
+  rc=$?
+}
+
+rerun_of '.'
+check 'rerun: the newest run, cancelled with no job, hides a green one (same second): re-run it' 'RERUN 9002' "$out"
+check '... exit 0' 0 "$rc"
+rerun_of "$ADDC.nodes += [$LINT_IN_502] | $ADDC.totalCount += 1"
+check 'rerun: the newest run has a cancelled lint job of its own: re-run it' 'RERUN 9002' "$out"
+rerun_of "$SUITES.nodes[1].createdAt = \"2026-12-05T06:13:00Z\" | $SUITES.nodes[1].databaseId = 400"
+check 'rerun: newer by creation time wins over a lower id' 'RERUN 9002' "$out"
+rerun_of "$SUITES.nodes[1].databaseId = 400"
+check 'rerun: the cancelled run is the older one: nothing hidden' 'SKIP no-cancelled-run' "$out"
+rerun_of "del($ADDC.nodes[] | select(.name == \"lint\")) | $ADDC.nodes += [$LINT_IN_502]"
+check 'rerun: no green run of the check anywhere: not this path' 'SKIP no-cancelled-run' "$out"
+rerun_of "$SUITES.nodes[1].conclusion = \"FAILURE\" | $ADDC.nodes += [$LINT_IN_502 | .conclusion = \"FAILURE\"] | $ADDC.totalCount += 1"
+check 'rerun: the newest run failed for real: never re-run' 'SKIP no-cancelled-run' "$out"
+rerun_of "$ADDC.nodes += [$LINT_IN_502 | .conclusion = \"FAILURE\"] | $ADDC.totalCount += 1"
+check 'rerun: a cancelled newest run that also holds a real lint failure: never re-run' 'SKIP no-cancelled-run' "$out"
+rerun_of "$SUITES.nodes[1] |= (.status = \"IN_PROGRESS\" | .conclusion = null)"
+check 'rerun: the newest run still going: not this path' 'SKIP no-cancelled-run' "$out"
+rerun_of "$SUITES.nodes[1].workflowRun.event = \"merge_group\""
+check 'rerun: a cancelled run for another event: not what GitHub reads here' 'SKIP no-cancelled-run' "$out"
+rerun_of "$SUITES.nodes[1].workflowRun.workflow.databaseId = 999"
+check 'rerun: a cancelled run of another workflow: not this check' 'SKIP no-cancelled-run' "$out"
+rerun_of "($ADDC.nodes[] | select(.name == \"test\") | .conclusion) = \"FAILURE\""
+check 'rerun: another required check failing: never re-run' 'SKIP failing-checks' "$out"
+rerun_of "($ADDC.nodes[] | select(.name == \"test\")) |= (.status = \"IN_PROGRESS\" | .conclusion = null)"
+check 'rerun: another required check still running: a later sweep' 'SKIP checks-pending' "$out"
+rerun_of "$SUITES.totalCount = 80"
+check 'rerun: more check suites than were read: left alone' 'SKIP checks-unreadable' "$out"
+rerun_of '.labels.nodes += [{name: "hold"}]'
+check 'rerun: held: left alone' 'SKIP held' "$out"
+rerun_of '.autoMergeRequest.enabledAt = "2026-12-07T11:40:00Z"'
+check 'rerun: auto-merge on for 20 minutes: left alone' 'SKIP auto-merge-recent' "$out"
+rerun_of '.headRefOid = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'
+check 'rerun: the checks read are not for the current head: left alone' 'SKIP head-unknown' "$out"
+rerun_of "$SUITES.nodes[1].workflowRun.databaseId = null"
+check 'rerun: no run id to re-run: left alone' 'SKIP no-cancelled-run' "$out"
+out=$(bash "$SCRIPT" rerun-verdict "$tmp/bad.json" 2>&1)
+rc=$?
+check 'rerun-verdict, unreadable payload: a skip' 'SKIP unreadable-payload' "$out"
+check '... exit 2' 2 "$rc"
+
+# --- sweep: the cancelled-run path --------------------------------------------
+
+# #51 and #54 the #6169 pattern; #52 the same, but its run was re-run already
+# (attempt 2); #53 the same, with another required check really failing.
+fix=$tmp/fix-rerun
+mkdir -p "$fix"
+export FIX=$fix
+stuck_base | jq "$CANCEL" | jq '.number = 51 | .id = "PR_51"' >"$fix/pr-51.json"
+stuck_base | jq "$CANCEL" | jq ".number = 52 | .id = \"PR_52\" | $SUITES.nodes[1].workflowRun.databaseId = 9052" >"$fix/pr-52.json"
+stuck_base | jq "$CANCEL" | jq ".number = 53 | .id = \"PR_53\" | $SUITES.nodes[1].workflowRun.databaseId = 9053 | ($ADDC.nodes[] | select(.name == \"test\") | .conclusion) = \"FAILURE\"" >"$fix/pr-53.json"
+stuck_base | jq "$CANCEL" | jq ".number = 54 | .id = \"PR_54\" | .autoMergeRequest.enabledAt = \"2026-12-05T06:20:00Z\" | $SUITES.nodes[1].workflowRun.databaseId = 9054" >"$fix/pr-54.json"
+echo "1 cancelled $HEAD" >"$fix/run-9002.txt"
+echo "2 cancelled $HEAD" >"$fix/run-9052.txt"
+echo "1 cancelled $HEAD" >"$fix/run-9054.txt"
+echo "1 cancelled $HEAD" >"$fix/run-9053.txt"
+relist_all
+
+RERUN_TOKEN=tok-actions sweep --dry-run
+check 'rerun dry run: exit 0' 0 "$rc"
+check 'rerun dry run: #51 would be re-run, run and head named' yes "$(has "$out" "PR #51 -> RERUN: cancelled run 9002 hides green required checks at head $HEAD (dry run: not re-run)")"
+check 'rerun dry run: nothing re-run' no "$(has "$log" 'RERUN ')"
+check 'rerun dry run: nothing queued or posted' "no no" "$(has "$log" ENQUEUE) $(has "$log" POST)"
+check 'rerun dry run: the run is read with the Actions token' yes "$(has "$log" 'RUNREAD 9002 token=tok-actions')"
+
+GH_TOKEN=app-token sweep
+check 'rerun, no RERUN_TOKEN: a warning' yes "$(has "$out" '::warning::queue-reentry: PR #51: a cancelled run hides a green required check, but there is no RERUN_TOKEN; not re-run')"
+check '... nothing re-run' no "$(has "$log" 'RERUN ')"
+check '... and the stuck-green path decides as before' 1 "$(grep -cx "ENQUEUE PR_51 $HEAD" <<<"$log")"
+rm -f "$fix"/comments-*.txt
+
+GH_TOKEN=app-token RERUN_TOKEN=tok-actions sweep
+check 'rerun sweep: exit 0' 0 "$rc"
+check 'rerun sweep: #51 re-run once, with the Actions token' 1 "$(grep -cx 'RERUN 9002 token=tok-actions' <<<"$log")"
+check '... the line before the call' yes "$(has "$out" "PR #51 -> RERUN: cancelled run 9002 hides green required checks at head $HEAD")"
+check '... and after it' yes "$(has "$out" "PR #51 -> RERUN: re-ran run 9002 at ${HEAD:0:10}")"
+check '... no enqueue try for #51 this sweep' no "$(has "$log" 'ENQUEUE PR_51')"
+check '... and no note on #51' no "$(has "$log" 'POST 51')"
+check 'rerun sweep: #52 already re-run once: never twice' "no yes" "$(has "$log" 'RERUN 9052') $(has "$out" 'PR #52 -> SKIP already-rerun run=9052')"
+check '... the stuck-green path decides for #52 as before' 1 "$(grep -cx "ENQUEUE PR_52 $HEAD" <<<"$log")"
+check 'rerun sweep: #53 has a real failure: not even read, not re-run' "no no yes" "$(has "$log" 'RUNREAD 9053') $(has "$log" 'RERUN 9053') $(has "$out" 'PR #53 -> SKIP failing-checks')"
+check 'rerun sweep: #54 re-run too' 1 "$(grep -cx 'RERUN 9054 token=tok-actions' <<<"$log")"
+check 'rerun sweep: counted' yes "$(has "$out" 'Cancelled required runs re-run: 2')"
+
+# GitHub now reports attempt 2 for both runs.
+echo "2 in_progress $HEAD" >"$fix/run-9002.txt"
+echo "2 in_progress $HEAD" >"$fix/run-9054.txt"
+RERUN_TOKEN=tok-actions sweep
+check 'second rerun sweep: once per head, no second re-run' no "$(has "$log" 'RERUN ')"
+check '... says why' yes "$(has "$out" 'PR #51 -> SKIP already-rerun run=9002')"
+
+echo "1 cancelled $HEAD" >"$fix/run-9002.txt"
+echo "1 cancelled $F" >"$fix/run-9054.txt"
+rm -f "$fix"/comments-*.txt
+RERUN_TOKEN=tok-actions sweep
+check 'the run now belongs to another head: not re-run' "no yes" "$(has "$log" 'RERUN 9054') $(has "$out" 'PR #54 -> SKIP rerun-run-changed run=9054')"
+check '... nor queued this sweep' no "$(has "$log" 'ENQUEUE PR_54')"
+
+echo "1 cancelled $HEAD" >"$fix/run-9054.txt"
+rm -f "$fix"/comments-*.txt
+RERUN_TOKEN=tok-actions FAKE_FAIL=rerun sweep
+check 'rerun refused: the fixed warning line' yes "$(has "$out" "::warning title=queue-reentry::cancelled-run rerun failed #51 head=$HEAD run=9002")"
+check "... then GitHub's error" yes "$(has "$out" 'PR #51: HTTP 403: Resource not accessible by integration')"
+check '... and keeps going with the others' yes "$(has "$log" 'RERUN 9054')"
+check '... exit 0' 0 "$rc"
+check '... not counted' yes "$(has "$out" 'Cancelled required runs re-run: 0')"
+
+rm -f "$fix"/comments-*.txt
+RERUN_TOKEN=tok-actions RERUN_MAX_PER_SWEEP=1 sweep
+check 'rerun cap of 1: one re-run' 1 "$(grep -c '^RERUN ' <<<"$log")"
+check '... the oldest arming first' yes "$(has "$log" 'RERUN 9002')"
+check '... the rest deferred by name' yes "$(has "$out" 'Cancelled-run re-runs: 1 a sweep; deferred: #54')"
+check '... and not queued this sweep' no "$(has "$log" 'ENQUEUE PR_54')"
+
+rm "$fix/run-9002.txt" "$fix/run-9054.txt"
+rm -f "$fix"/comments-*.txt
+RERUN_TOKEN=tok-actions sweep
+check 'run unreadable: a warning, nothing re-run' "yes no" "$(has "$out" '::warning::queue-reentry: PR #51: could not read run 9002') $(has "$log" 'RERUN ')"
+check '... nor queued' no "$(has "$log" 'ENQUEUE PR_51')"
+check '... exit 0' 0 "$rc"
+
+# A dispatch limited to one pull request (ONLY_PR).
+echo "1 cancelled $HEAD" >"$fix/run-9002.txt"
+echo "1 cancelled $HEAD" >"$fix/run-9054.txt"
+RERUN_TOKEN=tok-actions ONLY_PR=54 sweep
+check 'ONLY_PR=54: #54 re-run' 1 "$(grep -cx 'RERUN 9054 token=tok-actions' <<<"$log")"
+check '... and no other pull request read or touched' "no no no" "$(has "$log" 'STUCK 51') $(has "$log" 'STUCK 52') $(has "$log" 'RERUN 9002')"
+check '... says so' yes "$(has "$out" 'Only pull request #54')"
+RERUN_TOKEN=tok-actions ONLY_PR='54; x' sweep
+check 'ONLY_PR not a number: a warning, nothing swept' "yes no" "$(has "$out" '::warning::queue-reentry: ONLY_PR is not a pull request number; nothing swept') $(has "$log" 'STUCK')"
+check '... exit 0' 0 "$rc"
+
 # --- arm-verdict: a Dependabot pull request, auto-merge never turned on -------
 
 # Dependabot opened it from a branch of this repository; its head's first check
@@ -785,7 +948,7 @@ arm_of '(.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[] | select(.n
 check 'arm: pr-gates red (Security has not signed): armed anyway, pr-gates holds it' ARM "$out"
 arm_of '.author = {__typename: "User", login: "dependabot"}'
 check 'arm: a user named dependabot is not the bot' 'SKIP not-dependabot' "$out"
-arm_of '.author = {__typename: "User", login: "doriancollier"}'
+arm_of '.author = {__typename: "User", login: "daltonpryce"}'
 check 'arm: not Dependabot, auto-merge never on: not this path' 'SKIP not-dependabot' "$out"
 arm_of '.author = {__typename: "Bot", login: "renovate"}'
 check 'arm: another bot: not this path' 'SKIP not-dependabot' "$out"
@@ -867,7 +1030,7 @@ arm_pr 43 '.isDraft = true'
 arm_pr 44 '.labels.nodes += [{name: "do-not-merge"}]'
 arm_pr 45 '.mergeable = "CONFLICTING"'
 arm_pr 46 ".events = {filteredCount: 2, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}, {__typename: \"AutoMergeDisabledEvent\", createdAt: \"2026-12-22T10:20:00Z\", actor: $ME}]}"
-arm_pr 47 '.author = {__typename: "User", login: "doriancollier"}'
+arm_pr 47 '.author = {__typename: "User", login: "daltonpryce"}'
 arm_pr 48 ".events = {filteredCount: 1, nodes: [{__typename: \"AutoMergeEnabledEvent\", createdAt: \"2026-12-22T10:05:00Z\", actor: $APP}]}"
 arm_pr 49 '.'
 relist_all

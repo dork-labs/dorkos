@@ -201,10 +201,10 @@ const AGENT_SENDER_PREFIX = 'relay.agent.';
 
 /**
  * The sender prefixes a chat binding's own adapters stamp: a person on Telegram
- * or Slack (`relay.human.<platform>.<adapter>...`), or a webhook
- * (`relay.webhook.<adapter>`).
+ * or Slack (`relay.human.<platform>.<adapter>...`). A webhook only sends, so
+ * `relay.webhook.` is never an inbound sender (spec `one-wake-and-watchers` §10.6).
  */
-const BINDING_SENDER_PREFIXES = ['relay.human.', 'relay.webhook.'] as const;
+const BINDING_SENDER_PREFIXES = ['relay.human.'] as const;
 
 /**
  * Who may read a session's transcript, decided by what started it (spec

@@ -19,10 +19,20 @@
  * message written under it lands in a second queue nothing lists and nothing
  * drains.
  *
+ * It also answers which store holds a chat's waiting words (spec
+ * `space-computer-contract` §6.4; step W15): a chat bound to another computer
+ * keeps them in the home's `remote_chat_queue`, served through the same list,
+ * edit, remove, clear and `queue_update` as this Mac's queue. Startup seats the
+ * remote queue here ({@link setRemoteQueueSeat}); with none seated, every chat's
+ * queue is this Mac's, as before. It lives here, not in a file of its own, so
+ * the computer side's import closure does not grow.
+ *
  * @module services/session/resolution/session-key-registry
  */
 import type { SessionStateProjector } from '../session-state-projector.js';
 import { peekProjector } from '../session-state-projector.js';
+import type { QueuedMessage } from '@dorkos/shared/schemas';
+import type { MoveTarget } from '../message-queue-store.js';
 
 /** Later-learned session id → the id its dispatcher state is filed under. */
 const sessionAliases = new Map<string, string>();
@@ -117,4 +127,38 @@ export function resetSessionKeys(): void {
 /** A fresh launch must still own both the dispatcher key and the durable queue key. */
 export function isOriginalChat(sessionId: string): boolean {
   return primaryOf(sessionId) === sessionId && queueKeyOf(sessionId) === sessionId;
+}
+
+/** The remote queue, as the queue API asks it. */
+export interface RemoteQueueSeat {
+  /** Whether the chat's queue is the remote one (its binding, else its agent's placement). */
+  owns(sessionId: string): boolean;
+  list(sessionId: string): QueuedMessage[];
+  edit(
+    sessionId: string,
+    messageId: string,
+    edit: { content?: string; move?: MoveTarget }
+  ): QueuedMessage | undefined;
+  remove(sessionId: string, messageId: string): QueuedMessage | undefined;
+  clear(sessionId: string): QueuedMessage[];
+}
+
+let seated: RemoteQueueSeat | undefined;
+
+/**
+ * Seat (or clear) the remote queue. Startup calls it once.
+ *
+ * @param seat - The remote queue, or `undefined`.
+ */
+export function setRemoteQueueSeat(seat: RemoteQueueSeat | undefined): void {
+  seated = seat;
+}
+
+/**
+ * The remote queue when it holds this chat's words, else `undefined`.
+ *
+ * @param sessionId - The chat.
+ */
+export function remoteQueueFor(sessionId: string): RemoteQueueSeat | undefined {
+  return seated?.owns(sessionId) ? seated : undefined;
 }

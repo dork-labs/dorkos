@@ -80,7 +80,9 @@ export interface NotifyDmRooms {
   post(
     roomId: string,
     viewer: RoomViewer,
-    input: { authorId: string; text: string; sessionId?: string }
+    input: { authorId: string; text: string; sessionId?: string },
+    unverifiedAgent?: boolean,
+    authorBound?: { marks: { outsider?: true } }
   ): { id: string };
 }
 
@@ -151,11 +153,13 @@ export type NotifyDmOutcome =
  *   server resolved it — never a value the model supplied.
  * @param input.message - What the agent wants the person to read.
  * @param input.sessionId - The session that wrote it, when a turn did.
+ * @param input.marked - The words came from a turn that read outside words: the entry keeps that
+ *   mark, so a later reader of this DM reads them as marked (spec `fewer-asks` §8.2.1).
  * @param deps - Rooms, authors, mesh and the owner's author id.
  * @returns Where it landed, or a structured reason it did not. Never throws.
  */
 export function deliverNotifyDm(
-  input: { agentId: string; message: string; sessionId?: string },
+  input: { agentId: string; message: string; sessionId?: string; marked?: boolean },
   deps: NotifyDmDeps
 ): NotifyDmOutcome {
   const log = deps.logger ?? createTaggedLogger('NotifyDM');
@@ -207,11 +211,18 @@ export function deliverNotifyDm(
     );
     // The session it was written from rides on the entry, so the agent's Direct
     // chat can tell its own words from a ping sent from elsewhere (rule S12).
-    const entry = deps.rooms.post(room.id, viewer, {
-      authorId: author.id,
-      text: input.message,
-      ...(input.sessionId && { sessionId: input.sessionId }),
-    });
+    // Words from a marked turn keep the mark on the entry, for whoever reads this DM later.
+    const entry = deps.rooms.post(
+      room.id,
+      viewer,
+      {
+        authorId: author.id,
+        text: input.message,
+        ...(input.sessionId && { sessionId: input.sessionId }),
+      },
+      false,
+      input.marked === true ? { marks: { outsider: true } } : undefined
+    );
     const directChatId = directChatFor(deps, room.id, log);
     return { ok: true, roomId: room.id, entryId: entry.id, ...(directChatId && { directChatId }) };
   } catch (err) {

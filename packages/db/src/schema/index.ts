@@ -33,6 +33,7 @@ export * from './programs/program-callers.js';
 export * from './unclaimed-chats.js';
 export * from './connectors/connections.js';
 export * from './connectors/connector-events.js';
+export * from './connectors/connector-event-app-routes.js';
 export * from './connectors/connector-review-requests.js';
 export * from './connectors/connector-usage.js';
 export * from './connectors/connector-execution-state.js';

@@ -9,7 +9,7 @@ import {
   sessionMetadata,
   type Db,
 } from '@dorkos/db';
-import type { AgentRuntimeLike } from '@dorkos/relay';
+import type { RelayHeldRuntime } from '../relay-turns/port-runtime.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { RelayEnvelopeSchema } from '@dorkos/shared/relay-schemas';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
@@ -107,7 +107,7 @@ async function open(findSession?: AgentRuntime['findSession']) {
         return { messageId: 'dispatch', deliveredTo: 1 };
       },
     },
-    agentRuntimes: new Map<string, AgentRuntimeLike>([
+    agentRuntimes: new Map<string, RelayHeldRuntime>([
       ['opencode', opencode],
       ['claude-code', claude],
     ]),

@@ -76,6 +76,8 @@ function depsOf(
     docThread: testDocThread(),
     agentFolderOf: (id) => agents[id],
     agentIdOf: (folder) => (folder === JUNIPER_FOLDER ? JUNIPER_ID : undefined),
+    agentNameOf: () => undefined,
+    roomOfChat: () => undefined,
     turnReadOutsideWords: () => false,
     recordMarkRefused: () => undefined,
     markOutside: () => undefined,

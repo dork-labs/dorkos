@@ -16,9 +16,7 @@ import { PackageNameSchema } from '@dorkos/marketplace';
 import {
   CapabilityToolError,
   defineCapability,
-  type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
-import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
 import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
 import {
@@ -27,21 +25,10 @@ import {
   RevertRefusedError,
 } from '../flows/update-installed.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
+import { marketplaceOf } from './marketplace-read-capabilities.js';
 
 /** The gate's answer when the earlier version is not the one the list showed. */
 const CHANGED = 'changed';
-
-/**
- * The marketplace's services, or a throw when the marketplace did not start.
- *
- * @param deps - The composed dependency bag.
- */
-function marketplaceOf(deps: CapabilityDeps): MarketplaceMcpDeps {
-  if (!deps.marketplaceDeps || deps.marketplaceDeps.isOff?.()) {
-    throw new Error('The marketplace is unavailable.');
-  }
-  return deps.marketplaceDeps;
-}
 
 /** What the person sends: the installation, and the earlier version as the list showed it. */
 const RevertInputSchema = z
@@ -95,6 +82,7 @@ export const marketplaceRevertUpdateCapability = defineCapability({
     http: {
       method: 'post',
       path: '/api/marketplace/packages/{name}/reversal',
+      precheck: 'marketplace',
       success: 200,
       audience: 'person',
     },

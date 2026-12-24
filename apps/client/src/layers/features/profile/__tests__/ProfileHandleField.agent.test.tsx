@@ -54,13 +54,13 @@ describe('the Handle field on an agent you manage', () => {
   });
 
   it('draws the server’s own sentence for a look-alike, naming whose', async () => {
-    const sentence = '@d0rian looks too much like @dorian. Pick a different one.';
+    const sentence = '@0rion looks too much like @orion. Pick a different one.';
     mount(WARDEN);
     vi.mocked(transport.setAuthorHandle).mockRejectedValueOnce(
       Object.assign(new Error(sentence), { code: 'handle_lookalike' })
     );
 
-    submit('d0rian');
+    submit('0rion');
 
     expect(await screen.findByText(sentence)).toBeTruthy();
   });

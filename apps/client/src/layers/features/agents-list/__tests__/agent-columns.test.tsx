@@ -74,12 +74,12 @@ describe('the fleet table', () => {
   });
 
   it('names the person an agent belongs to', () => {
-    renderTable([row({ id: '1', name: 'scout', managedBy: '@dorian' })]);
+    renderTable([row({ id: '1', name: 'scout', managedBy: '@dalton' })]);
 
     // Read out of the attribution cell itself. An unscoped text match would
     // also pass if the label leaked into the identity cell, which is exactly
     // the mistake worth catching.
-    expect(managedByCells()).toEqual(['@dorian']);
+    expect(managedByCells()).toEqual(['@dalton']);
   });
 
   it('draws a dash when nothing owns the agent', () => {

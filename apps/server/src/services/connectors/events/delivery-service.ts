@@ -11,6 +11,24 @@ import type { ConnectorEventProtectionPort } from './ingress-service.js';
 import type { ActiveEventSubscription, ConnectorSubscriptionStore } from './subscription-store.js';
 import type { ManagedEventConsentAuthority } from './grant-port.js';
 import type { ConnectorEventSessionSourceAdapter } from './session-source-adapter.js';
+import type { ExtensionConnectionEvents } from '../../extensions/connections/extension-connection-events.js';
+import { ConnectorEventAppRoutes } from './app-routes.js';
+import {
+  AppEventNotDeliveredError,
+  appNotThere,
+  deliverToApp,
+  type AppEventDelivery,
+  type DeliveryRefusal,
+} from './app-delivery.js';
+
+/** No mini app receives: a routed event is kept for a later delivery. */
+const NO_APPS: Pick<ExtensionConnectionEvents, 'deliver'> = { deliver: async () => 'no_handler' };
+
+/**
+ * The most events for mini apps one pass hands over. They go after every other
+ * row, so a slow mini app never holds up an agent's chat, and each is bounded.
+ */
+const ROUTED_PER_PASS = 5;
 
 /** Fixed room destination boundary; callbacks run in RoomStore's append transaction. */
 export interface ConnectorEventRoomDestination {
@@ -44,6 +62,8 @@ export interface ConnectorEventDeliveryOptions {
   channels: ConnectorEventChannelDestination;
   /** Current owner/agent/destination permission; synchronous for the final transaction. */
   authorize(owner: ConnectorOwnerAuthority, scope: ActiveEventSubscription): boolean;
+  /** Where routed events meet their mini app (the server wires its one registry). Left out, a routed event waits as for a mini app that is off. */
+  apps?: AppEventDelivery;
   now?: () => string;
 }
 
@@ -51,8 +71,10 @@ export interface ConnectorEventDeliveryOptions {
 export class ConnectorEventDeliveryService {
   private running: Promise<number> | undefined;
   private readonly now: () => string;
+  private readonly appRoutes: ConnectorEventAppRoutes;
   constructor(private readonly options: ConnectorEventDeliveryOptions) {
     this.now = options.now ?? (() => new Date().toISOString());
+    this.appRoutes = new ConnectorEventAppRoutes(options.subscriptions.db);
   }
 
   /** Reconcile up to one bounded page, sharing concurrent maintenance calls. */
@@ -66,27 +88,46 @@ export class ConnectorEventDeliveryService {
 
   private async recoverOnce(signal: AbortSignal, limit: number): Promise<number> {
     this.options.sessions.sweepPreparations(this.now());
+    // Agents', rooms' and channels' rows first; then a few for mini apps in
+    // what is left of the page. A routed row waits for a pass that isn't full.
+    const unrouted = await this.drain(signal, limit, 'unrouted');
+    return (
+      unrouted + (await this.drain(signal, Math.min(ROUTED_PER_PASS, limit - unrouted), 'routed'))
+    );
+  }
+
+  /** Deliver up to `limit` rows of one kind, one at a time, until the pass aborts. */
+  private async drain(
+    signal: AbortSignal,
+    limit: number,
+    only: 'routed' | 'unrouted'
+  ): Promise<number> {
     let count = 0;
     for (; count < limit && !signal.aborted; count++) {
       const now = this.now();
       const row = this.options.inbox.claimNext(
         randomUUID(),
         now,
-        new Date(Date.parse(now) + 60_000).toISOString()
+        new Date(Date.parse(now) + 60_000).toISOString(),
+        only
       );
       if (!row) break;
       try {
         await this.deliver(row, signal);
-      } catch {
+      } catch (error) {
         // Once marked dispatched, fail quarantines instead of retrying an
         // uncertain external effect. Before dispatch this is a bounded retry.
+        // A mini app that is off or not listed yet is tried again at the
+        // longest step; one that was too slow takes the bounded retry.
+        const off = error instanceof AppEventNotDeliveredError;
         this.options.inbox.fail(
           row.id,
           row.leaseOwner,
           this.now(),
-          'event_destination_unavailable',
+          off ? 'event_app_unavailable' : 'event_destination_unavailable',
           new Date(
-            Date.parse(this.now()) + Math.min(300_000, 1_000 * 2 ** Math.min(row.attemptCount, 8))
+            Date.parse(this.now()) +
+              (off ? 300_000 : Math.min(300_000, 1_000 * 2 ** Math.min(row.attemptCount, 8)))
           ).toISOString()
         );
       }
@@ -100,6 +141,15 @@ export class ConnectorEventDeliveryService {
       this.options.inbox.fail(row.id, row.leaseOwner, this.now(), 'event_authority_changed');
       return;
     }
+    // A routed subscription goes only to its mini app, never an agent's chat (§10.3).
+    // Routed is the subscription's own immutable column; a routed one whose
+    // route row is missing or disagrees is refused, never sent to an agent.
+    const route = this.appRoutes.routeOf(row.subscriptionId);
+    if (route.kind === 'refused') {
+      this.options.inbox.fail(row.id, row.leaseOwner, this.now(), 'event_authority_changed');
+      return;
+    }
+    if (route.kind === 'app') return this.deliverRouted(row, scope, route.extensionId, signal);
     if (scope.destinationKind === 'agent') {
       const ref = {
         kind: 'connector_event' as const,
@@ -166,6 +216,61 @@ export class ConnectorEventDeliveryService {
     } else if (result.state === 'outcome_unknown')
       this.options.inbox.quarantine(row.id, this.now());
     else this.options.inbox.fail(row.id, row.leaseOwner, this.now(), 'event_destination_refused');
+  }
+
+  private async deliverRouted(
+    row: LeasedConnectorEvent,
+    scope: ActiveEventSubscription,
+    extensionId: string,
+    signal: AbortSignal
+  ): Promise<void> {
+    const protector = await this.options.protection.resolve(row.providerInstanceId);
+    if (!protector || row.payloadProtection !== 'encrypted')
+      throw new Error('Event content unavailable.');
+    const content = protector.reveal(row.normalizedPayload, row, Date.parse(this.now()));
+    const expected = stableStringify(scope);
+    const apps = this.options.apps;
+    const check = {
+      extensionId,
+      connectionId: scope.id,
+      service: scope.toolkit,
+      eventType: scope.definition.eventType,
+    };
+    // The copy as it is now, not just its id (§10.3): checked here and again
+    // after the handler resolves, inside the same final authority check.
+    const refusal = () => apps?.whyRefused(check) ?? null;
+    const authorize = () =>
+      !signal.aborted && stableStringify(this.current(row)) === expected && refusal() === null;
+    const refused = refusal();
+    // No copy in the extension list yet (its first scan, or a failed start) is
+    // not an uninstall: the event waits. Removal ends routes through its port.
+    if (refused === 'not_ready') throw appNotThere(this.options.subscriptions.db, row, 'not_ready');
+    if (refused) return this.lapse(row.subscriptionId, refused);
+    if (!authorize()) {
+      this.options.inbox.fail(row.id, row.leaseOwner, this.now(), 'event_authority_changed');
+      return;
+    }
+    await deliverToApp({
+      row,
+      scope,
+      extensionId,
+      content,
+      inbox: this.options.inbox,
+      db: this.options.subscriptions.db,
+      apps: apps?.events ?? NO_APPS,
+      authorize,
+      signal,
+      now: this.now,
+    });
+  }
+
+  /** A mini app that may no longer receive loses the subscription: revoked locally and on the hosted side. */
+  private lapse(subscriptionId: string, reason: DeliveryRefusal): void {
+    const db = this.options.subscriptions.db;
+    db.transaction(() => {
+      for (const ended of this.appRoutes.endSubscription(subscriptionId, this.now(), reason))
+        if (ended.managed) this.options.apps?.stage(ended.subscriptionId, ended.scopeVersion);
+    });
   }
 
   private current(row: LeasedConnectorEvent): ActiveEventSubscription | undefined {

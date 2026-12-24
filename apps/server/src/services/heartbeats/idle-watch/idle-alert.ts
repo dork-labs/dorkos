@@ -3,7 +3,7 @@
  * has run for {@link IDLE_ALERT_AFTER_MS} while open work is still there.
  *
  * On 2026-11-02, from about 08:00Z to 13:06Z, no chat ran while 10 PRs were open, and nobody
- * noticed until Dorian looked. The beats (DOR-3674) wake one agent at a time; this is the
+ * noticed until the owner looked. The beats (DOR-3674) wake one agent at a time; this is the
  * computer-wide backstop a person sees.
  *
  * - **What counts as running:** any agent chat mid-turn on this computer, a beat's turn

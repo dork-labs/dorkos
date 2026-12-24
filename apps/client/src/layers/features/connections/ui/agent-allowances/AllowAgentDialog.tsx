@@ -19,7 +19,8 @@ import {
   SelectValue,
   Skeleton,
 } from '@/layers/shared/ui';
-import { useAllowAgentWrites, useAllowanceTeams } from '../../model/use-agent-allowances';
+import { useAllowanceTeams } from '@/layers/entities/connectors';
+import { useAllowAgentWrites } from '../../model/use-agent-allowances';
 
 /** An agent the yes could be given to. */
 export interface AllowanceCandidate {

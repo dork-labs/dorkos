@@ -56,7 +56,7 @@ describe('ExtensionManifestSchema tools and skills', () => {
   });
 
   it('keeps capabilities meaning event subscriptions beside tools', () => {
-    // Purpose: Decision for Dorian 3 — `tools` is a new key; the existing
+    // Purpose: Decision for the owner 3 — `tools` is a new key; the existing
     // `capabilities` key still declares events and nothing else.
     const result = ExtensionManifestSchema.safeParse(
       manifest({ tools: [sendTool()], capabilities: { events: ['session'] } })

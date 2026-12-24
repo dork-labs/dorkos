@@ -1,0 +1,24 @@
+2026-12-09T12:34:17.4674409Z ##[group]Run set +e
+2026-12-09T12:34:17.4674655Z [36;1mset +e[0m
+2026-12-09T12:34:17.4674904Z [36;1mpnpm --filter @dorkos/e2e run e2e --shard=6/6[0m
+2026-12-09T12:34:17.4675199Z [36;1mcode=$?[0m
+2026-12-09T12:34:17.4717453Z ##[endgroup]
+2026-12-09T12:35:07.7745580Z [API server] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 12 } request
+2026-12-09T12:35:07.7876228Z [API server] … more output held back; its last 40 lines print if the run fails
+2026-12-09T12:35:08.0817722Z [API server (test-mode)] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 25 } request
+2026-12-09T12:35:08.0914183Z [API server (test-mode)] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 3 } request
+2026-12-09T12:35:08.1625598Z [API server (test-mode)] … more output held back; its last 40 lines print if the run fails
+2026-12-09T12:35:14.6932863Z balanced shard 6/6: 25 of 154 spec units, ~14.1 min of tests (shards: 14.1 / 14.1 / 14.1 / 14.1 / 14.1 / 14.1 min); 3 unit(s) estimated without their own timing
+2026-12-09T12:35:14.6948895Z webServer legs, every webServer leg answered; tests begin at +56s: API server first +12s, last +52s, 170 line(s); Vite Client first +15s, last +15s, 39 line(s); API server (test-mode) first +26s, last +52s, 202 line(s); Vite Client (test-mode) first +29s, last +29s, 39 line(s); API server (production) first +40s, last +49s, 128 line(s)
+2026-12-09T12:47:40.3457620Z 
+2026-12-09T12:47:40.3498326Z ##[error]  1) [chromium-mock] › tests/chat-mock.spec.ts:635:3 › Extensions — live remount on agent/cwd switch (DOR-363) › switching agents with no scoped extension is a pure SPA transition (no reload) 
+    Error: apiRequestContext.get: read ECONNRESET
+    Call log:
+      - → GET http://localhost:4243/api/session-locations/744bb1dd-9871-4799-bf4d-0ac9c943572e
+        - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36
+        - accept: */*
+        - accept-encoding: gzip,deflate,br
+
+
+      654 |           const sessionId = url.searchParams.get('session');
+2026-12-09T12:51:08.2874895Z ##[error]Process completed with exit code 1.

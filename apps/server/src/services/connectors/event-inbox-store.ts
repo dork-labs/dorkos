@@ -126,8 +126,16 @@ export class ConnectorEventInboxStore {
     });
   }
 
-  /** Atomically claim the next eligible event and exclude concurrent workers. */
-  claimNext(workerId: string, now: string, leasedUntil: string): LeasedConnectorEvent | undefined {
+  /**
+   * Atomically claim the next eligible event and exclude concurrent workers.
+   * `only` narrows it to events for a mini app (`routed`) or for anything else.
+   */
+  claimNext(
+    workerId: string,
+    now: string,
+    leasedUntil: string,
+    only?: 'routed' | 'unrouted'
+  ): LeasedConnectorEvent | undefined {
     if (
       !Number.isFinite(Date.parse(now)) ||
       !Number.isFinite(Date.parse(leasedUntil)) ||
@@ -171,6 +179,7 @@ export class ConnectorEventInboxStore {
                (state = 'received' AND (next_attempt_at IS NULL OR next_attempt_at <= ?)) OR
                (state = 'leased' AND leased_until <= ?)
              ) AND NOT EXISTS (SELECT 1 FROM session_message_acceptance_receipts acceptance WHERE acceptance.source_kind = 'connector_event' AND acceptance.source_id = connector_event_inbox.id)
+             ${only ? `AND ${only === 'routed' ? '' : 'NOT'} EXISTS (SELECT 1 FROM connector_event_subscriptions s WHERE s.id = connector_event_inbox.subscription_id AND s.routed_extension_id <> '')` : ''}
              ORDER BY received_at, id
              LIMIT 1
            )

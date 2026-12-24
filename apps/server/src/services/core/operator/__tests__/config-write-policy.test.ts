@@ -74,6 +74,7 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       // How long Activity keeps the history a person reviews (spec `audit-trail`).
       'activity.retentionDays',
       'agents.defaultDirectory',
+      'agents.dorkBot',
       'auth.enabled',
       'browser.enabled',
       'cloud.credits.agents',
@@ -192,7 +193,7 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'permissions.trustedStoresAppliedAt',
       'permissions.upgradeSweptVersion',
       // The record of WHO wrote the display name, not the name itself — which
-      // stays agent-writable, because DorkBot saving "call me Dorian" is the
+      // stays agent-writable, because DorkBot saving "call me Dalton" is the
       // onboarding flow (DOR-1022). An agent able to write these could stamp its
       // own suggestion `operator` and erase the only sign the name was proposed.
       'profile.displayNameSource.agentName',

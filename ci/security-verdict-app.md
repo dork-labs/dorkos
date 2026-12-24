@@ -19,12 +19,12 @@ reader switch in the same merge. With the App pinned, the posting job enters the
 
 Switching it on, in this order:
 
-1. **Dorian** creates the App from
+1. **The owner** creates the App from
    [`security-verdict-app.manifest.json`](security-verdict-app.manifest.json) via
    [GitHub's manifest flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)
    (statuses write, metadata read, no events, no webhook), installs it on **dorkos
    only**, and makes a private key.
-2. **Dorian** creates the environment `security-verdict` with deployment branches
+2. **The owner** creates the environment `security-verdict` with deployment branches
    limited to `main`, and adds two environment secrets: `SECURITY_VERDICT_APP_CLIENT_ID`
    (the App's client id) and `SECURITY_VERDICT_APP_PRIVATE_KEY` (the key's PEM). They go
    nowhere else.

@@ -16,6 +16,7 @@ import {
   StartTurnInputSchema,
   type StartTurnInput,
 } from '@dorkos/shared/turn-port';
+import { TurnCommandIntentSchema } from '@dorkos/shared/turn-command-intent';
 import { RoomHoldSchema } from '../room-hold.js';
 
 const fields = StartTurnInputSchema.shape;
@@ -50,6 +51,10 @@ export const StartPayloadSchema = z
     // A protected source's start (T11b): marked, and its claim's carry when handed over.
     protectedWords: fields.protectedWords,
     handoffCarry: fields.handoffCarry,
+    // Which command intent the run is, never its instructions: those are
+    // words, held in this process only (`turn-port.ts`), so a restart loses
+    // them and the notice can say which start was lost (W9).
+    commandIntent: TurnCommandIntentSchema.pick({ id: true }).optional(),
     content: fields.content.optional(),
   })
   .transform(({ content: _content, ...payload }) => payload);
@@ -74,9 +79,11 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
     askedByRef: _askedByRef,
     // A page's events cross only on the hand-over request, never in a saved start (T11b).
     docEvents: _docEvents,
+    commandIntent,
     room,
-    ...payload
+    ...rest
   } = start;
+  const payload = commandIntent ? { ...rest, commandIntent: { id: commandIntent.id } } : rest;
   if (!room) return payload;
   const { context: _context, ...saved } = room;
   return { ...payload, room: saved };
