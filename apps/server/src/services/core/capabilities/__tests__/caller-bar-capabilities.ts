@@ -140,5 +140,10 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'runtimes.add_never_use_folder': 'account-owner',
   'runtimes.remove_never_use_folder': 'account-owner',
   'runtimes.confirm_signin': 'account-owner',
+  // Which Claude accounts work in which projects (DOR-4978): the person bar the hand routes ran.
+  'runtimes.set_project_accounts': 'person',
+  'runtimes.set_account_only_projects': 'person',
+  'runtimes.set_account_no_auto_move': 'person',
+  'runtimes.set_account_agents_may_pick': 'person',
   'runtimes.keep_credits_out_of_project': 'person',
 };

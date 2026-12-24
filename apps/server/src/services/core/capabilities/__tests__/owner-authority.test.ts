@@ -184,7 +184,8 @@ describe('who declares a bar, and who mints its proof', () => {
         if (statSync(file).isDirectory()) walk(file);
         else if (
           /\.ts$/.test(name) &&
-          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(/.test(
+          // The decision-authority pass is defined in its own file, so only a call counts there.
+          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(|(?<!function )decisionAuthorityPassed\(/.test(
             readFileSync(file, 'utf8')
           )
         ) {

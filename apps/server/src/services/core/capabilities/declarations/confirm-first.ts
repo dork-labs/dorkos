@@ -157,8 +157,11 @@ export interface FrontDoorConfirmFirst<Input = unknown> extends ConfirmFirstComm
   readonly subject: string;
   /**
    * Build the sheet for one held call, from its parsed input and what the
-   * server holds now; it may wait on a lookup. Throw a `CapabilityToolError` to
-   * refuse before anything is held: whatever a password could not change.
+   * server holds now. Its third argument is the call's {@link HoldCall}
+   * (`request`, `identity`, `approval`), as `when` gets it, and it may return a
+   * promise; `when`'s rules (`readsRequest`, the re-run on confirm) are on
+   * {@link HoldDecision}. Throw a `CapabilityToolError` to refuse before
+   * anything is held: whatever a password could not change.
    */
   readonly sheet: (
     deps: CapabilityDeps,

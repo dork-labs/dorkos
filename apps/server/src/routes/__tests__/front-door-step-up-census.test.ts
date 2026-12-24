@@ -213,8 +213,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // DOR-4355 M3's route files are in M3_GROUPS, judged per route. These are their helpers.
   'connector-step-up.ts': 'Shared connector hold helpers; their routes are in M3_GROUPS.',
   'task-arm-raise.ts': 'The task raise rules and holds (HOLD_HELPERS); their routes are checked.',
-  'account-eligibility-hold.ts':
-    'The account widening hold (HOLD_HELPERS); its routes are checked.',
   'relay-adapter-grants.ts': 'The approver/DM list rules, used by relay-adapter-setting-routes.ts.',
   // Not held: decided writes that are not a lasting grant, each a call for Security to confirm.
   'agents.ts':
@@ -232,7 +230,6 @@ const ROUTERS = new Set(['router', 'app']);
  */
 const HOLD_HELPERS = new Map([
   ['holdBindingRaise', 'relay-binding-step-up'],
-  ['holdAccountWidening', 'account-eligibility-hold'],
   ['holdCredentialSave', 'runtimes-http'],
   ['holdTaskArm', 'task-arm-raise'],
   ['holdTaskRaise', 'task-arm-raise'],
