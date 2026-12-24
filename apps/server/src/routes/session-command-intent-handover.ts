@@ -126,9 +126,9 @@ export async function handOverIntent(
   const ownRefusal =
     answer.kind === 'waiting' && answer.waitReason ? OWN_REFUSALS[answer.waitReason] : undefined;
   if (answer.kind === 'waiting' && ownRefusal) {
-    // Taken back at once; a launch already under way runs, and says so.
+    // Taken back at once. A launch already under way, or no port to take it back, runs: 202.
     const port = turns.port();
-    const taken = port?.withdraw(answer.runId, REFUSED_AT_ONCE) !== false;
+    const taken = port !== undefined && port.withdraw(answer.runId, REFUSED_AT_ONCE);
     if (taken || port?.get(answer.runId)?.status === 'cancelled') return ownRefusal(c);
     return c.json({ sessionId }, 202);
   }
