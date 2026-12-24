@@ -35,7 +35,7 @@ type Owed = 'drop' | 'stop';
 const UNCONFIRMED: InterruptReceipt = { outcome: 'unconfirmed', runtime: 'unknown' };
 
 /** The home's rules copies, as a stop reaches them. */
-export type StopRules = Pick<HomeRules, 'dropRules' | 'views'>;
+export type StopRules = Pick<HomeRules, 'dropRules' | 'views' | 'itemStopped'>;
 
 /** The stops one remote face sends, and what it owes its computer for those it could not. */
 export class RemoteStops {
@@ -70,6 +70,8 @@ export class RemoteStops {
       }
       return UNCONFIRMED;
     }
+    // One item stopped: its run's background copy no longer names it, before the stop goes (W17).
+    if (!whole) await this.rules.itemStopped(channel, runId, backgroundWorkId);
     const request: TurnStopRequest = {
       op: 'turn.stop',
       runId,

@@ -374,3 +374,36 @@ describe('a report ahead of the home’s clock (D18)', () => {
     expect(ahead).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('a remote turn’s end (G13)', () => {
+  it('is told once, with the run ended, from the boot that owns it', () => {
+    const turnEnded = vi.fn<NonNullable<RemoteFactPorts['turnEnded']>>();
+    receiver = receiverWith({ turnEnded });
+    const run = runOf(chat(), 'running');
+    send({ kind: 'ended', runId: run.id, ending: 'completed' });
+    send({ kind: 'ended', runId: run.id, ending: 'completed' }, BOOT, ulid(NOW + 1));
+    expect(turnEnded).toHaveBeenCalledTimes(1);
+    expect(turnEnded.mock.calls[0]![0]).toMatchObject({ id: run.id, status: 'ended' });
+    expect(turnEnded.mock.calls[0]![1]).toEqual({ hostId: HOST, bootId: BOOT });
+  });
+
+  it('takes no item registered after the turn ended (C10)', () => {
+    const run = runOf(chat(), 'running');
+    const work = createRunBackgroundWork(db, store);
+    const item = (backgroundWorkId: string) =>
+      work.register({
+        kind: 'background_work_registered',
+        actor: { kind: 'agent', agentId: AGENT },
+        at: NOW,
+        runId: run.id,
+        backgroundWorkId,
+        workKind: 'bash',
+        label: 'Build',
+        startedAt: NOW,
+      });
+    expect(item('while-running')).toBe(true);
+    send({ kind: 'ended', runId: run.id, ending: 'completed' });
+    expect(item('after-the-end')).toBe(false);
+    expect(work.itemsOf(run.id)).toEqual(['while-running']);
+  });
+});

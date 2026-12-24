@@ -107,6 +107,7 @@ export function recordedControls(face: RemoteComputerFace, hostRef: string): Rem
       });
       return applied;
     },
+    isLive: (runId, ownerBootId) => face.isLive(runId, ownerBootId),
   };
 }
 

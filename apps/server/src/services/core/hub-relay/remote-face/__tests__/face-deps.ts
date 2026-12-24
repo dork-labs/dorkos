@@ -11,6 +11,8 @@ export function ackedRules(): RemoteFaceDeps['rules'] {
     putRules: async () => ({ ok: true, version: 1 }),
     dropRules: async () => ({ ok: true }),
     resendUnacknowledged: async () => {},
+    dropExpired: async () => {},
+    itemStopped: async () => null,
     views: new CopyViews(() => 0),
   };
 }

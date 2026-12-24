@@ -69,6 +69,7 @@ beforeEach(() => {
       asked.push({ op: 'answer', runId, requests: requestsOn(runId) });
       return true;
     },
+    isLive: () => 'live',
   };
   installRemoteRunRouting({
     leases,

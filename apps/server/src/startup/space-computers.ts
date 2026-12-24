@@ -86,6 +86,8 @@ import {
 import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
 import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
 import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
+import { withDraftLines } from '../services/runs/remote-runs/remote-drafts.js';
+import { installRunComputerNames } from '../services/runs/run-view.js';
 import { setRemoteQueueSeat } from '../services/session/remote-queue/remote-queue-seat.js';
 import { RemoteWaitWaker } from '../services/runs/remote-runs/remote-waits.js';
 import type { RemoteComputerState } from '../services/runs/remote-runs/remote-admission.js';
@@ -371,7 +373,8 @@ function seatRemoteQueue(db: Db): void {
   const bindings = new ChatComputerBindings(db);
   setRemoteQueueSeat({
     owns: (sessionId) => bindings.get(sessionId) !== undefined,
-    list: (sessionId) => queue.list(sessionId),
+    // A restored draft says why its words came back, naming the computer as the home does (W17).
+    list: (sessionId) => withDraftLines(db, queue.list(sessionId), computerNameOfRef),
     edit: (sessionId, messageId, edit) => queue.edit(sessionId, messageId, edit),
     remove: (sessionId, messageId) => queue.remove(sessionId, messageId),
     clear: (sessionId) => queue.clear(sessionId),
@@ -464,6 +467,7 @@ export async function startSpaceComputers(input: {
   homeComputers.onReport((computerId) => {
     sync.reportApplied(computerId);
     reconcileRemoteRuns(ports.hostOf(computerId), computerId);
+    installRunComputerNames(computerNameOfRef);
     waker.noteState(computerId, remoteComputerStateOf(computerId));
   });
   setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();

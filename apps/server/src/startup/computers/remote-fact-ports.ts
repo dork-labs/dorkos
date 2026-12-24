@@ -21,6 +21,7 @@ import type {
 } from '../../services/runs/remote-runs/remote-facts.js';
 import { remoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { computerRecordOfRef } from '../space-computers.js';
+import { remoteTurnEnded } from './remote-turn-end.js';
 
 /** Who reads a row about one computer: the person who linked it, when a person did. */
 function readersOf(hostRef: string) {
@@ -124,5 +125,6 @@ export function remoteFactPorts(
       });
     },
     opened: recordRemoteRunOpened,
+    turnEnded: remoteTurnEnded,
   };
 }

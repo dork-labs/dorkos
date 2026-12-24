@@ -29,7 +29,11 @@ import type {
   TurnPermissionCeiling,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
-import { READ_ONLY_LEVEL, stricterLevel } from '@dorkos/shared/permission-semantics';
+import {
+  READ_ONLY_LEVEL,
+  mergeTeammateOrigins,
+  stricterLevel,
+} from '@dorkos/shared/permission-semantics';
 import type { TurnRules } from '@dorkos/shared/turn-rules';
 import type { RulesCopy } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../../lib/logger.js';
@@ -108,6 +112,35 @@ export class RemoteRunRules {
   keep(runId: string, inputs: RemoteRunInputs): void {
     const before = this.kept.get(runId);
     this.kept.set(runId, { inputs, level: before?.level, read: before?.read ?? false });
+  }
+
+  /**
+   * Add marks a run picked up since its start: only ever more, never fewer
+   * (W17, a background copy at its turn's end).
+   *
+   * @param runId - The run.
+   * @param marks - The marks it carries now.
+   */
+  addMarks(runId: string, marks: Pick<TurnPermissionLevel, 'outsider' | 'teammate'>): void {
+    const kept = this.kept.get(runId);
+    if (!kept) return;
+    const had = kept.inputs.marks ?? {};
+    const teammate = mergeTeammateOrigins(had.teammate, marks.teammate);
+    const merged: Pick<TurnPermissionLevel, 'outsider' | 'teammate'> = {
+      ...(had.outsider || marks.outsider ? { outsider: true as const } : {}),
+      ...(teammate !== undefined ? { teammate } : {}),
+    };
+    this.kept.set(runId, { ...kept, inputs: { ...kept.inputs, marks: merged } });
+  }
+
+  /**
+   * Whether this process keeps a run's inputs: after a home restart it keeps
+   * none until the run's copy is built again from its row (W17).
+   *
+   * @param runId - The run.
+   */
+  keeps(runId: string): boolean {
+    return this.kept.has(runId);
   }
 
   /**

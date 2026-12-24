@@ -127,6 +127,7 @@ describe('a pause of an agent with a run on another computer (O20, W16)', () => 
           return { outcome: 'closed', runtime: 'claude-code' };
         },
         answer: async () => false,
+        isLive: () => 'unknown',
       }),
     });
     const toldMac: string[][] = [];
