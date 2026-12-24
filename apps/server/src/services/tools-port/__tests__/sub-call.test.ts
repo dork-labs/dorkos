@@ -59,6 +59,7 @@ function recordRow(tool: string, outcome: 'ok' | 'refused'): void {
 const source = (): ToolSource => ({
   tools: () => [],
   has: (name) => name === OUTER,
+  capabilityIdOf: (name) => (name === OUTER ? 'ui.read_canvas_document' : undefined),
   invoke: async (name, _input, caller, _signal, frozen, door) => {
     invoked.push(name);
     decidedOn.push({ caller, frozen });
@@ -219,5 +220,61 @@ describe('a tool’s inner calls', () => {
     });
     await plain.call(ctx(id), caller(id), OUTER, {}, new AbortController().signal);
     expect(rows().at(-1)!.links).toEqual({});
+  });
+});
+
+/** Listed names and the capability ids behind them, as the registry's source resolves them. */
+const LISTED: Record<string, string> = {
+  control_ui: 'ui.control',
+  get_ui_state: 'ui.state',
+  read_canvas_document: 'ui.read_canvas_document',
+  browser_click: 'ui.click',
+};
+
+/** A source whose every listed tool tries one inner tool, `tries`, through its door. */
+function pinnedPort(tries: string) {
+  return createToolsPort({
+    source: {
+      tools: () => [],
+      has: (name) => name in LISTED,
+      capabilityIdOf: (name) => LISTED[name],
+      invoke: async (name, _input, _caller, _signal, _frozen, door) => {
+        invoked.push(name);
+        if (name in LISTED && door) inner.push(await door.subCall(tries, {}));
+        return ok;
+      },
+    },
+    runs: { runOfBinding: () => undefined, liveRunOf: (chat) => store.liveRunOf(chat) },
+    tellLeftOut: () => {},
+    callScope: runInToolCallScope,
+  });
+}
+
+describe('the door is pinned to its own tool', () => {
+  it.each([
+    ['control_ui', 'rooms.read_canvas_folders'],
+    ['control_ui', 'rooms.apply_canvas_command'],
+    ['get_ui_state', 'rooms.read_room_canvas_state'],
+    ['get_ui_state', 'canvas.read_session_state'],
+    ['read_canvas_document', 'canvas.read_session_document'],
+  ])('lets %s reach %s', async (outer, tries) => {
+    const id = run();
+    await pinnedPort(tries).call(ctx(id), caller(id), outer, {}, new AbortController().signal);
+
+    expect(inner).toEqual([expect.objectContaining({ ok: true })]);
+    expect(invoked).toEqual([outer, tries]);
+  });
+
+  it.each([
+    ['browser_click', 'rooms.apply_canvas_command'],
+    ['get_ui_state', 'rooms.apply_canvas_command'],
+    ['read_canvas_document', 'rooms.apply_canvas_command'],
+    ['control_ui', 'canvas.read_session_document'],
+  ])('refuses %s reaching %s as missing', async (outer, tries) => {
+    const id = run();
+    await pinnedPort(tries).call(ctx(id), caller(id), outer, {}, new AbortController().signal);
+
+    expect(inner).toEqual([expect.objectContaining({ ok: false, code: 'tool_not_found' })]);
+    expect(invoked).toEqual([outer]);
   });
 });

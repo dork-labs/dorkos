@@ -89,7 +89,9 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'link.resolve': { out: 'reads' },
   // Internal, with no surface: only `control_ui` reaches them, as an inner call, and
   // `ui.control` above is held before it makes one.
-  'rooms.apply_canvas_command': { out: 'internal; reached only inside the held `control_ui`' },
+  'rooms.apply_canvas_command': {
+    out: 'internal; only `control_ui`’s door is pinned to it, and `control_ui` is held',
+  },
   'rooms.read_room_canvas_state': { out: 'internal read for `control_ui`' },
   'rooms.read_canvas_folders': { out: 'internal read for `control_ui`' },
   // Reads.

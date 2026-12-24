@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e57fc9b0-c673-496a-8ea3-6cbfec70e730",
-  "prevId": "d0621ad8-7de8-4506-b351-cb4452800a8f",
+  "id": "b1742a98-3849-4e76-985d-cfa66c60ec9f",
+  "prevId": "aeff9e30-ae56-4303-a3e1-b9209b45a8b4",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -11987,6 +11987,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "content_sha256": {
+          "name": "content_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -12234,6 +12241,13 @@
         },
         "turn_marks": {
           "name": "turn_marks",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "writer_sources": {
+          "name": "writer_sources",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

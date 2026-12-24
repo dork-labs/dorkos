@@ -10,7 +10,8 @@
 # touch; #6062 hit the same test that morning.
 #
 # .github/workflows/queue-flake-rerun.yml runs `run <run id>` from main's copy
-# when a `test` run for a pull request fails. It reads only the GitHub API and
+# when a `test` run for a pull request fails, and `sweep` on a schedule (THE
+# SWEEP, below). It reads only the GitHub API and
 # main's ci/known-flakes.txt; nothing from the pull request is checked out or
 # run. The run is re-run (`POST .../actions/runs/<id>/rerun-failed-jobs`, which
 # re-runs the failed jobs and the `test` fan-in after them) only when all of
@@ -48,16 +49,43 @@
 # which can turn nothing green that was not. Never hang a stronger decision
 # (skipping a check, excusing a failure) on this parser.
 #
+# THE SWEEP. A pull request that went red on a flake before this existed, or
+# whose `workflow_run` event was lost, gets no new event, so `sweep` (on the
+# workflow's schedule) applies the same rule to the open pull requests. For
+# each open pull request into main, lowest number first:
+#   - not a draft, from a branch of this repository, carrying none of
+#     queue-reentry.sh's hold labels (any case)    else SKIP draft, fork, held,
+#                                                    base-not-main, unreadable-pr
+#   - the latest `pull_request` run of test.yml at its CURRENT head finished
+#     with conclusion `failure` at least SWEEP_SETTLE_SECONDS ago (600; a fresh
+#     failure is the event's to judge)               else SKIP no-run,
+#                                                    run-pending, not-failed,
+#                                                    too-fresh, unreadable-runs
+#   - then that run goes through `run` above, unchanged, with the pull request
+#     it was found for: a run naming another one is SKIP pr-mismatch.
+# At most SWEEP_MAX (5) re-runs and SWEEP_JUDGE_MAX (20) runs judged per sweep;
+# the rest are SKIP cap. A run re-run by either path has run_attempt 2, so the
+# other path's `already-rerun` / `head-already-rerun` check sees it: once per
+# head holds across both. Two judgements of one run racing to the POST cannot
+# both re-run it: GitHub refuses a re-run of a run that is not completed.
+# An unreadable pull-request list is one SKIP line and nothing else.
+#
 # Every verdict is one fixed-shape line:
 #   flake-rerun run=<id> head=<sha> pr=<n> verdict=RERUN|SKIP reason=<word>
 # then `flake-rerun run=<id> head=<sha> rerun requested`, or on a refusal
 #   ::warning title=flake-rerun::rerun failed run=<id> head=<sha>
+# The sweep adds, per pull request it does not judge,
+#   flake-rerun sweep pr=<n> head=<sha> verdict=SKIP reason=<word>
+# and ends with `flake-rerun sweep open=<n> judged=<n> rerun=<n> dry=<bool>`.
 # It never exits non-zero on the live path. Nothing from a log is printed
 # except test paths that match a strict character set.
 #
 # Usage:
 #   flake-rerun.sh run <run id> [--dry-run]   live: GH_TOKEN, REPO; FLAKES
 #                                             (default ci/known-flakes.txt)
+#   flake-rerun.sh sweep [--dry-run]          the same, over every open pull
+#                                             request; SWEEP_MAX, SWEEP_JUDGE_MAX,
+#                                             NOW_EPOCH (fixtures only)
 #   flake-rerun.sh verdict <dir>              the decision over saved inputs:
 #     <dir>/run.json        GET actions/runs/<id>
 #     <dir>/jobs.json       GET actions/runs/<id>/jobs
@@ -75,8 +103,8 @@ set -uo pipefail
 
 GH=${GH:-gh}
 export LC_ALL=C
-work_dir=''
-trap '[ -z "$work_dir" ] || rm -rf "$work_dir"' EXIT
+work_root=''
+trap '[ -z "$work_root" ] || rm -rf "$work_root"' EXIT
 
 test_path_re='^[A-Za-z0-9._@+/-]+\.(test|spec)\.(ts|tsx|js|jsx|mts|cts|mjs|cjs)$'
 shard_job_re='^test-shard \([1-9][0-9]*/[1-9][0-9]*\)$'
@@ -313,24 +341,37 @@ verdict_line() { # run, head, pr, verdict words
   printf 'flake-rerun run=%s head=%s pr=%s verdict=%s reason=%s\n' "$1" "$2" "${3:--}" "${4%% *}" "${4#* }"
 }
 
-cmd_verdict() {
+cmd_verdict() { # dir, [pr the sweep found the run for, when the verdict names none]
   local dir=$1 out first pr run head
   out=$(decide "$dir")
   first=$(head -n1 <<<"$out")
   pr=$(sed -n 2p <<<"$out")
+  [ -n "$pr" ] || pr=${2:-}
   run=$(jq -r '.id // "-"' "$dir/run.json" 2>/dev/null | tr -cd '0-9') || run=
   head=$(jq -r '.head_sha // "-"' "$dir/run.json" 2>/dev/null | tr -cd '0-9a-f') || head=
   verdict_line "${run:--}" "${head:--}" "$pr" "$first"
 }
 
-cmd_run() {
-  local id=$1 dry=$2
+# One temporary folder for the whole command, removed on exit; each judged run
+# gets its own folder inside it.
+make_root() {
+  [ -n "$work_root" ] && return 0
+  work_root=$(mktemp -d) || { work_root=''; return 1; }
+}
+
+# The one judgement both paths use: the event's run (`run`) and each run the
+# sweep picks. <expect pr>, from the sweep, is the pull request the run was
+# found for; a run that names another is left alone.
+judge_run() { # run id, dry (true|false), [expect pr]
+  local id=$1 dry=$2 expect=${3:-}
   local flakes=${FLAKES:-ci/known-flakes.txt}
   [[ $id =~ ^[1-9][0-9]*$ ]] || { verdict_line - - - 'SKIP bad-run-id'; return 0; }
   [ -n "${REPO:-}" ] && [[ $REPO =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { verdict_line "$id" - - 'SKIP no-repo'; return 0; }
   local dir
-  dir=$(mktemp -d) || { verdict_line "$id" - - 'SKIP no-temp'; return 0; }
-  work_dir=$dir
+  if ! make_root || ! dir=$(mktemp -d "$work_root/run.XXXXXX"); then
+    verdict_line "$id" - - 'SKIP no-temp'
+    return 0
+  fi
   mkdir -p "$dir/logs"
   cp "$flakes" "$dir/known-flakes.txt" 2>/dev/null || : >"$dir/known-flakes.txt"
 
@@ -341,6 +382,10 @@ cmd_run() {
   pr=$(jq -r '.pull_requests[0].number // ""' "$dir/run.json" 2>/dev/null) || pr=
   if [[ $head =~ ^[0-9a-f]{40}$ ]] && [[ $wf =~ ^[0-9]+$ ]]; then
     "$GH" api "repos/$REPO/actions/workflows/$wf/runs?head_sha=$head&per_page=100" >"$dir/head-runs.json" 2>/dev/null || : >"$dir/head-runs.json"
+  fi
+  if [ -n "$expect" ] && [ -n "$pr" ] && [ "$pr" != "$expect" ]; then
+    verdict_line "$id" "$(tr -cd '0-9a-f' <<<"$head")" "$(tr -cd '0-9' <<<"$pr")" 'SKIP pr-mismatch'
+    return 0
   fi
   if [[ $pr =~ ^[0-9]+$ ]]; then
     "$GH" api "repos/$REPO/pulls/$pr" >"$dir/pr.json" 2>/dev/null || : >"$dir/pr.json"
@@ -361,7 +406,7 @@ cmd_run() {
   fi
 
   local line
-  line=$(cmd_verdict "$dir")
+  line=$(cmd_verdict "$dir" "$expect")
   echo "$line"
   [[ $line == *" verdict=RERUN "* ]] || return 0
   head=$(tr -cd '0-9a-f' <<<"$head")
@@ -393,12 +438,131 @@ cmd_run() {
   return 0
 }
 
+# The hold labels, verbatim from scripts/queue-reentry.sh (the fixtures check
+# the two lines match): a held pull request is a person's to move.
+HOLD_LABELS='["hold","do-not-merge","do not merge","wip","blocked"]'
+
+# Which open pull requests the sweep looks at. Prints "eligible" or why not.
+# shellcheck disable=SC2016  # the single-quoted $s here and below are jq variables
+SWEEP_PR_DEF='
+  def sweep_pr($repo; $hold):
+    if (.number | type) != "number"                     then "unreadable-pr"
+    elif (.state // "") != "open"                       then "pr-closed"
+    elif (.base.ref // "") != "main"                    then "base-not-main"
+    elif (.draft | type) != "boolean"                   then "unreadable-pr"
+    elif .draft                                         then "draft"
+    elif (.head.repo.full_name // "") != $repo          then "fork"
+    elif (.labels | type) != "array"                    then "unreadable-pr"
+    elif ([.labels[] | (.name // "") | ascii_downcase] as $l
+          | any($hold[]; . as $h | $l | index($h)))     then "held"
+    elif ((.head.sha // "") | test("^[0-9a-f]{40}$") | not) then "unreadable-pr"
+    else "eligible" end;
+'
+
+# Which run of a head the sweep judges: the newest pull_request run of test.yml
+# at that head, failed and settled. Prints "judge <run id>" or why not.
+# shellcheck disable=SC2016  # jq variables
+SWEEP_RUN_DEF='
+  def stamp: (.updated_at // "") as $t | (try ($t | fromdateiso8601) catch null);
+  def sweep_run($h; $now; $settle):
+    if (.workflow_runs | type) != "array" then "unreadable-runs"
+    else [.workflow_runs[] | select(.head_sha == $h and .event == "pull_request")] as $r
+      | if ($r | length) == 0 then "no-run"
+        else ($r | max_by(.id)) as $x
+        | if ($x.id | type) != "number"               then "unreadable-runs"
+          elif ($x.status // "") != "completed"       then "run-pending"
+          elif ($x.conclusion // "") != "failure"     then "not-failed"
+          elif ($x | stamp) == null                   then "unreadable-runs"
+          elif ($now - ($x | stamp)) < $settle        then "too-fresh"
+          else "judge \($x.id)" end
+        end
+    end;
+'
+
+sweep_line() { # pr, head, verdict words
+  printf 'flake-rerun sweep pr=%s head=%s verdict=%s reason=%s\n' "${1:--}" "${2:--}" "${3%% *}" "${3#* }"
+}
+
+cmd_sweep() {
+  local dry=$1
+  local max=${SWEEP_MAX:-5} judge_max=${SWEEP_JUDGE_MAX:-20} settle=${SWEEP_SETTLE_SECONDS:-600}
+  local now=${NOW_EPOCH:-}
+  [ -n "$now" ] || now=$(date +%s)
+  [ -n "${REPO:-}" ] && [[ $REPO =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { sweep_line - - 'SKIP no-repo'; return 0; }
+  [[ $max =~ ^[0-9]+$ && $judge_max =~ ^[0-9]+$ && $settle =~ ^[0-9]+$ && $now =~ ^[0-9]+$ ]] ||
+    { sweep_line - - 'SKIP bad-config'; return 0; }
+  make_root || { sweep_line - - 'SKIP no-temp'; return 0; }
+
+  # Up to 300 open pull requests into main, oldest first. Any page unreadable:
+  # nothing at all.
+  local list=$work_root/prs.jsonl page=1 n
+  : >"$list"
+  while [ "$page" -le 3 ]; do
+    if ! "$GH" api "repos/$REPO/pulls?state=open&base=main&sort=created&direction=asc&per_page=100&page=$page" \
+      >"$work_root/page.json" 2>/dev/null || ! jq -e 'type == "array"' "$work_root/page.json" >/dev/null 2>&1; then
+      sweep_line - - 'SKIP unreadable-prs'
+      return 0
+    fi
+    jq -c '.[]' "$work_root/page.json" >>"$list"
+    n=$(jq 'length' "$work_root/page.json")
+    [ "$n" -ge 100 ] || break
+    page=$((page + 1))
+  done
+
+  local rows
+  if ! rows=$(jq -s -r --arg repo "$REPO" --argjson hold "$HOLD_LABELS" "$SWEEP_PR_DEF"'
+      sort_by(.number) | .[] | [(.number | tostring), (.head.sha // "-" | tostring), sweep_pr($repo; $hold)] | @tsv' \
+    "$list" 2>/dev/null); then
+    sweep_line - - 'SKIP unreadable-prs'
+    return 0
+  fi
+
+  local pr head why pick out open=0 judged=0 reruns=0
+  # The rows on fd 3, so nothing the loop runs can read them from stdin.
+  while IFS=$'\t' read -r -u 3 pr head why; do
+    [ -n "$pr" ] || continue
+    open=$((open + 1))
+    pr=$(tr -cd '0-9' <<<"$pr")
+    head=$(tr -cd '0-9a-f' <<<"$head")
+    if [ "$why" != eligible ]; then
+      sweep_line "$pr" "$head" "SKIP $(tr -cd 'a-z-' <<<"$why")"
+      continue
+    fi
+    if [ "$reruns" -ge "$max" ] || [ "$judged" -ge "$judge_max" ]; then
+      sweep_line "$pr" "$head" 'SKIP cap'
+      continue
+    fi
+    "$GH" api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$head&event=pull_request&per_page=100" \
+      >"$work_root/runs.json" 2>/dev/null || : >"$work_root/runs.json"
+    pick=$(jq -r --arg h "$head" --argjson now "$now" --argjson settle "$settle" \
+      "$SWEEP_RUN_DEF"' sweep_run($h; $now; $settle)' "$work_root/runs.json" 2>/dev/null) || pick=
+    if ! [[ $pick =~ ^judge\ [1-9][0-9]*$ ]]; then
+      sweep_line "$pr" "$head" "SKIP $(tr -cd 'a-z-' <<<"${pick:-unreadable-runs}")"
+      continue
+    fi
+    judged=$((judged + 1))
+    out=$(judge_run "${pick#judge }" "$dry" "$pr")
+    printf '%s\n' "$out"
+    if grep -qE ' (rerun requested|dry run: nothing re-run)$' <<<"$out"; then
+      reruns=$((reruns + 1))
+    fi
+  done 3<<<"$rows"
+  echo "flake-rerun sweep open=$open judged=$judged rerun=$reruns dry=$dry"
+  return 0
+}
+
 case ${1:-} in
   run)
     [ $# -ge 2 ] || { echo 'usage: flake-rerun.sh run <run id> [--dry-run]' >&2; exit 2; }
     dry=false
     [ "${3:-}" = --dry-run ] && dry=true
-    cmd_run "$2" "$dry"
+    make_root || true
+    judge_run "$2" "$dry"
+    ;;
+  sweep)
+    dry=false
+    [ "${2:-}" = --dry-run ] && dry=true
+    cmd_sweep "$dry"
     ;;
   verdict)
     [ $# -eq 2 ] || { echo 'usage: flake-rerun.sh verdict <dir>' >&2; exit 2; }
