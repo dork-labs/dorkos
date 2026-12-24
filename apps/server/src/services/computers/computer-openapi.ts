@@ -1,13 +1,6 @@
 /** Public experimental computer API; private endpoints and credentials are never documented. */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  ComputerStatusSchema,
-  ComputerSessionSchema,
-  ComputerFrameSchema,
-  ComputerControlLeaseSchema,
-  ComputerInputSchema,
-} from '@dorkos/shared/computer-schemas';
 import { problemResponse } from '../core/openapi/problem-openapi.js';
 
 const success = z.object({ ok: z.literal(true) }).strict();
@@ -23,10 +16,13 @@ const response = (schema: z.ZodType, description: string) => ({
   content: { 'application/json': { schema } },
 });
 
-/** Register only the ten routes mounted by the admitted computer surface. */
+/**
+ * Register the one hand route left on the admitted computer surface, returning control. Every
+ * other computer path is documented from its capability (DOR-4978).
+ */
 export function registerComputerOpenApi(registry: OpenAPIRegistry): void {
   const operations: {
-    method: 'get' | 'post' | 'put' | 'delete';
+    method: 'delete';
     path: string;
     summary: string;
     schema: z.ZodType;
@@ -34,60 +30,12 @@ export function registerComputerOpenApi(registry: OpenAPIRegistry): void {
     /** Pinned by hand where the path was renamed, so the generated client keeps its name. */
     operationId?: string;
   }[] = [
-    { method: 'get', path: '', summary: 'Read computer state', schema: ComputerStatusSchema },
-    { method: 'post', path: '', summary: 'Create the computer', schema: ComputerStatusSchema },
-    {
-      method: 'put',
-      path: '/running',
-      summary: 'Start the retained computer',
-      schema: ComputerStatusSchema,
-      operationId: 'computers.start',
-    },
-    {
-      method: 'delete',
-      path: '/running',
-      summary: 'Stop the computer',
-      schema: ComputerStatusSchema,
-      operationId: 'computers.stop',
-    },
-    {
-      method: 'post',
-      path: '/sign-in-window',
-      summary: 'Open vendor sign-in inside the computer',
-      schema: ComputerStatusSchema,
-      operationId: 'computers.signIn',
-    },
-    {
-      method: 'post',
-      path: '/sessions',
-      summary: 'Create a computer-bound chat',
-      schema: ComputerSessionSchema,
-    },
-    {
-      method: 'get',
-      path: '/frame',
-      summary: 'Read the actual desktop frame',
-      schema: ComputerFrameSchema,
-    },
-    {
-      method: 'post',
-      path: '/control',
-      summary: 'Take control after interrupting agent work',
-      schema: ComputerControlLeaseSchema,
-    },
     {
       method: 'delete',
       path: '/control',
       summary: 'Return control and release held input',
       schema: success,
       body: z.object({ leaseId: z.string().min(1).max(128) }).strict(),
-    },
-    {
-      method: 'post',
-      path: '/input',
-      summary: 'Send one leased desktop action',
-      schema: success,
-      body: ComputerInputSchema,
     },
   ];
   for (const operation of operations)

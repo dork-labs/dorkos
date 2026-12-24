@@ -134,29 +134,6 @@ router.get('/:id/files', (c) =>
 );
 
 /**
- * GET /:id/repo/status — what this room's files hold right now (spec §3.6).
- *
- * **Membership-gated exactly like a history read**, and answering "not a member"
- * as "no such room" for the same reason: what it reports is who in this room has
- * unmerged work, which is a fact about the room's members. The owner sees every
- * room on the install and is still not a member of all of them — the membership
- * check is the gate, not the visibility (`RoomService.requireMembership`).
- *
- * It reports SLUGS and display names, never the workspace path an agent lives
- * at: an agent reads its own rooms' status, and `/Users/…` is not something to
- * hand every member.
- *
- * The same answer the `room_repo_status` tool gives, from the same service — the
- * client needs it for the explorer's pending-work badges, and a second
- * computation of "how far behind is Ana" is a second answer that can disagree.
- */
-router.get('/:id/repo/status', (c) =>
-  roomRoute(c, 'GET /:id/repo/status', async (caller) =>
-    c.json(await getRoomMergeService().status(c.req.param('id'), caller.viewer()))
-  )
-);
-
-/**
  * GET /:id/files/content — one file out of this room's `main`.
  *
  * **A query parameter rather than a path suffix**, which is the shape

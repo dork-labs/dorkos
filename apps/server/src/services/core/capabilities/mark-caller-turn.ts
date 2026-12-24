@@ -30,14 +30,19 @@ export interface CallerTurn {
  * @param caller - The verified call.
  * @param source - Where the text came from (DOR-4794). Name it from what the server verified,
  *   never from the call's arguments; a caller that names none is recorded as unknown.
+ * @param options - `carried: true` for a source that came in with another chat's words.
  */
-export function markCallerTurnOutsider(caller: CallerTurn, source?: ReadMarkSource): void {
+export function markCallerTurnOutsider(
+  caller: CallerTurn,
+  source?: ReadMarkSource,
+  options?: { carried?: boolean }
+): void {
   const { principalTurn } = principalTurnOf(caller.serverPrincipal);
   if (principalTurn) {
-    markRunningTurnOutsider(principalTurn.sessionId, principalTurn.agentPath, source);
+    markRunningTurnOutsider(principalTurn.sessionId, principalTurn.agentPath, source, options);
   }
   if (caller.sessionId && caller.sessionId !== principalTurn?.sessionId) {
-    markRunningTurnOutsider(caller.sessionId, caller.identity?.agentPath, source);
+    markRunningTurnOutsider(caller.sessionId, caller.identity?.agentPath, source, options);
   }
 }
 
@@ -57,5 +62,7 @@ export function markCallerTurnWithSources(
   sources: readonly ReadMarkSource[],
   tool: string
 ): void {
-  for (const source of sources) markCallerTurnOutsider(caller, { ...source, tool });
+  // Carried: when these words first came in is their first reader's to know, not this read's.
+  for (const source of sources)
+    markCallerTurnOutsider(caller, { ...source, tool }, { carried: true });
 }

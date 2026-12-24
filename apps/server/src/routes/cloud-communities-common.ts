@@ -3,12 +3,11 @@ import type { IncomingMessage } from 'node:http';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import type { Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
-import type { ProblemCode } from '@dorkos/shared/problem';
-import { noRoomSentence } from '@dorkos/shared/move-sizes';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { AccountOwnerWording } from './cloud-owner-bar.js';
+import type { StagingError } from '../services/core/cloud/community-move-upload.js';
+import { stagingRefusal } from '../services/core/cloud/staging-refusals.js';
 import { problemOf } from '../services/core/cloud/v1-client.js';
-import { StagingError } from '../services/core/cloud/community-move-upload.js';
 import {
   SPACE_UNREACHABLE,
   spaceWriteRefusal,
@@ -47,62 +46,6 @@ export function declaredLength(req: IncomingMessage): number | null {
   if (header === undefined || !/^\d+$/.test(header)) return null;
   const bytes = Number(header);
   return Number.isSafeInteger(bytes) ? bytes : null;
-}
-
-/** Why an export could not be staged: its problem code and fixed sentence. */
-interface StagingRefusal {
-  /** The problem code. */
-  code: ProblemCode;
-  /** What the person reads. */
-  detail: string;
-  /** Sizes a client may show beside it, in bytes: never in the sentence. */
-  extensions?: { neededBytes: number; freeBytes: number };
-}
-
-/**
- * Why an export could not be staged, in words a person can act on, with the
- * code that fits it.
- *
- * @param error - The refusal.
- */
-function stagingRefusal(error: StagingError): StagingRefusal {
-  switch (error.reason) {
-    case 'empty':
-      return {
-        code: 'invalid_request',
-        detail: 'That file is empty. Choose the export you saved.',
-      };
-    case 'size_unknown':
-      return {
-        code: 'length_required',
-        detail: 'The file arrived without its size. Send it from this computer.',
-      };
-    case 'no_room':
-      return {
-        code: 'disk_full',
-        detail: 'This computer needs more free space to hold the export.',
-        extensions: error.space ?? { neededBytes: 0, freeBytes: 0 },
-      };
-    case 'space_unknown':
-      return {
-        code: 'disk_space_unknown',
-        detail: 'This disk can’t report its free space. Keep DorkOS’s data on a local disk.',
-      };
-    case 'size_mismatch':
-      return { code: 'invalid_request', detail: 'The file didn’t arrive whole. Try again.' };
-  }
-}
-
-/**
- * What the room check (`GET /moves/room`, a 200 answer, not an error) tells the
- * person before a byte is sent: the refusal's sentence, with the sizes when
- * there is no room.
- *
- * @param error - The refusal.
- */
-export function roomCheckMessage(error: StagingError): string {
-  if (error.reason !== 'no_room' || !error.space) return stagingRefusal(error).detail;
-  return noRoomSentence(error.space.neededBytes, error.space.freeBytes);
 }
 
 /**

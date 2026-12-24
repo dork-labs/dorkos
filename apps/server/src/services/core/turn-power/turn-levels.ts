@@ -394,18 +394,19 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
  * @param source - Where the text came from, kept in memory with the read record (DOR-4794).
  * @param options - `mayTrust: false` when `agentPath` is not a verified home: the read then
  *   marks, whatever the trusted list says, and the path only names whose running marks to add to.
+ *   `carried: true` when the source came in with another chat's words, not by this turn's read.
  */
 export function markRunningTurnOutsider(
   sessionId: string,
   agentPath?: string,
   source?: ReadMarkSource,
-  options?: { mayTrust?: boolean }
+  options?: { mayTrust?: boolean; carried?: boolean }
 ): void {
   // An unverified home never takes a trusted source or its switch: the read marks (`mayTrust`).
   if (
     source !== undefined &&
     options?.mayTrust !== false &&
-    readLeavesTurnUnmarked(sessionId, primaryOf(sessionId), agentPath, source)
+    readLeavesTurnUnmarked(sessionId, primaryOf(sessionId), agentPath, source, options?.carried)
   ) {
     return;
   }
@@ -422,7 +423,7 @@ export function markRunningTurnOutsider(
     const handOff = handOffLevels.get(id);
     if (handOff !== undefined) remember(handOffLevels, id, withMarks(handOff, marks));
   }
-  noteReadMark(primaryOf(sessionId), agentPath, source);
+  noteReadMark(primaryOf(sessionId), agentPath, source, options?.carried);
   // Not the bridged-sender latch: that says a stranger spoke on a Telegram or Slack bridge, and
   // one inbox read in the owner's own linked chat must not make it a stranger's for good.
   noteTurnHold(sessionId, true);

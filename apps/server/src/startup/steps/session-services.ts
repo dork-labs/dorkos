@@ -237,12 +237,12 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
         }),
       // A person's chat whose account is out gets the composer's continue choices.
       chatAccountOut: (request) => recordChatAccountOut(request, outAccountOf),
-      // "Stop all background work" reaches the chat's own runtime (DOR-3844).
+      // "Stop all background work" and a task stop reach the chat's own runtime (DOR-3844).
       runtimeOf: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
+      chatOfRun: (runId) => getRunRecord()?.port.get(runId)?.sessionId,
     })
   );
-  // The space side asks this face for how a turn would start (T17c): launchFacts,
-  // folderMayHoldTurns and chatBusy, through the port the domains share.
+  // The space side reads how a turn would start here (T17c), through the port the domains share.
   setComputerReads(getComputerTurnPort);
   // A room turn's worktree refresh, run when the turn launches, by name (`room-files`).
   setTurnPreparer('room-files', (preparation, sessionId) =>

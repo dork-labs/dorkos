@@ -8,6 +8,7 @@
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
 import { conformanceStartInputs } from './capability-conformance-starts.js';
+import { conformanceMountMoveSamples } from './capability-conformance-mount-samples.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
 /**
@@ -87,6 +88,7 @@ export function conformanceRestDeps(): Pick<
         registerEndpoint: async (subject: string) =>
           ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
         getDeadLetters: async () => [],
+        removeDeadLetter: async () => undefined,
         getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
       },
     },
@@ -583,6 +585,8 @@ export function conformanceSampleInputs(
     'rooms.merge': { roomId: fixture.roomId, summary: 'a conformance merge' },
     'rooms.set_up_files': { roomId: fixture.roomId },
     'rooms.repo_status': { roomId: fixture.roomId },
+    // The agent computer, DorkOS account and room control doors this lane moved (DOR-4978).
+    ...conformanceMountMoveSamples(fixture.roomId),
     'rooms.handoff_status': { handoffId: 'a-conformance-hand-off' },
     'rooms.read_history': { roomId: fixture.roomId, limit: 5 },
     'rooms.search_history': { roomId: fixture.roomId, query: 'conformance' },

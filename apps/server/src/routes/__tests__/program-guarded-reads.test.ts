@@ -21,12 +21,11 @@ import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 import { initCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import type { GlobalMcpStore } from '../../services/mesh/global-mcp/global-mcp-store.js';
-import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
 import cloudRoutes from '../cloud.js';
 import { debugReader } from '../debug.js';
 import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
 import { setDebugReader } from '../../services/core/runtime-doors/debug-read-capabilities.js';
-import { createLocalBrowserRoutes } from '../local-browser.js';
+import { localBrowserDoorDomain } from '../../services/core/runtime-doors/local-browser-doors.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { globalMcpPersonDomain } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
 
@@ -69,10 +68,15 @@ describe('with login off, a key is refused where only the person reads', () => {
     expect(person.body).toEqual(snapshot);
   });
 
-  it('GET /api/local-browser/capabilities (the account-owner bar)', async () => {
-    const service = { capabilities: () => ({ browsers: [] }) } as never as LocalBrowserService;
+  // `local-browser.get_modes` on the capability mount since DOR-4978, behind the
+  // `local-browser` bar, which runs the agent bar a key fails.
+  it('GET /api/local-browser/capabilities (the local-browser bar)', async () => {
+    const localBrowserDoorDeps = {
+      modes: () => ({ browsers: [] }) as never,
+      profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+    };
     target.mount(
-      honoGroupListener({ path: '/api/local-browser', routes: createLocalBrowserRoutes(service) })
+      honoGroupListener(capabilityGroup(localBrowserDoorDomain, { localBrowserDoorDeps }))
     );
     const { program, person } = await both('/api/local-browser/capabilities');
     expect(program.status).toBe(403);

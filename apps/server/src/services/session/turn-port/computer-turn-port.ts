@@ -94,7 +94,11 @@ import { markLaunchDead } from './protected-line.js';
 import { stopRunTurn } from './run-events.js';
 import type { AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import { answerRunTurnWith } from './intents/answer-run-turn.js';
-import { stopChatBackground } from './stop-background-work.js';
+import {
+  holdsChatBackground,
+  stopChatBackground,
+  stopRunTaskWith,
+} from './stop-background-work.js';
 import {
   launchReadsOf,
   wakeOnlyBounds,
@@ -166,7 +170,11 @@ export interface ComputerTurnPortDeps {
   /** The runtime a chat runs on; without it "Stop all background work" is `unsupported`. */
   runtimeOf?: (
     sessionId: string
-  ) => Promise<Pick<AgentRuntime, 'stopBackgroundWork' | 'holdsBackgroundWork'> & AnswerRuntime>;
+  ) => Promise<
+    Pick<AgentRuntime, 'stopBackgroundWork' | 'holdsBackgroundWork' | 'stopTask'> & AnswerRuntime
+  >;
+  /** The chat a run ran in, for a task stop after its turn ended. */
+  chatOfRun?: (runId: string) => string | undefined;
 }
 
 /** The launch path's refusals, as the port names them. */
@@ -231,6 +239,7 @@ function clientIdOf(runId: string, origin: TurnOrigin): string {
  */
 export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurnPort {
   const dispatch = deps.dispatch ?? dispatchSessionMessage;
+  const stopTask = stopRunTaskWith(deps.runtimeOf, deps.chatOfRun);
   // Hand-overs still inside the launch path (its awaits before the dispatcher
   // has the plan): held as surely as a pending or launching one.
   const inFlight = new Set<string>();
@@ -312,7 +321,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     // claim of a slot, which it takes before its first await.
     inFlight.add(request.runId);
     if (request.commandIntent && deps.registry) {
-      return launchCommandIntent(deps.registry, request, clientId).finally(() =>
+      return launchCommandIntent(deps.registry, request, clientId, ceiling).finally(() =>
         inFlight.delete(request.runId)
       );
     }
@@ -447,18 +456,12 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       return true;
     },
     removeQueued: (sessionId, runId) => cancelQueuedMessage(sessionId, runId) !== undefined,
-    // Only this run's own turn: the queue and any other run are left alone (§3.6).
-    stop: async (runId) => stopRunTurn(runId),
+    // Only this run's own turn, or one item of it: the queue and any other run are left alone.
+    stop: async (runId, backgroundWorkId) =>
+      backgroundWorkId === undefined ? stopRunTurn(runId) : stopTask(runId, backgroundWorkId),
     answer: answerRunTurnWith(deps.runtimeOf),
     stopBackgroundWork: (sessionId) => stopChatBackground(deps.runtimeOf, sessionId),
-    async holdsBackgroundWork(sessionId) {
-      try {
-        const runtime = await deps.runtimeOf?.(sessionId);
-        return runtime?.holdsBackgroundWork?.(sessionId) === true;
-      } catch {
-        return false;
-      }
-    },
+    holdsBackgroundWork: (sessionId) => holdsChatBackground(deps.runtimeOf, sessionId),
     // The three launch reads (T17c), when startup handed this face the runtimes to read.
     ...(deps.registry
       ? launchReadsOf({ registry: deps.registry, roomSessionPlace: deps.roomSessionPlace })

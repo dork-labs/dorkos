@@ -102,8 +102,10 @@ describe('the census', () => {
       const pairs = count(code, /computerOwner\(\)\.is\(/g) + count(code, /isInstallOwner\(/g);
       return [{ path: path.split('/src/')[1], paired: pairs >= calls }];
     });
-    // The five routes, the front door's own bar, and the no-owner person proof (`todos/caller.ts`).
-    expect(callers.length).toBe(7);
+    // Three routes, the local-browser bar (`isLocalBrowserPerson`, which the two Agent browser
+    // profile routes now share instead of each asking), the front door's own bar, and the
+    // no-owner person proof (`todos/caller.ts`).
+    expect(callers.length).toBe(6);
     expect(callers.filter((caller) => !caller.paired)).toEqual([]);
   });
 });

@@ -77,6 +77,11 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.archive': { out: 'closes the room; the room gets a line DorkOS writes' },
   'rooms.reseat': { out: 'moves the agent’s own seat; carries no words' },
   'rooms.set_up_files': { out: 'writes DorkOS’s own starter files and line, not the agent’s' },
+  // A person's room controls (DOR-4978): no agent may make them, and none carries words.
+  'rooms.remove_member': { out: 'a person’s route; takes someone out, carries no words' },
+  'rooms.halt': { out: 'a person’s route; the room gets a line DorkOS writes' },
+  'rooms.halt_agent': { out: 'a person’s route; the room gets a line DorkOS writes' },
+  'rooms.promote_hold': { out: 'a person’s route; reorders a wait, carries no words' },
   'relay.create_binding': { out: 'asks in every marked turn already (`binding_create`)' },
   'relay.update_binding': { out: 'may only narrow a chat route; a widening is refused' },
   'relay.widen_binding': { out: 'only the person widens a chat route' },

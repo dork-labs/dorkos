@@ -9,6 +9,7 @@ import {
 } from '../../extension-contribution.js';
 import { CONFIRM_FIRST_CAPABILITY_IDS } from '../../declarations/narrow-declarations.js';
 import { deps, extensionTool, contribution } from './registry.fixtures.js';
+import { NETWORK_MODE_SURFACES } from './network-mode-surfaces.js';
 
 describe('tier presence is enforced by the type system', () => {
   it('rejects a definition missing its tier at compile time', () => {
@@ -205,7 +206,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
     );
   });
 
-  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the watch stop, the owner’s three connection lowers, a person’s five to-do writes, a person’s three memory tidy writes, the credits answer and twenty-six handler-rules doors', () => {
+  it('pins the exact set of surfaces with any network mode: the pause, the three chat stops, the watch stop, the owner’s three connection lowers, a person’s five to-do writes, a person’s three memory tidy writes, the credits answer and thirty-nine handler-rules doors', () => {
     const declaring = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.network !== undefined)
       .map((capability) => [
@@ -216,207 +217,7 @@ describe('only a reviewed list runs from the network, each in its one mode (ADR 
         capability.surfaces.http?.audience,
       ])
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
-    expect(declaring).toEqual([
-      ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
-      [
-        'chat.stop_background_work',
-        'lowers-power',
-        'post',
-        '/api/sessions/{sessionId}/background-stops',
-        'person',
-      ],
-      [
-        'config.set_default_agent',
-        'handler-rules',
-        'put',
-        '/api/config/agents/defaultAgent',
-        undefined,
-      ],
-      [
-        'connectors.leave_agent_out',
-        'lowers-power',
-        'put',
-        '/api/connectors/connections/{connectionId}/exclusions/{agentId}',
-        'person',
-      ],
-      [
-        'connectors.pause_connection',
-        'handler-rules',
-        'post',
-        '/api/connectors/connections/{connectionId}/pause',
-        'person',
-      ],
-      [
-        'connectors.revoke_mini_app_access',
-        'handler-rules',
-        'delete',
-        '/api/connectors/mini-app-access/{approvalId}',
-        'person',
-      ],
-      [
-        'connectors.set_chat_connection',
-        'handler-rules',
-        'put',
-        '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
-        'person',
-      ],
-      [
-        'connectors.stop_agent_allowance',
-        'lowers-power',
-        'delete',
-        '/api/connectors/connections/{connectionId}/agent-allowances/{agentId}',
-        'person',
-      ],
-      [
-        'connectors.stop_every_agent_share',
-        'lowers-power',
-        'delete',
-        '/api/connectors/connections/{connectionId}/every-agent',
-        'person',
-      ],
-      ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
-      [
-        'extensions.follow_folder',
-        'handler-rules',
-        'post',
-        '/api/extensions/cwd-changed',
-        undefined,
-      ],
-      [
-        'heartbeat.choose_triage_credits',
-        'person-held',
-        'put',
-        '/api/heartbeats/triage-credits',
-        'person',
-      ],
-      [
-        'marketplace.check_files',
-        'handler-rules',
-        'post',
-        '/api/marketplace/packages/{name}/check-files',
-        undefined,
-      ],
-      ['marketplace.clear_cache', 'handler-rules', 'delete', '/api/marketplace/cache', undefined],
-      [
-        'marketplace.prune_cache',
-        'handler-rules',
-        'post',
-        '/api/marketplace/cache/prune',
-        undefined,
-      ],
-      [
-        'marketplace.review_held_back',
-        'handler-rules',
-        'post',
-        '/api/marketplace/held-back/{name}/review',
-        undefined,
-      ],
-      [
-        'memory.tidy_mode',
-        'person-held',
-        'post',
-        '/api/agents/{agentId}/memory-tidy/mode',
-        'person',
-      ],
-      [
-        'memory.tidy_now',
-        'person-held',
-        'post',
-        '/api/agents/{agentId}/memory-tidy/runs',
-        'person',
-      ],
-      [
-        'memory.tidy_undo',
-        'person-held',
-        'post',
-        '/api/agents/{agentId}/memory-tidy/restores',
-        'person',
-      ],
-      ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
-      ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
-      ['onboarding.post_welcome', 'handler-rules', 'post', '/api/onboarding/welcome', 'person'],
-      [
-        'profile.link_identity',
-        'handler-rules',
-        'post',
-        '/api/profile/identities/{authorId}',
-        undefined,
-      ],
-      ['profile.remove_photo', 'handler-rules', 'delete', '/api/profile/avatar', undefined],
-      [
-        'profile.unlink_identity',
-        'handler-rules',
-        'delete',
-        '/api/profile/identities/{authorId}',
-        undefined,
-      ],
-      ['profile.update', 'handler-rules', 'patch', '/api/profile', undefined],
-      [
-        'push.remove_subscription',
-        'handler-rules',
-        'delete',
-        '/api/push/subscriptions/{id}',
-        undefined,
-      ],
-      ['push.save_subscription', 'handler-rules', 'post', '/api/push/subscriptions', undefined],
-      ['read-cursors.advance', 'handler-rules', 'put', '/api/read-cursors/{kind}/{id}', undefined],
-      [
-        'relay.block_unclaimed_chat',
-        'handler-rules',
-        'post',
-        '/api/relay/unclaimed-chats/{id}/block',
-        undefined,
-      ],
-      [
-        'relay.ignore_unclaimed_chat',
-        'handler-rules',
-        'post',
-        '/api/relay/unclaimed-chats/{id}/ignore',
-        undefined,
-      ],
-      [
-        'relay.leave_unclaimed_chat',
-        'handler-rules',
-        'post',
-        '/api/relay/unclaimed-chats/{id}/leave',
-        undefined,
-      ],
-      [
-        'sessions.interrupt',
-        'lowers-power',
-        'post',
-        '/api/sessions/{sessionId}/interrupt',
-        'person',
-      ],
-      [
-        'sessions.report_stream_health',
-        'handler-rules',
-        'post',
-        '/api/sessions/{sessionId}/stream-health',
-        undefined,
-      ],
-      [
-        'sessions.stop_task',
-        'lowers-power',
-        'delete',
-        '/api/sessions/{sessionId}/tasks/{taskId}',
-        'person',
-      ],
-      ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
-      ['todos.change_as_person', 'person-held', 'patch', '/api/todos/{id}', 'person'],
-      ['todos.change_promise', 'person-held', 'patch', '/api/todo-promises/{id}', 'person'],
-      [
-        'todos.confirm_promise',
-        'person-held',
-        'put',
-        '/api/todo-promises/{id}/confirmation',
-        'person',
-      ],
-      ['todos.run_again_as_person', 'person-held', 'post', '/api/todos/{id}/runs', 'person'],
-      ['wakes.cancel', 'lowers-power', 'delete', '/api/wakes/{registrationId}', undefined],
-      ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
-      ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
-    ]);
+    expect(declaring).toEqual(NETWORK_MODE_SURFACES);
   });
 });
 

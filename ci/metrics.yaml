@@ -324,6 +324,17 @@ tracked:
       none started. Read by hand from queue-flake-rerun.yml's run logs and the
       runs API (`run_attempt`, `run_started_at`); not computed by the daily
       collector. Lower is better.
+  - id: tracked.job-flake-pr-wait
+    unit: minutes
+    definition: >-
+      For pull_request runs of test.yml in the window whose only failures are
+      codex-sandbox jobs whose log holds a signature on ci/known-job-flakes.txt
+      (with or without listed shard flakes; scripts/flake-rerun.sh answers
+      `verdict=RERUN reason=known-job-flake`, or would have), the longest wait
+      in minutes from the run's finish to its second attempt starting, or to
+      the reading when none started. Read by hand from queue-flake-rerun.yml's
+      run logs and the runs API (`run_attempt`, `run_started_at`); not
+      computed by the daily collector. Lower is better.
   - id: tracked.review-head-resolve-failures
     unit: count
     definition: >-

@@ -501,14 +501,6 @@ router.patch('/authors/:authorId/handle', (c) => {
   });
 });
 
-/** DELETE /:id/members/:authorId — remove a member. */
-router.delete('/:id/members/:authorId', (c) =>
-  roomRoute(c, 'DELETE /:id/members/:authorId', (caller) => {
-    getRoomService().removeMember(c.req.param('id'), caller.viewer(), c.req.param('authorId'));
-    return c.body(null, 204);
-  })
-);
-
 /*
  * There is deliberately no `PUT /:id/read-cursor` here. A read cursor is not a
  * room concept — the same table answers for rooms, agent sessions and the inbox
@@ -561,72 +553,12 @@ router.post('/:id/threads', (c) => {
   });
 });
 
-/**
- * POST /:id/halt — stop every agent turn running in this room.
- *
- * **The whole point of this route is that it is a route.** Stopping a room is a
- * control action that reaches the runtimes; it is never inferred from a message,
- * in this phase or any later one (room-participation spec §10.4). A person who
- * types "stop" into the composer has sent a message, and the agents answer it
- * like any other — which is exactly why the button has to exist.
- *
- * Takes no body: there is nothing to say, only a thing to do. An empty POST
- * reads as no body at all, so asking for one would refuse every honest caller.
+/*
+ * A person's room controls (removing a member, the room-wide and one-agent
+ * stops, and promoting a waiting message) are capabilities the mount serves on
+ * these same paths, with the room routes' own caller
+ * (`services/rooms/manage/room-control-capabilities.ts`, DOR-4978).
  */
-router.post('/:id/halt', (c) =>
-  roomRoute(c, 'POST /:id/halt', async (caller) => {
-    const stopped = await getRoomService().haltRoom(c.req.param('id'), caller.viewer());
-    return c.json({ stopped });
-  })
-);
-
-/**
- * POST /:id/halt/:authorId — stop one agent's turn in this room.
- *
- * A sibling of `POST /:id/halt` rather than a field on it, and the difference is
- * the failure mode. That route takes no body on purpose (an empty POST reads
- * as no body at all), and an optional `authorId` in one would fail OPEN: a client that forgot to send it would stop the whole room. A
- * path segment cannot be forgotten. `PATCH` and `DELETE /:id/members/:authorId`
- * are the precedent for an author-scoped room sub-path.
- *
- * Same gate as the room-wide stop: only a person, and only in a room they can
- * see. Allowed on an archived room for the same reason.
- */
-router.post('/:id/halt/:authorId', (c) =>
-  roomRoute(c, 'POST /:id/halt/:authorId', async (caller) => {
-    const stopped = await getRoomService().haltAgent(
-      c.req.param('id'),
-      c.req.param('authorId'),
-      caller.viewer()
-    );
-    return c.json({ stopped });
-  })
-);
-
-/**
- * POST /:id/holds/:authorId/promote — ask for this room to be answered first.
- *
- * The one control a person has over a message that is waiting on an agent busy
- * in another conversation. It REORDERS: the blocking turn is untouched, nothing
- * is interrupted, and the promoted message still waits for the agent to be free.
- * Gated exactly as `POST /:id/halt` is, because it is the same kind of act — a
- * person steering their own room — and for the same reason only a person may
- * call it.
- *
- * `{ promoted: false }` is a normal answer, not an error: it means there was
- * nothing waiting, which is what a button left over from a wait that already
- * ended looks like. Takes no body.
- */
-router.post('/:id/holds/:authorId/promote', (c) =>
-  roomRoute(c, 'POST /:id/holds/:authorId/promote', (caller) => {
-    const promoted = getRoomService().promoteHold(
-      c.req.param('id'),
-      c.req.param('authorId'),
-      caller.viewer()
-    );
-    return c.json({ promoted });
-  })
-);
 
 /**
  * GET /:id/events — the durable room stream (snapshot → replay → live).

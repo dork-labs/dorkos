@@ -35,7 +35,6 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 const spies = {
   forgetProfile: vi.fn(async () => undefined),
   deleteProfile: vi.fn(async () => undefined),
-  capabilities: vi.fn(() => ({})),
   state: vi.fn(async () => ({})),
   open: vi.fn(async () => ({})),
   selectTab: vi.fn(async () => ({})),
@@ -68,7 +67,6 @@ const service = {
     forget: spies.forgetProfile,
     delete: spies.deleteProfile,
   },
-  capabilities: spies.capabilities,
   handover: {
     pause: spies.pause,
     state: spies.state,
@@ -132,7 +130,6 @@ const endpoints = [
     'forgetProfile',
   ],
   ['delete', '/profiles/11111111-1111-4111-8111-111111111111', undefined, 'deleteProfile'],
-  ['get', '/capabilities', undefined, 'capabilities'],
   ['get', '/state', undefined, 'state'],
   ['get', '/handoff/state', undefined, 'state'],
   ['post', '/windows', { mode: 'new-window' }, 'open'],
@@ -441,27 +438,6 @@ it.each(PERSON_ONLY_GRANTS)(
     }
   }
 );
-it('keeps unsharing person-only for agent, approval-token and API-key callers', async () => {
-  login.on = false;
-  try {
-    for (const headers of [{ 'X-DorkOS-Agent': '' }, { 'X-DorkOS-Approval': 'example' }]) {
-      const response = await request(server)
-        .delete('/api/local-browser/profiles/default/agents/atlas?sessionId=chat-atlas')
-        .set('Host', 'localhost')
-        .set(headers);
-      expect(response.status).toBe(403);
-      expect(response.body).not.toHaveProperty('heldActionId');
-    }
-    user.credential = 'api-key';
-    const response = await request(server)
-      .delete('/api/local-browser/profiles/default/agents/atlas?sessionId=chat-atlas')
-      .set('Host', 'localhost');
-    expect(response.status).toBe(403);
-    expect(response.body).not.toHaveProperty('heldActionId');
-  } finally {
-    login.on = true;
-  }
-});
 // DOR-4731: Done signing in quits only the sign-in window DorkOS opened. It names the
 // handoff it answers and nothing else: never a window, a process or a page.
 describe('DELETE /sign-in-window', () => {
