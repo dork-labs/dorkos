@@ -69,7 +69,8 @@ const HTTP_CANDIDATE: McpTrustCandidate = {
   id: 'mcpc_76543210fedcba9876543210',
   server: 'docs',
   origin: 'global',
-  endpoint: { transport: 'http', url: 'https://docs.example.com/mcp' },
+  // As the server words it: a query's parameters by name only.
+  endpoint: { transport: 'http', url: 'https://docs.example.com/mcp?token=…&org=…' },
   unpinned: false,
 };
 
@@ -200,7 +201,7 @@ describe('trusting an MCP server', () => {
 
     await choose(user, 'docs · DorkOS, for every agent');
     expect(screen.getByTestId('mcp-trust-candidate-card')).toHaveTextContent(
-      'https://docs.example.com/mcp'
+      'https://docs.example.com/mcp?token=…&org=…'
     );
     expect(screen.queryByTestId('mcp-trust-candidate-unpinned')).not.toBeInTheDocument();
   });

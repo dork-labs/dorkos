@@ -6,6 +6,7 @@ covers:
   - 'refactor(connectors): the read-scope proof learns whether an account is narrowed through a port wired at boot'
   - 'fix(connectors): a repo read whose path could leave the repo, or that names a pull request ref, proves no place'
   - "fix(permissions): an MCP endpoint's command is looked up the way its runtime starts it (fewer asks 4b)"
+  - "fix(permissions): the MCP add card shows an address's query parameters by name only (fewer asks 4b)"
 ---
 
 ### Added

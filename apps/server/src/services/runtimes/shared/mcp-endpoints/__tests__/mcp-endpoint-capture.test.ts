@@ -168,6 +168,18 @@ describe('the endpoint fingerprint', () => {
     expect(mcpEndpointOf({ transport: 'http', url: 'file:///etc/notes' })).toBeUndefined();
   });
 
+  it('words an address’s query by its names only, and binds to the whole address', () => {
+    const at = (url: string) => mcpEndpointOf({ transport: 'http', url })!;
+    const one = at('https://notes.example.com/mcp?token=s3cr3t-made-up&org=acme&debug#part');
+    expect(one.words).toEqual({
+      transport: 'http',
+      url: 'https://notes.example.com/mcp?token=…&org=…&debug#…',
+    });
+    const other = at('https://notes.example.com/mcp?token=other-made-up&org=acme&debug#part');
+    expect(other.words).toEqual(one.words);
+    expect(other.fingerprint).not.toBe(one.fingerprint);
+  });
+
   it.each([
     [['@acme/notes-mcp'], true],
     [['-y', 'notes-mcp'], true],

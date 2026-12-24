@@ -28,7 +28,7 @@
  *
  * A different address, command, argument, folder or variable is a different endpoint. Only the hex
  * leaves the fingerprint: an environment variable's value is never kept, logged or shown. The words
- * name each variable, never its value.
+ * name each variable, never its value, and an address's query parameters by name only.
  *
  * ## What a launch records
  *
@@ -108,6 +108,26 @@ function plainUrl(url: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** What the card shows in place of a value it leaves out. */
+const HIDDEN = '…';
+
+/**
+ * A plain address as the card shows it: its query keeps each parameter's name and never its value
+ * (`?token=…&org=…`), and a fragment shows as `#…`. The fingerprint is over the whole address.
+ */
+function shownUrl(url: string): string {
+  const parsed = new URL(url);
+  const query = parsed.search.slice(1);
+  const fragment = parsed.hash !== '';
+  parsed.search = '';
+  parsed.hash = '';
+  const names = query
+    .split('&')
+    .filter((pair) => pair !== '')
+    .map((pair) => (pair.includes('=') ? `${pair.slice(0, pair.indexOf('='))}=${HIDDEN}` : pair));
+  return `${parsed.href}${names.length > 0 ? `?${names.join('&')}` : ''}${fragment ? `#${HIDDEN}` : ''}`;
 }
 
 /** Whether a path is a file this process may run. */
@@ -226,7 +246,7 @@ export function mcpEndpointOf(
       if (!url) return undefined;
       return {
         fingerprint: sha256({ type: config.transport, url }),
-        words: { transport: config.transport, url },
+        words: { transport: config.transport, url: shownUrl(url) },
         unpinned: false,
       };
     }
