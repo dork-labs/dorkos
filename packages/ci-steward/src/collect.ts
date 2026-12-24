@@ -211,6 +211,7 @@ interface JobRecord {
  *
  * @param run - The job's Actions run.
  * @param started - The check run's `started_at`, as epoch ms (NaN when missing).
+ * @internal Exported for testing.
  */
 export function queuedSeconds(run: Run, started: number): number | null {
   const from = Date.parse(run.run_started_at ?? run.created_at);
