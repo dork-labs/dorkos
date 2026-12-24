@@ -99,13 +99,21 @@ describe('the space stamps a held turn from its own run record', () => {
       agentId: SCOUT.id,
     });
     service.recordHeldFromComputer({ via: 'turn', sessionId: 'chat-made-up-2', runId: theirs.id });
-    expect(heldRows()).toEqual([]);
+    expect(heldRows()).toEqual([
+      { actorId: 'system', targetId: 'unknown', targetName: 'an unknown agent' },
+    ]);
   });
 
-  it('writes nothing for a chat its run record holds no agent for', async () => {
+  it('still writes the row for a chat its run record holds no agent for, naming it unknown', async () => {
     await service.pause(SCOUT.id, PERSON);
-    service.recordHeldFromComputer({ via: 'message', sessionId: 'chat-made-up-3' });
-    expect(heldRows()).toEqual([]);
+    service.recordHeldFromComputer({
+      via: 'message',
+      sessionId: 'chat-made-up-3',
+      agentId: SCOUT.id,
+    } as never);
+    expect(heldRows()).toEqual([
+      { actorId: 'system', targetId: 'unknown', targetName: 'an unknown agent' },
+    ]);
   });
 });
 

@@ -100,6 +100,9 @@ const HELD_LABEL: Record<HeldVia, string> = {
   turn: 'a turn',
 };
 
+/** The agent of a held turn this side's own records cannot name: shown plainly as unknown. */
+const UNKNOWN_HELD_AGENT: PausedAgentRef = { id: 'unknown', name: 'an unknown agent' };
+
 /**
  * A `turn_held` record as the computer hands it over: what and where, never
  * who. Its agent and actor are stamped here from this side's own records.
@@ -508,22 +511,15 @@ export class AgentPauseService {
   /**
    * Write the audit row for a trigger the computer's pause held back. The
    * agent is read from this side's own run record (the chat's run, or the run
-   * the record names in that chat); the record's own words never name it, and
-   * one this side cannot stamp, or whose agent it holds no pause on, is not
-   * written (Security Must 2).
+   * the record names in that chat); the record's own words never name it
+   * (Security Must 2). One this side cannot stamp, or whose agent it holds no
+   * pause on, is still written, with the agent marked unknown: never guessed.
    *
    * @param held - What the computer held, and where.
    */
   recordHeldFromComputer(held: ComputerTurnHeld): void {
     const agentId = chatAgentOf(held.sessionId, held.runId);
-    const agent = agentId ? this.pausedRef(agentId) : undefined;
-    if (!agent) {
-      logger.warn('[agent-pause] a held turn this side cannot stamp was not recorded', {
-        sessionId: held.sessionId,
-        via: held.via,
-      });
-      return;
-    }
+    const agent = (agentId ? this.pausedRef(agentId) : undefined) ?? UNKNOWN_HELD_AGENT;
     this.recordHeld(agent, {
       via: held.via,
       sessionId: held.sessionId,
