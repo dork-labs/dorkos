@@ -50,7 +50,7 @@ export function useSessionPausedComposer({
     blocked: draft.pending || (paused && draft.restored),
     /** Present while the composer shows a restored draft: its line offers Discard. */
     restoredDraft: draft.restoredDraft
-      ? { discard: () => void draft.discard(), row: draft.restoredRow }
+      ? { onDiscard: () => void draft.discard(), row: draft.restoredRow }
       : undefined,
     submit: () => {
       dismissPalettes();
