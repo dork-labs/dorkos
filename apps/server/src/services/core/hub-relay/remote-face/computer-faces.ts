@@ -66,6 +66,16 @@ export class ComputerFaces<Mac> {
   }
 
   /**
+   * A status from the computer was applied: its face sends what its stops and
+   * rules pushes still owe it (W16). A computer with no face yet owes nothing.
+   *
+   * @param computerId - The computer's channel id.
+   */
+  statusApplied(computerId: string): Promise<void> {
+    return this.remote.get(computerId)?.statusApplied() ?? Promise.resolve();
+  }
+
+  /**
    * Let go of a run's sent start on whichever computer's face sent it: a pass
    * that ends a run knows its owner, not its channel. Run ids are unique, so
    * at most one face holds it.

@@ -14,6 +14,7 @@ import { RemoteLeases } from '../remote-lease.js';
 import type { RulesChannel } from '../../../core/hub-relay/rules-copy/home-rules.js';
 import { RemoteComputerFace } from '../../../core/hub-relay/remote-face/remote-face.js';
 import { applyRemoteStatus, decideEarlierBoots } from '../status-handler.js';
+import { NO_CARDS, ackedRules } from '../../../core/hub-relay/remote-face/__tests__/face-deps.js';
 
 const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
 const OTHER_HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
@@ -179,7 +180,8 @@ describe('a run put back in line is a new attempt (the S6b ruling)', () => {
     const face = new RemoteComputerFace({
       channel: () => channel,
       latest: () => null,
-      rules: { putRules: async () => ({ ok: true, version: 1 }) },
+      rules: ackedRules(),
+      ...NO_CARDS,
     });
     return { face, sent };
   }

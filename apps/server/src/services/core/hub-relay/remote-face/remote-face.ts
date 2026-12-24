@@ -22,6 +22,10 @@
  *   ({@link RemoteComputerFace.release}).
  * - **`withdraw`** is answered on the home: a run sent to the computer is not
  *   withdrawn (false); one never sent is (true).
+ * - **`stop`** and **`answer`** (W16): the per-run stop over `turn.stop`, and
+ *   a person's answer to a native ask over `turn.answer`, once, against the
+ *   home's own card. `statusApplied` sends what a stop or a rules push still
+ *   owes the computer once it is back.
  * - **`isLive`** reads the computer's latest applied status: `live` when it
  *   lists the run as held, `unknown` while the computer is away, the status
  *   is of another boot or a fact is owed, and `not_live` otherwise.
@@ -29,8 +33,10 @@
  *
  * @module services/core/hub-relay/remote-face/remote-face
  */
-import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
+import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { RelayError } from '@dorkos/shared/session-relay';
+import type { TurnAnswer } from '@dorkos/shared/turn-answer';
+import type { TurnStartAnswer, TurnStartRequest } from '@dorkos/shared/turn-port';
 import {
   encodeTurnStartFrame,
   parseTurnStartAnswer,
@@ -40,6 +46,8 @@ import {
 import type { ComputerReportRuns } from '../computer-status/computer-reports.js';
 import type { HomeRules, RulesChannel, RulesSendResult } from '../rules-copy/home-rules.js';
 import type { RulesCopyRun } from '../rules-copy/rules-signer.js';
+import { sendNativeAnswer, type NativeAnswerDeps } from './native-answer.js';
+import { RemoteStops, type StopRules } from './remote-stops.js';
 
 /** Why nothing of a start left the home. */
 type RemoteNotSent = 'computer_away' | 'rules_refused' | 'too_large' | 'needs_update';
@@ -60,7 +68,11 @@ export interface RemoteFaceDeps {
   /** The computer's latest applied status, or `null` before its first. */
   latest(): ComputerReportRuns | null;
   /** The home's rules copies. */
-  readonly rules: Pick<HomeRules, 'putRules'>;
+  readonly rules: Pick<HomeRules, 'putRules' | 'resendUnacknowledged'> & StopRules;
+  /** The computer record's ULID, as its native cards are keyed, or `null` for none (W16). */
+  hostId(): string | null;
+  /** The home's native cards, or `null` where none are kept (W16). */
+  cards: NativeAnswerDeps['cards'];
 }
 
 /**
@@ -84,13 +96,17 @@ export class RemoteComputerFace {
   private readonly sent = new Map<string, string | null>();
   /** The blocks each sent run's attempt carried, so a resend of it carries the same. */
   private readonly sentBlocks = new Map<string, TurnPromptBlocks>();
+  /** Its stops, and what it owes the computer for those it could not send (W16). */
+  private readonly stops: RemoteStops;
 
   /**
    * Build one computer's face.
    *
    * @param deps - The computer's channel, its latest status and the home's rules copies.
    */
-  constructor(private readonly deps: RemoteFaceDeps) {}
+  constructor(private readonly deps: RemoteFaceDeps) {
+    this.stops = new RemoteStops(deps.rules);
+  }
 
   /**
    * Send a run's copy, then its whole start.
@@ -125,6 +141,55 @@ export class RemoteComputerFace {
       return notSent('needs_update');
     }
     return { kind: 'no_answer', error: answer.error };
+  }
+
+  /**
+   * Stop one run, or one item of it, over `turn.stop` (W16, `remote-stops.ts`):
+   * the computer's receipt, or `unconfirmed` while it is away or gave no
+   * answer, with what the stop still owes sent when it is back.
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - One item the run registered, for a task stop.
+   */
+  stop(runId: string, backgroundWorkId?: string): Promise<InterruptReceipt> {
+    return this.stops.stop(this.deps.channel(), runId, backgroundWorkId);
+  }
+
+  /**
+   * Send a person's answer to one native ask of a run, once, against the
+   * home's own card (W16, `native-answer.ts`).
+   *
+   * @param runId - The run.
+   * @param interactionId - The ask's id.
+   * @param response - The answer; only a tool approval's yes or no crosses.
+   * @returns Whether the computer applied it.
+   */
+  answer(runId: string, interactionId: string, response: TurnAnswer): Promise<boolean> {
+    return sendNativeAnswer(
+      {
+        hostId: () => this.deps.hostId(),
+        channel: () => this.deps.channel(),
+        bootId: () => this.deps.latest()?.bootId ?? null,
+        cards: () => this.deps.cards(),
+      },
+      runId,
+      interactionId,
+      response
+    );
+  }
+
+  /**
+   * A status from the computer was applied: it is back. Send what each stop
+   * still owes for a run it holds (`rules.drop` after a stop while away, the
+   * stop again after one lost to a drop), and every rules push it never
+   * acknowledged, again at its version (W16, D6, D13, D17).
+   */
+  async statusApplied(): Promise<void> {
+    const channel = this.deps.channel();
+    const latest = this.deps.latest();
+    if (channel === null || latest === null) return;
+    await this.stops.back(channel, new Set(latest.held.map((run) => run.runId)));
+    await this.deps.rules.resendUnacknowledged(channel);
   }
 
   /**
@@ -171,6 +236,7 @@ export class RemoteComputerFace {
   release(runId: string): void {
     this.sent.delete(runId);
     this.sentBlocks.delete(runId);
+    this.stops.forget(runId);
   }
 }
 
