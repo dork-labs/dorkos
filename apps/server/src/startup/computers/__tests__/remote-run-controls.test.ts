@@ -15,7 +15,7 @@ import { AccountIds } from '../../../services/record/audit/account-ids.js';
 import { runWithAuditActor } from '../../../services/record/audit/audit-context.js';
 import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
-import { recordedControls } from '../remote-run-controls.js';
+import { recordUnusedAnswer, recordedControls } from '../remote-run-controls.js';
 
 const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
@@ -56,6 +56,18 @@ describe('a remote run’s stop and answer, recorded on the home', () => {
     expect(rows()).toEqual([
       { ...common, action: 'hub.relay.turn.stop', outcome: 'ok', container_id: HOST },
       { ...common, action: 'hub.relay.turn.answer', outcome: 'ok', container_id: HOST },
+    ]);
+  });
+
+  it('tells the person, in Activity, of an answer a computer’s restart left unused (D19)', () => {
+    recordUnusedAnswer(HOST, RUN);
+    expect(rows()).toEqual([
+      expect.objectContaining({
+        action: 'hub.relay.turn.answer_unused',
+        outcome: 'failed',
+        target_id: RUN,
+        container_id: HOST,
+      }),
     ]);
   });
 });

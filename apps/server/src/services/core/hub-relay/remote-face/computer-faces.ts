@@ -66,13 +66,15 @@ export class ComputerFaces<Mac> {
   }
 
   /**
-   * A status from the computer was applied: its face sends what its stops and
-   * rules pushes still owe it (W16). A computer with no face yet owes nothing.
+   * A status from the computer was applied: its face sends what its stops,
+   * rules pushes and kept answers still owe it (W16).
    *
    * @param computerId - The computer's channel id.
    */
   statusApplied(computerId: string): Promise<void> {
-    return this.remote.get(computerId)?.statusApplied() ?? Promise.resolve();
+    // Made on first use: after a restart of the home, answers it kept are owed before any start.
+    const face = this.for(computerId);
+    return face?.kind === 'remote' ? face.face.statusApplied() : Promise.resolve();
   }
 
   /**

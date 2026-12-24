@@ -51,6 +51,26 @@ function recordControl(
 }
 
 /**
+ * Tell the person an answer was not used: the computer restarted before it
+ * arrived, so the ask it answered is gone (spec §5.2, "Answers"; D19). The
+ * line is the audit row's, which the person reads in Activity.
+ *
+ * @param hostRef - The computer's record, as a `dork:host:` reference.
+ * @param runId - The run the ask was under.
+ */
+export function recordUnusedAnswer(hostRef: string, runId: string): void {
+  const system = auditTrail()?.accounts.system();
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    action: 'hub.relay.turn.answer_unused',
+    operation: 'execute',
+    outcome: 'failed',
+    target: { type: 'run', id: runId, containerId: hostRef },
+    summary: 'The computer restarted, so this answer was not used.',
+  });
+}
+
+/**
  * One computer's face, with each stop and answer recorded on the home.
  *
  * @param face - The computer's remote face.

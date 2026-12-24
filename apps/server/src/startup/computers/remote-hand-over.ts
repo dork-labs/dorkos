@@ -17,6 +17,7 @@ import type { Db } from '@dorkos/db';
 import type { RuntimeCapabilities, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
+import { hostRefOf } from '@dorkos/shared/space-computers';
 import type { AgentFactsPort } from '@dorkos/shared/agent-facts';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { Task, TaskRun } from '@dorkos/shared/types';
@@ -58,6 +59,7 @@ import { ChatComputerBindings } from '../../services/runs/remote-runs/chat-bindi
 import { RemoteChatQueue } from '../../services/runs/remote-runs/remote-chat-queue.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
+import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
@@ -66,7 +68,7 @@ import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
-import { composeRemoteRunControls } from './remote-run-controls.js';
+import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 
 /** A run the home still counts as live. */
 const LIVE = new Set(['starting', 'started', 'running']);
@@ -301,6 +303,7 @@ function remoteHandOver(
   if (role === 'agent-computer') return undefined;
   const computers = wireComputerReads(db);
   const bindings = new ChatComputerBindings(db);
+  const keptAnswers = new PendingAnswers(db);
   const rules = composeRules(db, {
     agentPath: (agentId) => refs.meshCore?.getProjectPath(agentId),
     runtimeOf: agentRuntimeOf(
@@ -317,6 +320,8 @@ function remoteHandOver(
       rules: rules.home,
       hostId: () => computers.hostOfChannel(computerId),
       cards: () => forwardingRuntimes.nativeCards,
+      kept: () => keptAnswers,
+      unused: (answer) => recordUnusedAnswer(hostRefOf(answer.hostId), answer.runId),
     })
   );
   installComputerFaces(faces);

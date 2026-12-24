@@ -16,7 +16,8 @@ export function ackedRules(): RemoteFaceDeps['rules'] {
 }
 
 /** No record of the computer and no native cards: every answer is refused. */
-export const NO_CARDS: Pick<RemoteFaceDeps, 'hostId' | 'cards'> = {
+export const NO_CARDS: Pick<RemoteFaceDeps, 'hostId' | 'cards' | 'kept'> = {
   hostId: () => null,
   cards: () => null,
+  kept: () => null,
 };

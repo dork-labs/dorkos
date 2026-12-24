@@ -13,7 +13,8 @@
  *   tool's) sends nothing.
  */
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
 import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import type { ComputerReportRuns } from '../../computer-status/computer-reports.js';
@@ -21,6 +22,8 @@ import { NativeCards } from '../../native-cards/native-cards.js';
 import { HomeRules, type RulesChannel } from '../../rules-copy/home-rules.js';
 import { AGENT, RULES } from '../../../session-relay/rules-copy/__tests__/rules-fixture.js';
 import { RemoteComputerFace } from '../remote-face.js';
+import type { KeptAnswer } from '../native-answer.js';
+import { PendingAnswers } from '../../../../runs/wire-receipts/pending-answers.js';
 
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
@@ -93,14 +96,18 @@ function faceOn(state: { channel: RulesChannel | null; latest: ComputerReportRun
     () => now,
     (name) => name.startsWith('mcp__dorkos__')
   );
+  const kept = new PendingAnswers(createTestDb());
+  const unused: KeptAnswer[] = [];
   const face = new RemoteComputerFace({
     channel: () => state.channel,
     latest: () => state.latest,
     rules,
     hostId: () => HOST,
     cards: () => cards,
+    kept: () => kept,
+    unused: (answer) => unused.push(answer),
   });
-  return { face, rules, cards, advance: (ms: number) => (now += ms) };
+  return { face, rules, cards, kept, unused, advance: (ms: number) => (now += ms) };
 }
 
 describe('the per-run stop (D7, D13)', () => {
@@ -224,14 +231,17 @@ describe('the answer to a native card (G12, W16’s half)', () => {
     expect(got).toEqual([]);
   });
 
-  it('sends nothing while the computer is away, and keeps the card for when it is back', async () => {
+  it('refuses an answer it cannot keep, and keeps the card so it can be answered again', async () => {
     const { channel, got } = computerEnd(() => ({ ok: true }));
-    const state = { channel: null as RulesChannel | null, latest: status([ask]) };
-    const { face, cards } = faceOn(state);
+    const { face, cards, kept } = faceOn({ channel, latest: status([ask]) });
     offer(cards);
     cards.statusApplied(HOST, BOOT, status([ask]));
+    const keep = vi.spyOn(kept, 'keep').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
     await expect(face.answer(RUN, 'toolu_1', yes)).resolves.toBe(false);
-    state.channel = channel;
+    expect(got).toEqual([]);
+    keep.mockRestore();
     await expect(face.answer(RUN, 'toolu_1', yes)).resolves.toBe(true);
     expect(got).toHaveLength(1);
   });
@@ -244,5 +254,87 @@ describe('the answer to a native card (G12, W16’s half)', () => {
     const question = { kind: 'question', answers: { q: 'a' } } as const;
     await expect(face.answer(RUN, 'toolu_1', question)).resolves.toBe(false);
     expect(got).toEqual([]);
+  });
+});
+
+describe('an answer the computer has not had yet (D19, D8)', () => {
+  const ask = { runId: RUN, askId: 'toolu_1' };
+  const yes = { kind: 'tool', approved: true } as const;
+  const carded = (cards: NativeCards) => {
+    cards.offer({
+      hostId: HOST,
+      bootId: BOOT,
+      askId: 'toolu_1',
+      toolName: 'Bash',
+      input: '{"command":"ls"}',
+      runtime: 'claude-code',
+      computerName: 'Build box',
+    });
+    cards.statusApplied(HOST, BOOT, status([ask]));
+  };
+
+  it('D19: given while away, is kept and delivered once when the computer is back', async () => {
+    const { channel, got } = computerEnd(() => ({ ok: true }));
+    const state = { channel: null as RulesChannel | null, latest: status([ask]) };
+    const { face, cards, kept } = faceOn(state);
+    carded(cards);
+    await expect(face.answer(RUN, 'toolu_1', yes)).resolves.toBe(true);
+    expect(kept.of(HOST)).toHaveLength(1);
+    state.channel = channel;
+    await face.statusApplied();
+    await face.statusApplied();
+    expect(got.map((request) => request.op)).toEqual(['turn.answer']);
+    expect(kept.of(HOST)).toEqual([]);
+    // Spent: a second answer to the same ask is refused.
+    await expect(face.answer(RUN, 'toolu_1', yes)).resolves.toBe(false);
+  });
+
+  it('D19: after the computer restarted, is never sent and the person is told', async () => {
+    const { channel, got } = computerEnd(() => ({ ok: true }));
+    const state = { channel: null as RulesChannel | null, latest: status([ask]) };
+    const { face, cards, kept, unused } = faceOn(state);
+    carded(cards);
+    await face.answer(RUN, 'toolu_1', yes);
+    state.channel = channel;
+    state.latest = { ...status([]), bootId: '01KJXYKJYW4N8QGQ5W4GB6YB02', held: [] };
+    await face.statusApplied();
+    expect(got).toEqual([]);
+    expect(kept.of(HOST)).toEqual([]);
+    expect(unused).toEqual([expect.objectContaining({ runId: RUN, askId: 'toolu_1' })]);
+  });
+
+  it('D8: lost to a drop, is sent again once with the computer’s next status, then no more', async () => {
+    let drop = true;
+    const { channel, got } = computerEnd(() => ({ ok: true }));
+    const flaky: RulesChannel = {
+      computerId: channel.computerId,
+      sendControl: (features, encode, parse) => {
+        if (!drop) return channel.sendControl(features, encode, parse);
+        encode('c1');
+        return Promise.resolve({ ok: false, error: DROPPED });
+      },
+    };
+    const { face, cards, kept } = faceOn({ channel: flaky, latest: status([ask]) });
+    carded(cards);
+    await expect(face.answer(RUN, 'toolu_1', yes)).resolves.toBe(true);
+    expect(kept.of(HOST)).toHaveLength(1);
+    drop = false;
+    await Promise.all([face.statusApplied(), face.statusApplied()]);
+    await face.statusApplied();
+    expect(got.map((request) => request.op)).toEqual(['turn.answer']);
+    expect(kept.of(HOST)).toEqual([]);
+  });
+
+  it('drops a kept answer whose ask the computer no longer lists', async () => {
+    const { channel, got } = computerEnd(() => ({ ok: true }));
+    const state = { channel: null as RulesChannel | null, latest: status([ask]) };
+    const { face, cards, kept } = faceOn(state);
+    carded(cards);
+    await face.answer(RUN, 'toolu_1', yes);
+    state.channel = channel;
+    state.latest = status([]);
+    await face.statusApplied();
+    expect(got).toEqual([]);
+    expect(kept.of(HOST)).toEqual([]);
   });
 });

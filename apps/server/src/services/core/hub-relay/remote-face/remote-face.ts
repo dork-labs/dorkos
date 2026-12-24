@@ -46,7 +46,7 @@ import {
 import type { ComputerReportRuns } from '../computer-status/computer-reports.js';
 import type { HomeRules, RulesChannel, RulesSendResult } from '../rules-copy/home-rules.js';
 import type { RulesCopyRun } from '../rules-copy/rules-signer.js';
-import { sendNativeAnswer, type NativeAnswerDeps } from './native-answer.js';
+import { NativeAnswers, type NativeAnswerDeps } from './native-answer.js';
 import { RemoteStops, type StopRules } from './remote-stops.js';
 
 /** Why nothing of a start left the home. */
@@ -73,6 +73,10 @@ export interface RemoteFaceDeps {
   hostId(): string | null;
   /** The home's native cards, or `null` where none are kept (W16). */
   cards: NativeAnswerDeps['cards'];
+  /** The home's kept answers (`wire_pending_answers`), or `null`: then nothing is answered (W16). */
+  kept: NativeAnswerDeps['kept'];
+  /** Told of an answer the computer's restart left unused (W16). */
+  unused?: NativeAnswerDeps['unused'];
 }
 
 /**
@@ -98,6 +102,8 @@ export class RemoteComputerFace {
   private readonly sentBlocks = new Map<string, TurnPromptBlocks>();
   /** Its stops, and what it owes the computer for those it could not send (W16). */
   private readonly stops: RemoteStops;
+  /** Its answers to native asks, kept until the computer answers them (W16). */
+  private readonly answers: NativeAnswers;
 
   /**
    * Build one computer's face.
@@ -106,6 +112,14 @@ export class RemoteComputerFace {
    */
   constructor(private readonly deps: RemoteFaceDeps) {
     this.stops = new RemoteStops(deps.rules);
+    this.answers = new NativeAnswers({
+      hostId: () => deps.hostId(),
+      channel: () => deps.channel(),
+      latest: () => deps.latest(),
+      cards: () => deps.cards(),
+      kept: () => deps.kept(),
+      ...(deps.unused ? { unused: deps.unused } : {}),
+    });
   }
 
   /**
@@ -162,27 +176,18 @@ export class RemoteComputerFace {
    * @param runId - The run.
    * @param interactionId - The ask's id.
    * @param response - The answer; only a tool approval's yes or no crosses.
-   * @returns Whether the computer applied it.
+   * @returns Whether it was taken: applied, or kept to be sent when the computer is back.
    */
   answer(runId: string, interactionId: string, response: TurnAnswer): Promise<boolean> {
-    return sendNativeAnswer(
-      {
-        hostId: () => this.deps.hostId(),
-        channel: () => this.deps.channel(),
-        bootId: () => this.deps.latest()?.bootId ?? null,
-        cards: () => this.deps.cards(),
-      },
-      runId,
-      interactionId,
-      response
-    );
+    return this.answers.answer(runId, interactionId, response);
   }
 
   /**
    * A status from the computer was applied: it is back. Send what each stop
    * still owes for a run it holds (`rules.drop` after a stop while away, the
-   * stop again after one lost to a drop), and every rules push it never
-   * acknowledged, again at its version (W16, D6, D13, D17).
+   * stop again after one lost to a drop), every rules push it never
+   * acknowledged, again at its version, and every answer kept for an ask it
+   * still lists (W16, D6, D8, D13, D17, D19).
    */
   async statusApplied(): Promise<void> {
     const channel = this.deps.channel();
@@ -190,6 +195,7 @@ export class RemoteComputerFace {
     if (channel === null || latest === null) return;
     await this.stops.back(channel, new Set(latest.held.map((run) => run.runId)));
     await this.deps.rules.resendUnacknowledged(channel);
+    await this.answers.statusApplied();
   }
 
   /**
