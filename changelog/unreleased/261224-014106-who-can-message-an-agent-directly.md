@@ -2,6 +2,7 @@
 covers:
   - 'feat(agents): each agent says who may send to it directly (DOR-5314)'
   - "feat(agents): the send policy's migration, and a program key never reads or sets it (DOR-5314)"
+  - 'fix(agents): a send-policy change is made at the computer, and the carried-over census counts the policy doors (DOR-5314)'
 ---
 
 ### Added
