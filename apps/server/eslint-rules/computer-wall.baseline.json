@@ -406,11 +406,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/session/launch/launch-audit.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/launch/launch-session.ts": {
       "space": 1,
       "frontDoor": 2,

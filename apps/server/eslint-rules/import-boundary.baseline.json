@@ -415,7 +415,6 @@
     "session -> core/turn-power": 13,
     "session -> core/usage": 15,
     "session -> heartbeats": 1,
-    "session -> record": 1,
     "session -> rooms": 1,
     "session -> telemetry": 4,
     "session -> workbench-serve": 1,

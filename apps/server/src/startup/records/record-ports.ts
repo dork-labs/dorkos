@@ -62,6 +62,7 @@ import {
 import { recordFailedSeatTurn } from '../../services/rooms/reseat/failed-seat-record.js';
 import { setRelayAuditWriter } from '../../services/core/session-relay/relay-audit.js';
 import { relayAuditWriterOnTrail } from './relay-audit-writer.js';
+import { setLaunchAuditWriter } from '../../services/session/launch/launch-audit.js';
 import { accountLabelOf } from '../../services/session/fleet/carry-over.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
@@ -195,6 +196,33 @@ export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (ro
 };
 
 /**
+ * Another computer's launch row, as an audit row (S7): acted by the agent at
+ * its home when its run vouched for it, else by this home's system account,
+ * never a person; its source names the computer.
+ *
+ * @param row - The row in the home's own words.
+ * @param hostId - The computer that reported it.
+ * @param agentPath - The vouched agent's home, when there is one.
+ * @returns Whether a row was written.
+ * @internal Exported for testing.
+ */
+export const writeComputerLaunch: NonNullable<RecordPorts['computerLaunch']> = (
+  row,
+  hostId,
+  agentPath
+) => {
+  const accounts = auditTrail()?.accounts;
+  if (!accounts) return false;
+  return (
+    recordAudit({
+      ...row,
+      actor: agentPath !== undefined ? accounts.agentAtHome(agentPath) : accounts.system(),
+      source: { surface: 'system', via: 'computer', hostId },
+    }) !== undefined
+  );
+};
+
+/**
  * Register the record writers' agent directory, notice, mark, seat, beat,
  * config, audit, tool-call, Full-autonomy and advisor ports, then check that every record
  * kind a producer reports has a sink (R4). Called once by each boot, after
@@ -208,6 +236,10 @@ export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (ro
 export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): void {
   // The relay's own rows on this Mac's audit trail, as the owner's (C6).
   setRelayAuditWriter(relayAuditWriterOnTrail);
+  // A launch for a caller other than the person, on this Mac's audit trail, as today (S7).
+  setLaunchAuditWriter((row) => {
+    recordAudit(row);
+  });
   // A computer-side record names its chat’s live run and that run’s own actor (W14).
   setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
@@ -247,6 +279,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     audit: (input) => recordAudit(input) !== undefined,
     toolCall: writeRuntimeToolCall,
     computerRelay: writeComputerRelay,
+    computerLaunch: writeComputerLaunch,
     fullAction: recordFullAction,
     advisor: accountAdvisorOwner,
     // A carried chat's line names each account by the space's own label (C6).

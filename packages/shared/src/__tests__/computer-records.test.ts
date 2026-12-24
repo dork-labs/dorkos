@@ -182,6 +182,20 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['toChatId'],
   ],
+  launch_change: [
+    {
+      kind: 'launch_change',
+      ...by,
+      runId: RUN,
+      chatId: 'chat-7',
+      action: 'session.launch',
+      outcome: 'refused',
+      refusal: 'OTHER_AGENTS_FOLDER',
+      sessionRef: 'chat-7',
+      change: [{ field: 'cwd', after: `sha256:${'b'.repeat(32)}` }],
+    },
+    ['sessionRef'],
+  ],
   project_config_seen: [
     {
       kind: 'project_config_seen',
@@ -329,5 +343,24 @@ describe('what a record may claim', () => {
   ])('a mark record cannot %s', (_case, raised) => {
     const [sample] = samples.mark_raised;
     expect(ComputerRecordSchema.safeParse({ ...sample, raised }).success).toBe(false);
+  });
+});
+
+describe('a launch change', () => {
+  const [sample] = samples.launch_change;
+
+  it('carries no raw path, no unknown field and no refusal on a launch that went ahead', () => {
+    const parse = (value: unknown) => ComputerRecordSchema.safeParse(value).success;
+    expect(parse(sample)).toBe(true);
+    expect(parse(withField(sample, ['change'], [{ field: 'cwd', after: '/Users/ada/work' }]))).toBe(
+      false
+    );
+    expect(parse(withField(sample, ['change'], [{ field: 'model', after: 'opus' }]))).toBe(false);
+    expect(parse(withField(sample, ['outcome'], 'ok'))).toBe(false);
+    const twice = [
+      { field: 'cwd', after: 'a' },
+      { field: 'cwd', after: 'b' },
+    ];
+    expect(parse(withField(sample, ['change'], twice))).toBe(false);
   });
 });

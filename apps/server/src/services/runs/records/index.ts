@@ -58,6 +58,7 @@ import { writeProjectConfigSeen, writeRelayAction, writeRelayEvent } from './rep
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
 import { writeChatCarriedOver } from './carry-over.js';
+import { writeLaunchChange } from './launch.js';
 import { runlessToolUse } from './runless.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
@@ -135,6 +136,7 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   relay_event: writeRelayEvent,
   relay_action: writeRelayAction,
   chat_carried_over: writeChatCarriedOver,
+  launch_change: writeLaunchChange,
   project_config_seen: writeProjectConfigSeen,
 };
 
@@ -195,6 +197,8 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
   // Codex's project config line fires at thread start, often while its run is still
   // `starting` (W14-6, Security's OK). The run must still be the reporting boot's own.
   if (record.kind === 'project_config_seen') return true;
+  // A chat bound for another caller is recorded as its first turn starts (S7).
+  if (record.kind === 'launch_change') return true;
   return (
     record.kind === 'notice' && record.notice.notificationKind === 'agent.folder_rules_too_long'
   );

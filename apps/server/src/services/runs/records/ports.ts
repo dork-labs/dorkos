@@ -41,6 +41,12 @@ export type ComputerRelayRow = Pick<
   'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error' | 'change'
 >;
 
+/** One launch row another computer reports (S7), every word from the home's own table. */
+export type ComputerLaunchRow = Pick<
+  RecordAuditInput,
+  'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error' | 'change'
+>;
+
 /**
  * Who a computer's relay row names and who may read it, from the home's own
  * table keyed by the row's action (Security's C6 ruling), never from the record.
@@ -110,6 +116,14 @@ export interface RecordPorts {
    * @returns Whether a row was written.
    */
   computerRelay?: (row: ComputerRelayRow, hostId: string, who: RelayRowWho) => boolean;
+  /**
+   * Another computer's launch row as an audit row (S7): the agent at
+   * `agentPath` when its run vouched for it, else DorkOS's own; its source
+   * names the computer.
+   *
+   * @returns Whether a row was written.
+   */
+  computerLaunch?: (row: ComputerLaunchRow, hostId: string, agentPath?: string) => boolean;
   /**
    * `recordRuntimeToolCall`, its actor the agent at `agentPath`, or an agent
    * DorkOS cannot name when there is none.
