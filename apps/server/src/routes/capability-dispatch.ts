@@ -418,7 +418,14 @@ async function invokeAs(
   // A verified agent's binding, beside the caller (amendment 16): only on its own REST path.
   const bindingPass = call.rest === true ? callerBindingPassFor(facts, callerPass) : undefined;
   // The room routes' own caller (`http.roomCaller`): their resolver, before the handler.
-  const room = roomCallerFor(capability?.surfaces.http, facts);
+  const room = roomCallerFor(
+    capability?.surfaces.http,
+    facts,
+    capability && { value: input, schema: capability.input }
+  );
+  if (room && 'invalid' in room) {
+    return inputRefusalProblem(c, room.invalid, capability?.surfaces.http?.inputRefusal);
+  }
   if (room && 'refusal' in room) return roomErrorResponse(c, room.refusal, id);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;

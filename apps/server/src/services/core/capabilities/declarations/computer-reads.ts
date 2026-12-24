@@ -48,4 +48,6 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.halt_agent': 'local',
   'rooms.promote_hold': 'local',
   'relay.remove_dead_letters': 'local',
+  // Where a room's work runs (DOR-4978): chat ids and agent names, and a person's alone.
+  'rooms.list_agent_chats': 'local',
 };

@@ -76,7 +76,7 @@ vi.mock('../../../core/config-manager.js', () => ({
 }));
 
 const { default: roomsRouter } = await import('../../../../routes/rooms.js');
-const { createRoomSubsystem, setRoomService, setRoomAttachmentStores } =
+const { createRoomSubsystem, getRoomService, setRoomService, setRoomAttachmentStores } =
   await import('../../index.js');
 const { AttachmentRowStore } = await import('../attachment-row-store.js');
 
@@ -127,11 +127,13 @@ describe('the seam, through the real route', () => {
       .send({ text: 'from somewhere else', attachmentIds: [posted.body.attachments[0].id] });
     expect(wrote.status).toBe(202);
 
-    // 3. And a reader gets it verbatim, with no route, schema or renderer
-    //    change anywhere between the store and here.
-    const listed = await request(fixtureServer).get(`/api/rooms/${roomId}/entries?limit=10`);
-    const entry = listed.body.entries.find((e: { id: string }) => e.id === wrote.body.entryId);
-    expect(entry.attachments[0].url).toBe('https://cdn.example/x.bin');
+    // 3. And a reader gets it verbatim. The entries read is `rooms.list_entries` on the capability
+    //    mount now (DOR-4978), over this same service call; its doors are matched caller by
+    //    caller in `routes/__tests__/room-caller-mount.test.ts`.
+    const service = getRoomService();
+    const listed = service.listEntryPage(roomId, viewerOf(service, caller.id), { limit: 10 });
+    const entry = listed.entries.find((e) => e.id === wrote.body.entryId)!;
+    expect(entry.attachments?.[0]?.url).toBe('https://cdn.example/x.bin');
   });
 
   it('writes nothing to this machine — the route never touched a path', async () => {
