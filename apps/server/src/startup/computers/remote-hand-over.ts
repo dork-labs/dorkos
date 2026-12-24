@@ -130,6 +130,27 @@ export function taskOfStart(
   return run !== null && task !== null ? { task, run } : undefined;
 }
 
+/**
+ * A start as it goes to another computer, with the task it is for. A task's
+ * frame rides once, in `blocks.taskAppend`: the scheduler's own copy of it in
+ * `systemPromptAppend` (the frame alone, `taskTurnOpts` and the relay's task
+ * path) is left off. A start whose task the store does not know goes as it is,
+ * so its frame still rides once. This Mac's own starts never come here.
+ *
+ * @param store - The home's task store, while it is open.
+ * @param request - The start.
+ * @internal Exported for testing.
+ */
+export function remoteTaskStart(
+  store: Pick<TaskStore, 'getRun' | 'getTask'> | undefined,
+  request: TurnStartRequest
+): { request: TurnStartRequest; task?: { task: Task; run: TaskRun } } {
+  const task = taskOfStart(store, request);
+  if (task === undefined) return { request };
+  const { systemPromptAppend: _frame, ...sent } = request;
+  return { request: sent, task };
+}
+
 /** The computer's live connection while it is present, or `null`. */
 function liveChannel(computerId: string): RulesChannel | null {
   return homeComputers.present(computerId) ? computerConnection(computerId) : null;
@@ -252,16 +273,16 @@ function remoteHandOver(
         ...(request.unattended ? { unattended: true } : {}),
       };
       rules.kept.keep(run.id, inputs);
+      const { request: sent, task } = remoteTaskStart(refs.taskStore, request);
       return {
-        request,
+        request: sent,
         promptFacts: facts.promptFacts(),
         // Built when the start is sent: the agent's level read then, before its copy is signed.
         blocks: async () => {
           await rules.kept.readLevel(run.id);
           const home = (await facts.get(agentId).catch(() => null))?.home;
-          const task = taskOfStart(refs.taskStore, request);
           return buildPromptBlocks(facts, {
-            request,
+            request: sent,
             computerId,
             placement: (id) => placementOf(id)?.computerId ?? null,
             ...(home ? { agentHome: home } : {}),
