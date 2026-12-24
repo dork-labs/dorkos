@@ -1863,6 +1863,13 @@
       "when": 1798137894752,
       "tag": "20261224184454_dor5318_agent_send_seats",
       "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "6",
+      "when": 1798112067394,
+      "tag": "20261224113427_dor5325_keys_keep_all_chats",
+      "breakpoints": true
     }
   ]
 }
