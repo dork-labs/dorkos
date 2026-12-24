@@ -16,7 +16,7 @@ import { RULES } from '../../../../core/session-relay/rules-copy/__tests__/rules
 import { createRunRecord, type RunRecord } from '../../../index.js';
 import { RemoteLeases } from '../../../remote-runs/remote-lease.js';
 import { ChatComputerBindings } from '../../../remote-runs/chat-bindings.js';
-import { writeStopRequest } from '../../../run-stops.js';
+import { writeStopReceipt, writeStopRequest } from '../../../run-stops.js';
 import type { TurnEffect } from '../../effect-store.js';
 import { remoteHandTo } from '../start-remote.js';
 import type { StartTurnDeps } from '../start-turn.js';
@@ -38,18 +38,28 @@ beforeEach(() => {
 });
 afterEach(() => close());
 
-/** A computer that acknowledges copies and accepts starts; `onPut` runs as a copy arrives. */
-function computer(onPut: (runId: string) => void) {
+/**
+ * A computer that acknowledges copies, accepts starts and closes stops; `onPut`
+ * runs as a copy arrives, `onStart` as a start does, before it is answered.
+ */
+function computer(onPut: (runId: string) => void, onStart: (runId: string) => unknown = () => {}) {
   const ops: string[] = [];
   const channel: RulesChannel = {
     computerId: 'c1',
     async sendControl(_features, encode, parse) {
-      const { request } = JSON.parse(encode('c1')!) as { request: { op: string; runId: string } };
+      const { request } = JSON.parse(encode('c1')!) as {
+        request: { op: string; runId?: string; run?: { runId: string } };
+      };
+      const runId = request.runId ?? request.run!.runId;
       ops.push(request.op);
       if (request.op === 'rules.put') {
-        onPut(request.runId);
-        return { ok: true, body: parse({ runId: request.runId, version: 1 }) };
+        onPut(runId);
+        return { ok: true, body: parse({ runId, version: 1 }) };
       }
+      if (request.op === 'turn.stop') {
+        return { ok: true, body: parse({ outcome: 'closed', runtime: 'claude-code' }) };
+      }
+      await onStart(runId);
       return { ok: true, body: parse({ accepted: true }) };
     },
   };
@@ -155,6 +165,36 @@ describe('a stop pressed before the start leaves', () => {
     await expect(remoteHandTo(depsOver(face), EFFECT, CTX, request)).resolves.toEqual({
       kind: 'await',
     });
+    expect(ops).toEqual(['rules.put', 'turn.start']);
+  });
+});
+
+describe('a stop recorded while the start is on its way (Security, on W16)', () => {
+  it('reaches the computer as soon as it answers, with its receipt on the request', async () => {
+    const request = queued();
+    // The port's own stop (a task's, DorkOS's), after the start left and before its answer:
+    // it leaves a `starting` run to its start, sending nothing itself.
+    const { face, ops } = computer(
+      () => {},
+      (runId) => record.port.stop(runId, 'dork:system:dorkos')
+    );
+    await remoteHandTo(depsOver(face), EFFECT, CTX, request);
+    expect(ops).toEqual(['rules.put', 'turn.start', 'turn.stop']);
+    expect(record.store.get(request.runId)?.endingDetail.stopRequests).toEqual([
+      expect.objectContaining({ via: 'stop', outcome: 'closed' }),
+    ]);
+  });
+
+  it('sends no second stop for one a door already sent', async () => {
+    const request = queued();
+    const { face, ops } = computer(
+      () => {},
+      (runId) => {
+        const ref = writeStopRequest(record.store, { runId }, { via: 'stop' })!;
+        writeStopReceipt(record.store, ref, { outcome: 'acked' });
+      }
+    );
+    await remoteHandTo(depsOver(face), EFFECT, CTX, request);
     expect(ops).toEqual(['rules.put', 'turn.start']);
   });
 });
