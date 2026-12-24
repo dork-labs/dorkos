@@ -7,18 +7,24 @@
  * line inside a `covers:` list, which no pull request check had read. This
  * runs the same parser, one file at a time, so every bad file is named.
  *
- *   node scripts/release/check-fragments.ts changelog/unreleased/<id>-<slug>.md ...
- *
- * Pass only the files a pull request added or changed; with none it passes.
- *
- * Exit 0: every file parses. Exit 1: at least one is refused. Exit 2: a file
- * can't be read.
+ * --help
+ * Purpose: parse each changelog fragment given with the daily release's own
+ *          parser (scripts/release/fragments.ts) and name every one it refuses.
+ * Runs in: the required `fragment-present` job, on the fragments a pull request
+ *          added, changed or renamed (pull_request and merge_group).
+ * To fix:  edit the named fragment as the message says: only a `covers:` list
+ *          of `- item` lines in frontmatter (no comments), then `### Category`
+ *          headings with bullets (changelog/README.md).
+ * Usage:   node scripts/release/check-fragments.ts <fragment.md>...
+ *          (no files: passes. Exit 1: a fragment is refused. Exit 2: unreadable.)
+ * --help end
  *
  * @module scripts/release/check-fragments
  */
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { runIfMain } from '../../packages/cli/scripts/release-branch/entry.ts';
+import { exitOnHelp } from '../lib/gate-help.mjs';
 import { ReleaseCommitError } from './errors.ts';
 import { parseFragments } from './fragments.ts';
 
@@ -62,4 +68,7 @@ export function main(argv: readonly string[]): number {
   return 0;
 }
 
-runIfMain(import.meta.url, () => main(process.argv.slice(2)));
+runIfMain(import.meta.url, () => {
+  exitOnHelp(import.meta.url);
+  return main(process.argv.slice(2));
+});
