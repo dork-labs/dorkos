@@ -2523,7 +2523,7 @@ jobs:
           // full-start-hidden-paths.binary.test.ts: a row renamed or dropped there fails here.
           for (const title of [
             ...['the home .claude', 'the Claude account', 'the data folder', 'the home .dork', 'the Codex home']
-              .map(place => `Full starts, and every folder above ${place} stays in place`),
+              .map(place => `Full starts, and every folder above '${place}' stays in place`),
             'Full keeps a hidden file, a path not there yet, a glob match and a read-only file in place',
             'Full keeps a hidden folder hidden from mount changes, in a new namespace too',
             'below Full, every folder above a glob match in the working folder stays in place',
