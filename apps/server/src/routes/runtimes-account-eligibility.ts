@@ -17,7 +17,9 @@
  * - `POST /api/runtimes/claude-code/project-accounts/without-credits` — keep
  *   DorkOS credits out of the project a session's folder is in: the "Don't use
  *   credits in this project" answer on a refused credits turn (ADR
- *   261001-000811). A project rule, so Settings shows it and can undo it.
+ *   261001-000811). A project rule, so Settings shows it and can undo it. The
+ *   capability mount serves it (`runtimes.keep_credits_out_of_project`,
+ *   DOR-4978), writing through {@link keepCreditsOutOfProject} here.
  *
  * **Only a person writes.** Every write sits behind the person bar
  * (`assessPerson`), and no extension `ctx` member writes these rules, so
@@ -43,7 +45,6 @@ import {
   NoAutoMoveSchema,
   OnlyProjectsRequestSchema,
   ProjectAccountsRequestSchema,
-  ProjectWithoutCreditsRequestSchema,
   type AccountEligibilityResponse,
   type AccountEligibilityRow,
   type ProjectRef,
@@ -52,7 +53,10 @@ import { BoundaryError, validateBoundary } from '../lib/boundary.js';
 import { readCallerAuthority } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
-import { readActivityActor } from '../services/record/activity/activity-actor.js';
+import {
+  personActivityActor,
+  readActivityActor,
+} from '../services/record/activity/activity-actor.js';
 import { configManager } from '../services/core/config-manager.js';
 import { logConfigWrite } from '../services/core/operator/config-write.js';
 import { resolveDecisionAuthority } from '../services/core/approvals/index.js';
@@ -87,6 +91,10 @@ import { assessPerson, type PersonBarCopy } from '../lib/http/person-bar.js';
 import { writerForPosture } from './permissions.js';
 import {
   ACCOUNT_RULES_BAR,
+  setProjectCreditsWriter,
+  type KeepCreditsOutcome,
+} from '../services/core/runtime-doors/account-rules/project-credits-capability.js';
+import {
   NO_AUTO_MOVE_BAR,
   NO_AUTO_MOVE_FAILED,
   ONLY_PROJECTS_FAILED,
@@ -257,6 +265,52 @@ async function folderOfSession(sessionId: string): Promise<string | null> {
 }
 
 /**
+ * Keep DorkOS credits out of the project a chat's folder is in: the write behind
+ * `runtimes.keep_credits_out_of_project` (DOR-4978). The project's own list, or every account
+ * it may use today, becomes its list: credits is never a listed account, so either list leaves
+ * it out, and nothing that worked here before stops working. Recorded in the Activity feed as
+ * the person's: only the person bar reaches it.
+ *
+ * @param sessionId - The chat whose turn credits refused.
+ * @param activity - Where the change is recorded, if anywhere.
+ */
+async function keepCreditsOutOfProject(
+  sessionId: string,
+  activity: ActivityService | undefined
+): Promise<KeepCreditsOutcome> {
+  const folder = await folderOfSession(sessionId);
+  if (folder === null) return { kind: 'no-chat' };
+  const project = await projectOfNamedFolder(folder);
+  if (project === 'outside') return { kind: 'outside' };
+  if (project === null) return { kind: 'no-project' };
+  const rules = readEligibilityRules(configManager.get('runtimes')?.claudeCode);
+  const allow = [...(rules.projectAllow.get(project.root) ?? listedAccounts().map((a) => a.id))];
+  const before = configManager.get('runtimes');
+  writeProjectAccounts(configManager, project.root, allow);
+  logConfigWrite(
+    'the project-without-credits route',
+    'runtimes',
+    before,
+    configManager.get('runtimes')
+  );
+  await activity?.emit({
+    ...personActivityActor(),
+    category: 'config',
+    eventType: 'config.accounts_updated',
+    resourceType: 'project',
+    resourceId: project.root,
+    resourceLabel: project.name,
+    summary: `${project.name} no longer uses DorkOS credits`,
+    linkPath: '/?settings=runtimes',
+    metadata: { project: project.root, allow },
+  });
+  return {
+    kind: 'kept',
+    answer: { ...eligibilityFor(project), launch: await launchFor(folder, project) },
+  };
+}
+
+/**
  * Mount the account-rule routes onto the runtimes routes.
  *
  * @param router - The `/api/runtimes` routes.
@@ -344,64 +398,10 @@ export function mountAccountEligibilityRoutes(
     }
   });
 
-  router.post('/claude-code/project-accounts/without-credits', async (c) => {
-    const caller = honoRequestFacts(c);
-    const refused = refuseIfNotAPerson(c, caller);
-    if (refused) return refused;
-    const parsed = ProjectWithoutCreditsRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error, { detail: 'Send the chat as `sessionId`.' });
-    }
-    try {
-      const folder = await folderOfSession(parsed.data.sessionId);
-      if (folder === null) {
-        return problem(c, 'session_not_found', {
-          detail: 'DorkOS couldn’t find that chat’s folder.',
-        });
-      }
-      const project = await projectOfNamedFolder(folder);
-      if (project === 'outside') return outsideBoundary(c);
-      if (project === null) {
-        return problem(c, 'conflict', {
-          detail:
-            'This folder isn’t in a project (a git repository), so there is no project to ' +
-            'keep credits out of. Use your own sign-in for this chat instead.',
-        });
-      }
-      // The project's own list, or every account it may use today: credits is
-      // never a listed account, so either list leaves it out, and nothing that
-      // worked here before stops working.
-      const rules = readEligibilityRules(configManager.get('runtimes')?.claudeCode);
-      const allow = [
-        ...(rules.projectAllow.get(project.root) ?? listedAccounts().map((a) => a.id)),
-      ];
-      const before = configManager.get('runtimes');
-      writeProjectAccounts(configManager, project.root, allow);
-      logConfigWrite(
-        'the project-without-credits route',
-        'runtimes',
-        before,
-        configManager.get('runtimes')
-      );
-      await activity?.emit({
-        ...readActivityActor(caller),
-        category: 'config',
-        eventType: 'config.accounts_updated',
-        resourceType: 'project',
-        resourceId: project.root,
-        resourceLabel: project.name,
-        summary: `${project.name} no longer uses DorkOS credits`,
-        linkPath: '/?settings=runtimes',
-        metadata: { project: project.root, allow },
-      });
-      return c.json({ ...eligibilityFor(project), launch: await launchFor(folder, project) });
-    } catch (err) {
-      logger.error('[Runtimes] could not keep credits out of a project', { err: String(err) });
-      return problem(c, 'internal_error', {
-        detail: 'Could not save which accounts this project may use.',
-      });
-    }
-  });
+  // POST /claude-code/project-accounts/without-credits is
+  // `runtimes.keep_credits_out_of_project` on the capability mount (DOR-4978), writing
+  // through {@link keepCreditsOutOfProject} here.
+  setProjectCreditsWriter((sessionId) => keepCreditsOutOfProject(sessionId, activity));
 
   router.put('/claude-code/accounts/:id/only-projects', async (c) => {
     const caller = honoRequestFacts(c);

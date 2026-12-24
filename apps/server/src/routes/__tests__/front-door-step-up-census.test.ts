@@ -110,8 +110,6 @@ const EXCEPTIONS: Record<string, string> = {
   'runtimes POST /:type/credential/checks': 'Tries a key; saves nothing.',
   'runtimes POST /:type/login':
     'Starts a runtime’s own sign-in, which the person finishes in its window.',
-  'runtimes-account-eligibility POST /claude-code/project-accounts/without-credits':
-    'Keeps DorkOS credits out of one project; only narrows.',
   'community-connections POST /navigation/move': 'Moves a space in the sidebar.',
   'community-connections PUT /navigation/installation': 'Chooses where a space shows.',
   'community-connections PUT /navigation/destination': 'Chooses where a space opens.',
