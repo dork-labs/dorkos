@@ -120,13 +120,15 @@ export async function holdPinnedSidecar() {
     const target = await starts[0].spawn;
     const deadline = Date.now() + 12_000;
     expect(fixture.report()).toEqual({ retain: true, failures: [] });
-    process.once('exit', () =>
+    // Write then rename, like native-held: the outer poll must never read a half-written receipt.
+    process.once('exit', () => {
       writeFileSync(
-        join(root, 'worker-exit.json'),
+        join(root, 'worker-exit.part'),
         JSON.stringify({ worker: process.pid, released }),
         { flag: 'wx', mode: 0o600 }
-      )
-    );
+      );
+      renameSync(join(root, 'worker-exit.part'), join(root, 'worker-exit.json'));
+    });
     writeFileSync(
       join(root, 'native-held.part'),
       JSON.stringify({
