@@ -184,7 +184,8 @@ function healthServer(boundPort: () => number | undefined): Server {
       res.writeHead(403).end();
       return;
     }
-    const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    // A parse base for the path alone, never a dial: `.invalid` cannot resolve.
+    const pathname = new URL(req.url ?? '/', 'http://computer-entry.invalid').pathname;
     if (req.method !== 'GET' || pathname !== '/api/health') {
       res.writeHead(404).end();
       return;

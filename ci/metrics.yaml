@@ -147,6 +147,14 @@ tracked:
       `pnpm check:computer-closure` (DOR-5158, ahead of C23). It only goes down;
       `--update` locks a drop in. Read by hand from the baseline; not computed by
       the daily collector.
+  - id: tracked.computer-entry-imports-space
+    unit: count
+    definition: >-
+      The space-side files on the computer entry's import allow list: `space` in
+      apps/server/src/__tests__/computer-entry-imports-baseline.json on main, held
+      by `pnpm check:computer-entry-imports` (DOR-5158, Security condition C11).
+      It only goes down, to zero at C23b. Read by hand from the list; not computed
+      by the daily collector.
   - id: tracked.owner-checks-counted
     unit: count
     definition: >-

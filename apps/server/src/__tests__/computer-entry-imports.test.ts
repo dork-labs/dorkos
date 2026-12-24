@@ -7,13 +7,14 @@
  * - Space-side and front-door files are on a shrink-only allow list, the
  *   committed baseline beside this file. A file the entry newly reaches fails;
  *   a listed file it no longer reaches fails until it is removed from the
- *   list; and the list may not name a file the base branch's list does not.
+ *   list. That it never names a file its base's list does not is the
+ *   `computer-entry-imports` ratchet's job (`pnpm ratchet --base`), which has
+ *   the base commit; these tests run in a one-commit checkout.
  *   Its space section must be empty when C23b lands (I1).
  * - A load the walk cannot follow fails: `computer-entry-graph.ts` says which.
  *
  * W3 proves each rule can fail, with a fixture entry that breaks it.
  */
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -67,58 +68,6 @@ function judge(graph: EntryGraph, list: AllowList): string[] {
   return found.sort();
 }
 
-/**
- * The commit the list must only shrink from: the merge's first parent. CI
- * checks out a pull request's merge commit, or a merge-queue commit, with
- * `fetch-depth: 2`, so `HEAD^1` is the base there; locally it is the commit
- * before this one.
- */
-const BASE_REF = 'HEAD^1';
-
-/** Run git in the repository and answer its output, or `null` when it exits non-zero. */
-function git(args: string[]): string | null {
-  try {
-    return execFileSync('git', args, {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The allow list at `ref`, or `null` only when git says the list does not
- * exist there (it is new on this branch). A ref git cannot find throws: a
- * shrink check with nothing to compare against must fail, never pass.
- *
- * @param ref - The commit to read the list at.
- */
-function allowListAt(ref: string): AllowList | null {
-  if (git(['cat-file', '-e', `${ref}^{commit}`]) === null)
-    throw new Error(
-      `The import-graph allow list has no base to shrink from: ${ref} is not a commit here.`
-    );
-  if (git(['cat-file', '-e', `${ref}:${BASELINE}`]) === null) return null;
-  const text = git(['show', `${ref}:${BASELINE}`]);
-  if (text === null) throw new Error(`Could not read ${BASELINE} at ${ref}.`);
-  return readAllowList(text);
-}
-
-/**
- * The entries `list` adds to `base`, as one line each.
- *
- * @param list - The committed list.
- * @param base - The list at the base commit.
- */
-function grownFrom(list: AllowList, base: AllowList): string[] {
-  return SIDES.flatMap((side) => {
-    const before = new Set(base[side]);
-    return list[side].filter((f) => !before.has(f)).map((f) => `added to ${side}: ${f}`);
-  });
-}
-
 const committed = readAllowList(readFileSync(join(REPO_ROOT, BASELINE), 'utf8'));
 
 describe('the computer entry imports (C11)', () => {
@@ -135,22 +84,6 @@ describe('the computer entry imports (C11)', () => {
   it('never lists a forbidden file', () => {
     const listed = [...committed.space, ...committed.frontDoor];
     expect(listed.filter((f) => FORBIDDEN.some(({ prefix }) => f.startsWith(prefix)))).toEqual([]);
-  });
-
-  it('only shrinks against the base commit', () => {
-    const base = allowListAt(BASE_REF);
-    if (base) expect(grownFrom(committed, base)).toEqual([]);
-  });
-
-  it('fails when the base commit is missing, rather than passing', () => {
-    expect(() => allowListAt('refs/heads/no-such-base-for-the-allow-list')).toThrow(
-      /not a commit here/u
-    );
-  });
-
-  it('names an entry the committed list adds to its base', () => {
-    const base = { space: committed.space.slice(1), frontDoor: committed.frontDoor };
-    expect(grownFrom(committed, base)).toEqual([`added to space: ${committed.space[0]}`]);
   });
 });
 

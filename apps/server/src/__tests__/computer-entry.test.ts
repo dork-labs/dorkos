@@ -10,7 +10,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Server } from 'node:http';
+import { Server } from 'node:net';
 import { ChildProcess, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,7 +78,11 @@ function firstTurn(sessionId: string): TurnStartRequest {
   } as TurnStartRequest;
 }
 
-/** Every server and child process this process still holds open. */
+/**
+ * Every listening server and child process this process still holds open. A
+ * `net.Server`, which every http and https server extends, so no listener of
+ * any kind slips past.
+ */
 function liveHandles(): { servers: Server[]; children: ChildProcess[] } {
   const handles = (process as unknown as { _getActiveHandles(): unknown[] })._getActiveHandles();
   return {
