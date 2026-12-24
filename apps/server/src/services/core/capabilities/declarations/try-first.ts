@@ -18,10 +18,13 @@ import type { CapabilityDefinition, CapabilityDeps } from '../capability-definit
 import type { CapabilityHandlerContext } from '../registry.js';
 import { ConfirmFirstRequired, heldRefusal, type CapabilityConfirmFirst } from './confirm-first.js';
 import { HoldForConfirmation } from './held-state.js';
-import { StepUpRequired, type CapabilityStepUpHold } from './step-up-hold.js';
+import { holdCallOf, StepUpRequired, type CapabilityStepUpHold } from './step-up-hold.js';
 
 /** The capability fields a try-first call reads. */
 type TryFirstCapability = Pick<CapabilityDefinition, 'id' | 'confirmFirst' | 'stepUpHold'>;
+
+/** The capability fields compose reads to check a hold's declaration. */
+type ComposedHold = TryFirstCapability & Pick<CapabilityDefinition, 'surfaces'>;
 
 /** A capability whose handler a try-first call runs. */
 type InvokedCapability = TryFirstCapability & Pick<CapabilityDefinition, 'invoke'>;
@@ -60,7 +63,7 @@ export async function runTryingFirst(
         cause: err,
       });
     }
-    throw heldRefusal(hold, parsed, deps);
+    throw await heldRefusal(hold, parsed, deps, holdCallOf(context));
   }
 }
 
@@ -76,14 +79,21 @@ export function isHeldForConfirmation(err: unknown): boolean {
 
 /**
  * Refuse a `tryFirst` declaration with no `when`: absent, every call is held before the handler,
- * so nothing would ever try first.
+ * so nothing would ever try first. Refuse a hold that reads the request (`readsRequest`) on a
+ * capability with no HTTP surface, which no request could ever reach.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration lacks.
  */
-export function assertTryFirst(capability: TryFirstCapability): void {
+export function assertTryFirst(capability: ComposedHold): void {
   const hold = holdOf(capability);
   if (hold?.tryFirst && hold.when === undefined) {
     throw new Error(`Capability registry: "${capability.id}" tries first, so it declares when.`);
+  }
+  // Only the HTTP mount hands a hold the request: anywhere else it holds every call.
+  if (hold?.readsRequest && capability.surfaces.http === undefined) {
+    throw new Error(
+      `Capability registry: "${capability.id}" reads the request, so it has an HTTP surface.`
+    );
   }
 }

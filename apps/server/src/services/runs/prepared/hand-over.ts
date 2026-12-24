@@ -11,6 +11,7 @@ import {
   requestOf,
 } from '../effects/handlers/start-turn.js';
 import { startPayloadOf } from '../effects/start-payload.js';
+import { belongsElsewhere } from '../remote-runs/remote-elsewhere.js';
 
 // These runtimes keep their native IDs internal. The ordinary launch can also
 // run runtimes that discover a new public chat ID while handing over input.
@@ -57,7 +58,7 @@ export type PreparedHandoverPort = (release: PreparedHandover) => Promise<Prepar
 export async function handOverPreparedOnce(
   deps: Pick<
     HandOverNowDeps,
-    'runs' | 'starts' | 'port' | 'computer' | 'admission' | 'admit' | 'now'
+    'runs' | 'starts' | 'port' | 'computer' | 'admission' | 'admit' | 'now' | 'remote'
   >,
   release: PreparedHandover
 ): Promise<PreparedHandoverAnswer> {
@@ -88,6 +89,8 @@ export async function handOverPreparedOnce(
     const current = () =>
       boot === runs.epoch && ownerIsCurrent() && prepared.isOriginalChat(sessionId);
     if (!current() || !agentId || !cwd || launcher?.kind !== 'agent') return refuse('start_failed');
+    // A prepared launch runs only in this Mac's own chat: never for an agent on another computer (W15).
+    if (belongsElsewhere(deps.remote, sessionId, agentId)) return refuse('runs_elsewhere');
     const run = runs.create({
       id: runId,
       chatKey: sessionId,

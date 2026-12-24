@@ -770,12 +770,11 @@ export function composeRegistry(
         if (change !== undefined) invocationContext.approvedChange = change;
       }
 
-      // A confirm-first call runs only once the person confirmed it (ADR 261125-114705, decision 4).
-      requireConfirmation(capability, parsed, supplied.confirmed, deps, invocationContext);
-
-      // Run as the caller (spec `audit-trail` PR2): an identified agent's call
-      // runs inside its own audit scope, so a write the capability makes further
-      // down names the agent, never the person whose message started the turn.
+      // A held call runs only once the person confirmed it (ADR 261125-114705, decision 4); a hold
+      // may wait on a lookup, and a call that ended meanwhile runs nothing.
+      await requireConfirmation(capability, parsed, supplied.confirmed, deps, invocationContext);
+      // Run as the caller (spec `audit-trail` PR2): an identified agent's call runs inside its own
+      // audit scope: a write further down names the agent, never whoever started the turn.
       // A tool that hands an agent someone else's text marks the turn it ran in (DOR-3969). A
       // person's call on the HTTP API or the CLI names no agent's turn, so it marks nothing.
       const byAgent = supplied.mcpServer !== undefined || invocationContext.identity !== undefined;

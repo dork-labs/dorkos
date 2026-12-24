@@ -53,6 +53,7 @@ import {
   REPLAY_HOME_MARKER,
 } from '../../lib/replay/isolation.js';
 import { TestModeRuntime } from '../../services/runtimes/test-mode/test-mode-runtime.js';
+import { COLD_START_TIMEOUT_MS } from '../../__tests__/cold-start.js';
 
 let home: string;
 let db: ReturnType<typeof createTestDb>;
@@ -105,7 +106,9 @@ afterEach(() => {
 });
 const deps = () => ({ db, dorkHome: home, currentCreditsRelay: () => null });
 
-describe('recorded demo boot with seeded outside services enabled', () => {
+// Every case boots the runtimes; the first in a cold worker pays for loading them.
+const coldStart = { timeout: COLD_START_TIMEOUT_MS };
+describe('recorded demo boot with seeded outside services enabled', coldStart, () => {
   it('constructs only test-mode instances and never constructs a model client', async () => {
     const result = await registerRuntimes(deps());
     expect(runtimeRegistry.listRuntimes().map((runtime) => runtime.type)).toEqual([

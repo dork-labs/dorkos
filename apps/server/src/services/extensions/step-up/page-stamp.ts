@@ -53,6 +53,41 @@ export interface StampRequest {
 let key: Buffer = randomBytes(32);
 let enforced = false;
 
+/** What the listener hears: the key was read from an existing file. */
+export interface PageStampKeyAuditEvent {
+  readonly event: 'loaded';
+  /** {@link pageStampKeyFingerprint} of the key. */
+  readonly fingerprint: string;
+}
+
+let audit: ((event: PageStampKeyAuditEvent) => void) | null = null;
+
+/**
+ * Tell `listener` when the key is loaded from an existing file. Startup sets
+ * the audit trail here, before the key is read; `null` withdraws it.
+ *
+ * @param listener - Told each load; a throw is logged, never passed on.
+ */
+export function setPageStampKeyAudit(
+  listener: ((event: PageStampKeyAuditEvent) => void) | null
+): void {
+  audit = listener;
+}
+
+/**
+ * The key's fingerprint: the first 16 hex characters of an HMAC under the key
+ * over a fixed label, so it names the key without saying anything of it. The
+ * label is not a stamp's shape (`v1.<body>`), so it can never be a stamp's MAC.
+ *
+ * @param stampKey - The 32-byte key.
+ */
+function pageStampKeyFingerprint(stampKey: Buffer): string {
+  return createHmac('sha256', stampKey)
+    .update('dorkos-page-stamp-key-fingerprint/v1')
+    .digest('hex')
+    .slice(0, 16);
+}
+
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -86,6 +121,7 @@ export function usePageStampKeyFile(file: string): void {
           error: (error as Error).name,
         });
       }
+      tellLoaded();
       return;
     }
   } catch {
@@ -100,6 +136,17 @@ export function usePageStampKeyFile(file: string): void {
   } catch (error) {
     // The key in memory still works until a restart; stamps then stop counting.
     logger.warn('[StepUp] Could not save the page stamp key', { error: (error as Error).name });
+  }
+}
+
+/** Tell the listener the key was loaded; a throw is logged by name only. */
+function tellLoaded(): void {
+  try {
+    audit?.({ event: 'loaded', fingerprint: pageStampKeyFingerprint(key) });
+  } catch (error) {
+    logger.warn('[StepUp] Could not record the page stamp key load', {
+      error: (error as Error).name,
+    });
   }
 }
 

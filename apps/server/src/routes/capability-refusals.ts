@@ -52,6 +52,7 @@ import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/c
 import { PUBLISHING_TOOL_REFUSALS } from '../services/publishing/publishing-refusals.js';
 import { ONBOARDING_TOOL_REFUSALS } from '../services/core/onboarding/welcome-capability.js';
 import { LINEAR_QUERY_TOOL_REFUSALS } from '../services/connectors/execution/linear-query/linear-query-refusals.js';
+import { PERMISSION_TOOL_REFUSALS } from './permission-refusals.js';
 import {
   CAPABILITY_SERVICES,
   serviceOffSentence,
@@ -350,8 +351,9 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The owner's programs (DOR-5313).
   ...PROGRAM_TOOL_REFUSALS,
   ...PROGRAM_CLAIM_TOOL_REFUSALS,
-  // One agent's reads on `/api/agents/*` kept the hand routes' codes and sentences (DOR-4978).
-  PERMISSIONS_UNKNOWN_AGENT: { code: 'agent_not_found', detail: 'No agent with that id.' },
+  // The permission reads and writes kept the hand routes' codes and sentences (DOR-4978), an
+  // Undo's `conflicts` too (`PERMISSIONS_UNKNOWN_AGENT` among them).
+  ...PERMISSION_TOOL_REFUSALS,
   HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
   HEARTBEATS_UNAVAILABLE: {
     code: 'temporarily_unavailable',

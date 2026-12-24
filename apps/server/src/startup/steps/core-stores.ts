@@ -124,6 +124,7 @@ import {
 } from './work-graph.js';
 import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { wireAuditTrail } from '../../services/record/audit/index.js';
+import { wireKeyAudit } from '../hub/key-audit.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.js';
@@ -134,7 +135,7 @@ import { wireSpaceRecords } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
-import { localExtensionSource } from '../computers/extension-starts.js';
+import { runStartSources } from '../computers/remote-hand-over.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
 import { wireRecordPorts } from '../records/record-ports.js';
 import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
@@ -240,7 +241,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       const marker = chatTurnRunOf(chatKey);
       return marker?.ended ? marker.runId : undefined;
     },
-    extensionStarts: localExtensionSource(db),
+    ...runStartSources(db, refs),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
     // Mesh and the pause service start later, so the turn port reads them at call time.
@@ -515,6 +516,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // The signing keys' rows (made, loaded), by fingerprint, before either key is read.
+  wireKeyAudit();
   // A run's background calls are counted from their audit records as they land (C11-3).
   auditLog.observe(countBackgroundCallsInto());
   // What the run rule reads for a call from a run's background work, at the call (C11-3).

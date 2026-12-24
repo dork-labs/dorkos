@@ -52,7 +52,11 @@ name: ci-steward
 
 on:
   schedule:
-    - cron: '0 5 * * *'
+    # Four runs a day (Dec 24, ledger 261224-133000): one run's budget did not
+    # finish a burst day (309 PR heads on Dec 23, stopped at 228), so Dec 22 and
+    # 23 stayed late and latest.json stuck on Dec 21. Each run resumes a late day;
+    # six hours apart, every run fits the token's 1,000 requests an hour.
+    - cron: '0 5,11,17,23 * * *'
   workflow_dispatch:
 
 # Two runs at once would race to push; queue them instead of cancelling one,

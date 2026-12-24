@@ -36,9 +36,6 @@ import { NOT_FROM_NETWORK } from './network-level.js';
 /** What a network sign-in reads when a write would raise permissions. */
 export const NETWORK_RAISE_REFUSAL = 'Raising permissions works only at this computer.';
 
-/** What a network sign-in reads when it tries to undo a permission change. */
-export const NETWORK_UNDO_REFUSAL = 'Undo permission changes at this computer.';
-
 /** The refusal body for a raise from the network. */
 export function networkRaiseRefusal(): { error: string; code: typeof NOT_FROM_NETWORK } {
   return { error: NETWORK_RAISE_REFUSAL, code: NOT_FROM_NETWORK };

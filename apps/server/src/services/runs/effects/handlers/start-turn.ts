@@ -68,6 +68,9 @@ import type { RoomHold } from '../../room-hold.js';
 import { handOverBuilt } from './start-built.js';
 import { handTo } from './start-handover.js';
 import { followMovedChat } from './follow-moved-chat.js';
+import type { RemoteStartDeps } from './start-remote.js';
+import { remoteRowTurn } from '../../remote-runs/remote-queue-rows.js';
+import type { RunSlots } from './start-slots.js';
 import { busyRetriesOf, type StartTurns } from '../start-turns.js';
 import {
   failuresOf,
@@ -77,25 +80,7 @@ import {
   type EffectHandler,
 } from '../worker.js';
 
-/**
- * The slots a `go` takes in the same synchronous step: the scheduler's cap, the
- * web chats' cap and, for a room trigger's run, the room's slot (T10b).
- */
-export interface RunSlots {
-  /**
-   * Take what this run holds while it is let go.
-   *
-   * @param run - The run.
-   * @param start - Its saved start, which names a room trigger's room and member.
-   */
-  claim(run: Pick<TurnRun, 'id' | 'origin'>, start?: Pick<StartPayload, 'roomTrigger'>): void;
-  /**
-   * Let it go: not taken, or the hand-over failed.
-   *
-   * @param runId - The run.
-   */
-  release(runId: string): void;
-}
+export type { RunSlots } from './start-slots.js';
 
 /** What the handler needs. */
 export interface StartTurnDeps {
@@ -104,6 +89,8 @@ export interface StartTurnDeps {
   port: SpaceTurnPort;
   /** The computer face; `undefined` until startup wired it (the attempt then retries). */
   computer: () => ComputerTurnPort | undefined;
+  /** Runs of agents placed on another computer go there (W15); none, every run stays here. */
+  remote?: RemoteStartDeps;
   /** Whether a queue row still holds its words. */
   queueRowExists: (queueMessageId: string) => boolean;
   /** Admission's sources. */
@@ -166,10 +153,13 @@ async function handOver(
   if (run.status !== 'queued') return { kind: 'done' };
   if (deps.runs.unownedStart(run))
     return { kind: 'wait', retryAt: ctx.now() + retryDelayMs(effect.attempts) };
-  if (run.queueMessageId !== null) {
+  // A remote chat's row: nothing pumps it, so this handler hands its oldest over (W15).
+  const remoteRow = remoteRowTurn(deps.remote, run);
+  if (remoteRow === 'behind') return waitFor(deps, run, effect, ctx, { wait: 'chat_busy' });
+  if (run.queueMessageId !== null && remoteRow !== 'next') {
     // Its words are a queue row: the queue starts it (the pump, adoption, a
     // re-arm), so this effect's work is done rather than awaited forever.
-    if (deps.queueRowExists(run.queueMessageId))
+    if (remoteRow === 'none' && deps.queueRowExists(run.queueMessageId))
       return { kind: 'done', outcome: { inQueue: true } };
     deps.starts.cancel(run.id, 'removed');
     return { kind: 'done' };

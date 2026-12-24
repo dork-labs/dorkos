@@ -12233,66 +12233,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/permissions/preset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Choose a preset
-         * @description Sets the preset every area starts from and clears the changes on top of the old one. `applyToAgents` also clears those agents' own settings, so they follow the new preset. Records one `permission.changed` Activity event.
-         */
-        put: operations["permissions.updatePreset"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/permissions/defaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Change what agents may do by default
-         * @description Sets areas and single actions to Blocked, Ask or Allowed for everyone; `null` removes a change. `applyToAgents` removes those agents' own settings for the same keys in the same write. Records one `permission.changed` Activity event naming every agent touched.
-         */
-        patch: operations["permissions.updateDefaults"];
-        trace?: never;
-    };
-    "/api/permissions/history/{eventId}/reversal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Undo one permission change
-         * @description Sets every key a recorded `permission.changed` event moved back to its value before, as one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) and writes nothing, while a change that reached several targets sets back the ones that still match and reports the rest in `skipped`. `force` sets every key back. A preset switch goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.
-         */
-        post: operations["permissions.reverse_history_event"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/permissions/trusted-sources": {
         parameters: {
             query?: never;
@@ -13027,6 +12967,66 @@ export interface paths {
         get: operations["permissions.view_mcp_trust_candidates"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/permissions/preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose a preset
+         * @description Sets the preset every area starts from and clears the changes on top of the old one. `applyToAgents` also clears those agents' own settings, so they follow the new preset. A raise waits for the owner to confirm it’s them (`428`), and from the network is refused; a move that loosens nothing answers at once. Records one `permission.changed` Activity event. A person’s only.
+         */
+        put: operations["permissions.set_preset"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/permissions/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change what agents may do by default
+         * @description Sets areas and single actions to Blocked, Ask or Allowed for everyone; `null` removes a change. `applyToAgents` removes those agents' own settings for the same keys in the same write. A raise waits for the owner to confirm it’s them (`428`), and from the network is refused; lowering answers at once. Records one `permission.changed` Activity event naming every agent touched. A person’s only.
+         */
+        patch: operations["permissions.set_defaults"];
+        trace?: never;
+    };
+    "/api/permissions/history/{eventId}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo one permission change
+         * @description Sets every key a recorded `permission.changed` event moved back to its value before, as one new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is a conflict: a change to one target is refused (`412`, listing each conflict) and writes nothing, while a change that reached several sets back the ones that still match and reports the rest in `skipped`. `force` sets every key back. An Undo can put back a looser setting, so it waits for the owner to confirm it’s them (`428`), and from the network is refused. A person’s only.
+         */
+        post: operations["permissions.undo_change"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17738,9 +17738,9 @@ export interface components {
         /** @enum {string} */
         RunStatus: "queued" | "starting" | "started" | "running" | "ended" | "settled" | "cancelled" | "superseded";
         /** @enum {string|null} */
-        RunWaitReason: "chat_busy" | "agent_busy" | "machine_full" | "paused" | "held_after_restart" | "source_deferred" | "account_out" | null;
+        RunWaitReason: "chat_busy" | "agent_busy" | "machine_full" | "paused" | "held_after_restart" | "source_deferred" | "account_out" | "computer_not_ready" | "computer_away" | "computer_busy" | "moving" | "bound_elsewhere" | null;
         /** @enum {string|null} */
-        RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | null;
+        RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | "lost_contact" | null;
         /** @enum {string|null} */
         RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | null;
         ChatWakes: {
@@ -18357,32 +18357,24 @@ export interface components {
             label?: string;
             bridge?: boolean;
         };
-        PermissionLastChange: {
-            eventId: string;
-            occurredAt: string;
-            actorLabel: string;
-            attribution: components["schemas"]["PermissionAttribution"];
-            surface: components["schemas"]["PermissionSurface"];
-        };
         /** @enum {string} */
-        PermissionAttribution: "signed-in" | "local-trust" | "agent-request-approved" | "agent" | "upgrade" | "outside";
-        /** @enum {string} */
-        PermissionSurface: "settings" | "agent-page" | "control-center" | "request-card" | "first-run" | "agent-request" | "api" | "cli" | "upgrade" | "undo" | "file-edit";
-        PermissionAreaEntry: {
-            id: components["schemas"]["PermissionAreaId"];
-            label: string;
-            description: string;
-            floor: boolean;
-            /** @enum {string} */
-            kind: "state" | "trust-stop";
-            actions: components["schemas"]["PermissionActionEntry"][];
-            resolved: {
-                state: components["schemas"]["PermissionState"];
-                source: components["schemas"]["PermissionSource"];
-                /** @enum {string} */
-                layer: "agent" | "default" | "floor";
+        HeartbeatTemplateId: "lead" | "doer" | "coder";
+        AgentPermissionsResponse: {
+            agentId: string;
+            agentName: string;
+            overrides: components["schemas"]["AgentPermissions"];
+            areas: (components["schemas"]["PermissionAreaEntry"] & {
+                inherited: {
+                    state: components["schemas"]["PermissionState"];
+                    source: components["schemas"]["PermissionSource"];
+                    /** @enum {string} */
+                    layer: "agent" | "default" | "floor";
+                };
+                changedOutsideAt: string | null;
+            })[];
+            filesAndCommands: components["schemas"]["ResolvedFilesAndCommands"] & {
+                inherited: components["schemas"]["ResolvedFilesAndCommands"];
             };
-            lastChange?: components["schemas"]["PermissionLastChange"];
         };
         PermissionActionEntry: {
             id: string;
@@ -18411,24 +18403,32 @@ export interface components {
         };
         /** @enum {string} */
         PermissionSource: "agent-action" | "agent-area" | "default-action" | "default-area" | "preset" | "floor" | "inactive" | "always-asks";
+        PermissionLastChange: {
+            eventId: string;
+            occurredAt: string;
+            actorLabel: string;
+            attribution: components["schemas"]["PermissionAttribution"];
+            surface: components["schemas"]["PermissionSurface"];
+        };
         /** @enum {string} */
-        HeartbeatTemplateId: "lead" | "doer" | "coder";
-        AgentPermissionsResponse: {
-            agentId: string;
-            agentName: string;
-            overrides: components["schemas"]["AgentPermissions"];
-            areas: (components["schemas"]["PermissionAreaEntry"] & {
-                inherited: {
-                    state: components["schemas"]["PermissionState"];
-                    source: components["schemas"]["PermissionSource"];
-                    /** @enum {string} */
-                    layer: "agent" | "default" | "floor";
-                };
-                changedOutsideAt: string | null;
-            })[];
-            filesAndCommands: components["schemas"]["ResolvedFilesAndCommands"] & {
-                inherited: components["schemas"]["ResolvedFilesAndCommands"];
+        PermissionAttribution: "signed-in" | "local-trust" | "agent-request-approved" | "agent" | "upgrade" | "outside";
+        /** @enum {string} */
+        PermissionSurface: "settings" | "agent-page" | "control-center" | "request-card" | "first-run" | "agent-request" | "api" | "cli" | "upgrade" | "undo" | "file-edit";
+        PermissionAreaEntry: {
+            id: components["schemas"]["PermissionAreaId"];
+            label: string;
+            description: string;
+            floor: boolean;
+            /** @enum {string} */
+            kind: "state" | "trust-stop";
+            actions: components["schemas"]["PermissionActionEntry"][];
+            resolved: {
+                state: components["schemas"]["PermissionState"];
+                source: components["schemas"]["PermissionSource"];
+                /** @enum {string} */
+                layer: "agent" | "default" | "floor";
             };
+            lastChange?: components["schemas"]["PermissionLastChange"];
         };
         /** @enum {string} */
         FilesAndCommandsSource: "agent" | "runtime" | "default" | "runtime-own";
@@ -22629,265 +22629,6 @@ export interface components {
         TrustedSourceRequest: {
             source: string;
         };
-        PermissionsResponse: {
-            preset: components["schemas"]["PermissionPreset"];
-            presetLastChange?: components["schemas"]["PermissionLastChange"];
-            defaults: components["schemas"]["PermissionOverrides"];
-            changeCount: number;
-            filesAndCommands: components["schemas"]["DefaultFilesAndCommands"];
-            areas: components["schemas"]["PermissionAreaEntry"][];
-            exceptions: components["schemas"]["PermissionException"][];
-            agentCount: number;
-            /** @enum {boolean} */
-            newAgentRecordUnreadable?: true;
-        };
-        /** @enum {string|null} */
-        PermissionPreset: "careful" | "balanced" | "full" | "trusted" | null;
-        PermissionOverrides: {
-            /** @default {} */
-            areas: {
-                [key: string]: components["schemas"]["PermissionState"];
-            };
-            /** @default {} */
-            actions: {
-                [key: string]: components["schemas"]["PermissionState"];
-            };
-        };
-        DefaultFilesAndCommands: {
-            stop: components["schemas"]["PermissionStop"] | null;
-            presetStop: components["schemas"]["PermissionStop"];
-            runtimes: {
-                runtime: string;
-                stop: components["schemas"]["PermissionStop"];
-            }[];
-            exceptions: {
-                agentId: string;
-                agentName: string;
-                stop: components["schemas"]["PermissionStop"];
-                lastChange?: components["schemas"]["PermissionLastChange"];
-            }[];
-            followingAgentIds: string[];
-            lastChange?: components["schemas"]["PermissionLastChange"];
-        };
-        PermissionException: {
-            agentId: string;
-            agentName: string;
-            area: components["schemas"]["PermissionAreaId"];
-            action?: string;
-            state: components["schemas"]["PermissionState"];
-            lastChange?: components["schemas"]["PermissionLastChange"];
-        };
-        SetPermissionPresetBody: {
-            preset: components["schemas"]["PermissionPreset"];
-            applyToAgents?: string[];
-            surface: components["schemas"]["PermissionSurface"];
-        };
-        PatchPermissionDefaultsBody: {
-            areas?: {
-                [key: string]: components["schemas"]["PermissionState"] | null;
-            };
-            actions?: {
-                [key: string]: components["schemas"]["PermissionState"] | null;
-            };
-            applyToAgents?: string[];
-            surface: components["schemas"]["PermissionSurface"];
-        };
-        UndoPermissionChangeResponse: {
-            changes: {
-                target: {
-                    /** @enum {string} */
-                    kind: "default";
-                } | {
-                    /** @enum {string} */
-                    kind: "agent";
-                    agentId: string;
-                    agentPath: string;
-                    agentName: string;
-                };
-                key: {
-                    /** @enum {string} */
-                    kind: "preset";
-                } | {
-                    /** @enum {string} */
-                    kind: "area";
-                    area: components["schemas"]["PermissionAreaId"];
-                } | {
-                    /** @enum {string} */
-                    kind: "action";
-                    action: string;
-                    area: components["schemas"]["PermissionAreaId"];
-                } | {
-                    /** @enum {string} */
-                    kind: "files";
-                    runtime?: string;
-                } | {
-                    /** @enum {string} */
-                    kind: "chat";
-                    sessionId: string;
-                } | {
-                    /** @enum {string} */
-                    kind: "account";
-                    accountId: string;
-                    accountName: string;
-                } | {
-                    /** @enum {string} */
-                    kind: "owner-made";
-                    fromFolder?: string;
-                } | {
-                    /** @enum {string} */
-                    kind: "trusted-source";
-                    entry: {
-                        /** @enum {string} */
-                        kind: "connection";
-                        connectionId: string;
-                        toolkit?: string;
-                        scope?: {
-                            /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
-                            value: string;
-                            label?: string;
-                        };
-                        id: string;
-                        /** Format: date-time */
-                        addedAt: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "host";
-                        host: string;
-                        path?: string;
-                        id: string;
-                        /** Format: date-time */
-                        addedAt: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "mcp-server";
-                        server: string;
-                        endpoint?: string;
-                        id: string;
-                        /** Format: date-time */
-                        addedAt: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "local-path";
-                        path: string;
-                        id: string;
-                        /** Format: date-time */
-                        addedAt: string;
-                    };
-                } | {
-                    /** @enum {string} */
-                    kind: "outside-text";
-                };
-                before: string | null;
-                after: string | null;
-            }[];
-            skipped: components["schemas"]["PermissionUndoSkip"][];
-            /** @enum {boolean} */
-            suggestionRestored?: true;
-        };
-        PermissionUndoSkip: {
-            change: {
-                target: {
-                    /** @enum {string} */
-                    kind: "default";
-                } | {
-                    /** @enum {string} */
-                    kind: "agent";
-                    agentId: string;
-                    agentPath: string;
-                    agentName: string;
-                };
-                key: {
-                    /** @enum {string} */
-                    kind: "preset";
-                } | {
-                    /** @enum {string} */
-                    kind: "area";
-                    area: components["schemas"]["PermissionAreaId"];
-                } | {
-                    /** @enum {string} */
-                    kind: "action";
-                    action: string;
-                    area: components["schemas"]["PermissionAreaId"];
-                } | {
-                    /** @enum {string} */
-                    kind: "files";
-                    runtime?: string;
-                } | {
-                    /** @enum {string} */
-                    kind: "chat";
-                    sessionId: string;
-                } | {
-                    /** @enum {string} */
-                    kind: "account";
-                    accountId: string;
-                    accountName: string;
-                } | {
-                    /** @enum {string} */
-                    kind: "owner-made";
-                    fromFolder?: string;
-                } | {
-                    /** @enum {string} */
-                    kind: "trusted-source";
-                    entry: {
-                        /** @enum {string} */
-                        kind: "connection";
-                        connectionId: string;
-                        toolkit?: string;
-                        scope?: {
-                            /** @enum {string} */
-                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
-                            value: string;
-                            label?: string;
-                        };
-                        id: string;
-                        /** Format: date-time */
-                        addedAt: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "host";
-                        host: string;
-                        path?: string;
-                        id: string;
-                        /** Format: date-time */
-                        addedAt: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "mcp-server";
-                        server: string;
-                        endpoint?: string;
-                        id: string;
-                        /** Format: date-time */
-                        addedAt: string;
-                    } | {
-                        /** @enum {string} */
-                        kind: "local-path";
-                        path: string;
-                        id: string;
-                        /** Format: date-time */
-                        addedAt: string;
-                    };
-                } | {
-                    /** @enum {string} */
-                    kind: "outside-text";
-                };
-                before: string | null;
-                after: string | null;
-            };
-            current: string | null;
-            reason: components["schemas"]["PermissionUndoSkipReason"];
-        };
-        /** @enum {string} */
-        PermissionUndoSkipReason: "changed-since" | "floor" | "gone";
-        /** @description The error document every failed API request is answered with (RFC 9457). */
-        UndoConflictResponse: components["schemas"]["Problem"] & {
-            /** @enum {string} */
-            code?: "precondition_failed";
-            conflicts: components["schemas"]["PermissionUndoSkip"][];
-        };
-        UndoPermissionChangeBody: {
-            force?: boolean;
-        };
         TrustedSourcesChangeResponse: {
             changes: {
                 target: {
@@ -23329,6 +23070,54 @@ export interface components {
         ProfileUpdateResponse: {
             displayName: string;
         };
+        PermissionsResponse: {
+            preset: components["schemas"]["PermissionPreset"];
+            presetLastChange?: components["schemas"]["PermissionLastChange"];
+            defaults: components["schemas"]["PermissionOverrides"];
+            changeCount: number;
+            filesAndCommands: components["schemas"]["DefaultFilesAndCommands"];
+            areas: components["schemas"]["PermissionAreaEntry"][];
+            exceptions: components["schemas"]["PermissionException"][];
+            agentCount: number;
+            /** @enum {boolean} */
+            newAgentRecordUnreadable?: true;
+        };
+        /** @enum {string|null} */
+        PermissionPreset: "careful" | "balanced" | "full" | "trusted" | null;
+        PermissionOverrides: {
+            /** @default {} */
+            areas: {
+                [key: string]: components["schemas"]["PermissionState"];
+            };
+            /** @default {} */
+            actions: {
+                [key: string]: components["schemas"]["PermissionState"];
+            };
+        };
+        DefaultFilesAndCommands: {
+            stop: components["schemas"]["PermissionStop"] | null;
+            presetStop: components["schemas"]["PermissionStop"];
+            runtimes: {
+                runtime: string;
+                stop: components["schemas"]["PermissionStop"];
+            }[];
+            exceptions: {
+                agentId: string;
+                agentName: string;
+                stop: components["schemas"]["PermissionStop"];
+                lastChange?: components["schemas"]["PermissionLastChange"];
+            }[];
+            followingAgentIds: string[];
+            lastChange?: components["schemas"]["PermissionLastChange"];
+        };
+        PermissionException: {
+            agentId: string;
+            agentName: string;
+            area: components["schemas"]["PermissionAreaId"];
+            action?: string;
+            state: components["schemas"]["PermissionState"];
+            lastChange?: components["schemas"]["PermissionLastChange"];
+        };
         PermissionHistoryResponse: {
             entries: components["schemas"]["PermissionHistoryEntry"][];
             /** @description Pass as `cursor` for the next page; null on the last one. */
@@ -23517,6 +23306,214 @@ export interface components {
                 envNames: string[];
             };
             unpinned: boolean;
+        };
+        SetPermissionPresetBody: {
+            preset: components["schemas"]["PermissionPreset"];
+            applyToAgents?: string[];
+            surface: components["schemas"]["PermissionSurface"];
+        };
+        PatchPermissionDefaultsBody: {
+            areas?: {
+                [key: string]: components["schemas"]["PermissionState"] | null;
+            };
+            actions?: {
+                [key: string]: components["schemas"]["PermissionState"] | null;
+            };
+            applyToAgents?: string[];
+            surface: components["schemas"]["PermissionSurface"];
+        };
+        UndoPermissionChangeResponse: {
+            changes: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "owner-made";
+                    fromFolder?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
+                            value: string;
+                            label?: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        endpoint?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
+                };
+                before: string | null;
+                after: string | null;
+            }[];
+            skipped: components["schemas"]["PermissionUndoSkip"][];
+            /** @enum {boolean} */
+            suggestionRestored?: true;
+        };
+        PermissionUndoSkip: {
+            change: {
+                target: {
+                    /** @enum {string} */
+                    kind: "default";
+                } | {
+                    /** @enum {string} */
+                    kind: "agent";
+                    agentId: string;
+                    agentPath: string;
+                    agentName: string;
+                };
+                key: {
+                    /** @enum {string} */
+                    kind: "preset";
+                } | {
+                    /** @enum {string} */
+                    kind: "area";
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "action";
+                    action: string;
+                    area: components["schemas"]["PermissionAreaId"];
+                } | {
+                    /** @enum {string} */
+                    kind: "files";
+                    runtime?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "chat";
+                    sessionId: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "account";
+                    accountId: string;
+                    accountName: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "owner-made";
+                    fromFolder?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trusted-source";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit?: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "workspace" | "team" | "project" | "repo" | "folder" | "channel";
+                            value: string;
+                            label?: string;
+                        };
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "host";
+                        host: string;
+                        path?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "mcp-server";
+                        server: string;
+                        endpoint?: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "local-path";
+                        path: string;
+                        id: string;
+                        /** Format: date-time */
+                        addedAt: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text";
+                };
+                before: string | null;
+                after: string | null;
+            };
+            current: string | null;
+            reason: components["schemas"]["PermissionUndoSkipReason"];
+        };
+        /** @enum {string} */
+        PermissionUndoSkipReason: "changed-since" | "floor" | "gone";
+        /** @description The error document every failed API request is answered with (RFC 9457). */
+        UndoConflictResponse: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "precondition_failed";
+            conflicts: components["schemas"]["PermissionUndoSkip"][];
         };
         FoundClaudeFolder: {
             path: string;
@@ -101156,249 +101153,6 @@ export interface operations {
             };
         };
     };
-    "permissions.updatePreset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["SetPermissionPresetBody"];
-            };
-        };
-        responses: {
-            /** @description The preset changed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        changes: {
-                            [key: string]: unknown;
-                        }[];
-                        permissions: components["schemas"]["PermissionsResponse"];
-                    };
-                };
-            };
-            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "permissions.updateDefaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PatchPermissionDefaultsBody"];
-            };
-        };
-        responses: {
-            /** @description The defaults changed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        changes: {
-                            [key: string]: unknown;
-                        }[];
-                        permissions: components["schemas"]["PermissionsResponse"];
-                    };
-                };
-            };
-            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: permissions changed while the person was choosing; look again */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "permissions.reverse_history_event": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                eventId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UndoPermissionChangeBody"];
-            };
-        };
-        responses: {
-            /** @description What the Undo changed, and what it left alone */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoPermissionChangeResponse"];
-                };
-            };
-            /** @description `invalid_request`: an unknown area or action, an action with no area, or Allowed on a floor area */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated`: login is enabled and the caller is not signed in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: only a person can change permissions; an agent, the caller holding an approval token, and with login on a per-user API key are refused. `not_from_network`: a raise from your network */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such permission change */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`: the history line is not a change Undo can put back */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`, with `conflicts`: a key changed since; send `force` to set it back */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["UndoConflictResponse"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
     "permissions.view_trusted_sources": {
         parameters: {
             query?: {
@@ -106154,6 +105908,396 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.set_preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SetPermissionPresetBody"];
+            };
+        };
+        responses: {
+            /** @description Choose a preset result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changes: {
+                            [key: string]: unknown;
+                        }[];
+                        permissions: components["schemas"]["PermissionsResponse"];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: an agent, an approval token, or with login on an API key; `not_from_network`: a raise from a sign-in on your network. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.set_defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchPermissionDefaultsBody"];
+            };
+        };
+        responses: {
+            /** @description Change what agents may do by default result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changes: {
+                            [key: string]: unknown;
+                        }[];
+                        permissions: components["schemas"]["PermissionsResponse"];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: an agent, an approval token, or with login on an API key; `not_from_network`: a raise from a sign-in on your network. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "permissions.undo_change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The recorded change to undo. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    force?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Undo one permission change result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoPermissionChangeResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`, with `conflicts`: a key changed since; send `force` to set it back */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["UndoConflictResponse"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
             /** @description `internal_error`: something went wrong running it */

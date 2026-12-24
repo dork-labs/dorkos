@@ -74,11 +74,16 @@ import {
   startHubAssignmentSync,
 } from '../../services/core/hub/hub-assignment-runner.js';
 import { liveHubSessionsEndDeps, noteConfigSecretWrites } from '../hub/hub-sessions-end.js';
-import { hubSigningPublicKey, signWithHubKey } from '../../services/core/hub/hub-signing-key.js';
+import {
+  hubSigningPublicKey,
+  signRelayTranscriptWithHubKey,
+  signRulesCopyWithHubKey,
+} from '../../services/core/hub/hub-signing-key.js';
 import {
   setHubRelaySigner,
   setHubRelayWaker,
   setRemoteComputersExperiment,
+  setRulesCopySigner,
 } from '../../services/core/hub-relay/index.js';
 import { hubRelayWake } from '../../services/core/hub/hub-relay-wake.js';
 import { keepSessionRelayUp } from '../../services/core/session-relay/index.js';
@@ -211,9 +216,10 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     );
     noteConfigSecretWrites(dorkHome);
     // The relay signs each computer's handshake with the hub's own key, which
-    // signs relay transcripts only and only while the hub serves. Linking a
-    // computer also hands it the key's public half, to pin.
-    setHubRelaySigner(signWithHubKey, hubSigningPublicKey);
+    // signs only while the hub serves; the relay's signer signs relay
+    // transcripts only, never a rules copy. Linking a computer also hands it
+    // the key's public half, to pin.
+    setHubRelaySigner(signRelayTranscriptWithHubKey, hubSigningPublicKey);
     // A chat opened on a computer that is not connected asks Cloud to wake
     // it; a hub with no Cloud key wakes nobody.
     setHubRelayWaker(hubRelayWake());
@@ -223,6 +229,9 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
     // `space-computer-contract` W1); read once per connection. A Mac home
     // also ends its pipes' live connections when it is turned off (W6).
     setRemoteComputersExperiment(remoteComputersOn);
+    // A home signs its runs' rules copies with the same key, under the rules
+    // label only (W10); the signer refuses where this computer has no key.
+    setRulesCopySigner(signRulesCopyWithHubKey);
   }
   // A person's Mac is a home other computers attach to through its own pipes
   // (spec `space-computer-contract` §4.6, W6): its key, its pipes' listeners.

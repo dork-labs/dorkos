@@ -55,6 +55,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/session/turn-context/index\.ts$
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
 ^packages/shared/src/turn-port\.ts$
+^packages/shared/src/turn-(origin|origin-marks|command-intent)\.ts$
 ^packages/shared/src/turn-rules\.ts$
 ^packages/shared/src/(tools-port|computer-records|computer-kit)\.ts$
 ^packages/shared/src/computer-records/
@@ -87,6 +88,8 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/git-status\.ts$
 ^apps/server/src/lib/(caller-authority|caller-principal|file-route-guards|person-without-session|http/account-decision-bar|http/own-origin-write|http/person-bar|http/program-credential)\.ts$
 ^apps/server/src/lib/secret-store/
+^apps/server/src/lib/sends/
+^apps/server/src/lib/program-reach/
 ^apps/server/src/lib/trusted-origins\.ts$
 ^apps/server/src/services/communities/remote/
 ^apps/server/src/env\.ts$

@@ -12,17 +12,20 @@ import type { RelayDialerDeps } from './relay-dialer-types.js';
 
 /**
  * The features one dial names: its server's, and on an agent-computer pin its
- * reads (W8), its agents' copies (W11), its kit (W13) and what it reports.
+ * reads (W8), its agents' copies (W11), its rules copies (W10), its kit (W13)
+ * and what it reports.
  *
  * @param deps - The dialer's deps.
  * @param role - What the pin says the computer was linked as.
  */
 export function dialerHelloFeatures(
-  deps: Pick<RelayDialerDeps, 'server' | 'report' | 'reads' | 'agents' | 'kit'>,
+  deps: Pick<RelayDialerDeps, 'server' | 'report' | 'reads' | 'agents' | 'rules' | 'turns' | 'kit'>,
   role: ComputerRole
 ): string[] {
   const reads = deps.reads?.features() ?? [];
   const agents = deps.agents?.features() ?? [];
+  // The rules copy and the turn start that follows it (W10, W15).
+  const rules = [deps.rules, deps.turns].flatMap((store) => store?.features() ?? []);
   const kit = deps.kit?.features() ?? [];
-  return helloFeatures(deps.server.features(), role, deps.report, reads, agents, kit);
+  return helloFeatures(deps.server.features(), role, deps.report, reads, agents, rules, kit);
 }

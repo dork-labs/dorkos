@@ -10,7 +10,12 @@ import { SESSION_RELAY_MAX_MESSAGE_LENGTH } from '@dorkos/shared/session-relay';
 
 /** Why the space face refused a start before saving anything. */
 type SpaceRefusalReason =
-  'content_too_long' | 'invalid_input' | 'invalid_agent_path' | 'agent_paused';
+  | 'content_too_long'
+  | 'invalid_input'
+  | 'invalid_agent_path'
+  | 'agent_paused'
+  | 'too_large'
+  | 'browser_remote';
 
 /** A start refused at `start()`: nothing was saved. */
 export class TurnStartRefusedError extends Error {

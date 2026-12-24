@@ -27,6 +27,9 @@ const ROW = {
   passwordGeneration: 1,
   createdAt: '2026-12-01T10:00:00.000Z',
   lastChangedAt: '2026-12-15T10:00:00.000Z',
+  publisher: { agentId: 'agent_e2e_atlas', name: 'Atlas' },
+  room: { roomId: 'room_e2e_launch', name: '#launch' },
+  kind: 'doc',
 };
 const VERSION = { files: 1, bytes: 10, publishedBy: 'laptop', savedBy: null, chat: null };
 
@@ -100,19 +103,24 @@ test('the Published pages list shows a page in full and says plainly that link s
   const served = await servePages(page);
   await page.goto('/published-pages');
   await basePage.waitForAppReady();
-  await expect(page.getByText('Q3 deck')).toBeVisible();
-  await expect(page.getByText(/People with the password · Version 2/)).toBeVisible();
-  // A shared page can take a new version now.
-  await expect(page.getByRole('button', { name: 'Update Q3 deck' })).toBeVisible();
+  // The row (DOR-5778): the page, who published it and from which room, and who can open it.
+  const row = page.locator(`[data-page-row="${PAGE_ID}"]`);
+  await expect(row.getByRole('link', { name: 'Q3 deck', exact: true })).toBeVisible();
+  await expect(row.getByText('Atlas', { exact: true })).toBeVisible();
+  await expect(row.getByRole('button', { name: '#launch' })).toBeVisible();
+  await expect(row.getByText('Password', { exact: true }).filter({ visible: true })).toBeVisible();
+  // A shared page can take a new version from its menu.
+  await row.getByRole('button', { name: 'More for Q3 deck' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Update from source' })).toBeEnabled();
 
   // Details: the list, the versions, and who opened it, with no link or password opener named.
-  await page.getByRole('button', { name: 'More for Q3 deck' }).click();
   await page.getByRole('menuitem', { name: 'Details' }).click();
   const details = page.getByRole('dialog');
   await expect(details.getByText('Someone with the link')).toBeVisible();
   await expect(details.getByText('Someone with the password')).toBeVisible();
   await expect(details.getByText('sam@example.org')).toBeVisible();
   await expect(details.getByText('Anyone at example.org')).toBeVisible();
+  await expect(details.getByText('Version 2')).toBeVisible();
   await expect(details.getByText('Version 1')).toBeVisible();
   await details.screenshot({ path: testInfo.outputPath('page-details.png') });
 
