@@ -56,6 +56,7 @@ const pairs = [
     'apps/server/src/services/record/activity/runtime-config-activity.ts',
     'apps/server/src/services/record/activity/runtime-config-activityx.ts',
   ],
+  ['packages/shared/src/send-policy-schemas.ts', 'packages/shared/src/send-policy-schemasx.ts'],
   [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',
     'apps/server/src/services/runtimes/claude-code/tool-gatex/x.ts',

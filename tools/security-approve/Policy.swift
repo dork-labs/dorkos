@@ -34,6 +34,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
 ^packages/shared/src/turn-start-(hooks|carries)\.ts$
+^packages/shared/src/send-policy-schemas\.ts$
 ^apps/server/src/__tests__/setup/space-sources\.ts$
 ^apps/server/src/services/runtimes/claude-code/(folder-secrets|folder-settings|secret-files|shell-guard)/
 ^apps/server/src/services/runtimes/claude-code/audit-tool-hooks\.ts$
