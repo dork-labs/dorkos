@@ -80,6 +80,14 @@ test('a long run of backslashes quotes in linear time (CodeQL alert #387)', () =
   const run = '\\'.repeat(10_000);
   const frame = encodeGuardianRequest({ ...request, argv: [run + ' x', 'x ' + run] }, binding, 5);
   assert.ok(frame.toString('utf16le', 124).includes(`"${run} x" "x ${run}${run}"\0`));
+  const edges = encodeGuardianRequest(
+    { ...request, argv: ['a\\\\"b c', '\\', '"', 'a \\ b\\'] },
+    binding,
+    5
+  );
+  assert.ok(
+    edges.toString('utf16le', 124).includes(String.raw`"a\\\\\"b c" \ "\"" "a \ b\\"` + '\0')
+  );
   const started = performance.now();
   assert.throws(() =>
     encodeGuardianRequest({ ...request, argv: ['\\'.repeat(200_000) + ' x'] }, binding, 5)

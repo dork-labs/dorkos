@@ -15,6 +15,27 @@ describe('local-path trusted sources', () => {
     );
   });
 
+  it('cuts only trailing ASCII slashes, nothing else', () => {
+    // [stored path, the path the key holds, the label]
+    const cases: [string, string, string][] = [
+      ['', '/', 'A folder on this computer'],
+      ['/', '/', 'A folder on this computer'],
+      ['/a/', '/a', 'The a folder'],
+      ['/a/\n', '/a/\n', 'The \n folder'],
+      ['/a/ ', '/a/ ', 'The   folder'],
+      ['/a\\', '/a\\', 'The a\\ folder'],
+      ['/a/∕', '/a/∕', 'The ∕ folder'],
+      ['/a/／', '/a/／', 'The ／ folder'],
+      ['/a/⁄', '/a/⁄', 'The ⁄ folder'],
+      ['/a//b//', '/a//b', 'The b folder'],
+    ];
+    for (const [path, keyed, label] of cases) {
+      const entry = { kind: 'local-path', path } as const;
+      expect(trustedSourcePlaceKey(entry)).toBe(JSON.stringify(['local-path', keyed]));
+      expect(trustedSourceLabel(entry)).toBe(label);
+    }
+  });
+
   it('handles a long run of slashes in linear time (CodeQL alerts #398, #399)', () => {
     const path = '/' + '/'.repeat(200_000) + 'x';
     const started = performance.now();
