@@ -62,8 +62,11 @@ export const TurnRulesSchema = z.strictObject({
   computerId: z.string().min(1),
   /** The agent the turn runs as, by its home folder; `null` for a chat with no agent. */
   agentId: z.string().min(1).nullable(),
-  /** The space side's run record id, or the send's own id on a Mac before C13's records. */
-  runId: z.string().min(1),
+  /**
+   * The run record's id. Absent when the send had no run record; a reader then
+   * refuses the object and falls back to its old reader.
+   */
+  runId: z.string().min(1).optional(),
   /** The chat the turn runs in. */
   sessionId: z.string().min(1),
   /** The bound the turn runs under, after the agent-level bound, carried ceilings and marks. */

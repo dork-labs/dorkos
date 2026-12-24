@@ -866,8 +866,8 @@ describe('one seat per agent per room, and the hand-off', () => {
   });
 
   // DOR-5032: the test runtime has to drive a hand-off end to end, so QA can check one survives
-  // a restart. The seat runs the test runtime's own default turn, not a stand-in for it.
-  describe('on the test runtime', () => {
+  // a restart. The seat runs the test runtime's own default turn, not a stand-in for it. Loading that runtime cold takes ~5s, so each test gets 20s.
+  describe('on the test runtime', { timeout: 20_000 }, () => {
     /** The world {@link seatRunsTestMode} built, over this test's fresh modules. */
     let world: ScenarioWorld | undefined;
     /** Bo's #dorkos seat runs each turn on the test runtime's default `simple-text`. */

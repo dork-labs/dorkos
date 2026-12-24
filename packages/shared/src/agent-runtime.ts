@@ -1167,6 +1167,11 @@ export interface MessageOpts extends SessionSettings {
   packageCommand?: PackageCommandInvocation;
   /** The current send’s starter, for notices only. Never read from message content or persisted as a session origin. */
   turnStarter?: TurnStarter;
+  /**
+   * The run record this send belongs to, when the dispatcher has one. Unset
+   * with no run record; never a stand-in id.
+   */
+  runId?: string;
   cwd?: string;
   /** Task-scoped Claude Code allow rules for this turn only; never persisted. */
   taskApprovedAllow?: readonly string[];

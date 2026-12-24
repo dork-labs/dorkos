@@ -408,6 +408,7 @@ export async function executeDoeTurn(
         effectiveMode: mode,
         chosenMode: chosenModeOfTurn(DOE_CAPABILITIES.permissionModes, modeChoice, {
           sessionId: id,
+          runId: opts?.runId,
           ceiling: opts?.permissionCeiling,
           fallback: chosenModeWithinOwnBounds,
         }),

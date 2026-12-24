@@ -81,7 +81,13 @@ export class ClaudeConnectorTurnContext {
                   turnLevelMode: undefined,
                 }
               : settings;
-          return readClaudeToolTurn(session, applied, lifetime.signal, current);
+          return readClaudeToolTurn(
+            session,
+            applied,
+            lifetime.signal,
+            current,
+            this.options.sentSessionId
+          );
         },
       };
     }

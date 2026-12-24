@@ -710,7 +710,7 @@ async function* decideApproval(
 /**
  * What a send says about asks in its turn: whether it runs at Full, the mode it requested,
  * and whether nobody is there to answer one (`unattendedApprovals` or `unattended`), so a
- * held DorkOS tool answers at once (C10-5b).
+ * held DorkOS tool answers at once (C10-5b), and the run record its rules object binds to (C16).
  *
  * @param opts - The send's options.
  * @param storedMode - The chat's stored permission mode.
@@ -719,12 +719,13 @@ export function sendAskFacts(
   opts:
     | Pick<
         MessageOpts,
-        'permissionMode' | 'permissionCeiling' | 'unattended' | 'unattendedApprovals'
+        'permissionMode' | 'permissionCeiling' | 'unattended' | 'unattendedApprovals' | 'runId'
       >
     | undefined,
   storedMode: PermissionModeId | undefined
-): { full: boolean; sendPermissionMode: PermissionModeId | undefined; unattended: boolean } {
+): Pick<OpenCodeTurnOptions, 'full' | 'sendPermissionMode' | 'unattended' | 'runId'> {
   return {
+    ...(opts?.runId !== undefined ? { runId: opts.runId } : {}),
     full: effectiveApprovalMode(storedMode, opts?.permissionCeiling) === 'bypassPermissions',
     sendPermissionMode: opts?.permissionMode,
     unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
