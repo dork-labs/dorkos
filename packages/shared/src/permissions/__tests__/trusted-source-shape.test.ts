@@ -36,6 +36,29 @@ describe('local-path trusted sources', () => {
     }
   });
 
+  it('gives the same key and label as the regex it replaced, for every short path', () => {
+    // The replaced code, kept only here as the reference. Inputs are short, so it runs fast.
+    const oldTrim = (path: string) => path.replace(/\/+$/, '');
+    const oldKey = (path: string) => JSON.stringify(['local-path', oldTrim(path) || '/']);
+    const oldLabel = (path: string) => {
+      const name = oldTrim(path).split('/').pop();
+      return name ? `The ${name} folder` : 'A folder on this computer';
+    };
+    // Every string up to 5 characters over normal, edge and look-alike characters.
+    const alphabet = ['/', 'a', ' ', '\n', '\\', '.', '∕', '／'];
+    let paths = [''];
+    const all = [''];
+    for (let length = 1; length <= 5; length += 1) {
+      paths = paths.flatMap((path) => alphabet.map((char) => path + char));
+      all.push(...paths);
+    }
+    for (const path of all) {
+      const entry = { kind: 'local-path', path } as const;
+      expect(trustedSourcePlaceKey(entry), JSON.stringify(path)).toBe(oldKey(path));
+      expect(trustedSourceLabel(entry), JSON.stringify(path)).toBe(oldLabel(path));
+    }
+  });
+
   it('handles a long run of slashes in linear time (CodeQL alerts #398, #399)', () => {
     const path = '/' + '/'.repeat(200_000) + 'x';
     const started = performance.now();
