@@ -149,7 +149,7 @@ const MAX_WRITER_SOURCES_CHARS = 16_384;
 const UNKNOWN: ReadMarkSource = Object.freeze({ kind: 'unknown' });
 
 /** What a room post stores when its writers' sources are unknown: one unknown source. */
-export const UNKNOWN_WRITER_SOURCES = '[{"kind":"unknown"}]';
+const UNKNOWN_WRITER_SOURCES = '[{"kind":"unknown"}]';
 
 /** What a room post from outside the team stores: the room's stranger source. */
 export const STRANGER_WRITER_SOURCES = '[{"kind":"room"}]';

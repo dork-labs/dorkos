@@ -9,9 +9,10 @@ import {
   editedWriterSources,
   parseWriterSources,
   storedWriterSources,
-  UNKNOWN_WRITER_SOURCES,
 } from '../stored-mark-sources.js';
 
+/** One unknown source, as a row stores it. */
+const UNKNOWN = '[{"kind":"unknown"}]';
 const web: ReadMarkSource = { kind: 'web', tool: 'WebFetch', host: 'Example.COM' };
 const linear: ReadMarkSource = {
   kind: 'connector',
@@ -83,7 +84,7 @@ describe('editedWriterSources', () => {
       { kind: 'web', host: 'example.com' },
       { kind: 'unknown' },
     ]);
-    expect(editedWriterSources(null, [])).toBe(UNKNOWN_WRITER_SOURCES);
-    expect(editedWriterSources('not json', [])).toBe(UNKNOWN_WRITER_SOURCES);
+    expect(editedWriterSources(null, [])).toBe(UNKNOWN);
+    expect(editedWriterSources('not json', [])).toBe(UNKNOWN);
   });
 });

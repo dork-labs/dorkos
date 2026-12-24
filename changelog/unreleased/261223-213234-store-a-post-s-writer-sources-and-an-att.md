@@ -4,6 +4,7 @@ covers:
   - "feat(rooms): read a post's sources from its row; tie an attachment read to its post"
   - 'refactor(rooms): tie a room file read to its post from a file the computer side already reaches'
   - 'fix(rooms): keep the sources codec in the server; keep hold columns off entries; recheck a room file after its read'
+  - 'fix(rooms): keep the unknown-sources constant file-local'
 ---
 
 ### Changed
