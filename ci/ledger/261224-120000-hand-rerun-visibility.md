@@ -5,11 +5,11 @@ kind: experiment
 status: proposed
 actor: agent
 gates: []
-prs: []
+prs: [6194]
 hypothesis:
   metric: tracked.hand-reruns-pr-test
-  baseline: 3
-  baseline_source: 'Found by hand on 2026-12-24: #6138 run 51518853511, #6177 run 51513155209 and #6190 run 51559804398, each a pull_request test.yml run at attempt 2 triggered by doriancollier, not by github-actions[bot] (flake-rerun) or dorkos-merge-tail[bot] (queue-reentry).'
+  baseline: 5
+  baseline_source: 'Found by hand on 2026-12-24: #6138 run 51518853511, #6177 run 51513155209, #6190 run 51559804398, #6183 run 51537363371 (09:39Z) and #6183 run 51581705941 (13:16Z), each a pull_request test.yml run at attempt 2 triggered by doriancollier, not by github-actions[bot] (flake-rerun) or dorkos-merge-tail[bot] (queue-reentry).'
   target: 0
   after_days: 14
 ratchet-release: []
