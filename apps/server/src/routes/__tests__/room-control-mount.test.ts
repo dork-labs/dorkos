@@ -13,6 +13,7 @@
  *
  * @vitest-environment node
  */
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -230,6 +231,8 @@ describe.each(CONTROLS.map((control) => [control.id, control] as const))(
 );
 
 describe('the audit rows', () => {
+  // Ana is not in the test mesh, so the log names her by her folder's digest.
+  const ANA_ACCOUNT = `unregistered:${createHash('sha256').update(ANA_PATH, 'utf8').digest('hex').slice(0, 16)}`;
   const ACTIONS: Readonly<Record<string, string>> = {
     'rooms.remove_member': 'rooms.member_removed',
     'rooms.halt': 'rooms.halted',
@@ -252,7 +255,8 @@ describe('the audit rows', () => {
           ? { type: 'room', id: roomB }
           : { type: 'room-member', containerId: roomB };
       expect(refused).toMatchObject({ outcome: 'refused', error: 'ROOM_NOT_FOUND', target });
-      expect(refused!.actor.accountId).toBeTruthy();
+      // Ana's seat is the one refused, by her own account id; the owner's call names the owner.
+      expect(refused!.actor).toMatchObject({ kind: 'agent', accountId: ANA_ACCOUNT });
       // The owner's halt and promote went through; removing nobody is the room's refusal.
       expect(allowed!.outcome).toBe(id === 'rooms.remove_member' ? 'refused' : 'ok');
       const member = id === 'rooms.remove_member' ? 'nobody-here' : anaAuthor;
@@ -261,7 +265,7 @@ describe('the audit rows', () => {
           ? { type: 'room', id: roomA }
           : { type: 'room-member', id: member, containerId: roomA }
       );
-      expect(allowed!.actor.accountId).toBeTruthy();
+      expect(allowed!.actor).toMatchObject({ kind: 'person', accountId: readOwnerAccount()!.id });
     }
   );
 });

@@ -216,6 +216,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.add_mailbox',
       'relay.list_dead_letters',
       'relay.group_dead_letters',
+      // Clearing a group of dead letters: the owner's, behind the owner bar; an agent is refused.
+      'relay.remove_dead_letters',
       'relay.get_bus_metrics',
       'relay.get_delivery_metrics',
       'relay.reload_connections',

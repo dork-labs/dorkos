@@ -260,10 +260,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       connectorDeps: {
         registry: connectorRegistry,
         catalog: (input) =>
-          connectorOperatorQueries.catalog({
-            ...input,
-            includeAuthenticationSetup: false,
-          }),
+          connectorOperatorQueries.catalog({ ...input, includeAuthenticationSetup: false }),
         ...(refs.adapterManager && { relay: refs.adapterManager }),
       },
       localBrowserDeps: localBrowserService,
