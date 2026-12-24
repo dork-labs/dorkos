@@ -13,17 +13,20 @@ import {
   LocalBrowserSignInRequestSchema,
 } from '@dorkos/shared/local-browser';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { clearsTheAgentBar, personHereRefusal } from '../lib/caller-authority.js';
+import { personHereRefusal } from '../lib/caller-authority.js';
+import {
+  refuseLocalBrowserCaller,
+  refuseLocalBrowserNonPerson,
+} from '../lib/http/local-browser-bar.js';
 import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
 import {
   LocalBrowserError,
   type LocalBrowserService,
 } from '../services/session/local-browser/service.js';
 import { decideSessionGate } from '../services/core/auth/session-gate.js';
-import { isAtThisComputer, personSessionRequired } from '../services/core/auth/gate-policy.js';
 import { mountLocalBrowserProfileRemoval } from './local-browser-profile-removal.js';
 import {
   mountLocalBrowserProfileRoutes,
@@ -134,34 +137,34 @@ export function browserRefusalSentence(error: LocalBrowserError): string {
 /** What a browser viewer that lost its standing is told. */
 const VIEWER_DENIED = 'Open the browser view again.';
 
-/** Refuse anything but the owner, in person, at this computer. */
+/**
+ * Refuse anything but the owner, in person, at this computer: the `local-browser` bar's person
+ * check, the one the capability mount runs (`lib/http/local-browser-bar.ts`).
+ */
 const personOnly: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const facts = honoRequestFacts(c);
-  if (personHereRefusal(facts) !== undefined || (facts.user && !computerOwner().is(facts.user)))
-    return problem(c, 'person_only', { detail: 'Only you can do this, from DorkOS.' });
-  return next();
+  const refused = refuseLocalBrowserNonPerson(
+    honoRequestFacts(c),
+    'Only you can do this, from DorkOS.'
+  );
+  return refused ? sendProblem(c, refused) : next();
 };
 
-/** Mount owner-only human controls under /api/local-browser. */
+/**
+ * Mount owner-only human controls under /api/local-browser. The modes, the profile list and
+ * stopping a profile share are capabilities on the mount, behind the same bar
+ * (`services/core/runtime-doors/local-browser-doors.ts`).
+ */
 export function createLocalBrowserRoutes(
   service: LocalBrowserService,
   profiles?: LocalBrowserProfileRouteDeps,
   viewers?: BrowserViewerRegistry
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
+  // At this computer, the agent bar, then, where a session is asked for, this computer's owner:
+  // the `local-browser` bar, the one the capability mount runs for this group's moved doors.
   router.use('*', async (c, next) => {
-    const facts = honoRequestFacts(c);
-    if (!isAtThisComputer(facts))
-      return problem(c, 'operator_only', {
-        detail: 'Use DorkOS on this computer to control its browser.',
-      });
-    // The agent bar, then, where a session is asked for, this computer's owner.
-    if (
-      !clearsTheAgentBar(facts) ||
-      (personSessionRequired(facts) && !computerOwner().is(facts.user))
-    )
-      return problem(c, 'owner_only', { detail: 'Only this DorkOS owner can choose its browser.' });
-    return next();
+    const refused = refuseLocalBrowserCaller(honoRequestFacts(c));
+    return refused ? sendProblem(c, refused) : next();
   });
   router.onError((error, c) => {
     // A viewer that lost its standing opens the view again; it is never told why.
@@ -181,7 +184,6 @@ export function createLocalBrowserRoutes(
     z.string().min(1).max(256).optional().parse(c.req.query('sessionId')) ?? null;
   const selected = (c: Context<ApiEnv>) => service.personSession(selector(c)).handover;
   router.get('/handoff/state', async (c) => c.json(await service.handover.state()));
-  router.get('/capabilities', (c) => c.json(service.capabilities()));
   router.get('/state', async (c) => {
     const id = c.req.header('x-viewer-id'),
       nonce = c.req.header('x-viewer-nonce');

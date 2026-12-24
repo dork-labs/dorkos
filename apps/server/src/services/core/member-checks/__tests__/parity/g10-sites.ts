@@ -22,6 +22,8 @@ import { classifyRequest } from '../../../../../lib/request-classifier.js';
 import { currentServerRole } from '../../../../../lib/server-role.js';
 import { createBrowserViewerRoutes } from '../../../../../routes/browser-viewers.js';
 import { createLocalBrowserRoutes } from '../../../../../routes/local-browser.js';
+import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
+import { localBrowserDoorDomain } from '../../../runtime-doors/local-browser-doors.js';
 import { createYourBrowserRoutes } from '../../../../../routes/your-browser.js';
 import type { BrowserViewerRegistry } from '../../../../session/browser-viewers/viewer-registry.js';
 import { LocalBrowserError } from '../../../../session/local-browser/errors.js';
@@ -132,6 +134,12 @@ export function g10Routes() {
     createYourBrowserRoutes(done as never, () => true)
   );
   const local = { profiles, agent, mayShare: async () => true };
+  // The modes and stopping a share are on the capability mount (DOR-4978), mounted first as the
+  // app mounts it, behind the same `local-browser` bar.
+  const doors = capabilityGroup(localBrowserDoorDomain, {
+    localBrowserDoorDeps: { modes: () => service.capabilities(), profiles },
+  });
+  app.route(doors.path, doors.routes);
   app.route(LB, createLocalBrowserRoutes(service, local, viewers));
   app.route(
     '/api/browser-viewers',

@@ -103,9 +103,7 @@ import {
   CreateRoomRequestSchema,
   ListRoomEntriesQuerySchema,
   ListRoomsQuerySchema,
-  HaltRoomResponseSchema,
   MergeRoomRepoRequestSchema,
-  PromoteHoldResponseSchema,
   PostThreadReplyRequestSchema,
   PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
@@ -135,13 +133,7 @@ import {
   UpdateRoomRequestSchema,
 } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
-import {
-  RoomBranchStatusSchema as SharedRoomBranchStatusSchema,
-  RoomMainStatusSchema as SharedRoomMainStatusSchema,
-  RoomMergeResultSchema as SharedRoomMergeResultSchema,
-  RoomRepoStatusSchema as SharedRoomRepoStatusSchema,
-  RoomStrayChangeSchema as SharedRoomStrayChangeSchema,
-} from '@dorkos/shared/room-repo';
+import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
   RoomCanvasDiffReviewSchema,
   RoomCanvasDiffWriteRequestSchema,
@@ -2335,12 +2327,6 @@ const CloudLinkStatusSchema = z.object({
   }),
 });
 
-const CloudSummarySchema = z.object({
-  linked: z.boolean(),
-  accountLabel: z.string().nullable(),
-  lastHeartbeatAt: z.string().nullable(),
-});
-
 /** The owner bar's 403 on a DorkOS account write (`routes/cloud-owner-bar.ts`, DOR-2652). */
 const CLOUD_OWNER_ONLY = {
   403: problemResponse(
@@ -2376,26 +2362,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/cloud/link-flows/current',
-  operationId: 'cloud.cancel_link_flow',
-  tags: ['Cloud'],
-  summary: 'Stop a link flow in progress, or dismiss the note a finished relink left',
-  description:
-    'Stops polling at once between token requests. A token request already sent finishes ' +
-    'first, and a key it issues is kept. Settles in `linked` while this instance holds a key, ' +
-    'else `idle`, and answers that state.',
-  responses: {
-    200: {
-      description: 'The state the link flow settled in',
-      content: { 'application/json': { schema: CloudLinkStatusSchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    ...HUB_LINKED_BY_CLOUD_409,
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
   path: '/api/cloud/account-link',
   operationId: 'cloud.unlink_account',
   tags: ['Cloud'],
@@ -2411,26 +2377,8 @@ registry.registerPath({
   },
 });
 
-// `GET /api/cloud/status` is `cloud.link_summary`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/cloud/account-link/checks',
-  operationId: 'cloud.check_account_link',
-  tags: ['Cloud'],
-  summary: 'Ask the DorkOS account now whether it still accepts this instance',
-  description:
-    'Sends one heartbeat and answers the settled summary. A key the account refuses ' +
-    '(the account was deleted, or this instance was unlinked on the web) is cleared and ' +
-    'the answer reads unlinked; an account that cannot be reached keeps the link.',
-  responses: {
-    200: {
-      description: 'Linked state, account label, and last heartbeat, after the check',
-      content: { 'application/json': { schema: CloudSummarySchema } },
-    },
-    ...CLOUD_OWNER_ONLY,
-  },
-});
+// `GET /api/cloud/status`, `DELETE /api/cloud/link-flows/current` and
+// `POST /api/cloud/account-link/checks` are capabilities the mount describes (DOR-4978).
 
 // The billing page, export and deletion writes are account doors the mount describes
 // (`services/core/cloud/cloud-account-capabilities.ts`, DOR-4978).
@@ -3297,11 +3245,6 @@ registry.registerPath({
 /** `:id` on every room path. A ULID, not a UUID — rooms are minted by `ulidx`. */
 const RoomIdParams = z.object({ id: z.string().min(1) });
 
-/** One room, plus the agent whose waiting message a call is about. */
-const RoomHoldParams = z.object({
-  id: z.string().min(1),
-  authorId: z.string().min(1),
-});
 /** `:id` plus the `:authorId` the membership routes address. */
 const RoomMemberParams = RoomIdParams.extend({ authorId: z.string().min(1) });
 /** `:id` plus the `:entryId` a reaction attaches to — the entry's ULID, not its seq. */
@@ -3673,20 +3616,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'delete',
-  path: '/api/rooms/{id}/members/{authorId}',
-  tags: ['Rooms'],
-  summary: 'Remove a member from a room',
-  description: "Operator-only. Also drops that member's per-room session binding.",
-  request: { params: RoomMemberParams },
-  responses: {
-    204: { description: 'Member removed' },
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
   method: 'patch',
   path: '/api/rooms/authors/{authorId}/handle',
   tags: ['Rooms'],
@@ -3740,64 +3669,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/rooms/{id}/halt',
-  tags: ['Rooms'],
-  summary: 'Stop every turn running in a room',
-  description:
-    'A control action, not a message. It interrupts every in-flight agent turn in the room, drops the working indicators, and writes one `halted` notice everyone in the room can see. Stopping is NEVER inferred from message text: a person who sends the word "stop" as a message has sent a message, and the agents answer it like any other. Takes no body. Only a person may call it — an agent stopping its room-mates would be arbitration this domain has declined — so a live agent is refused 403 and a caller whose agent token does not verify is refused 401. Allowed on an archived room, unlike every other write here: archiving stops a room gaining messages, and a turn that was already running is still running.',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'How many in-flight turns were interrupted; 0 when the room was idle',
-      content: { 'application/json': { schema: HaltRoomResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not stop each other'),
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/halt/{authorId}',
-  tags: ['Rooms'],
-  summary: 'Stop one agent in a room',
-  description:
-    'A control action, not a message, scoped to one agent. It interrupts that agent’s in-flight turn here, throws away the answer if the turn streams one anyway, drops the messages it had not read yet in this room, releases its working indicator, and writes one `halted` notice naming who stopped whom. Every other agent in the room keeps working. Takes no body. Only a person may call it — a live agent is refused 403 and a caller whose agent token does not verify is refused 401. Allowed on an archived room, like the room-wide stop.',
-  request: { params: RoomMemberParams },
-  responses: {
-    200: {
-      description:
-        'Whether a turn was interrupted: 1, or 0 when the agent was not running one here',
-      content: { 'application/json': { schema: HaltRoomResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not stop each other'),
-    404: problemResponse('No such room, not a member of it, or no such agent on its roster'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/holds/{authorId}/promote',
-  tags: ['Rooms'],
-  summary: 'Ask for this room to be answered first',
-  description:
-    'One agent is one working directory, so a message addressed to an agent that is mid-turn in another room waits rather than being refused. This asks for THIS room to be the next one that agent answers. It REORDERS and never preempts: the blocking turn is untouched, nothing is interrupted, and the promoted message still waits for the agent to be free — a room that is passed over is next after that. Takes no body. Only a person may call it, exactly as with `halt` — a live agent is refused 403 and a caller whose agent token does not verify is refused 401. `{ "promoted": false }` means there was nothing waiting, which is a normal answer and not an error.',
-  request: { params: RoomHoldParams },
-  responses: {
-    200: {
-      description: 'Whether there was a waiting message to move to the front',
-      content: { 'application/json': { schema: PromoteHoldResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not a person; agents do not reorder each other'),
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
   path: '/api/rooms/{id}/repo',
   tags: ['Rooms'],
   summary: 'Give a room files of its own',
@@ -3821,94 +3692,19 @@ registry.registerPath({
 });
 
 /**
- * One agent's branch, and what the room's files hold, as
- * `GET /api/rooms/{id}/repo/status` reports them.
+ * What a completed merge answers.
  *
- * **Derived from `@dorkos/shared/room-repo` rather than restated here**, which
- * is the same thing this file does for the room-files responses above. The
- * hand-rolled copies these replace had already drifted: `authorId` has been in
- * the response since DOR-1598 and was documented nowhere, so a client author
- * reading the spec could not join a branch row to a member. A duplicate schema
- * cannot be kept honest by anything, and this one was not.
- *
- * **Rebuilt from `.shape` rather than annotated in place**, and that is not
- * style. `.openapi()` is a method this package teaches `zod`, and the shared
- * schemas reach the server through `packages/shared/dist` — which vitest loads
- * as an external module with its own `zod` instance, so the prototype this file
- * patched is not the one those objects have. Calling `.openapi()` on an
- * imported schema threw `not a function` under the test runner while passing
- * under the export script, which is the worst version of an order dependency.
- * Re-wrapping the SHAPE keeps the anti-drift property whole — a field added in
- * shared still flows through — while the annotated object is one this module
- * made.
- *
- * `branches` is re-wrapped around the NAMED branch schema so the generated
- * document keeps its `$ref` rather than inlining the row nine times.
- */
-const RoomBranchStatusSchema = z
-  .object(SharedRoomBranchStatusSchema.shape)
-  .openapi('RoomBranchStatus');
-
-/**
- * One uncommitted change in a room's own copy, and the warning it belongs to —
- * derived from the shared schemas exactly as the branch row above is, and for
- * the reasons its doc gives.
- *
- * `strays` is re-wrapped around the NAMED change schema so the document keeps
- * its `$ref` instead of inlining the row.
- */
-const RoomStrayChangeSchema = z
-  .object(SharedRoomStrayChangeSchema.shape)
-  .openapi('RoomStrayChange');
-
-/** What the room's own copy looks like on disk — the dirty-main warning. */
-const RoomMainStatusSchema = z
-  .object({
-    ...SharedRoomMainStatusSchema.shape,
-    strays: z.array(RoomStrayChangeSchema),
-  })
-  .openapi('RoomMainStatus');
-
-/**
- * What a completed merge answers — derived from the shared schema exactly as
- * the rows above are, and for the reasons their doc gives.
+ * **Derived from `@dorkos/shared/room-repo` rather than restated here**, so a
+ * field added in shared flows through. **Rebuilt from `.shape` rather than
+ * annotated in place**: `.openapi()` is a method this package teaches `zod`,
+ * and the shared schemas reach the server through `packages/shared/dist`,
+ * which vitest loads with its own `zod` instance, so calling `.openapi()` on
+ * an imported schema throws there. Re-wrapping the shape keeps the anti-drift
+ * property whole while the annotated object is one this module made.
  */
 const RoomMergeResultSchema = z
   .object(SharedRoomMergeResultSchema.shape)
   .openapi('RoomMergeResult');
-
-/** What `GET /api/rooms/{id}/repo/status` answers. */
-const RoomRepoStatusSchema = z
-  .object({
-    ...SharedRoomRepoStatusSchema.shape,
-    branches: z.array(RoomBranchStatusSchema),
-    // Re-wrapped for the same reason `branches` is: the shared shape carries
-    // the dirty-main warning, and naming it here keeps a `$ref` in the document
-    // rather than a second inline copy of the same object.
-    main: RoomMainStatusSchema,
-  })
-  .openapi('RoomRepoStatus');
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/repo/status',
-  tags: ['Rooms'],
-  summary: 'What a room’s files hold, and who has work that is not merged',
-  description:
-    'Where the room’s own copy is, and for every agent in the room, how far its working copy has run ahead of the room and how far behind, whether it has changes nobody committed, and whether any of that adds up to work the room has not got. Membership-gated exactly like reading the room’s history: a caller who is not on the roster gets the same 404 an unknown room gets, because a room id is not a capability — and seeing a room is not being in it, so the install’s owner is not exempt. It reports working-copy SLUGS and display names, never the directory an agent lives in. It reads only, and it does not queue behind a merge, so the answer may be one merge out of date — which is what a status always is.',
-  request: { params: RoomIdParams },
-  responses: {
-    200: {
-      description: 'The main tip, one row per agent branch, and the size against the caps',
-      content: { 'application/json': { schema: RoomRepoStatusSchema } },
-    },
-    401: roomAgentUnverified,
-    404: roomNotFound,
-    409: problemResponse(
-      'The room has no files (`conflict`), or room files are switched off on this install (`room_repos_disabled`)'
-    ),
-  },
-});
 
 registry.registerPath({
   method: 'post',

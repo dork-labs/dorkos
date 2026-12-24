@@ -29,8 +29,10 @@
  * `/invoke`, as the path answered with its hand routes unmounted
  * (`routes/relay-prechecks.ts`).
  *
- * Sending a message, a delivery receipt, removing dead letters and the
- * mailbox paths that take a whole address stay by hand (`routes/relay.ts`).
+ * Removing a group of dead letters is `relay.remove_dead_letters`, behind the
+ * account-owner bar (`relay-dead-letter-removal.ts`). Sending a message, a
+ * delivery receipt and the mailbox paths that take a whole address stay by hand
+ * (`routes/relay.ts`).
  *
  * @module services/relay/bus-doors/relay-bus-capabilities
  */
@@ -52,6 +54,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import { logger } from '../../../lib/logger.js';
 import { listExchanges } from './relay-exchanges.js';
+import { removeDeadLettersCapability } from './relay-dead-letter-removal.js';
 import { relayConnectionDoorsDomain } from './relay-connection-doors.js';
 import { RELAY_BUS_AREA_NOTE, refuseRelay, relayBusDepsOf, tracesOf } from './relay-bus-deps.js';
 
@@ -335,6 +338,7 @@ const relayBusDomain: CapabilityDomain = {
     addMailboxCapability,
     listDeadLettersCapability,
     groupDeadLettersCapability,
+    removeDeadLettersCapability,
     getBusMetricsCapability,
     getDeliveryMetricsCapability,
   ],

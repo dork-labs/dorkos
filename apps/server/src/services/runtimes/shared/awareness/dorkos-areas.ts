@@ -127,7 +127,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     name: 'Agent browser',
     // Distinguish browser sign-ins without teaching named profiles (DOR-3219, DOR-4633).
     can: 'own signed-out Chrome; person shares: Browser (+). Stop sharing revokes. Other tools: own sign-ins; never send them to a terminal.',
-    covers: ['local_browser.', 'mcp.browser_preset'],
+    // `local-browser.`: the person's own controls (DOR-4978), closed to agents.
+    covers: ['local_browser.', 'local-browser.', 'mcp.browser_preset'],
     areas: [],
     gate: 'a person shares it',
   },
@@ -215,6 +216,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.add_mailbox',
       'relay.list_dead_letters',
       'relay.group_dead_letters',
+      // Clearing a group of dead letters: the owner's, behind the owner bar; an agent is refused.
+      'relay.remove_dead_letters',
       'relay.get_bus_metrics',
       'relay.get_delivery_metrics',
       'relay.reload_connections',
@@ -395,6 +398,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'program.',
       // DorkBot's first-run welcome (DOR-4978) rides here too: the account owner only.
       'onboarding.',
+      // The agent computer's reads (`computers.*`, DOR-4978) ride here too: the account owner only.
+      'computers.',
       // Where usage data goes (`telemetry.*`, DOR-5000) rides here with no words of its own:
       // each door is person-only, so no agent can call one.
       'telemetry.',

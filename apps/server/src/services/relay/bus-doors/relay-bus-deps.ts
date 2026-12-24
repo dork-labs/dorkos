@@ -11,6 +11,7 @@ import {
   CapabilityToolError,
   type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
+import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { AdapterManager } from '../adapter-manager.js';
 import type { TraceStore } from '../trace-store.js';
 import type { ResolverDeps } from '../subject-resolver.js';
@@ -31,12 +32,18 @@ export interface RelayBusDeps {
     | 'listEndpoints'
     | 'registerEndpoint'
     | 'getDeadLetters'
+    | 'removeDeadLetter'
     | 'getMetrics'
   >;
   /** Delivery traces, when this server keeps them. */
   readonly traceStore?: RelayTraces;
   /** Where an exchange's readable labels come from (`startup/.../route-door-deps.ts`). */
   readonly labelSources?: ResolverDeps;
+  /**
+   * Writes one audit row (the trail's `recordAudit`), handed over at boot since Relay may not
+   * import the audit trail: removing dead letters records each removal.
+   */
+  readonly recordAudit?: (input: RecordAuditInput) => unknown;
 }
 
 /** What the connection doors read: the chat-connection manager, and the traces when kept. */
@@ -93,16 +100,23 @@ interface RelayRouteDepsLike {
  *
  * @param relay - The Relay route deps, when Relay's routes are mounted.
  * @param labelSources - Where an exchange's readable labels come from.
+ * @param recordAudit - Writes one audit row, for the doors that leave one.
  */
 export function relayBusDepsFrom(
   relay: RelayRouteDepsLike | undefined,
-  labelSources?: ResolverDeps
+  labelSources?: ResolverDeps,
+  recordAudit?: RelayBusDeps['recordAudit']
 ): Pick<CapabilityDeps, 'relayBusDeps' | 'relayConnectionDoorDeps'> {
   if (!relay) return {};
   const { relayCore, traceStore, adapterManager } = relay;
   const traces = traceStore ? { traceStore } : {};
   return {
-    relayBusDeps: { relayCore, ...traces, ...(labelSources && { labelSources }) },
+    relayBusDeps: {
+      relayCore,
+      ...traces,
+      ...(labelSources && { labelSources }),
+      ...(recordAudit && { recordAudit }),
+    },
     ...(adapterManager && { relayConnectionDoorDeps: { adapterManager, ...traces } }),
   };
 }

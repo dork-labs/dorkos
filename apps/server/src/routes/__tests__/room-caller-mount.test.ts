@@ -1,0 +1,264 @@
+/**
+ * The room routes' own caller on the capability mount (`http.roomCaller`,
+ * DOR-4978): a moved room route answers every caller what its hand route did,
+ * on its REST path and on `/invoke`.
+ *
+ * The two moved reads (`GET /api/rooms/{id}/repo/status`,
+ * `GET /api/rooms/{id}/members/{authorId}/reseat-options`) are compared, caller
+ * by caller, with their deleted hand routes, rebuilt here word for word on
+ * `roomRoute`. The moved writes have their own matrix (`room-control-mount.test.ts`).
+ * Each row asserts status, code, sentence and body.
+ *
+ * @vitest-environment node
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { noopLogger } from '@dorkos/shared/logger';
+import type { Test } from '@dorkos/test-utils/supertest';
+import {
+  composeRegistry,
+  defineCapability,
+  type CapabilityDomain,
+} from '../../services/core/capabilities/index.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { getRoomService, setRoomMergeService } from '../../services/rooms/index.js';
+import {
+  RoomMergeService,
+  type RoomMergeServiceDeps,
+} from '../../services/rooms/repo/room-merge-service.js';
+import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
+import { reseatCapabilities } from '../../services/rooms/reseat/reseat-capabilities.js';
+import { readOwnerAccount } from '../../services/core/auth/index.js';
+import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
+import type { ApiEnv } from '../../http/api-chain.js';
+import { roomRoute } from '../room-route.js';
+import { ANA_PATH, roomAuthorInstall, type CallerKind } from './room-author-harness.js';
+
+/** A merge service whose only room has no files: membership decides, then "no files". */
+const mergeDeps: Pick<RoomMergeServiceDeps, 'enabled' | 'requireMembership'> = {
+  enabled: () => true,
+  requireMembership: (roomId, viewer) => getRoomService().requireMembership(roomId, viewer),
+};
+const merges = new RoomMergeService({
+  ...mergeDeps,
+  store: { getRow: () => null },
+} as unknown as RoomMergeServiceDeps);
+
+/** The two deleted hand routes, as they were (`git show a3dc5cb34d:apps/server/src/routes/…`). */
+function deletedHandRoutes(): Hono<ApiEnv> {
+  const router = new Hono<ApiEnv>();
+  router.get('/:id/repo/status', (c) =>
+    roomRoute(c, 'GET /:id/repo/status', async (caller) =>
+      c.json(await merges.status(c.req.param('id'), caller.viewer()))
+    )
+  );
+  router.get('/:id/members/:authorId/reseat-options', (c) =>
+    roomRoute(c, 'GET /:id/members/:authorId/reseat-options', async (caller) =>
+      c.json(
+        await getRoomService().reseatOptions(
+          c.req.param('id'),
+          c.req.param('authorId'),
+          caller.viewer()
+        )
+      )
+    )
+  );
+  return router;
+}
+
+function groups() {
+  const domains: CapabilityDomain[] = [
+    { name: 'rooms', capabilities: [repoStatusCapability, reseatCapabilities[0]!] },
+  ];
+  const registry = composeRegistry(domains, {
+    logger: noopLogger,
+    roomDeps: { rooms: getRoomService(), merges } as never,
+  });
+  return [
+    {
+      path: '/',
+      routes: createCapabilityHttpRoutes({
+        registry: () => registry,
+        capabilities: domains.flatMap((domain) => domain.capabilities),
+      }),
+    },
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+    { path: '/api/twin', routes: deletedHandRoutes() },
+  ];
+}
+const install = roomAuthorInstall(groups);
+
+/** Room A: the owner and Ana's seat. Room B: the owner only. */
+let roomA = '';
+let roomB = '';
+let anaAuthor = '';
+
+beforeAll(() => {
+  setRoomMergeService(merges);
+  const service = getRoomService();
+  const owner = service.authorRegistry.bindOwner(readOwnerAccount()!.id).id;
+  roomA = service.createRoom(
+    { kind: 'channel', title: 'Release train', members: [], agentPaths: [ANA_PATH] },
+    viewerOf(service, owner)
+  ).id;
+  roomB = service.createRoom(
+    { kind: 'channel', title: 'Owner notes', members: [], agentPaths: [] },
+    viewerOf(service, owner)
+  ).id;
+  anaAuthor = service.authorRegistry.resolveAgent(ANA_PATH, 'Ana').id;
+});
+
+/** Who asks, as the rows name them. */
+type Row = 'owner' | 'person, login off' | 'agent seat' | 'program key' | 'network' | 'unverified';
+const KIND: Record<Row, CallerKind> = {
+  owner: 'person, login on',
+  'person, login off': 'person, login off',
+  'agent seat': 'verified agent',
+  'program key': 'program key',
+  network: 'network',
+  unverified: 'unverified token',
+};
+
+type Method = 'get';
+/** One request as one caller: the revoked agent rides beside the six harness kinds. */
+function ask(row: Row | 'revoked agent', method: Method | 'post', url: string): Test {
+  return row === 'revoked agent'
+    ? install.asRevokedAgent(method, url)
+    : install.as(KIND[row], method, url);
+}
+
+/** What a door answered, in full: status, code, sentence and body. */
+async function answerOf(req: Test, body?: object) {
+  const res = await (body ? req.send(body) : req);
+  return { status: res.status, code: res.body?.code, detail: res.body?.detail, body: res.body };
+}
+
+/** The same request through the hand route, the REST path and `/invoke`. */
+async function threeDoors(
+  row: Row | 'revoked agent',
+  method: Method,
+  urls: { hand: string; rest: string },
+  invoke: { id: string; input: object }
+) {
+  return {
+    hand: await answerOf(ask(row, method, urls.hand)),
+    rest: await answerOf(ask(row, method, urls.rest)),
+    invoke: await answerOf(ask(row, 'post', `/api/capabilities/${invoke.id}/invoke`), invoke.input),
+  };
+}
+
+const ROWS = [
+  'owner',
+  'person, login off',
+  'agent seat',
+  'program key',
+  'network',
+  'unverified',
+  'revoked agent',
+] as const;
+
+describe('GET /api/rooms/{id}/repo/status answers as its hand route did', () => {
+  // [row, room, the hand route's status and code]
+  const MATRIX: ReadonlyArray<readonly [(typeof ROWS)[number], 'A' | 'B', number, string]> = [
+    ['owner', 'A', 409, 'conflict'],
+    ['person, login off', 'A', 409, 'conflict'],
+    ['agent seat', 'A', 409, 'conflict'],
+    ['program key', 'A', 409, 'conflict'],
+    ['network', 'A', 409, 'conflict'],
+    ['unverified', 'A', 401, 'agent_identity_unverified'],
+    ['revoked agent', 'A', 401, 'agent_identity_unverified'],
+    // A non-member: Ana is not on room B's roster, so the room is not there for her.
+    ['agent seat', 'B', 404, 'room_not_found'],
+    ['owner', 'B', 409, 'conflict'],
+  ];
+
+  it.each(MATRIX)('%s on room %s', async (row, room, status, code) => {
+    const id = room === 'A' ? roomA : roomB;
+    const doors = await threeDoors(
+      row,
+      'get',
+      { hand: `/api/twin/${id}/repo/status`, rest: `/api/rooms/${id}/repo/status` },
+      { id: 'rooms.repo_status', input: { roomId: id } }
+    );
+    expect([doors.hand.status, doors.hand.code]).toEqual([status, code]);
+    expect(doors.rest).toEqual(doors.hand);
+    expect(doors.invoke).toEqual(doors.hand);
+  });
+});
+
+describe('GET /api/rooms/{id}/members/{authorId}/reseat-options answers as its hand route did', () => {
+  it.each(ROWS)('%s', async (row) => {
+    const path = `${roomA}/members/${anaAuthor}/reseat-options`;
+    const doors = await threeDoors(
+      row,
+      'get',
+      { hand: `/api/twin/${path}`, rest: `/api/rooms/${path}` },
+      { id: 'rooms.reseat_options', input: { roomId: roomA, agentId: anaAuthor } }
+    );
+    expect(doors.rest).toEqual(doors.hand);
+    expect(doors.invoke).toEqual(doors.hand);
+    // An agent asking about a seat from no turn it can show is refused, as on the hand route.
+    if (row === 'agent seat') expect(doors.hand.code).toBe('person_only');
+    if (row === 'unverified' || row === 'revoked agent') expect(doors.hand.status).toBe(401);
+  });
+});
+
+describe('the declaration', () => {
+  it('refuses the room routes’ caller beside an MCP surface it is not listed for', () => {
+    const declared = defineCapability({
+      id: 'probe.room_tool',
+      title: 'A room tool',
+      description: 'Test probe.',
+      tier: 'observe',
+      area: null,
+      areaNote: 'a test probe',
+      input: z.object({}),
+      output: z.unknown(),
+      surfaces: {
+        mcp: { toolName: 'probe_room_tool', servers: ['external'] },
+        http: { method: 'get', path: '/api/probe/room-tool', roomCaller: true },
+      },
+      invoke: async () => null,
+    });
+    expect(() =>
+      composeRegistry([{ name: 'probe', capabilities: [declared] }], { logger: noopLogger })
+    ).toThrow(/an MCP call has none of/);
+  });
+
+  it('hands no room caller to a call that did not come through an HTTP door', async () => {
+    let seen: unknown = 'not run';
+    const registry = composeRegistry(
+      [
+        {
+          name: 'probe',
+          capabilities: [
+            defineCapability({
+              id: 'probe.in_process',
+              title: 'Reads the room caller',
+              description: 'Test probe.',
+              tier: 'observe',
+              area: null,
+              areaNote: 'a test probe',
+              input: z.object({}).catchall(z.unknown()),
+              output: z.unknown(),
+              surfaces: {
+                http: { method: 'get', path: '/api/probe/in-process', roomCaller: true },
+              },
+              invoke: async (_deps, _input, context) => {
+                seen = context.roomCaller;
+              },
+            }),
+          ],
+        },
+      ],
+      { logger: noopLogger }
+    );
+    // A look-alike handed in by a caller is dropped: only the mount mints the pass.
+    await registry.invoke('probe.in_process', {}, {
+      roomCallerPass: { fact: { author: { id: 'forged', kind: 'human' } } },
+    } as never);
+    expect(seen).toBeUndefined();
+  });
+});

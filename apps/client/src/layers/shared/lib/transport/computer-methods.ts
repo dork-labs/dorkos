@@ -13,24 +13,25 @@ export function createComputerMethods(baseUrl: string, clientId: () => string): 
   // Every computer call names this window in its own `X-Client-Id` header.
   const own = () => ({ headers: { 'X-Client-Id': clientId() } });
   return {
-    getComputer: async () => ComputerStatusSchema.parse(await api.call('computers.get', own())),
+    getComputer: async () =>
+      ComputerStatusSchema.parse(await api.call('computers.get_status', own())),
     createComputer: async () =>
       ComputerStatusSchema.parse(await api.call('computers.create', own())),
     startComputer: async () => ComputerStatusSchema.parse(await api.call('computers.start', own())),
     stopComputer: async () => ComputerStatusSchema.parse(await api.call('computers.stop', own())),
     signInComputer: async () =>
-      ComputerStatusSchema.parse(await api.call('computers.signIn', own())),
+      ComputerStatusSchema.parse(await api.call('computers.open_sign_in_window', own())),
     createComputerSession: async () =>
-      ComputerSessionSchema.parse(await api.call('computers.createSessions', own())),
+      ComputerSessionSchema.parse(await api.call('computers.start_chat', own())),
     acquireComputerControl: async () =>
-      ComputerControlLeaseSchema.parse(await api.call('computers.createControl', own())),
+      ComputerControlLeaseSchema.parse(await api.call('computers.take_control', own())),
     releaseComputerControl: async (leaseId) => {
       await api.call('computers.deleteControl', { ...own(), body: { leaseId } });
     },
     sendComputerInput: async (input) => {
-      await api.call('computers.createInput', { ...own(), body: input });
+      await api.call('computers.send_input', { ...own(), body: input });
     },
     getComputerFrame: async () =>
-      ComputerFrameSchema.parse(await api.call('computers.getFrame', own())),
+      ComputerFrameSchema.parse(await api.call('computers.get_frame', own())),
   };
 }
