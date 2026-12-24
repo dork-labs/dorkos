@@ -6,16 +6,20 @@
  *
  * Every source is the home's own record: the placements and the bindings, the
  * chat's agent, the computer's live connection and latest status, the agent's
- * home there as its `agents.sync` answer named it, and the agent's level read
- * from the agent's home on this home. Nothing a computer reports decides a
- * level (O7). An agent computer composes none of it: its runs are its home's.
+ * home there as its `agents.sync` answer named it, the agent's level read
+ * from the agent's home on this home, and a task's turn's task and task run
+ * from the home's task store. Nothing a computer reports decides a level
+ * (O7). An agent computer composes none of it: its runs are its home's.
  *
  * @module startup/computers/remote-hand-over
  */
 import type { Db } from '@dorkos/db';
 import type { RuntimeCapabilities, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
+import { parseDorkReference } from '@dorkos/shared/dork-ref';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
+import type { TurnStartRequest } from '@dorkos/shared/turn-port';
+import type { Task, TaskRun } from '@dorkos/shared/types';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import type { ServerRole } from '../../lib/server-role.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
@@ -44,6 +48,7 @@ import { createRunRulesVersion } from '../../services/runs/rules-version/run-rul
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
+import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
@@ -103,6 +108,28 @@ export async function homeLevelOf(
   }
 }
 
+/**
+ * The task and task run a task's turn is for, from the home's task store: a
+ * task's start carries its task settings and names its task run as its
+ * `originRef` (`dork:run:<id>`, `task-turns.ts`). `undefined` for any other
+ * start, or a run the store no longer knows: that start carries no task frame.
+ *
+ * @param store - The home's task store, while it is open.
+ * @param request - The start.
+ * @internal Exported for testing.
+ */
+export function taskOfStart(
+  store: Pick<TaskStore, 'getRun' | 'getTask'> | undefined,
+  request: Pick<TurnStartRequest, 'task' | 'originRef'>
+): { task: Task; run: TaskRun } | undefined {
+  if (store === undefined || request.task === undefined) return undefined;
+  const ref = parseDorkReference(request.originRef, 'run');
+  if (!ref.ok) return undefined;
+  const run = store.getRun(ref.value.id);
+  const task = run === null ? null : store.getTask(run.scheduleId);
+  return run !== null && task !== null ? { task, run } : undefined;
+}
+
 /** The computer's live connection while it is present, or `null`. */
 function liveChannel(computerId: string): RulesChannel | null {
   return homeComputers.present(computerId) ? computerConnection(computerId) : null;
@@ -147,12 +174,12 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
  * The remote hand-over for this home, or `undefined` on an agent computer.
  *
  * @param db - The machine store.
- * @param refs - The server's live references, for Mesh, read at call time.
+ * @param refs - The server's live references, for Mesh and the task store, read at call time.
  * @param role - This server's role.
  */
 function remoteHandOver(
   db: Db,
-  refs: Pick<ServerRefs, 'meshCore'>,
+  refs: Pick<ServerRefs, 'meshCore' | 'taskStore'>,
   role: ServerRole = serverRolePolicy().role
 ): RemoteStartDeps | undefined {
   if (role === 'agent-computer') return undefined;
@@ -232,11 +259,13 @@ function remoteHandOver(
         blocks: async () => {
           await rules.kept.readLevel(run.id);
           const home = (await facts.get(agentId).catch(() => null))?.home;
+          const task = taskOfStart(refs.taskStore, request);
           return buildPromptBlocks(facts, {
             request,
             computerId,
             placement: (id) => placementOf(id)?.computerId ?? null,
             ...(home ? { agentHome: home } : {}),
+            ...(task ? { task } : {}),
           });
         },
         copy: { computerId, agentId, runId: run.id, sessionId: request.sessionId, phase: 'turn' },
@@ -250,8 +279,8 @@ function remoteHandOver(
  * (`localExtensionSource`) and the hand-over to other computers.
  *
  * @param db - The machine store.
- * @param refs - The server's live references, for Mesh.
+ * @param refs - The server's live references, for Mesh and the task store.
  */
-export function runStartSources(db: Db, refs: Pick<ServerRefs, 'meshCore'>) {
+export function runStartSources(db: Db, refs: Pick<ServerRefs, 'meshCore' | 'taskStore'>) {
   return { extensionStarts: localExtensionSource(db), remote: remoteHandOver(db, refs) };
 }
