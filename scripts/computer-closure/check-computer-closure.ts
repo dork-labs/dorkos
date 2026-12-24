@@ -45,8 +45,10 @@ import { exitOnHelp } from '../lib/gate-help.mjs';
 /** Where the baseline lives, relative to the root. */
 export const BASELINE_PATH = 'scripts/computer-closure/baseline.json';
 
-/** The computer side's roots, relative to the root. */
+/** The computer side's roots, relative to the root: the computer entry and its step first (C23a). */
 const ROOTS = [
+  'apps/server/src/computer-entry.ts',
+  'apps/server/src/startup/compose/computer.ts',
   'apps/server/src/services/session/turn-port/computer-turn-port.ts',
   'apps/server/src/services/runtimes/connector-mcp/listener.ts',
 ] as const;

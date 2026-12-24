@@ -1,0 +1,161 @@
+/**
+ * The space side as the computer entry sees it, from fixtures (spec
+ * `computer-side-starts-alone` §7.3, §8): it implements the ports
+ * `ComputerSpacePorts` names and nothing else, and imports no space-side
+ * file, so E1 proves the entry runs a turn with no space code behind it.
+ *
+ * What it records is what reached the space side: every run fact and record
+ * the computer reported, every bearer the listener asked it to resolve, and
+ * every tool server it was asked to build.
+ *
+ * @module startup/compose/__tests__/space-double
+ */
+import { ulid } from 'ulidx';
+import { UNWIRED_AGENT_FACTS, type AgentHome } from '@dorkos/shared/agent-facts';
+import type { RunFact } from '@dorkos/shared/turn-port';
+import type { ComputerSpacePorts } from '../../../computer-entry.js';
+
+/** One made-up agent, at home in a folder the test made. */
+export interface DoubleAgent {
+  id: string;
+  name: string;
+  home: string;
+}
+
+/** The double, and what reached it. */
+export interface SpaceDouble {
+  /** The ports, as `startComputer` takes them. */
+  ports: ComputerSpacePorts;
+  /** Every run fact the computer reported, in order. */
+  facts: RunFact[];
+  /** Every record the computer reported, in order. */
+  records: unknown[];
+  /** Every bearer the connector listener asked the space side to resolve. */
+  resolved: string[];
+  /** Every tool server the listener asked for, by the bearer it was for. */
+  toolServers: string[];
+  /** Resolves when a run reports that it ended. */
+  turnEnded(runId: string): Promise<RunFact>;
+}
+
+const nothing = (): void => undefined;
+
+/** The bearer the double knows, and the one turn it stands for. */
+export const DOUBLE_BEARER = 'double-bearer-for-one-turn';
+
+/**
+ * Build a space double with one agent and the bearer {@link DOUBLE_BEARER}.
+ *
+ * @param agent - The agent the space side holds.
+ */
+export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
+  const facts: RunFact[] = [];
+  const records: unknown[] = [];
+  const resolved: string[] = [];
+  const toolServers: string[] = [];
+  const waiting = new Map<string, (fact: RunFact) => void>();
+  const ports: ComputerSpacePorts = {
+    tools: {
+      principals: {
+        openTurn: async () => ({ status: 'refused', reason: 'invalid' }) as never,
+        resolveToolTurn: async () => {
+          throw new Error('The double resolves no tool turn.');
+        },
+        renew: async () => ({ status: 'refused', reason: 'invalid' }) as never,
+        resolve: async ({ bearer }) => {
+          resolved.push(bearer);
+          return bearer === DOUBLE_BEARER
+            ? { status: 'resolved', principal: { bearer } as never }
+            : { status: 'refused', reason: 'invalid' };
+        },
+        revoke: async () => undefined,
+      },
+      // The holds on a tool call live on this side of the port (C8): the
+      // double builds no server, so the listener answers with a refusal.
+      serverFactory: (principal) => {
+        toolServers.push((principal as unknown as { bearer: string }).bearer);
+        return null;
+      },
+      agentServerFactory: (principal) => {
+        toolServers.push((principal as unknown as { bearer: string }).bearer);
+        return null;
+      },
+    },
+    agents: {
+      getProjectPath: (id) => (id === agent.id ? agent.home : undefined),
+      listWithPaths: () => [{ id: agent.id, name: agent.name, projectPath: agent.home }],
+    },
+    // Fail closed everywhere but this one agent's home, which is its desk.
+    agentFacts: {
+      ...UNWIRED_AGENT_FACTS,
+      home: (dir) =>
+        dir === agent.home
+          ? { kind: 'home', home: agent.home as AgentHome, via: 'exact' }
+          : { kind: 'none' },
+      insideRoomsDir: () => false,
+      deskRefusal: () => null,
+      describeAgent: async (agentPath) =>
+        agentPath === agent.home ? ({ id: agent.id, name: agent.name } as never) : undefined,
+    },
+    homes: {
+      isRegisteredHome: (dir) => dir === agent.home,
+      listRegisteredHomes: () => [agent.home],
+      managedWorkspaceOwner: () => null,
+      roomsDir: null,
+    },
+    facts: {
+      report: (fact) => {
+        facts.push(fact);
+        if (fact.kind === 'ended') waiting.get(fact.runId)?.(fact);
+      },
+      // The space's own bookkeeping of the Mac dispatcher's moments: the double
+      // keeps none, beyond answering that a run may start.
+      dispatcher: {
+        accept: () => ulid(),
+        queueRowTaken: () => true,
+        handBack: nothing,
+        runStarting: () => true,
+        liveRunOf: () => undefined,
+        stopAsked: () => false,
+        anyStopAsked: () => false,
+        stopMark: () => 0,
+        runOfQueueRow: () => ulid(),
+        waiting: nothing,
+        launchBegins: () => ({ kind: 'starting' }),
+        backInLine: nothing,
+        cancel: nothing,
+        outcomeUnknownAfterDeadBoot: () => false,
+        outcomeUnknown: nothing,
+        moveQueued: nothing,
+        supersedeRow: nothing,
+        landedWithoutTurn: nothing,
+        queueRowsLeaving: nothing,
+        queueRowMoved: nothing,
+        queueReordered: nothing,
+        turnEnded: nothing,
+        turnActed: nothing,
+        pauseCut: nothing,
+        rekeyChat: nothing,
+        chatCarried: nothing,
+        chatGone: nothing,
+      },
+      record: (record) => {
+        records.push(record);
+      },
+      takes: () => true,
+    },
+    pauses: () => [],
+  };
+  return {
+    ports,
+    facts,
+    records,
+    resolved,
+    toolServers,
+    turnEnded: (runId) => {
+      const seen = facts.find((f) => f.kind === 'ended' && f.runId === runId);
+      if (seen) return Promise.resolve(seen);
+      return new Promise((resolve) => waiting.set(runId, resolve));
+    },
+  };
+}

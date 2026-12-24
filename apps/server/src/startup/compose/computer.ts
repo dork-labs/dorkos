@@ -32,6 +32,14 @@ import {
   setWorkspaceRoot,
   type WorkspaceReconcilerLifecycle,
 } from '../../services/workspace/index.js';
+import type { AgentFactsPort } from '@dorkos/shared/agent-facts';
+import { setBrowserFacts } from '../../services/browser/agent-facts.js';
+import { setGitGuard } from '../../services/core/git-status.js';
+import { setDiffFacts } from '../../services/diff/agent-facts.js';
+import { setRuntimeFacts } from '../../services/runtimes/agent-facts.js';
+import { setSessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
+import { setWorkspaceFacts } from '../../services/workspace/agent-facts.js';
+import { setHarnessPackageFacts } from '../../services/harness/agent-facts.js';
 import type { ServerRefs } from '../server-refs.js';
 
 /**
@@ -42,6 +50,23 @@ import type { ServerRefs } from '../server-refs.js';
  */
 export function registerComputerFacts(): void {
   registerClaudeCodeFacts();
+}
+
+/**
+ * Fill every computer-side agent facts slot with one port (spec §5.3), and
+ * hand the harness its package reads. The full server passes its own port
+ * (`startup/agent-facts.ts`); the computer entry passes the space side's.
+ *
+ * @param facts - The agent facts port.
+ */
+export function fillAgentFacts(facts: AgentFactsPort): void {
+  setRuntimeFacts(facts);
+  setSessionAgentFacts(facts);
+  setWorkspaceFacts(facts);
+  setDiffFacts(facts);
+  setGitGuard((dir) => facts.mayRunGit(dir));
+  setBrowserFacts(facts);
+  setHarnessPackageFacts(facts);
 }
 
 /**
