@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261130-212813",
- "verdict": "pending",
- "reason": "Waiting: 1 of 8 after-window days not collected (2026-12-01); backfill reaches them first.",
- "computed_at": "2026-12-24T19:08:04.095Z",
+ "verdict": "inconclusive",
+ "reason": "Too little data: n=0 in the after-window (2026-11-30T23:47:45Z to 2026-12-07T23:47:45Z), below the minimum of 10.",
+ "computed_at": "2026-12-24T21:48:59.144Z",
  "hypothesis_hash": "b201e8dcafbb7240",
  "metric": "tracked.dead-queue-builds",
  "anchor": "2026-11-30T23:47:45Z",

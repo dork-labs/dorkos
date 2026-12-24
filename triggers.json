@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-23",
- "computed_at": "2026-12-24T19:08:04.095Z",
+ "computed_at": "2026-12-24T21:48:59.144Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -124,6 +124,39 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
+   "last_fired": "2026-12-23"
+  },
+  {
+   "id": "verdict:261130-230317",
+   "rule": "verdict",
+   "severity": "red",
+   "scope": "261130-230317",
+   "what": "261130-230317 failed: tracked.repeat-ejections 9.7 vs target 0.",
+   "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
+   "ledger_entry": null,
+   "first_fired": "2026-12-23",
+   "last_fired": "2026-12-23"
+  },
+  {
+   "id": "verdict:261201-140129",
+   "rule": "verdict",
+   "severity": "red",
+   "scope": "261201-140129",
+   "what": "261201-140129 failed: tracked.time-to-detect 1670.1 vs target 0.",
+   "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
+   "ledger_entry": null,
+   "first_fired": "2026-12-23",
+   "last_fired": "2026-12-23"
+  },
+  {
+   "id": "verdict:261201-161111",
+   "rule": "verdict",
+   "severity": "red",
+   "scope": "261201-161111",
+   "what": "261201-161111 failed: gate.wf.pr-gates.pr-gates.failure_rate@pull_request 0.5285 vs target 0.1.",
+   "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
+   "ledger_entry": null,
+   "first_fired": "2026-12-23",
    "last_fired": "2026-12-23"
   },
   {

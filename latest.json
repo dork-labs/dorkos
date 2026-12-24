@@ -13,7 +13,7 @@
   "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
   "Thin sample: review-recovery (n=2 < 5), pr-feedback (n=0 < 30); those SLOs read as insufficient, not as a breach or a win."
  ],
- "api_calls": 700,
+ "api_calls": 427,
  "slos": [
   {
    "id": "headroom",
@@ -194,7 +194,7 @@
  },
  "safeguards_ok": true,
  "triggers": {
-  "red": 13,
+  "red": 16,
   "amber": 227,
   "top": "Collector unhealthy 3 of 3 days (2026-12-21, 2026-12-22, 2026-12-23): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  }

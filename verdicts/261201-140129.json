@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261201-140129",
- "verdict": "pending",
- "reason": "Waiting: 1 of 15 after-window days not collected (2026-12-01); backfill reaches them first.",
- "computed_at": "2026-12-24T19:08:04.095Z",
+ "verdict": "failed",
+ "reason": "tracked.time-to-detect is 1670.1 against a target of 0, less than halfway from the baseline of 2931.",
+ "computed_at": "2026-12-24T21:48:59.144Z",
  "hypothesis_hash": "9c2694f0c304136d",
  "metric": "tracked.time-to-detect",
  "anchor": "2026-12-01T15:26:37Z",
@@ -11,8 +11,8 @@
   4899
  ],
  "baseline": {
-  "value": 1,
-  "source": "ledger"
+  "value": 2931,
+  "source": "before-window"
  },
  "target": 0,
  "min_n": 10,

@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261120-111426",
- "verdict": "pending",
- "reason": "Waiting: 1 of 15 after-window days not collected (2026-12-01); backfill reaches them first.",
- "computed_at": "2026-12-24T19:08:04.095Z",
+ "verdict": "verified",
+ "reason": "gate.wf.cli-smoke-test.codex-docker-sandbox.failure_rate reached 0.001 against a target of 0.02 (baseline no data).",
+ "computed_at": "2026-12-24T21:48:59.144Z",
  "hypothesis_hash": "e111696a50d798c6",
  "metric": "gate.wf.cli-smoke-test.codex-docker-sandbox.failure_rate",
  "anchor": "2026-11-20T20:40:21Z",
@@ -25,8 +25,8 @@
  "after": {
   "from": "2026-11-20T20:40:21Z",
   "to": "2026-12-04T20:40:21Z",
-  "n": 997,
-  "value": 0
+  "n": 1011,
+  "value": 0.001
  },
  "confounders": [],
  "slo": {

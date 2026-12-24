@@ -367,7 +367,7 @@
   <body>
     <main>
       <h1>CI report for 2026-12-23</h1>
-      <p class="sub">Computed by ci-steward from real runs. Daily run. 13 red, 227 amber open. Collected 2026-12-24T13:16:47.577Z.</p>
+      <p class="sub">Computed by ci-steward from real runs. Daily run. 16 red, 227 amber open. Collected 2026-12-24T13:16:47.577Z.</p>
 
       <div class="panel headline red">
         <span class="lamp"></span>
@@ -578,6 +578,18 @@
           <div class="trigger-head">261123-010539 failed: gate.wf.credential-free-build.credential-free-build.duration_p90@pull_request 18.3 vs target 18.</div>
           <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
           <div class="trigger-meta mono">verdict:261123-010539 · 261123-010539 · since 2026-12-17</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261130-230317 failed: tracked.repeat-ejections 9.7 vs target 0.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261130-230317 · 261130-230317 · since 2026-12-23</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261201-140129 failed: tracked.time-to-detect 1670.1 vs target 0.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261201-140129 · 261201-140129 · since 2026-12-23</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261201-161111 failed: gate.wf.pr-gates.pr-gates.failure_rate@pull_request 0.5285 vs target 0.1.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261201-161111 · 261201-161111 · since 2026-12-23</div>
         </div><div class="trigger red">
           <div class="trigger-head">261216-123440 failed: gate.wf.check-thin-pr-shadow.unit.duration_p50@pull_request 30.8 vs target 12.</div>
           <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
@@ -1633,8 +1645,8 @@
             <td data-label="Why">Confounded: 261121-191243 changed the same gate inside the after-window (2026-11-19T00:19:05Z to…</td>
           </tr><tr>
             <td class="measure name"><div>the merge queue takes out a config or migration head queued without QA&#39;s real-data label after it</div><div class="note mono">261121-191243 · reverted</div></td>
-            <td data-label="Result"><span class="tag pending">pending</span></td>
-            <td data-label="Why">Waiting: 1 of 15 after-window days not collected (2026-12-01); backfill reaches them first.</td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Too little data: n=0 in the after-window (2026-11-22T01:32:28Z to 2026-12-06T01:32:28Z), below the minimum of 10.</td>
           </tr><tr>
             <td class="measure name"><div>credential-free-build stops running out of memory mid-build</div><div class="note mono">261123-005727 · active</div></td>
             <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
@@ -1693,8 +1705,8 @@
             <td data-label="Why">Confounded: 261201-214938 changed the same gate inside the after-window (2026-12-01T19:00:49Z to…</td>
           </tr><tr>
             <td class="measure name"><div>The label re-run holds its concurrency group at the job, so a skipped run never cancels a real one</div><div class="note mono">261201-214938 · reverted</div></td>
-            <td data-label="Result"><span class="tag pending">pending</span></td>
-            <td data-label="Why">Waiting: 1 of 15 after-window days not collected (2026-12-01); backfill reaches them first.</td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Too little data: n=0 in the after-window (2026-12-01T22:41:09Z to 2026-12-15T22:41:09Z), below the minimum of 10.</td>
           </tr><tr>
             <td class="measure name"><div>Split the Dependabot npm job into three shards on the root so each finishes and opens its group PR</div><div class="note mono">261207-170538 · reverted</div></td>
             <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
@@ -1727,7 +1739,7 @@
       <div class="panel">
         <p>The collector found a problem with its own numbers. Treat everything above with suspicion until it is fixed.</p>
         <ul class="plain">
-          <li><strong>700</strong> of 700 GitHub requests used (GitHub allows 1,000 an hour).</li>
+          <li><strong>427</strong> of 700 GitHub requests used (GitHub allows 1,000 an hour).</li>
           <li><strong>7</strong> of 7 days recorded.</li>
           <li>Machines sending hook timings: clone-040654d45a (retired, 2026-10-26), clone-2c3dde293a (retired, 2026-10-25), clone-71ebf1f648 (fresh, 2026-12-24), clone-b07d4e241e (retired, 2026-10-31), clone-f76554a380 (retired, 2026-11-17).</li>
           <li>Data-branch protections: in place.</li>
@@ -1738,7 +1750,7 @@ gh:… Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_I
         <p class="note">Blind spot: <span class="mono">--no-verify</span> commits and pushes skip the local timer, so they never show up here.</p>
       </div>
 
-      <footer>Rendered 2026-12-24T19:08:04.095Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
+      <footer>Rendered 2026-12-24T21:48:59.144Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
     </main>
   </body>
 </html>
