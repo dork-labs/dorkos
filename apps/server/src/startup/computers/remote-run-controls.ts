@@ -11,28 +11,33 @@
  * - **A stricter change the computer did not acknowledge** in 5 seconds stops
  *   the run (`turn.stop`, §5.6), as DorkOS's own stop.
  * - **The computer is back.** Each applied status lets the computer's face
- *   send what its stops and rules pushes still owe it.
+ *   send what its stops, rules pushes and kept answers still owe it, and
+ *   shows each new native card on Needs you (`native-card-approvals.ts`).
  *
  * @module startup/computers/remote-run-controls
  */
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import { logger } from '../../lib/logger.js';
-import { homeComputers } from '../../services/core/hub-relay/index.js';
+import { forwardingRuntimes, homeComputers } from '../../services/core/hub-relay/index.js';
 import type { ComputerFaces } from '../../services/core/hub-relay/remote-face/computer-faces.js';
 import type { RemoteComputerFace } from '../../services/core/hub-relay/remote-face/remote-face.js';
 import type { HomeRules } from '../../services/core/hub-relay/rules-copy/home-rules.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import {
+  answerRemoteRun,
   installRemoteRunRouting,
   type RemoteRunControls,
 } from '../../services/runs/remote-runs/remote-run-face.js';
+import { NativeCardApprovals, nativeCardApprovalService } from './native-card-approvals.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
 
 /** What the controls read of the home's computer records. */
 interface ComputerRecords {
   /** The channel id of the computer a `dork:host:` reference names, or `null`. */
   channelOf(hostRef: string): string | null;
+  /** The record id of the computer on a channel, or `null`. */
+  hostOfChannel(computerId: string): string | null;
 }
 
 /** One audit row for a stop or an answer of a run on another computer. */
@@ -138,7 +143,18 @@ export function composeRemoteRunControls(
         });
       });
   });
+  // Each native card shown on Needs you, answered there through the run's own routing (G12).
+  const native = new NativeCardApprovals({
+    approvals: nativeCardApprovalService,
+    cards: forwardingRuntimes.nativeCards,
+    answer: async (runId, askId, response) => {
+      const record = getRunRecord();
+      return !!(record && (await answerRemoteRun(record.store, runId, askId, response)));
+    },
+  });
   homeComputers.onReport((computerId) => {
+    const hostId = computers.hostOfChannel(computerId);
+    if (hostId !== null) native.reported(hostId);
     void faces.statusApplied(computerId).catch((error: unknown) => {
       logger.warn('[SpaceComputers] could not send what a computer was owed', {
         error: (error as Error).name,
