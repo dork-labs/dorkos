@@ -21,6 +21,7 @@ import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   clearedReadSources,
   toolReadsOutsideText,
+  withMcpEndpoint,
 } from '../../shared/tools/outside-text-tools.js';
 import { outsideTextSourceOf } from '../../shared/tools/outside-text-source.js';
 
@@ -60,20 +61,21 @@ export function outsideTextHookMatcher(
           reads = true;
         }
         try {
+          const id = sessionId();
           // A chat cleared of its launcher's mark owes the launcher's sources on a changed file.
-          const owed = clearedReadSources(
-            'claude-code',
-            sessionId(),
-            hookInput.tool_name,
-            input,
-            place.cwd
-          );
+          const owed = clearedReadSources('claude-code', id, hookInput.tool_name, input, place.cwd);
           if (!reads && owed.length === 0) return {};
           const sources = reads
-            ? [outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd)]
+            ? [
+                withMcpEndpoint(
+                  'claude-code',
+                  id,
+                  outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd)
+                ),
+              ]
             : [];
           for (const source of [...sources, ...owed]) {
-            markRunningTurnOutsider(sessionId(), agentPath ?? undefined, source);
+            markRunningTurnOutsider(id, agentPath ?? undefined, source);
           }
           return {};
         } catch {

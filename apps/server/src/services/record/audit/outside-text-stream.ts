@@ -21,6 +21,9 @@
  * A turn whose home cannot be looked up is marked on its chat, and on the agent it names if any;
  * every call in it counts as one that reads outside text, and none counts as a trusted read.
  *
+ * The watcher also holds the turn's MCP endpoint capture open for as long as the stream runs
+ * (`mcp-endpoint-capture.ts`), and names an MCP read's endpoint from it.
+ *
  * @module services/record/audit/outside-text-stream
  */
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
@@ -32,8 +35,10 @@ import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
   clearedInstructionSources,
   clearedReadSources,
+  openMcpCaptureTurn,
   outsideTextSourceOf,
   toolReadsOutsideText,
+  withMcpEndpoint,
 } from '../../runtimes/shared/tools/outside-text-tools.js';
 
 /** The most of a call's streamed input kept; past it the input no longer parses, and a command marks. */
@@ -133,8 +138,14 @@ export function outsideTextMarker(
   turnMarkers.delete(sessionId);
   turnMarkers.set(sessionId, mark);
   if (turnMarkers.size > MAX_TURN_MARKERS) turnMarkers.delete(turnMarkers.keys().next().value!);
+  // This turn's MCP endpoints, as its own launch reports them; closed with the stream.
+  const closeMcpCapture = openMcpCaptureTurn(sessionId);
   const sourceOf = (name: string, input: string | undefined): ReadMarkSource =>
-    outsideTextSourceOf(runtime, name, input === '' ? undefined : input, opts?.cwd);
+    withMcpEndpoint(
+      runtime,
+      sessionId,
+      outsideTextSourceOf(runtime, name, input === '' ? undefined : input, opts?.cwd)
+    );
   /**
    * A chat cleared of its launcher's mark owes the launcher's sources on a changed file
    * (`cleared-file-reads.ts`). Claude Code's hook asks before the tool runs, so not again here.
@@ -215,6 +226,7 @@ export function outsideTextMarker(
   return Object.assign(watch, {
     end: () => {
       if (turnMarkers.get(sessionId) === mark) turnMarkers.delete(sessionId);
+      closeMcpCapture();
     },
   });
 }

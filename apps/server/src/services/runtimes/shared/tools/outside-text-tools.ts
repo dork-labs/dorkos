@@ -20,8 +20,18 @@
  * OpenCode spells another server's tool `server_tool`, with no marker, so there every tool that is
  * not one of its own known local tools marks: an unknown name, or none, fails closed.
  *
+ * An MCP read also names the endpoint its server ran as (spec `fewer-asks` §7.2), so a read of a
+ * trusted `mcp-server` entry is matched by that endpoint and never by its name alone. The endpoint
+ * is the one this turn's own launch reported. A turn opens its capture when its stream starts
+ * ({@link openMcpCaptureTurn}) and closes it when the stream ends; an answer that lands after, or
+ * under a turn that is no longer the chat's open one, records nothing. Nothing is keyed by folder
+ * and nothing survives a restart. Only Claude Code and Doe record a capture; any other runtime's
+ * MCP read finds none, so it is never trusted. What a launch records, and the fingerprint itself,
+ * live in `../mcp-endpoints/mcp-endpoint-capture.ts`.
+ *
  * @module services/runtimes/shared/tools/outside-text-tools
  */
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import { DORKOS_CONNECTIONS_SERVER_NAME } from '@dorkos/shared/global-mcp-schemas';
 import {
   CLAUDE_CODE_DORKOS_TOOL_PREFIX,
@@ -38,10 +48,144 @@ import path from 'node:path';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { commandReadsOutsideText, shellCommandOf } from './shell-outside-text.js';
 import type * as ClearedFileReads from './cleared-file-reads.js';
-import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 
 /** What a call that marks read, named for the mark record (`outside-text-source.ts`). */
 export { outsideTextSourceOf } from './outside-text-source.js';
+
+/**
+ * A chat's first id, from any id it goes by. Startup hands over the session registry's own;
+ * until then each id stands for itself, so a launch recorded under one id and a read under
+ * another find no capture, and the read marks.
+ */
+let primaryOf: (sessionId: string) => string = (sessionId) => sessionId;
+
+/**
+ * Hand over how a chat's ids map to its first id. Called once at startup.
+ *
+ * @param resolve - The session registry's `primaryOf`; `undefined` puts back each id as itself.
+ */
+export function setMcpCaptureSessionKeys(
+  resolve: ((sessionId: string) => string) | undefined
+): void {
+  primaryOf = resolve ?? ((sessionId) => sessionId);
+}
+
+/** The runtimes whose launches report their MCP servers' configs. */
+export type McpCapturingRuntime = 'claude-code' | 'doe';
+
+/** What one turn's launch reported. */
+export interface TurnCapture {
+  /** The runtime that recorded it; `undefined` until a launch answers. */
+  runtime?: McpCapturingRuntime;
+  /** Every server the launch named, with or without a config. */
+  names: Set<string>;
+  /** Server name → endpoint fingerprint. */
+  endpoints: Map<string, string>;
+  /** A runtime's own tool name → the server it calls, where tool names don't spell the server. */
+  tools: Map<string, string>;
+  /** Launches asked so far, and the newest whose answer was recorded. */
+  launches: number;
+  recorded: number;
+}
+
+/** The most open captures; far above the turns one computer runs at once. */
+const MAX_TURNS = 10_000;
+
+/** Chat (first id) → its open turn's capture. */
+const turns = new Map<string, TurnCapture>();
+
+/**
+ * Open a chat's turn capture, replacing any the chat had open. Called when a turn's stream starts.
+ *
+ * @param sessionId - The chat.
+ * @returns Close it: called when the turn's stream ends. A later turn's capture is left alone.
+ */
+export function openMcpCaptureTurn(sessionId: string): () => void {
+  const key = primaryOf(sessionId);
+  const turn: TurnCapture = {
+    names: new Set(),
+    endpoints: new Map(),
+    tools: new Map(),
+    launches: 0,
+    recorded: 0,
+  };
+  turns.delete(key);
+  turns.set(key, turn);
+  if (turns.size > MAX_TURNS) turns.delete(turns.keys().next().value!);
+  return () => {
+    if (turns.get(key) === turn) turns.delete(key);
+  };
+}
+
+/**
+ * The open turn capture of a chat, for a launch to record into, or `undefined` when no turn is
+ * open (a warm-up with no turn records nothing).
+ *
+ * @param sessionId - The chat the launch runs.
+ * @returns The capture, and whether it is still the chat's open one.
+ */
+export function openMcpTurnOf(
+  sessionId: string
+): { turn: TurnCapture; isOpen: () => boolean } | undefined {
+  const key = primaryOf(sessionId);
+  const turn = turns.get(key);
+  return turn ? { turn, isOpen: () => turns.get(key) === turn } : undefined;
+}
+
+/** How Claude Code spells a server's name inside a tool's name. */
+function claudeToolNameOf(server: string): string {
+  return server.replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+/** The one server a read names in this turn, or `undefined` when none, or more than one, fits. */
+function mcpServerOf(turn: TurnCapture, source: Extract<ReadMarkSource, { kind: 'mcp' }>) {
+  if (turn.runtime === 'doe') return source.tool ? turn.tools.get(source.tool) : undefined;
+  const named = source.server;
+  if (!named) return undefined;
+  // A tool name spells the server with its other characters as `_`: two servers that spell alike
+  // can't be told apart, so neither is named.
+  const fits = [...turn.names].filter((name) => name === named || claudeToolNameOf(name) === named);
+  return fits.length === 1 ? fits[0] : undefined;
+}
+
+/**
+ * A read's source with the endpoint this turn's launch reported for its server, for the
+ * trusted-source check. Any endpoint the caller brought is dropped first. A source that is not an
+ * MCP read, a runtime with no capture, a turn whose launch has not answered, a server with no
+ * config, or one the read can't name for sure, comes back with no endpoint. Never throws.
+ *
+ * @param runtime - The runtime the read ran on.
+ * @param sessionId - The chat.
+ * @param source - What the read read.
+ */
+export function withMcpEndpoint(
+  runtime: string,
+  sessionId: string,
+  source: ReadMarkSource
+): ReadMarkSource {
+  if (source.kind !== 'mcp') return source;
+  try {
+    const { endpoint: _brought, ...bare } = source;
+    const turn = turns.get(primaryOf(sessionId));
+    if (!turn || turn.runtime === undefined || turn.runtime !== runtime) return bare;
+    const server = mcpServerOf(turn, bare);
+    if (!server) return bare;
+    const endpoint = turn.endpoints.get(server);
+    return { ...bare, server, ...(endpoint ? { endpoint } : {}) };
+  } catch {
+    // A read that can't be looked up names no server, so nothing can trust it.
+    return { kind: 'mcp' };
+  }
+}
+
+/**
+ * Forget every open turn capture.
+ *
+ * @internal Exported for testing.
+ */
+export function clearMcpCaptureTurns(): void {
+  turns.clear();
+}
 
 /** Claude Code's tools that bring in outside text: a page, a web search, an MCP server's resource. */
 const CLAUDE_CODE_OUTSIDE_TOOLS: ReadonlySet<string> = new Set([

@@ -266,6 +266,7 @@ export function conformanceSampleInputs(
     'sessions.report_stream_health': { id: 'conformance-not-a-chat-id' },
     'sessions.get_chat_activity': { id: 'conformance-not-a-chat-id' },
     'sessions.get_limit_history': { id: 'conformance-not-a-chat-id' },
+    'sessions.get': { id: 'conformance-not-a-chat-id' },
     'sessions.get_continue_options': { sessionId: 'conformance-not-a-chat-id' },
     // No Tasks running in conformance, so the handler answers its own `TASKS_UNAVAILABLE`.
     'tasks.view_run': { id: 'conformance-no-such-run' },
@@ -352,6 +353,7 @@ export function conformanceSampleInputs(
     'permissions.view_outside_text': {},
     'permissions.view_agent_outside_text': { id: 'conformance-agent' },
     'permissions.view_trusted_sources': {},
+    'permissions.view_mcp_trust_candidates': {},
     // Valid input; each person-only door refuses the anonymous call before it runs.
     'mcp.check_global_args': { args: ['--verbose'] },
     'mcp.add_global_server': {
@@ -382,6 +384,15 @@ export function conformanceSampleInputs(
     'connectors.disconnect_impact': { connectionId: 'conformance-connection' },
     'connectors.set_spending_limit': { limit: '40000000' },
     'connectors.set_spending_price': { toolkit: 'github', price: '300000' },
+    // The person's Claude sign-in list (DOR-4978), behind the account-owner bar.
+    'runtimes.add_never_use_organization': {
+      orgId: '22222222-2222-4222-8222-222222222222',
+      label: 'Conformance',
+    },
+    'runtimes.remove_never_use_organization': { id: '22222222-2222-4222-8222-222222222222' },
+    'runtimes.add_never_use_folder': { accountId: 'conformance-account' },
+    'runtimes.remove_never_use_folder': { id: 'conformance-account' },
+    'runtimes.confirm_signin': { id: 'conformance-account' },
     'connectors.rename_connection': { connectionId: 'conformance-connection', label: 'Work' },
     'connectors.remove_connection': { connectionId: 'conformance-connection' },
     'connectors.get_sign_in': { flowId: 'conformance-flow' },
@@ -408,6 +419,14 @@ export function conformanceSampleInputs(
     'connectors.stop_agent_allowance': {
       connectionId: 'conformance-connection',
       agentId: 'agent-a',
+    },
+    'connectors.list_agent_requests': {},
+    'connectors.get_agent_request': { requestId: 'conformance-request' },
+    'connectors.preview_reconciliation': { connectionId: 'conformance-connection' },
+    'connectors.reverse_access_change': { changeId: 'conformance-change' },
+    'connectors.list_app_actions': {
+      toolkit: 'gmail',
+      providerInstanceId: 'conformance-provider',
     },
     'connectors.answer_agent_request': { requestId: 'conformance-request', decision: 'denied' },
     'connectors.start_agent_request_sign_in': {

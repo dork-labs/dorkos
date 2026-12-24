@@ -133,6 +133,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     'The session read guard acts only on a session id, and `daily-counts` is not one.',
   'GET /api/sessions/pending-interactions skips ALL /api/sessions/:id/*':
     'The session read guard acts only on a session id, and `pending-interactions` is not one.',
+  // The chat itself and the recent list (`runtime-doors/chat-read-capabilities.ts`).
+  'GET /api/sessions/:sessionId skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
+  'GET /api/sessions/recent skips ALL /api/sessions/:id/*':
+    'The session read guard acts only on a session id, and `recent` is not one.',
   'POST /api/sessions/:sessionId/stream-health skips ALL /api/sessions/:id/*':
     '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.',
   // A chat's own reads fold it in too (`runtime-doors/chat-detail-capabilities.ts`).
@@ -195,6 +199,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
       'GET /api/connectors/connections/:connectionId/agent-allowances/:agentId/teams',
       'GET /api/connectors/connections/:connectionId',
+      // Agents' requests, the preview, Undo and an app's actions (`owner-request-capabilities.ts`).
+      'GET /api/connectors/agent-requests',
+      'GET /api/connectors/agent-requests/:requestId',
+      'POST /api/connectors/reconciliation/previews',
+      'POST /api/connectors/access-changes/:changeId/reversal',
+      'GET /api/connectors/apps/:toolkit/actions',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
   ),
   // The providers group's own gate, and the one in front of every group, folded in the same way.

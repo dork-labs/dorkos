@@ -7,8 +7,9 @@
  * owner's list of accounts, one account, disconnecting and pausing one
  * (`services/connectors/owner-accounts/`), and the
  * paged lists of one agent's, one chat's and every agent's accounts
- * (`services/connectors/owner-lists/`, DOR-4982), and turning one app on or off
- * for one chat (`services/connectors/owner-access/`).
+ * (`services/connectors/owner-lists/`, DOR-4982), turning one app on or off
+ * for one chat (`services/connectors/owner-access/`), and what an app lets
+ * agents do (`services/connectors/owner-requests/owner-request-capabilities.ts`).
  */
 import { Hono, type Context } from 'hono';
 import { z, ZodError } from 'zod';
@@ -18,7 +19,6 @@ import {
 } from '@dorkos/shared/connector-provider';
 import { ConnectionIdSchema } from '@dorkos/shared/connector-schemas';
 import {
-  ConnectorAppActionsQuerySchema,
   ConnectorAuthenticationFlowCreateRequestSchema,
   ConnectorReconnectRequestSchema,
 } from '@dorkos/shared/connector-resource-schemas';
@@ -30,10 +30,6 @@ import {
   resolveConnectorOperator,
   type ConnectorOwnerBoundaryDeps,
 } from './connector-owner-boundary.js';
-import {
-  ConnectorAppActionsError,
-  type ConnectorAppActionsService,
-} from '../services/connectors/resources/app-actions-service.js';
 import {
   ConnectorAuthenticationFlowError,
   type ConnectorAuthenticationFlowService,
@@ -52,7 +48,6 @@ import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
 import { logError, logger } from '../lib/logger.js';
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import {
-  APP_ACTIONS_PROBLEM,
   AUTHENTICATION_FLOW_PROBLEM,
   LIFECYCLE_PROBLEM,
   OPERATOR_QUERY_PROBLEM,
@@ -69,8 +64,6 @@ const CatalogQuerySchema = z
   })
   .strict();
 
-const ToolkitParamSchema = z.string().min(1).max(200);
-
 /** Dependencies for the canonical provider-neutral Connections resource boundary. */
 export interface ConnectorResourcesRouterDeps extends ConnectorOwnerBoundaryDeps {
   /** Account-free catalog and owner-scoped resource reads. */
@@ -81,8 +74,6 @@ export interface ConnectorResourcesRouterDeps extends ConnectorOwnerBoundaryDeps
   readonly authentication: Pick<ConnectorAuthenticationFlowService, 'start' | 'reconnect'>;
   /** Canonical local lifecycle mutations. */
   readonly lifecycle: Pick<ConnectorLifecycleService, 'resume'>;
-  /** What an app lets agents do, read on demand and kept. */
-  readonly actions: Pick<ConnectorAppActionsService, 'list'>;
   /**
    * The origins this server serves right now, which a connection's way back
    * into the app must be on. Defaults to the live trusted origins (loopback
@@ -102,15 +93,6 @@ function resourceErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
   }
   if (error instanceof ConnectorAuthenticationFlowError) {
     return sendConnectorProblem(c, AUTHENTICATION_FLOW_PROBLEM[error.code], error);
-  }
-  if (error instanceof ConnectorAppActionsError) {
-    // A listing that failed because the managed cloud refused says which
-    // refusal; a genuine provider outage keeps its own 502.
-    if (error.code === 'actions_unavailable') {
-      const managed = managedCloudErrorResponse(c, error.cause);
-      if (managed) return managed;
-    }
-    return sendConnectorProblem(c, APP_ACTIONS_PROBLEM[error.code], error);
   }
   if (error instanceof ConnectorLifecycleError) {
     return sendConnectorProblem(c, LIFECYCLE_PROBLEM[error.code], error);
@@ -170,24 +152,6 @@ export function createConnectorResourcesRoutes(deps: ConnectorResourcesRouterDep
             signal,
           })
         )
-      );
-    } catch (error) {
-      return resourceErrorResponse(c, error);
-    }
-  });
-
-  router.get('/apps/:toolkit/actions', async (c) => {
-    const operator = owner(c);
-    if (operator instanceof Response) return operator;
-    try {
-      const toolkit = ToolkitParamSchema.parse(c.req.param('toolkit'));
-      const query = ConnectorAppActionsQuerySchema.parse(readQuery(c));
-      c.header('Cache-Control', 'private, no-store');
-      return c.json(
-        await deps.actions.list(operator, {
-          providerInstanceId: query.providerInstanceId,
-          toolkit,
-        })
       );
     } catch (error) {
       return resourceErrorResponse(c, error);

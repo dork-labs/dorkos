@@ -16,6 +16,7 @@ import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { turnControlDomain } from '../../services/core/runtime-doors/turn-control-capabilities.js';
+import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
   createRunFactsSink,
@@ -74,7 +75,10 @@ it('keeps a composer Stop on the original offered start until its computer confi
   runtime.getSessionCwd = vi.fn(() => homeDir);
   runtime.interruptQuery.mockResolvedValue({ outcome: 'acked', runtime: runtime.type });
   vi.spyOn(runtimeRegistry, 'resolveForSession').mockResolvedValue(runtime);
-  const capabilities = composeRegistry([turnControlDomain, runsDomain], { logger: noopLogger });
+  // A chat's own read (`sessions.get`) is on the mount too (DOR-4978).
+  const capabilities = composeRegistry([turnControlDomain, chatWindowDomain, runsDomain], {
+    logger: noopLogger,
+  });
   const server = target.mount(composedListener(new MainRequestAdmission(), { capabilities }));
   const start = extensionStarter(db, record, homeDir, 'opencode');
   const original = await start('sample');
@@ -110,8 +114,9 @@ it('keeps a composer Stop on the original offered start until its computer confi
     runId: original.id,
     startTitle: 'Hello',
   });
+  // On the mount (DOR-4978) the refusal repeats its title as its detail, as every mount refusal does.
   expect(Object.keys(opening.body).sort()).toEqual(
-    ['type', 'title', 'status', 'code', 'startState', 'runId', 'startTitle'].sort()
+    ['type', 'title', 'detail', 'status', 'code', 'startState', 'runId', 'startTitle'].sort()
   );
   currentSource = new ExtensionStartIntents(db, record, '01ARZ3NDEKTSV4RRFFQ69G5FAW');
   expect((await read()).body).toEqual(missing.body);

@@ -1,6 +1,7 @@
 /**
  * The add control under the trusted sources (spec `fewer-asks` §7.2): pick a kind, name the
- * place, trust it. An MCP server is shown as a kind that can't be picked yet, with the reason.
+ * place, trust it. An MCP server is picked from the servers the server offers, with the endpoint
+ * trusting it binds to.
  *
  * @module features/permissions/ui/TrustedSourceAddForm
  */
@@ -26,9 +27,9 @@ import {
   type PickableTrustedSourceKind,
 } from '../lib/trusted-source-form';
 import {
-  MCP_SERVERS_NOT_YET,
   OUTSIDE_WRITERS_CONNECTION,
   OUTSIDE_WRITERS_HOST,
+  OUTSIDE_WRITERS_MCP,
   TRUSTED_SOURCE_ACCOUNT_LABEL,
   TRUSTED_SOURCE_ACCOUNT_PLACEHOLDER,
   TRUSTED_SOURCE_ADD,
@@ -39,14 +40,21 @@ import {
   TRUSTED_SOURCE_NO_ACCOUNTS,
   TRUSTED_SOURCE_PATH_LABEL,
 } from '../lib/trusted-sources-copy';
+import { McpTrustCandidatePicker } from './McpTrustCandidatePicker';
 
 /** The kinds in the picker's order. */
-const PICKABLE: readonly PickableTrustedSourceKind[] = ['connection', 'host', 'local-path'];
+const PICKABLE: readonly PickableTrustedSourceKind[] = [
+  'connection',
+  'host',
+  'mcp-server',
+  'local-path',
+];
 
 /** What the warning under the control says for each kind, if anything. */
 const OUTSIDE_WRITERS: Readonly<Record<PickableTrustedSourceKind, string | null>> = {
   connection: OUTSIDE_WRITERS_CONNECTION,
   host: OUTSIDE_WRITERS_HOST,
+  'mcp-server': OUTSIDE_WRITERS_MCP,
   'local-path': null,
 };
 
@@ -70,6 +78,7 @@ export function TrustedSourceAddForm() {
   const [host, setHost] = useState('');
   const [path, setPath] = useState('');
   const [folder, setFolder] = useState('');
+  const [candidate, setCandidate] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const warning = OUTSIDE_WRITERS[kind];
@@ -83,6 +92,7 @@ export function TrustedSourceAddForm() {
       host,
       path,
       folder,
+      candidate,
     });
     if ('error' in built) {
       setError(built.error);
@@ -97,6 +107,7 @@ export function TrustedSourceAddForm() {
           setHost('');
           setPath('');
           setFolder('');
+          setCandidate('');
         },
         onError: reportPermissionFailure,
       }
@@ -125,24 +136,6 @@ export function TrustedSourceAddForm() {
             </Label>
           </div>
         ))}
-        <div className="flex min-h-11 items-start gap-3 rounded-md px-2 py-2">
-          <RadioGroupItem
-            value="mcp-server"
-            id={`${baseId}-kind-mcp-server`}
-            disabled
-            aria-describedby={`${baseId}-mcp-note`}
-            className="mt-0.5"
-          />
-          <Label
-            htmlFor={`${baseId}-kind-mcp-server`}
-            className="text-muted-foreground flex-1 flex-col items-start gap-0.5 font-normal"
-          >
-            <span>{TRUSTED_SOURCE_KIND_LABEL['mcp-server']}</span>
-            <span id={`${baseId}-mcp-note`} className="text-xs">
-              {MCP_SERVERS_NOT_YET}
-            </span>
-          </Label>
-        </div>
       </RadioGroup>
 
       {kind === 'connection' ? (
@@ -198,6 +191,17 @@ export function TrustedSourceAddForm() {
             </div>
           ) : null}
         </div>
+      ) : null}
+
+      {kind === 'mcp-server' ? (
+        <McpTrustCandidatePicker
+          id={`${baseId}-mcp`}
+          value={candidate}
+          onChange={(next) => {
+            setCandidate(next);
+            setError(null);
+          }}
+        />
       ) : null}
 
       {kind === 'local-path' ? (

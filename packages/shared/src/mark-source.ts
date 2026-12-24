@@ -58,7 +58,16 @@ export type ReadMarkSource =
       readonly soleHost?: true;
     }
   /** Another MCP server's tool. */
-  | { readonly kind: 'mcp'; readonly tool?: string; readonly server?: string }
+  | {
+      readonly kind: 'mcp';
+      readonly tool?: string;
+      readonly server?: string;
+      /**
+       * For the trusted-source check only, never recorded: the fingerprint of the endpoint this
+       * turn's own launch reported for `server` (SHA-256 hex, never an address or a command).
+       */
+      readonly endpoint?: string;
+    }
   /** A file read, or a search, in a folder of outside files. */
   | {
       readonly kind: 'file-place';
