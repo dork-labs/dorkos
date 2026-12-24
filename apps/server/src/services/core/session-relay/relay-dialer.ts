@@ -27,7 +27,7 @@ import type { KeyObject } from 'node:crypto';
 import type { RemoteCommandOutcome } from '@dork-labs/cloud-api';
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { relayDialUrl } from '@dorkos/shared/wire/link';
-import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wire/features';
+import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import {
   RelaySealedFrameSchema,
   SESSION_RELAY_IDLE_CLOSE_MS,
@@ -47,6 +47,7 @@ import type { RelayPin } from './pin-store.js';
 import type { RelayHomeProblem } from './dialer/relay-backoff.js';
 import type { RelayDialerDeps, RelaySocket } from './dialer/relay-dialer-types.js';
 import { drained } from './dialer/relay-drain.js';
+import { serveFromStore } from './dialer/relay-served.js';
 import { RELAY_BACKLOGGED, RELAY_FRAME_TOO_LARGE } from './relay-errors.js';
 import {
   RelayKeepUp,
@@ -320,6 +321,7 @@ export class RelayDialer {
           send: (text) => this.sendText(socket, text),
           report: this.deps.report?.() ?? null,
           onAccepted: () => this.keep.accepted(),
+          onRenewals: (renewals) => this.deps.rules?.renew(renewals),
           kit: this.deps.kit ?? null,
         }),
         role: pin.role,
@@ -360,13 +362,8 @@ export class RelayDialer {
       this.deps.reads?.handle(read.frame, emit, () => drained(socket, open));
       return;
     }
-    if (read.kind === 'agents') {
-      const agents = this.deps.agents;
-      if (agents) agents.handle(read.frame, (out) => this.emit(socket, out), read.launch);
-      else {
-        const error = wireFeatureRefusal('agents.sync');
-        this.emit(socket, { type: 'error', id: read.frame.id, ok: false, error });
-      }
+    if (read.kind === 'agents' || read.kind === 'rules' || read.kind === 'turn') {
+      serveFromStore(read, this.deps, (out) => this.emit(socket, out));
       return;
     }
     const frame = read.frame;

@@ -80,9 +80,14 @@ import {
 import { stopOneRun, withdrawRun } from './run-stops.js';
 import { startPassingDoor, TurnStartRefusedError } from './intents/start-door.js';
 import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-turn-stream.js';
+import { remoteStartRefusal } from './refusals/start-refusal.js';
+import {
+  queueRemoteWords,
+  remoteRunMoved,
+  type RemoteQueueSources,
+} from './remote-runs/remote-queue-rows.js';
 
 export { RUN_ENDS };
-
 export { TurnStartRefusedError };
 
 /** Reads a run's words back from the store its caller keeps them in. */
@@ -263,6 +268,8 @@ export type BuiltTurn =
 /** What {@link SpaceTurnPort} needs. */
 export interface SpaceTurnPortDeps {
   runs: RunStore;
+  /** Where runs of agents on another computer go, and their queue (W15); none, all are this Mac's. */
+  remote?: RemoteQueueSources;
   /** The run record's clock, epoch ms; the account preview reads it. Absent reads `Date.now`. */
   now?: () => number;
   effects: EffectStore;
@@ -417,6 +424,9 @@ export class SpaceTurnPort {
       // Today's words and today's rule: nothing is queued, nothing kept for later.
       throw new TurnStartRefusedError('agent_paused', `${paused.name} is paused.`);
     }
+    // A start for another computer that cannot cross: too large, or the agent's browser (W15).
+    const remoteRefusal = remoteStartRefusal(this.deps.remote, start);
+    if (remoteRefusal) throw remoteRefusal;
     const { runs, effects, computer } = this.deps;
     const [run, again] = runs.transaction((): [TurnRun, boolean] => {
       // One key, one run (§6.4): a source asking again is answered, never doubled.
@@ -451,7 +461,8 @@ export class SpaceTurnPort {
         notAfter: start.notAfter ?? null,
         ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
       });
-      return [created, false];
+      // A remote chat's composer words wait on the home's remote queue (W15, §6.4).
+      return [queueRemoteWords(this.deps.remote, runs, start, created), false];
     });
     const said = start.content ?? start.commandIntent;
     if (!again && !start.protectedWords && said) this.words.set(run.id, said);
@@ -1057,6 +1068,7 @@ export class SpaceTurnPort {
       }
       this.roomContexts.delete(run.id);
     }
+    remoteRunMoved(this.deps.remote, run);
     this.watchers.tellAfterCommit(run.id);
   }
 

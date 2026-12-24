@@ -335,6 +335,16 @@ tracked:
       the reading when none started. Read by hand from queue-flake-rerun.yml's
       run logs and the runs API (`run_attempt`, `run_started_at`); not
       computed by the daily collector. Lower is better.
+  - id: tracked.hand-reruns-pr-test
+    unit: count
+    definition: >-
+      Per day in the window, the most pull_request runs of test.yml whose
+      latest attempt (run_attempt above 1) was started by anyone other than
+      github-actions[bot] (flake-rerun) or dorkos-merge-tail[bot]
+      (queue-reentry): a person or an agent re-running a PR test run by
+      hand. Read from the daily snapshots' `hand_reruns` list (a snapshot
+      without one is unrecorded, not 0); not scored by the verdict engine.
+      Lower is better.
   - id: tracked.review-head-resolve-failures
     unit: count
     definition: >-

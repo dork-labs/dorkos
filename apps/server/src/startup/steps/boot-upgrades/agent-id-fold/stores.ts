@@ -451,6 +451,10 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
     outcome: 'kept',
     why: "an agent computer's synced copy of an agent's facts (W11): named only by a minted id, which a fold never changes",
   },
+  '${runId}.json': {
+    outcome: 'kept',
+    why: "an agent computer's rules copy for one run (W10): write-only, and deleted unread at every boot, so nothing reads an old id from it",
+  },
   'owner-made-agents.json': {
     outcome: 'kept',
     why: "which agents the owner made (spec fewer-asks §7.3): creation entries are keyed by minted ids, which a fold never changes; a person's mark may name any id, and a mark left under a folded agent's old id simply stops counting, so it fails closed and the person marks the agent again",

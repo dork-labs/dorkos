@@ -99,8 +99,8 @@ let turnBehaviour: (opts: TriggerCall) => { accepted: boolean; canonicalId?: str
 /** Every dispatch this file's runner made, in order. */
 const triggered: TriggerCall[] = [];
 
-vi.mock('../../../session/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../session/index.js')>()),
+vi.mock('../../../session/message-dispatcher.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../session/message-dispatcher.js')>()),
   dispatchMessage: (opts: never) => {
     triggered.push(opts);
     return Promise.resolve(turnBehaviour(opts));

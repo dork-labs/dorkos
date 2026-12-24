@@ -25,7 +25,7 @@ import {
   ensureMacHomeKey,
   hubSigningPublicKey,
   loadMacHomeKey,
-  signWithHubKey,
+  signRelayTranscriptWithHubKey,
 } from '../../services/core/hub/hub-signing-key.js';
 import { MacHome, macHome, setMacHome } from '../../services/core/mac-home/index.js';
 import { computerOwner } from '../../services/core/computer-owner/computer-owner.js';
@@ -100,7 +100,7 @@ export function composeMacHome(
     key: {
       load: () => loadMacHomeKey(dorkHome),
       ensure: (mayCreate) => ensureMacHomeKey(dorkHome, mayCreate),
-      sign: (data) => signWithHubKey(data),
+      sign: (data) => signRelayTranscriptWithHubKey(data),
       publicKey: () => hubSigningPublicKey(),
     },
     codes: new LinkCodeBook(),

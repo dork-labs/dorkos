@@ -1,0 +1,78 @@
+/**
+ * Which computer a run goes to (spec `space-computer-contract` §6.1, §6.4,
+ * §9; step W15): the chat's binding when it has one, else its agent's
+ * placement, else this Mac. Every hand-over path asks this one rule, so no
+ * path sends a run elsewhere than the others would.
+ *
+ * - **A chat bound to another computer** goes there, and only while its agent
+ *   is still placed on that computer. After a move it waits
+ *   `bound_elsewhere`: a chat never follows its agent (§9).
+ * - **A chat that already runs on this Mac** stays here; when its agent is now
+ *   placed on another computer, it waits `bound_elsewhere` the same way.
+ * - **A new chat** goes where its agent is placed, or here when it has none.
+ *
+ * Placement is the home's own record, read now; nothing a computer reports is
+ * an input.
+ *
+ * @module services/runs/remote-runs/remote-target
+ */
+import type { WaitReason } from '@dorkos/shared/turn-port';
+import type { ChatComputerBindingRow } from '@dorkos/db';
+
+/** A computer, by its channel id and its record id (`dork:host:` and a ULID). */
+interface RemotePlacement {
+  readonly computerId: string;
+  readonly hostId: string;
+}
+
+/** What the rule reads. */
+export interface RemoteTargetSources {
+  /** The chat's binding to another computer, if any. */
+  bindingOf(sessionId: string): ChatComputerBindingRow | undefined;
+  /** Whether the chat already runs on this Mac (its runtime is bound here). */
+  boundHere(sessionId: string): boolean;
+  /** The computer the agent is placed on, from the home's record, or `null` for none. */
+  placementOf(agentId: string): RemotePlacement | null;
+  /** A computer record's live channel id, or `null` when none is known. */
+  computerOfHost(hostId: string): string | null;
+  /** The agent a chat runs as, for a run that names none (a protected source's), or `undefined`. */
+  agentOfChat(sessionId: string): string | undefined;
+}
+
+/** Where a run goes. */
+export type RemoteTarget =
+  | { readonly kind: 'here' }
+  | { readonly kind: 'wait'; readonly wait: WaitReason }
+  | {
+      readonly kind: 'there';
+      readonly placement: RemotePlacement;
+      readonly binding: ChatComputerBindingRow | undefined;
+    };
+
+/**
+ * The computer a chat's run goes to.
+ *
+ * @param sources - The bindings, the placements and the computers.
+ * @param sessionId - The chat.
+ * @param agentId - The agent the run runs as, if any.
+ */
+export function remoteTargetOf(
+  sources: RemoteTargetSources,
+  sessionId: string,
+  agentId: string | undefined
+): RemoteTarget {
+  const agent = agentId ?? sources.agentOfChat(sessionId);
+  const placement = agent === undefined ? null : sources.placementOf(agent);
+  const binding = sources.bindingOf(sessionId);
+  if (binding) {
+    if (agent !== undefined && placement?.hostId !== binding.hostId) {
+      return { kind: 'wait', wait: 'bound_elsewhere' };
+    }
+    const computerId = sources.computerOfHost(binding.hostId);
+    if (computerId === null) return { kind: 'wait', wait: 'computer_away' };
+    return { kind: 'there', placement: { computerId, hostId: binding.hostId }, binding };
+  }
+  if (!placement) return { kind: 'here' };
+  if (sources.boundHere(sessionId)) return { kind: 'wait', wait: 'bound_elsewhere' };
+  return { kind: 'there', placement, binding: undefined };
+}

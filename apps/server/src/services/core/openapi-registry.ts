@@ -128,7 +128,6 @@ import {
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
 import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
-  RoomCanvasDiffReviewSchema,
   RoomCanvasDiffWriteRequestSchema,
   RoomCanvasDiffWriteResultSchema,
   RoomFileChangeResponseSchema,
@@ -3986,42 +3985,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     403: followPeopleOnly,
     404: roomNotFound,
-  },
-});
-
-/**
- * 400 on the read: the document is not a review, or its stored tree or path is
- * not one this room keeps.
- *
- * A 400 rather than a 409 because `CANVAS_ACTION_NOT_AVAILABLE_IN_A_ROOM` is
- * what the room's error table maps it to — the request named something this
- * surface has no answer for, rather than meeting a room state that will change.
- */
-const canvasDiffNotReviewable = problemResponse(
-  'The document is not a review of somebody’s working copy, or its tree or path is not one this room keeps (`invalid_request`)'
-);
-
-/** 409 on the read: the one room-state refusal it can meet. */
-const canvasDiffNoRoomFiles = problemResponse('This room has no files of its own (`conflict`)');
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/canvas/{documentId}/diff',
-  tags: ['Rooms'],
-  summary: 'Read the two copies of the file behind a worktree diff',
-  description:
-    'The room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a member’s working copy lives under the DorkOS data directory, which the raw file surfaces are deliberately confined out of — so this names a room and a DOCUMENT, and the tree and the path both come off that row rather than being chosen by the caller. `base` is the empty string for a file this work ADDS, which is ordinary rather than an error. **People only, unlike every other room read**: this hands back the contents of somebody ELSE’s working copy, which an agent is refused everywhere else, so a member agent is refused 403 `person_only` — the same instrument `PUT /:id/files/content` uses. Membership is asked FIRST, so a caller who is not on the roster gets the same 404 an unknown room gets and never learns the room exists. Any member who is a person may read it; whether they may MERGE what they see is a separate question, answered by `POST /:id/repo/merge`, which is the owner’s alone.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    200: {
-      description: 'Both copies, and the fingerprint a later write must carry back',
-      content: { 'application/json': { schema: RoomCanvasDiffReviewSchema } },
-    },
-    400: canvasDiffNotReviewable,
-    401: roomAgentUnverified,
-    403: canvasDiffPeopleOnly,
-    404: canvasDiffNotFound,
-    409: canvasDiffNoRoomFiles,
   },
 });
 

@@ -31,7 +31,13 @@ import {
   getRoomFilesService,
   getRoomService,
   setRoomMergeService,
+  tryGetRoomRepoService,
 } from '../../services/rooms/index.js';
+import {
+  readCanvasDiffReview,
+  REVIEWING_IS_A_PERSONS,
+} from '../../services/rooms/canvas/canvas-diff-review.js';
+import { canvasDiffReviewDeps } from '../../services/rooms/canvas/read-room-canvas.js';
 import {
   RoomMergeService,
   type RoomMergeServiceDeps,
@@ -129,6 +135,20 @@ function deletedHandRoutes(): Hono<ApiEnv> {
         return problem(c, 'not_found', { detail: 'No such document on this room’s canvas.' });
       }
       return c.json(document);
+    })
+  );
+  // The canvas review's read, before it moved to `/canvas/documents/:documentId/diff`.
+  router.get('/:id/canvas/:documentId/diff', (c) =>
+    roomRoute(c, 'GET /:id/canvas/:documentId/diff', async (caller) => {
+      const callerId = caller().id;
+      getRoomService().requireMembership(c.req.param('id'), caller.viewer());
+      getRoomService().requirePersonAuthor(callerId, REVIEWING_IS_A_PERSONS);
+      const deps = canvasDiffReviewDeps({
+        rooms: getRoomService(),
+        files: getRoomFilesService,
+        worktreesPath: (id) => tryGetRoomRepoService()?.worktreesPathFor(id) ?? null,
+      });
+      return c.json(await readCanvasDiffReview(deps, c.req.param('id'), c.req.param('documentId')));
     })
   );
   return router;
@@ -363,6 +383,48 @@ describe('the room files and canvas reads answer as their hand routes did', () =
     expect(doors.invoke).toEqual(doors.hand);
     if (row === 'agent seat' && room === 'B') {
       expect([doors.hand.status, doors.hand.code]).toEqual([404, 'room_not_found']);
+    }
+  });
+});
+
+describe('the canvas review’s read answers at its new path as its hand route did', () => {
+  // A person's read: Ana's seat is refused 403 on room A and 404 on room B, where she is not on
+  // the roster. A person past both gates meets the review's own refusal: a missing document
+  // answers 404, a document that is not a diff answers 400.
+  let notADiff = '';
+  beforeAll(() => {
+    const service = getRoomService();
+    const owner = service.authorRegistry.bindOwner(readOwnerAccount()!.id).id;
+    notADiff = service.canvas.open(roomA, owner, { type: 'json', data: {} } as never).id;
+  });
+  it.each(
+    ROWS.flatMap((row) =>
+      ['A', 'B'].flatMap((room) => [
+        [row, room, 'no-such-doc'] as const,
+        [row, room, 'not-a-diff'] as const,
+      ])
+    )
+  )('%s on room %s, %s', async (row, room, doc) => {
+    const roomId = room === 'A' ? roomA : roomB;
+    const documentId = doc === 'no-such-doc' ? doc : notADiff;
+    const doors = await threeDoors(
+      row,
+      'get',
+      {
+        hand: `/api/twin/${roomId}/canvas/${documentId}/diff`,
+        rest: `/api/rooms/${roomId}/canvas/documents/${documentId}/diff`,
+      },
+      { id: 'rooms.read_canvas_diff', input: { roomId, documentId } }
+    );
+    expect(doors.rest).toEqual(doors.hand);
+    expect(doors.invoke).toEqual(doors.hand);
+    if (row === 'agent seat') {
+      expect([doors.hand.status, doors.hand.code]).toEqual(
+        room === 'B' ? [404, 'room_not_found'] : [403, 'person_only']
+      );
+    }
+    if (row === 'owner' && room === 'A') {
+      expect(doors.hand.status).toBe(doc === 'no-such-doc' ? 404 : 400);
     }
   });
 });

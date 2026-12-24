@@ -63,6 +63,10 @@ export const ORIGIN_SEEDS: ReadonlyArray<readonly [TurnOrigin, OriginPermissionS
   // A watcher's wake never opens a chat and never raises its level
   // (spec `one-wake-and-watchers` §6.1).
   [{ kind: 'watcher-wake' }, 'none'],
+  // A direct send runs at the ceiling the space side computed for its caller
+  // (spec `send-to-an-agent` §7.3); the origin seeds nothing.
+  [{ kind: 'direct-send', caller: 'person', wordsTrusted: true, marked: false }, 'none'],
+  [{ kind: 'direct-send', caller: 'program', wordsTrusted: false, marked: false }, 'none'],
   // Not a surface anybody ships to.
   [{ kind: 'test-harness' }, 'none'],
 ];

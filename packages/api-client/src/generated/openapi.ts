@@ -3281,13 +3281,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read the two copies of the file behind a worktree diff
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a member’s working copy lives under the DorkOS data directory, which the raw file surfaces are deliberately confined out of — so this names a room and a DOCUMENT, and the tree and the path both come off that row rather than being chosen by the caller. `base` is the empty string for a file this work ADDS, which is ordinary rather than an error. **People only, unlike every other room read**: this hands back the contents of somebody ELSE’s working copy, which an agent is refused everywhere else, so a member agent is refused 403 `person_only` — the same instrument `PUT /:id/files/content` uses. Membership is asked FIRST, so a caller who is not on the roster gets the same 404 an unknown room gets and never learns the room exists. Any member who is a person may read it; whether they may MERGE what they see is a separate question, answered by `POST /:id/repo/merge`, which is the owner’s alone.
-         */
-        get: operations["rooms.getCanvasDiff"];
+        get?: never;
         /**
          * Put a reviewed file back in the member’s working copy
          * @description **Preview.** This operation may change in any release.
@@ -6036,6 +6030,28 @@ export interface paths {
          *     One `authorId → sessionId` pair per agent that has answered in this room, and nothing else: no content, no working directory, no status. It exists so a DorkOS client can turn "Meeting Notes is working on it" into a link you can follow. A room the caller cannot see answers 404, exactly as reading the room does. **Only a person may ask**: a caller whose `X-DorkOS-Agent` token resolves to a live agent is refused 403 `person_only`, and one whose token does not resolve is refused 401 before the room is looked up at all. A revoked agent is still an agent.
          */
         get: operations["rooms.list_agent_chats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{id}/canvas/documents/{documentId}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the two copies of the file behind a worktree diff
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a working copy lives under the DorkOS data directory, which the raw file surfaces are confined out of, so this names a room and a document, and the tree and the path both come off that row. `base` is the empty string for a file this work adds. **People only, unlike every other room read**: a member agent is refused 403 `person_only`. Membership is asked first, so a caller who is not on the roster gets the same 404 an unknown room gets. Any member who is a person may read it; putting a reviewed file back is `PUT /api/rooms/{id}/canvas/{documentId}/diff`, and merging what they see is `POST /api/rooms/{id}/repo/merge`, the owner’s alone.
+         */
+        get: operations["rooms.read_canvas_diff"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17738,9 +17754,9 @@ export interface components {
         /** @enum {string} */
         RunStatus: "queued" | "starting" | "started" | "running" | "ended" | "settled" | "cancelled" | "superseded";
         /** @enum {string|null} */
-        RunWaitReason: "chat_busy" | "agent_busy" | "machine_full" | "paused" | "held_after_restart" | "source_deferred" | "account_out" | null;
+        RunWaitReason: "chat_busy" | "agent_busy" | "machine_full" | "paused" | "held_after_restart" | "source_deferred" | "account_out" | "computer_not_ready" | "computer_away" | "computer_busy" | "moving" | "bound_elsewhere" | null;
         /** @enum {string|null} */
-        RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | null;
+        RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | "lost_contact" | null;
         /** @enum {string|null} */
         RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | null;
         ChatWakes: {
@@ -45179,83 +45195,6 @@ export interface operations {
             };
         };
     };
-    "rooms.getCanvasDiff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                documentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Both copies, and the fingerprint a later write must carry back */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description The file, relative to both copies. */
-                        path: string;
-                        /** @description The room’s own copy, or the empty string for a file this work adds. */
-                        base: string;
-                        /** @description The member’s working copy, as it is on disk right now. */
-                        current: string;
-                        /** @description SHA-256 of `current`; a write must carry it back. */
-                        currentHash: string;
-                    };
-                };
-            };
-            /** @description The document is not a review of somebody’s working copy, or its tree or path is not one this room keeps (`invalid_request`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is an agent; only people review somebody else’s working copy (`person_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — no such document on this room’s canvas (`not_found`), or the file is not in that working copy any more (`room_file_not_found`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This room has no files of its own (`conflict`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "rooms.updateCanvasDiff": {
         parameters: {
             query?: never;
@@ -65830,6 +65769,130 @@ export interface operations {
                 };
             };
             /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rooms.read_canvas_diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The room, by its id. */
+                id: string;
+                /** @description The document on that room’s canvas, by its id. */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the two copies of the file behind a worktree diff result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The file, relative to both copies. */
+                        path: string;
+                        /** @description The room’s own copy, or the empty string for a file this work adds. */
+                        base: string;
+                        /** @description The member’s working copy, as it is on disk right now. */
+                        current: string;
+                        /** @description SHA-256 of `current`; a write must carry it back. */
+                        currentHash: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description The document is not a review of somebody’s working copy, or its tree or path is not one this room keeps (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller is an agent; only people review somebody else’s working copy (`person_only`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such room, or the caller is not a member of it (`room_not_found`); no such document on this room’s canvas (`not_found`); or the file is not in that working copy any more (`room_file_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This room has no files of its own (`conflict`). */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -13,6 +13,7 @@ import {
   type WireAgentsChannel,
   type WireAgentsHome,
 } from './wire-agents.js';
+import type { WireRulesChannel, WireRulesComputer, WireRulesHome } from './wire-rules.js';
 import type {
   HomeParts,
   InProcessParts,
@@ -105,6 +106,10 @@ export class HomeProcess {
   readonly agents: WireAgentsHome | null;
   /** The live connection its sync sends through; the runner sets it. */
   channel: () => WireAgentsChannel | null = () => null;
+  /** Its rules copies, when the case has them (step W10). */
+  readonly rules: WireRulesHome | null;
+  /** The live connection's control lane its rules copies go out on; the runner sets it. */
+  rulesChannel: () => WireRulesChannel | null = () => null;
 
   /**
    * Start a home process.
@@ -126,6 +131,7 @@ export class HomeProcess {
         )
       : null;
     for (const agentId of options.agents?.placed ?? []) this.agents?.place(agentId);
+    this.rules = options.rules ? parts.rulesHome(this.state) : null;
   }
 
   /** The home's end, as a case reads it, over a connection's own facts. */
@@ -165,6 +171,18 @@ export function copiesFor(parts: HomeParts, options: WireStart): WatchedCopies |
   return options.agents && options.agents.computerKeeps !== false
     ? new WatchedCopies(parts.agentsComputer(options.agents.runtimes))
     : null;
+}
+
+/**
+ * A new computer process's rules copies (step W10), on the case's clock, or
+ * `null` when the case has none. A new process holds none: copies live in
+ * memory, and the disk is never read back.
+ *
+ * @param parts - The server's pieces.
+ * @param options - What the case started its ends with.
+ */
+export function rulesFor(parts: HomeParts, options: WireStart): WireRulesComputer | null {
+  return options.rules ? parts.rulesComputer(options.now) : null;
 }
 
 /**

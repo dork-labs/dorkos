@@ -164,6 +164,7 @@
   "rooms.list_rooms GET /api/rooms (observe)",
   "rooms.list_threads GET /api/rooms/threads (observe)",
   "rooms.promote_hold POST /api/rooms/{id}/holds/{authorId}/promote (act)",
+  "rooms.read_canvas_diff GET /api/rooms/{id}/canvas/documents/{documentId}/diff (observe)",
   "rooms.read_canvas_document GET /api/rooms/{id}/canvas/{documentId} (observe)",
   "rooms.read_file GET /api/rooms/{id}/files/content (observe)",
   "rooms.read_room GET /api/rooms/{id} (observe)",

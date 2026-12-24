@@ -79,16 +79,28 @@ describe('agent.get_send_policy and agent.set_send_policy', () => {
     ).rejects.toMatchObject({ payload: { code: 'SEND_POLICY_AGENT_NOT_FOUND' } });
   });
 
-  it('refuses a program, which may not read or widen an agent’s policy', async () => {
+  it('refuses a program on both doors, and the set writes nothing', async () => {
+    const registry = setUp();
+    const program = { personBar: personBarPassed('program') };
+    const refused = { payload: { code: 'SEND_POLICY_PERSON_ONLY' } };
+    await expect(
+      registry.invoke('agent.get_send_policy', { agentId: OWL }, program)
+    ).rejects.toMatchObject(refused);
+    await expect(
+      registry.invoke('agent.set_send_policy', { agentId: OWL, policy }, program)
+    ).rejects.toMatchObject(refused);
+    expect(await registry.invoke('agent.get_send_policy', { agentId: OWL }, person)).toMatchObject({
+      isDefault: true,
+    });
+  });
+
+  it('refuses a call that carries no person proof at all', async () => {
     const registry = setUp();
     await expect(
-      registry.invoke(
-        'agent.get_send_policy',
-        { agentId: OWL },
-        {
-          personBar: personBarPassed('program'),
-        }
-      )
+      registry.invoke('agent.set_send_policy', { agentId: OWL, policy }, {})
     ).rejects.toThrow();
+    expect(await registry.invoke('agent.get_send_policy', { agentId: OWL }, person)).toMatchObject({
+      isDefault: true,
+    });
   });
 });

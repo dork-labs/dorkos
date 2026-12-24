@@ -67,6 +67,17 @@ function creatable(missing: string, dirs: readonly string[]): boolean {
     .some((dir) => spellings.some((file) => file === dir || file.startsWith(dir + path.sep)));
 }
 
+/** The real path of `file`, or undefined when another process removed it a moment ago. */
+function realPathIfPresent(file: string): string | undefined {
+  try {
+    return fs.realpathSync.native(file);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return undefined;
+    throw error;
+  }
+}
+
 function refuse(reason: GitMetadataRefusal, detail: string): never {
   throw new CodexGitMetadataPolicyError(reason, new Error(detail));
 }
@@ -111,7 +122,10 @@ export function gitMetadataReadRules(
         ...places.folders.map((dir) => path.join(dir, '.git')),
       ]) {
         if (!fs.lstatSync(target, { throwIfNoEntry: false })) continue;
-        for (const spelling of new Set([path.resolve(target), fs.realpathSync.native(target)])) {
+        const real = realPathIfPresent(target);
+        // Gone since the check above, like a missing one: nothing there to read or deny.
+        if (real === undefined) continue;
+        for (const spelling of new Set([path.resolve(target), real])) {
           const denied = isProtectedPath(spelling, 'read', roots);
           // Bubblewrap applies this exact deny before re-binding a writable
           // root. Under an already hidden ancestor, creating its mountpoint
