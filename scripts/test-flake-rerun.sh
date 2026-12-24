@@ -451,8 +451,6 @@ check 'check-list refuses a path that is not a test file' 1 "$?"
 
 out=$(bash "$SCRIPT" check-job-list "$repo_root/ci/known-job-flakes.txt" 2>&1)
 check 'every entry in ci/known-job-flakes.txt has a known job, an owner and a ticket' 0 "$?"
-check 'ci/known-job-flakes.txt lists the /tmp/.git race for codex-sandbox' yes \
-  "$(has "$(cat "$repo_root/ci/known-job-flakes.txt")" "codex-sandbox"$'\t'"$SIG"$'\t')"
 printf 'codex-sandbox\t%s\towner=ci-steward\n' "$SIG" >"$tmp/bad-list.txt"
 out=$(bash "$SCRIPT" check-job-list "$tmp/bad-list.txt" 2>&1)
 check 'check-job-list refuses an entry with no ticket' 1 "$?"

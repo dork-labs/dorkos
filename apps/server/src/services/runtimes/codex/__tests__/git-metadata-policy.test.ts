@@ -347,14 +347,19 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
 describe('a .git folder that vanishes mid-check', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  /** Remove `target` the first time `method` sees it, then let the real call run. */
-  function vanishOn<T extends object>(owner: T, method: keyof T, target: string): void {
+  /** Remove `removed` (by default `target`) the first time `method` sees `target`, then run the real call. */
+  function vanishOn<T extends object>(
+    owner: T,
+    method: keyof T,
+    target: string,
+    removed = target
+  ): void {
     const real = owner[method] as (...args: unknown[]) => unknown;
     let gone = false;
     vi.spyOn(owner, method as never).mockImplementation(((...args: unknown[]) => {
       if (!gone && args[0] === target) {
         gone = true;
-        fs.rmSync(target, { recursive: true, force: true });
+        fs.rmSync(removed, { recursive: true, force: true });
       }
       return real.apply(owner, args);
     }) as never);
@@ -374,6 +379,16 @@ describe('a .git folder that vanishes mid-check', () => {
     const gitDir = path.join(cwd, '.git');
     fs.mkdirSync(gitDir, { recursive: true });
     vanishOn(fs.realpathSync, 'native', gitDir);
+    expect(gitMetadataReadRules([cwd], rootsFor(cwd))).not.toHaveProperty(key(gitDir));
+  });
+
+  it('skips a folder whose common-directory marker is gone before it is read', () => {
+    const cwd = path.join(root, 'project');
+    const gitDir = path.join(cwd, '.git');
+    const common = path.join(gitDir, 'commondir');
+    fs.mkdirSync(gitDir, { recursive: true });
+    fs.writeFileSync(common, '.\n');
+    vanishOn(fs, 'readFileSync', common, gitDir);
     expect(gitMetadataReadRules([cwd], rootsFor(cwd))).not.toHaveProperty(key(gitDir));
   });
 });
