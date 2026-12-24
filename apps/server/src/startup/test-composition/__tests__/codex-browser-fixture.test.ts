@@ -72,11 +72,15 @@ describe.skipIf(process.platform === 'win32')('native Codex browser fixture comp
           },
         ],
       });
-      [startup, config, runtimes] = await Promise.all([
-        import('../../runtimes.js'),
-        import('../../../services/core/config-manager.js'),
-        import('../../../services/core/runtime-registry.js'),
-      ]);
+      // One at a time, with what the test-mode branch imports side by side loaded
+      // first: two imports racing through a half-loaded shared module can read a
+      // schema before it is defined.
+      startup = await import('../../runtimes.js');
+      config = await import('../../../services/core/config-manager.js');
+      runtimes = await import('../../../services/core/runtime-registry.js');
+      await import('../../../services/runtimes/test-mode/test-mode-runtime.js');
+      await import('../scenario-world.js');
+      await import('../compose-test-cloud.js');
     },
     Math.min(60_000, loadCeilingMs(10_000))
   );

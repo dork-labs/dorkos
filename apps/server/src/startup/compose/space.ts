@@ -5,10 +5,11 @@
  * instead of each keeping its own copy.
  *
  * `registerComputerRuntime` and `startup/computer-agent.ts` stay on the full
- * server's path too (they need Mesh for the sealed VM's agent); they still run
- * inside the runtimes step, which the computer entry (C23) does not compose:
- * they register between the DorkOS runtime and the default-runtime apply,
- * before the session-list broadcaster subscribes, so they cannot move after it.
+ * server's path too (they need Mesh for the sealed VM's agent), but the shared
+ * runtimes step no longer imports them (C21): `registerHostRuntimes` below is
+ * handed to it as a hook, which it calls at the same point as before, between
+ * the DorkOS runtime and the default-runtime apply, before the session-list
+ * broadcaster subscribes. The computer entry (C23) leaves the hook out.
  *
  * @module startup/compose/space
  */
@@ -18,6 +19,8 @@ import { setTurnHeldSink, type PauseEntry } from '../../services/session/turn-po
 import { initClaudeAccountApplier } from '../../services/core/operator/config-patch.js';
 import type { MeshCore } from '@dorkos/mesh';
 import { wireComputerAsks } from '../computer-asks.js';
+import { registerComputerRuntime } from '../computers.js';
+import type { SessionAttachmentStore } from '../../services/session/attachments/index.js';
 import { watchPlacedAgentChanges } from '../space-computers.js';
 import { wireAgentFacts, wireAgentHomes } from '../agent-facts.js';
 import { setRoomWorktreeManager } from '../../services/rooms/index.js';
@@ -51,6 +54,22 @@ export function wireSpacePorts(): void {
   wirePersonGate();
   wireComputerOwner();
   setSeatRoomTurnReader((sessionId) => uiTurnFacts.read(sessionId).roomTurn);
+}
+
+/**
+ * Register the runtimes only the full server has: the computer runtime, whose
+ * sealed VM's agent lives in Mesh. Handed to the runtimes step as its
+ * `registerHostRuntimes` hook (`startup/runtimes.ts`), which calls it after the
+ * DorkOS runtime and before the configured default applies.
+ *
+ * @param dorkHome - The resolved DorkOS data directory.
+ * @param attachments - Where images a turn produces are kept.
+ */
+export function registerHostRuntimes(
+  dorkHome: string,
+  attachments: SessionAttachmentStore
+): Promise<void> {
+  return registerComputerRuntime(dorkHome, attachments);
 }
 
 /**
