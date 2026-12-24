@@ -34,6 +34,8 @@ import { countWhileRunning } from '../../services/core/turn-power/live-outsider-
 import { honoRequestFacts } from '../../http/request-facts.js';
 import { sessionLauncherOf } from '../session-launcher.js';
 import { relayRoutesListener } from './relay-routes-listener.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 
 const target = swappableServer();
 const SUBJECT = 'relay.agent.default.scout';
@@ -186,9 +188,12 @@ beforeAll(async () => {
 
 afterAll(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
+  installProgramReach(null);
 });
 
 beforeEach(() => {
+  // Spec right, setup changes (§8.7): this file tests the sender rule, so its key reaches all chats.
+  everyKeyReachesAll();
   configManager.set('auth', { enabled: false });
   relayCore = createRelayCore();
   launcherSeen = undefined;

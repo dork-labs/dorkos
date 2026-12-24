@@ -41,6 +41,10 @@
  * agent's in its own home, run as itself, and a place that route refuses is
  * refused the same way.
  *
+ * A key reaches its own chats only (spec `send-to-an-agent` §8.7, DOR-5325):
+ * for a seat-bound caller, a message whose chat is not seated under it is
+ * answered as a chat that does not exist ({@link relayChatUnseated}).
+ *
  * @module routes/relay-chat-place
  */
 import {
@@ -67,6 +71,7 @@ import type { SessionLaunchRefusal } from '../services/session/launch/launch-ses
 import { resolveChatPlace } from '../services/session/launch/resolve-chat-place.js';
 import { registeredChatAgentPath } from '../services/session/launch/verify-chat-agent.js';
 import { chatFolderOf, chatPlaceRefusal, sessionLauncherOf } from './session-launcher.js';
+import { seatedChats, seatScopeOf } from '../lib/program-reach/program-reach.js';
 
 /** What the place rule reads from Mesh: the registered homes, and whether an id is an agent's. */
 export type RelayChatMesh = Pick<MeshCore, 'listWithPaths' | 'getProjectPath'>;
@@ -153,6 +158,31 @@ async function isAgentAddress(
   if (hold.hold === 'free') return true;
   const owner = await heldChatOwner(id);
   return owner !== undefined && realOr(owner) === realOr(home);
+}
+
+/**
+ * Whether a seat-bound caller's message reaches a chat not seated under it: the
+ * subject's id, or the chat the relay would run its turn in, holds no seat of
+ * this caller's. The route then answers as for a chat that does not exist. A
+ * caller no seats bound, and a subject that names no agent, are not asked.
+ *
+ * @param facts - The request's facts.
+ * @param message - The subject and payload, as sent.
+ * @param agentSessions - The relay adapter's conversation map.
+ */
+export function relayChatUnseated(
+  facts: RequestFacts,
+  message: { subject: string; payload: unknown },
+  agentSessions: AgentSessionStoreLike | undefined
+): boolean {
+  const scope = seatScopeOf(facts);
+  if (!scope) return false;
+  const envelope = { payload: message.payload } as RelayEnvelope;
+  const identity = resolveAgentTurnIdentity(message.subject, envelope, agentSessions);
+  if (!identity) return false;
+  const ids = [...new Set([identity.agentId, identity.key])];
+  const seated = seatedChats(scope, ids);
+  return ids.some((id) => !seated.has(id));
 }
 
 /** What one message reaches, read once: who it is for, and who holds each chat it names. */

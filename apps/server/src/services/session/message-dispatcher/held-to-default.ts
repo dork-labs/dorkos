@@ -10,11 +10,22 @@
  * held to the default, and a stage, which rides whatever turn runs next, never
  * does. Either one waits its turn on the queue instead.
  *
+ * Words bounded at a level, such as a program's (spec `send-to-an-agent` D13a), wait the same
+ * way: a steer joins only a running turn within the bound, and a stage never does.
+ *
  * @module services/session/message-dispatcher/held-to-default
  */
-import type { AgentRuntime, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type {
+  AgentRuntime,
+  TurnPermissionCeiling,
+  TurnPermissionLevel,
+} from '@dorkos/shared/agent-runtime';
 import type { MessageDisposition } from '@dorkos/shared/schemas';
-import { isNoLooserThan, resolveCeilingLevel } from '@dorkos/shared/permission-semantics';
+import {
+  ceilingOnlyRecords,
+  isNoLooserThan,
+  resolveCeilingLevel,
+} from '@dorkos/shared/permission-semantics';
 import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
 
 /**
@@ -38,6 +49,7 @@ export function ceilingHoldsToDefault(ceiling: TurnPermissionCeiling | undefined
  * @param runtime - The session's runtime, for its declared modes.
  * @param sessionKey - The session's primary id, as its turns are recorded.
  * @param requested - The disposition asked for.
+ * @internal Exported for testing.
  */
 export function heldMessageMayJoin(
   runtime: AgentRuntime,
@@ -49,13 +61,53 @@ export function heldMessageMayJoin(
   if (!running?.outsider) return false;
   try {
     const held = resolveCeilingLevel(runtime.getCapabilities().permissionModes, 'runtime-default');
-    return (
-      isNoLooserThan(held, running) &&
-      (!running.auto || held.auto === true || held.asks === 'never')
-    );
+    return fitsWithin(held, running);
   } catch {
     return false;
   }
+}
+
+/** Whether a running turn's level is within a bound: no looser, and Auto only under Auto or never-asks. */
+function fitsWithin(bound: TurnPermissionLevel, running: TurnPermissionLevel): boolean {
+  return (
+    isNoLooserThan(bound, running) &&
+    (!running.auto || bound.auto === true || bound.asks === 'never')
+  );
+}
+
+/**
+ * Whether words sent under a ceiling may land as asked rather than queue. Held to the default,
+ * they follow {@link heldMessageMayJoin}. Bounded at a level (a program's, spec `send-to-an-agent`
+ * D13a), a steer joins only a running turn on this session within the whole ceiling, since a
+ * running turn cannot be lowered to it, and a stage never, since it rides whichever turn runs
+ * next. A ceiling that only records, or bounds no power, joins as words without one do. Unknown
+ * levels never join.
+ *
+ * @param runtime - The session's runtime, for its declared modes.
+ * @param sessionKey - The session's primary id, as its turns are recorded.
+ * @param requested - The disposition asked for.
+ * @param ceiling - The ceiling the words were sent with, if any.
+ */
+export function ceilingMayJoin(
+  runtime: AgentRuntime,
+  sessionKey: string,
+  requested: Exclude<MessageDisposition, 'queue'>,
+  ceiling: TurnPermissionCeiling | undefined
+): boolean {
+  if (ceiling === undefined || ceilingOnlyRecords(ceiling)) return true;
+  if (ceilingHoldsToDefault(ceiling) && !heldMessageMayJoin(runtime, sessionKey, requested)) {
+    return false;
+  }
+  let bound: TurnPermissionLevel;
+  try {
+    bound = resolveCeilingLevel(runtime.getCapabilities().permissionModes, ceiling);
+  } catch {
+    return false;
+  }
+  if (bound.asks === 'never' && bound.reach === 'everything') return true;
+  if (requested !== 'steer') return false;
+  const running = lastTurnLevelOf(sessionKey);
+  return running !== undefined && fitsWithin(bound, running);
 }
 
 /**

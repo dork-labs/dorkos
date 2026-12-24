@@ -23,9 +23,6 @@ import {
   invokeCapabilityAsMcpResult,
 } from '../capabilities/mcp-projection.js';
 import { abortSignalOf } from '../capabilities/index.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { MCP_CHAT_TOOLS } from '../../../lib/program-reach/chat-doors.js';
-import { holdsSeat, type SeatScope } from '../../../lib/program-reach/program-reach.js';
 
 /**
  * Register every registry capability advertised on the given MCP server against
@@ -46,17 +43,14 @@ import { holdsSeat, type SeatScope } from '../../../lib/program-reach/program-re
  * @param hiddenToolNames - Tools the caller is not shown because their
  *   permission resolves to Blocked (spec `agent-permissions` D15). Left out of
  *   the list only; the gate refuses a Blocked call whatever the list says.
- * @param seatScope - Whose seats bound this caller's chat reads (a key with
- *   `own` reach, or a peer): each chat tool answers as §8.7's table says
- *   ({@link seatRefusal}).
+ *   A seat-bound caller's chat reads ride `context.seatScope` into the registry's gate.
  */
 export function registerCapabilitiesAsMcpTools(
   server: McpServer,
   registry: CapabilityRegistry,
   transport: McpServerId = 'external',
   context?: CapabilityInvocationContext,
-  hiddenToolNames: ReadonlySet<string> = new Set(),
-  seatScope?: SeatScope
+  hiddenToolNames: ReadonlySet<string> = new Set()
 ): void {
   for (const capability of capabilitiesForMcpServer(registry, transport)) {
     const mcp = capability.surfaces.mcp;
@@ -71,7 +65,6 @@ export function registerCapabilitiesAsMcpTools(
         ...(mcp.structuredOutput ? { outputSchema: capability.output } : {}),
       },
       async (args: Record<string, unknown>, extra: unknown) =>
-        (seatScope && seatRefusal(seatScope, capability.id, args)) ||
         invokeCapabilityAsMcpResult(
           registry,
           capability.id,
@@ -82,37 +75,4 @@ export function registerCapabilitiesAsMcpTools(
         )
     );
   }
-}
-
-/** A chat a seat-bound caller may not read answers as one that does not exist. */
-const NO_SUCH_CHAT = { error: 'No session with that id could be read.', code: 'NOT_FOUND' };
-
-/** What a person-only chat tool tells a seat-bound caller. */
-const PERSON_ONLY = {
-  error: 'Only the person can read this. This key reaches its own chats only.',
-  code: 'person_only',
-};
-
-/**
- * Why a seat-bound caller may not make this call, as the tool's error result,
- * or `undefined` when it may (spec `send-to-an-agent` §8.7, DOR-5325): a
- * seat-checked tool reads only a chat seated under the caller, and a
- * person-only tool refuses. Any other tool is not a chat door.
- *
- * @param scope - Whose seats bound the caller.
- * @param capabilityId - The tool's capability.
- * @param args - The tool's arguments, for the chat it names.
- * @internal Exported for testing.
- */
-export function seatRefusal(
-  scope: SeatScope,
-  capabilityId: string,
-  args: Record<string, unknown>
-): CallToolResult | undefined {
-  const answer = MCP_CHAT_TOOLS[capabilityId];
-  if (answer === undefined) return undefined;
-  const sessionId = typeof args.sessionId === 'string' ? args.sessionId : undefined;
-  if (answer === 'seat' && sessionId !== undefined && holdsSeat(scope, sessionId)) return undefined;
-  const payload = answer === 'seat' ? NO_SUCH_CHAT : PERSON_ONLY;
-  return { content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }], isError: true };
 }

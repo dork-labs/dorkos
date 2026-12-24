@@ -358,7 +358,7 @@ describe('what a carried-over program can reach (Security t2d, condition a)', ()
     const personOnlyReached = all
       .filter((capability) => capability.surfaces.http?.audience === 'person')
       .filter((capability) => reached.has(capability.id));
-    const tableIds = new Set(PERSON_ONLY_REACH_TABLE.map((row) => row.id));
+    const tableIds = new Set<string>(PERSON_ONLY_REACH_TABLE.map((row) => row.id));
 
     expect(
       personOnlyReached

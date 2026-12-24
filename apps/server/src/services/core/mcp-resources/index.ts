@@ -43,6 +43,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import type { CapabilityCallerFacts, CapabilityRegistry } from '../capabilities/index.js';
 import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
+import type { SeatScope } from '../../../lib/program-reach/program-reach.js';
 import { registerSessionResources } from './session-resources.js';
 import { registerAgentResources } from './agent-resources.js';
 import { registerSkillResources } from './skill-resources.js';
@@ -65,6 +66,8 @@ import { registerCapabilitiesResource } from './capabilities-resource.js';
  *   project on the external surface.
  * @param caller - Who reads through this server, for what the agent resources
  *   leave out: the session's agent in-session, the request's caller on `/mcp`.
+ *   Its `seatScope`, when set, bounds the session resources to the caller's
+ *   seats (spec `send-to-an-agent` §8.7).
  * @param callerFacts - The facts this server's capability calls carry, so
  *   `dorkos://capabilities` shows the reader what its calls may use.
  */
@@ -73,10 +76,10 @@ export function registerDorkOsResources(
   deps: AgentToolDeps,
   registry: CapabilityRegistry,
   projectDir: string,
-  caller: PageCaller,
+  caller: PageCaller & { readonly seatScope?: SeatScope },
   callerFacts: () => CapabilityCallerFacts | Promise<CapabilityCallerFacts>
 ): void {
-  registerSessionResources(server, deps, projectDir);
+  registerSessionResources(server, deps, projectDir, caller.seatScope);
   registerAgentResources(server, deps, caller);
   registerSkillResources(server, projectDir);
   registerCapabilitiesResource(server, registry, callerFacts);

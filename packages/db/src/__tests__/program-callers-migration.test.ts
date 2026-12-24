@@ -249,4 +249,29 @@ describe('keys with no reach set keep all chats (DOR-5325)', () => {
       },
     ]);
   });
+
+  it('runs after the legacy MCP key is deleted, so that key never gets a row', () => {
+    const journal = JSON.parse(readFileSync(join(MIGRATIONS, 'meta/_journal.json'), 'utf8'));
+    const tags = (journal.entries as { idx: number; tag: string }[]).map((each) => each.tag);
+    const dropIdx = tags.findIndex((tag) => tag.endsWith('_dor5614_drop_legacy_mcp_key'));
+    const seatsIdx = tags.findIndex((tag) => tag.endsWith('_dor5318_agent_send_seats'));
+    const reach = reachIdx();
+    expect(dropIdx).toBeGreaterThanOrEqual(0);
+    expect(seatsIdx).toBeGreaterThan(dropIdx);
+    expect(reach).toBeGreaterThan(seatsIdx);
+
+    const db = createDb(':memory:');
+    migrateThrough(db, dropIdx - 1);
+    insertKey(db, { id: 'key-legacy', name: 'Legacy MCP key', start: null });
+    insertKey(db, { id: 'key-named', name: 'Nightly report', start: 'dk_ab', prefix: 'dk_' });
+    db.$client
+      .prepare("INSERT INTO credential_marks (key_id, mark) VALUES ('key-legacy', 'legacy-mcp')")
+      .run();
+    migrateThrough(db, reach);
+
+    expect(db.$client.prepare('SELECT id FROM apikey').all()).toEqual([{ id: 'key-named' }]);
+    expect(db.$client.prepare('SELECT key_id, reach FROM program_callers').all()).toEqual([
+      { key_id: 'key-named', reach: 'all' },
+    ]);
+  });
 });

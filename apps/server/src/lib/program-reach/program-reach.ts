@@ -159,16 +159,30 @@ export interface SeatScope {
 }
 
 /**
+ * Whether an agent token resolved to a live agent: the one case where an
+ * agent's own read rules replace a credential's seats. A token that did not
+ * resolve, or one that is revoked or expired, leaves the credential's seats.
+ *
+ * @param identity - What the agent-identity step resolved, if anything.
+ */
+export function isLiveAgent(identity: { readonly inactive?: unknown } | undefined): boolean {
+  return identity !== undefined && identity.inactive === undefined;
+}
+
+/**
  * Whose seats bound this HTTP caller, or `undefined` when none do: a program
- * key with `own` reach is bound to its own seats. A key with `all` reach, the
- * person and an agent (who has its own read rules) are not bound here.
+ * key with `own` reach is bound to its own seats, whatever else the request
+ * carries, unless an agent token beside it resolved to a live agent (who has
+ * its own read rules). A key with `all` reach and the person are not bound.
  *
  * @param facts - The request's facts.
  */
 export function seatScopeOf(
   facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'>
 ): SeatScope | undefined {
-  const principal = readCallerPrincipal(facts);
+  if (isLiveAgent(facts.agentIdentity)) return undefined;
+  // Read with no agent claim: an agent header alone never moves a key off its seats.
+  const principal = readCallerPrincipal({ ...facts, headers: {}, agentIdentity: undefined });
   if (principal.kind !== 'program') return undefined;
   return programReachOf(principal.keyId) === 'all'
     ? undefined

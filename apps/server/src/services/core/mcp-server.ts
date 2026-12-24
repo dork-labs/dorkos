@@ -143,23 +143,17 @@ export function createExternalMcpServer(
   // `agentIdentityPresented` rides on its own, and that is the whole of DOR-1361
   // on this surface: an agent whose token resolves to nothing signs in as nobody,
   // so it produces neither of the other two facts, and without this one
-  // `callerAuthor` would answer with the install owner.
-  const caller = facts;
-  registerCapabilitiesAsMcpTools(
-    server,
-    capabilityRegistry,
-    'external',
-    caller,
-    hiddenToolNames,
-    seatScope
-  );
+  // `callerAuthor` would answer with the install owner. The seat scope rides too, so every
+  // chat read on this server meets the caller's seats (spec `send-to-an-agent` §8.7).
+  const caller = { ...facts, ...(seatScope ? { seatScope } : {}) };
+  registerCapabilitiesAsMcpTools(server, capabilityRegistry, 'external', caller, hiddenToolNames);
 
   // ── Read-only resources ──────────────────────────────────────────────────
   // Same call the in-session server makes. This surface has no per-request `cwd`
   // to key on, so reads are scoped to the server's own default project.
-  // The agent resources read by who is calling; the catalog resource shows this
-  // caller what its calls may use (member-checks §7.4).
-  registerDorkOsResources(server, deps, capabilityRegistry, deps.defaultCwd, facts, () => caller);
+  // The agent resources read by who is calling, the session resources by its seats; the
+  // catalog resource shows this caller what its calls may use (member-checks §7.4).
+  registerDorkOsResources(server, deps, capabilityRegistry, deps.defaultCwd, caller, () => caller);
 
   return server;
 }

@@ -1,26 +1,28 @@
 /**
  * The census of chat doors (spec `send-to-an-agent` §8.7, P51, DOR-5325):
- * every route the server answers and every outside MCP tool that takes a chat
- * id or carries a chat's content must have a stated answer for a key with
+ * every route the server answers and every capability (on any door: its REST
+ * path, `/invoke` and `/mcp`) that takes a chat id or carries a chat's content must have a stated answer for a key with
  * `own` reach (seat check, or the person's only), or be named as no chat door
  * with why. A new door with no answer fails here, so it is closed until
  * someone states one.
  *
  * Routes come from the route census baseline, which `http/__tests__/route-census.test.ts`
- * keeps equal to what the real server serves; tools from the registry.
+ * keeps equal to what the real server serves; capabilities from the registry, by
+ * what their input and output name.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { composeCapabilityRegistryForDocs } from '../../../services/core/self-description/dorkos-registry.js';
-import { capabilityMcpInputObject } from '../../../services/core/capabilities/mcp-projection.js';
 import {
+  CHAT_CAPABILITIES,
   chatDoorOf,
-  MCP_CHAT_TOOLS,
+  MCP_CHAT_RESOURCES,
   NEW_CHAT_DOOR,
   doorMatches,
+  NOT_CHAT_CAPABILITIES,
   NOT_CHAT_DOORS,
-  NOT_CHAT_TOOLS,
   PERSON_DOORS,
   SEAT_DOORS,
 } from '../chat-doors.js';
@@ -30,8 +32,24 @@ const BASELINE = path.resolve(__dirname, '../../../http/__tests__/route-census.b
 /** A route that looks like a chat door by what its path names. */
 const LOOKS_LIKE_A_CHAT = /session|chat|transcript|approvals|^GET \/api\/events$/i;
 
-/** A tool that looks like a chat door: it names a chat, or reads one. */
-const TOOL_NAMES_A_CHAT = /^(sessionId|sessionIds|chatId|session)$/;
+/** A field that names a chat or carries one: in a capability's input or anywhere in its output. */
+const NAMES_A_CHAT = /^(sessionId|sessionIds|chatId|chatIds|session|sessions|chats|transcript)$/;
+
+/** Every property name anywhere in a schema, read off its JSON Schema. */
+function fieldNames(schema: z.ZodType, io: 'input' | 'output'): Set<string> {
+  const names = new Set<string>();
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== 'object') return;
+    const record = node as Record<string, unknown>;
+    if (record.properties && typeof record.properties === 'object') {
+      for (const key of Object.keys(record.properties)) names.add(key);
+    }
+    Object.values(record).forEach(walk);
+  };
+  walk(z.toJSONSchema(schema, { io, unrepresentable: 'any' }));
+  return names;
+}
 
 /** Whether a route is named as no chat door. */
 function notAChatDoor(method: string, routePath: string): boolean {
@@ -86,21 +104,37 @@ describe('chat doors census', () => {
     expect(unused.map((door) => door.door)).toEqual([]);
   });
 
-  it('answers every outside MCP tool that names a chat', () => {
+  it('answers every capability that names a chat or carries one, on every door', () => {
     const registry = composeCapabilityRegistryForDocs();
-    const chatTools = registry.capabilities
-      .filter((capability) => capability.surfaces.mcp?.servers.includes('external'))
-      .filter((capability) =>
-        Object.keys(capabilityMcpInputObject(capability).shape).some((key) =>
-          TOOL_NAMES_A_CHAT.test(key)
-        )
+    const chatCapabilities = registry.capabilities
+      .filter(
+        (capability) =>
+          capability.surfaces.http?.path.includes('{sessionId}') ||
+          [
+            ...fieldNames(capability.input, 'input'),
+            ...fieldNames(capability.output, 'output'),
+          ].some((key) => NAMES_A_CHAT.test(key))
       )
       .map((capability): string => capability.id)
       .sort();
     expect(
-      chatTools.filter((id) => MCP_CHAT_TOOLS[id] === undefined && NOT_CHAT_TOOLS[id] === undefined)
+      chatCapabilities.filter(
+        (id) => CHAT_CAPABILITIES[id] === undefined && NOT_CHAT_CAPABILITIES[id] === undefined
+      )
     ).toEqual([]);
-    const named = [...Object.keys(MCP_CHAT_TOOLS), ...Object.keys(NOT_CHAT_TOOLS)];
-    expect(named.filter((id) => !chatTools.includes(id))).toEqual([]);
+    const named = [...Object.keys(CHAT_CAPABILITIES), ...Object.keys(NOT_CHAT_CAPABILITIES)];
+    expect(named.filter((id) => !chatCapabilities.includes(id))).toEqual([]);
+  });
+
+  it('answers every outside MCP resource that lists or reads a chat', () => {
+    const dir = path.resolve(__dirname, '../../../services/core/mcp-resources');
+    const uris = readdirSync(dir)
+      .filter((file) => file.endsWith('.ts'))
+      .flatMap((file) => [
+        ...readFileSync(path.join(dir, file), 'utf8').matchAll(/'(dorkos:\/\/[^']+)'/g),
+      ])
+      .map((match) => match[1]!)
+      .filter((uri) => /session|chat|transcript/i.test(uri));
+    expect(new Set(uris)).toEqual(new Set(Object.keys(MCP_CHAT_RESOURCES)));
   });
 });
