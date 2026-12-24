@@ -55,6 +55,7 @@ import { PermissionError, type PermissionService } from './permission-service.js
 import { readAgentOutsideText, readOutsideTextOverview } from './outside-text-writes.js';
 import { listTrustedSources } from './trusted-source-writes.js';
 import { viewMcpTrustCandidatesCapability } from './mcp-trust/trusted-mcp-candidates.js';
+import { permissionWriteCapabilities } from './doors/permission-write-capabilities.js';
 
 /** What the running server teaches these reads to read from. */
 export interface AgentPermissionViews {
@@ -361,7 +362,7 @@ const viewTrustedSourcesCapability = defineCapability({
   },
 });
 
-/** The permission reads the app's Permissions and profile pages make. */
+/** The permission reads the app's Permissions and profile pages make, and three of its writes. */
 export const permissionViewsDomain: CapabilityDomain = {
   name: 'permissions',
   capabilities: [
@@ -374,5 +375,6 @@ export const permissionViewsDomain: CapabilityDomain = {
     viewAgentOutsideTextCapability,
     viewTrustedSourcesCapability,
     viewMcpTrustCandidatesCapability,
+    ...permissionWriteCapabilities,
   ],
 };

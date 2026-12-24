@@ -52,4 +52,33 @@ export class ComputerFaces<Mac> {
     }
     return { kind: 'remote', computerId, face };
   }
+
+  /**
+   * Let go of a run's sent start on a computer's face, its prompt blocks with
+   * it: the run is back in line or decided, so its next start renders fresh.
+   * A computer with no face yet sent nothing to let go of.
+   *
+   * @param computerId - The computer's channel id.
+   * @param runId - The run.
+   */
+  release(computerId: string, runId: string): void {
+    this.remote.get(computerId)?.release(runId);
+  }
+}
+
+let installed: Pick<ComputerFaces<unknown>, 'release'> | null = null;
+
+/**
+ * Install this home's faces, so the status handler can let go of a run it
+ * puts back in line. Startup calls it once; `null` withdraws it.
+ *
+ * @param faces - The faces startup composed.
+ */
+export function installComputerFaces(faces: Pick<ComputerFaces<unknown>, 'release'> | null): void {
+  installed = faces;
+}
+
+/** This home's faces, or `null` where none were composed (an agent computer, a test). */
+export function computerFaces(): Pick<ComputerFaces<unknown>, 'release'> | null {
+  return installed;
 }

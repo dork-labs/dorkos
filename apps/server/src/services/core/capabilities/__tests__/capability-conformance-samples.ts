@@ -366,6 +366,9 @@ export function conformanceSampleInputs(
     'permissions.view_agent_outside_text': { id: 'conformance-agent' },
     'permissions.view_trusted_sources': {},
     'permissions.view_mcp_trust_candidates': {},
+    'permissions.set_preset': { preset: 'careful', surface: 'settings' },
+    'permissions.set_defaults': { areas: { tasks: 'ask' }, surface: 'settings' },
+    'permissions.undo_change': { eventId: 'conformance-event' },
     // Valid input; each person-only door refuses the anonymous call before it runs.
     'mcp.check_global_args': { args: ['--verbose'] },
     'mcp.add_global_server': {

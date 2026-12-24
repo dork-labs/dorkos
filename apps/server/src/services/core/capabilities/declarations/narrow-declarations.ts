@@ -135,6 +135,10 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   // Removing a group of Relay's dead letters (DOR-4978): its signed row keeps the account-owner
   // bar, and no rule.
   ['relay.remove_dead_letters', 'handler-rules'],
+  // The preset and the defaults (DOR-4978): signed `handler-rules` rows behind the
+  // decision-authority bar whose handler keeps `no-raise`, in the hold's `when`.
+  ['permissions.set_preset', 'handler-rules'],
+  ['permissions.set_defaults', 'handler-rules'],
 ]);
 
 /**
@@ -227,8 +231,8 @@ export function assertNarrowDeclarations(
   const { id } = capability;
   assertCallerBar(capability);
   assertRoomCaller(capability);
-  assertStepUpHold(capability);
   assertTryFirst(capability);
+  assertStepUpHold(capability);
   assertGateActionId(capability);
   assertRequires(capability);
   assertExperiment(capability);
@@ -287,7 +291,7 @@ export function assertNarrowDeclarations(
  * bar names its own fixed words: `account-decision` its `owner_only`
  * sentence, `person` and `this-computer` their person copy, `account-owner` and
  * `person-at-this-computer` their two whole sentences, `front-door` its subject, `local-browser`
- * at most one person sentence; no bar takes
+ * at most one person sentence, `decision-authority` its one fixed sentence; no bar takes
  * another's.
  *
  * @param capability - The capability being composed.

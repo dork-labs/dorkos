@@ -4,7 +4,8 @@
  * bars, each with the surface's own two sentences (`http.accountOwnerCopy`,
  * `http.personAtThisComputerCopy`); the `front-door` bar, for the surface's declared
  * subject (`http.frontDoorSubject`); and the `local-browser` bar, with the surface's person
- * sentence where it names one (`http.localBrowserPersonOnly`). Each runs on the real inbound
+ * sentence where it names one (`http.localBrowserPersonOnly`); and the `decision-authority` bar,
+ * in its one sentence. Each runs on the real inbound
  * request the dispatcher hands it (`capability-dispatch.ts`), on the REST path and on `/invoke`
  * alike, and on a pass mints that bar's own pass, never a person proof.
  *
@@ -21,6 +22,7 @@ import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-bar.js';
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { assessLocalBrowser } from '../lib/http/local-browser-bar.js';
+import { assessDecisionAuthority } from '../lib/http/decision-authority-bar.js';
 import {
   accountOwnerPassed,
   frontDoorPassed,
@@ -31,6 +33,7 @@ import {
   type AccountDecisionPass,
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
+import { decisionAuthorityPassed } from '../services/core/capabilities/context/decision-authority-pass.js';
 
 /** The passes a caller bar mints, as `registry.invoke` takes them. */
 export interface CallerBarPasses {
@@ -135,8 +138,26 @@ function localBrowserCheck(http: HttpSurface): CallerBarCheck {
 }
 
 /**
- * The `person`, `this-computer`, `account-owner`, `person-at-this-computer`, `front-door` or
- * `local-browser` bar for a surface that declares one, or `undefined`.
+ * The `decision-authority` bar: the permission writes' two bars on the real request. Its pass
+ * carries the posture and the signed-in account, so the write records who made it; the tag names
+ * the posture, so a confirm under another posture is refused.
+ */
+function decisionAuthorityCheck(): CallerBarCheck {
+  return (facts) => {
+    const outcome = assessDecisionAuthority(facts);
+    if (!outcome.ok) return { ok: false, problem: outcome.problem };
+    const caller = callerOf(facts);
+    return {
+      ok: true,
+      tag: `decision-authority-bar:${caller}:${outcome.posture}`,
+      passes: { personBar: decisionAuthorityPassed(caller, outcome.posture, facts.user?.userId) },
+    };
+  };
+}
+
+/**
+ * The `person`, `this-computer`, `account-owner`, `person-at-this-computer`, `front-door`,
+ * `local-browser` or `decision-authority` bar for a surface that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
  */
@@ -146,6 +167,7 @@ export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
   if (bar === 'person-at-this-computer') return personAtThisComputerCheck(http);
   if (bar === 'front-door') return frontDoorCheck(http);
   if (bar === 'local-browser') return localBrowserCheck(http);
+  if (bar === 'decision-authority') return decisionAuthorityCheck();
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {

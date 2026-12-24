@@ -52,6 +52,12 @@
  *   (`operator_only`), then the agent bar and, where a session is asked for, this computer's owner
  *   (`owner_only`), in {@link LOCAL_BROWSER_BAR_SENTENCES}; then, for a surface that names one of
  *   {@link LOCAL_BROWSER_PERSON_ONLY}, the person here (`person_only`) in that sentence.
+ * - `decision-authority`: the bars every permission write runs (`lib/http/decision-authority-bar.ts`,
+ *   DOR-4978): `resolveDecisionAuthority` (never an agent, by its header or its token, and never the
+ *   holder of an approval token; with login on, a signed-in person, else `401 unauthenticated`),
+ *   then `requireOperatorCookieUnderLogin` (with login on, a browser session, never an API key),
+ *   each refused in {@link DECISION_AUTHORITY_REFUSAL}. Its pass carries the posture it rests on,
+ *   which the write records as who made it.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -63,7 +69,12 @@ export type HttpCallerBar =
   | 'account-owner'
   | 'person-at-this-computer'
   | 'front-door'
-  | 'local-browser';
+  | 'local-browser'
+  | 'decision-authority';
+
+/** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
+export const DECISION_AUTHORITY_REFUSAL =
+  'Only a person can change permissions. Agents can ask the person.';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
 export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
@@ -81,7 +92,7 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
  * audience check reads the pass instead: the person bars ({@link runsPersonBar}),
- * `account-owner`, `person-at-this-computer`, `front-door` and `local-browser`.
+ * `account-owner`, `person-at-this-computer`, `front-door`, `local-browser` and `decision-authority`.
  *
  * @param bar - A capability's declared bar, if any.
  */
@@ -91,7 +102,8 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
     bar === 'account-owner' ||
     bar === 'person-at-this-computer' ||
     bar === 'front-door' ||
-    bar === 'local-browser'
+    bar === 'local-browser' ||
+    bar === 'decision-authority'
   );
 }
 
@@ -263,11 +275,15 @@ export interface PersonAtThisComputerCopy {
  * - `what a chat connection may do`: turning a chat connection back on
  *   (`relay.turn_on_connection`, once `PUT /api/relay/adapters/:id/enabled`), and the
  *   connection routes that stay by hand.
+ * - `what agents may do`: a raise of the preset or the defaults, or an Undo
+ *   (`permissions.set_preset`, `permissions.set_defaults`, `permissions.undo_change`, DOR-4978),
+ *   as `routes/permissions.ts` held them.
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
   'remote access',
   'what a chat connection may do',
+  'what agents may do',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */

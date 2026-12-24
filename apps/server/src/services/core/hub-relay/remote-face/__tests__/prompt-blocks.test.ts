@@ -90,4 +90,59 @@ describe('buildPromptBlocks', () => {
     });
     expect(JSON.stringify(blocks)).not.toContain('disk gone');
   });
+
+  it('sends the plain message, never the provider’s own, for a snapshot that answers an error', async () => {
+    const raw = 'EACCES: permission denied, open /agents/agent-1/.dork/MEMORY.md';
+    const { facts: plain } = port({
+      memorySnapshot: () => Promise.reject(new Error('disk gone')),
+    });
+    const thrown = await buildPromptBlocks(plain, {
+      request: { agentId: AGENT },
+      computerId: 'computer-1',
+      placement: () => 'computer-1',
+      agentHome: HOME,
+    });
+    const { facts } = port({
+      memorySnapshot: async () => ({
+        status: 'error',
+        content: '',
+        bytes: 0,
+        truncated: false,
+        error: raw,
+      }),
+    });
+    const blocks = await buildPromptBlocks(facts, {
+      request: { agentId: AGENT },
+      computerId: 'computer-1',
+      placement: () => 'computer-1',
+      agentHome: HOME,
+    });
+    expect(JSON.stringify(blocks)).not.toContain('EACCES');
+    expect(blocks.memory?.snapshot).toEqual(thrown.memory?.snapshot);
+    expect(blocks.memory?.notesLine).toBe('Notes: deploys.md');
+  });
+
+  it('sends no memory, and never reads it, for an agent whose manifest turns memory off', async () => {
+    const { facts, reads } = port();
+    const blocks = await buildPromptBlocks(facts, {
+      request: { agentId: AGENT },
+      computerId: 'computer-1',
+      placement: () => 'computer-1',
+      agentHome: HOME,
+      manifest: { conventions: { memory: false } },
+    });
+    expect(blocks).toEqual({ unmarkedTurnClause: 'carries no outsider mark' });
+    expect(reads.memory).toBe(0);
+    // Left on, or not set, it goes as before.
+    for (const manifest of [{ conventions: { memory: true } }, { conventions: {} }, {}]) {
+      const on = await buildPromptBlocks(port().facts, {
+        request: { agentId: AGENT },
+        computerId: 'computer-1',
+        placement: () => 'computer-1',
+        agentHome: HOME,
+        manifest,
+      });
+      expect(on.memory?.snapshot).toEqual(SNAPSHOT);
+    }
+  });
 });

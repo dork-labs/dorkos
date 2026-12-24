@@ -58,6 +58,21 @@ export interface NetworkRuleProof {
 export const NETWORK_REACH_PROOFS: Readonly<
   Record<string, Readonly<Partial<Record<NetworkProofKey, NetworkRuleProof>>>>
 > = {
+  // The preset and the defaults keep no-raise in their hold's `when` (DOR-4978).
+  'PUT /api/permissions/preset': {
+    'no-raise': {
+      file: 'routes/__tests__/permissions-network.test.ts',
+      rest: 'refuses Trusted, and Careful that brings agents along',
+      invoke: 'refuses Trusted from the network on /invoke',
+    },
+  },
+  'PATCH /api/permissions/defaults': {
+    'no-raise': {
+      file: 'routes/__tests__/permissions-network.test.ts',
+      rest: 'takes a tighter area, and refuses loosening it back or removing the change',
+      invoke: 'refuses loosening an area from the network on /invoke',
+    },
+  },
   'POST /api/connectors/connections/:connectionId/pause': {
     'owner-lowers': {
       file: 'routes/__tests__/connection-network-lowering.test.ts',

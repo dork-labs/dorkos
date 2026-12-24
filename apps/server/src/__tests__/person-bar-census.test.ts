@@ -46,7 +46,9 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/approvals.ts': ['decisionAuthority', 'requirePersonToDecide'],
   'routes/approval-person-bars.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
   'routes/session-answers.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
-  'routes/permissions.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
+  // The permission writes' two bars, shared by the hand routes and the mount (DOR-4978).
+  'routes/permissions.ts': ['assessDecisionAuthority'],
+  'lib/http/decision-authority-bar.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
   'middleware/agent-execution-gate.ts': ['clearsTheAgentBar'],
   'routes/agents.ts': ['trustedCaller'],
   'routes/tasks.ts': ['clearsTheAgentBar'],

@@ -7,7 +7,8 @@
  *    can't vouch for, read back by the computer's own frame reader.
  * 2. Placement is the home's record, read when the start is sent, and never
  *    taken from anything the computer reports.
- * 3. A placement change during a turn sends nothing new for that turn.
+ * 3. A resend of an attempt the computer never acknowledged carries exactly
+ *    the blocks it first carried, whatever changed since.
  */
 import { describe, expect, it } from 'vitest';
 import { renderProvenanceSuffix } from '@dorkos/memory';
@@ -57,8 +58,11 @@ const FACTS: PromptBlockFacts = {
   unmarkedTurnClause: () => 'carries no outsider mark',
 };
 
-/** A computer connection that answers every request and keeps each frame's text. */
-function recordingChannel() {
+/**
+ * A computer connection that keeps each frame's text and answers every
+ * request, or, with `answers` false, never answers a start (lost on the wire).
+ */
+function recordingChannel(answers = true) {
   const frames: string[] = [];
   const channel: RulesChannel = {
     computerId: HERE,
@@ -66,6 +70,9 @@ function recordingChannel() {
       const text = encode('c1')!;
       frames.push(text);
       const op = (JSON.parse(text) as { request: { op: string } }).request.op;
+      if (!answers && op === 'turn.start') {
+        return { ok: false, error: { status: 503, code: 'internal', message: 'no answer' } };
+      }
       return {
         ok: true,
         body: parse(op === 'rules.put' ? { runId: RUN, version: 1 } : { accepted: true }),
@@ -170,19 +177,19 @@ describe('the memory block on the wire (Security, W15)', () => {
     expect(decodedOnComputer(starts(other.frames)[0]!).memory).toBeUndefined();
   });
 
-  it('sends nothing new for a turn when placement changes during it', async () => {
+  it('resends an attempt the computer never acknowledged with exactly the blocks it first carried', async () => {
     const placement = { placedOn: HERE as string | null };
     const reads = { count: 0 };
-    const { channel, frames } = recordingChannel();
+    const { channel, frames } = recordingChannel(false);
     const face = faceOver(channel);
     const start = startWith(placement, reads);
-    await face.start(start);
+    await expect(face.start(start)).resolves.toMatchObject({ kind: 'no_answer' });
     const first = decodedOnComputer(starts(frames)[0]!);
 
     // The rules copy is acknowledged off this lane, so the start is the one frame here.
     placement.placedOn = 'computer-2';
     expect(frames).toHaveLength(1);
-    // A start sent again for the same run (a reconnect) carries exactly what it first carried.
+    // The same attempt sent again (lost on the wire) is the same start, so `already_held` holds.
     await face.start(start);
     expect(reads.count).toBe(1);
     expect(decodedOnComputer(starts(frames)[1]!)).toStrictEqual(first);
