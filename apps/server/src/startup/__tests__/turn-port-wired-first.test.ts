@@ -16,10 +16,26 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const SRC = path.resolve(__dirname, '../..');
 const read = (file: string): string => fs.readFileSync(path.join(SRC, file), 'utf8');
+
+/** The body of the function a file declares under `name`, as written; fails when there is none. */
+function bodyOf(file: string, name: string): string {
+  const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true);
+  let body: string | undefined;
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === name && node.body) {
+      body = node.body.getText(source);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  expect(body, `${file} declares ${name}`).toBeDefined();
+  return body!;
+}
 
 /** Where `needle` first appears in `source`; fails when it does not. */
 function at(source: string, needle: string): number {
@@ -32,9 +48,13 @@ describe('start-up wires the turn port before its callers can run', () => {
   const boot = read('index.ts');
 
   it('hands the chat stop in before the chat message service exists', () => {
-    expect(read('startup/steps/core-stores.ts')).toContain('wireTurnUsage();');
-    expect(read('startup/steps/session-services.ts')).toContain('wireChatMessaging(');
-    expect(read('startup/compose/computer.ts')).toContain('return wireSessionServices(');
+    expect(bodyOf('startup/steps/core-stores.ts', 'wireCoreStores')).toContain('wireTurnUsage();');
+    expect(bodyOf('startup/steps/session-services.ts', 'wireSessionServices')).toContain(
+      'wireChatMessaging('
+    );
+    expect(bodyOf('startup/compose/computer.ts', 'startSessionServices')).toContain(
+      'return wireSessionServices('
+    );
     expect(at(boot, 'await wireCoreStores(')).toBeLessThan(
       at(boot, 'computer.startSessionServices(')
     );
@@ -44,8 +64,12 @@ describe('start-up wires the turn port before its callers can run', () => {
     const views = read('startup/space-views.ts');
     expect(views).toMatch(/stopTurn: \(sessionId, runtime\) => stopChatTurn\(/u);
     expect(views).toContain('answerTurn: answerChatTurn');
-    expect(read('startup/steps/core-routes.ts')).toContain('wireSessionRelayStep(');
-    expect(read('startup/steps/after-listen.ts')).toContain('keepSessionRelayUp();');
+    expect(bodyOf('startup/steps/core-routes.ts', 'mountCoreRoutes')).toContain(
+      'wireSessionRelayStep('
+    );
+    expect(bodyOf('startup/steps/after-listen.ts', 'startAfterListen')).toContain(
+      'keepSessionRelayUp();'
+    );
     expect(at(boot, 'mountCoreRoutes(refs')).toBeLessThan(at(boot, 'startMainListener('));
     expect(at(boot, 'startMainListener(')).toBeLessThan(at(boot, 'await startAfterListen('));
   });
