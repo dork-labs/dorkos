@@ -235,6 +235,30 @@ describe('the turn’s end with background work', () => {
     expect(home.views.live(runId(1))).toBeNull();
   });
 
+  it('refuses a background copy no turn end signed: nothing is sent, and none is renewed', async () => {
+    const home = new HomeRules(ports(), () => 0);
+    const ack = acking();
+    const background: RulesCopyRun = {
+      ...run(1),
+      phase: 'background',
+      backgroundWorkIds: ['task-1'],
+      deadlineMs: CEILING,
+    };
+    await expect(home.putRules(ack.end, background)).resolves.toEqual({
+      ok: false,
+      reason: 'no_turn_end',
+    });
+    expect(ack.sent).toEqual([]);
+    expect(home.views.live(runId(1))).toBeNull();
+
+    // A background view the home holds no turn end for is forgotten, never renewed.
+    const signed = signRulesCopy(background, ports());
+    if (!signed.ok) throw new Error(signed.reason);
+    home.views.note(signed.value.copy);
+    expect(home.renewalsFor(COMPUTER)).toEqual([]);
+    expect(home.views.live(runId(1))).toBeNull();
+  });
+
   it('drops a copy whose turn ended past the deadline already', async () => {
     const home = new HomeRules(ports(), () => CEILING + 1);
     const ack = acking();
