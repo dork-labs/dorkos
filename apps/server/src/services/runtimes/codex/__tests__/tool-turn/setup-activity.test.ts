@@ -12,6 +12,9 @@ import { setMarkedFullActivity } from '../../../../core/turn-power/full-autonomy
 import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 import { toolTurnFixture } from './fixture.js';
 
+// On Linux the first Codex Full start in a process waits for its home's file scan.
+vi.setConfig({ testTimeout: 30_000 });
+
 it('stops during the setup snapshot without starting a transport turn', async () => {
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {

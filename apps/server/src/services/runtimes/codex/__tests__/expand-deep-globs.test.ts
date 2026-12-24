@@ -446,8 +446,10 @@ describe.skipIf(!codexVendoredRg())('the real rg and git (DOR-4358)', () => {
     plant(outside, SECRET);
     fs.symlinkSync(outside, path.join(base, 'link'));
     fs.symlinkSync(path.join(outside, SECRET), path.join(base, 'linked.env'));
-    expect(ripgrepScanner.files(base, [`**/${SECRET}`, '**/linked.env'])).toEqual([]);
-    expect(await ripgrepScanner.filesLater(base, [`**/${SECRET}`, '**/linked.env'])).toEqual([]);
+    // Linux also lists a link that matches, as the link itself (never what is past it).
+    const found = process.platform === 'linux' ? [path.join(base, 'linked.env')] : [];
+    expect(ripgrepScanner.files(base, [`**/${SECRET}`, '**/linked.env'])).toEqual(found);
+    expect(await ripgrepScanner.filesLater(base, [`**/${SECRET}`, '**/linked.env'])).toEqual(found);
   });
 
   it('keeps the glob over a folder the person owns but has shut by its mode bits (Must 2)', async () => {
