@@ -37,6 +37,7 @@ import {
 import type { RunEndingDetail, RunStopRequest, RunStore, TurnRun } from './run-store.js';
 import type { SpaceTurnPortDeps } from './turn-port.js';
 import { RUN_ENDS } from './run-turn-stream.js';
+import { stopRemoteRun } from './remote-runs/remote-run-face.js';
 
 /** The source's first withdrawal decision, including the Stop caller when known. */
 export interface StartWithdrawal {
@@ -282,7 +283,10 @@ export async function stopOneRun(
 ): Promise<InterruptReceipt | undefined> {
   const run = deps.runs.get(runId);
   if (!run) return undefined;
-  if (backgroundWorkId !== undefined) return deps.computer?.()?.stop(runId, backgroundWorkId);
+  if (backgroundWorkId !== undefined) {
+    const remote = await stopRemoteRun(deps.runs, runId, backgroundWorkId);
+    return remote ?? deps.computer?.()?.stop(runId, backgroundWorkId);
+  }
   if (RUN_ENDS.has(run.status)) return undefined;
   if (withdrawExtensionStart(deps.runs, run, { why: 'stopped', by }) !== undefined) return;
   if (run.status === 'queued' && withdrawRun(deps, runId, 'stopped')) return undefined;
@@ -291,8 +295,9 @@ export async function stopOneRun(
     ...(by !== undefined ? { by } : {}),
   });
   const computer = deps.computer?.();
-  if (request?.runId !== runId || !computer || run.status === 'starting') return undefined;
-  const receipt = await computer.stop(runId);
+  if (request?.runId !== runId || run.status === 'starting') return undefined;
+  // A run another computer owns is stopped there, never at this Mac (W16).
+  const receipt = (await stopRemoteRun(deps.runs, runId)) ?? (await computer?.stop(runId));
   if (receipt) writeStopReceipt(deps.runs, request, receipt);
   return receipt;
 }

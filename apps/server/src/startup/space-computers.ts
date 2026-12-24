@@ -139,6 +139,16 @@ export function wireComputerReads(db: Db) {
       const record = id === null ? undefined : spaceComputerStore()?.get(id);
       return record && record.unlinkedAt === null ? record.channelComputerId : null;
     },
+    /**
+     * The record id of the computer on a channel, or `null` when the home has no linked record
+     * of it: what its native cards are keyed by (W16).
+     */
+    hostOfChannel(computerId: string): string | null {
+      const linked = spaceComputerStore()
+        ?.all()
+        .find((one) => one.channelComputerId === computerId && one.unlinkedAt === null);
+      return linked?.id ?? null;
+    },
     /** The computer an agent is placed on, as a host reference, or `undefined`. */
     placementHostOf(agentId: string): string | undefined {
       const placed = placements.placement(agentId);

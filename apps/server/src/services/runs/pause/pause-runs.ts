@@ -9,13 +9,16 @@
  * The computer's answer is information only (condition 5): a receipt is
  * written only on a run the space itself wrote a request on, and nothing in
  * it touches the pause. Who asked (`by`) is the space's own pause record's,
- * never the computer's (Security Must 2).
+ * never the computer's (Security Must 2). A live run another computer owns is
+ * stopped through that computer's face (`turn.stop`, W16); this Mac's face is
+ * asked only about its own runs.
  *
  * @module services/runs/pause/pause-runs
  */
 import { logger } from '../../../lib/logger.js';
 import type { RunStore } from '../run-store.js';
 import { writeStopReceipt, writeStopRequest, type StopRequestRef } from '../run-stops.js';
+import { isRemoteRun, stopRemoteRun } from '../remote-runs/remote-run-face.js';
 
 /**
  * The part of the computer face a pause uses (`ComputerTurnPort.pause`), as
@@ -102,9 +105,18 @@ async function stopRunsForPause(
       failed(err, run.id);
     }
   }
-  const answer = await deps.computer?.pause?.({ ...pause }, [...asked.keys()]);
+  // A run another computer owns is stopped through that computer's face, never this Mac's (W16).
+  const remote = [...asked.keys()].filter((runId) => isRemoteRun(deps.store, runId));
+  const local = [...asked.keys()].filter((runId) => !remote.includes(runId));
+  const answer = await deps.computer?.pause?.({ ...pause }, local);
+  const remoteRuns = await Promise.all(
+    remote.map(async (runId) => ({
+      runId,
+      outcome: (await stopRemoteRun(deps.store, runId))?.outcome ?? 'unconfirmed',
+    }))
+  );
   const stoppedChats = new Set<string>();
-  for (const run of answer?.runs ?? []) {
+  for (const run of [...(answer?.runs ?? []), ...remoteRuns]) {
     const mine = asked.get(run.runId);
     if (!mine) continue;
     writeStopReceipt(deps.store, mine.ref, { outcome: run.outcome });

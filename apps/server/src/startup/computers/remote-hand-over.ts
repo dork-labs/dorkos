@@ -24,7 +24,11 @@ import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import type { TurnPromptBlocks } from '@dorkos/shared/wire/turns';
 import type { ServerRole } from '../../lib/server-role.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
-import { computerConnection, homeComputers } from '../../services/core/hub-relay/index.js';
+import {
+  computerConnection,
+  forwardingRuntimes,
+  homeComputers,
+} from '../../services/core/hub-relay/index.js';
 import {
   ComputerFaces,
   installComputerFaces,
@@ -62,6 +66,7 @@ import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
+import { composeRemoteRunControls } from './remote-run-controls.js';
 
 /** A run the home still counts as live. */
 const LIVE = new Set(['starting', 'started', 'running']);
@@ -310,9 +315,12 @@ function remoteHandOver(
       channel: () => liveChannel(computerId),
       latest: () => homeComputers.reports.latest(computerId)?.runs ?? null,
       rules: rules.home,
+      hostId: () => computers.hostOfChannel(computerId),
+      cards: () => forwardingRuntimes.nativeCards,
     })
   );
   installComputerFaces(faces);
+  composeRemoteRunControls(computers, faces, rules.home);
   const placementOf = (agentId: string) => {
     const placed = computers.placedOn(agentId);
     if (!placed) return null;

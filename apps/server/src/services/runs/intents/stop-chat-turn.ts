@@ -9,7 +9,8 @@
  * computer face, which asks only that run's turn. A turn the port did not
  * start (one its runtime opened by itself, or a compaction) has nothing there
  * to stop, so the caller's runtime interrupt is asked instead, exactly as the
- * caller asked it before.
+ * caller asked it before. A run another computer owns is stopped through
+ * that computer's face (`turn.stop`, W16, `remote-run-face.ts`).
  *
  * @module services/runs/intents/stop-chat-turn
  */
@@ -17,6 +18,7 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import { getRunRecord, recordStopReceipt, recordStopRequest } from '../index.js';
 import type { RunStopRequest } from '../run-store.js';
+import { stopRemoteRun } from '../remote-runs/remote-run-face.js';
 
 /** The runtime a turn the port did not start is stopped at, or that stop already bound to its chat. */
 export type ChatTurnFallback<R extends { outcome: string } = InterruptReceipt> =
@@ -59,7 +61,10 @@ export async function stopChatTurn<R extends { outcome: string } = InterruptRece
   const request =
     underWayOnly && !turnUnderWay(sessionId) ? undefined : recordStopRequest(sessionId, asked);
   try {
-    const viaPort = request ? await getRunRecord()?.computer()?.stop(request.runId) : undefined;
+    const record = getRunRecord();
+    // A run another computer owns is stopped there, never at this Mac (W16).
+    const remote = request && record ? await stopRemoteRun(record.store, request.runId) : undefined;
+    const viaPort = remote ?? (request ? await record?.computer()?.stop(request.runId) : undefined);
     const receipt = viaPort ?? (await interrupt());
     recordStopReceipt(request, receipt);
     return receipt;

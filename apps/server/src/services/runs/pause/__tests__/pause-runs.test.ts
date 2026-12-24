@@ -2,11 +2,13 @@
  * A pause's stop in space code (spec `computer-side-starts-alone` §5.6, §4.4;
  * Security M1a, conditions 4 and 5). Real SQLite; the computer is a double.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RunStore, type TurnRun } from '../../run-store.js';
 import { pauseRunsOf, type PauseFace, type PauseOrder } from '../pause-runs.js';
+import { installRemoteRunRouting } from '../../remote-runs/remote-run-face.js';
+import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 
 const BOOT = '01BOOTAAAAAAAAAAAAAAAAAAAA';
 const SCOUT = '01SCOUTAGENTULID0000000000';
@@ -94,5 +96,53 @@ describe('a pause’s stop, in the space’s order', () => {
     expect(pauseRequests(theirs.id)).toHaveLength(0);
     expect(store.get(theirs.id)?.ending).not.toBe('stopped');
     expect(result.stoppedChats.size).toBe(0);
+  });
+});
+
+describe('a pause of an agent with a run on another computer (O20, W16)', () => {
+  const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
+  const REMOTE_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
+  afterEach(() => installRemoteRunRouting(null));
+
+  it('stops the remote run through its computer, and asks this Mac only about its own', async () => {
+    const here = runningRun('chat-here', SCOUT);
+    let away = store.create({
+      chatKey: 'chat-away',
+      status: 'queued',
+      openedBy: 'caller',
+      origin: null,
+      agentId: SCOUT,
+    });
+    away = store.move(away, 'starting', {
+      ownerEpoch: remoteRunOwner(HOST, REMOTE_BOOT),
+      leaseUntil: null,
+    });
+    away = store.move(away, 'started', { startedAt: store.stamp() });
+    const stopped: string[] = [];
+    installRemoteRunRouting({
+      leases: { currentSend: () => undefined },
+      controlsOf: () => ({
+        stop: async (runId) => {
+          stopped.push(`${runId}:${pauseRequests(runId).length}`);
+          return { outcome: 'closed', runtime: 'claude-code' };
+        },
+        answer: async () => false,
+      }),
+    });
+    const toldMac: string[][] = [];
+    const computer: PauseFace = {
+      async pause(_pause, runIds) {
+        toldMac.push([...runIds]);
+        return { runs: runIds.map((runId) => ({ runId, outcome: 'acked' })) };
+      },
+    };
+    const result = await pauseRunsOf({ store }, computer, ORDER);
+    expect(toldMac).toEqual([[here.id]]);
+    expect(stopped).toEqual([`${away.id}:1`]);
+    expect(pauseRequests(away.id)).toEqual([
+      expect.objectContaining({ outcome: 'closed', by: BY }),
+    ]);
+    expect(store.get(away.id)?.ending).toBe('stopped');
+    expect([...result.stoppedChats].sort()).toEqual(['chat-away', 'chat-here']);
   });
 });

@@ -1,0 +1,128 @@
+/**
+ * The stop and the answer of runs on other computers, composed for a home
+ * (spec `space-computer-contract` §5.2, §5.6, §6.1; step W16).
+ *
+ * - **Routing.** A run's stop or answer goes to the face of the computer its
+ *   owner names, found by the home's own record of that computer
+ *   (`remote-run-face.ts` checks the owner and the current send around it).
+ * - **The home's record of who.** Each stop and answer is written to the
+ *   audit log with the actor of the request's own scope (`recordAudit`),
+ *   naming the computer and the run; nothing the computer sends says who.
+ * - **A stricter change the computer did not acknowledge** in 5 seconds stops
+ *   the run (`turn.stop`, §5.6), as DorkOS's own stop.
+ * - **The computer is back.** Each applied status lets the computer's face
+ *   send what its stops and rules pushes still owe it.
+ *
+ * @module startup/computers/remote-run-controls
+ */
+import type { TurnAnswer } from '@dorkos/shared/turn-answer';
+import { logger } from '../../lib/logger.js';
+import { homeComputers } from '../../services/core/hub-relay/index.js';
+import type { ComputerFaces } from '../../services/core/hub-relay/remote-face/computer-faces.js';
+import type { RemoteComputerFace } from '../../services/core/hub-relay/remote-face/remote-face.js';
+import type { HomeRules } from '../../services/core/hub-relay/rules-copy/home-rules.js';
+import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
+import { getRunRecord } from '../../services/runs/index.js';
+import {
+  installRemoteRunRouting,
+  type RemoteRunControls,
+} from '../../services/runs/remote-runs/remote-run-face.js';
+import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
+
+/** What the controls read of the home's computer records. */
+interface ComputerRecords {
+  /** The channel id of the computer a `dork:host:` reference names, or `null`. */
+  channelOf(hostRef: string): string | null;
+}
+
+/** One audit row for a stop or an answer of a run on another computer. */
+function recordControl(
+  hostRef: string,
+  runId: string,
+  what: { action: string; summary: string; ok: boolean }
+): void {
+  recordAudit({
+    action: what.action,
+    operation: 'execute',
+    outcome: what.ok ? 'ok' : 'failed',
+    target: { type: 'run', id: runId, containerId: hostRef },
+    summary: what.summary,
+  });
+}
+
+/**
+ * One computer's face, with each stop and answer recorded on the home.
+ *
+ * @param face - The computer's remote face.
+ * @param hostRef - Its record, as a `dork:host:` reference.
+ * @internal Exported for testing.
+ */
+export function recordedControls(face: RemoteComputerFace, hostRef: string): RemoteRunControls {
+  return {
+    async stop(runId, backgroundWorkId) {
+      const receipt = await face.stop(runId, backgroundWorkId);
+      const ok = receipt.outcome === 'acked' || receipt.outcome === 'closed';
+      recordControl(hostRef, runId, {
+        action: 'hub.relay.turn.stop',
+        summary:
+          backgroundWorkId === undefined
+            ? `Stopped a turn on another computer (${receipt.outcome})`
+            : `Stopped a task on another computer (${receipt.outcome})`,
+        ok,
+      });
+      return receipt;
+    },
+    async answer(runId: string, interactionId: string, response: TurnAnswer) {
+      const applied = await face.answer(runId, interactionId, response);
+      const verb = response.kind === 'tool' && response.approved ? 'Allowed' : 'Answered';
+      recordControl(hostRef, runId, {
+        action: 'hub.relay.turn.answer',
+        summary: `${verb} a request from another computer${applied ? '' : ' (not applied)'}`,
+        ok: applied,
+      });
+      return applied;
+    },
+  };
+}
+
+/**
+ * Compose the stop and the answer of runs on other computers for this home.
+ *
+ * @param computers - The home's computer records.
+ * @param faces - The home's computer faces.
+ * @param rules - The home's rules copies.
+ */
+export function composeRemoteRunControls(
+  computers: ComputerRecords,
+  faces: Pick<ComputerFaces<unknown>, 'for' | 'statusApplied'>,
+  rules: Pick<HomeRules, 'onUnacknowledged'>
+): void {
+  installRemoteRunRouting({
+    leases: remoteRunLeases,
+    controlsOf: (hostRef) => {
+      const computerId = computers.channelOf(hostRef);
+      const face = computerId === null ? null : faces.for(computerId);
+      return face?.kind === 'remote' ? recordedControls(face.face, hostRef) : null;
+    },
+  });
+  // A stricter change not acknowledged in time stops the run, as DorkOS's own stop (§5.6).
+  rules.onUnacknowledged((put) => {
+    if (!put.stricter) return;
+    const system = auditTrail()?.accounts.system();
+    const by = system ? (`dork:${system.kind}:${system.accountId}` as const) : undefined;
+    void getRunRecord()
+      ?.port.stop(put.runId, by)
+      .catch((error: unknown) => {
+        logger.warn('[SpaceComputers] could not stop a run its computer left unacknowledged', {
+          error: (error as Error).name,
+        });
+      });
+  });
+  homeComputers.onReport((computerId) => {
+    void faces.statusApplied(computerId).catch((error: unknown) => {
+      logger.warn('[SpaceComputers] could not send what a computer was owed', {
+        error: (error as Error).name,
+      });
+    });
+  });
+}
