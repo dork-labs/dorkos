@@ -200,17 +200,8 @@
       "refuseFrontDoorChange": [
         {
           "class": "b",
-          "n": 2,
-          "reason": "front door: managed remote access and MCP servers for every agent, the front-door caller bar and its hand routes"
-        }
-      ]
-    },
-    "lib/http/person-at-this-computer-bar.ts": {
-      "requirePersonAtThisComputer": [
-        {
-          "class": "b",
           "n": 1,
-          "reason": "front door: restore/export config backups"
+          "reason": "front door: managed remote access, the front-door caller bar and its hand routes"
         }
       ]
     },
@@ -976,7 +967,7 @@
         {
           "class": "b",
           "n": 1,
-          "reason": "front door: hands the owner-exists answer to the MCP server switches capability, moved from routes/mcp-servers.ts (DOR-4978)"
+          "reason": "front door: hands whether an owner exists to the MCP server switch, moved from routes/mcp-servers.ts (DOR-4978)"
         }
       ]
     },

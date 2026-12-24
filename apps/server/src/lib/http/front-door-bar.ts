@@ -54,26 +54,28 @@ export function refuseRemoteAccessChange(facts: RequestFacts): Problem | undefin
       detail: 'Remote access can only be changed on the computer DorkOS runs on.',
     });
   }
-  const frontDoor = refuseFrontDoorChange(facts, 'remote access');
-  return frontDoor ? problemBody('operator_only', { detail: frontDoor.error }) : undefined;
+  return refuseAtTheFrontDoor(facts, 'remote access');
 }
 
 /**
- * The bar for turning on, or changing who gets, an MCP server every agent gets (once
- * `PATCH /api/mcp-servers/:name`'s `refuseWrite`): the owner, at this computer, `operator_only`.
+ * The front-door check itself, answered `operator_only`: the last step of remote access's bar,
+ * and the whole bar for turning on, or changing who gets, an MCP server every agent gets (once
+ * `PATCH /api/mcp-servers/:name`'s `refuseWrite`).
  *
  * @param facts - The real inbound request's facts.
+ * @param subject - What the refusal names.
  * @returns The refusal's problem, or `undefined` when the caller may go on.
  */
-function refuseGlobalMcpChange(facts: RequestFacts): Problem | undefined {
-  const refusal = refuseFrontDoorChange(facts, 'MCP servers for every agent');
+function refuseAtTheFrontDoor(facts: RequestFacts, subject: FrontDoorSubject): Problem | undefined {
+  const refusal = refuseFrontDoorChange(facts, subject);
   return refusal ? problemBody('operator_only', { detail: refusal.error }) : undefined;
 }
 
 /** Each subject's one refusal function, shared with the hand routes that stay. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
-  'MCP servers for every agent': refuseGlobalMcpChange,
+  'MCP servers for every agent': (facts) =>
+    refuseAtTheFrontDoor(facts, 'MCP servers for every agent'),
 };
 
 /**

@@ -335,12 +335,12 @@ interface AgentRoster {
  *
  * @param built - The store and the ledger the route deps carry.
  * @param roster - The agent registry, when the mesh started.
- * @param ownerExists - Whether this install has an owner yet.
+ * @param readOwner - The install's owner account, `null` while there is none.
  */
 export function globalMcpPersonDepsFor(
   built: { mcpServers?: GlobalMcpStore; mcpServerTools?: GlobalMcpToolLedger },
   roster: () => AgentRoster | undefined,
-  ownerExists: () => boolean
+  readOwner: () => unknown
 ): Pick<CapabilityDeps, 'globalMcpPersonDeps'> {
   const { mcpServers: store, mcpServerTools: ledger } = built;
   if (!store || !ledger) return {};
@@ -351,6 +351,7 @@ export function globalMcpPersonDepsFor(
       home: agent.projectPath,
     }));
   const agentNames = (agentId: string) => roster()?.get(agentId);
+  const ownerExists = () => readOwner() !== null;
   return { globalMcpPersonDeps: { store, ledger, agents, ownerExists, agentNames } };
 }
 

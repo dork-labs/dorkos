@@ -1,5 +1,5 @@
 /**
- * Sealing server state a confirm-first hold binds (`ConfirmFirstSheet.heldState`,
+ * Sealing server state a hold binds (`ConfirmFirstSheet.heldState`, `StepUpStatement.heldState`,
  * DOR-4978): an HMAC under a per-process random key. Its own module, with no
  * capability imports, so the capability port can re-export it.
  *
@@ -20,4 +20,17 @@ const HELD_STATE_KEY = randomBytes(32);
  */
 export function sealHeldState(state: string): string {
   return createHmac('sha256', HELD_STATE_KEY).update(state).digest('base64url');
+}
+
+/**
+ * Thrown by a `tryFirst` handler when its write refused for want of the person's confirm
+ * (`try-first.ts`). It carries nothing: the registry builds the hold from the capability's own
+ * declaration. Kept here, with no imports, so the capability port re-exports it without
+ * reaching one more file.
+ */
+export class HoldForConfirmation extends Error {
+  constructor() {
+    super('This change waits for the person to confirm it.');
+    this.name = 'HoldForConfirmation';
+  }
 }

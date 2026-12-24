@@ -65,3 +65,11 @@ export function withOwnerDoors<D extends DoorDeps>(
     { path: '/api/connectors', routes: build(deps) },
   ];
 }
+
+/** A grant change's answer that holds to its schema, as `connectors.apply_reconciliation` checks. */
+export const APPLIED_GRANTS = {
+  connectionId: 'connection-a',
+  reconciliationStatus: 'ready',
+  grants: [],
+  authoritySync: { status: 'ready' },
+} as const;

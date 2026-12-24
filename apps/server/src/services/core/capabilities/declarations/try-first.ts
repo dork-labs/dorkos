@@ -17,7 +17,7 @@
 import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
 import type { CapabilityHandlerContext } from '../registry.js';
 import { ConfirmFirstRequired, heldRefusal, type CapabilityConfirmFirst } from './confirm-first.js';
-import { HoldForConfirmation } from './hold-for-confirmation.js';
+import { HoldForConfirmation } from './held-state.js';
 import { StepUpRequired, type CapabilityStepUpHold } from './step-up-hold.js';
 
 /** The capability fields a try-first call reads. */

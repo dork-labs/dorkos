@@ -3,6 +3,7 @@ covers:
   - 'feat(api): a held capability can try its write first and hold mid-write; step-up sheets carry notes and sealed state (DOR-4978)'
   - "feat(api): an MCP server's switches and applying a reviewed grant change move onto the mount; routes/mcp-servers.ts goes (DOR-4978)"
   - "fix(api): the app turns an MCP server on or off through the mount's own name, and the API document shows both moved routes (DOR-4978)"
+  - 'fix(api): the moved MCP switch and grant change keep every ratchet at or under main (DOR-4978)'
 ---
 
 ### Changed

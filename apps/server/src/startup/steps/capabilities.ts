@@ -288,11 +288,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // `mcp.import` fallback closure narrows `meshCore`.
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
-      ...globalMcpPersonDepsFor(
-        deps,
-        () => refs.meshCore,
-        () => readOwnerAccount() !== null
-      ),
+      ...globalMcpPersonDepsFor(deps, () => refs.meshCore, readOwnerAccount),
       // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
       ...telemetryDestinationDepsFor(telemetryDestinations),
       ...publishingDepsFor(() => refs.meshCore), // published pages (publish-and-share §8)

@@ -12,7 +12,7 @@ import { initConfigManager } from '../../services/core/config-manager.js';
 import { getStaticLocalOrigins } from '../../lib/trusted-origins.js';
 import { createConnectorManagementRoutes } from '../connector-management.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { withOwnerDoors } from './connector-owner-doors.js';
+import { APPLIED_GRANTS, withOwnerDoors } from './connector-owner-doors.js';
 import { ConnectorSubscriptionError } from '../../services/connectors/events/subscription-store.js';
 import { ConnectorAgentRequestError } from '../../services/connectors/agent-request-service.js';
 import { ConnectorGrantExclusionError } from '../../services/connectors/access/grant-exclusions.js';
@@ -94,12 +94,7 @@ describe('connector management routes', () => {
     reviews.list.mockReturnValue([]);
     reviews.resolve.mockResolvedValue({ review: { reviewRequestId: 'review-a' } });
     reconciliation.preview.mockResolvedValue({ previewId: 'preview-a' });
-    reconciliation.apply.mockResolvedValue({
-      connectionId: 'connection-a',
-      reconciliationStatus: 'ready',
-      grants: [],
-      authoritySync: { status: 'ready' },
-    });
+    reconciliation.apply.mockResolvedValue(APPLIED_GRANTS);
     reconciliation.revokeEveryAgent.mockResolvedValue({
       connectionId: 'connection-a',
       revokedCount: 2,

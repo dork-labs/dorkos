@@ -123,7 +123,6 @@ function app(user: RequestUser | null = OWNER) {
   return target.mount(
     honoGroupListener(
       [
-        // Every door on `/api/mcp-servers` is a person-only capability on the mount (DOR-4978).
         capabilityGroup(globalMcpPersonDomain, {
           globalMcpPersonDeps: {
             store,
@@ -136,10 +135,7 @@ function app(user: RequestUser | null = OWNER) {
         { path: '/api/step-up', routes: createStepUpRoutes(stepUpDeps) },
       ],
       {
-        before: async (c, next) => {
-          if (user) c.set('user', user);
-          await next();
-        },
+        before: async (c, next) => (user && c.set('user', user), next()),
       }
     )
   );
