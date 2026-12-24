@@ -112,9 +112,15 @@ export function gitMetadataReadRules(
         // If one exists but cannot be read, it must not hide a worktree's shared metadata.
         const common = path.join(gitDir, 'commondir');
         try {
-          if (fs.lstatSync(common, { throwIfNoEntry: false })) fs.readFileSync(common);
-        } catch {
-          refuse('unreadable', `${common} can’t be read.`);
+          fs.readFileSync(common);
+        } catch (error) {
+          // Read once: another process can remove the folder between a check and
+          // the read. Absent then is absent, but a link to nowhere still refuses.
+          const code = (error as NodeJS.ErrnoException).code;
+          const absent =
+            code === 'ENOTDIR' ||
+            (code === 'ENOENT' && !fs.lstatSync(common, { throwIfNoEntry: false }));
+          if (!absent) refuse('unreadable', `${common} can’t be read.`);
         }
       }
       for (const target of [

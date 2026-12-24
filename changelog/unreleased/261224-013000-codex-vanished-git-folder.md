@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(codex): a .git folder that vanishes mid-check no longer fails the turn'
+  - 'fix(codex): a .git commondir that vanishes mid-check no longer fails the turn'
 ---
 
 ### Fixed
