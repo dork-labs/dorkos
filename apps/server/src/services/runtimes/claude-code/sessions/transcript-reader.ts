@@ -15,7 +15,7 @@ import { classifyOrigin } from './classify-origin.js';
 import { isKickoffEnvelope, titleShownToPerson } from '@dorkos/shared/kickoff';
 import { needsOpeningScan, personTitleText, readOpeningTurn } from './transcripts/opening-turn.js';
 import { deriveSessionTitle } from '../../shared/session/derive-title.js';
-import { projectSlug, subtreeSlugScope } from './project-slug.js';
+import { claudeTranscriptPath, projectSlug, subtreeSlugScope } from './project-slug.js';
 import { SessionRootIndex, accountForTranscript } from './session-root-index.js';
 import { SessionLocator, type FindSessionOptions } from './transcripts/session-locator.js';
 import {
@@ -155,10 +155,10 @@ export class TranscriptReader {
    * clauses this used to omit (DOR-782). Omitting them was silent: a symlinked
    * checkout, a decomposed-Unicode path, or a path past 200 characters produced
    * a directory name that does not exist, so the session cold-started instead
-   * of resuming.
+   * of resuming. Pass the account folder (`claudeRoot`) to get its 143 cut.
    */
-  getProjectSlug(cwd: string): string {
-    return projectSlug(cwd);
+  getProjectSlug(cwd: string, claudeRoot?: string): string {
+    return projectSlug(cwd, claudeRoot);
   }
 
   /**
@@ -190,7 +190,8 @@ export class TranscriptReader {
    * The write-side answer, and the fallback for a transcript no account holds.
    */
   getTranscriptsDir(vaultRoot: string): string {
-    return path.join(this.getProjectsRoot(), this.getProjectSlug(vaultRoot));
+    const root = resolveActiveClaudeRoot();
+    return path.join(root, 'projects', this.getProjectSlug(vaultRoot, root));
   }
 
   /**
@@ -202,10 +203,9 @@ export class TranscriptReader {
     vaultRoot: string,
     sessionId: string
   ): Promise<{ filePath: string; root: string } | null> {
-    const slug = this.getProjectSlug(vaultRoot);
-    const root = await this.rootIndex.forTranscript(slug, sessionId);
-    if (root === undefined) return null;
-    return { root, filePath: path.join(root, 'projects', slug, `${sessionId}.jsonl`) };
+    const root = await this.rootIndex.forTranscript(vaultRoot, sessionId);
+    const filePath = claudeTranscriptPath(root ?? null, vaultRoot, sessionId);
+    return root && filePath ? { root, filePath } : null;
   }
 
   /**
@@ -305,7 +305,6 @@ export class TranscriptReader {
     vaultRoot: string
   ): Promise<{ sessions: Session[]; warnings: SessionListWarning[] }> {
     await validateBoundaryOrDorkHome(vaultRoot);
-    const slug = this.getProjectSlug(vaultRoot);
     const inScope = subtreeSlugScope(vaultRoot);
     const sessions: Session[] = [];
     const warnings: SessionListWarning[] = [];
@@ -313,6 +312,7 @@ export class TranscriptReader {
 
     for (const projectsRoot of this.getProjectsRootSet()) {
       const account = path.dirname(projectsRoot);
+      const slug = this.getProjectSlug(vaultRoot, account);
 
       // Enumerating the account is the only failure that costs the WHOLE
       // account: without the directory names there is nothing to read.
@@ -968,10 +968,10 @@ export class TranscriptReader {
    */
   async listTranscripts(vaultRoot: string): Promise<string[]> {
     await validateBoundaryOrDorkHome(vaultRoot);
-    const slug = this.getProjectSlug(vaultRoot);
     const ids = new Set<string>();
     for (const projectsRoot of this.getProjectsRootSet()) {
       try {
+        const slug = this.getProjectSlug(vaultRoot, path.dirname(projectsRoot));
         const files = await fs.readdir(path.join(projectsRoot, slug));
         for (const file of files) {
           if (file.endsWith('.jsonl')) ids.add(file.replace('.jsonl', ''));

@@ -13,6 +13,7 @@
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { preGateMessage } from '../../../core/capabilities/pre-gate-refusals.js';
 import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
+import { failClosed } from './mcp-tool-guards.js';
 
 /** Each guarded tool, by its in-session name, and the id its early check is registered under. */
 const GUARDED: Readonly<Record<string, string>> = {
@@ -74,8 +75,8 @@ export function createProtectedFileHook(turn: ProtectedFileHookTurn): HookCallba
  * @param turn - Where the turn stands.
  */
 export function protectedFileMatcher(turn: ProtectedFileHookTurn): HookCallbackMatcher {
-  return {
+  return failClosed({
     matcher: `^${IN_SESSION_TOOL_PREFIX}(?:${Object.keys(GUARDED).join('|')})$`,
     hooks: [createProtectedFileHook(turn)],
-  };
+  });
 }
