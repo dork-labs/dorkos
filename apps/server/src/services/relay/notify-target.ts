@@ -393,15 +393,17 @@ export function checkedNotifyTargetLabel(input: unknown, sessionId?: string): st
  * @param sessionId - The calling chat.
  * @param input - The call's input: its message and channel.
  * @param target - The chat it was checked against, or `null` for the owner alone.
+ * @param words - What the card calls that chat, in words a person reads.
  */
 export function noteCheckedNotifyTarget(
   sessionId: string,
   input: { message?: unknown; channel?: unknown },
-  target: CheckedNotifyTarget | null
+  target: CheckedNotifyTarget | null,
+  words = 'a connected chat'
 ): void {
   const key = checkedKey(sessionId, input);
   const prior = checkedTargets.get(key);
-  const label = target === null ? 'your own chat' : `chat ${target.chatId} on ${target.bindingId}`;
+  const label = target === null ? 'your own chat' : words;
   const changed = prior !== undefined && (prior.changed || !sameTarget(prior.target, target));
   const entry: CheckedEntry =
     prior === undefined || target === null

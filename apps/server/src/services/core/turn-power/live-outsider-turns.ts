@@ -274,6 +274,7 @@ const EVER_KEY_FIELDS = [
   'soleHost',
   'soleRepo',
   'server',
+  'endpoint',
   'place',
   'path',
   // Two rooms' words are two sources, and neither is a room read that names no room.

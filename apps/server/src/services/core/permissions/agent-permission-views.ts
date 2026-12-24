@@ -21,7 +21,8 @@
  * `fewer-asks` §7.2). Only a person reads them (`http.audience: 'person'`), as on
  * `GET /api/mcp-servers`: an agent or a program holding a key is refused before the handler
  * runs, and there is no MCP tool. Like the add route beside it (`routes/permissions.ts`), it is
- * refused from the network. The config reads withhold the same list (`config-disclosure.ts`).
+ * refused from the network. The config reads withhold the same list (`config-disclosure.ts`). The
+ * MCP servers that can be trusted (`mcp-trust/trusted-mcp-candidates.ts`) are read behind the same bars.
  *
  * @module services/core/permissions/agent-permission-views
  */
@@ -53,6 +54,7 @@ import { listOwnerMade } from './owner-made-writes.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
 import { readAgentOutsideText, readOutsideTextOverview } from './outside-text-writes.js';
 import { listTrustedSources } from './trusted-source-writes.js';
+import { viewMcpTrustCandidatesCapability } from './mcp-trust/trusted-mcp-candidates.js';
 
 /** What the running server teaches these reads to read from. */
 export interface AgentPermissionViews {
@@ -300,7 +302,8 @@ const viewTrustedSourcesCapability = defineCapability({
   title: 'Read the trusted sources',
   description:
     'Every place the owner trusts, oldest added first: a connected account, a host ' +
-    '(optionally one owner or repo on it), or a folder on this computer. A read from one does ' +
+    '(optionally one owner or repo on it), a folder on this computer, or an MCP server bound to ' +
+    'the endpoint it was added with (a fingerprint only). A read from one does ' +
     'not mark the turn of an agent the owner made. It comes a page at a time (limit, at most ' +
     '200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, ' +
     'at this computer: an agent or a program holding a key is refused.',
@@ -370,5 +373,6 @@ export const permissionViewsDomain: CapabilityDomain = {
     viewOutsideTextCapability,
     viewAgentOutsideTextCapability,
     viewTrustedSourcesCapability,
+    viewMcpTrustCandidatesCapability,
   ],
 };

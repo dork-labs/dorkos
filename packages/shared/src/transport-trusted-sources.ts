@@ -6,6 +6,7 @@
  */
 import type {
   AddTrustedSourceBody,
+  McpTrustCandidateListResponse,
   TrustedSourceListResponse,
   TrustedSourcesChangeResponse,
 } from './permissions/trusted-source-api-schemas.js';
@@ -14,6 +15,11 @@ import type {
 export interface TrustedSourcesTransport {
   /** Every trusted source, every page read (`GET /api/permissions/trusted-sources`). */
   listTrustedSources(): Promise<TrustedSourceListResponse>;
+  /**
+   * The MCP servers that can be trusted, each with its endpoint in words, every page read
+   * (`GET /api/permissions/trusted-sources/mcp-candidates`).
+   */
+  listMcpTrustCandidates(): Promise<McpTrustCandidateListResponse>;
   /**
    * Trust a source (`POST /api/permissions/trusted-sources`). A raise: it answers once the owner
    * confirms it's them.

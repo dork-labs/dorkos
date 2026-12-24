@@ -225,12 +225,21 @@ describe('isTrustedSource', () => {
     ).toBe(false);
   });
 
-  it('trusts no MCP read by its server name alone, even an entry stored before (M3)', () => {
+  it('trusts an MCP read only at the endpoint its entry was added with, never by name (M3)', () => {
+    const read = { kind: 'mcp', tool: 'mcp__notion__search', server: 'notion' } as const;
+    const bound = { ...NOTION, endpoint: 'a'.repeat(64) };
+    // An entry stored with no endpoint matches nothing, whatever the read says.
     list = [NOTION];
-    expect(
-      isTrustedSource({ kind: 'mcp', tool: 'mcp__notion__search', server: 'notion' }, wren)
-    ).toBe(false);
+    expect(isTrustedSource(read, wren)).toBe(false);
+    expect(isTrustedSource({ ...read, endpoint: 'a'.repeat(64) }, wren)).toBe(false);
+    list = [bound];
+    expect(isTrustedSource({ ...read, endpoint: 'a'.repeat(64) }, wren)).toBe(true);
+    expect(isTrustedSource({ ...read, endpoint: 'b'.repeat(64) }, wren)).toBe(false);
+    expect(isTrustedSource(read, wren)).toBe(false);
     expect(isTrustedSource({ kind: 'mcp', tool: 'notion_search' }, wren)).toBe(false);
+    expect(
+      isTrustedSource({ ...read, server: 'notion-copy', endpoint: 'a'.repeat(64) }, wren)
+    ).toBe(false);
   });
 
   it('matches a local path at or inside the entry, never a sibling that shares its prefix', () => {

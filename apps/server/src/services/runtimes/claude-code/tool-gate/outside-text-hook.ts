@@ -27,6 +27,7 @@ import {
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   toolReadsOutsideText,
+  withMcpEndpoint,
 } from '../../shared/tools/outside-text-tools.js';
 import { outsideTextSourceOf } from '../../shared/tools/outside-text-source.js';
 
@@ -133,8 +134,13 @@ export function outsideTextHookMatcher(
         }
         if (!reads) return {};
         try {
-          const source = outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd);
-          markRead(sessionId(), agentPath ?? undefined, source, hookInput.tool_use_id);
+          const id = sessionId();
+          const source = withMcpEndpoint(
+            'claude-code',
+            id,
+            outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd)
+          );
+          markRead(id, agentPath ?? undefined, source, hookInput.tool_use_id);
           return {};
         } catch {
           return {

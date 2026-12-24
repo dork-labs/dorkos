@@ -22,6 +22,7 @@ import { extendZodWithOpenApiOnce } from './zod-openapi.js';
 import { ChatMessageStampSchema, RoomMessageStampSchema } from './chat-messages.js';
 // A leaf module too (zod only).
 import { ChatWakesSchema } from './wake-schemas.js';
+import { SessionActivitySchema, SessionPhaseSchema } from './session-reading.js';
 
 import { PendingApprovalSchema, CapabilityApprovalOutcomeSchema } from './approval-schemas.js';
 import {
@@ -159,38 +160,10 @@ export {
   type LimitState,
 } from './schemas.js';
 
-/**
- * What a session is doing RIGHT NOW, structured rather than phrased.
- *
- * Only the two facts the server can actually know: which tool the session most
- * recently started, and the one argument of it a person would recognize (a file
- * name, a command excerpt). No prose rides the wire — the client owns the
- * wording, so a reading minted by an older server never puts stale copy on a
- * newer screen, and a consumer that is not a cockpit (a menu bar, a bot) can
- * phrase it its own way.
- *
- * The `toolName` is whatever the session's own runtime calls it, verbatim:
- * claude-code's `Bash`, codex's synthesized `Shell`/`ApplyPatch`, opencode's
- * lowercase `bash`, an MCP server's `mcp__slack__send_message`. Normalizing it
- * here would throw away the only thing a client can honestly fall back on when
- * it does not recognize the tool.
- */
-export const SessionActivitySchema = z
-  .object({
-    /** The tool the session most recently started, named as its runtime names it. */
-    toolName: z.string(),
-    /**
-     * The one human-relevant argument, when the input carried one a reader
-     * would recognize — a file's basename, a command's first line, a search
-     * pattern, a host. Absent when the tool takes no such argument, or when the
-     * input could not be read: a client says less rather than inventing it.
-     */
-    target: z.string().optional(),
-  })
-  .openapi('SessionActivity');
-
-/** Inferred type for {@link SessionActivitySchema}. */
-export type SessionActivity = z.infer<typeof SessionActivitySchema>;
+// The turn's live reading lives in its own leaf module; re-exported for the
+// same reason as the block above.
+export { SessionActivitySchema, SessionPhaseSchema } from './session-reading.js';
+export type { SessionActivity, SessionPhase } from './session-reading.js';
 
 /**
  * Server-held status projection for a single session. Carried whole on a cold
@@ -318,6 +291,17 @@ export const SessionStatusSchema = z
      * that outlives its turn is a lie, and a lying verb is worse than none.
      */
     activity: SessionActivitySchema.optional(),
+    /**
+     * What kind of thing the live turn is doing ({@link SessionPhaseSchema}),
+     * or ABSENT when no turn is doing anything yet, or from an older server.
+     *
+     * Derived and cleared by the projector exactly as {@link activity} is: set
+     * from the turn's `thinking_delta`, `tool_call` and `text_delta` events,
+     * cleared at every turn boundary and on an `error`. Only a change of phase
+     * is announced, on the same throttle as `activity`, so a text stream of
+     * hundreds of deltas costs one update, not hundreds.
+     */
+    phase: SessionPhaseSchema.optional(),
     /**
      * Whether a message sent right now could CUT INTO this session's live turn
      * — the per-session answer the runtime's static `supportsSteer` cannot give
@@ -553,7 +537,8 @@ export const SessionEventSchema = z
     // status delta could set — merged straight into the held status and fanned
     // out fleet-wide — which is a runtime naming a tool the session never
     // started. Nothing produces it (the normalizer maps no source field to it),
-    // so the delta simply cannot express it.
+    // so the delta simply cannot express it. `phase` is omitted for the same
+    // reason: the projector derives it from the events it has seen.
     //
     // `accountUsage` is OMITTED too: it is account-wide, so a change to it
     // travels once on the global `account_usage` event rather than into every
@@ -564,6 +549,7 @@ export const SessionEventSchema = z
       type: z.literal('status_change'),
       status: SessionStatusSchema.omit({
         activity: true,
+        phase: true,
         accountUsage: true,
         runningSubagents: true,
       })

@@ -10,6 +10,7 @@
  */
 import type {
   AddTrustedSourceBody,
+  McpTrustCandidateListResponse,
   TrustedSourceListResponse,
   TrustedSourcesChangeResponse,
   AgentLevelResponse,
@@ -99,6 +100,20 @@ export function createPermissionMethods(baseUrl: string) {
         })) as TrustedSourceListResponse;
         trustedSources.push(...(Array.isArray(page.trustedSources) ? page.trustedSources : []));
         if (typeof page.nextCursor !== 'string') return { trustedSources, nextCursor: null };
+        cursor = page.nextCursor;
+      }
+    },
+
+    // Every page, joined: the add card picks from every MCP server that can be trusted.
+    async listMcpTrustCandidates(): Promise<McpTrustCandidateListResponse> {
+      const candidates: McpTrustCandidateListResponse['candidates'] = [];
+      let cursor: string | undefined;
+      for (;;) {
+        const page = (await api.call('permissions.view_mcp_trust_candidates', {
+          query: { limit: 200, ...(cursor ? { cursor } : {}) },
+        })) as McpTrustCandidateListResponse;
+        candidates.push(...(Array.isArray(page.candidates) ? page.candidates : []));
+        if (typeof page.nextCursor !== 'string') return { candidates, nextCursor: null };
         cursor = page.nextCursor;
       }
     },

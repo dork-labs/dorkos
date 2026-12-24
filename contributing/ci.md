@@ -230,7 +230,7 @@ A run still going waits. **A failed `release-qa` run means REFUSE.** It is never
 **After publish.**
 
 - `publish-community.yml` builds on the `vX.Y.Z` tag push. Its `attach-to-release` job runs apart from the build and waits up to two hours (120 checks, a minute apart) for the draft release that `surfaces` creates, then attaches the signed manifest. It never creates a release.
-- `release-postpub.yml` runs QA's `scripts/release-qa/postpub.sh` when the release is published, when each of the five publish workflows finishes, and on an hourly net at :43. It comments one PASS, or one FAIL per distinct set of failing rows, on the `QA GO needed` issue. A release with no verdict 24 hours after publish turns the next run red.
+- `release-postpub.yml` runs QA's `scripts/release-qa/postpub.sh` when the release is published, when each of the five publish workflows finishes, and on an hourly net at :43. The daily release dispatches the publish workflows with `GITHUB_TOKEN`, so their finish starts no `workflow_run` there, and the net drops ticks. So on each live wake `daily-release` asks `release-postpub.sh wake` and dispatches `release-postpub.yml` on `main` itself: only while a check is due, Homebrew has been dispatched, no publish run is going, and no `release-postpub` run started since the last publish run finished. It comments one PASS, or one FAIL per distinct set of failing rows, on the `QA GO needed` issue. A release with no verdict 24 hours after publish turns the next run red.
 - `release-watch.yml` still checks the release where people install it, hourly for 24 hours.
 
 **Known limits.**
@@ -301,6 +301,8 @@ and, on a line of its own, the PM agent's provenance line (`agent` `dork:agent:0
 **The door.** `queue-repeat-guard.yml` takes out a queue entry whose head already failed the same required check in two queue builds. It fails open.
 
 **Lost reviews are re-requested.** `review-redispatch.yml` runs after each `CLI Smoke Test` on `main` (with a cron backstop) and re-applies the `re-review` label, as the `dorkos-merge-tail` app, on any open PR whose `review` check is red: at most three retries per head, holding off while a usage limit is plausibly still in force. It skips `skip-review` PRs and PRs that edit `claude-code-review.yml`, and removes a `re-review` label stranded on a conflicting PR. The decision is `scripts/should-redispatch-review.sh`. `gh workflow run claude-code-review.yml -f pr=N` runs beside an automatic review, so dispatch only when there is no run.
+
+**Known flakes are re-run once.** When a PR's `test` run fails, `queue-flake-rerun.yml` runs from `main` and re-runs the failed shards, once per head, only when every failed job is a `test-shard` job (or the `test` fan-in) and every failing test file in their logs is on `main`'s `ci/known-flakes.txt`. Any other failure, a fork, a second attempt or a log it cannot read leaves the PR red for its author. The decision is `scripts/flake-rerun.sh`; `gh workflow run queue-flake-rerun.yml -f run_id=<id>` prints its verdict (a dry run by default). Each entry in the list names an owner and a ticket; the PR that fixes the test removes its line.
 
 **Opening.** Open every PR with `scripts/open-pr.sh` (fixtures: `scripts/test-open-pr.sh`), never a bare `gh pr create`; `.claude/hooks/pr-create-guard.mjs` refuses the others. It runs the open-PR cap, sets `review:light`/`review:deep`, `skip-changelog` and `needs-design` from the diff, adds the public provenance line (AGENTS.md, "Signing outward writes") and applies every label at creation.
 

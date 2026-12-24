@@ -967,6 +967,62 @@ jobs:
             fi
           done
 
+  # The post-publish check's wake (ledger 261223-222053). release-postpub.yml
+  # wakes when a publish workflow finishes, but this file dispatches those
+  # with GITHUB_TOKEN, whose runs start no workflow_run, and its hourly net
+  # drops ticks: on Dec 21-23 no check ran until a person dispatched one. So
+  # every live wake asks release-postpub.sh `wake`, read-only, whether the
+  # latest release is due a check that no run has started since the last
+  # publish run finished, with Homebrew dispatched and no publish run going.
+  # After `advance`, so a Homebrew dispatch this run made reads as going.
+  postpub-due:
+    needs: [plan, advance]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.live == 'true' &&
+      !inputs.rehearse
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The release-ok issue and its marker comments.
+      issues: read
+      # The publish and release-postpub runs, and the marker artifacts.
+      actions: read
+    outputs:
+      wake: ${{ steps.wake.outputs.wake }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release/release-postpub.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Is the post-publish check owed a wake?
+        id: wake
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash tools/scripts/release/release-postpub.sh wake
+
+  # The one dispatch, with the workflow token: a GITHUB_TOKEN dispatch does
+  # start a run, and nothing waits on that run's finish. No checkout, no script.
+  postpub-wake:
+    needs: postpub-due
+    if: "!cancelled() && needs.postpub-due.result == 'success' && needs.postpub-due.outputs.wake == 'true'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch release-postpub.yml on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run release-postpub.yml --repo "$REPO" --ref main
+
   rehearse:
     # `-f rehearse=true` only, after the plan, on main's copy. Replays the steps
     # after npm for the newest version on npm, X.Y.Z, and prints what each

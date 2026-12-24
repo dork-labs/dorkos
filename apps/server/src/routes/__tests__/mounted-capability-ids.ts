@@ -236,6 +236,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'permissions.view_outside_text',
   'permissions.view_agent_outside_text',
   'permissions.view_trusted_sources',
+  'permissions.view_mcp_trust_candidates',
   'heartbeat.view_page',
   'heartbeat.wakers_off',
   'heartbeat.choose_triage_credits',
