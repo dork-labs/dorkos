@@ -42,7 +42,7 @@
       "apps/server/src/services/core/openapi/relay/relay-adapter-controls-openapi.ts": 3,
       "apps/server/src/services/core/openapi/runtimes-openapi.ts": 7,
       "apps/server/src/services/core/session-relay/session-relay-openapi.ts": 1,
-      "apps/server/src/services/core/usage/account-eligibility-openapi.ts": 5,
+      "apps/server/src/services/core/usage/account-eligibility-openapi.ts": 1,
       "apps/server/src/services/extensions/groups/extension-approval-set-openapi.ts": 1,
       "apps/server/src/services/extensions/http/media-openapi.ts": 1,
       "apps/server/src/services/extensions/inbox/extension-decisions-openapi.ts": 8,

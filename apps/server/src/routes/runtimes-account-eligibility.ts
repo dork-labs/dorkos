@@ -1,19 +1,16 @@
 /**
- * Which Claude accounts may work in which projects: the three routes Settings
- * and the flow extension's settings use (spec `flow-multiproject` §8.6).
+ * Which Claude accounts may work in which projects (spec `flow-multiproject` §8.6).
  *
  * - `GET /api/runtimes/claude-code/account-eligibility?project=<folder>` —
  *   every account as the folder's project sees it. The capability mount
  *   serves it (`runtimes.account_eligibility`, DOR-4978), from
  *   {@link readAccountEligibility} here; it records nothing.
- * - `PUT /api/runtimes/claude-code/project-accounts` — set or remove one
- *   project's allow list.
- * - `PUT /api/runtimes/claude-code/accounts/:id/only-projects` — keep one
- *   account (Main is `default`) to a list of projects, or free it.
- * - `PUT /api/runtimes/claude-code/accounts/:id/no-auto-move` — keep room
- *   agents off one registered account when DorkOS moves them on its own, or
- *   let them back (Re-seat P0). Recorded as a permission-history line with an
- *   Undo, the way the upgrade that sets it is (`kept-from-auto-moves.ts`).
+ * - `PUT /api/runtimes/claude-code/project-accounts`,
+ *   `PUT .../accounts/:id/only-projects`, `PUT .../accounts/:id/no-auto-move` and
+ *   `PUT .../accounts/:id/agents-may-pick` — the capability mount serves them
+ *   (`services/core/runtime-doors/account-rules/account-rule-capabilities.ts`,
+ *   DOR-4978), writing through `runtimes-account-rule-writes.ts`, which reads
+ *   the project and the account list from here.
  * - `POST /api/runtimes/claude-code/project-accounts/without-credits` — keep
  *   DorkOS credits out of the project a session's folder is in: the "Don't use
  *   credits in this project" answer on a refused credits turn (ADR
@@ -38,41 +35,27 @@
  */
 import type { Context, Hono } from 'hono';
 import { IMPLICIT_ACCOUNT_ID } from '@dorkos/shared/account-usage';
-import { KEPT_FROM_AUTO_MOVES } from '@dorkos/shared/permissions';
 import {
-  NoAutoMoveSchema,
-  OnlyProjectsRequestSchema,
-  ProjectAccountsRequestSchema,
   ProjectWithoutCreditsRequestSchema,
   type AccountEligibilityResponse,
   type AccountEligibilityRow,
   type ProjectRef,
 } from '@dorkos/shared/project-schemas';
 import { BoundaryError, validateBoundary } from '../lib/boundary.js';
-import { readCallerAuthority } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import { configManager } from '../services/core/config-manager.js';
 import { logConfigWrite } from '../services/core/operator/config-write.js';
-import { resolveDecisionAuthority } from '../services/core/approvals/index.js';
-import { recordPermissionChange } from '../services/core/permissions/index.js';
-import { configAutoMoveFlagPort } from '../services/core/permissions/kept-from-auto-moves.js';
 import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import {
   accountDisplayName,
-  joinNames,
-  NOT_USED_IN_ANY_PROJECT,
   onlyProjectsOf,
   projectRefFor,
   readEligibilityRules,
   judgeEligibility,
 } from '../services/core/usage/account-eligibility.js';
-import {
-  writeNoAutoMove,
-  writeOnlyProjects,
-  writeProjectAccounts,
-} from '../services/core/usage/account-eligibility-writes.js';
+import { writeProjectAccounts } from '../services/core/usage/account-eligibility-writes.js';
 import {
   describeClaudeCodeAccounts,
   resolveLaunchAccountRoot,
@@ -83,17 +66,8 @@ import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import { assessPerson, type PersonBarCopy } from '../lib/http/person-bar.js';
-import { writerForPosture } from './permissions.js';
-import {
-  ACCOUNT_RULES_BAR,
-  NO_AUTO_MOVE_BAR,
-  NO_AUTO_MOVE_FAILED,
-  ONLY_PROJECTS_FAILED,
-  PROJECT_ACCOUNTS_FAILED,
-  accountRulesChanged,
-  holdAccountWidening,
-} from './account-eligibility-hold.js';
+import { assessPerson } from '../lib/http/person-bar.js';
+import { ACCOUNT_RULES_BAR } from '../services/core/runtime-doors/account-rules/account-rule-words.js';
 
 /** The refusal for a folder outside the directory boundary. */
 function outsideBoundary(c: Context): Response {
@@ -102,17 +76,12 @@ function outsideBoundary(c: Context): Response {
   });
 }
 
-/** The refusal for an account id that names no Claude account. */
-function unknownAccount(c: Context, accountId: string): Response {
-  return problem(c, 'not_found', { detail: `There is no Claude account named "${accountId}".` });
-}
-
 /**
  * The project a folder a person named belongs to: `'outside'` when the folder
  * (or its repository) is outside the directory boundary, null when it is in
  * no repository.
  */
-async function projectOfNamedFolder(folder: string): Promise<ProjectRef | null | 'outside'> {
+export async function projectOfNamedFolder(folder: string): Promise<ProjectRef | null | 'outside'> {
   try {
     return await projectRegistry.resolveWithin(await validateBoundary(folder));
   } catch (err) {
@@ -229,7 +198,7 @@ export async function readAccountEligibility(
 }
 
 /** The Claude account ids a rule may name: every routable row, and Main. */
-function knownAccountIds(): Set<string> {
+export function knownAccountIds(): Set<string> {
   return new Set([...listedAccounts().map((a) => a.id), IMPLICIT_ACCOUNT_ID]);
 }
 
@@ -237,12 +206,8 @@ function knownAccountIds(): Set<string> {
  * The person bar's 403 (or the cookie bar's) for anything but a person, or
  * `undefined` when a person is asking.
  */
-function refuseIfNotAPerson(
-  c: Context<ApiEnv>,
-  caller: RequestFacts,
-  copy: PersonBarCopy = ACCOUNT_RULES_BAR
-): Response | undefined {
-  const refusal = assessPerson(caller, copy);
+function refuseIfNotAPerson(c: Context<ApiEnv>, caller: RequestFacts): Response | undefined {
+  const refusal = assessPerson(caller, ACCOUNT_RULES_BAR);
   return refusal ? sendProblem(c, refusal.body) : undefined;
 }
 
@@ -266,84 +231,6 @@ export function mountAccountEligibilityRoutes(
   router: Hono<ApiEnv>,
   activity: ActivityService | undefined
 ): void {
-  router.put('/claude-code/project-accounts', async (c) => {
-    const caller = honoRequestFacts(c);
-    const refused = refuseIfNotAPerson(c, caller);
-    if (refused) return refused;
-    const parsed = ProjectAccountsRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error, {
-        detail: 'Send the project folder as `project` and the account ids as `allow` (or null).',
-      });
-    }
-    try {
-      const project = await projectOfNamedFolder(parsed.data.project);
-      if (project === 'outside') return outsideBoundary(c);
-      if (project === null) {
-        return problem(c, 'not_found', {
-          detail: 'That folder isn’t in a project (a git repository), so it has no account list.',
-        });
-      }
-      const { allow } = parsed.data;
-      if (allow !== null) {
-        const known = knownAccountIds();
-        const unknown = allow.filter((id) => !known.has(id));
-        if (unknown.length > 0) {
-          return problem(c, 'invalid_request', {
-            detail: `There is no Claude account named ${joinNames(unknown.map((id) => `"${id}"`))}.`,
-          });
-        }
-      }
-      const widensNow = () => {
-        const rules = readEligibilityRules(configManager.get('runtimes')?.claudeCode);
-        const current = rules.projectAllow.get(project.root) ?? null;
-        return current !== null && (allow === null || allow.some((id) => !current.includes(id)));
-      };
-      const widens = widensNow();
-      const run = async (caller: RequestFacts, free = false) => {
-        // A free change is judged again where it writes (Security S5 on DOR-4355 M3).
-        if (free && widensNow()) return accountRulesChanged(c);
-        const before = configManager.get('runtimes');
-        writeProjectAccounts(configManager, project.root, allow);
-        logConfigWrite(
-          'the project-accounts route',
-          'runtimes',
-          before,
-          configManager.get('runtimes')
-        );
-        const names = allow?.map((id) => accountDisplayName(configManager, id)) ?? [];
-        await activity?.emit({
-          ...readActivityActor(caller),
-          category: 'config',
-          eventType: 'config.accounts_updated',
-          resourceType: 'project',
-          resourceId: project.root,
-          resourceLabel: project.name,
-          summary:
-            allow === null
-              ? `${project.name} may use every account again`
-              : names.length === 0
-                ? `${project.name} may use no account`
-                : `${project.name} may use only ${joinNames(names)}`,
-          linkPath: '/?settings=runtimes',
-          metadata: { project: project.root, allow },
-        });
-        return c.json(eligibilityFor(project));
-      };
-      if (!widens) return await run(caller, true);
-      return await holdAccountWidening(c, {
-        target: `project:${project.root}`,
-        input: { project: project.root, allow },
-        reason: `Let more Claude accounts work in ${project.name}.`,
-        failure: PROJECT_ACCOUNTS_FAILED,
-        run,
-      });
-    } catch (err) {
-      logger.error('[Runtimes] could not save a project account list', { err: String(err) });
-      return problem(c, 'internal_error', { detail: PROJECT_ACCOUNTS_FAILED });
-    }
-  });
-
   router.post('/claude-code/project-accounts/without-credits', async (c) => {
     const caller = honoRequestFacts(c);
     const refused = refuseIfNotAPerson(c, caller);
@@ -400,161 +287,6 @@ export function mountAccountEligibilityRoutes(
       return problem(c, 'internal_error', {
         detail: 'Could not save which accounts this project may use.',
       });
-    }
-  });
-
-  router.put('/claude-code/accounts/:id/only-projects', async (c) => {
-    const caller = honoRequestFacts(c);
-    const refused = refuseIfNotAPerson(c, caller);
-    if (refused) return refused;
-    const parsed = OnlyProjectsRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error, {
-        detail: 'Send the project folders as `projects` (or null for any project).',
-      });
-    }
-    const accountId = c.req.param('id');
-    if (!knownAccountIds().has(accountId)) return unknownAccount(c, accountId);
-    try {
-      let roots: string[] | null = null;
-      if (parsed.data.projects !== null) {
-        roots = [];
-        // A project the rule already names is kept as it is, even when its
-        // folder is gone right now (a drive may be unplugged): saving the
-        // dialog must never drop it, or refuse the whole save over it.
-        const kept = new Set((onlyProjectsOf(configManager, accountId) ?? []).map((p) => p.root));
-        for (const folder of parsed.data.projects) {
-          if (kept.has(folder)) {
-            roots.push(folder);
-            continue;
-          }
-          const project = await projectOfNamedFolder(folder);
-          if (project === 'outside' || project === null) {
-            return problem(c, 'invalid_request', {
-              detail: 'A folder isn’t a project DorkOS can use (a git repository it may open).',
-            });
-          }
-          roots.push(project.root);
-        }
-      }
-      const next = roots;
-      const widensNow = () => {
-        const current = onlyProjectsOf(configManager, accountId)?.map((p) => p.root) ?? null;
-        return current !== null && (next === null || next.some((r) => !current.includes(r)));
-      };
-      const widens = widensNow();
-      const run = async (caller: RequestFacts, free = false) => {
-        // A free change is judged again where it writes (Security S5 on DOR-4355 M3).
-        if (free && widensNow()) return accountRulesChanged(c);
-        const before = configManager.get('runtimes');
-        if (!writeOnlyProjects(configManager, accountId, next)) return unknownAccount(c, accountId);
-        logConfigWrite(
-          'the only-projects route',
-          'runtimes',
-          before,
-          configManager.get('runtimes')
-        );
-        const onlyProjects = onlyProjectsOf(configManager, accountId);
-        const name = accountDisplayName(configManager, accountId);
-        await activity?.emit({
-          ...readActivityActor(caller),
-          category: 'config',
-          eventType: 'config.accounts_updated',
-          resourceType: 'account',
-          resourceId: accountId,
-          resourceLabel: name,
-          summary:
-            onlyProjects === null
-              ? `${name} may work in any project again`
-              : onlyProjects.length === 0
-                ? `${name} is now ${NOT_USED_IN_ANY_PROJECT.toLowerCase()}`
-                : `${name} is now only for ${joinNames(onlyProjects.map((p) => p.name))}`,
-          linkPath: '/?settings=runtimes',
-          metadata: { account: accountId, onlyProjects: next },
-        });
-        return c.json({ onlyProjects });
-      };
-      if (!widens) return await run(caller, true);
-      return await holdAccountWidening(c, {
-        target: `claude-account:${accountId}`,
-        input: { account: accountId, projects: next },
-        reason: `Let ${accountDisplayName(configManager, accountId)} work in more projects.`,
-        failure: ONLY_PROJECTS_FAILED,
-        run,
-      });
-    } catch (err) {
-      logger.error('[Runtimes] could not save an account project list', { err: String(err) });
-      return problem(c, 'internal_error', { detail: ONLY_PROJECTS_FAILED });
-    }
-  });
-
-  router.put('/claude-code/accounts/:id/no-auto-move', async (c) => {
-    const caller = honoRequestFacts(c);
-    const refused = refuseIfNotAPerson(c, caller, NO_AUTO_MOVE_BAR);
-    if (refused) return refused;
-    const parsed = NoAutoMoveSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error, { detail: 'Send `noAutoMove` as true or false.' });
-    }
-    const accountId = c.req.param('id');
-    // Only a registered row carries the flag: Main with no row of its own is
-    // not one, so it answers like an account that does not exist.
-    const before = configAutoMoveFlagPort(configManager).flagOf(accountId);
-    if (before === 'gone') return unknownAccount(c, accountId);
-    const { noAutoMove } = parsed.data;
-    const run = async (caller: RequestFacts, free = false) => {
-      const stored = configManager.get('runtimes');
-      // Read again: a confirmation can come after the flag moved.
-      const prior = configAutoMoveFlagPort(configManager).flagOf(accountId);
-      if (prior === 'gone') return unknownAccount(c, accountId);
-      // Turning moves back on was free only while they were on (Security S5 on DOR-4355 M3).
-      if (free && !noAutoMove && prior !== null) return accountRulesChanged(c);
-      if (!writeNoAutoMove(configManager, accountId, noAutoMove)) {
-        return unknownAccount(c, accountId);
-      }
-      logConfigWrite('the no-auto-move route', 'runtimes', stored, configManager.get('runtimes'));
-      const after = noAutoMove ? KEPT_FROM_AUTO_MOVES : null;
-      if (after !== prior) {
-        // The person bar passed, so this is a person: the history names them
-        // the way every permission write does, and its Undo flips the flag back.
-        const authority = resolveDecisionAuthority(readCallerAuthority(caller));
-        await recordPermissionChange(activity, {
-          changes: [
-            {
-              target: { kind: 'default' },
-              key: {
-                kind: 'account',
-                accountId,
-                accountName: accountDisplayName(configManager, accountId),
-              },
-              before: prior,
-              after,
-            },
-          ],
-          surface: 'settings',
-          writer: writerForPosture(
-            authority.allowed ? authority.posture : 'local-trust',
-            caller.user
-          ),
-        });
-      }
-      return c.json({ noAutoMove });
-    };
-    try {
-      // Letting agents move here on their own again widens where they run.
-      if (noAutoMove || before === null) return await run(caller, true);
-      return await holdAccountWidening(c, {
-        target: `claude-account:${accountId}`,
-        input: { account: accountId, noAutoMove },
-        reason: `Let agents move to ${accountDisplayName(configManager, accountId)} on their own.`,
-        failure: NO_AUTO_MOVE_FAILED,
-        run,
-      });
-    } catch (err) {
-      logger.error('[Runtimes] could not save an account automatic-move flag', {
-        err: String(err),
-      });
-      return problem(c, 'internal_error', { detail: NO_AUTO_MOVE_FAILED });
     }
   });
 }

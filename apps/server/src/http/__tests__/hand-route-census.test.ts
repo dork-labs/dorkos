@@ -67,7 +67,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 283 -> 282: a room canvas document's review read moved onto the mount, at its own path (DOR-4978).
 // 282 -> 279: the preset, the defaults and an Undo of a permission change moved onto the mount, behind the decision-authority bar (DOR-4978).
 // 279 -> 278: putting a reviewed file back moved onto the mount, beside the review's read (DOR-4978).
-const PENDING_CEILING = 278;
+// 278 -> 274: which Claude accounts work in which projects (four person-bar writes, a widening held behind "Confirm it's you") moved onto the mount (DOR-4978).
+const PENDING_CEILING = 274;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

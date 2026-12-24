@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { PERSON_BAR_CROSS_SITE } from '@dorkos/shared/capabilities';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import type { ProblemCode } from '@dorkos/shared/problem';
+import { ACCOUNT_RULE_TOOL_REFUSALS } from './account-rules/account-rule-words.js';
 
 /** Every sentence the runtime reads refuse with, as the hand routes said it. */
 export const RUNTIME_READ_SENTENCES = {
@@ -153,6 +154,8 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
     alsoSays: SHIPPED_RUNTIMES.map(runtimeNotAvailableSentence),
   },
   LIMIT_HISTORY_FAILED: { code: 'internal_error', detail: S.limitHistoryFailed },
+  // Which Claude accounts work in which projects (`account-rules/account-rule-words.ts`).
+  ...ACCOUNT_RULE_TOOL_REFUSALS,
   // A chat a mini app started, still opening (`chat-read-capabilities.ts`): the start rides along.
   SESSION_START_PENDING: {
     code: 'session_start_pending',

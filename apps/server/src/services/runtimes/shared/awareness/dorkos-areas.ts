@@ -387,6 +387,12 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.add_never_use_folder',
       'runtimes.remove_never_use_folder',
       'runtimes.confirm_signin',
+      // Which Claude accounts work in which projects (DOR-4978): person-only, and a widening waits
+      // for "Confirm it's you".
+      'runtimes.set_project_accounts',
+      'runtimes.set_account_only_projects',
+      'runtimes.set_account_no_auto_move',
+      'runtimes.set_account_agents_may_pick',
       // An OpenRouter sign-in's status (DOR-4978) rides here too, with no words of its own. It is
       // not person-only: any caller at this computer without a program key may read it.
       'runtimes.openrouter_sign_in_status',
