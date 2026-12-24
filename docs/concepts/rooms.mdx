@@ -914,7 +914,7 @@ what you're looking at, and the review of somebody else's copy) and answer an ag
 | `POST`   | `/api/rooms/:id/canvas/:documentId/editing`        | Say you're editing it, so agent changes hold.  |
 | `POST`   | `/api/rooms/:id/canvas/:documentId/thread`         | Open the document's discussion, or re-open it. |
 | `GET`    | `/api/rooms/:id/canvas/documents/:documentId/diff` | Both copies of the file behind a review.       |
-| `PUT`    | `/api/rooms/:id/canvas/:documentId/diff`           | Put a reviewed file back in the agent's copy.  |
+| `PUT`    | `/api/rooms/:id/canvas/documents/:documentId/diff` | Put a reviewed file back in the agent's copy.  |
 
 Following somebody's browser has three more. All three are people only: a caller acting as an agent
 is refused.

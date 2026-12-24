@@ -199,6 +199,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'rooms.list_canvas',
   'rooms.read_canvas_document',
   'rooms.read_canvas_diff',
+  'rooms.update_canvas_diff',
   'chat.view_received_message',
   'chat.stop_background_work',
   'todos.view_promises',

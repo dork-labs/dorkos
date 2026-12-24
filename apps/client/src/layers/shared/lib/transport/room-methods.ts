@@ -550,7 +550,7 @@ export function createRoomMethods(baseUrl: string) {
       documentId: string,
       req: RoomCanvasDiffWriteRequest
     ): Promise<RoomCanvasDiffWriteResult> {
-      return (await api.call('rooms.updateCanvasDiff', {
+      return (await api.call('rooms.update_canvas_diff', {
         path: { id, documentId },
         body: req,
       })) as RoomCanvasDiffWriteResult;

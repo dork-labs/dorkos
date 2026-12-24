@@ -173,6 +173,7 @@
   "rooms.repo_status GET /api/rooms/{id}/repo/status (observe)",
   "rooms.reseat POST /api/rooms/{id}/members/{authorId}/reseat (act)",
   "rooms.reseat_options GET /api/rooms/{id}/members/{authorId}/reseat-options (observe)",
+  "rooms.update_canvas_diff PUT /api/rooms/{id}/canvas/documents/{documentId}/diff (act)",
   "runs.chat_runs GET /api/sessions/{sessionId}/runs (observe)",
   "runs.clear_turn_usage DELETE /api/runs/turn-usage (act)",
   "runs.turn_usage GET /api/runs/turn-usage (observe)",

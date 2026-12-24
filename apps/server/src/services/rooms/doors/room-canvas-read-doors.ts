@@ -122,7 +122,7 @@ export const roomCanvasReadDoors = [
     id: 'rooms.read_canvas_diff',
     title: 'Read the two copies of the file behind a worktree diff',
     description:
-      'The room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a working copy lives under the DorkOS data directory, which the raw file surfaces are confined out of, so this names a room and a document, and the tree and the path both come off that row. `base` is the empty string for a file this work adds. **People only, unlike every other room read**: a member agent is refused 403 `person_only`. Membership is asked first, so a caller who is not on the roster gets the same 404 an unknown room gets. Any member who is a person may read it; putting a reviewed file back is `PUT /api/rooms/{id}/canvas/{documentId}/diff`, and merging what they see is `POST /api/rooms/{id}/repo/merge`, the owner’s alone.',
+      'The room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a working copy lives under the DorkOS data directory, which the raw file surfaces are confined out of, so this names a room and a document, and the tree and the path both come off that row. `base` is the empty string for a file this work adds. **People only, unlike every other room read**: a member agent is refused 403 `person_only`. Membership is asked first, so a caller who is not on the roster gets the same 404 an unknown room gets. Any member who is a person may read it; putting a reviewed file back is `PUT` on this same path, and merging what they see is `POST /api/rooms/{id}/repo/merge`, the owner’s alone.',
     tier: 'observe',
     area: null,
     areaNote: 'reading',

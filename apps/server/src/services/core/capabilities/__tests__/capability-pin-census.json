@@ -420,6 +420,7 @@
   "rooms.search_member_rooms tier=observe area=- audience=- mcp=in-session,external",
   "rooms.set_up_files tier=act area=rooms audience=- mcp=in-session,external",
   "rooms.update tier=act area=rooms audience=- mcp=in-session,external",
+  "rooms.update_canvas_diff tier=act area=- audience=- mcp=-",
   "runs.account_waits tier=observe area=- audience=person mcp=-",
   "runs.chat_runs tier=observe area=- audience=- mcp=-",
   "runs.clear_turn_usage tier=act area=- audience=- mcp=-",
