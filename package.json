@@ -46,6 +46,7 @@
     "check:own-mocks": "node scripts/check-own-mocks.ts",
     "check:turn-port": "node scripts/turn-port/check-turn-port-boundary.ts",
     "check:computer-closure": "node scripts/computer-closure/check-computer-closure.ts",
+    "check:computer-entry-imports": "node scripts/computer-entry-imports/check-computer-entry-imports.ts",
     "check:computer-wall": "node scripts/computer-wall/check-computer-wall.ts",
     "check:in-session-direct": "node scripts/in-session-direct/check-in-session-direct.ts",
     "check:owner-checks": "node scripts/owner-checks/check-owner-checks.ts",

@@ -1,7 +1,12 @@
 import { requestCodeForHashHex } from '@dork-labs/cloud-api';
 import { describe, expect, it } from 'vitest';
 import { requestCodeForHash } from '../request-code.js';
-import { hashApprovalInput } from '../../../approvals/approval-input-hash.js';
+import { hashApprovalInput } from '../../approvals/approval-input-hash.js';
+import {
+  toolApprovalHash,
+  withToolApprovalCode,
+  type PendingToolApproval,
+} from '../../approvals/model/tool-approval-binding.js';
 
 describe('request codes', () => {
   it('is stable for the same full hash', () => {
@@ -32,5 +37,29 @@ describe('request codes', () => {
   ])('derives the shared fixed code for %s', async (hash, code) => {
     expect(requestCodeForHash(hash)).toBe(code);
     expect(await requestCodeForHashHex(hash)).toBe(code);
+  });
+});
+
+// Security condition C12: the code is a read-aloud fingerprint of the hash and
+// never an input to it, so adding it to a card cannot change what a step-up binds.
+describe("a tool approval card's code", () => {
+  const approval = {
+    type: 'approval',
+    interactionId: 'ask-1',
+    toolCallId: 'call-1',
+    toolName: 'Bash',
+    input: '{"command":"ls"}',
+    timeoutMs: 60_000,
+  } as unknown as PendingToolApproval;
+
+  it('is not part of the hash it fingerprints', () => {
+    const withCode = withToolApprovalCode('gen-1', approval);
+    expect(withCode).toMatchObject({ requestCode: expect.any(String) });
+    expect(toolApprovalHash('gen-1', withCode as PendingToolApproval)).toBe(
+      toolApprovalHash('gen-1', approval)
+    );
+    expect(requestCodeForHash(toolApprovalHash('gen-1', approval))).toBe(
+      (withCode as PendingToolApproval).requestCode
+    );
   });
 });

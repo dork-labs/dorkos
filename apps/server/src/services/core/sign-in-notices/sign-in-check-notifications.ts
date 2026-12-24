@@ -7,9 +7,16 @@
  * One row per factor. It names the kind and, for a passkey, the address it
  * works on: never a key, a code or a secret.
  *
- * @module services/core/auth/factors/sign-in-check-notifications
+ * WHY KERNEL. It lived in `core/auth/factors/` and moved here (spec
+ * `computer-side-starts-alone` C23a, Security condition C12): keeping it in
+ * `core/auth` put that folder on the computer side's import graph. It is pure
+ * notification metadata: no sign-in check, no I/O and no space state, and its
+ * one import of the registry is a type. Both rows stay `relay: 'never'`, so no
+ * chat bridge ever carries a sign-in change.
+ *
+ * @module services/core/sign-in-notices/sign-in-check-notifications
  */
-import type { NotificationRegistryEntry } from '../../../notifications/notification-registry.js';
+import type { NotificationRegistryEntry } from '../../notifications/notification-registry.js';
 
 /** The payloads, joined into `NotificationPayloads`. */
 export interface SignInCheckPayloads {
