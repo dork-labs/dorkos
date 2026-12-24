@@ -25,9 +25,3 @@ apps/server/src/services/runtimes/opencode/__tests__/custody/stock-native-exit.t
 # within a sweep" (expected false to be true) failed alone on #6190 (run 51559804398
 # attempt 1), which touched only a test file, and passed on the re-run. 2026-12-24.
 apps/server/src/services/core/auth/__tests__/live-connections.integration.test.ts  # owner=dorkos-code ticket=DOR-5098 since=2026-12-24
-
-# Startup replay isolation: the demo boot times out at vitest's 5s default in a cold
-# worker (then "CloudLinkManager not initialized"); failed alone on #6183 at e7767f8,
-# which does not touch startup, 2026-12-24. Fix: a #6190-style load ceiling (DorkOS
-# Code); remove this line in that PR.
-apps/server/src/startup/__tests__/replay-isolation.test.ts  # owner=dorkos-code ticket=DOR-5098 since=2026-12-24
