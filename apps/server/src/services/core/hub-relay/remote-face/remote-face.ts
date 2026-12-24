@@ -39,7 +39,7 @@ import type { HomeRules, RulesChannel, RulesSendResult } from '../rules-copy/hom
 import type { RulesCopyRun } from '../rules-copy/rules-signer.js';
 
 /** Why nothing of a start left the home. */
-export type RemoteNotSent = 'computer_away' | 'rules_refused' | 'too_large' | 'needs_update';
+type RemoteNotSent = 'computer_away' | 'rules_refused' | 'too_large' | 'needs_update';
 
 /** What a remote start came to. See the module comment. */
 export type RemoteStartOutcome =

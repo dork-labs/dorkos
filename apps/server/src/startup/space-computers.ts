@@ -72,6 +72,7 @@ import {
   type SpaceComputerStore,
 } from '../services/space-computers/index.js';
 import { handComputerRecordRule } from '../services/core/capabilities/wire/wire-table.js';
+import { remoteRunRules } from '../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
 import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
@@ -141,6 +142,14 @@ export function wireComputerReads(db: Db) {
     placementHostOf(agentId: string): string | undefined {
       const placed = placements.placement(agentId);
       return placed ? hostRefOf(placed.hostId) : undefined;
+    },
+    /**
+     * The computer an agent is placed on, as a host reference, with the agent's home there as
+     * its `agents.sync` answer named it (`null` before it answered), or `null` for none (W15).
+     */
+    placedOn(agentId: string): { hostRef: string; homePath: string | null } | null {
+      const placed = placements.placement(agentId);
+      return placed ? { hostRef: hostRefOf(placed.hostId), homePath: placed.homePath } : null;
     },
   };
 }
@@ -265,8 +274,9 @@ function agentSyncPorts(
 /**
  * Send a placed agent's new facts to its computer whenever Mesh reports a
  * change to it, and take an unregistered one off its computer at once, so no
- * run from there counts as its. Called once, after Mesh starts; nothing on an
- * agent computer.
+ * run from there counts as its; a change also reaches the agent's live remote
+ * runs as a new rules copy where their rules changed. Called once, after Mesh
+ * starts; nothing on an agent computer.
  *
  * @param mesh - Mesh, when it is running.
  */
@@ -274,6 +284,14 @@ export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> 
   mesh?.onAgentsChanged((change) => {
     if (change.kind === 'removed') agentSync()?.agentRemoved(change.agentId);
     else agentSync()?.agentChanged(change.agentId);
+    // A lowered level reaches the agent's live remote runs at once, as a new copy (G9).
+    void remoteRunRules()
+      ?.agentChanged(change.agentId)
+      .catch((error: unknown) => {
+        logger.warn('[SpaceComputers] could not push an agent change to its remote runs', {
+          error: (error as Error).name,
+        });
+      });
   });
 }
 
@@ -325,11 +343,11 @@ function seatRemoteQueue(db: Db): void {
 /**
  * A computer as the home knows it now: present, the features its live
  * connection agreed, its boot and whether its outbox is full (W15). The remote
- * hand-over reads the same.
+ * hand-over (`computers/remote-hand-over.ts`) reads the same.
  *
  * @param computerId - The computer's channel id.
  */
-function remoteComputerStateOf(computerId: string): RemoteComputerState {
+export function remoteComputerStateOf(computerId: string): RemoteComputerState {
   const report = homeComputers.reports.latest(computerId);
   return {
     present: homeComputers.present(computerId),

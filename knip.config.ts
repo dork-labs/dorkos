@@ -224,16 +224,6 @@ const config: KnipConfig = {
         // packages/cli/scripts/build-server-children.ts and apps/desktop/scripts/build-guard-child.ts.
         'src/services/runtimes/claude-code/shell-guard/guard-child.ts!',
         'src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts!',
-        // W10 (DOR-5166): the home's rules sender and the run's rules version, built and tested
-        // over their ports. W15 binds chats to remote computers and composes both at a turn's
-        // start and end (spec space-computer-contract §5.6, "Not wired yet"). Remove then.
-        'src/services/core/hub-relay/rules-copy/home-rules.ts!',
-        'src/services/runs/rules-version/run-rules-version.ts!',
-        // W15 (DOR-5163), built and tested over their ports: the remote computer face, the
-        // registry of faces and the prompt blocks a remote start carries. The start_turn handler
-        // takes them once startup composes its remote hand-over, which waits on step 6's C16
-        // rules builder (spec space-computer-contract §16, W15 as built). Remove then.
-        'src/services/core/hub-relay/remote-face/{remote-face,computer-faces,prompt-blocks}.ts!',
       ],
       ignoreDependencies: [
         '@openai/codex', // check-dependencies.ts resolves the CLI's package.json and native binary.

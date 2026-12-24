@@ -7,7 +7,14 @@
  *
  * @module services/runs/remote-runs/chat-bindings
  */
-import { chatComputerBindings, eq, type ChatComputerBindingRow, type Db } from '@dorkos/db';
+import {
+  chatComputerBindings,
+  eq,
+  isNull,
+  sessionMetadata,
+  type ChatComputerBindingRow,
+  type Db,
+} from '@dorkos/db';
 
 /** One chat's binding, as it is written. */
 export type ChatComputerBinding = Omit<ChatComputerBindingRow, 'settingsJson' | 'title'> &
@@ -45,5 +52,25 @@ export class ChatComputerBindings {
     return (
       this.db.insert(chatComputerBindings).values(binding).onConflictDoNothing().run().changes > 0
     );
+  }
+
+  /**
+   * Record a bound chat's runtime as its computer's forwarding runtime
+   * (`session_metadata.runtime`), unless the chat already has one: the first
+   * write wins (ADR-0255). Called in the binding's transaction.
+   *
+   * @param sessionId - The chat.
+   * @param forwardingRuntime - `remote:<hostId>:<runtimeType>`.
+   */
+  bindRuntime(sessionId: string, forwardingRuntime: string): void {
+    this.db
+      .insert(sessionMetadata)
+      .values({ sessionId, runtime: forwardingRuntime, createdAt: new Date().toISOString() })
+      .onConflictDoUpdate({
+        target: sessionMetadata.sessionId,
+        set: { runtime: forwardingRuntime },
+        setWhere: isNull(sessionMetadata.runtime),
+      })
+      .run();
   }
 }

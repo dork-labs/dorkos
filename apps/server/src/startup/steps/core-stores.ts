@@ -135,7 +135,7 @@ import { wireSpaceRecords } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
-import { localExtensionSource } from '../computers/extension-starts.js';
+import { runStartSources } from '../computers/remote-hand-over.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
 import { wireRecordPorts } from '../records/record-ports.js';
 import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
@@ -241,7 +241,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       const marker = chatTurnRunOf(chatKey);
       return marker?.ended ? marker.runId : undefined;
     },
-    extensionStarts: localExtensionSource(db),
+    ...runStartSources(db, refs),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
     // Mesh and the pause service start later, so the turn port reads them at call time.
