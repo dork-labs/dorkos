@@ -8,10 +8,6 @@ import { basename, dirname, join } from 'path';
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
   getSessionInfo: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('../../../../../lib/boundary.js', () => ({
-  validateBoundary: vi.fn().mockResolvedValue(undefined),
-  validateBoundaryOrDorkHome: vi.fn().mockResolvedValue(undefined),
-}));
 
 /** The one account folder whose filesystem refuses long names, like an encrypted Linux home. */
 const refusing = vi.hoisted(() => ({ projects: '' }));
@@ -29,14 +25,15 @@ vi.mock('fs', async (importOriginal) => {
   return { ...actual, lstatSync };
 });
 
+import { initBoundary } from '../../../../../lib/boundary.js';
 import { TranscriptReader } from '../transcript-reader.js';
 
 /**
  * On Linux, Claude Code 2.1.339 (SDK 0.3.339) files a long project path under a
  * name cut to 143 characters when the account folder refuses longer names. The
  * chats a person has there must still list, open and be found by id. Real
- * filesystem and real slug computation; only the SDK title lookup, the
- * boundary and the long-name probe are stubbed.
+ * filesystem, boundary and slug computation; only the SDK title lookup and the
+ * long-name probe are stubbed.
  */
 describe('TranscriptReader on an account folder that refuses long names', () => {
   const ORIGINAL = {
@@ -67,6 +64,7 @@ describe('TranscriptReader on an account folder that refuses long names', () => 
 
   beforeEach(async () => {
     tmp = realpathSync(await mkdtemp(join(tmpdir(), 'claude-short-')));
+    await initBoundary(tmp);
     process.env.HOME = tmp;
     process.env.USERPROFILE = tmp;
     shortNames = join(tmp, 'claude-active');
