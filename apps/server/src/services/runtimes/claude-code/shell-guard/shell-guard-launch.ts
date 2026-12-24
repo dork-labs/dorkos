@@ -146,6 +146,7 @@ export function shellGuardMatcher(
         check: (command, roots, reads) => guardHost().check(command, roots, reads),
         goingOnWithoutCheck,
         recordRefusal: createShellRefusalRecorder(launch.audit),
+        sessionId: launch.audit.sessionId,
         log: logger,
       }),
     ],

@@ -49,6 +49,23 @@ describe('the live run of a chat', () => {
     expect(chatTurnRunOf('chat-live-1')).toMatchObject({ runId: RUN_A, ended: true });
   });
 
+  it('rides the send as `runId`, and a send with no run record carries none (C16)', async () => {
+    const sent: (string | undefined)[] = [];
+    const deps = {
+      type: 'claude-code',
+      getCapabilities: () => ({}),
+      interruptQuery: async () => true,
+      sendMessage: (_chat: string, _text: string, opts?: { runId?: string }) =>
+        (async function* (): AsyncGenerator<StreamEvent> {
+          sent.push(opts?.runId);
+        })(),
+    } as unknown as TriggerTurnDeps;
+    for await (const _ of withRunTurn(deps, RUN_A, {}).sendMessage('chat-run', 'hi', {})) void _;
+    for await (const _ of withRunTurn(deps, undefined, {}).sendMessage('chat-run', 'hi', {}))
+      void _;
+    expect(sent).toEqual([RUN_A, undefined]);
+  });
+
   it('is never cleared by an earlier turn letting go after a later one began', () => {
     const letGoA = holdLiveRun('chat-live-2', RUN_A);
     const letGoB = holdLiveRun('chat-live-2', RUN_B);

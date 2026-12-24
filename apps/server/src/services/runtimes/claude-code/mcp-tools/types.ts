@@ -57,6 +57,8 @@ export interface McpToolSession {
    * that. Read at call time.
    */
   turnPermissionCeiling?: TurnPermissionCeiling;
+  /** The turn in flight's run record id, which its rules object is bound to (C16). Read at call time. */
+  turnRunId?: string;
   /** The agent's level this turn starts from, for a chat that follows its agent up (DOR-3175). */
   turnLevelMode?: string;
   /** The ceiling background work from an earlier ceilinged turn still runs under. */
