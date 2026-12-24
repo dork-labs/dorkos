@@ -5,7 +5,7 @@ kind: experiment
 status: proposed
 actor: agent
 gates: [wf.test.test-shard]
-prs: []
+prs: [6207]
 hypothesis:
   metric: tracked.server-cold-start-timeouts
   baseline: 3
@@ -18,8 +18,8 @@ field-changes: []
 
 Follows 261224-110000 (shard headroom baseline). A server test that boots heavy code in its own
 body pays for loading it when it is the first test in a cold worker. Vitest's 5s default then fires
-with no assertion failing. Two such tests hit it on Dec 24. Three files had already set a limit by
-hand (#6058, #6190 and the room hand-off tests), from 20s to 60s.
+with no assertion failing. Two such tests hit it on Dec 24. Four files had already set a limit by
+hand (#6058, #6183, #6190 and the room hand-off tests), from 20s to 60s.
 
 Now `apps/server/src/__tests__/cold-start.ts` exports one `COLD_START_TIMEOUT_MS` (30s) and an
 `itColdStart` wrapper (Prettier re-wraps an `it` whose timeout isn't a number literal), with the
