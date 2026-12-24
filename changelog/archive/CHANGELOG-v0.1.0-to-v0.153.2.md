@@ -1,7 +1,18 @@
-# Changelog archive: v0.1.0 – v0.153.1
+# Changelog archive: v0.1.0 – v0.153.2
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.153.2] - 2026-12-13
+
+### Changed
+
+- Published pages is now on by default. You can turn it off in the Control Center.
+- The Marketplace install dialog and the `dorkos install` preview now say, for each npm library a package downloads, whether the package pins its exact version or npm picks one in the range at install, in the same words as the approval card. When DorkOS can't tell, they say nothing either way (DOR-2394)
+
+### Security
+
+- In a chat that read words from someone other than you, an agent on the DorkOS runtime can no longer change a folder you linked for development, or your mini apps folder, with its file editing tools or its shell. Each block shows in Activity.
 
 ## [0.153.1] - 2026-12-13
 
@@ -10193,6 +10204,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.153.2]: https://github.com/dork-labs/dorkos/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/dork-labs/dorkos/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
 [0.152.0]: https://github.com/dork-labs/dorkos/compare/v0.151.0...v0.152.0
