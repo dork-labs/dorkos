@@ -10,7 +10,7 @@
 import type { RelayComputerFrame, RelayError } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import type { RulesRequestFrame, SignedRulesCopy } from '@dorkos/shared/wire/rules';
-import type { TurnStartFrame, TurnStartRun } from '@dorkos/shared/wire/turns';
+import type { TurnRequestFrame, TurnStartRun } from '@dorkos/shared/wire/turns';
 
 /** A control request's outcome over the channel. */
 export type WireControlAnswer = { ok: true; body: unknown } | { ok: false; error: RelayError };
@@ -76,7 +76,7 @@ export interface WireRulesHome {
 export interface WireRulesComputer {
   features(): readonly string[];
   handle(
-    frame: RulesRequestFrame | TurnStartFrame,
+    frame: RulesRequestFrame | TurnRequestFrame,
     emit: (frame: RelayComputerFrame) => void
   ): void;
   /** Every start it accepted, as it got them. */
