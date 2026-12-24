@@ -8,5 +8,5 @@ covers:
 
 ### Changed
 
-- An agent that opens a file your team posted in a room no longer asks you first, as long as the file is unchanged and the message it came with was clean.
+- An agent running on Claude Code that opens a file your team posted in a room no longer asks you first, as long as the file is unchanged and the message it came with was clean.
 - DorkOS now remembers where a room message's words came from after a restart, so agents that read it are judged by what it really holds.
