@@ -11,7 +11,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AgentRuntimeLike } from '@dorkos/relay';
+import type { RelayHeldRuntime } from '../relay-turns/port-runtime.js';
 import { eq, sessionMetadata, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
@@ -78,7 +78,7 @@ async function createChatIn(cwd: string): Promise<string> {
       subscribe: vi.fn(() => () => {}),
     } as never,
     meshCore: { getProjectPath: vi.fn(() => agent) } as unknown as AdapterMeshCoreLike,
-    agentRuntimes: new Map([['claude-code', runtime as unknown as AgentRuntimeLike]]),
+    agentRuntimes: new Map([['claude-code', runtime as unknown as RelayHeldRuntime]]),
     configPath: path.join(scratch, 'adapters.json'),
   });
   const router = subsystem.getBindingRouter() as unknown as {

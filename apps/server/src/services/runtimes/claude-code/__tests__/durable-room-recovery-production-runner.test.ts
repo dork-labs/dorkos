@@ -168,8 +168,8 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { setAccountUsageStore } = await import('../../../core/usage/current-usage-store.js');
     const { initAccountSigninPolicy, accountSigninPolicy } =
       await import('../../../health/account-signin-policy.js');
-    const { AgentPauseService, initAgentPause, resetAgentPause } =
-      await import('../../../mesh/pause/agent-pause.js');
+    const { installPauseService, resetAgentPause } =
+      await import('../../../mesh/pause/__tests__/pause-service.fixtures.js');
     const { createRoomHarness, agentLookupFor, roomVoice } =
       await import('../../../rooms/__tests__/room-test-harness.js');
     const { buildRoomContext } = await import('../../../rooms/room-context.js');
@@ -260,8 +260,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     runMigrations(db);
     ownedDb = db;
     runtimeRegistry.setDb(db);
-    const pauses = new AgentPauseService({ db });
-    initAgentPause(pauses);
+    const pauses = installPauseService({ db });
     db.insert(agents)
       .values({
         id: 'registered-agent',
@@ -685,7 +684,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     runMigrations(reopened);
     ownedDb = reopened;
     runtimeRegistry.setDb(reopened);
-    initAgentPause(new AgentPauseService({ db: reopened }));
+    installPauseService({ db: reopened });
     setSessionEventStore(new SessionEventStore(reopened));
     const { HandoffOutboxStore } =
       await import('../../../rooms/handoff/outbox/handoff-outbox-store.js');

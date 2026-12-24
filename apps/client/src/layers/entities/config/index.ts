@@ -18,6 +18,7 @@ export {
   type ExperimentEnabledState,
   type SpacesAccessState,
 } from './model/use-experiment-enabled';
+export { usePublishedPagesAvailable } from './model/use-published-pages-available';
 export { useConfigSync } from './model/use-config-sync';
 export { TELEMETRY_SINK_KEY, useTelemetrySinkView } from './model/use-telemetry-sink-view';
 export { useLocalCaller, useTrustedConnection } from './model/use-local-caller';

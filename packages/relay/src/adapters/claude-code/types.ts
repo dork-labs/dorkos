@@ -325,9 +325,10 @@ export interface AgentRuntimeLike {
    * @param sessionId - The session key (ccaSessionKey)
    * @param toolCallId - The tool call to approve/deny
    * @param approved - Whether to approve (true) or deny (false)
-   * @returns false if the session or pending interaction was not found
+   * @returns false if the session or pending interaction was not found. A
+   *   promise, so a host may answer through its turn port (DOR-5296).
    */
-  approveTool(sessionId: string, toolCallId: string, approved: boolean): boolean;
+  approveTool(sessionId: string, toolCallId: string, approved: boolean): Promise<boolean>;
 
   /**
    * End the in-flight turn for a session.

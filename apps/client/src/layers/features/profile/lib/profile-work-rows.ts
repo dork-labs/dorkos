@@ -105,6 +105,14 @@ export function workFold(ctx: ProfileRowsContext): ProfileRowGroup {
       value: null,
       page: 'pull-requests',
     },
+    // The pages it published (DOR-5780). No count, for the same reason.
+    {
+      id: 'published-pages',
+      kind: 'nav',
+      label: 'Published pages',
+      value: null,
+      page: 'published-pages',
+    },
   ];
   // Not "0 scheduled" and not a locked row: an install with the tasks tool off
   // has no such thing as a schedule, so there is nothing here to name (§1.4).
@@ -150,4 +158,23 @@ export function otherAgentWorkFold(ctx: ProfileRowsContext): ProfileRowGroup {
     [todosRow(ctx), heartbeatRow(ctx)],
     ctx.todoPromises ? `${ctx.todoPromises.open} open` : null
   );
+}
+
+/**
+ * The rows without Published pages where published pages can't show (the
+ * feature is off, or there is no DorkOS Publish account), so the row never
+ * opens onto a page that can only say it can't.
+ *
+ * @param groups - The profile's row groups.
+ * @param available - Whether published pages can show here.
+ */
+export function withPublishedPages(
+  groups: ProfileRowGroup[],
+  available: boolean
+): ProfileRowGroup[] {
+  if (available) return groups;
+  return groups.map((group) => ({
+    ...group,
+    rows: group.rows.filter((row) => row.id !== 'published-pages'),
+  }));
 }

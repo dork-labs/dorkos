@@ -11,7 +11,7 @@
  */
 import { isReplayIsolated } from '../lib/replay/isolation.js';
 import path from 'node:path';
-import type { AdapterRegistry, AgentRuntimeLike, RelayCore } from '@dorkos/relay';
+import type { AdapterRegistry, RelayCore } from '@dorkos/relay';
 import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
 import { logger, logError } from '../lib/logger.js';
@@ -21,12 +21,15 @@ import { ADAPTER_CONFIG_FILE } from '../services/relay/adapter-secrets.js';
 import { AdapterManager, type AdapterManagerDeps } from '../services/relay/adapter-manager.js';
 import {
   setRelayAgentLookup,
+  setRelayTurnAnswer,
   setRelayTurnPort,
+  type RelayHeldRuntime,
 } from '../services/relay/relay-turns/port-runtime.js';
 import { setInboundRetireAudit } from '../services/relay/config-rewrites/retire-inbound-secrets.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';
 import { resolveAgentIdForPath } from '../services/mesh/agent-path-lookup.js';
 import { turnPort } from '../services/runs/index.js';
+import { answerChatTurn } from '../services/runs/intents/answer-chat-turn.js';
 import { makeChatNoticeTargetResolver } from '../services/relay/binding-subsystem.js';
 import {
   createInitiateConsentGate,
@@ -141,6 +144,8 @@ export async function startRelayAdapters(
     // Every turn the built-in adapter starts goes through the turn port (spec
     // `turns-survive-restarts` T13), on the run record core-stores installed.
     setRelayTurnPort(turnPort);
+    // A chat platform's answer to a card goes through the port's answer too (W9).
+    setRelayTurnAnswer(answerChatTurn);
     // A turn's agent is the registry's answer for its folder, never its manifest.
     setRelayAgentLookup(resolveAgentIdForPath);
     // An old webhook's retired inbound secret is audited (Security, DOR-5171 Q1).
@@ -148,8 +153,8 @@ export async function startRelayAdapters(
     try {
       const adapterConfigPath = path.join(dorkHome, ADAPTER_CONFIG_FILE);
       adapterManager = new AdapterManager(adapterRegistry, adapterConfigPath, {
-        agentRuntimes: new Map<string, AgentRuntimeLike>([
-          ...runtimeRegistry.listRuntimes().map((r): [string, AgentRuntimeLike] => [r.type, r]),
+        agentRuntimes: new Map<string, RelayHeldRuntime>([
+          ...runtimeRegistry.listRuntimes().map((r): [string, RelayHeldRuntime] => [r.type, r]),
           // **The relay's default runtime, keyed by its own type but resolved
           // back through the REGISTRY.** `relayAgentRuntime` is the raw object
           // this function constructed; the registry holds the WRAPPED one

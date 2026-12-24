@@ -72,8 +72,10 @@ describe('RuntimeRegistry registration', () => {
     // Spec `audit-trail` PR5: the backstop. A turn for a paused agent is
     // refused at the one seam every turn passes, whatever surface started it.
     it('refuses a paused agent’s turn sent straight through the registry', async () => {
-      const { AgentPauseService, initAgentPause, resetAgentPause } =
+      const { initAgentPause, resetAgentPause } =
         await import('../../../mesh/pause/agent-pause.js');
+      const { createPauseService } =
+        await import('../../../mesh/pause/__tests__/pause-service.fixtures.js');
       const { setAgentHomeRegistry } = await import('../../agent-identity/agent-home.js');
       const { agents } = await import('@dorkos/db');
       const db = createTestDb();
@@ -94,7 +96,7 @@ describe('RuntimeRegistry registration', () => {
         managedWorkspaceOwner: () => null,
         roomsDir: null,
       });
-      const pauses = new AgentPauseService({ db });
+      const pauses = createPauseService({ db });
       initAgentPause(pauses);
       try {
         await pauses.pause('agent-1', { accountId: 'p', kind: 'person', name: 'Owner' });

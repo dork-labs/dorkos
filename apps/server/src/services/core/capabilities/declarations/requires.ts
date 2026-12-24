@@ -14,6 +14,7 @@
  *
  * @module services/core/capabilities/declarations/requires
  */
+import { isInternalCapability } from './internal-capabilities.js';
 import type { CapabilityCatalog, SerializedCapability } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../capability-definition.js';
 import type { CapabilityRegistry } from '../registry.js';
@@ -151,8 +152,11 @@ export function runningCatalog(
   capabilities: readonly CapabilityDefinition[],
   running: ReadonlySet<CapabilityService> | undefined
 ): CapabilityCatalog {
+  // An internal capability is reached only as an inner call, so no catalog lists it (§5.11).
   const off = new Set<string>(
-    capabilities.filter((c) => missingService(c, running) !== undefined).map((c) => c.id)
+    capabilities
+      .filter((c) => isInternalCapability(c.id) || missingService(c, running) !== undefined)
+      .map((c) => c.id)
   );
   const listed = off.size ? cache.capabilities.filter((entry) => !off.has(entry.id)) : null;
   return {

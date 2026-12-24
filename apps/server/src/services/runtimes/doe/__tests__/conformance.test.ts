@@ -146,10 +146,10 @@ runtimeConformance(() => makeRuntime(), {
     return driveRoomCanvasTurn(makeRuntime(), {
       agentPath,
       otherAgentPath,
-      produce: async (sessionId) => {
+      produce: async (_sessionId, _roomTurn, caller) => {
         await controlUi(
           { action: 'open_canvas', content: { type: 'json', data: {}, title: 'The plan' } },
-          { sessionId }
+          caller
         );
       },
     });

@@ -21,7 +21,7 @@ function createMockAgentManager(type?: string): AgentRuntimeLike {
       })()
     ),
     getInternalSessionId: vi.fn().mockReturnValue(undefined),
-    approveTool: vi.fn().mockReturnValue(true),
+    approveTool: vi.fn().mockResolvedValue(true),
     interruptQuery: vi.fn().mockResolvedValue(true),
   };
 }
@@ -208,8 +208,9 @@ describe('approval-handler', () => {
       expect(traceStore.insertSpan).toHaveBeenCalledOnce();
     });
 
-    it('resolves a real Telegram click on a room-bound session', () => {
-      handleApprovalResponse(
+    it('resolves a real Telegram click on a room-bound session', async () => {
+      // Awaited: a span written after the handler's own await would otherwise go unseen.
+      await handleApprovalResponse(
         forged(approvalBridgePrincipal('telegram', 'tg-main'), BOUND_SESSION),
         [agentManager],
         log,
@@ -221,8 +222,8 @@ describe('approval-handler', () => {
       expect(traceStore.insertSpan).not.toHaveBeenCalled();
     });
 
-    it('resolves a real Telegram click on a session no room owns', () => {
-      handleApprovalResponse(
+    it('resolves a real Telegram click on a session no room owns', async () => {
+      await handleApprovalResponse(
         forged(approvalBridgePrincipal('telegram', 'tg-main')),
         [agentManager],
         log,
@@ -245,6 +246,17 @@ describe('approval-handler', () => {
   });
 
   describe('subscribeApprovalHandler', () => {
+    it('logs a runtime’s failed answer rather than leaving it unhandled', async () => {
+      vi.mocked(agentManager.approveTool).mockRejectedValue(new Error('the port went away'));
+      subscribeApprovalHandler(relay, [agentManager], log, authorize, traceStore);
+
+      relay.capturedHandler!(createApprovalEnvelope());
+
+      await vi.waitFor(() =>
+        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('the port went away'))
+      );
+    });
+
     it('routes incoming envelopes to handleApprovalResponse via the callback', () => {
       subscribeApprovalHandler(relay, [agentManager], log, authorize, traceStore);
 
@@ -281,11 +293,11 @@ describe('approval-handler', () => {
       expect(agentManager.approveTool).toHaveBeenCalledWith('session-xyz', 'tool-deny-456', false);
     });
 
-    it('warns when no runtime held the tool call', () => {
-      vi.mocked(agentManager.approveTool).mockReturnValue(false);
+    it('warns when no runtime held the tool call', async () => {
+      vi.mocked(agentManager.approveTool).mockResolvedValue(false);
 
       const envelope = createApprovalEnvelope();
-      handleApprovalResponse(envelope, [agentManager], log, authorize, traceStore);
+      await handleApprovalResponse(envelope, [agentManager], log, authorize, traceStore);
 
       expect(log.warn).toHaveBeenCalledWith(
         expect.stringContaining('no runtime held this tool call')
@@ -293,14 +305,14 @@ describe('approval-handler', () => {
     });
 
     describe('malformed payloads', () => {
-      it('does not crash when payload is null', () => {
+      it('does not crash when payload is null', async () => {
         const envelope = createApprovalEnvelope({
           payload: null as unknown as Record<string, unknown>,
         });
 
-        expect(() =>
+        await expect(
           handleApprovalResponse(envelope, [agentManager], log, authorize, traceStore)
-        ).not.toThrow();
+        ).resolves.toBeUndefined();
         expect(agentManager.approveTool).not.toHaveBeenCalled();
         expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('malformed payload'));
       });
@@ -406,23 +418,35 @@ describe('approval-handler', () => {
     // An approval card carries a session id and nothing else — no runtime — so
     // the decision is offered to each runtime in turn. Only one can hold a given
     // pending interaction, so this is exact rather than a guess.
-    it('reaches the runtime that holds the interaction, not just the first one', () => {
+    it('reaches the runtime that holds the interaction, not just the first one', async () => {
       const first = createMockAgentManager();
-      vi.mocked(first.approveTool).mockReturnValue(false);
+      vi.mocked(first.approveTool).mockResolvedValue(false);
       const second = createMockAgentManager();
-      vi.mocked(second.approveTool).mockReturnValue(true);
+      vi.mocked(second.approveTool).mockResolvedValue(true);
 
-      handleApprovalResponse(createApprovalEnvelope(), [first, second], log, authorize, traceStore);
+      await handleApprovalResponse(
+        createApprovalEnvelope(),
+        [first, second],
+        log,
+        authorize,
+        traceStore
+      );
 
       expect(second.approveTool).toHaveBeenCalledWith('session-abc', 'tool-call-123', true);
       expect(log.warn).not.toHaveBeenCalled();
     });
 
-    it('stops at the runtime that answers, so no bystander is asked', () => {
+    it('stops at the runtime that answers, so no bystander is asked', async () => {
       const first = createMockAgentManager();
       const second = createMockAgentManager();
 
-      handleApprovalResponse(createApprovalEnvelope(), [first, second], log, authorize, traceStore);
+      await handleApprovalResponse(
+        createApprovalEnvelope(),
+        [first, second],
+        log,
+        authorize,
+        traceStore
+      );
 
       expect(first.approveTool).toHaveBeenCalledOnce();
       expect(second.approveTool).not.toHaveBeenCalled();
