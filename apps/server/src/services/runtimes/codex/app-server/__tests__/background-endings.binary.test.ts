@@ -151,10 +151,6 @@ function makeTransport(pool: CodexAppServerPool, ceilingMs?: number): AppServerC
   });
   return createCodexTransport('app-server', {
     pool,
-    // These rows need a real Full turn on Linux, which requires every folder
-    // above a hidden path to be held, as no temporary home's is. They are about
-    // how commands end, not what Full hides, so skip the start checks.
-    mountTargets: false,
     ...(ceilingMs ? { backgroundWork: { ceilingMs } } : {}),
     connectorTools: () => tools,
     environment: { person: env, credits: env },

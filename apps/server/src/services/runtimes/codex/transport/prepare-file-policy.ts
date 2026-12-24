@@ -3,7 +3,7 @@ import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js'
 import { codexPermissionProfile, codexProtectedConfig } from '../policy/protected-profile.js';
 import {
   CodexHiddenPathsUnheldError,
-  movableHiddenPathFolders,
+  unheldProtectedPaths,
 } from '../policy/full-start-hidden-paths.js';
 import { reconcileMountTargets } from '../policy/reconcile-mount-targets.js';
 import { refuseMissingWritableTargets } from '../policy/writable-missing-targets.js';
@@ -27,10 +27,10 @@ export async function prepareCodexFilePolicy(request: CodexTurnRequest, mountTar
         const profile = (config.permissions as Record<string, { filesystem: object }>)[
           codexPermissionProfile(request.settings)
         ]!;
-        const folders = movableHiddenPathFolders(
-          profile.filesystem as Parameters<typeof movableHiddenPathFolders>[0]
+        const unheld = unheldProtectedPaths(
+          profile.filesystem as Parameters<typeof unheldProtectedPaths>[0]
         );
-        if (folders.length > 0) throw new CodexHiddenPathsUnheldError(folders);
+        if (unheld.length > 0) throw new CodexHiddenPathsUnheldError(unheld);
       }
     }
   }

@@ -13,16 +13,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  BACKGROUND_RESULT_MAX_AGE_MS,
-  BACKGROUND_SCAN_EVERY_MS,
   MAX_EXACT_RULE_BYTES,
   exactRuleBytes,
-  MAX_FOLDER_WALK,
   expandDeepGlobs,
   explicitDenyKeys,
+} from '../policy/expand-deep-globs.js';
+import {
+  BACKGROUND_RESULT_MAX_AGE_MS,
+  BACKGROUND_SCAN_EVERY_MS,
+  MAX_FOLDER_WALK,
   resetBackgroundScans,
   settleBackgroundScans,
-} from '../policy/expand-deep-globs.js';
+} from '../policy/deep-glob-scan.js';
 import {
   codexVendoredRg,
   ripgrepScanner,
