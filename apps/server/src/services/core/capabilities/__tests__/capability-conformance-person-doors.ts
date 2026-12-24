@@ -145,6 +145,7 @@ export const conformancePersonDoorDeps: Pick<
     store: {} as NonNullable<CapabilityDeps['globalMcpPersonDeps']>['store'],
     ledger: {} as NonNullable<CapabilityDeps['globalMcpPersonDeps']>['ledger'],
     agents: () => [],
+    ownerExists: () => true,
   },
   // `/api/session-relay`: the experiment is off, so each door answers its own `/api` 404.
   sessionRelayDeps: {

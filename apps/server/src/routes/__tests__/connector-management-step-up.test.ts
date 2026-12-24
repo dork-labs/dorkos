@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { env } from '../../env.js';
 import { createConnectorManagementRoutes } from '../connector-management.js';
-import { withOwnerDoors } from './connector-owner-doors.js';
+import { APPLIED_GRANTS, withOwnerDoors } from './connector-owner-doors.js';
 import { ReconciliationNeedsConfirmationError } from '../../services/connectors/reconciliation/reconciliation-error.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 import {
@@ -32,7 +32,7 @@ describe('connected-app decision confirmation', () => {
   };
   const reconciliation = {
     preview: vi.fn(),
-    apply: vi.fn(async () => ({ connectionId: 'connection-a' })),
+    apply: vi.fn(async () => APPLIED_GRANTS),
     revokeEveryAgent: vi.fn(async () => ({ connectionId: 'connection-a', revokedCount: 1 })),
   };
   const change = (excluded: boolean) => ({

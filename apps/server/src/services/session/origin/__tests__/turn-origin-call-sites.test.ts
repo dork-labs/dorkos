@@ -83,7 +83,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   // session relay this computer dialed out to.
   'services/core/session-relay/relay-request-server.ts': ['session-relay'],
   // The in-process end-to-end harness, behind `DORKOS_TEST_RUNTIME`.
-  'startup/steps/capabilities.ts': ['test-harness'],
+  'startup/steps/test-runtime/connector-probes.ts': ['test-harness'],
 };
 
 /**

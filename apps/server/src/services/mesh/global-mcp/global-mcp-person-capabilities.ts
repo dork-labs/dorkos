@@ -15,8 +15,8 @@
  * front-door bar (`global-mcp-write-capabilities.ts`), served on the same domain.
  * The two lists are served on the same domain too, each refusing anyone but a
  * person in its handler (`global-mcp-read-capabilities.ts`). Widening a server
- * stays a hand route (`routes/mcp-servers.ts`): its store raises its hold
- * inside its write queue.
+ * tries first and holds mid-write, behind the front-door caller bar
+ * (`global-mcp-access-capability.ts`).
  *
  * Secret values never come back out: every server answer is a view that
  * carries a secret's name and nothing else.
@@ -68,6 +68,8 @@ import {
   listGlobalAllowsCapability,
   listGlobalServersCapability,
 } from './global-mcp-read-capabilities.js';
+import { setGlobalServerAccessCapability } from './global-mcp-access-capability.js';
+import type { AgentNames } from './global-mcp-sheet.js';
 
 /** What the person's MCP server doors read. */
 export interface GlobalMcpPersonDeps {
@@ -84,6 +86,10 @@ export interface GlobalMcpPersonDeps {
   onToolsAdded?: (server: string, added: readonly string[], agentNames: string[]) => void;
   /** The check; the real probe by default. A seam for tests. */
   check?: typeof checkServerTools;
+  /** Whether this install has an owner yet: with none, no change waits for a password. */
+  ownerExists: () => boolean;
+  /** What an agent is called, for the sheet; nothing when the registry has no such agent. */
+  agentNames?: (agentId: string) => AgentNames | undefined;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -318,6 +324,7 @@ interface AgentRoster {
     displayName?: string;
     projectPath: string;
   }>;
+  get(agentId: string): AgentNames | undefined;
 }
 
 /**
@@ -328,10 +335,12 @@ interface AgentRoster {
  *
  * @param built - The store and the ledger the route deps carry.
  * @param roster - The agent registry, when the mesh started.
+ * @param readOwner - The install's owner account, `null` while there is none.
  */
 export function globalMcpPersonDepsFor(
   built: { mcpServers?: GlobalMcpStore; mcpServerTools?: GlobalMcpToolLedger },
-  roster: () => AgentRoster | undefined
+  roster: () => AgentRoster | undefined,
+  readOwner: () => unknown
 ): Pick<CapabilityDeps, 'globalMcpPersonDeps'> {
   const { mcpServers: store, mcpServerTools: ledger } = built;
   if (!store || !ledger) return {};
@@ -341,7 +350,9 @@ export function globalMcpPersonDepsFor(
       name: agent.displayName ?? agent.name,
       home: agent.projectPath,
     }));
-  return { globalMcpPersonDeps: { store, ledger, agents } };
+  const agentNames = (agentId: string) => roster()?.get(agentId);
+  const ownerExists = () => readOwner() !== null;
+  return { globalMcpPersonDeps: { store, ledger, agents, ownerExists, agentNames } };
 }
 
 /** The person's MCP server doors; on every server that keeps MCP servers for every agent. */
@@ -354,6 +365,7 @@ export const globalMcpPersonDomain: CapabilityDomain = {
     checkGlobalArgsCapability,
     addGlobalServerCapability,
     replaceGlobalServerCapability,
+    setGlobalServerAccessCapability,
     removeGlobalServerCapability,
     checkGlobalToolsCapability,
     undoGlobalAllowCapability,

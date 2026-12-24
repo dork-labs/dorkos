@@ -72,6 +72,8 @@ export interface Run {
   created_at: string;
   updated_at: string;
   run_attempt: number;
+  /** When the latest attempt started; absent from older recordings, so `created_at` stands in. */
+  run_started_at?: string;
   head_branch: string | null;
   head_sha: string;
   /**
@@ -194,7 +196,28 @@ interface JobRecord {
   name: string;
   conclusion: string;
   seconds: number | null;
+  /**
+   * Seconds the job waited for a runner: its start minus its run's latest
+   * attempt start. Null when either time is missing or the job predates the
+   * attempt (a re-run's earlier job), never 0 in place of unknown.
+   */
+  queuedSeconds: number | null;
   completedAt: string;
+}
+
+/**
+ * Seconds between a run's latest attempt starting (`run_started_at`, else
+ * `created_at`) and one of its jobs starting; null when unknown or negative.
+ *
+ * @param run - The job's Actions run.
+ * @param started - The check run's `started_at`, as epoch ms (NaN when missing).
+ * @internal Exported for testing.
+ */
+export function queuedSeconds(run: Run, started: number): number | null {
+  const from = Date.parse(run.run_started_at ?? run.created_at);
+  if (!Number.isFinite(from) || !Number.isFinite(started)) return null;
+  const s = Math.round((started - from) / 1000);
+  return s >= 0 ? s : null;
 }
 
 const JOB_URL = /\/actions\/runs\/(\d+)\/job\/\d+/;
@@ -246,6 +269,7 @@ function fetchShaJobs(
         name: String(c.name),
         conclusion: c.conclusion,
         seconds,
+        queuedSeconds: queuedSeconds(run, started),
         completedAt: String(c.completed_at ?? run.updated_at),
       });
     }
@@ -308,6 +332,7 @@ function addJobs(
   for (const j of jobs) {
     const g: GateDay = (snap.gates[gateKey(j.gate, j.event)] ??= {
       durations: [],
+      queued: [],
       conclusions: {},
       retried: 0,
       runs: 0,
@@ -321,6 +346,12 @@ function addJobs(
     if (j.seconds !== null && j.conclusion !== 'skipped' && j.conclusion !== 'cancelled') {
       // A job that ended after midnight still belongs to the day its run was created.
       g.durations.push([Math.round((Date.parse(j.completedAt) - dayMs) / 1000), j.seconds]);
+    }
+    if (j.queuedSeconds !== null && j.conclusion !== 'skipped' && j.conclusion !== 'cancelled') {
+      (g.queued ??= []).push([
+        Math.round((Date.parse(j.completedAt) - dayMs) / 1000),
+        j.queuedSeconds,
+      ]);
     }
     // Merge-path minutes only. `job_minutes` is what merging costs: it is the
     // numerator of `tracked.job-minutes-per-merged-pr`, which a verdict reads

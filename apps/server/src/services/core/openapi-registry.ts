@@ -167,8 +167,6 @@ import {
   ConnectorManagementReviewDecisionSchema,
   ConnectorManagementReviewItemSchema,
   ConnectorProgramReviewStatusSchema,
-  ConnectorReconciliationApplyRequestSchema,
-  ConnectorReconciliationApplyResponseSchema,
   ConnectorUsagePageSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
@@ -2709,26 +2707,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorManagementReviewDecisionResultSchema } },
     },
     409: problemResponse('Review is no longer pending or the target changed'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/connectors/reconciliation/revisions',
-  operationId: 'connectors.apply_reconciliation',
-  tags: ['Connectors'],
-  summary: 'Apply an exact grant replacement from one preview',
-  request: {
-    body: {
-      content: { 'application/json': { schema: ConnectorReconciliationApplyRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Exact persisted grants and hosted authority synchronization state',
-      content: { 'application/json': { schema: ConnectorReconciliationApplyResponseSchema } },
-    },
-    409: problemResponse('The preview was consumed, expired, or superseded'),
   },
 });
 
