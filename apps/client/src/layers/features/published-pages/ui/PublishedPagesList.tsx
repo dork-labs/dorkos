@@ -98,7 +98,7 @@ function metaFor(scope: PagesScope): MetaParts {
 }
 
 /** Three rows in the row's shape while the list loads. No shimmer. */
-function RowSkeletons() {
+export function RowSkeletons() {
   return (
     <div className="space-y-1" aria-busy="true" aria-label="Loading published pages">
       {Array.from({ length: 3 }).map((_, i) => (

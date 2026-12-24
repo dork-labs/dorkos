@@ -20,7 +20,11 @@ import {
 } from '@/layers/shared/model';
 import { cn, WORK_PANEL_ID } from '@/layers/shared/lib';
 import { effectivePlacement, placementShows } from '@dorkos/shared/mini-app-placement';
-import { useConfig, usePanelTabPlacements } from '@/layers/entities/config';
+import {
+  useConfig,
+  usePanelTabPlacements,
+  usePublishedPagesAvailable,
+} from '@/layers/entities/config';
 import { WithheldExtensionsNotice } from '@/layers/entities/extension';
 import { requestInbox } from '@/layers/entities/notifications';
 import { GroupDmMemberPicker, useDirectMessagePanel } from '@/layers/features/direct-message';
@@ -136,6 +140,9 @@ export function RightPanelContainer({
     [dmKind, dmShowSessions]
   );
 
+  // A room's Pages tab shows only where published pages can (DOR-5779).
+  const publishedPagesAvailable = usePublishedPagesAvailable();
+
   // Get all right-panel contributions, sorted by priority
   const allContributions = useSlotContributions('right-panel');
 
@@ -155,6 +162,7 @@ export function RightPanelContainer({
             explicitAgentPath,
             isRemoteCommunityRoom,
             directMessage,
+            publishedPagesAvailable,
           })
       ),
     [
@@ -166,6 +174,7 @@ export function RightPanelContainer({
       explicitAgentPath,
       isRemoteCommunityRoom,
       directMessage,
+      publishedPagesAvailable,
     ]
   );
 

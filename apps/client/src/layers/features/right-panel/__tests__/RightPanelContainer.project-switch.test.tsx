@@ -49,6 +49,7 @@ vi.mock('@/layers/entities/config', () => ({
   useConfig: () => ({ data: {} }),
   usePanelTabPlacements: () => [],
   useSetPanelTabPlacement: () => ({ setPlacement: vi.fn(), isPending: false }),
+  usePublishedPagesAvailable: () => false,
 }));
 
 vi.mock('react-resizable-panels', async () => {
