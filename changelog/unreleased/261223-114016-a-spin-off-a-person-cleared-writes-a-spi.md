@@ -17,6 +17,7 @@ covers:
   - "refactor(spin-off): the start record's writers stay inside its module, and the merge sits with the other row merges"
   - "refactor(spin-off): the read classifier reaches the cleared-chat checks through a port, so the computer side's closure holds"
   - 'fix(spin-off): a cleared spin-off follows the @ imports of every Claude memory file, .claude/CLAUDE.md and rules included'
+  - "fix(spin-off): name the spin-off's origin at its start call, and let the cleared-chat change detector read install siblings"
 ---
 
 ### Added

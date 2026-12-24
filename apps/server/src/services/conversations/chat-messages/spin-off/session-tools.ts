@@ -311,7 +311,6 @@ function createSessionStartHandler(
         agentId: caller.id,
         cwd,
         content: firstMessage.content,
-        origin: { kind: 'agent-launch' as const },
         tier: 'owner' as const,
         launcher,
         runtime: runtimeType,
@@ -366,6 +365,7 @@ function createSessionStartHandler(
       if (card || markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId, card);
       answer = await startSpinOffTurn(
         {
+          origin: { kind: 'agent-launch' },
           ...launch,
           ...carried,
           ...(caller.permissionCeiling ? { permissionCeiling: caller.permissionCeiling } : {}),
