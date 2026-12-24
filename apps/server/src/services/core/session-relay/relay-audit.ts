@@ -62,7 +62,7 @@ export interface RelayAuditEntry {
  * One audit row as the relay hands it to its writer: the fields the relay
  * fills, plain data, so this computer-side module names no audit store.
  */
-export interface RelayAuditRow {
+interface RelayAuditRow {
   action: string;
   operation: AuditOperation;
   outcome: AuditOutcome;
