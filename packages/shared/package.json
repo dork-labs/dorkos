@@ -1006,6 +1006,10 @@
       "types": "./src/connector-read-requests.ts",
       "default": "./dist/connector-read-requests.js"
     },
+    "./task-cron": {
+      "types": "./src/task-cron.ts",
+      "default": "./dist/task-cron.js"
+    },
     "./schedule-file-problems": {
       "types": "./src/schedule-file-problems.ts",
       "default": "./dist/schedule-file-problems.js"

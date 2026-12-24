@@ -8,7 +8,8 @@
  * agent templates) are validated in a single pass.
  *
  * This module is browser-safe — it imports only `zod`, `@dorkos/skills/schema`,
- * `@dorkos/skills/schedule-schema` (itself zod-only), and the local `package-types`
+ * `@dorkos/skills/schedule-schema` (itself zod-only), `@dorkos/shared/task-cron`
+ * (zod-only too), and the local `package-types`
  * module, with no Node.js dependencies. It can therefore be consumed by
  * `apps/client` and `apps/site`.
  *
@@ -19,6 +20,7 @@ import { z } from 'zod';
 import { UserEditablePathSchema } from './user-editable.js';
 import { SkillNameSchema } from '@dorkos/skills/schema';
 import { ConnectorReadsSchema, TASK_PERMISSION_MODES } from '@dorkos/skills/schedule-schema';
+import { TaskCronSchema } from '@dorkos/shared/task-cron';
 import { PackageTypeSchema } from './package-types.js';
 import { MarketplaceCategorySchema } from './categories.js';
 
@@ -246,11 +248,12 @@ const BaseScheduleDeclSchema = z.object({
   /**
    * Cron expression; null = manual-only (created but never auto-fires).
    *
-   * Checked for being a non-empty string here and for *meaning something* at
+   * Checked for being a non-empty string of at most 256 bytes here (the cap a
+   * schedule's file holds too) and for *meaning something* at
    * install time, where croner lives (`services/marketplace/lib/schedules/validate-package-schedules.ts`).
    * This module is browser-safe and stays that way.
    */
-  cron: z.string().min(1).nullable().default(null),
+  cron: TaskCronSchema.min(1).nullable().default(null),
 
   /** IANA timezone the cron is read in. Null = the schedule's own default (UTC). */
   timezone: z.string().nullable().default(null),

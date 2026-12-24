@@ -9,6 +9,7 @@ import {
   isConnectorReadRequest,
   MAX_CONNECTOR_READ_REQUESTS,
 } from '@dorkos/shared/connector-read-requests';
+import { TaskCronSchema } from '@dorkos/shared/task-cron';
 import { DurationSchema } from './duration.js';
 import { coerceYamlBoolean, OptionalYamlBoolean } from './yaml-boolean.js';
 
@@ -111,9 +112,10 @@ export const ScheduleBlockSchema = z.object({
    * An empty string is rejected rather than degraded to absent: silently
    * dropping a broken cron would turn a schedule the author meant to fire into
    * one that never does, which is worse than the file parking with a
-   * validation warning.
+   * validation warning. A cron over 256 bytes parks the same way
+   * (`@dorkos/shared/task-cron`), so a file saved before the cap keeps its row.
    */
-  cron: z.string().min(1).optional(),
+  cron: TaskCronSchema.min(1).optional(),
 
   /** IANA timezone the cron is evaluated in. */
   timezone: z.string().min(1).default(DEFAULT_TIMEZONE),

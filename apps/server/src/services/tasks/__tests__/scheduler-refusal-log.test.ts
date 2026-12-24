@@ -30,6 +30,13 @@ import { TaskStore, type CreateTaskStoreInput } from '../task-store.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import { onRuntime, type RuntimeDouble } from './support/runtime-task-turns.js';
+import { TASK_CRON_TOO_LONG } from '@dorkos/shared/task-cron';
+
+// Crons croner reads, 256 and 257 bytes long: the cap is the only thing between them.
+const minutes = Array.from({ length: 60 }, (_, i) => i).join(',');
+const hours = Array.from({ length: 24 }, (_, i) => i).join(',');
+const AT_CAP = `${minutes} ${hours} 1,2,3,4,5,6,7,8,9,10 * *`;
+const OVER_CAP = `${minutes} ${hours} 1,2,3,4,5,6,7,8,10,11 * *`;
 
 /** Build a minimal CreateTaskStoreInput with defaults for required fields. */
 function taskInput(
@@ -116,5 +123,32 @@ describe('reporting a schedule croner refuses', () => {
 
     expect(refusals()).toHaveLength(2);
     expect(refusals()[1]).toContain('99 * * * *');
+  });
+
+  // A row saved before the cron length cap (a file's cron, or a person's own
+  // timing on a package schedule) is kept, and is not started: a remote start
+  // would have to refuse its frame. The log says why, like any refused schedule.
+  it('keeps a saved cron over 256 bytes but does not start it, and says why', () => {
+    const task = store.createTask(taskInput({ name: 'saved-long', cron: OVER_CAP }));
+
+    expect(service.registerTask(task)).toBe(false);
+    expect(refusals()).toHaveLength(1);
+    expect(refusals()[0]).toContain('saved-long');
+    const [, detail] = taggedLogger.error.mock.calls[0]!;
+    expect(detail).toMatchObject({ error: TASK_CRON_TOO_LONG });
+    expect(store.getTask(task.id)?.cron).toBe(OVER_CAP);
+
+    expect(service.registerTask({ ...task, cron: AT_CAP })).toBe(true);
+    service.unregisterTask(task.id);
+  });
+
+  it('treats a saved own timing over 256 bytes the same way', () => {
+    const created = store.createTask(taskInput({ name: 'package-task', cron: '0 2 * * *' }));
+    store.updateTask(created.id, { cron: OVER_CAP }, { timingLandsOn: 'row' });
+    const task = store.getTask(created.id)!;
+    expect(task).toMatchObject({ cron: OVER_CAP, defaultCron: '0 2 * * *' });
+
+    expect(service.registerTask(task)).toBe(false);
+    expect(refusals()).toHaveLength(1);
   });
 });
