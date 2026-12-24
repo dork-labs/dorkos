@@ -51,6 +51,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/check-computer-wall.test.ts',
   // Walks apps/server/src from the computer side's roots and reads the closure's baseline (DOR-5158).
   '__tests__/check-computer-closure.test.ts',
+  // Runs git in temp repos, and the check reads the entry's committed list (DOR-5158).
+  '__tests__/check-computer-entry-imports.test.ts',
   '__tests__/check-design-tokens.test.ts',
   '__tests__/check-design-tokens-floors.test.ts',
   // Reads AGENTS.md, .claude/, .agents/, .dork/, contributing/ and meta/ (DOR-5645).
