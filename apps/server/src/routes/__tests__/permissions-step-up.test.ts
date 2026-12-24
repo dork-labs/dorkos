@@ -1,10 +1,11 @@
 /**
  * Raising what agents may do, and an Undo, wait for the owner to confirm it's them
- * (DOR-4355); lowering answers at once. The network keeps its own refusal
- * (permissions-network.test.ts).
+ * (DOR-4355); lowering answers at once. The preset, the defaults and an Undo are served by the
+ * capability mount (DOR-4978), one agent's permissions by its hand route; each holds the same way.
+ * The network keeps its own refusal (permissions-network.test.ts).
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createPermissionsRoutes } from '../permissions.js';
+import { permissionDoors } from './permission-write-mount.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 import {
   TWO_AGENTS,
@@ -38,30 +39,27 @@ async function meetTheOtherRead(): Promise<void> {
 
 describe('permission raise confirmation', () => {
   let world = createPermissionWorld({ preset: 'careful', agents: TWO_AGENTS });
-  const owner = frontDoorStepUpHarness(() => [
-    {
-      path: '/api',
-      routes: createPermissionsRoutes({
-        permissions: live(() => {
-          const service = world.service;
-          if (!race.on) return service;
-          // A Proxy, not Object.create: writes to `this` must reach the real service,
-          // or each request gets its own write queue and both moves land.
-          return new Proxy(service, {
-            get: (target, key) =>
-              key === 'getOverview'
-                ? async () => {
-                    const overview = await target.getOverview();
-                    await meetTheOtherRead();
-                    return overview;
-                  }
-                : Reflect.get(target, key),
-          });
-        }),
-        isLoginEnabled: () => true,
+  const owner = frontDoorStepUpHarness(() =>
+    permissionDoors({
+      permissions: live(() => {
+        const service = world.service;
+        if (!race.on) return service;
+        // A Proxy, not Object.create: writes to `this` must reach the real service,
+        // or each request gets its own write queue and both moves land.
+        return new Proxy(service, {
+          get: (target, key) =>
+            key === 'getOverview'
+              ? async () => {
+                  const overview = await target.getOverview();
+                  await meetTheOtherRead();
+                  return overview;
+                }
+              : Reflect.get(target, key),
+        });
       }),
-    },
-  ]);
+      isLoginEnabled: () => true,
+    })
+  );
   beforeEach(() => {
     race.on = false;
     race.reads = [];
@@ -116,6 +114,21 @@ describe('permission raise confirmation', () => {
       status: 200,
     });
     expect(world.events.length).toBeGreaterThan(0);
+    // Recorded as the signed-in owner who confirmed it, not "Someone on this computer".
+    expect(world.events[0]!.metadata).toMatchObject({ attribution: 'signed-in' });
+  });
+
+  it('holds a raise on /invoke too, and the confirm runs it', async () => {
+    const held = await owner
+      .call('post', '/api/capabilities/permissions.set_preset/invoke', 'own-tunnel')
+      .send({ preset: 'trusted', surface: 'settings' });
+    expect(held.status).toBe(428);
+    expect(world.events).toEqual([]);
+    expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body).toMatchObject({
+      ok: true,
+      status: 200,
+    });
+    expect(world.events).toHaveLength(1);
   });
 
   // Careful by name can still loosen: it replaces the person's own changes with its table.

@@ -126,6 +126,9 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
   'mcp.set_global_server_access': 'front-door',
+  'permissions.set_preset': 'decision-authority',
+  'permissions.set_defaults': 'decision-authority',
+  'permissions.undo_change': 'decision-authority',
   // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
   'local-browser.get_modes': 'local-browser',
   'local-browser.list_profiles': 'local-browser',

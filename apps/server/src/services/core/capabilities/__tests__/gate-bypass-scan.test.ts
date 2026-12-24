@@ -779,8 +779,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'changes the permission preset, which can raise what every agent may do',
     call: 'setPreset(',
     allowed: {
-      'routes/permissions.ts':
-        "`PUT /api/permissions/preset`: a raise waits for the owner to confirm it's them, judged by effect and refused (409) if permissions changed meanwhile (DOR-4355); a raise from the network is refused",
+      'services/core/permissions/doors/permission-write-capabilities.ts':
+        "`permissions.set_preset` (`PUT /api/permissions/preset`), behind the decision-authority bar: a raise waits for the owner to confirm it's them, judged by effect and refused (412) if permissions changed meanwhile (DOR-4355, DOR-4978); a raise from the network is refused",
       'services/core/permissions/permission-service.ts': 'the definition itself',
     },
   },
@@ -788,8 +788,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "changes everyone's permission defaults, which can raise what agents may do",
     call: 'setDefaults(',
     allowed: {
-      'routes/permissions.ts':
-        "`PATCH /api/permissions/defaults`: a raise waits for the owner to confirm it's them (DOR-4355); a raise from the network is refused",
+      'services/core/permissions/doors/permission-write-capabilities.ts':
+        "`permissions.set_defaults` (`PATCH /api/permissions/defaults`), behind the decision-authority bar: a raise waits for the owner to confirm it's them (DOR-4355, DOR-4978); a raise from the network is refused",
       'services/core/permissions/permission-capabilities.ts':
         "an agent's own permission change, decided by the tool gate as a card a person answers",
       'services/core/permissions/permission-service.ts': 'the definition itself',

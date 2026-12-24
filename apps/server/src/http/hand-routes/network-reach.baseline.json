@@ -460,15 +460,18 @@
     "PATCH /api/permissions/defaults": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
+      "bar": "decision-authority",
       "reason": "Only narrows from the network: the handler refuses a raise."
     },
     "POST /api/permissions/history/:eventId/reversal": {
       "reach": "refused",
+      "bar": "decision-authority",
       "reason": "From the network the handler refuses every Undo; the mount answers not_from_network."
     },
     "PUT /api/permissions/preset": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
+      "bar": "decision-authority",
       "reason": "Only narrows from the network: the handler refuses a raise."
     },
     "PATCH /api/profile": {

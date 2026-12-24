@@ -69,6 +69,14 @@
  * names one, and on a pass mints a {@link LocalBrowserPass}. Only that class opens this bar, and it
  * opens no other.
  *
+ * ## `decision-authority`: a person, for a permission write
+ *
+ * For `http.callerBar: 'decision-authority'` the mount runs the permission writes' two bars on the
+ * real inbound request (`lib/http/decision-authority-bar.ts`) and on a pass mints a
+ * `DecisionAuthorityPass` (`decision-authority-pass.ts`): the posture the write rests on and the signed-in account, if any,
+ * so the handler records who made the change as the hand routes did. Only that class opens this
+ * bar, and it opens no other: it is no person bar pass.
+ *
  * ## `chat-turn`: the calling chat
  *
  * No pass from the mount: the registry runs the bar itself, from the verified
@@ -91,6 +99,7 @@ import { CapabilityToolError } from '../mcp-envelope.js';
 import { agentShellOf, type AgentShellFacts } from './agent-shell-bar.js';
 import { chatTurnOf, type ChatTurn } from './chat-turn-bar.js';
 import { assertProgramCaller } from './program-bar.js';
+import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
 
 declare module '../registry.js' {
   interface CapabilityInvocationContext {
@@ -276,7 +285,7 @@ export interface CallerBarContext {
  *   for a capability without a bar.
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
  *   person's bar (`account-decision`, `person`, `this-computer`, `account-owner`,
- *   `person-at-this-computer`, `front-door`, `local-browser`) and the call
+ *   `person-at-this-computer`, `front-door`, `local-browser`, `decision-authority`) and the call
  *   carries no genuine proof for it, and
  *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
  *   chat's own live turn (and behind `agent-shell`, also `CALL_ENDED` for a turn that ended),
@@ -306,9 +315,14 @@ export async function callerBarContext(
     bar === 'account-owner' ||
     bar === 'person-at-this-computer' ||
     bar === 'front-door' ||
-    bar === 'local-browser'
+    bar === 'local-browser' ||
+    bar === 'decision-authority'
   ) {
     const pass = supplied.personBar;
+    // The `decision-authority` bar takes only its own pass, which is no person bar pass.
+    if (bar === 'decision-authority' && pass instanceof DecisionAuthorityPassMarker) {
+      return { personBar: pass };
+    }
     // A `this-computer` pass is also a person bar pass; a plain one is never a `this-computer` one.
     if (bar === 'this-computer' && pass instanceof ThisComputerPassMarker)
       return { personBar: pass };

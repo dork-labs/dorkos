@@ -14841,6 +14841,208 @@
           "agentId"
         ]
       },
+      "HeartbeatTemplateId": {
+        "type": "string",
+        "enum": [
+          "lead",
+          "doer",
+          "coder"
+        ]
+      },
+      "AgentPermissionsResponse": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "agentName": {
+            "type": "string"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/AgentPermissions"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PermissionAreaEntry"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "inherited": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "$ref": "#/components/schemas/PermissionState"
+                        },
+                        "source": {
+                          "$ref": "#/components/schemas/PermissionSource"
+                        },
+                        "layer": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "default",
+                            "floor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "source",
+                        "layer"
+                      ]
+                    },
+                    "changedOutsideAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "inherited",
+                    "changedOutsideAt"
+                  ]
+                }
+              ]
+            }
+          },
+          "filesAndCommands": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResolvedFilesAndCommands"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "inherited": {
+                    "$ref": "#/components/schemas/ResolvedFilesAndCommands"
+                  }
+                },
+                "required": [
+                  "inherited"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "agentId",
+          "agentName",
+          "overrides",
+          "areas",
+          "filesAndCommands"
+        ]
+      },
+      "PermissionActionEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "observe",
+              "act",
+              "destructive"
+            ]
+          },
+          "alwaysAsks": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "resolved": {
+            "$ref": "#/components/schemas/ResolvedPermission"
+          },
+          "lastChange": {
+            "$ref": "#/components/schemas/PermissionLastChange"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "extension"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "tier",
+          "resolved"
+        ]
+      },
+      "ResolvedPermission": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/PermissionAreaId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PermissionState"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PermissionSource"
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "default",
+              "floor"
+            ]
+          },
+          "destructiveAsk": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "area",
+          "state",
+          "source",
+          "layer"
+        ]
+      },
+      "PermissionSource": {
+        "type": "string",
+        "enum": [
+          "agent-action",
+          "agent-area",
+          "default-action",
+          "default-area",
+          "preset",
+          "floor",
+          "inactive",
+          "always-asks"
+        ]
+      },
       "PermissionLastChange": {
         "type": "object",
         "properties": {
@@ -14959,208 +15161,6 @@
           "kind",
           "actions",
           "resolved"
-        ]
-      },
-      "PermissionActionEntry": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "tier": {
-            "type": "string",
-            "enum": [
-              "observe",
-              "act",
-              "destructive"
-            ]
-          },
-          "alwaysAsks": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "resolved": {
-            "$ref": "#/components/schemas/ResolvedPermission"
-          },
-          "lastChange": {
-            "$ref": "#/components/schemas/PermissionLastChange"
-          },
-          "source": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "extension"
-                ]
-              },
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "kind",
-              "id",
-              "name"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "tier",
-          "resolved"
-        ]
-      },
-      "ResolvedPermission": {
-        "type": "object",
-        "properties": {
-          "area": {
-            "$ref": "#/components/schemas/PermissionAreaId"
-          },
-          "state": {
-            "$ref": "#/components/schemas/PermissionState"
-          },
-          "source": {
-            "$ref": "#/components/schemas/PermissionSource"
-          },
-          "layer": {
-            "type": "string",
-            "enum": [
-              "agent",
-              "default",
-              "floor"
-            ]
-          },
-          "destructiveAsk": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "required": [
-          "area",
-          "state",
-          "source",
-          "layer"
-        ]
-      },
-      "PermissionSource": {
-        "type": "string",
-        "enum": [
-          "agent-action",
-          "agent-area",
-          "default-action",
-          "default-area",
-          "preset",
-          "floor",
-          "inactive",
-          "always-asks"
-        ]
-      },
-      "HeartbeatTemplateId": {
-        "type": "string",
-        "enum": [
-          "lead",
-          "doer",
-          "coder"
-        ]
-      },
-      "AgentPermissionsResponse": {
-        "type": "object",
-        "properties": {
-          "agentId": {
-            "type": "string"
-          },
-          "agentName": {
-            "type": "string"
-          },
-          "overrides": {
-            "$ref": "#/components/schemas/AgentPermissions"
-          },
-          "areas": {
-            "type": "array",
-            "items": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/PermissionAreaEntry"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "inherited": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "$ref": "#/components/schemas/PermissionState"
-                        },
-                        "source": {
-                          "$ref": "#/components/schemas/PermissionSource"
-                        },
-                        "layer": {
-                          "type": "string",
-                          "enum": [
-                            "agent",
-                            "default",
-                            "floor"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "state",
-                        "source",
-                        "layer"
-                      ]
-                    },
-                    "changedOutsideAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "inherited",
-                    "changedOutsideAt"
-                  ]
-                }
-              ]
-            }
-          },
-          "filesAndCommands": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ResolvedFilesAndCommands"
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "inherited": {
-                    "$ref": "#/components/schemas/ResolvedFilesAndCommands"
-                  }
-                },
-                "required": [
-                  "inherited"
-                ]
-              }
-            ]
-          }
-        },
-        "required": [
-          "agentId",
-          "agentName",
-          "overrides",
-          "areas",
-          "filesAndCommands"
         ]
       },
       "FilesAndCommandsSource": {

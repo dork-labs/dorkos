@@ -2,19 +2,19 @@
  * From the network a permission write may lower what agents may do, never raise it
  * (DOR-3037): Careful, Ask and Blocked land; Trusted, Allowed, putting a
  * setting back to a looser default, bringing agents along and Undo are
- * refused with `not_from_network`. At this computer nothing changes.
+ * refused with `not_from_network`, on the capability mount's REST paths and on `/invoke`
+ * (DOR-4978). At this computer nothing changes.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { Server } from 'node:http';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { createPermissionsRoutes } from '../permissions.js';
+import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
+import { permissionDoors } from './permission-write-mount.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import {
-  NETWORK_RAISE_REFUSAL,
-  NETWORK_UNDO_REFUSAL,
-} from '../../services/core/auth/sessions/network-raise-guard.js';
+import { NETWORK_RAISE_REFUSAL } from '../../services/core/auth/sessions/network-raise-guard.js';
+import { NETWORK_ACTION_REFUSAL } from '../../services/core/auth/sessions/network-level.js';
 import {
   TWO_AGENTS,
   createPermissionWorld,
@@ -37,13 +37,7 @@ function build(options: Parameters<typeof createPermissionWorld>[0] = { preset: 
 } {
   const world = createPermissionWorld({ ...options, agents: TWO_AGENTS });
   const built = honoGroupListener(
-    {
-      path: '/api',
-      routes: createPermissionsRoutes({
-        permissions: world.service,
-        isLoginEnabled: () => false,
-      }),
-    },
+    permissionDoors({ permissions: world.service, isLoginEnabled: () => false }),
     {
       before: async (c, next) => {
         if (c.req.header('x-test-via') === 'lan') {
@@ -97,6 +91,17 @@ describe('the preset from the network', () => {
     expect(world.events).toEqual([]);
   });
 
+  it('refuses Trusted from the network on /invoke', async () => {
+    const { app, world } = build();
+    const res = await request(app)
+      .post('/api/capabilities/permissions.set_preset/invoke')
+      .set('x-test-via', 'lan')
+      .send({ preset: 'trusted', surface: 'settings' });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual(REFUSED);
+    expect(world.events).toEqual([]);
+  });
+
   it('takes Trusted at this computer', async () => {
     const { app } = build();
     const res = await request(app)
@@ -133,6 +138,20 @@ describe('everyone’s defaults from the network', () => {
       .send({ areas: { rooms: 'allowed' }, surface: 'settings' });
     expect(here.status).toBe(200);
   });
+
+  it('refuses loosening an area from the network on /invoke', async () => {
+    const { app, world } = build();
+    await request(app)
+      .patch('/api/permissions/defaults')
+      .send({ areas: { rooms: 'blocked' }, surface: 'settings' });
+    const res = await request(app)
+      .post('/api/capabilities/permissions.set_defaults/invoke')
+      .set('x-test-via', 'lan')
+      .send({ areas: { rooms: 'allowed' }, surface: 'settings' });
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual(REFUSED);
+    expect(world.events).toHaveLength(1);
+  });
 });
 
 describe('one agent’s permissions from the network', () => {
@@ -161,13 +180,25 @@ describe('one agent’s permissions from the network', () => {
 });
 
 describe('Undo from the network', () => {
-  it('is refused, whichever way it would go', async () => {
+  it.each([
+    ['the REST path', '/api/permissions/history/evt-1/reversal', {}],
+    ['/invoke', '/api/capabilities/permissions.undo_change/invoke', { eventId: 'evt-1' }],
+  ])('is refused on %s, whichever way it would go', async (_door, path, body) => {
+    const { app } = build();
+    const res = await request(app).post(path).set('x-test-via', 'lan').send(body);
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_ACTION_REFUSAL });
+  });
+
+  // The network line comes before the person bar here, so an agent hears where, not who.
+  it('tells an agent on the network the same', async () => {
     const { app } = build();
     const res = await request(app)
       .post('/api/permissions/history/evt-1/reversal')
       .set('x-test-via', 'lan')
+      .set(AGENT_IDENTITY_HEADER, 'dork_unverifiable')
       .send({});
     expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_UNDO_REFUSAL });
+    expect(res.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_ACTION_REFUSAL });
   });
 });

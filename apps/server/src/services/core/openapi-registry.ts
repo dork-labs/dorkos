@@ -195,12 +195,6 @@ import {
   SetAgentOutsideTextBodySchema,
   SetOutsideTextBodySchema,
   PatchAgentPermissionsBodySchema,
-  PatchPermissionDefaultsBodySchema,
-  UndoConflictResponseSchema,
-  UndoPermissionChangeBodySchema,
-  UndoPermissionChangeResponseSchema,
-  PermissionsResponseSchema,
-  SetPermissionPresetBodySchema,
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
@@ -2920,50 +2914,6 @@ const PermissionWriteResponseSchema = (view: z.ZodTypeAny) =>
     permissions: view,
   });
 
-registry.registerPath({
-  method: 'put',
-  path: '/api/permissions/preset',
-  tags: ['Permissions'],
-  summary: 'Choose a preset',
-  description:
-    'Sets the preset every area starts from and clears the changes on top of the old one. ' +
-    "`applyToAgents` also clears those agents' own settings, so they follow the new preset. " +
-    'Records one `permission.changed` Activity event.',
-  request: { body: { content: { 'application/json': { schema: SetPermissionPresetBodySchema } } } },
-  responses: {
-    200: {
-      description: 'The preset changed',
-      content: {
-        'application/json': { schema: PermissionWriteResponseSchema(PermissionsResponseSchema) },
-      },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/permissions/defaults',
-  tags: ['Permissions'],
-  summary: 'Change what agents may do by default',
-  description:
-    'Sets areas and single actions to Blocked, Ask or Allowed for everyone; `null` removes a ' +
-    "change. `applyToAgents` removes those agents' own settings for the same keys in the same " +
-    'write. Records one `permission.changed` Activity event naming every agent touched.',
-  request: {
-    body: { content: { 'application/json': { schema: PatchPermissionDefaultsBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The defaults changed',
-      content: {
-        'application/json': { schema: PermissionWriteResponseSchema(PermissionsResponseSchema) },
-      },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
-
 const TemplateBringsSchema = z.object({
   source: z.string(),
   contentHash: z.string(),
@@ -3051,40 +3001,6 @@ registry.registerPath({
     412: problemResponse(
       '`precondition_failed`: the package changed what it runs since it was shown'
     ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/permissions/history/{eventId}/reversal',
-  operationId: 'permissions.reverse_history_event',
-  tags: ['Permissions'],
-  summary: 'Undo one permission change',
-  description:
-    'Sets every key a recorded `permission.changed` event moved back to its value before, as one ' +
-    "new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is " +
-    'a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) ' +
-    'and writes nothing, while a change that reached several targets sets back the ones that ' +
-    'still match and reports the rest in `skipped`. `force` sets every key back. A preset switch ' +
-    'goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" ' +
-    'on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.',
-  request: {
-    params: z.object({ eventId: z.string() }),
-    body: { content: { 'application/json': { schema: UndoPermissionChangeBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'What the Undo changed, and what it left alone',
-      content: { 'application/json': { schema: UndoPermissionChangeResponseSchema } },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-    404: problemResponse('`not_found`: no such permission change'),
-    409: problemResponse('`conflict`: the history line is not a change Undo can put back'),
-    412: {
-      description:
-        '`precondition_failed`, with `conflicts`: a key changed since; send `force` to set it back',
-      content: { [PROBLEM_CONTENT_TYPE]: { schema: UndoConflictResponseSchema } },
-    },
   },
 });
 
