@@ -207,7 +207,7 @@ failing_files() {
   # Every package the runner reported failed has a FAIL line of its own.
   local pkg
   for pkg in "${orchestrated[@]+"${orchestrated[@]}"}"; do
-    cut -f1 <<<"$unique" | grep -qxF -- "$pkg" || { echo unparseable-log >&2; return 1; }
+    cut -f1 <<<"$unique" | grep -xF -- "$pkg" >/dev/null || { echo unparseable-log >&2; return 1; }
   done
   printf '%s\n' "$unique"
 }
