@@ -183,6 +183,8 @@
       "agentIdentityTokens",
       "agentPauses",
       "agentSendPolicies",
+      "agentSendSeats",
+      "agentSends",
       "agentWorkQueues",
       "agents",
       "apikey",
