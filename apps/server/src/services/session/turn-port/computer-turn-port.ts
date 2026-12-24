@@ -318,7 +318,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     // claim of a slot, which it takes before its first await.
     inFlight.add(request.runId);
     if (request.commandIntent && deps.registry) {
-      return launchCommandIntent(deps.registry, request, clientId).finally(() =>
+      return launchCommandIntent(deps.registry, request, clientId, ceiling).finally(() =>
         inFlight.delete(request.runId)
       );
     }
