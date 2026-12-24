@@ -168,6 +168,18 @@ describe.each(adapters)('%s native file protection', (adapter) => {
     }
   });
 
+  // A relay message, named as the mailbox store writes one (`tmp/`, then `new/`), in the data
+  // folder and its default copy: only the server writes them.
+  it.each([
+    'relay/mailboxes/relay.agent.made-up/new/01JZZZZZZZZZZZZZZZZZZZZZZZ.json',
+    'relay/mailboxes/relay.agent.made-up/tmp/01JZZZZZZZZZZZZZZZZZZZZZZZ.json',
+    '.dork/relay/mailboxes/relay.agent.made-up/new/01JZZZZZZZZZZZZZZZZZZZZZZZ.json',
+  ])('refuses a write of %s below Full and at Full', async (file) => {
+    const target = path.join(file.startsWith('.dork/') ? roots.home : roots.data, file);
+    expect(await refused(adapter, target, 'write')).toBe(true);
+    expect(await refused(adapter, target, 'write', true)).toBe(true);
+  });
+
   // The default data folder's copy of each data entry, for a launch whose data folder is somewhere
   // else: derived from the data list, so a missing copy fails here. A folder's copy is probed
   // with a file inside it, the way a write lands.

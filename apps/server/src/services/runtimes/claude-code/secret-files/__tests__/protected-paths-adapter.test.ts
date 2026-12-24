@@ -142,6 +142,7 @@ describe('Claude Code protected-path adapter', () => {
       'cache/shell-guard',
       'marketplace',
       'plugins',
+      'relay/mailboxes',
       'browser-profiles',
       'local-browser/saved-logins',
       'browser/profile',

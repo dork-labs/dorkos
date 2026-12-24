@@ -315,6 +315,9 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  * - `relay/access-rules.json` (and its temp files beside it) says which relay
  *   subjects may message which (`packages/relay/src/access-control.ts`). The
  *   relay reloads it when it changes; only the server writes it.
+ * - `relay/mailboxes/` holds each relay endpoint's messages as the relay
+ *   delivered them, sender included (`packages/relay/src/maildir-store.ts`). Its
+ *   readers take each message as its file says; only the server writes it.
  * - `browser/storage-state.json` (and its temp file) is the signed-in session
  *   every agent browser starts from, and `browser/profile/` the profile
  *   `dorkos browser login` saves it from. An agent that could write either could
@@ -355,6 +358,7 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['relay/agent-sessions.json*', 'file'],
     ['relay/.agent-sessions.json.*.tmp', 'file'],
     ['relay/access-rules.json*', 'file'],
+    ['relay/mailboxes', 'folder'],
   ]),
   ...belowFull(
     group('data', 'write', [

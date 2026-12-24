@@ -188,6 +188,7 @@ describe('protected paths', () => {
       'relay/agent-sessions.json*',
       'relay/.agent-sessions.json.*.tmp',
       'relay/access-rules.json*',
+      'relay/mailboxes/**',
       'browser-profiles/**',
       'local-browser/saved-logins/**',
       'browser/storage-state.json',
@@ -245,6 +246,7 @@ describe('protected paths', () => {
       '.dork/relay/agent-sessions.json*',
       '.dork/relay/.agent-sessions.json.*.tmp',
       '.dork/relay/access-rules.json*',
+      '.dork/relay/mailboxes/**',
       '.dork/browser-profiles/**',
       '.dork/local-browser/saved-logins/**',
     ]);
