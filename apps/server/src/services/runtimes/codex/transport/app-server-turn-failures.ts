@@ -142,8 +142,8 @@ export function* failedSetup(
       type: 'error',
       data: {
         message: err.message,
-        code: 'codex_full_hidden_paths_unheld',
-        details: err.folders.join('\n'),
+        code: err.atFull ? 'codex_full_hidden_paths_unheld' : 'codex_hidden_paths_unheld',
+        details: err.paths.join('\n'),
       },
     };
   } else if (err instanceof ProtectedPathNotDirectoryError) {

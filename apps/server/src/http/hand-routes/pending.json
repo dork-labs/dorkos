@@ -271,7 +271,6 @@
     "PUT /api/extensions/:id/secrets/:key",
     "PUT /api/extensions/:id/settings/:key",
     "PUT /api/relay/adapters/:id/enabled",
-    "PUT /api/rooms/:id/canvas/:documentId/diff",
     "PUT /api/rooms/:id/files/content",
     "PUT /api/rooms/:id/follow",
     "PUT /api/runtimes/claude-code/accounts/:id/agents-may-pick",

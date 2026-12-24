@@ -18,7 +18,7 @@ import {
   type TurnFactsSink,
 } from '../../../session/turn-port/facts.js';
 import { forgetSecretFileRenders, noteRenderedSecrets } from '../policy/secret-file-activity.js';
-import { resetBackgroundScans, settleBackgroundScans } from '../policy/expand-deep-globs.js';
+import { resetBackgroundScans, settleBackgroundScans } from '../policy/deep-glob-scan.js';
 import { codexVendoredRg } from '../policy/deep-glob-rg.js';
 import { codexProtectedConfig } from '../policy/protected-profile.js';
 import {
