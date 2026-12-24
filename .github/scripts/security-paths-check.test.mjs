@@ -156,6 +156,15 @@ const pairs = [
     'apps/server/src/services/core/mcp-tool-gatex.ts',
   ],
   ['apps/server/src/lib/trusted-origins.ts', 'apps/server/src/lib/trusted-originsx.ts'],
+  // Send to an agent (DOR-5155): the send resolver, a key's reach, and the turn's mark rule.
+  ['apps/server/src/lib/sends/send-target.ts', 'apps/server/src/lib/sendsx/send-target.ts'],
+  [
+    'apps/server/src/lib/program-reach/chat-doors.ts',
+    'apps/server/src/lib/program-reachx/chat-doors.ts',
+  ],
+  ['packages/shared/src/turn-origin.ts', 'packages/shared/src/turn-originx.ts'],
+  ['packages/shared/src/turn-origin-marks.ts', 'packages/shared/src/turn-origin-marksx.ts'],
+  ['packages/shared/src/turn-command-intent.ts', 'packages/shared/src/turn-command-intentx.ts'],
   [
     'apps/server/src/lib/secret-store/secret-file.ts',
     'apps/server/src/lib/secret-storex/secret-file.ts',
