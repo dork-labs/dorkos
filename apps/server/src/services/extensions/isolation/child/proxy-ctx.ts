@@ -41,6 +41,7 @@ import {
   type SubscribeKind,
 } from '../ctx-protocol.js';
 import { toolHandleProblem, type ToolHandleCheck } from '../../agent-tools/tool-handle-rules.js';
+import { replacingHandler } from './tracked-send.js';
 import {
   PERSON_VERDICT_HEADER,
   parsePersonVerdict,
@@ -201,7 +202,6 @@ export function createProxyCtx(deps: ProxyCtxDeps): ProxyCtx {
   const exposes = new Map<number, Exposed>();
   const running = new Map<number, AbortController>();
   const scheduled = new Set<() => void>();
-  let onActionId: number | null = null;
   const toolChecks = new Map<string, ToolHandleCheck>(
     (Array.isArray(init.tools) ? init.tools : []).map((check) => [check.name, check])
   );
@@ -323,17 +323,8 @@ export function createProxyCtx(deps: ProxyCtxDeps): ProxyCtx {
         { methods: [...methods] }
       );
     },
-    'inbox.onAction': () => (handler: unknown) => {
-      if (!isFunction(handler)) throw new TypeError('inbox.onAction needs a handler function.');
-      // A second handler replaces the first, as in-process: the host's real
-      // onAction replaces it there, and the old one is forgotten here.
-      if (onActionId !== null) exposes.delete(onActionId);
-      const unregister = expose('inbox.onAction', {
-        resolve: (method) => (method === 'onAction' ? handler : undefined),
-      });
-      onActionId = (unregister as { exposeId?: number }).exposeId ?? null;
-      return unregister;
-    },
+    'inbox.onAction': replacingHandler('inbox.onAction', 'onAction', expose, exposes),
+    'connections.onEvent': replacingHandler('connections.onEvent', 'onEvent', expose, exposes),
     'tools.handle': () => (name: unknown, handler: unknown) => {
       const problem = toolHandleProblem(
         init.extensionId,

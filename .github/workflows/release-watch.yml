@@ -1,7 +1,7 @@
 name: release-watch
 
 # Watches the newest release where people install it from, hourly for the 24
-# hours after npm has it (DOR-5123, design §6 "Watch"; Dorian, Nov 23: release
+# hours after npm has it (DOR-5123, design §6 "Watch"; the owner, Nov 23: release
 # fast, fix forward). The release smoke checks the tarballs before npm; this
 # checks what shipped: `npx dorkos@X.Y.Z --version` on Linux, macOS and
 # Windows, `npm view` for the three packages, the GHCR image's health, the

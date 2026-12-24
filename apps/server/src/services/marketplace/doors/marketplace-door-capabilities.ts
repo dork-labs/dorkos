@@ -1,8 +1,8 @@
 /**
  * The marketplace's bookkeeping doors on `/api/marketplace/*` as capabilities
  * the mount serves (DOR-4978, ADR 261123-170830): clearing and pruning the
- * package cache, raising a held-back package's card again, and checking the
- * files of a package an older DorkOS installed. The same paths, bodies,
+ * package cache, raising a held-back package's card again, checking the
+ * files of a package an older DorkOS installed, and checking a source now. The same paths, bodies,
  * statuses and refusals the hand routes had.
  *
  * None of them changes what runs or who may do what, so any caller the session
@@ -22,10 +22,8 @@ import { z } from 'zod';
 import {
   CapabilityToolError,
   defineCapability,
-  type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
-import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
 import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
 import { RetentionStoppedError } from '../cache/package-cache-retention.js';
@@ -39,20 +37,10 @@ import { describeStrictRebuild, rebuildRecordStrict } from '../lib/integrity/str
 import { locateInstallRoot } from '../lib/locate-install.js';
 import { assertPackageName } from '../lib/package-paths.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
+import { marketplaceOf } from './marketplace-read-capabilities.js';
 import { skipSecurityUpdate } from '../update-notices/update-notices.js';
 import { marketplaceRevertUpdateCapability } from './marketplace-revert-capability.js';
-
-/**
- * The marketplace's services, or a throw when the marketplace did not start.
- *
- * @param deps - The composed dependency bag.
- */
-function marketplaceOf(deps: CapabilityDeps): MarketplaceMcpDeps {
-  if (!deps.marketplaceDeps || deps.marketplaceDeps.isOff?.()) {
-    throw new Error('The marketplace is unavailable.');
-  }
-  return deps.marketplaceDeps;
-}
+import { marketplaceSourceRefreshCapability } from './marketplace-source-refresh-capability.js';
 
 /** One cached package a prune removed. */
 const PrunedCachedPackageSchema = z.object({
@@ -84,7 +72,14 @@ const marketplaceClearCacheCapability = defineCapability({
   areaNote: BOOKKEEPING_NOTE,
   input: z.object({}),
   output: z.null(),
-  surfaces: { http: { method: 'delete', path: '/api/marketplace/cache', success: 204 } },
+  surfaces: {
+    http: {
+      method: 'delete',
+      path: '/api/marketplace/cache',
+      precheck: 'marketplace',
+      success: 204,
+    },
+  },
   network: 'handler-rules',
   invoke: async (deps) => {
     const { cache } = marketplaceOf(deps);
@@ -116,7 +111,9 @@ const marketplacePruneCacheCapability = defineCapability({
     removed: z.array(PrunedCachedPackageSchema),
     freedBytes: z.number().int().nonnegative(),
   }),
-  surfaces: { http: { method: 'post', path: '/api/marketplace/cache/prune' } },
+  surfaces: {
+    http: { method: 'post', path: '/api/marketplace/cache/prune', precheck: 'marketplace' },
+  },
   network: 'handler-rules',
   invoke: async (deps) => {
     const { cacheRetention } = marketplaceOf(deps);
@@ -163,7 +160,12 @@ const marketplaceReviewHeldBackCapability = defineCapability({
   input: z.object({ name: z.string() }),
   output: z.object({ status: z.literal('asked') }),
   surfaces: {
-    http: { method: 'post', path: '/api/marketplace/held-back/{name}/review', success: 202 },
+    http: {
+      method: 'post',
+      path: '/api/marketplace/held-back/{name}/review',
+      precheck: 'marketplace',
+      success: 202,
+    },
   },
   network: 'handler-rules',
   httpErrors: {
@@ -226,7 +228,11 @@ const marketplaceCheckFilesCapability = defineCapability({
   }),
   output: CheckFilesResultSchema,
   surfaces: {
-    http: { method: 'post', path: '/api/marketplace/packages/{name}/check-files' },
+    http: {
+      method: 'post',
+      path: '/api/marketplace/packages/{name}/check-files',
+      precheck: 'marketplace',
+    },
   },
   network: 'handler-rules',
   httpErrors: { 404: { description: '`not_found`: the package isn’t installed here.' } },
@@ -279,6 +285,7 @@ const marketplaceSkipSecurityUpdateCapability = defineCapability({
     http: {
       method: 'post',
       path: '/api/marketplace/update-notices/skip',
+      precheck: 'marketplace',
       success: 204,
       audience: 'person',
     },
@@ -309,5 +316,6 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceCheckFilesCapability,
     marketplaceSkipSecurityUpdateCapability,
     marketplaceRevertUpdateCapability,
+    marketplaceSourceRefreshCapability,
   ],
 };

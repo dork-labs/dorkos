@@ -19,18 +19,20 @@ export function createConnectorSpendingMethods(baseUrl: string) {
       return (await api.call('connectors.get_spending', {})) as SpendingSummary;
     },
 
-    setConnectorSpendingLimit(limitMicro: string | null): Promise<SpendingSummary> {
-      return api.call('connectors.updateSpendingLimit', { body: { limit: limitMicro } });
+    async setConnectorSpendingLimit(limitMicro: string | null): Promise<SpendingSummary> {
+      return (await api.call('connectors.set_spending_limit', {
+        body: { limit: limitMicro },
+      })) as SpendingSummary;
     },
 
-    setConnectorSpendingPrice(
+    async setConnectorSpendingPrice(
       toolkit: string,
       priceMicro: string | null
     ): Promise<SpendingSummary> {
-      return api.call('connectors.updateSpendingPrices', {
+      return (await api.call('connectors.set_spending_price', {
         path: { toolkit },
         body: { price: priceMicro },
-      });
+      })) as SpendingSummary;
     },
   };
 }

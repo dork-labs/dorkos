@@ -1,4 +1,4 @@
-# Ikechi: The Founder
+# Maren: The Founder
 
 **Role**: Primary persona _(promoted 2026-10-06; was secondary)_
 **Confidence**: Partly grounded. The core is modeled on a real DorkOS user (a close contact, not an organic one; see Evidence Limits). The broader "builds a big business with agents" shape is the 2026-10 target and is still assumption-based.
@@ -18,13 +18,13 @@
 
 ## Context
 
-Ikechi has a strong vision and strong taste, and more ideas than hours. He builds products and runs operations by directing agents: one agent writes the app, another drafts the investor update, another works the support inbox, another keeps the books in order. He treats agents as co-workers and co-creators, not as assistants or a chat box he types into. He sets the goals; each agent has a job and works toward them.
+Maren has a strong vision and strong taste, and more ideas than hours. He builds products and runs operations by directing agents: one agent writes the app, another drafts the investor update, another works the support inbox, another keeps the books in order. He treats agents as co-workers and co-creators, not as assistants or a chat box he types into. He sets the goals; each agent has a job and works toward them.
 
 He wants **the tools his business needs without buying or building software**: he asks for a dashboard or a tracker, and his agents build it inside DorkOS (mini apps). He wants a product **made for founders**, not a general-purpose chat app, and a system he **owns**: his computer, his files, his own AI plan. The chat workspace (DMs, channels and threads with his people and agents, and agents acting in the outside tools the business depends on) is what he expects as a given, not why he chose DorkOS. He wants to trust his agents the way he trusts a good hire, and to be able to check the record when something looks off.
 
 He is a **power user without being a programmer**. What separates him from the anti-persona (`the-prompt-dabbler.md`) is not skill, it is **operator mentality**: he wants to own and run his system, and he will climb whatever learning curve that takes.
 
-DorkOS is load-bearing for him in a way it is not for Kai. Kai could approximate parts of DorkOS with tmux and shell scripts. Ikechi cannot. Without a workspace that holds his people, his agents and his tools together, he has no access to this way of working at all.
+DorkOS is load-bearing for him in a way it is not for Kai. Kai could approximate parts of DorkOS with tmux and shell scripts. Maren cannot. Without a workspace that holds his people, his agents and his tools together, he has no access to this way of working at all.
 
 ## Trigger
 
@@ -32,7 +32,7 @@ A piece of the business that would once have meant hiring: a new app, a support 
 
 ## The Worst Day
 
-An agent hit an error in the middle of a job and the message was a stack trace. Ikechi does not read stack traces. The work stalled, he could not tell whether his instructions, the agent or the tool was at fault, and he lost an afternoon to something Kai would have recognized in five seconds. Cryptic errors, dead ends, and docs that assume a developer's vocabulary are each a wall for him, not a speed bump.
+An agent hit an error in the middle of a job and the message was a stack trace. Maren does not read stack traces. The work stalled, he could not tell whether his instructions, the agent or the tool was at fault, and he lost an afternoon to something Kai would have recognized in five seconds. Cryptic errors, dead ends, and docs that assume a developer's vocabulary are each a wall for him, not a speed bump.
 
 The second-worst day: not knowing what an agent did in an outside account (an email sent, a record changed) and having no easy place to look.
 
@@ -94,9 +94,9 @@ The second-worst day: not knowing what an agent did in an outside account (an em
 
 ## Why This Persona Matters
 
-Ikechi is who DorkOS is built for first. He is the standing test reader for the plain-language register (`writing-for-humans`): error messages, onboarding, docs and recovery paths must survive him. Meeting that bar helps every persona. Kai forgives a cryptic error, but he does not prefer one.
+Maren is who DorkOS is built for first. He is the standing test reader for the plain-language register (`writing-for-humans`): error messages, onboarding, docs and recovery paths must survive him. Meeting that bar helps every persona. Kai forgives a cryptic error, but he does not prefer one.
 
-**Boundary.** Ikechi is semi-technical, not anti-technical. He does not justify visual workflow builders or a product that hides how it works. He chose a system he owns: it runs on his own computer for free, and DorkOS Cloud is an option he can take or leave.
+**Boundary.** Maren is semi-technical, not anti-technical. He does not justify visual workflow builders or a product that hides how it works. He chose a system he owns: it runs on his own computer for free, and DorkOS Cloud is an option he can take or leave.
 
 ## Evidence Limits (read before citing this persona)
 

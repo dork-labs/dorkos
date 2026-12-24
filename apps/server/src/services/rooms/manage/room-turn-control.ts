@@ -75,7 +75,7 @@ export class RoomTurnControl {
    * by.
    *
    * **In-process only, exactly like {@link RoomService.listBusyAgentPaths}, and
-   * for the same reason**: `/Users/dorian/…` is not something to hand every
+   * for the same reason**: `/Users/dalton/…` is not something to hand every
    * member of a room. `RoomRoster.list` drops the natural key on purpose, so
    * this is the deliberate second door — narrow, unexported over any surface,
    * and used by one caller: the room-repo verbs, which need the path to work out
@@ -208,7 +208,7 @@ export class RoomTurnControl {
   /**
    * Move an agent's seat here to another account by hand (`rooms.reseat`).
    * A person may move any seat; an agent only its own, never from a marked turn,
-   * and within Dorian's limits (DOR-3145, `RoomSeatMover.byHand`). The one check
+   * and within the owner's limits (DOR-3145, `RoomSeatMover.byHand`). The one check
    * is {@link mayReseatByHand}, and the caller says whether its turn is marked,
    * since only the capability knows the calling session.
    *

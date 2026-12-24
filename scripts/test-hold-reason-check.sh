@@ -89,7 +89,7 @@ for reason in 'waits on Security' 'waiting for security' 'Security review pendin
   check "--reason '$reason' only waits on Security" 1 "$(judge "$reason")"
 done
 for reason in 'lands after #5700 merges' 'ships with the release' 'after DOR-5098; Security read it' \
-  'freeze: Dorian decides' 'external: npm org transfer' 'security fix not ready yet' \
+  'freeze: the owner decides' 'external: npm org transfer' 'security fix not ready yet' \
   'the password reset ships Friday after the migration' 'waiting on QA' 'stacked on #5701'; do
   check "--reason '$reason' is a reason no gate sees" 0 "$(judge "$reason")"
 done

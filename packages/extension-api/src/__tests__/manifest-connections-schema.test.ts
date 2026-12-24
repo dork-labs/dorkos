@@ -31,6 +31,8 @@ describe('serverCapabilities.connections', () => {
       manifestWith({ runtime: 'subprocess', connections: [LINEAR] })
     );
     expect(parsed.serverCapabilities?.connections).toEqual([LINEAR]);
+    // No `events` key appears, so the grants digest of a copy without events is unchanged.
+    expect(Object.keys(parsed.serverCapabilities?.connections?.[0] ?? {})).not.toContain('events');
   });
 
   it('refuses connections on an extension that runs inside DorkOS', () => {
@@ -82,6 +84,49 @@ describe('serverCapabilities.connections', () => {
       expect(
         ExtensionManifestSchema.safeParse(manifestWith({ runtime: 'subprocess', connections }))
           .success
+      ).toBe(false);
+    }
+  });
+
+  it('accepts declared event types and keeps them', () => {
+    const withEvents = { ...LINEAR, events: ['pull_request.opened', 'issue:created', 'Push'] };
+    const parsed = ExtensionManifestSchema.parse(
+      manifestWith({ runtime: 'subprocess', connections: [withEvents] })
+    );
+    expect(parsed.serverCapabilities?.connections?.[0]?.events).toEqual(withEvents.events);
+  });
+
+  // Purpose: event types exist only inside one declared service; listed anywhere else they grant nothing.
+  it('keeps event types only under a declared service', () => {
+    const parsed = ExtensionManifestSchema.parse(
+      manifestWith({ runtime: 'subprocess', connections: [LINEAR], events: ['push'] })
+    );
+    expect(parsed.serverCapabilities).not.toHaveProperty('events');
+    expect(parsed.serverCapabilities?.connections?.[0]).not.toHaveProperty('events');
+  });
+
+  it('refuses an event type listed twice, an empty or too-long list, and bad slugs', () => {
+    expect(
+      messagesOf(
+        manifestWith({
+          runtime: 'subprocess',
+          connections: [{ ...LINEAR, events: ['push', 'push'] }],
+        })
+      )
+    ).toContain('"push" is listed more than once');
+    const bad = [
+      [],
+      Array.from({ length: 17 }, (_, i) => `event_${i}`),
+      ['has space'],
+      ['.leading-dot'],
+      ['x'.repeat(257)],
+      [''],
+    ];
+    for (const events of bad) {
+      expect(
+        ExtensionManifestSchema.safeParse(
+          manifestWith({ runtime: 'subprocess', connections: [{ ...LINEAR, events }] })
+        ).success
       ).toBe(false);
     }
   });

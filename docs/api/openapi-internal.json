@@ -11252,826 +11252,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/claude-code/signins": {
-      "get": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Read Claude sign-in identity and exclusions",
-        "description": "The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned.",
-        "responses": {
-          "200": {
-            "description": "Owner policy and masked account identities",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "deniedOrganizations": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "label": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "label"
-                        ]
-                      }
-                    },
-                    "folders": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "accountId": {
-                            "type": "string"
-                          },
-                          "path": {
-                            "type": "string"
-                          },
-                          "label": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "accountId",
-                          "path",
-                          "label"
-                        ]
-                      }
-                    },
-                    "accounts": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "accountId": {
-                            "type": "string"
-                          },
-                          "path": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "identity": {
-                            "type": "object",
-                            "properties": {
-                              "state": {
-                                "type": "string",
-                                "enum": [
-                                  "unreadable",
-                                  "unconfirmed",
-                                  "changed",
-                                  "blocked",
-                                  "confirmed",
-                                  "grandfathered",
-                                  "never-use"
-                                ]
-                              },
-                              "email": {
-                                "type": "string"
-                              },
-                              "previousEmail": {
-                                "type": "string"
-                              },
-                              "orgChanged": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "state"
-                            ]
-                          },
-                          "login": {
-                            "type": "string",
-                            "description": "An opaque key for the Claude login the folder holds, the same for two folders on one login and plan. It names no account, organization or email, and changes when the server restarts. Absent when the sign-in cannot be read."
-                          }
-                        },
-                        "required": [
-                          "accountId",
-                          "path",
-                          "name",
-                          "identity"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "deniedOrganizations",
-                    "folders",
-                    "accounts"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.getClaudeCodeSignins",
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/claude-code/signins/organizations": {
-      "post": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Exclude an organization",
-        "description": "The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "orgId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "label": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80
-                  }
-                },
-                "required": [
-                  "orgId",
-                  "label"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Policy saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "identity": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "unreadable",
-                            "unconfirmed",
-                            "changed",
-                            "blocked",
-                            "confirmed",
-                            "grandfathered",
-                            "never-use"
-                          ]
-                        },
-                        "email": {
-                          "type": "string"
-                        },
-                        "previousEmail": {
-                          "type": "string"
-                        },
-                        "orgChanged": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.createClaudeCodeSigninsOrganizations",
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/claude-code/signins/organizations/{id}": {
-      "delete": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Remove an organization exclusion",
-        "description": "The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Policy saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "identity": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "unreadable",
-                            "unconfirmed",
-                            "changed",
-                            "blocked",
-                            "confirmed",
-                            "grandfathered",
-                            "never-use"
-                          ]
-                        },
-                        "email": {
-                          "type": "string"
-                        },
-                        "previousEmail": {
-                          "type": "string"
-                        },
-                        "orgChanged": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.deleteClaudeCodeSigninsOrganizations",
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/claude-code/signins/folders": {
-      "post": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Exclude a registered folder",
-        "description": "The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "accountId": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "accountId"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Policy saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "identity": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "unreadable",
-                            "unconfirmed",
-                            "changed",
-                            "blocked",
-                            "confirmed",
-                            "grandfathered",
-                            "never-use"
-                          ]
-                        },
-                        "email": {
-                          "type": "string"
-                        },
-                        "previousEmail": {
-                          "type": "string"
-                        },
-                        "orgChanged": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.createClaudeCodeSigninsFolders",
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/claude-code/signins/folders/{id}": {
-      "delete": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Remove a folder exclusion",
-        "description": "The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Policy saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "identity": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "unreadable",
-                            "unconfirmed",
-                            "changed",
-                            "blocked",
-                            "confirmed",
-                            "grandfathered",
-                            "never-use"
-                          ]
-                        },
-                        "email": {
-                          "type": "string"
-                        },
-                        "previousEmail": {
-                          "type": "string"
-                        },
-                        "orgChanged": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.deleteClaudeCodeSigninsFolders",
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/claude-code/signins/{id}/confirmation": {
-      "put": {
-        "operationId": "runtimes.confirm_signin",
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Confirm a folder’s current identity",
-        "description": "The person only: agents, API keys and teammates are refused, and with login on it needs the owner’s browser session. No secret, account id or unmasked email is returned. Folder targets resolve by registry ID on the server. A sign-in in an excluded organization can never be accepted. A folder exclusion stops every account read and launch there.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Policy saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "identity": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "unreadable",
-                            "unconfirmed",
-                            "changed",
-                            "blocked",
-                            "confirmed",
-                            "grandfathered",
-                            "never-use"
-                          ]
-                        },
-                        "email": {
-                          "type": "string"
-                        },
-                        "previousEmail": {
-                          "type": "string"
-                        },
-                        "orgChanged": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "state"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The request is refused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
     "/api/runtimes/{type}/login": {
       "post": {
         "tags": [
@@ -23000,42 +22180,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/feedback/mine": {
-      "get": {
-        "tags": [
-          "Feedback"
-        ],
-        "summary": "List the reports this install sent",
-        "description": "This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200.",
-        "responses": {
-          "200": {
-            "description": "This install’s reports",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FeedbackListItem"
-                  }
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the feedback site could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "feedback.getMine",
-        "x-stability": "internal"
-      }
-    },
     "/api/feedback/room-transcript": {
       "get": {
         "tags": [
@@ -25115,6 +24259,154 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "get": {
+        "operationId": "permissions.view_trusted_sources",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Read the trusted sources",
+        "description": "Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the trusted sources result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedSourceListResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent or a program holding a key. `not_from_network`: asked from your network; the list is read only at this computer.\n\nSays:\n\n- `not_from_network` (`PERMISSIONS_TRUSTED_SOURCES_NOT_FROM_NETWORK`): “Trusted sources show only at this computer.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -31905,6 +31197,156 @@
         "x-stability": "internal"
       }
     },
+    "/api/permissions/trusted-sources/mcp-candidates": {
+      "get": {
+        "operationId": "permissions.view_mcp_trust_candidates",
+        "tags": [
+          "Permissions"
+        ],
+        "summary": "Read the MCP servers that can be trusted",
+        "description": "Every MCP server this computer can bind a trusted source to, by server name: where its config came from, its endpoint in words (an address, or a command with its arguments, folder and variable names, never their values), and whether its code can change under the same endpoint. An add names one by its id. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the MCP servers that can be trusted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpTrustCandidateListResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent or a program holding a key. `not_from_network`: asked from your network; the list is read only at this computer.\n\nSays:\n\n- `not_from_network` (`PERMISSIONS_MCP_CANDIDATES_NOT_FROM_NETWORK`): “MCP servers to trust show only at this computer.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/runtimes/{type}/accounts/usage": {
       "get": {
         "operationId": "runtimes.account_usage",
@@ -32713,6 +32155,1023 @@
           },
           "503": {
             "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/claude-code/signins": {
+      "get": {
+        "operationId": "runtimes.claude_signins",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Read Claude sign-ins",
+        "description": "Every registered Claude account with the sign-in its folder holds (masked email only), and the organizations and folders DorkOS must never use. A folder on the Never use list is never read. Only the owner of this DorkOS, in the DorkOS app.",
+        "responses": {
+          "200": {
+            "description": "Read Claude sign-ins result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deniedOrganizations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ]
+                      }
+                    },
+                    "folders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "path",
+                          "label"
+                        ]
+                      }
+                    },
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "identity": {
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "unreadable",
+                                  "unconfirmed",
+                                  "changed",
+                                  "blocked",
+                                  "confirmed",
+                                  "grandfathered",
+                                  "never-use"
+                                ]
+                              },
+                              "email": {
+                                "type": "string",
+                                "description": "The masked email of the sign-in."
+                              },
+                              "previousEmail": {
+                                "type": "string",
+                                "description": "For `changed`: the masked email it had."
+                              },
+                              "orgChanged": {
+                                "type": "boolean",
+                                "description": "For `changed`: whether the organization changed."
+                              }
+                            },
+                            "required": [
+                              "state"
+                            ]
+                          },
+                          "login": {
+                            "type": "string",
+                            "description": "An opaque key for the Claude login the folder holds, the same for two folders on one login and plan. It names no account, organization or email, and changes when the server restarts. Absent when the sign-in cannot be read."
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "path",
+                          "name",
+                          "identity"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "deniedOrganizations",
+                    "folders",
+                    "accounts"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in checks have not loaded yet (`temporarily_unavailable`).\n\nSays:\n\n- `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/claude-code/signins/organizations": {
+      "post": {
+        "operationId": "runtimes.add_never_use_organization",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Never use a Claude organization",
+        "description": "Adds an organization to the Never use list: a sign-in in it can never be accepted, and no account signed in to it is picked. Only the owner of this DorkOS, in the DorkOS app.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orgId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The organization’s id."
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "What you call it."
+                  }
+                },
+                "required": [
+                  "orgId",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Never use a Claude organization result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in checks have not loaded yet (`temporarily_unavailable`).\n\nSays:\n\n- `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/claude-code/signins/organizations/{id}": {
+      "delete": {
+        "operationId": "runtimes.remove_never_use_organization",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Use a Claude organization again",
+        "description": "Takes an organization off the Never use list. Only the owner of this DorkOS, in the DorkOS app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The organization’s id."
+            },
+            "required": true,
+            "description": "The organization’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Use a Claude organization again result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in checks have not loaded yet (`temporarily_unavailable`).\n\nSays:\n\n- `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/claude-code/signins/folders": {
+      "post": {
+        "operationId": "runtimes.add_never_use_folder",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Never use a Claude account folder",
+        "description": "Adds a registered account’s folder to the Never use list, by its registry id: every account read and launch there stops. The folder is resolved on the server. Only the owner of this DorkOS, in the DorkOS app.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The account’s registry id."
+                  }
+                },
+                "required": [
+                  "accountId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Never use a Claude account folder result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No registered account has that id (`not_found`).\n\nSays:\n\n- `not_found` (`SIGNIN_ACCOUNT_NOT_REGISTERED`): “That account is not registered.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in checks have not loaded yet (`temporarily_unavailable`).\n\nSays:\n\n- `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/claude-code/signins/folders/{id}": {
+      "delete": {
+        "operationId": "runtimes.remove_never_use_folder",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Use a Claude account folder again",
+        "description": "Takes an account’s folder off the Never use list, by its registry id. Only the owner of this DorkOS, in the DorkOS app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The account’s registry id."
+            },
+            "required": true,
+            "description": "The account’s registry id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Use a Claude account folder again result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in checks have not loaded yet (`temporarily_unavailable`).\n\nSays:\n\n- `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/claude-code/signins/{id}/confirmation": {
+      "put": {
+        "operationId": "runtimes.confirm_signin",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Confirm a Claude sign-in",
+        "description": "Confirms the sign-in a registered account’s folder holds now, or keeps a changed one. A folder confirmed for the first time starts kept out of automatic moves. A sign-in in an organization on the Never use list can never be confirmed (`409`). Answers with the sign-in as it stands. Only the owner of this DorkOS, in the DorkOS app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The account’s registry id."
+            },
+            "required": true,
+            "description": "The account’s registry id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirm a Claude sign-in result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "identity": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "unreadable",
+                            "unconfirmed",
+                            "changed",
+                            "blocked",
+                            "confirmed",
+                            "grandfathered",
+                            "never-use"
+                          ]
+                        },
+                        "email": {
+                          "type": "string",
+                          "description": "The masked email of the sign-in."
+                        },
+                        "previousEmail": {
+                          "type": "string",
+                          "description": "For `changed`: the masked email it had."
+                        },
+                        "orgChanged": {
+                          "type": "boolean",
+                          "description": "For `changed`: whether the organization changed."
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "identity"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No registered account has that id (`not_found`).\n\nSays:\n\n- `not_found` (`SIGNIN_ACCOUNT_NOT_REGISTERED`): “That account is not registered.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This sign-in can’t be used: its organization is on the Never use list.\n\nSays:\n\n- `conflict` (`SIGNIN_REFUSED`): “This sign-in can’t be used. Sign in again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A new account could not be kept out of automatic moves; nothing changed.\n\nSays:\n\n- `internal_error` (`SIGNIN_SAVE_FAILED`): “Couldn’t save. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sign-in checks have not loaded yet (`temporarily_unavailable`).\n\nSays:\n\n- `temporarily_unavailable` (`SIGNINS_NOT_READY`): “Sign-in checks are not ready. Try again.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -39579,6 +40038,132 @@
         "x-stability": "internal"
       }
     },
+    "/api/feedback/mine": {
+      "get": {
+        "operationId": "feedback.list_mine",
+        "tags": [
+          "Feedback"
+        ],
+        "summary": "List the reports this install sent",
+        "description": "This install’s own reports and where each stands, newest first, read from the DorkOS feedback site for the app. The site answers at most 200. A site that could not be read answers `502 upstream_unavailable`.",
+        "responses": {
+          "200": {
+            "description": "List the reports this install sent result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackListItem"
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/workbench/port-checks": {
       "post": {
         "operationId": "workbench.check_port",
@@ -45678,60 +46263,6 @@
           }
         ]
       },
-      "FeedbackListItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The report’s id, also its public tracking page’s."
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "feedback",
-              "bug",
-              "idea"
-            ]
-          },
-          "message": {
-            "type": "string",
-            "description": "The words the reporter sent."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "received",
-              "triaged",
-              "in_progress",
-              "shipped",
-              "closed"
-            ]
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "When it arrived, ISO 8601."
-          },
-          "shippedVersion": {
-            "type": "string",
-            "description": "The DorkOS version it shipped in, once `status` is `shipped`."
-          },
-          "hasScreenshot": {
-            "type": "boolean"
-          },
-          "hasTranscript": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "message",
-          "status",
-          "createdAt",
-          "hasScreenshot",
-          "hasTranscript"
-        ]
-      },
       "AnswerOwnerMadePromptBody": {
         "type": "object",
         "properties": {
@@ -46282,6 +46813,16 @@
                   "type": "string"
                 },
                 "maxItems": 64
+              },
+              "connectionEvents": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 16
+                }
               }
             },
             "required": [
@@ -46900,6 +47441,10 @@
                                   "type": "string",
                                   "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
                                 },
+                                "endpoint": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{64}$"
+                                },
                                 "id": {
                                   "type": "string",
                                   "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -47308,6 +47853,10 @@
                               "server": {
                                 "type": "string",
                                 "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                              },
+                              "endpoint": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
                               },
                               "id": {
                                 "type": "string",
@@ -47761,6 +48310,10 @@
                                   "type": "string",
                                   "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
                                 },
+                                "endpoint": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{64}$"
+                                },
                                 "id": {
                                   "type": "string",
                                   "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -47965,6 +48518,10 @@
                       "type": "string",
                       "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
                     },
+                    "endpoint": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
                     "id": {
                       "type": "string",
                       "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -48110,14 +48667,14 @@
                       "mcp-server"
                     ]
                   },
-                  "server": {
+                  "candidate": {
                     "type": "string",
-                    "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                    "pattern": "^mcpc_[0-9a-f]{24}$"
                   }
                 },
                 "required": [
                   "kind",
-                  "server"
+                  "candidate"
                 ],
                 "additionalProperties": false
               },
@@ -48452,6 +49009,10 @@
                                   "type": "string",
                                   "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
                                 },
+                                "endpoint": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{64}$"
+                                },
                                 "id": {
                                   "type": "string",
                                   "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -48753,6 +49314,16 @@
                             "type": "string"
                           },
                           "maxItems": 64
+                        },
+                        "connectionEvents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "maxItems": 16
+                          }
                         }
                       },
                       "required": [
@@ -48814,6 +49385,15 @@
                 "type": "array",
                 "items": {
                   "type": "string"
+                }
+              },
+              "connectionEvents": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "network": {
@@ -48907,6 +49487,16 @@
               "type": "string"
             },
             "maxItems": 64
+          },
+          "connectionEvents": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 16
+            }
           },
           "hasPage": {
             "type": "boolean"
@@ -49160,6 +49750,16 @@
               "type": "string"
             },
             "maxItems": 64
+          },
+          "connectionEvents": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 16
+            }
           }
         },
         "default": null,
@@ -49715,6 +50315,10 @@
                                       "type": "string",
                                       "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
                                     },
+                                    "endpoint": {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-f]{64}$"
+                                    },
                                     "id": {
                                       "type": "string",
                                       "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -49912,6 +50516,304 @@
           "agents",
           "askPerson",
           "nextCursor"
+        ]
+      },
+      "TrustedSourceListResponse": {
+        "type": "object",
+        "properties": {
+          "trustedSources": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "connection"
+                      ]
+                    },
+                    "connectionId": {
+                      "type": "string",
+                      "pattern": "^[\\w:.-]{1,200}$"
+                    },
+                    "toolkit": {
+                      "type": "string",
+                      "pattern": "^[\\w.-]{1,80}$"
+                    },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "workspace",
+                            "team",
+                            "project",
+                            "repo",
+                            "folder"
+                          ]
+                        },
+                        "value": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "connectionId",
+                    "id",
+                    "addedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "host"
+                      ]
+                    },
+                    "host": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"
+                    },
+                    "path": {
+                      "type": "string",
+                      "pattern": "^[\\w.-]{1,100}(?:\\/[\\w.-]{1,100})?$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "host",
+                    "id",
+                    "addedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "mcp-server"
+                      ]
+                    },
+                    "server": {
+                      "type": "string",
+                      "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                    },
+                    "endpoint": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "server",
+                    "id",
+                    "addedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "local-path"
+                      ]
+                    },
+                    "path": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 1024,
+                      "pattern": "^\\/"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^ts_[a-z0-9]{8,40}$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "path",
+                    "id",
+                    "addedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "trustedSources",
+          "nextCursor"
+        ]
+      },
+      "McpTrustCandidateListResponse": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpTrustCandidate"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last one."
+          }
+        },
+        "required": [
+          "candidates",
+          "nextCursor"
+        ]
+      },
+      "McpTrustCandidate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^mcpc_[0-9a-f]{24}$"
+          },
+          "server": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "global",
+              "project",
+              "plugin",
+              "injected",
+              "other"
+            ]
+          },
+          "endpoint": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "http",
+                      "sse"
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "transport",
+                  "url"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "stdio"
+                    ]
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "cwd": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "envNames": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "transport",
+                  "command",
+                  "args",
+                  "cwd",
+                  "envNames"
+                ]
+              }
+            ]
+          },
+          "unpinned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "server",
+          "origin",
+          "endpoint",
+          "unpinned"
         ]
       },
       "FoundClaudeFolder": {
@@ -50784,6 +51686,60 @@
           "parent"
         ]
       },
+      "FeedbackListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The report’s id, also its public tracking page’s."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "feedback",
+              "bug",
+              "idea"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The words the reporter sent."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "received",
+              "triaged",
+              "in_progress",
+              "shipped",
+              "closed"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it arrived, ISO 8601."
+          },
+          "shippedVersion": {
+            "type": "string",
+            "description": "The DorkOS version it shipped in, once `status` is `shipped`."
+          },
+          "hasScreenshot": {
+            "type": "boolean"
+          },
+          "hasTranscript": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "message",
+          "status",
+          "createdAt",
+          "hasScreenshot",
+          "hasTranscript"
+        ]
+      },
       "WorkbenchProbeResponse": {
         "type": "object",
         "properties": {
@@ -51394,6 +52350,16 @@
                         "type": "string"
                       },
                       "maxItems": 64
+                    },
+                    "connectionEvents": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 16
+                      }
                     }
                   },
                   "required": [

@@ -58,8 +58,8 @@ export type RoomErrorCode =
   | 'HANDLE_RESERVED'
   /**
    * A handle somebody asked for reads as another author's, live or released,
-   * once both are case-folded and skeletoned by Unicode TR39 (`d0rian` beside
-   * `dorian`, DOR-3156). The message names the handle it looks like.
+   * once both are case-folded and skeletoned by Unicode TR39 (`0rion` beside
+   * `orion`, DOR-3156). The message names the handle it looks like.
    */
   | 'HANDLE_LOOKALIKE'
   /** A handle somebody asked for fails the grammar in `@dorkos/shared/handle`. */

@@ -45,11 +45,11 @@ describe('committing an agent-raise card', () => {
     expect(card.status).toBe(428);
     const approvalId = (card.body as Record<string, unknown>).approvalId as string;
 
-    expect(await commitAgentRaise(approvalId, 'Dorian')).toEqual({
+    expect(await commitAgentRaise(approvalId, 'Dalton')).toEqual({
       status: 200,
       body: { ok: true },
     });
-    const again = await commitAgentRaise(approvalId, 'Dorian');
+    const again = await commitAgentRaise(approvalId, 'Dalton');
     expect(again.status).toBe(409);
     expect(again.body).toMatchObject({ code: 'already_resolved' });
     expect(run).toHaveBeenCalledTimes(1);

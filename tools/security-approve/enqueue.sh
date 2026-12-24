@@ -5,7 +5,7 @@
 #   enqueue.sh --digest            print what Security posts: one `#pr sha12` per line
 #                                  plus the list digest; refuses if the shared queue
 #                                  differs from Security's own list
-#   enqueue.sh --clear             empty both after Dorian's batch run
+#   enqueue.sh --clear             empty both after the owner's batch run
 # The digest is computed from Security's OWN list, never from the shared queue, so a
 # line an agent slips into the shared queue changes the helper's digest and not this one.
 # No Keychain, no GitHub write.
@@ -71,14 +71,14 @@ done
 [ -n "$review" ] || { echo "No review file pr-$pr*.md names $sha; not queued" >&2; exit 1; }
 mkdir -p "$shared/reviews" "$(dirname "$own")"
 chmod 755 "$shared" "$shared/reviews"
-# The approver user cannot read Dorian's home, so it reads this copy. A hint, not proof.
+# The approver user cannot read the owner's home, so it reads this copy. A hint, not proof.
 cp "$review" "$shared/reviews/$(basename "$review")"
 chmod 644 "$shared/reviews/$(basename "$review")"
 touch "$own"
 if entries | grep -Fqx "$pr $sha"; then
   echo "Already queued: #$pr $sha"
 elif [ "$(count)" -ge "$max" ]; then
-  echo "Queue is full ($max). Wait for Dorian's batch, then --clear." >&2
+  echo "Queue is full ($max). Wait for the owner's batch, then --clear." >&2
   exit 1
 else
   printf '%s %s\n' "$pr" "$sha" >>"$own"

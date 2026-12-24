@@ -100,7 +100,7 @@ describe('auditActorForRequest', () => {
   it('sees an identity a later gate set, because it resolves on first use', () => {
     const locals: Record<string, unknown> = {};
     const scope = actorFor(request('/mcp'), { locals });
-    owner = { id: 'u1', name: 'Dorian' };
+    owner = { id: 'u1', name: 'Dalton' };
     locals.user = { userId: 'u1', credential: 'api-key', credentialId: 'key-123' };
     expect(scope).toMatchObject({
       actor: { accountId: 'u1', kind: 'program', programId: 'key-123' },
@@ -115,7 +115,7 @@ describe('auditActorForRequest', () => {
     expect(agent!.credential).toMatchObject({ kind: 'agent-token' });
     expect(JSON.stringify(agent!.credential)).not.toContain('tok-123');
 
-    owner = { id: 'u1', name: 'Dorian' };
+    owner = { id: 'u1', name: 'Dalton' };
     const cookie = actorFor(request('/api/x'), {
       locals: { user: { userId: 'u1', credential: 'cookie' } },
     });
@@ -133,7 +133,7 @@ describe('auditActorForRequest', () => {
     ['override-key', 'MCP override key'],
     ['local-token', 'Local MCP token'],
   ] as const)('names the %s peer for what it is, owner or not', (peer, name) => {
-    for (const who of [null, { id: 'u1', name: 'Dorian' }]) {
+    for (const who of [null, { id: 'u1', name: 'Dalton' }]) {
       owner = who;
       const scope = actorFor(request('/mcp'), { locals: { mcpPeer: peer } });
       expect(scope!.actor).toEqual({ accountId: `peer:${peer}`, kind: 'external', name });
@@ -145,7 +145,7 @@ describe('auditActorForRequest', () => {
   // DOR-2940: nobody signs in on an agent computer, so nothing there is a person.
   it('never names the owner or a person on an agent computer', () => {
     role.value = 'agent-computer';
-    owner = { id: 'u1', name: 'Dorian' };
+    owner = { id: 'u1', name: 'Dalton' };
     const local = actorFor(request('/mcp'), { locals: { mcpPeer: 'local-token' } });
     expect(local).toMatchObject({
       actor: { accountId: 'system', kind: 'system', name: 'Local MCP token' },
@@ -186,7 +186,7 @@ describe('auditActorForRequest', () => {
   });
 
   it('names the program an API key is, never its owner, with a hashed reference to the key', () => {
-    owner = { id: 'u1', name: 'Dorian' };
+    owner = { id: 'u1', name: 'Dalton' };
     const scope = actorFor(request('/api/config'), {
       locals: { user: { userId: 'u1', credential: 'api-key', credentialId: 'key-123' } },
     });
@@ -211,7 +211,7 @@ describe('auditActorForRequest', () => {
   });
 
   it('names a key with no record id as unidentified, never its owner', () => {
-    owner = { id: 'u1', name: 'Dorian' };
+    owner = { id: 'u1', name: 'Dalton' };
     const scope = actorFor(request('/api/config'), {
       locals: { user: { userId: 'u1', credential: 'api-key' } },
     });
@@ -220,7 +220,7 @@ describe('auditActorForRequest', () => {
   });
 
   it('names a signed-in person in the app', () => {
-    owner = { id: 'u1', name: 'Dorian' };
+    owner = { id: 'u1', name: 'Dalton' };
     expect(
       actorFor(request('/api/config'), {
         locals: { user: { userId: 'u1', credential: 'cookie' } },

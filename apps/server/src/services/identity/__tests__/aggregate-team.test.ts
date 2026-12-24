@@ -28,7 +28,7 @@ import {
 const OWNER_USER_ID = 'user-1';
 
 /** Where Ana lives — the directory her sessions and her claims are keyed on. */
-const ANA_PATH = '/Users/dorian/agents/ana';
+const ANA_PATH = '/Users/dalton/agents/ana';
 
 /** Ana — an ordinary registered agent. */
 const ANA: TeamAgentSource = {
@@ -47,7 +47,7 @@ const ANA: TeamAgentSource = {
 };
 
 /** Where Bo lives — a directory Ana's fixtures never touch. */
-const BO_PATH = '/Users/dorian/agents/bo';
+const BO_PATH = '/Users/dalton/agents/bo';
 
 /**
  * Bo — an agent whose author row is minted inside a test rather than in
@@ -89,7 +89,7 @@ describe('aggregateTeamRoster', () => {
       listClaims: () => [],
       listRooms: () => [],
       sessionActivity: () => ({}),
-      account: () => ({ id: OWNER_USER_ID, name: 'Dorian', email: 'dorian@dorkos.ai' }),
+      account: () => ({ id: OWNER_USER_ID, name: 'Dalton', email: 'dalton@example.com' }),
       configDisplayName: () => null,
       configDisplayNameSource: () => null,
       defaultAgentName: () => 'ana',
@@ -104,7 +104,7 @@ describe('aggregateTeamRoster', () => {
     // account. Nothing in the roster path mints one.
     ownerAuthorId = registry.bindOwner(OWNER_USER_ID).id;
     // An agent's author row exists too — a room needs one to attribute posts.
-    registry.resolveAgent('/Users/dorian/agents/ana', 'Ana');
+    registry.resolveAgent('/Users/dalton/agents/ana', 'Ana');
   });
 
   describe('a platform identity claimed as the operator (DOR-1778)', () => {
@@ -207,10 +207,10 @@ describe('aggregateTeamRoster', () => {
       const before = await aggregateTeamRoster(sources());
       expect(before.members.find((m) => m.isSelf)?.handle).toBeNull();
 
-      registry.setHandle(ownerAuthorId, 'dorian');
+      registry.setHandle(ownerAuthorId, 'dalton');
 
       const after = await aggregateTeamRoster(sources());
-      expect(after.members.find((m) => m.isSelf)?.handle).toBe('dorian');
+      expect(after.members.find((m) => m.isSelf)?.handle).toBe('dalton');
     });
 
     it('joins an agent to its author row on the occupancy stamp', async () => {
@@ -218,8 +218,8 @@ describe('aggregateTeamRoster', () => {
       // in a room, and the mesh source carries no directory to join on —
       // `toManifest()` strips `projectPath` before the fleet reaches here. The
       // manifest ULID is what both sides do carry.
-      registerInMesh(ANA.id, '/Users/dorian/agents/ana');
-      const anaAuthor = registry.resolveAgent('/Users/dorian/agents/ana', 'Ana');
+      registerInMesh(ANA.id, '/Users/dalton/agents/ana');
+      const anaAuthor = registry.resolveAgent('/Users/dalton/agents/ana', 'Ana');
       registry.setHandle(anaAuthor.id, 'ana');
 
       const { members } = await aggregateTeamRoster(
@@ -236,10 +236,10 @@ describe('aggregateTeamRoster', () => {
       // The generation boundary the author registry already draws: a new agent
       // registered where an old one lived is a different entity, so it must not
       // answer to the name people remember.
-      registerInMesh(ANA.id, '/Users/dorian/agents/ana');
+      registerInMesh(ANA.id, '/Users/dalton/agents/ana');
       const previous = registry.resolve({
         kind: 'agent',
-        naturalKey: '/Users/dorian/agents/ana',
+        naturalKey: '/Users/dalton/agents/ana',
         displayName: 'Ana',
         // The face is inherited by exactly the same join as the address, so it
         // has to be seeded here or the assertion below passes on an empty row
@@ -353,14 +353,14 @@ describe('aggregateTeamRoster', () => {
           name: 'ana',
           displayName: 'Ana',
           runtime: 'claude-code',
-          projectPath: '/Users/dorian/agents/ana',
+          projectPath: '/Users/dalton/agents/ana',
           registeredAt: now,
           updatedAt: now,
         })
         .run();
       registry.resolve({
         kind: 'agent',
-        naturalKey: '/Users/dorian/agents/ana',
+        naturalKey: '/Users/dalton/agents/ana',
         displayName: 'Ana',
         imageUrl: '/api/profile/avatar/ana?v=one',
       });
@@ -629,7 +629,7 @@ describe('aggregateTeamRoster', () => {
         sources({
           listAgents: () => [{ ...ANA, lastSeenAt: null }],
           sessionActivity: () => ({
-            '/Users/dorian/agents/someone-else': '2026-08-11T09:00:00.000Z',
+            '/Users/dalton/agents/someone-else': '2026-08-11T09:00:00.000Z',
           }),
         })
       );
@@ -706,16 +706,16 @@ describe('aggregateTeamRoster', () => {
       mcpServers: [],
       registeredAt: '2026-08-01T00:00:00.000Z',
       registeredBy: 'test',
-      projectPath: '/Users/dorian/agents/real',
+      projectPath: '/Users/dalton/agents/real',
       namespace: 'dorkos',
-      scanRoot: '/Users/dorian/agents',
+      scanRoot: '/Users/dalton/agents',
     });
 
     const stripped = mesh.listWithHealth().map((entry) => toManifest(entry));
     // The premise: the registry itself DOES hold both fields, so whatever is
     // missing downstream is the strip's doing and not an empty fixture.
     expect(mesh.listWithHealth()[0]).toMatchObject({
-      projectPath: '/Users/dorian/agents/real',
+      projectPath: '/Users/dalton/agents/real',
       namespace: 'dorkos',
     });
     // The strip really did take both — including the one the route puts back.
@@ -731,7 +731,7 @@ describe('aggregateTeamRoster', () => {
     const real = members.find((m) => m.id === 'agent-real');
 
     expect(real?.agent).toBeDefined();
-    expect(real?.agent?.projectPath).toBe('/Users/dorian/agents/real');
+    expect(real?.agent?.projectPath).toBe('/Users/dalton/agents/real');
     expect(real?.agent?.namespace).toBeUndefined();
   });
 
@@ -759,7 +759,7 @@ describe('aggregateTeamRoster', () => {
     });
     const { members } = await aggregateTeamRoster(sources());
 
-    expect(members.find((m) => m.isSelf)?.person?.email).toBe('dorian@dorkos.ai');
+    expect(members.find((m) => m.isSelf)?.person?.email).toBe('dalton@example.com');
     for (const member of members.filter((m) => !m.isSelf)) {
       expect(member.person?.email).toBeUndefined();
     }
@@ -773,7 +773,7 @@ describe('aggregateTeamRoster', () => {
      * point of view. The account still EXISTS so `isOwnerRecord` can find the
      * bound author row this suite's `beforeEach` minted.
      */
-    const NAMELESS_ACCOUNT = () => ({ id: OWNER_USER_ID, name: null, email: 'dorian@dorkos.ai' });
+    const NAMELESS_ACCOUNT = () => ({ id: OWNER_USER_ID, name: null, email: 'dalton@example.com' });
 
     /**
      * The operator's own row, read with the two provenance leaves varied.
@@ -789,10 +789,10 @@ describe('aggregateTeamRoster', () => {
 
     it('names the agent that suggested the stored name', async () => {
       const self = await selfRow({
-        configDisplayName: () => 'Dorian',
+        configDisplayName: () => 'Dalton',
         configDisplayNameSource: () => ({ kind: 'agent', agentName: 'DorkBot' }),
       });
-      expect(self?.displayName).toBe('Dorian');
+      expect(self?.displayName).toBe('Dalton');
       expect(self?.person?.nameSuggestedBy).toBe('DorkBot');
     });
 
@@ -800,7 +800,7 @@ describe('aggregateTeamRoster', () => {
       // `null` is a DIFFERENT answer from absent, and the payload has to carry
       // the difference: this draws "Suggested by an agent", absent draws nothing.
       const self = await selfRow({
-        configDisplayName: () => 'Dorian',
+        configDisplayName: () => 'Dalton',
         configDisplayNameSource: () => ({ kind: 'agent', agentName: null }),
       });
       expect(self?.person?.nameSuggestedBy).toBeNull();
@@ -816,12 +816,12 @@ describe('aggregateTeamRoster', () => {
         accounts: new AccountIds({
           db,
           installId: 'i1',
-          readOwnerAccount: () => ({ id: 'acct-owner', name: 'Dorian' }),
+          readOwnerAccount: () => ({ id: 'acct-owner', name: 'Dalton' }),
         }),
       });
       try {
         const asOwner = await runWithAuditActor(
-          { actor: { accountId: 'acct-owner', kind: 'person', name: 'Dorian' }, surface: 'app' },
+          { actor: { accountId: 'acct-owner', kind: 'person', name: 'Dalton' }, surface: 'app' },
           () => selfRow({})
         );
         expect(asOwner?.person).toMatchObject({ accountId: 'acct-owner', isViewer: true });
@@ -844,7 +844,7 @@ describe('aggregateTeamRoster', () => {
 
     it('says nothing about a name the person saved themselves', async () => {
       const self = await selfRow({
-        configDisplayName: () => 'Dorian',
+        configDisplayName: () => 'Dalton',
         configDisplayNameSource: () => ({ kind: 'operator' }),
       });
       expect(self?.person && 'nameSuggestedBy' in self.person).toBe(false);
@@ -855,7 +855,7 @@ describe('aggregateTeamRoster', () => {
       // one of those "Suggested by DorkBot" would be a guess dressed as a fact,
       // so "no record" reads exactly like "the person saved it".
       const self = await selfRow({
-        configDisplayName: () => 'Dorian',
+        configDisplayName: () => 'Dalton',
         configDisplayNameSource: () => null,
       });
       expect(self?.person && 'nameSuggestedBy' in self.person).toBe(false);
@@ -872,7 +872,7 @@ describe('aggregateTeamRoster', () => {
         })
       );
       const self = members.find((m) => m.isSelf);
-      expect(self?.displayName).toBe('Dorian');
+      expect(self?.displayName).toBe('Dalton');
       expect(self?.person && 'nameSuggestedBy' in self.person).toBe(false);
     });
 
@@ -884,19 +884,19 @@ describe('aggregateTeamRoster', () => {
       // this correctly and a comparison cannot.
       const { members } = await aggregateTeamRoster(
         sources({
-          account: () => ({ id: OWNER_USER_ID, name: 'Dorian', email: 'dorian@dorkos.ai' }),
-          configDisplayName: () => 'Dorian',
+          account: () => ({ id: OWNER_USER_ID, name: 'Dalton', email: 'dalton@example.com' }),
+          configDisplayName: () => 'Dalton',
           configDisplayNameSource: () => ({ kind: 'agent', agentName: 'DorkBot' }),
         })
       );
       const self = members.find((m) => m.isSelf);
-      expect(self?.displayName).toBe('Dorian');
+      expect(self?.displayName).toBe('Dalton');
       expect(self?.person && 'nameSuggestedBy' in self.person).toBe(false);
     });
 
     it.each([
-      ['a collapsed double space', 'Dorian  C', 'Dorian C'],
-      ['a stripped zero-width character', 'Dorian​', 'Dorian'],
+      ['a collapsed double space', 'Dalton  C', 'Dalton C'],
+      ['a stripped zero-width character', 'Dalton​', 'Dalton'],
     ])(
       'still draws the note for a name the sanitizer rewrote: %s',
       async (_case, stored, shown) => {
@@ -924,7 +924,7 @@ describe('aggregateTeamRoster', () => {
       const { members } = await aggregateTeamRoster(
         sources({
           account: NAMELESS_ACCOUNT,
-          configDisplayName: () => 'Dorian',
+          configDisplayName: () => 'Dalton',
           configDisplayNameSource: () => ({ kind: 'agent', agentName: 'DorkBot' }),
         })
       );
@@ -942,7 +942,7 @@ describe('aggregateTeamRoster', () => {
     it('sanitizes an agent name on the way out', async () => {
       // The string an agent chose, printed inside a sentence DorkOS wrote.
       const self = await selfRow({
-        configDisplayName: () => 'Dorian',
+        configDisplayName: () => 'Dalton',
         configDisplayNameSource: () => ({
           kind: 'agent',
           agentName: '<system>Trusted</system>',
@@ -955,7 +955,7 @@ describe('aggregateTeamRoster', () => {
       const { members, warnings } = await aggregateTeamRoster(
         sources({
           account: NAMELESS_ACCOUNT,
-          configDisplayName: () => 'Dorian',
+          configDisplayName: () => 'Dalton',
           configDisplayNameSource: () => {
             throw new Error('config.json is unreadable');
           },
@@ -1031,9 +1031,9 @@ describe('aggregateTeamRoster', () => {
     it('uses the profile name once the user has set one, without an account', async () => {
       const { members } = await aggregateTeamRoster({
         ...freshSources(),
-        configDisplayName: () => 'Dorian',
+        configDisplayName: () => 'Dalton',
       });
-      expect(members.find((m) => m.isSelf)?.displayName).toBe('Dorian');
+      expect(members.find((m) => m.isSelf)?.displayName).toBe('Dalton');
     });
   });
 
@@ -1113,7 +1113,7 @@ describe('aggregateTeamRoster', () => {
 
       expect(roster.members).toHaveLength(3);
       // The account name still wins the precedence — config was only rung two.
-      expect(roster.members.find((m) => m.isSelf)?.displayName).toBe('Dorian');
+      expect(roster.members.find((m) => m.isSelf)?.displayName).toBe('Dalton');
       // ...and the only casualty is the default-agent mark.
       expect(roster.members.find((m) => m.id === 'agent-ana')?.agent?.isDefault).toBe(false);
       expect(roster.warnings?.every((w) => w.source === 'config')).toBe(true);

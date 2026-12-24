@@ -86,7 +86,7 @@ describe('AgentMcpServerService — CRUD write-through', () => {
       agentId,
       name: 'my-server',
       connection: stdioConn,
-      addedBy: 'dorian',
+      addedBy: 'dalton',
     });
 
     expect(list).toHaveLength(1);
@@ -96,13 +96,13 @@ describe('AgentMcpServerService — CRUD write-through', () => {
     // Prove it persisted by reading the file back through readManifest.
     const onDisk = await readManifest(projectPath);
     expect(onDisk?.mcpServers).toHaveLength(1);
-    expect(onDisk?.mcpServers[0]?.addedBy).toBe('dorian');
+    expect(onDisk?.mcpServers[0]?.addedBy).toBe('dalton');
     expect(onDisk?.mcpServers[0]?.connection).toEqual(stdioConn);
   });
 
   it('remove() deletes the entry from the file', async () => {
     const { service, projectPath, agentId } = await setup();
-    await service.add({ agentId, name: 'srv', connection: stdioConn, addedBy: 'dorian' });
+    await service.add({ agentId, name: 'srv', connection: stdioConn, addedBy: 'dalton' });
 
     const list = await service.remove(agentId, 'srv');
     expect(list).toHaveLength(0);

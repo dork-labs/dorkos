@@ -16,8 +16,10 @@
  * - no list is set (before boot, and in tests), or it cannot be read;
  * - the agent is not named, or is not one the owner made (§7.3, from the owner-made record, never a
  *   manifest): an agent from anywhere else takes no global trusted source;
- * - the source's kind is not one an entry can name (a room, a chat, memory, a start, `unknown`),
- *   or another MCP server's tool, until an entry can be bound to the server's address;
+ * - the source's kind is not one an entry can name (a room, a chat, memory, a start, `unknown`);
+ * - an MCP read whose endpoint this turn's own launch did not report (`mcp-endpoint-capture.ts`),
+ *   or whose endpoint is not the one its entry was added with, or an entry with no endpoint: a
+ *   server's name alone never matches;
  * - the source lacks what its match needs: a shell command or page that may have reached another
  *   host too (`soleHost`), a repo it did not name alone (`soleRepo`), a file whose real path is
  *   not known;
@@ -125,8 +127,15 @@ function covers(entry: TrustedSource, source: MarkRecordSource): boolean {
     }
     case 'mcp':
       // A name alone can't say which server ran: a project's own MCP config can define one by the
-      // same name. Until an entry is bound to its server's address, no MCP read is trusted.
-      return false;
+      // same name. The endpoint this turn's launch reported must be the one the entry was added with.
+      return (
+        entry.kind === 'mcp-server' &&
+        source.server !== undefined &&
+        entry.server === source.server &&
+        source.endpoint !== undefined &&
+        entry.endpoint !== undefined &&
+        entry.endpoint === source.endpoint
+      );
     case 'file-place':
       // A room's attachments are files anyone in the room put there: no folder entry covers them.
       return (

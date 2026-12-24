@@ -15,7 +15,7 @@
  * connection's settings, which succeeds, and undoing an agent's task mode,
  * where there is nothing to undo, and sending another chat's queued message
  * now, which joins the running turn, `dork:` links, which open nothing, and
- * an agent's memory tidy, which has never run.
+ * an agent's memory tidy, which has never run, and the trusted sources, where nothing is trusted.
  * Heartbeats, a hub's computers, the spend limit, a connected app's
  * writes-back switch, the work graph's reads and the agents a person made
  * come from their own mocks.
@@ -94,6 +94,10 @@ type SliceMethods =
   | 'getAgentOutsideText'
   | 'setOutsideText'
   | 'setAgentOutsideText'
+  | 'listTrustedSources'
+  | 'listMcpTrustCandidates'
+  | 'addTrustedSource'
+  | 'removeTrustedSource'
   | 'getAgentInstructionsTemplate'
   | 'getAgentInstructionsPreview'
   | 'undoAgentTaskMode'
@@ -291,6 +295,11 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
         strangerTurns: 'ask',
       },
     }),
+    // Nothing trusted, as a fresh install starts; every add and remove changes nothing.
+    listTrustedSources: vi.fn().mockResolvedValue({ trustedSources: [], nextCursor: null }),
+    listMcpTrustCandidates: vi.fn().mockResolvedValue({ candidates: [], nextCursor: null }),
+    addTrustedSource: vi.fn().mockResolvedValue({ changes: [], trustedSources: [] }),
+    removeTrustedSource: vi.fn().mockResolvedValue({ changes: [], trustedSources: [] }),
     // No agent changed a task's mode, so there is nothing to undo.
     undoAgentTaskMode: vi.fn().mockRejectedValue(new Error('Nothing to undo')),
     // No task's file is capped, so there is nothing to approve.

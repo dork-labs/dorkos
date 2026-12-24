@@ -14,8 +14,6 @@ const M3_GROUPS = [
   'connector-resources',
   'connector-events',
   'connector-providers',
-  'connector-spending',
-  'connector-access-changes',
   'connector-writes-back',
   'mini-app-access-page',
   'marketplace/package-actions',
@@ -92,8 +90,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
-  'connector-management POST /reconciliation/previews':
-    'Builds a review of current access to read; writes no grant.',
   'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
     'Removes an event subscription.',
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
@@ -105,8 +101,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/dev-links POST /dev-links/previews': 'Shows what a link would run; links nothing.',
   'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
   'marketplace/sources DELETE /sources': 'Removes a package source.',
-  'marketplace/sources POST /sources/refreshes':
-    'Re-reads a source a person already added; adds none.',
   'shapes POST /:name/fork': 'Copies a Shape to edit; applies nothing.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
@@ -302,9 +296,6 @@ const NARROWING: Record<string, string[]> = {
   'cloud PUT /credits/default': ['!useCredits'],
   // Not narrowing: an agent's link, which the tool gate already carded and decided.
   'marketplace/dev-links POST /dev-links': ['!person'],
-  // Main's DOR-4204 routes: lowering the limit, or raising a price, answers at once.
-  'connector-spending PUT /limit': ['!raises'],
-  'connector-spending PUT /prices/:toolkit': ['!loosens'],
   // DOR-4794: turning writes back off only narrows, so it answers at once.
   'connector-writes-back PUT /connections/:connectionId/writes-back': ['!on'],
 };
@@ -557,11 +548,9 @@ describe('front-door write census', () => {
       'connector-management': '/api/connectors',
       'connector-resources': '/api/connectors',
       'connector-events': '/api/connectors',
-      'connector-access-changes': '/api/connectors',
       'connector-writes-back': '/api/connectors',
       'mini-app-access-page': '/api/connectors',
       'connector-providers': '/api/connectors/providers',
-      'connector-spending': '/api/connectors/spending',
       'marketplace/package-actions': '/api/marketplace',
       'marketplace/updates': '/api/marketplace',
       'marketplace/dev-links': '/api/marketplace',

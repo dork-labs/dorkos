@@ -1,6 +1,6 @@
 /**
  * What a chat message carries from the chat that sent it. A message runs at its receiving agent's
- * own level (Dorian 2026-10-30, DOR-3440); only a teammate's chain in a shared space rides on.
+ * own level (the owner 2026-10-30, DOR-3440); only a teammate's chain in a shared space rides on.
  *
  * @module services/conversations/chat-messages/chat-message-ceiling
  */
@@ -95,9 +95,13 @@ export function senderCeilingJson(
     agentPath: string;
     marksAtTurnEnd?: TurnMarks;
     outsideWordsAtTurnEnd?: boolean;
+    carriesUnknown?: true;
   }
 ): string {
-  const atTurnEnd = caller.marksAtTurnEnd ?? NO_MARKS;
+  const unknown = caller.carriesUnknown === true;
+  const atTurnEnd = unknown
+    ? mergeMarks(caller.marksAtTurnEnd ?? NO_MARKS, { outsider: true })
+    : (caller.marksAtTurnEnd ?? NO_MARKS);
   const level = deps.turnLevelOf(caller.sessionId);
   const marks =
     level !== undefined
@@ -112,11 +116,14 @@ export function senderCeilingJson(
   // A sender whose every read the owner trusts for it now holds nothing (§8.2 part c).
   const held =
     sendingChatHolds(caller.sessionId, levelKnown, caller.agentPath) || marksHold(atTurnEnd);
-  const flag = held
-    ? carriedHoldOf(caller.sessionId)
-    : caller.outsideWordsAtTurnEnd === true || chatReadOutsideWords(caller.sessionId)
-      ? CARRIED_WORDS
-      : carriedTrustedOf(caller.sessionId);
+  // Words from a source nobody can name carry no source list: the receiver holds as unknown.
+  const flag = unknown
+    ? CARRIED_HOLD
+    : held
+      ? carriedHoldOf(caller.sessionId)
+      : caller.outsideWordsAtTurnEnd === true || chatReadOutsideWords(caller.sessionId)
+        ? CARRIED_WORDS
+        : carriedTrustedOf(caller.sessionId);
   if (flag === undefined) return JSON.stringify(carried ?? NO_BOUND);
   return JSON.stringify(carried === undefined ? [flag] : [carried, flag]);
 }

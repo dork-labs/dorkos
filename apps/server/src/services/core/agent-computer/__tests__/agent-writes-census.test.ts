@@ -549,7 +549,6 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PUT /api/runtimes/doe/inference',
       'PUT /api/runtimes/claude-code/accounts/:id/no-auto-move',
       'PUT /api/runtimes/claude-code/accounts/:id/agents-may-pick',
-      'ALL /api/runtimes/claude-code/signins/*',
       'DELETE /api/runtimes/claude-code/signins/folders/:id',
       'DELETE /api/runtimes/claude-code/signins/organizations/:id',
       'PUT /api/runtimes/claude-code/signins/:id/confirmation',
@@ -583,8 +582,7 @@ function requestsFor(route: string): [method: string, path: string][] {
     .split('/')
     .map((segment) => (segment.startsWith(':') ? 'p1' : segment === '*' ? 'x' : segment))
     .join('/');
-  const methods = method === 'ALL' ? WRITE_METHODS : [method];
-  return methods.map((m) => [m, concrete]);
+  return (method === 'ALL' ? WRITE_METHODS : [method]).map((m) => [m, concrete]);
 }
 
 const AS_AGENT = { host: '127.0.0.1:4242', 'x-dorkos-agent': 'agent-live' };

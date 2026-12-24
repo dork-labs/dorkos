@@ -5,6 +5,7 @@
 #
 #   REPO=<owner/name> EVENT=<event name> GITHUB_OUTPUT=<file> scripts/release/release-postpub.sh due
 #   GITHUB_OUTPUT=<file> scripts/release/release-postpub.sh check <X.Y.Z> <out dir>
+#   REPO=<owner/name> GITHUB_OUTPUT=<file> scripts/release/release-postpub.sh wake
 #
 # `due` reads the version fresh, never from an event payload: GitHub's
 #   releases/latest, whose tag must be exactly vX.Y.Z. It writes `due=true`,
@@ -40,6 +41,20 @@
 #   and `rows` (the FAIL lines of summary.txt, capped). Exit 2, any other code,
 #   an unreadable summary or one that does not match the exit code is
 #   `result=error` and this exits 1: a bug in the wiring, not a verdict.
+# `wake` is for daily-release.yml, which dispatches the publish workflows with
+#   GITHUB_TOKEN: their finish starts no workflow_run here, and the hourly net
+#   drops ticks (Dec 21-23 2026: no check ran until a person dispatched one).
+#   It writes `wake=true` only when `due`, asked as an event asks it, says
+#   `true` or `record`; update-homebrew.yml has a dispatch on main created at
+#   or after the release was published (before that, the Homebrew row fails on
+#   the old formula); none of PUBLISH_WORKFLOWS has a run still going (its
+#   finish is the next wake); and release-postpub.yml has no run created at or
+#   after T, the later of published_at and the newest finish of a
+#   PUBLISH_WORKFLOWS run. So each publish run's finish gets at most one
+#   check, as the workflow_run trigger meant, and a PASS ends the wakes.
+#   Otherwise `wake=false` and a `why=` line. It only reads; a read that fails
+#   is a warning and `wake=false` (the hourly net and the 24-hour alarm still
+#   hold), never a red run of the release.
 #
 # GH, CURL and POSTPUB name the gh, curl and postpub.sh to run, and NOW the
 # current time in epoch seconds (all for the fixtures:
@@ -60,9 +75,12 @@ GRACE=$((25 * HOUR))
 FAIL_RECHECK=$((6 * HOUR))
 # The only author whose marker comments count (a person quoting one changes nothing).
 BOT='github-actions[bot]'
+# The workflows whose finish wakes release-postpub.yml (its workflow_run list), by file.
+PUBLISH_WORKFLOWS='release-publish.yml desktop-release.yml publish-docker.yml update-homebrew.yml publish-community.yml'
+ISO_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 
 usage() {
-  sed -n '6,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '6,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -293,10 +311,81 @@ check() {
   out "result=$result" "hash=$hash" 'rows<<POSTPUB_ROWS_END' "$rows" POSTPUB_ROWS_END
 }
 
+# no_wake <why>: dispatch nothing, and say why.
+no_wake() {
+  echo "No wake: $1"
+  printf '%s\n' wake=false "why=$1" >>"$wake_out"
+  exit 0
+}
+
+# wake_unread <what>: a read failed. A warning, never a red release run.
+wake_unread() {
+  echo "::warning::release-postpub: could not read $1, so no wake; the hourly net and the 24-hour alarm still hold."
+  no_wake "could not read $1."
+}
+
+wake() {
+  local gho answer version raw tag published wf busy last t
+  [ -n "${REPO:-}" ] || usage
+  wake_out=${GITHUB_OUTPUT:?GITHUB_OUTPUT is not set}
+  gho=$(mktemp) || wake_unread 'a temp file'
+  # Asked as an event asks it, so a FAIL is checked again: the bound below
+  # holds that to one check per publish run's finish. Its own alarms are
+  # release-postpub.yml's to raise, so here they are plain lines.
+  if ! (EVENT=wake GITHUB_OUTPUT=$gho due) 2>&1 | sed -E 's/^::(error|warning)::/(due) /'; then
+    rm -f "$gho"
+    wake_unread "the latest release's post-publish state"
+  fi
+  answer=$(sed -n 's/^due=//p' "$gho" | head -n 1)
+  version=$(sed -n 's/^version=//p' "$gho" | head -n 1)
+  rm -f "$gho"
+  case "$answer" in
+    true | record) ;;
+    *) no_wake "release-postpub's due says ${answer:-nothing}." ;;
+  esac
+  [[ "$version" =~ $SEMVER ]] || wake_unread "the version due named"
+  raw=$("$GH" api --hostname github.com "repos/$REPO/releases/latest" --jq '"\(.tag_name) \(.published_at)"') ||
+    wake_unread 'the latest release'
+  read -r tag published <<<"$raw"
+  [ "$tag" = "v$version" ] && [[ "$published" =~ $ISO_RE ]] || no_wake "the latest release is no longer v$version as due read it."
+  raw=$("$GH" api --hostname github.com \
+    "repos/$REPO/actions/workflows/update-homebrew.yml/runs?event=workflow_dispatch&branch=main&created=%3E%3D$published&per_page=1" \
+    --jq '(.workflow_runs | length) > 0') || wake_unread 'the Homebrew runs'
+  case "$raw" in
+    true) ;;
+    false) no_wake "update-homebrew.yml has no dispatch since v$version was published; the Homebrew row would fail on the old formula." ;;
+    *) wake_unread 'the Homebrew runs' ;;
+  esac
+  # T: the later of published_at and the newest finish of a publish run.
+  t=$published
+  for wf in $PUBLISH_WORKFLOWS; do
+    raw=$("$GH" api --hostname github.com "repos/$REPO/actions/workflows/$wf/runs?per_page=10" \
+      --jq '"\([.workflow_runs[] | select(.status != "completed")] | length) \([.workflow_runs[] | select(.status == "completed") | .updated_at // empty] | max // "-")"') ||
+      wake_unread "the $wf runs"
+    read -r busy last <<<"$raw"
+    [[ "$busy" =~ ^[0-9]+$ ]] || wake_unread "the $wf runs"
+    [ "$busy" -eq 0 ] || no_wake "a $wf run is still going; its finish is the next wake."
+    if [[ "$last" =~ $ISO_RE ]] && [[ "$last" > "$t" ]]; then t=$last; fi
+  done
+  raw=$("$GH" api --hostname github.com "repos/$REPO/actions/workflows/release-postpub.yml/runs?created=%3E%3D$t&per_page=1" \
+    --jq '(.workflow_runs | length) > 0') || wake_unread 'the release-postpub runs'
+  case "$raw" in
+    false) ;;
+    true) no_wake "release-postpub.yml has a run created since $t, the last publish finish; it checks v$version." ;;
+    *) wake_unread 'the release-postpub runs' ;;
+  esac
+  echo "Wake: v$version is due ($answer), and no release-postpub run started since $t, the last publish finish."
+  printf '%s\n' wake=true "version=$version" >>"$wake_out"
+}
+
 case "${1:-}" in
   due)
     [ $# -eq 1 ] || usage
     due
+    ;;
+  wake)
+    [ $# -eq 1 ] || usage
+    wake
     ;;
   check)
     [ $# -eq 3 ] || usage

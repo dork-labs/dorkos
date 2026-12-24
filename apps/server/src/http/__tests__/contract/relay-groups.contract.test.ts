@@ -2,26 +2,24 @@
  * Contract for the Relay route groups, which move to Hono together in
  * DOR-2811: the message bus (`/api/relay/messages`, `/endpoints`,
  * `/dead-letters`, `/metrics`, the traces and the deprecated `/stream`), the
- * connections and their chat routes (`/adapters`, `/bindings`), the signed
- * webhook receiver (`POST /webhooks/:adapterId`) and the claim feed
- * (`/unclaimed-chats`). That PR must pass this file unchanged.
+ * connections and their chat routes (`/adapters`, `/bindings`) and the claim
+ * feed (`/unclaimed-chats`). That PR must pass this file unchanged.
  *
- * The webhook receiver is the one route whose caller is an outside service. It
- * checks an HMAC over the exact bytes that arrived, so its body is never parsed
- * as JSON first, it may carry up to 1 MB, and, unlike the connector ingress,
- * it still stands behind the login gate.
+ * The signed webhook receiver (`POST /webhooks/:adapterId`) is gone: a webhook
+ * only sends now (spec `one-wake-and-watchers` §10.6, P19), so its old path is
+ * the `/api` 404 and its outbound send still reaches its address.
  *
  * Four servers:
  *
  * 1. Relay on, login off, nothing set up: every read's shape, validation
  *    answers, the reserved-sender and reserved-subject refusals, 404s, HEAD,
  *    trailing slashes, and the refusals a caller earns with headers alone.
- * 2. Relay on, login off, driven by hand: a webhook connection signed into
- *    and refused, the byte ceiling, an endpoint registered and read, a chat
+ * 2. Relay on, login off, driven by hand: a webhook connection that takes no
+ *    post and still sends out, an endpoint registered and read, a chat
  *    route made, moved, tested and deleted for a seeded agent, and the event
  *    stream's first frame.
- * 3. Relay on, login on: no credential is refused at the gate, the webhook
- *    receiver included; the owner's cookie passes.
+ * 3. Relay on, login on: no credential is refused at the gate; the owner's
+ *    cookie passes.
  * 4. Relay off: none of these paths exist; the setup reads the capability
  *    mount serves say they aren't on this computer.
  *
@@ -31,7 +29,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import { once } from 'node:events';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -74,22 +71,15 @@ const UNKNOWN_AGENT = problemBody('invalid_request', {
 const RECEIPT_NOT_FOUND = problemBody('not_found', {
   detail: 'No delivery status for that message.',
 });
-const INVALID_SIGNATURE = problemBody('invalid_signature', {
-  detail: 'The signature, time or nonce didn’t check out.',
-});
 /** Any problem document with this code. */
 const problemWith = (code: string) =>
   z.object({ code: z.literal(code), detail: z.string() }).loose();
 const CHAT_NOT_FOUND = problemBody('not_found', {
   detail: 'That chat isn’t waiting to be claimed.',
 });
-/** An unknown connection answers exactly like a bad signature (DOR-3650). */
-const WEBHOOK_NOT_FOUND = INVALID_SIGNATURE;
 const TRACING_ABSENT_OR_EMPTY = problemBody('not_found', { detail: 'No trace for that message.' });
 /** A well-formed relay message id no message has. */
 const UNKNOWN_MESSAGE_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
-/** The webhook receiver's raw byte ceiling. */
-const WEBHOOK_MAX_BYTES = 1024 * 1024;
 const DEAD_LETTER_GROUP = { source: 'contract.nobody', reason: 'nothing' };
 const RATE_LIMIT_HEADERS = {
   'ratelimit-limit': '10',
@@ -395,14 +385,17 @@ contractSuite('the Relay groups, login off, nothing set up', [
     body: {
       type: 'webhook',
       id: 'contract-bad-hook',
-      config: { inbound: { subject: 'relay.agent.x', secret: 'short' } },
+      config: {
+        subject: 'relay.agent.x',
+        outbound: { url: 'https://example.com/hook', secret: 'short' },
+      },
     },
     expect: {
       status: 400,
       // The refused settings by key, for the form to mark; never their values.
       body: problemBody('invalid_request', {
         detail: 'Check this connection’s settings, then save again.',
-        extensions: { fields: ['inbound.subject', 'inbound.secret'] },
+        extensions: { fields: ['subject', 'outbound.secret'] },
       }),
     },
   },
@@ -471,50 +464,13 @@ contractSuite('the Relay groups, login off, nothing set up', [
       body: BINDING_NOT_FOUND,
     },
   },
-  // --- the webhook receiver ---
+  // --- the old webhook receiver (P19, spec `one-wake-and-watchers` §10.6) ---
   {
-    name: 'POST a webhook to a connection that does not exist is the flat 401',
+    name: 'POST to the old inbound webhook path is the /api 404',
     method: 'POST',
     path: '/api/relay/webhooks/contract-nobody',
     body: '{}',
     headers: { 'content-type': 'application/json' },
-    expect: { status: 401, body: WEBHOOK_NOT_FOUND },
-  },
-  {
-    name: 'POST a webhook of any content type is still read as bytes',
-    method: 'POST',
-    path: '/api/relay/webhooks/contract-nobody',
-    body: 'not json at all',
-    headers: { 'content-type': 'text/plain' },
-    expect: { status: 401, body: WEBHOOK_NOT_FOUND },
-  },
-  {
-    name: 'POST malformed JSON as a webhook is never parsed',
-    method: 'POST',
-    path: '/api/relay/webhooks/contract-nobody',
-    body: '{broken',
-    headers: { 'content-type': 'application/json' },
-    expect: { status: 401, body: WEBHOOK_NOT_FOUND },
-  },
-  {
-    name: 'POST a webhook over 1 MB is refused before any connection is looked up',
-    method: 'POST',
-    path: '/api/relay/webhooks/contract-nobody',
-    body: 'x'.repeat(WEBHOOK_MAX_BYTES + 1),
-    headers: { 'content-type': 'application/json' },
-    expect: { status: 413, schema: TOO_LARGE },
-  },
-  {
-    name: 'POST a webhook at a foreign host is refused by the host guard',
-    method: 'POST',
-    path: '/api/relay/webhooks/contract-nobody',
-    body: '{}',
-    headers: { ...FOREIGN_HOST, 'content-type': 'application/json' },
-    expect: { status: 403, schema: HOST_REFUSED },
-  },
-  {
-    name: 'GET a webhook path is the /api 404',
-    path: '/api/relay/webhooks/contract-nobody',
     expect: { status: 404, body: NOT_FOUND },
   },
   // --- the claim feed ---
@@ -670,41 +626,6 @@ function frameOn(
   });
 }
 
-/**
- * The status line a server answers a chunked upload of `bytes` bytes with, a
- * body whose length nothing declared up front, so only counting can stop it.
- */
-function answerToChunkedUpload(
-  server: ComposedServer | undefined,
-  path: string,
-  bytes: number
-): Promise<string> {
-  const { hostname, port } = new URL(server!.baseUrl);
-  return new Promise((resolve, reject) => {
-    const socket = net.connect(Number(port), hostname, () => {
-      socket.write(
-        `POST ${path} HTTP/1.1\r\nHost: ${hostname}:${port}\r\n` +
-          'Content-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n'
-      );
-      const chunk = 'x'.repeat(64 * 1024);
-      for (let sent = 0; sent < bytes; sent += chunk.length) {
-        socket.write(`${chunk.length.toString(16)}\r\n${chunk}\r\n`);
-      }
-      socket.write('0\r\n\r\n');
-    });
-    let text = '';
-    socket.setEncoding('utf8');
-    socket.on('data', (data: string) => {
-      text += data;
-      const end = text.indexOf('\r\n');
-      if (end === -1) return;
-      resolve(text.slice(0, end));
-      socket.destroy();
-    });
-    socket.on('error', reject);
-  });
-}
-
 /** Sign up the owner and sign in; the cookie. */
 async function ownerCookie(server: ComposedServer | undefined): Promise<Record<string, string>> {
   const owner = {
@@ -726,32 +647,44 @@ const HOOK_ID = 'contract-hook';
 const HOOK_SECRET = 'contract-webhook-secret-sixteen-plus';
 const HOOK_SUBJECT = 'relay.webhook.contract';
 
-/** Headers signing `body` the way a webhook sender does: `{timestamp}.{body}`, hex. */
-function signed(
-  body: string,
-  nonce: string = randomUUID(),
-  secret = HOOK_SECRET,
-  timestamp = String(Math.floor(Date.now() / 1000))
-): Record<string, string> {
-  return {
-    'content-type': 'application/json',
-    'x-signature': createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex'),
-    'x-timestamp': timestamp,
-    'x-nonce': nonce,
-  };
+/** One request the outbound sink took. */
+interface SinkRequest {
+  body: string;
+  headers: http.IncomingHttpHeaders;
 }
 
-/** A loopback listener the webhook connection's outbound address points at. */
-async function outboundSink(): Promise<{ url: string; close: () => Promise<void> }> {
+/**
+ * A loopback listener the webhook connection's outbound address points at. It
+ * keeps every request it takes, and `next()` waits for the next one.
+ */
+async function outboundSink(): Promise<{
+  url: string;
+  next: () => Promise<SinkRequest>;
+  close: () => Promise<void>;
+}> {
+  const waiting: ((request: SinkRequest) => void)[] = [];
+  const taken: SinkRequest[] = [];
   const sink = http.createServer((req, res) => {
-    req.resume();
-    req.on('end', () => res.writeHead(204).end());
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (chunk: string) => (body += chunk));
+    req.on('end', () => {
+      const request = { body, headers: req.headers };
+      const waiter = waiting.shift();
+      if (waiter) waiter(request);
+      else taken.push(request);
+      res.writeHead(204).end();
+    });
   });
   sink.listen(0, '127.0.0.1');
   await once(sink, 'listening');
   const { port } = sink.address() as { port: number };
   return {
     url: `http://127.0.0.1:${port}/hook`,
+    next: () => {
+      const ready = taken.shift();
+      return ready ? Promise.resolve(ready) : new Promise((resolve) => waiting.push(resolve));
+    },
     close: () => new Promise((resolve) => sink.close(() => resolve())),
   };
 }
@@ -830,15 +763,14 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
     });
   });
 
-  it('receives a signed webhook, and refuses a replay, a bad signature and a stale clock', async () => {
+  // P19 (spec `one-wake-and-watchers` §10.6): a webhook only sends. Its old
+  // inbound path is the /api 404, and a message to its address still goes out.
+  it('takes no post at the old webhook path, and still sends to its address', async () => {
     await setup(server, 'POST', '/api/relay/adapters', {
       type: 'webhook',
       id: HOOK_ID,
       enabled: true,
-      config: {
-        inbound: { subject: HOOK_SUBJECT, secret: HOOK_SECRET },
-        outbound: { url: sink!.url, secret: HOOK_SECRET },
-      },
+      config: { subject: HOOK_SUBJECT, outbound: { url: sink!.url, secret: HOOK_SECRET } },
     });
     await check(server, {
       path: `/api/relay/adapters/${HOOK_ID}`,
@@ -847,137 +779,26 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
         schema: z.object({ config: z.object({ id: z.literal(HOOK_ID) }).loose() }).loose(),
       },
     });
-    const url = `/api/relay/webhooks/${HOOK_ID}`;
-    // Whitespace and non-ASCII kept: the signature covers the bytes as sent.
-    const body = '{\n  "event": "push", "text": "café 🚀" }\n';
-    const headers = signed(body);
     await check(server, {
       method: 'POST',
-      path: url,
-      headers,
-      body,
-      expect: { status: 200, body: { ok: true } },
-    });
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers,
-      body,
-      expect: { status: 401, body: INVALID_SIGNATURE },
-    });
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: signed(body, randomUUID(), 'a-different-secret-sixteen'),
-      body,
-      expect: { status: 401, body: INVALID_SIGNATURE },
-    });
-    // A re-serialized body no longer matches what was signed.
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: signed(body),
-      body: JSON.stringify(JSON.parse(body)),
-      expect: { status: 401, body: INVALID_SIGNATURE },
-    });
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: signed(body, randomUUID(), HOOK_SECRET, '1000'),
-      body,
-      expect: { status: 401, body: INVALID_SIGNATURE },
-    });
-    const { 'x-nonce': _nonce, ...noNonce } = signed(body);
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: noNonce,
-      body,
-      expect: { status: 401, body: INVALID_SIGNATURE },
-    });
-    // Signed, but not JSON: verified first, then told its body isn't JSON.
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: signed('{broken'),
-      body: '{broken',
-      expect: {
-        status: 400,
-        body: problemBody('malformed_request', { detail: 'The request’s body isn’t JSON.' }),
-      },
-    });
-    // Any content type is read as bytes.
-    const plain = 'plain text is still bytes';
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: { ...signed(plain), 'content-type': 'text/plain' },
-      body: plain,
-      // Verified as bytes, then read as JSON, which plain text isn't.
-      expect: {
-        status: 400,
-        body: problemBody('malformed_request', { detail: 'The request’s body isn’t JSON.' }),
-      },
-    });
-    const { 'content-type': _type, ...untyped } = signed(body);
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: untyped,
-      body,
-      // Flat, as every unverified refusal is, so it can't probe which ids run.
-      expect: { status: 401, body: INVALID_SIGNATURE },
-    });
-  });
-
-  it('takes a signed webhook up to 1 MB, and refuses one over it unread', async () => {
-    const url = `/api/relay/webhooks/${HOOK_ID}`;
-    const big = JSON.stringify({ padding: 'x'.repeat(200 * 1024) });
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: signed(big),
-      body: big,
-      expect: { status: 200, body: { ok: true } },
-    });
-    const tooBig = JSON.stringify({ padding: 'x'.repeat(WEBHOOK_MAX_BYTES) });
-    const headers = signed(tooBig);
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers,
-      body: tooBig,
-      expect: { status: 413, schema: TOO_LARGE },
-    });
-    // The refused one never reached the receiver, so its nonce is still unspent.
-    const small = '{"ok":1}';
-    await check(server, {
-      method: 'POST',
-      path: url,
-      headers: signed(small, headers['x-nonce']),
-      body: small,
-      expect: { status: 200, body: { ok: true } },
-    });
-  });
-
-  it('counts a chunked webhook and refuses it past 1 MB', async () => {
-    expect(
-      await answerToChunkedUpload(server, `/api/relay/webhooks/${HOOK_ID}`, 2 * WEBHOOK_MAX_BYTES)
-    ).toBe('HTTP/1.1 413 Payload Too Large');
-  });
-
-  it('answers a webhook for a connection that is not a webhook with the flat 401', async () => {
-    const adapters = await setup(server, 'GET', '/api/relay/adapters');
-    const listed = adapters.json.adapters as { config: { id: string; type: string } }[];
-    const other = listed.find((adapter) => adapter.config.type !== 'webhook');
-    if (!other) return;
-    await check(server, {
-      method: 'POST',
-      path: `/api/relay/webhooks/${other.config.id}`,
+      path: `/api/relay/webhooks/${HOOK_ID}`,
       headers: { 'content-type': 'application/json' },
-      body: '{}',
-      expect: { status: 401, body: WEBHOOK_NOT_FOUND },
+      body: '{"event":"push"}',
+      expect: { status: 404, body: NOT_FOUND },
     });
+    const sent = sink!.next();
+    await setup(server, 'POST', '/api/relay/messages', {
+      subject: HOOK_SUBJECT,
+      payload: { text: 'out to the hook' },
+      from: 'relay.human.console',
+    });
+    const received = await sent;
+    expect(JSON.parse(received.body)).toMatchObject({ text: 'out to the hook' });
+    expect(received.headers['x-signature']).toBe(
+      createHmac('sha256', HOOK_SECRET)
+        .update(`${String(received.headers['x-timestamp'])}.${received.body}`)
+        .digest('hex')
+    );
   });
 
   it('makes a chat route for an agent, reads, tests, moves and deletes it', async () => {
@@ -1102,7 +923,7 @@ describe('contract: the Relay groups, driven by hand (login off)', () => {
       type: 'webhook',
       id: 'contract-agent-hook',
       config: {
-        inbound: { subject: 'relay.webhook.contract-agent', secret: HOOK_SECRET },
+        subject: 'relay.webhook.contract-agent',
         outbound: { url: sink!.url, secret: HOOK_SECRET },
       },
     };
@@ -1159,7 +980,7 @@ describe('contract: the Relay groups with login on', () => {
     await server?.close();
   }, 30_000);
 
-  it('refuses a caller with no credential at the session gate, the webhook receiver included', async () => {
+  it('refuses a caller with no credential at the session gate', async () => {
     for (const [method, url] of [
       ['GET', '/api/relay/messages'],
       ['POST', '/api/relay/messages'],
@@ -1169,28 +990,10 @@ describe('contract: the Relay groups with login on', () => {
       ['GET', '/api/relay/bindings'],
       ['POST', '/api/relay/bindings/x/tests'],
       ['GET', '/api/relay/unclaimed-chats'],
-      ['POST', '/api/relay/webhooks/any-hook'],
       ['GET', '/api/relay/not-a-route'],
     ] as const) {
       await check(server, { method, path: url, expect: { status: 401, schema: AUTH_REQUIRED } });
     }
-    await check(server, {
-      method: 'POST',
-      path: '/api/relay/webhooks/any-hook',
-      headers: signed('{}'),
-      body: '{}',
-      expect: { status: 401, schema: AUTH_REQUIRED },
-    });
-  });
-
-  it('still refuses an oversized webhook before the gate', async () => {
-    await check(server, {
-      method: 'POST',
-      path: '/api/relay/webhooks/any-hook',
-      headers: { 'content-type': 'application/json' },
-      body: 'x'.repeat(WEBHOOK_MAX_BYTES + 1),
-      expect: { status: 413, schema: TOO_LARGE },
-    });
   });
 
   it('answers the owner’s cookie', async () => {
@@ -1213,7 +1016,8 @@ describe('contract: the Relay groups with login on', () => {
       path: '/api/relay/webhooks/any-hook',
       headers: { ...cookie, 'content-type': 'application/json' },
       body: '{}',
-      expect: { status: 401, body: WEBHOOK_NOT_FOUND },
+      // The old inbound webhook path is gone, for the owner too (P19).
+      expect: { status: 404, body: NOT_FOUND },
     });
     await check(server, {
       path: '/api/relay/unclaimed-chats',
@@ -1244,20 +1048,12 @@ contractSuite(
       expect: { status: 404, schema: problemWith('unknown_capability') },
     },
     {
-      name: 'POST a JSON webhook does not exist',
+      name: 'POST to the old webhook path does not exist',
       method: 'POST',
       path: '/api/relay/webhooks/any-hook',
       headers: { 'content-type': 'application/json' },
       body: '{}',
       expect: { status: 404, body: NOT_FOUND },
-    },
-    {
-      name: 'POST a JSON webhook over 1 MB is still refused for its size',
-      method: 'POST',
-      path: '/api/relay/webhooks/any-hook',
-      headers: { 'content-type': 'application/json' },
-      body: 'x'.repeat(WEBHOOK_MAX_BYTES + 1),
-      expect: { status: 413, schema: TOO_LARGE },
     },
   ],
   { env: { DORKOS_RELAY_ENABLED: 'false' } }

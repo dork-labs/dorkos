@@ -10,15 +10,15 @@ describe('fileChangeLine', () => {
   it.each([
     [
       change({ kind: 'edit', paths: ['ROOM.md'], pathCount: 1, target: 'ROOM.md' }),
-      'Dorian edited ROOM.md',
+      'Dalton edited ROOM.md',
     ],
     [
       change({ kind: 'add', paths: ['notes/plan.md'], pathCount: 1, target: 'notes/plan.md' }),
-      'Dorian added notes/plan.md',
+      'Dalton added notes/plan.md',
     ],
     [
       change({ kind: 'upload', paths: ['designs/a.png'], pathCount: 1, target: 'designs/' }),
-      'Dorian uploaded a.png to designs/',
+      'Dalton uploaded a.png to designs/',
     ],
     [
       change({
@@ -27,15 +27,15 @@ describe('fileChangeLine', () => {
         pathCount: 3,
         target: 'designs/',
       }),
-      'Dorian uploaded 3 files to designs/',
+      'Dalton uploaded 3 files to designs/',
     ],
     [
       change({ kind: 'upload', paths: ['a.png', 'b.png'], pathCount: 2, target: '' }),
-      'Dorian uploaded 2 files to the top folder',
+      'Dalton uploaded 2 files to the top folder',
     ],
     [
       change({ kind: 'rename', paths: ['b.md'], pathCount: 1, from: 'a.md', target: 'b.md' }),
-      'Dorian renamed a.md to b.md',
+      'Dalton renamed a.md to b.md',
     ],
     [
       change({
@@ -44,10 +44,10 @@ describe('fileChangeLine', () => {
         pathCount: 1,
         target: 'designs/',
       }),
-      'Dorian saved screenshot.png from the chat to designs/',
+      'Dalton saved screenshot.png from the chat to designs/',
     ],
   ])('%#: says it in plain words', (input, expected) => {
-    expect(fileChangeLine(input, 'Dorian')).toBe(expected);
+    expect(fileChangeLine(input, 'Dalton')).toBe(expected);
   });
 
   describe('across depths, from the entry’s target', () => {
@@ -61,12 +61,12 @@ describe('fileChangeLine', () => {
           from: 'a/',
           target: 'x/y/a/',
         }),
-        'Dorian renamed a/ to x/y/a/',
+        'Dalton renamed a/ to x/y/a/',
       ],
       // And back to the top.
       [
         change({ kind: 'rename', paths: ['a/f.md'], pathCount: 1, from: 'x/y/a/', target: 'a/' }),
-        'Dorian renamed x/y/a/ to a/',
+        'Dalton renamed x/y/a/ to a/',
       ],
       // A folder with files only in a subfolder deeper than it.
       [
@@ -77,7 +77,7 @@ describe('fileChangeLine', () => {
           from: 'old/',
           target: 'new/',
         }),
-        'Dorian renamed old/ to new/',
+        'Dalton renamed old/ to new/',
       ],
       // A delete names the folder removed, not the folder its files sat in.
       [
@@ -87,44 +87,44 @@ describe('fileChangeLine', () => {
           pathCount: 2,
           target: 'old/',
         }),
-        'Dorian deleted old/',
+        'Dalton deleted old/',
       ],
       [
         change({ kind: 'delete', paths: ['old/only.md'], pathCount: 1, target: 'old/' }),
-        'Dorian deleted old/',
+        'Dalton deleted old/',
       ],
       [
         change({ kind: 'delete', paths: ['old.md'], pathCount: 1, target: 'old.md' }),
-        'Dorian deleted old.md',
+        'Dalton deleted old.md',
       ],
     ])('%#', (input, expected) => {
-      expect(fileChangeLine(input, 'Dorian')).toBe(expected);
+      expect(fileChangeLine(input, 'Dalton')).toBe(expected);
     });
   });
 
   describe('an entry written before it carried a target', () => {
     it.each([
-      [change({ kind: 'edit', paths: ['ROOM.md'], pathCount: 1 }), 'Dorian edited ROOM.md'],
+      [change({ kind: 'edit', paths: ['ROOM.md'], pathCount: 1 }), 'Dalton edited ROOM.md'],
       [
         change({ kind: 'upload', paths: ['designs/a.png'], pathCount: 1 }),
-        'Dorian uploaded a.png to designs/',
+        'Dalton uploaded a.png to designs/',
       ],
       [
         change({ kind: 'rename', paths: ['b.md'], pathCount: 1, from: 'a.md' }),
-        'Dorian renamed a.md to b.md',
+        'Dalton renamed a.md to b.md',
       ],
       // A folder's new name cannot be recovered from its files, so it is not guessed.
       [
         change({ kind: 'rename', paths: ['x/y/a/f.md'], pathCount: 1, from: 'a/' }),
-        'Dorian renamed a/',
+        'Dalton renamed a/',
       ],
       [
         change({ kind: 'delete', paths: ['old/sub/a.md', 'old/sub/b.md'], pathCount: 2 }),
-        'Dorian deleted 2 files',
+        'Dalton deleted 2 files',
       ],
-      [change({ kind: 'delete', paths: ['old.md'], pathCount: 1 }), 'Dorian deleted old.md'],
+      [change({ kind: 'delete', paths: ['old.md'], pathCount: 1 }), 'Dalton deleted old.md'],
     ])('%#: says only what it can prove', (input, expected) => {
-      expect(fileChangeLine(input, 'Dorian')).toBe(expected);
+      expect(fileChangeLine(input, 'Dalton')).toBe(expected);
     });
   });
 });

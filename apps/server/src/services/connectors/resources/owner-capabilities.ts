@@ -104,6 +104,10 @@ export interface ConnectionOwnerServices {
   readonly connectorGrantExclusions: ConnectionOwnerDeps['exclusions'];
   readonly connectorAgentAllowances: ConnectionOwnerDeps['allowances'];
   readonly connectorAccess: ConnectionOwnerDeps['usage'];
+  readonly connectorAccessNarrowing: ConnectionOwnerDeps['narrowing'];
+  readonly connectorAppActions: ConnectionOwnerDeps['actions'];
+  /** Who approved an agent's request, by the request's id (`approvedBy`). */
+  readonly connectorAgentApprovals: NonNullable<ConnectionOwnerDeps['agentApprovals']>;
 }
 
 /**
@@ -130,6 +134,9 @@ export function connectionOwnerDepsFor(
     exclusions: services.connectorGrantExclusions,
     allowances: services.connectorAgentAllowances,
     usage: services.connectorAccess,
+    narrowing: services.connectorAccessNarrowing,
+    actions: services.connectorAppActions,
+    agentApprovals: services.connectorAgentApprovals,
     cloudRefusalCode,
     ...(agentRequests && { agentRequests }),
     ...(teamReads && { teamReads }),

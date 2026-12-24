@@ -15,10 +15,12 @@
 import { randomBytes } from 'node:crypto';
 import {
   MAX_TRUSTED_SOURCES,
+  McpTrustCandidateIdSchema,
   TRUSTED_CODE_HOSTS,
   TrustedSourceSchema,
   trustedSourcePlaceKey,
   type NewTrustedSource,
+  type TrustedSourceAdd,
   type PermissionChange,
   type PermissionSurface,
   type PermissionUndoSkip,
@@ -29,6 +31,7 @@ import type { ActivityService } from '../../record/activity/activity-service.js'
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import { recordPermissionChange, type PermissionWriter } from './permission-history.js';
 import { PermissionError } from './permission-values.js';
+import { mcpTrustCandidateById } from './mcp-trust/trusted-mcp-candidates.js';
 
 /** The value a `trusted-source` change records for "on the list". */
 export const TRUSTED = 'trusted';
@@ -165,33 +168,44 @@ export interface TrustedSourceWriteResult {
 }
 
 /**
+ * The place an add names, as it is stored. An MCP server is named by the candidate the person
+ * picked, and bound to the endpoint the server computed for it: never to an endpoint the caller
+ * brought, and never by its name alone (a project can define a server by the same name).
+ */
+function placeOf(entry: TrustedSourceAdd): NewTrustedSource {
+  if (entry.kind !== 'mcp-server') return entry;
+  const id = McpTrustCandidateIdSchema.safeParse((entry as { candidate?: unknown }).candidate);
+  const candidate = id.success ? mcpTrustCandidateById(id.data) : undefined;
+  if (!candidate) {
+    throw new PermissionError(
+      'MCP_SERVER_UNBOUND',
+      'An MCP server is trusted only at an endpoint this computer reported. Pick it again.',
+      400
+    );
+  }
+  return { kind: 'mcp-server', server: candidate.server, endpoint: candidate.fingerprint };
+}
+
+/**
  * Add a trusted source. One already listed for the same place is answered as it is, with no
  * change recorded.
  *
- * @param entry - The place, as a person named it.
+ * @param added - The place, as a person named it: an MCP server by the candidate they picked.
  * @param writer - Who is adding it.
  * @param surface - Where they added it.
  */
 export function addTrustedSource(
-  entry: NewTrustedSource,
+  added: TrustedSourceAdd,
   writer: PermissionWriter,
   surface: PermissionSurface = 'settings'
 ): Promise<TrustedSourceWriteResult> {
   return exclusive(async () => {
     const { store, activity } = needDeps();
+    const entry = placeOf(added);
     const list = listTrustedSources();
     const key = trustedSourcePlaceKey(entry);
     if (list.some((kept) => trustedSourcePlaceKey(kept) === key)) {
       return { changes: [], trustedSources: list };
-    }
-    // A server's name alone can't say which server ran (a project can define one by the same
-    // name), so an MCP entry would trust whatever took that name. Refused until it can be bound.
-    if (entry.kind === 'mcp-server') {
-      throw new PermissionError(
-        'TRUSTED_SOURCE_NOT_YET',
-        'An MCP server cannot be trusted yet. Trust a connection, a host or a folder.',
-        400
-      );
     }
     // A path narrows only a code host, where a read can name its repo; anywhere else it would
     // never match, and the list would say a source is trusted that never is.

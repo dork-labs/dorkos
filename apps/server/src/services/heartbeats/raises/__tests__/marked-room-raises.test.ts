@@ -103,7 +103,7 @@ describe("a marked beat's room raises (fewer asks §8.2.1)", () => {
     capture();
     await beat('beat-clean', false);
     const held = holdMarkedRoomRaises(INPUT, { sessionId: 'beat-clean', agentPath: AGENT }, PORT);
-    expect(held).toEqual({ input: INPUT, leftOut: 0 });
+    expect(held).toEqual({ input: INPUT, leftOut: 0, marked: false });
     expect(rows).toEqual([]);
   });
 });

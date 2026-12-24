@@ -14,10 +14,16 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
-import { recordTurnLevels, setEntryMarksStore } from '../../core/turn-power/turn-levels.js';
+import {
+  entryLevelOf,
+  postLevelFor,
+  recordTurnLevels,
+  setEntryMarksStore,
+} from '../../core/turn-power/turn-levels.js';
 import { resetChosenTurns } from '../../core/turn-power/full-autonomy.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { createEntryMarksStore } from '../limits/entry-marks-store.js';
+import { deliverNotifyDm, type NotifyDmDeps } from '../../relay/notify-dm.js';
 import {
   agentLookupFor,
   createRoomHarness,
@@ -109,6 +115,66 @@ describe("a relaying chat's post is marked within the insert's transaction", () 
       callerSessionId: relay,
     });
     expect(rowMarks(entry.id)?.outsider).toBe(true);
+  });
+
+  it("a heartbeat's held post from a marked beat, with no chat to vouch for it (fewer asks)", () => {
+    const held = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'Invoices are late.',
+      carriesOutsider: true,
+    });
+    expect(rowMarks(held.id)?.outsider).toBe(true);
+    const plain = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'Invoices are paid.',
+    });
+    expect(rowMarks(plain.id)?.outsider).not.toBe(true);
+  });
+
+  it("a heartbeat's post from a marked beat, made at once from its clean chat (fewer asks)", async () => {
+    const beatChat = fresh('beat');
+    await ran(beatChat);
+    const entry = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'Invoices are late.',
+      callerSessionId: beatChat,
+      carriesOutsider: true,
+    });
+    expect(rowMarks(entry.id)?.outsider).toBe(true);
+  });
+
+  it("a marked beat's post keeps its writer's cap, so the turn it wakes is no looser (fewer asks)", async () => {
+    const beatChat = fresh('beat-capped');
+    await ran(beatChat);
+    const writer = postLevelFor([beatChat]);
+    const entry = harness.service.postFromTool(channel.id, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'Invoices are late.',
+      callerSessionId: beatChat,
+      carriesOutsider: true,
+    });
+    expect(writer).toBeDefined();
+    expect(entryLevelOf(entry.id)).toMatchObject({
+      asks: writer!.asks,
+      reach: writer!.reach,
+      outsider: true,
+    });
+    expect(rowMarks(entry.id)?.outsider).toBe(true);
+  });
+
+  it("a marked beat's words in the owner's DorkOS DM keep the mark (fewer asks)", () => {
+    const deps = {
+      rooms: harness.service,
+      authors: harness.authors,
+      mesh: { getProjectPath: () => '/agents/bo', get: () => ({ name: 'bo', displayName: 'Bo' }) },
+      operatorAuthorId: () => harness.human,
+    } as unknown as NotifyDmDeps;
+    const dmMarks = (outcome: ReturnType<typeof deliverNotifyDm>) =>
+      outcome.ok ? createEntryMarksStore(harness.db).read(outcome.roomId, outcome.entryId) : null;
+    const marked = deliverNotifyDm({ agentId: 'agent-bo', message: 'Late.', marked: true }, deps);
+    expect(dmMarks(marked)?.outsider).toBe(true);
+    const clean = deliverNotifyDm({ agentId: 'agent-bo', message: 'Paid.' }, deps);
+    expect(dmMarks(clean)?.outsider).not.toBe(true);
   });
 
   it("a clean chat's post is not marked", async () => {

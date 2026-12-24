@@ -97,15 +97,15 @@ describe('useMarkRoomRead', () => {
   });
 
   it('reads the viewer’s own cursor when two people are in the room', async () => {
-    // Dorian is ahead (9) and sorts first; Priya, the viewer, is behind (1).
-    // `find(kind === 'human')` returned Dorian, read his cursor as caught up,
+    // Dalton is ahead (9) and sorts first; Priya, the viewer, is behind (1).
+    // `find(kind === 'human')` returned Dalton, read his cursor as caught up,
     // and said nothing — leaving Priya’s badge sitting there with nothing
     // in the product able to clear it.
     const transport = createMockTransport();
     renderHook(
       () =>
         useMarkRoomRead(
-          roomWith([human(9, 'dorian', 'Dorian'), human(1, 'priya', 'Priya')], 'priya'),
+          roomWith([human(9, 'dalton', 'Dalton'), human(1, 'priya', 'Priya')], 'priya'),
           [entry(1), entry(4)]
         ),
       { wrapper: wrapperFor(transport) }
@@ -115,12 +115,12 @@ describe('useMarkRoomRead', () => {
 
   it('stays quiet when the viewer is caught up and the OTHER person is behind', async () => {
     // The same bug in the other direction: reading Priya’s cursor would have
-    // sent a write on Dorian’s behalf that he did not need.
+    // sent a write on Dalton’s behalf that he did not need.
     const transport = createMockTransport();
     renderHook(
       () =>
         useMarkRoomRead(
-          roomWith([human(1, 'priya', 'Priya'), human(9, 'dorian', 'Dorian')], 'dorian'),
+          roomWith([human(1, 'priya', 'Priya'), human(9, 'dalton', 'Dalton')], 'dalton'),
           [entry(4)]
         ),
       { wrapper: wrapperFor(transport) }

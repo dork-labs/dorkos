@@ -267,7 +267,7 @@ reset_act() {
   touch "$FX/label"
 }
 run_act() {
-  (cd "$tmp" && PATH="$tmp/bin:$PATH" NOW="${1:-$NOW}" REPO=made-up/repo WRITES="$tmp/writes" BODIES="$tmp/bodies" FX="$FX" DISCOVER="${DISCOVER_T:-1}" \
+  (cd "$tmp" && PATH="$tmp/bin:$PATH" NOW="${1:-$NOW}" REPO=made-up/repo OWNER_GITHUB_LOGIN="${LOGIN_T-daltonpryce}" WRITES="$tmp/writes" BODIES="$tmp/bodies" FX="$FX" DISCOVER="${DISCOVER_T:-1}" \
     bash "$SCRIPT" act) >"$tmp/act.out" 2>"$tmp/act.err"
   rc=$?
 }
@@ -315,11 +315,23 @@ reset_act
 runs_fx browser-test.yml '1 success 2026-11-26T09:00:00Z' '2 failure 2026-11-26T10:31:00Z'
 issue_fx 50 'main is red: browser-test' "<!-- main-red-alarm since=2026-11-26T10:31:00Z sha=$(s 2) notified=none -->
 body text"
+LOGIN_T='' run_act
+check 'STILL-RED, no owner login: the comment stands, nobody assigned' \
+  'api --method PATCH repos/made-up/repo/issues/50 -f body=@1
+api --method POST repos/made-up/repo/issues/50/comments -f body=@2' "$(writes)"
+check 'STILL-RED, no owner login: the run fails' 2 "$rc"
+check 'STILL-RED, no owner login: an error naming the variable' yes \
+  "$(grep -qF '#50 not assigned: OWNER_GITHUB_LOGIN is empty or not a GitHub login' "$tmp/act.err" && echo yes || echo no)"
+
+reset_act
+runs_fx browser-test.yml '1 success 2026-11-26T09:00:00Z' '2 failure 2026-11-26T10:31:00Z'
+issue_fx 50 'main is red: browser-test' "<!-- main-red-alarm since=2026-11-26T10:31:00Z sha=$(s 2) notified=none -->
+body text"
 run_act
 check 'STILL-RED: the marker records the comment, then the comment' \
   'api --method PATCH repos/made-up/repo/issues/50 -f body=@1
 api --method POST repos/made-up/repo/issues/50/comments -f body=@2
-api --method POST repos/made-up/repo/issues/50/assignees -f assignees[]=doriancollier' "$(writes)"
+api --method POST repos/made-up/repo/issues/50/assignees -f assignees[]=daltonpryce' "$(writes)"
 check 'STILL-RED: the new marker' "<!-- main-red-alarm since=2026-11-26T10:31:00Z sha=$(s 2) notified=$NOW -->
 body text" "$(body 1)"
 check 'STILL-RED: the comment' "\`browser-test\` is still red on main after 89 min. Newest red run: https://github.com/made-up/repo/actions/runs/2" "$(body 2)"

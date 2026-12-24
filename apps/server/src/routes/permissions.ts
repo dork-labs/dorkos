@@ -199,9 +199,9 @@ const PERMISSION_PROBLEM: Record<PermissionErrorCode, { code: ProblemCode; detai
     code: 'invalid_request',
     detail: 'A path only narrows github.com, gitlab.com or bitbucket.org. Trust the host instead.',
   },
-  TRUSTED_SOURCE_NOT_YET: {
+  MCP_SERVER_UNBOUND: {
     code: 'invalid_request',
-    detail: 'An MCP server can’t be trusted yet. Trust a connected account, a host or a folder.',
+    detail: 'Pick that MCP server again. It changed or stopped since the list loaded.',
   },
   TOO_MANY_TRUSTED_SOURCES: {
     code: 'conflict',

@@ -11,11 +11,12 @@
  */
 import { useId, useState, type Ref } from 'react';
 import { ChevronDown } from 'lucide-react';
-import type {
-  ApprovalSetGrant,
-  ApprovalSetMemberView,
-  ApprovalSetResult,
-  ExtensionApprovalSet,
+import {
+  eventTypeWords,
+  type ApprovalSetGrant,
+  type ApprovalSetMemberView,
+  type ApprovalSetResult,
+  type ExtensionApprovalSet,
 } from '@dorkos/shared/extension-approval-schemas';
 import { contributionWords } from '@dorkos/extension-api';
 import { Button } from '@/layers/shared/ui';
@@ -81,6 +82,10 @@ export function grantLines(grant: ApprovalSetGrant): Array<[string, string]> {
   const wakes = grant.wakes ?? [];
   if (wakes.length > 0) {
     lines.push(['Wakes', `${wakes.join(', ')} can wake chats that ask them to watch`]);
+  }
+  for (const [service, types] of Object.entries(grant.connectionEvents ?? {})) {
+    if (types.length === 0) continue;
+    lines.push(['Events', `From ${service}: ${types.map(eventTypeWords).join(', ')}`]);
   }
   if (grant.network.anything) lines.push(['Network', 'Can reach anything this computer can']);
   else if (grant.network.hosts.length > 0) {

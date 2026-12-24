@@ -1,0 +1,24 @@
+2026-12-09T10:07:25.1310541Z ##[group]Run set +e
+2026-12-09T10:07:25.1310843Z [36;1mset +e[0m
+2026-12-09T10:07:25.1311144Z [36;1mpnpm --filter @dorkos/e2e run e2e --shard=2/6[0m
+2026-12-09T10:07:25.1311476Z [36;1mcode=$?[0m
+2026-12-09T10:07:25.1343338Z ##[endgroup]
+2026-12-09T10:08:34.4307700Z [API server] … more output held back; its last 40 lines print if the run fails
+2026-12-09T10:08:34.6363734Z [API server (test-mode)] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 16 } request
+2026-12-09T10:08:34.6487565Z [API server (test-mode)] [debug] { method: 'GET', path: '/api/extensions', status: 200, ms: 9 } request
+2026-12-09T10:08:34.6953905Z [API server (test-mode)] [debug] { method: 'GET', path: '/api/auth/get-session', status: 200, ms: 29 } request
+2026-12-09T10:08:34.7483858Z [API server (test-mode)] … more output held back; its last 40 lines print if the run fails
+2026-12-09T10:08:44.0416314Z balanced shard 2/6: 25 of 154 spec units, ~14.1 min of tests (shards: 14.1 / 14.1 / 14.1 / 14.1 / 14.1 / 14.1 min); 2 unit(s) estimated without their own timing
+2026-12-09T10:08:44.0441126Z webServer legs, every webServer leg answered; tests begin at +78s: API server first +19s, last +73s, 204 line(s); Vite Client first +22s, last +23s, 39 line(s); API server (test-mode) first +38s, last +72s, 210 line(s); Vite Client (test-mode) first +41s, last +42s, 39 line(s); API server (production) first +56s, last +63s, 124 line(s)
+2026-12-09T10:18:34.2353672Z 
+2026-12-09T10:18:34.2411996Z ##[error]  1) [chromium] › tests/workbench/served-document-isolation.spec.ts:177:1 › direct HTML navigation cannot read/write the app, cookies, storage or opener @smoke 
+    "beforeAll" hook timeout of 30000ms exceeded.
+
+      76 | }
+      77 |
+    > 78 | test.beforeAll(async () => {
+         |      ^
+      79 |   previousEnvironment = environmentKeys.map((key) => process.env[key]);
+      80 |   attempts = [];
+      81 |   writes = 0;
+2026-12-09T10:31:31.2446958Z ##[error]Process completed with exit code 1.

@@ -153,10 +153,6 @@ const ALLOWED: Record<string, { calls: string[]; why: string }> = {
     calls: ['options passed in', 'options passed in', 'options passed in'],
     why: 'the bus’s own publish, handing options to its pipeline',
   },
-  'packages/relay/src/adapters/webhook/webhook-adapter.ts': {
-    calls: ['spread'],
-    why: 'spreads only the budget a webhook chain continues; the sender is its own address',
-  },
   'apps/server/src/services/rooms/reseat/seat-replacement.ts': {
     calls: ['spread'],
     why: 'not a relay publish: the required-launch store',

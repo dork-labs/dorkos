@@ -38,7 +38,7 @@ This is the shape to recognize, because the error never points at the cause: **a
 
 **Transient security pins** — the only reason is an unpatched advisory reachable through a transitive dependency we do not control. **Drop each one as soon as the dependency that pulls it in ships a version that resolves past it**; `pnpm audit` is the check.
 
-`lodash-es`, `dompurify`, `hono`, `axios`, `fast-uri`, `undici`, `form-data`, `@electron/rebuild>node-gyp` and `app-builder-lib>tar` (see below), `tmp`, `@xmldom/xmldom`, `brace-expansion@1|2|5`, `js-yaml@4`, `fflate@0.4`, `nanoid@5`, `uuid@11`, `linkify-it`, `ip-address`, `qs`, `body-parser`, `@babel/core`, `cross-spawn`, `semver@6|7`, `ws`.
+`lodash-es`, `dompurify`, `hono`, `axios`, `fast-uri`, `undici`, `form-data`, `@electron/rebuild>node-gyp` and `app-builder-lib>tar` (see below), `tmp`, `@xmldom/xmldom`, `brace-expansion@1|2|5`, `js-yaml@4`, `fflate@0.4`, `nanoid@5`, `uuid@11`, `linkify-it`, `ip-address`, `qs`, `body-parser`, `@babel/core`, `cross-spawn`, `semver@6|7`, `ws`, `es-toolkit`, `http-cache-semantics`, `parse5@8`, `hast-util-raw` and `@types/jsdom>parse5` (see below), `app-builder-lib>minimatch` and `@electron/universal>minimatch` (see below), `katex@0.16|0.17` (see below).
 
 Two shapes worth copying when you add to this group:
 
@@ -54,6 +54,16 @@ Every `tar` advisory before 8.0.2 is fixed only in the 8 line, and `tar` 8 rewro
 - **`app-builder-lib>tar` (`^8.0.2`).** `app-builder-lib` 26.x asks for `tar ^7.5.7`, but calls only `create({ file, portable, cwd, prefix })` and `extract({ file, cwd, strip })`, both unchanged in 8. **Drop** when `app-builder-lib`'s own range floors at `tar ^8.0.2` or above. The `electron-builder` 27 alphas ask for `^8.0.0`, which still admits the vulnerable 8.0.0 and 8.0.1, so that alone is not enough.
 
 To re-check either: every line `grep -nE "^  tar@" pnpm-lock.yaml` prints (one in `packages`, one in `snapshots`) must be 8.0.2 or later.
+
+### `parse5`, `minimatch` and `katex` — lines with no patched release
+
+Each of these advisories is fixed only in a newer line, so the older line's consumers are moved up on purpose (DOR-5771):
+
+- **`parse5` 7 (GHSA-wp8c-jm64-5g84, fixed in 8.1.1).** `parse5@8` lifts the 8 line in place. The 7 line had two consumers. `hast-util-raw` 9.2.2 is the first release that asks for `parse5 ^8.1.0`, so we move `hast-util-raw` rather than force `parse5` under 9.1. `@types/jsdom` 27 asks for `parse5 ^7` for types only, while the `jsdom` it describes already runs on 8; `@types/jsdom>parse5` gives it 8. **Drop** `hast-util-raw` when every consumer asks for 9.2 or later, and `@types/jsdom>parse5` when the server moves to `@types/jsdom` 28 or later.
+- **`minimatch` 9 and 10 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4, fixed in 11.0.8).** Neither line has a patched release, and 11 is not a drop-in: it removes `makeRe` and `AST`, and a blanket `minimatch@10` entry made ESLint 10.11's config matching skip files (`check-max-lines` reported 25 files as gone). So only the two desktop packaging tools are moved, scoped by parent. `app-builder-lib` 26 uses `new Minimatch(p, { dot: true })`, `.negate` and `.match(path, partial)`, and `@electron/universal` 2 calls `minimatch(file, pattern, { matchBase: true })`, all unchanged in 11. The lint chain (`eslint` 10.11, `@eslint/config-array` 0.23.5, `@typescript-eslint/typescript-estree` 8.71, and `eslint-plugin-import-x` 4.17, which already admits 11 but shares the chain's copy) leaves the 10 line by moving itself: `eslint` 10.17 and `typescript-eslint` 8.77 already ask for 11. **Drop** each entry when its parent's own range asks for 11 (`app-builder-lib` still asks for `^10.2.5`).
+- **`katex` 0.16 and 0.17 (GHSA-238p-pmpm-9mq7, fixed in 0.18.2).** `micromark-extension-math` 3.1 (latest) asks for `^0.16.0` and `blintz` 0.8 (latest) for `^0.17.0`. `mermaid` and `@milkdown/crepe` already run 0.18 in the same client, and the moved consumers call only `render` and `renderToString`. **Drop** when both ask for 0.18.2 or later.
+
+Re-check: `grep -oE "^  (parse5|minimatch|katex)@[0-9][^:( ']*" pnpm-lock.yaml | sort -uV` lists no vulnerable line except `minimatch@10.2.6`, the lint chain above, until `eslint` and `typescript-eslint` move.
 
 ## Version holds that are not overrides
 
@@ -108,7 +118,7 @@ DORK_HOME=$(mktemp -d) node packages/cli/dist/bin/cli.js auth enable --email you
 
 ### `@a2a-js/sdk` — pinned exact (DOR-1549)
 
-`packages/a2a-gateway` declares `@a2a-js/sdk` exactly — `"1.2.0"` today, no caret. Protocol SDK, and 1.0 is a ground-up rewrite: a pinned version here is a verified claim about what goes on the wire, not a range (DOR-1549, PR #1293).
+`packages/a2a-gateway` declares `@a2a-js/sdk` exactly — `"1.3.0"` today, no caret. Protocol SDK, and 1.0 is a ground-up rewrite: a pinned version here is a verified claim about what goes on the wire, not a range (DOR-1549, PR #1293).
 
 The A2A gateway does not merely call this SDK — it **is** the SDK's wire behavior: the protobuf-derived types the cards serialize through, the v0.3 compat layer that keeps older peers working, and the request handler every external agent talks to. All of it moved wholesale in 1.0, so a caret would take an unreviewed patch of a brand-new implementation directly into the protocol DorkOS speaks to other people's agents, and the first sign of trouble would be a peer that stopped understanding us.
 
@@ -116,7 +126,7 @@ Runtime SDKs are pinned for the same reason and bumped by the same discipline �
 
 **Drop condition:** none. This is not a workaround waiting on an upstream fix. Revisit it at the next deliberate SDK bump, which re-verifies the claim and moves the pin.
 
-**Held at 1.2.0: 1.2.1 answers the v1.0 wire with "method not found" (DOR-2641).** The weekly group bump in #2364 moved the pin to 1.2.1, and 10 of the 15 tests in `packages/a2a-gateway/src/__tests__/a2a-v1-wire.integration.test.ts` failed: every v1.0 JSON-RPC call (`SendMessage`, `GetTask`, `ListTasks`) came back as error `-32601`, so the gateway stopped answering the protocol it advertises. The takeover branch kept the pin at 1.2.0, where all 149 gateway tests pass, and `.github/dependabot.yml` ignores 1.2.1 by version. There is no middle version to try: 1.2.1 is the only release after 1.2.0. To re-test a later release, set the spec in `packages/a2a-gateway/package.json`, run `pnpm install`, then `pnpm vitest run packages/a2a-gateway`. **Drop the hold** (and the version-scoped ignore) when a release after 1.2.1 passes that suite, or when the gateway is changed on purpose to match what 1.2.1 expects.
+**1.2.1 was skipped (DOR-2641).** It answered every v1.0 JSON-RPC call (`SendMessage`, `GetTask`, `ListTasks`) with `-32601` method not found, failing 10 of the 15 tests in `packages/a2a-gateway/src/__tests__/a2a-v1-wire.integration.test.ts` (#2364). 1.3.0 passes all 154 gateway tests, so the pin moved straight from 1.2.0 to 1.3.0 (DOR-5770) and the version-scoped Dependabot ignore is gone. To re-test a later release: set the spec in `packages/a2a-gateway/package.json`, run `pnpm install`, then `pnpm vitest run packages/a2a-gateway`.
 
 ### `turbo` — held exact at 2.10.13 (DOR-2645)
 
@@ -127,6 +137,16 @@ The root `package.json` declares `turbo` exactly, `"2.10.13"`, with no caret. A 
 **Why not a 2.11 release with the block deleted.** Turbo puts it back on the next run. The only off switch is turbo's own `"agentGuidance": false` setting in `turbo.json`, and per that setting's documentation it does not remove a block that is already there.
 
 **Drop condition:** add `"agentGuidance": false` to the root `turbo.json`. Editing `turbo.json` is a CI pipeline change, so it needs its ledger entry in `ci/ledger/`. Then move `turbo` to the current 2.x, check that a turbo run leaves `AGENTS.md` unchanged (`git status --short AGENTS.md` prints nothing), and remove the version-scoped ignore in `.github/dependabot.yml`. Tracked in DOR-2645.
+
+### `grammy` — held exact at 1.46.0 (DOR-5770)
+
+`packages/relay` declares `grammy` exactly, `"1.46.0"`. A caret would re-resolve to 1.48 on the next fresh install.
+
+**What breaks.** From 1.47.0 (via `@grammyjs/types`), the bot's own `User.username` is optional. Two call sites in `packages/relay/src/adapters/telegram/` assume it is a string: `inbound.ts` (`addressesBot` builds `@${me.username.toLowerCase()}`) and `telegram-adapter.ts` (`getMe()` returns `username: string`). Both fail `tsc` with TS18048 and TS2322, which took down every build job of the routine bump in #6131.
+
+**Why not 1.47.** It has the same type change; 1.47.0 and 1.48.0 shipped the same day.
+
+**Drop condition:** decide what a bot with no username means for both call sites (a bot account always has one in practice, so narrow with a clear error rather than an empty handle), move `grammy` to the current 1.x with a caret, and remove the version-scoped ignore in `.github/dependabot.yml`. Re-test: `pnpm --filter @dorkos/relay build` and `pnpm vitest run packages/relay/src/adapters/telegram`.
 
 ## Before you add one
 
