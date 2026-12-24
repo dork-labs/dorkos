@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "date": "2026-12-22",
- "collected_at": "2026-12-23T12:06:48.361Z",
- "complete": false,
+ "collected_at": "2026-12-24T19:08:04.095Z",
+ "complete": true,
  "partial_day": false,
  "truncated": false,
  "healthy": false,
@@ -13,12 +13,9 @@
   ],
   "warnings": [
    "Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&page=1\ngh: Resource not accessible by integration (HTTP 403)\n. Org rule and bypass-list read access is required; no extra credential is requested or installed by CI.",
-   "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
-   "No clone has exported in 21 days (newest clone-71ebf1f648, last 2026-12-02); local-commit and local-push are stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
-   "The request budget ran out while sampling test reports; flaky-test-runs has a smaller sample today.",
-   "Late: the request budget ran out before the releases were compared; the next run resumes this day."
+   "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own."
   ],
-  "api_calls": 690,
+  "api_calls": 219,
   "api_budget": 700,
   "runs": {
    "windows": [
@@ -145,27 +142,27 @@
   "local_exports": {
    "clone-040654d45a": {
     "last": "2026-10-26",
-    "age_days": 58,
+    "age_days": 59,
     "state": "retired"
    },
    "clone-2c3dde293a": {
     "last": "2026-10-25",
-    "age_days": 59,
+    "age_days": 60,
     "state": "retired"
    },
    "clone-71ebf1f648": {
-    "last": "2026-12-02",
-    "age_days": 21,
-    "state": "retired"
+    "last": "2026-12-24",
+    "age_days": 0,
+    "state": "fresh"
    },
    "clone-b07d4e241e": {
     "last": "2026-10-31",
-    "age_days": 53,
+    "age_days": 54,
     "state": "retired"
    },
    "clone-f76554a380": {
     "last": "2026-11-17",
-    "age_days": 36,
+    "age_days": 37,
     "state": "retired"
    }
   },
@@ -53159,11 +53156,11 @@
   "review_first_ok": 140,
   "review_cancelled": 1,
   "review_runs": 163,
-  "test_executions": 696073,
+  "test_executions": 862559,
   "test_flaky": 0,
-  "flaky_builds_sampled": 8,
+  "flaky_builds_sampled": 10,
   "job_minutes": 78953.3,
-  "canary_minutes": 2895.5,
+  "canary_minutes": 0,
   "repeat_ejections": 1
  },
  "flaky_tests": [],
@@ -53198,6 +53195,10 @@
   },
   {
    "sha": "bb1ca6164536",
+   "runner": "vitest"
+  },
+  {
+   "sha": "964a5b61d01a",
    "runner": "vitest"
   }
  ],
@@ -54717,8 +54718,8 @@
   }
  ],
  "cache": {
-  "bytes": 10675945734,
-  "count": 16
+  "bytes": 10234311248,
+  "count": 15
  },
  "timeouts": {
   "wf.browser-native-release-artifact.build-darwin": 56,
@@ -54784,6 +54785,8 @@
   "wf.daily-release.cut": 15,
   "wf.daily-release.qa-ask": 5,
   "wf.daily-release.advance": 20,
+  "wf.daily-release.postpub-due": 5,
+  "wf.daily-release.postpub-wake": 5,
   "wf.daily-release.rehearse": 20,
   "wf.daily-release.slot-done": 5,
   "wf.db-check.db-check": 10,
@@ -54810,7 +54813,9 @@
   "wf.publish-docker.build-and-push": 75,
   "wf.publish-docker.build-and-push-hub": 75,
   "wf.publish-docker.mirror-docker-hub": 15,
+  "wf.queue-flake-rerun.rerun": 10,
   "wf.queue-hold-reason.hold-reason": 5,
+  "wf.queue-pm-go-label.pm-go-label": 5,
   "wf.queue-reentry.sweep": 5,
   "wf.queue-repeat-guard.door": 5,
   "wf.queue-required-workflows-on-label.rerun": 5,
@@ -54863,6 +54868,40 @@
    "event": "workflow_dispatch",
    "started": "2026-12-22T18:20:43Z",
    "published_at": null
+  }
+ ],
+ "hand_reruns": [
+  {
+   "pr": 5957,
+   "branch": "feat/fewer-asks-own-output",
+   "run_id": 50960898764,
+   "attempt": 2,
+   "actor": "doriancollier",
+   "day": "2026-12-22"
+  },
+  {
+   "pr": 6007,
+   "branch": "publish-contract-blobs-missing",
+   "run_id": 51135631540,
+   "attempt": 3,
+   "actor": "doriancollier",
+   "day": "2026-12-22"
+  },
+  {
+   "pr": 6008,
+   "branch": "feat/cld-621-forget-contract",
+   "run_id": 51137348911,
+   "attempt": 3,
+   "actor": "doriancollier",
+   "day": "2026-12-22"
+  },
+  {
+   "pr": 6022,
+   "branch": "dor-5714-page-list-add",
+   "run_id": 51168670847,
+   "attempt": 3,
+   "actor": "doriancollier",
+   "day": "2026-12-22"
   }
  ],
  "merges": [
@@ -55125,6 +55164,47 @@
    "pr": 5761,
    "sha": "c1de757a843f",
    "at": "2026-12-22T18:14:51Z"
+  }
+ ],
+ "release_contents": [
+  {
+   "tag": "v0.159.0",
+   "published_at": "2026-12-22T18:58:24Z",
+   "base": "v0.158.1",
+   "shas": [
+    "02963228c163",
+    "03145d3712ad",
+    "05a37b5ad94f",
+    "079085372a06",
+    "08c7c69ff9d5",
+    "0c3ea73f2878",
+    "1624b66af7c4",
+    "1c83278260c0",
+    "27f378007c7b",
+    "27f84946490a",
+    "2e6fa271a030",
+    "3b58960738c1",
+    "3be7f54f251e",
+    "4276b0fdb9a2",
+    "4427c9df7034",
+    "490e53af7a23",
+    "4ea76e88a00e",
+    "6a1c6e7b7a32",
+    "7cacd23df468",
+    "8d8a81537252",
+    "a1f720e807c5",
+    "a576eb47ce24",
+    "ad7705369924",
+    "c1817851f098",
+    "cdb6a7eeae42",
+    "d59aded798ba",
+    "d94e56eb9701",
+    "e6c8ba1e3081",
+    "ea18d011e761",
+    "eff1905f7be5",
+    "f388fe860cb1",
+    "fe9b95f16bf1"
+   ]
   }
  ]
 }

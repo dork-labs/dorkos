@@ -3,7 +3,7 @@
  "id": "261125-170411",
  "verdict": "pending",
  "reason": "Waiting: 1 of 8 after-window days not collected (2026-12-01); backfill reaches them first.",
- "computed_at": "2026-12-24T13:16:47.577Z",
+ "computed_at": "2026-12-24T19:08:04.095Z",
  "hypothesis_hash": "a2d3226f0b7cfa53",
  "metric": "tracked.timed-slot-misses",
  "anchor": "2026-11-25T17:50:22Z",

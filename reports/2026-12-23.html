@@ -367,7 +367,7 @@
   <body>
     <main>
       <h1>CI report for 2026-12-23</h1>
-      <p class="sub">Computed by ci-steward from real runs. Daily run. 12 red, 227 amber open. Collected 2026-12-24T13:16:47.577Z.</p>
+      <p class="sub">Computed by ci-steward from real runs. Daily run. 13 red, 227 amber open. Collected 2026-12-24T13:16:47.577Z.</p>
 
       <div class="panel headline red">
         <span class="lamp"></span>
@@ -379,8 +379,8 @@
 
       <h2>Merge to release</h2>
       <div class="panel">
-        <p><strong>p50 21.8 h</strong> · p90 31.1 h from merge to release.</p>
-        <p class="note">232 merged PRs shipped in 6 releases, 7 days to 2026-12-23. A PR counts once, in the first release that holds it.</p>
+        <p><strong>p50 21.3 h</strong> · p90 30.9 h from merge to release.</p>
+        <p class="note">263 merged PRs shipped in 7 releases, 7 days to 2026-12-23. A PR counts once, in the first release that holds it.</p>
       </div>
 
       <h2>What to work on</h2>
@@ -582,6 +582,10 @@
           <div class="trigger-head">261216-123440 failed: gate.wf.check-thin-pr-shadow.unit.duration_p50@pull_request 30.8 vs target 12.</div>
           <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
           <div class="trigger-meta mono">verdict:261216-123440 · 261216-123440 · since 2026-12-19</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261216-130117 failed: gate.wf.test.test-shard.duration_p90@pull_request 31.5 vs target 24.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261216-130117 · 261216-130117 · since 2026-12-23</div>
         </div><div class="trigger amber">
           <div class="trigger-head">main canary silent over 40h: test.yml.</div>
           <div>Fix: Check the schedule still exists and GitHub is still delivering it. A silent canary reads green.</div>
@@ -1491,7 +1495,7 @@
           <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
           <div class="trigger-meta mono">stale-ledger:261122-233124 · since 2026-12-23</div>
         </div>
-      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p><p class="note">Cleared: headroom:wf.scripts-test.fixtures, slo-floor:headroom, slo-floor:wasted-queue-builds, collector-health:local-export, main-red:1ef391e6f959, main-red:4e0d5a0b2f5c, main-red:4f3dd09afd8c, main-red:8cd65aa00b16, gate-failure-spike:wf.scripts-test.fixtures, gate-failure-spike:wf.test.community-pg, repeat-ejection:wf.typecheck.typecheck, gate-cost:wf.publish-community.build-and-publish, gate-cost:wf.queue-repeat-guard.door.</p></div>
+      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p></div>
       </div>
 
       <h2>That day (2026-12-23)</h2>
@@ -1724,7 +1728,7 @@
         <p>The collector found a problem with its own numbers. Treat everything above with suspicion until it is fixed.</p>
         <ul class="plain">
           <li><strong>700</strong> of 700 GitHub requests used (GitHub allows 1,000 an hour).</li>
-          <li><strong>7</strong> of 7 days recorded; 1 day still finishing (2026-12-22).</li>
+          <li><strong>7</strong> of 7 days recorded.</li>
           <li>Machines sending hook timings: clone-040654d45a (retired, 2026-10-26), clone-2c3dde293a (retired, 2026-10-25), clone-71ebf1f648 (fresh, 2026-12-24), clone-b07d4e241e (retired, 2026-10-31), clone-f76554a380 (retired, 2026-11-17).</li>
           <li>Data-branch protections: in place.</li>
         </ul>
@@ -1734,7 +1738,7 @@ gh:… Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_I
         <p class="note">Blind spot: <span class="mono">--no-verify</span> commits and pushes skip the local timer, so they never show up here.</p>
       </div>
 
-      <footer>Rendered 2026-12-24T13:16:47.577Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
+      <footer>Rendered 2026-12-24T19:08:04.095Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
     </main>
   </body>
 </html>

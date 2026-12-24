@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261224-141200",
+ "file": "ci/ledger/261224-141200-drop-tmp-git-job-flake.md",
+ "pr": 6209,
+ "merged_at": "2026-12-24T15:13:49Z",
+ "sha": "97624b7d7f4f1d5c5b4d1c69f0fba5516d88c1d2",
+ "resolved_at": "2026-12-24T19:08:04.095Z"
+}

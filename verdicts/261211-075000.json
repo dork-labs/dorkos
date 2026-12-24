@@ -3,7 +3,7 @@
  "id": "261211-075000",
  "verdict": "pending",
  "reason": "The after-window runs to 2026-12-25T15:02:04Z; the verdict is computed on 2026-12-26.",
- "computed_at": "2026-12-24T13:16:47.577Z",
+ "computed_at": "2026-12-24T19:08:04.095Z",
  "hypothesis_hash": "0f3e39fe9f7ac330",
  "metric": "tracked.disk-low-incidents",
  "anchor": "2026-12-11T15:02:04Z",

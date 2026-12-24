@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-23",
- "computed_at": "2026-12-24T13:16:47.577Z",
+ "computed_at": "2026-12-24T19:08:04.095Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -135,6 +135,17 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-19",
+   "last_fired": "2026-12-23"
+  },
+  {
+   "id": "verdict:261216-130117",
+   "rule": "verdict",
+   "severity": "red",
+   "scope": "261216-130117",
+   "what": "261216-130117 failed: gate.wf.test.test-shard.duration_p90@pull_request 31.5 vs target 24.",
+   "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
+   "ledger_entry": null,
+   "first_fired": "2026-12-23",
    "last_fired": "2026-12-23"
   },
   {
@@ -2635,149 +2646,5 @@
    "last_fired": "2026-12-23"
   }
  ],
- "cleared": [
-  {
-   "id": "headroom:wf.scripts-test.fixtures",
-   "rule": "headroom",
-   "severity": "red",
-   "scope": "wf.scripts-test.fixtures",
-   "what": "wf.scripts-test.fixtures p95 uses 95.9% of its time limit (n=656).",
-   "action": "Make it faster. Raising the limit hides it; the next green run still gets killed.",
-   "ledger_entry": "261118-065705",
-   "first_fired": "2026-12-09",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "slo-floor:headroom",
-   "rule": "slo-floor",
-   "severity": "red",
-   "scope": "headroom",
-   "what": "headroom under floor: 95.9% (n=36863, 2026-12-15 to 2026-12-21).",
-   "action": "Take its path from ci/slos.yaml.",
-   "ledger_entry": "261013-144138",
-   "first_fired": "2026-11-26",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "slo-floor:wasted-queue-builds",
-   "rule": "slo-floor",
-   "severity": "red",
-   "scope": "wasted-queue-builds",
-   "what": "wasted-queue-builds under floor: 14.2% (n=205, 2026-12-15 to 2026-12-21).",
-   "action": "Take its path from ci/slos.yaml.",
-   "ledger_entry": "261031-091500",
-   "first_fired": "2026-12-08",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "collector-health:local-export",
-   "rule": "collector-health",
-   "severity": "amber",
-   "scope": "",
-   "what": "No clone has exported in 20 days (newest clone-71ebf1f648, last 2026-12-02); local-commit and local-push are stale. Approve or re-run the ci-local-export scheduled skill on that machine (Schedules page, Full autonomy).",
-   "action": "Approve or re-run the ci-local-export scheduled skill on that machine. It gates nothing, so this is amber.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-12",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "main-red:1ef391e6f959",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 34 min (1ef391e).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-16",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "main-red:4e0d5a0b2f5c",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 43 min (4e0d5a0).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-16",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "main-red:4f3dd09afd8c",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 54 min (4f3dd09).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-16",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "main-red:8cd65aa00b16",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 18 min (8cd65aa).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-16",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "gate-failure-spike:wf.scripts-test.fixtures",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.scripts-test.fixtures",
-   "what": "wf.scripts-test.fixtures failed 1.5%, was 0.4% (3.76x). 7d vs 7d, n=656/987.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261118-065705",
-   "first_fired": "2026-12-16",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "gate-failure-spike:wf.test.community-pg",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.test.community-pg",
-   "what": "wf.test.community-pg failed 2%, was 0.5% (4.09x). 7d vs 7d, n=148/202.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-18",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "repeat-ejection:wf.typecheck.typecheck",
-   "rule": "repeat-ejection",
-   "severity": "amber",
-   "scope": "wf.typecheck.typecheck",
-   "what": "wf.typecheck.typecheck failed on 4 of 31 queue ejections in 7d; 0 real.",
-   "action": "Quarantine or fix what fails without the code being wrong. The rest are wasted builds.",
-   "ledger_entry": "260919-175502",
-   "first_fired": "2026-12-08",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "gate-cost:wf.publish-community.build-and-publish",
-   "rule": "gate-cost",
-   "severity": "amber",
-   "scope": "wf.publish-community.build-and-publish",
-   "what": "wf.publish-community.build-and-publish p90 25.7 min, was 18 (+42.3%). 7d vs 7d.",
-   "action": "Find the step that grew. Cheaper now than a timeout raise later.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-21",
-   "last_fired": "2026-12-21"
-  },
-  {
-   "id": "gate-cost:wf.queue-repeat-guard.door",
-   "rule": "gate-cost",
-   "severity": "amber",
-   "scope": "wf.queue-repeat-guard.door",
-   "what": "wf.queue-repeat-guard.door p90 0.5 min, was 0.4 (+25%). 7d vs 7d.",
-   "action": "Find the step that grew. Cheaper now than a timeout raise later.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-21",
-   "last_fired": "2026-12-21"
-  }
- ]
+ "cleared": []
 }
