@@ -5,7 +5,7 @@
  *
  * 1. Every capability that writes under `computers.*`, `space-computers.*`,
  *    `agents.place*` or `machine.*`, or that this domain declares, takes the
- *    person bar and the person audience, and has no MCP surface: no agent
+ *    person or account-owner bar and the person audience, and has no MCP surface: no agent
  *    reaches a write to the computer record or a placement on any door.
  * 2. Only `services/space-computers/` names the two tables, and only the link
  *    and unlink routes, startup and the composition root import the domain:
@@ -64,7 +64,10 @@ describe('census 1: no agent reaches a write to the record or a placement', () =
     (_id, capability) => {
       const { http, mcp } = capability.surfaces;
       expect(mcp).toBeUndefined();
-      const personWrite = http?.audience === 'person' && http.callerBar === 'person';
+      // The computers.* writes take the stricter owner bar, and have no MCP door either.
+      const personWrite =
+        http?.audience === 'person' &&
+        (http.callerBar === 'person' || http.callerBar === 'account-owner');
       const plainRead =
         capability.tier === 'observe' &&
         http?.method === 'get' &&
