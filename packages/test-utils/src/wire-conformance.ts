@@ -37,7 +37,14 @@ import { INSTANCE_CASES } from './wire-cases/instance.js';
 import { READ_CASES } from './wire-cases/reads.js';
 import { AGENT_CASES } from './wire-cases/agents.js';
 import { LAUNCH_CASES } from './wire-cases/launch.js';
+import { RULES_CASES } from './wire-cases/rules.js';
 import { inProcessRunner, overWireRunner } from './wire-runners.js';
+import type {
+  WireRulesChannel,
+  WireRulesComputer,
+  WireRulesHome,
+  WireRulesView,
+} from './wire-rules.js';
 import type {
   WatchedCopies,
   WireAgentFacts,
@@ -61,6 +68,17 @@ export type {
   WireSyncAnswer,
   WireSyncOutcome,
 } from './wire-agents.js';
+
+export type {
+  WireControlAnswer,
+  WireRulesChannel,
+  WireRulesComputer,
+  WireRulesForge,
+  WireRulesHome,
+  WireRulesPut,
+  WireRulesResult,
+  WireRulesView,
+} from './wire-rules.js';
 
 export {
   fakeComputer,
@@ -119,6 +137,8 @@ export interface WireStart extends Partial<WireIdentity> {
   reads?: WireReadBacking;
   /** The home's agents and the computer's copies of them (step W11); none, no sync. */
   agents?: WireAgentsStart;
+  /** Both ends keep rules copies (step W10), on the case's clock; none, neither names `rules.copy`. */
+  rules?: boolean;
 }
 
 /** What a computer's read server reads (step W8): its runtimes, and where each chat is. */
@@ -268,6 +288,8 @@ export interface WireEnds {
   readsHandled(): readonly unknown[];
   /** The home's sync and the computer's copies (step W11), when the case has agents. */
   readonly agents: WireAgentsView | null;
+  /** The home's rules copies and the computer's (step W10), when the case has them. */
+  readonly rules: WireRulesView | null;
 }
 
 /** The home's sync and the computer's copies, as a case drives and reads them (step W11). */
@@ -403,6 +425,10 @@ export interface HomeParts {
    * `runtimes` for the launch facts when given (W11 PR2).
    */
   agentsComputer(runtimes?: WireComputerRuntimes): WireAgentsComputer;
+  /** A home's rules copies over `state`, renewed in its status answers (step W10). */
+  rulesHome(state: WireHomeState): WireRulesHome;
+  /** A computer process's rules copies, on `now` (step W10). */
+  rulesComputer(now: (() => number) | undefined): WireRulesComputer;
 }
 
 /** One end of a home's connection, in process: what the home's registry closes. */
@@ -439,14 +465,19 @@ export interface InProcessParts extends HomeParts {
     role: WireRole,
     report: WireReport | null,
     reads?: readonly string[],
-    agents?: readonly string[]
+    agents?: readonly string[],
+    rules?: readonly string[]
   ): readonly string[];
-  /** The computer's link, for a connection whose `hello` named `named` under a pin of `role`. */
+  /**
+   * The computer's link, for a connection whose `hello` named `named` under a
+   * pin of `role`, handing a status answer's renewals to `rules` (W10).
+   */
   computerLink(
     named: readonly string[],
     role: WireRole,
     send: (text: string) => boolean,
-    report: WireReport | null
+    report: WireReport | null,
+    rules?: WireRulesComputer
   ): {
     readonly agreed: readonly string[];
     readonly duplicate: boolean;
@@ -475,6 +506,8 @@ export interface OverWireParts extends HomeParts {
     channel(): WireReadChannel;
     /** The connection as the home's sync sends through it (step W11). */
     agents(): WireAgentsChannel;
+    /** The connection's control lane, as the home's rules copies go out on it (step W10). */
+    rules(): WireRulesChannel;
   };
   /** A new computer process: its dialer, connecting with `connect`. */
   computer(
@@ -484,7 +517,8 @@ export interface OverWireParts extends HomeParts {
     identity: WireIdentity,
     report: WireReport | null,
     reads?: WireReadServer,
-    agents?: Pick<WatchedCopies, 'features' | 'handle'>
+    agents?: Pick<WatchedCopies, 'features' | 'handle'>,
+    rules?: WireRulesComputer
   ): {
     readonly connected: boolean;
     readonly agreedFeatures: readonly string[];
@@ -521,6 +555,7 @@ export const WIRE_CASES: readonly WireCase[] = [
   ...READ_CASES,
   ...AGENT_CASES,
   ...LAUNCH_CASES,
+  ...RULES_CASES,
 ];
 
 /**

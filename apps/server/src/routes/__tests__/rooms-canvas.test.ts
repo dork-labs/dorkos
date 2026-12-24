@@ -396,7 +396,7 @@ describe('the room canvas routes', () => {
       const token = await identity.mint({ agentPath: ANA_PATH, displayName: 'Ana' });
 
       const read = await request(testServer)
-        .get(`/api/rooms/${roomId}/canvas/${created.body.id}/diff`)
+        .get(`/api/rooms/${roomId}/canvas/documents/${created.body.id}/diff`)
         .set('X-DorkOS-Agent', token);
       const wrote = await request(testServer)
         .put(`/api/rooms/${roomId}/canvas/${created.body.id}/diff`)
@@ -421,7 +421,7 @@ describe('the room canvas routes', () => {
       const created = await open('https://example.test/a');
 
       const read = await request(testServer).get(
-        `/api/rooms/${roomId}/canvas/${created.body.id}/diff`
+        `/api/rooms/${roomId}/canvas/documents/${created.body.id}/diff`
       );
 
       expect(read.status).not.toBe(403);
@@ -434,7 +434,7 @@ describe('the room canvas routes', () => {
       const token = await seedOutsider();
 
       const read = await request(testServer)
-        .get(`/api/rooms/${roomId}/canvas/${created.body.id}/diff`)
+        .get(`/api/rooms/${roomId}/canvas/documents/${created.body.id}/diff`)
         .set('X-DorkOS-Agent', token);
 
       // 404, never 403: membership is checked first, so a stranger cannot tell
@@ -560,6 +560,7 @@ describe('the room canvas routes', () => {
     expect(paths).toContain('/api/rooms/{id}/canvas/{documentId}/editing');
     expect(paths).toContain('/api/rooms/{id}/canvas/viewing');
     expect(paths).toContain('/api/rooms/{id}/canvas/{documentId}/diff');
+    expect(paths).toContain('/api/rooms/{id}/canvas/documents/{documentId}/diff');
     const document = spec.paths?.['/api/rooms/{id}/canvas/{documentId}'];
     expect(Object.keys(document ?? {}).sort()).toEqual(['delete', 'get', 'patch']);
   });
@@ -572,18 +573,20 @@ describe('the room canvas routes', () => {
     // answer 400 and 404. Every status below is one this file drives.
     const { generateOpenAPISpec } = await import('../../services/core/openapi-registry.js');
     const spec = generateOpenAPISpec();
-    const review = spec.paths?.['/api/rooms/{id}/canvas/{documentId}/diff'] as
+    type Review =
       Record<string, { responses?: Record<string, unknown>; description?: string }> | undefined;
+    // The read moved onto the capability mount at its own path (DOR-4978); the write stays.
+    const read = spec.paths?.['/api/rooms/{id}/canvas/documents/{documentId}/diff'] as Review;
+    const write = spec.paths?.['/api/rooms/{id}/canvas/{documentId}/diff'] as Review;
+    const review = { get: read?.get, put: write?.put };
 
-    expect(Object.keys(review ?? {}).sort()).toEqual(['get', 'put']);
-    expect(Object.keys(review?.get?.responses ?? {}).sort()).toEqual([
-      '200',
-      '400',
-      '401',
-      '403',
-      '404',
-      '409',
-    ]);
+    expect(Object.keys(read ?? {})).toEqual(['get']);
+    expect(Object.keys(write ?? {})).toEqual(['put']);
+    // The mount documents its own answers beside these (a 202 hold, a 500), so the read's list
+    // holds every status the route answers rather than equalling it.
+    expect(Object.keys(review?.get?.responses ?? {})).toEqual(
+      expect.arrayContaining(['200', '400', '401', '403', '404', '409'])
+    );
     expect(Object.keys(review?.put?.responses ?? {}).sort()).toEqual([
       '200',
       '400',

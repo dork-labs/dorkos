@@ -42,5 +42,6 @@ export function conformanceMountMoveSamples(
     'rooms.read_file': { roomId, path: 'ROOM.md' },
     'rooms.list_canvas': { roomId },
     'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
+    'rooms.read_canvas_diff': { roomId, documentId: 'a-conformance-document' },
   };
 }

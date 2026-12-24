@@ -182,7 +182,10 @@ export function selectRowlessWithoutStart(db: Db, chatKey?: string): TurnRun[] {
 }
 
 /**
- * Live runs another boot owned whose lease has run out (§7.1).
+ * Live runs another boot of this home owned whose lease has run out (§7.1).
+ * A run another computer owns (`host:`) is never one: its lease is counted on
+ * the home's steady clock and lost contact ends it (`space-computer-contract`
+ * §6.5), so a home restart never ends it as `process_died`.
  *
  * @param db - The database.
  * @param epoch - This boot's epoch.
@@ -202,6 +205,7 @@ export function selectForeignExpired(
       and(
         inArray(turnRuns.status, [...LIVE_TURN_RUN_STATUSES]),
         ne(turnRuns.ownerEpoch, epoch),
+        sql`${turnRuns.ownerEpoch} NOT LIKE 'host:%'`,
         lt(turnRuns.leaseUntil, now),
         ...inChat(chatKey)
       )

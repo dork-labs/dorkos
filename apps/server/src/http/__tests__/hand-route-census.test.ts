@@ -64,7 +64,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 299 -> 294: a person's room controls (behind the room caller) and removing a group of dead letters (behind the owner bar) moved onto the mount (DOR-4978).
 // 294 -> 292: an MCP server's switches and applying a reviewed grant change moved onto the mount, trying first then holding (DOR-4978).
 // 292 -> 283: a room's JSON reads (the list, threads, one room, entries, sessions, files, the canvas and one document) moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 283;
+// 283 -> 282: a room canvas document's review read moved onto the mount, at its own path (DOR-4978).
+const PENDING_CEILING = 282;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

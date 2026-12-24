@@ -40,6 +40,7 @@
  * @module services/tasks/cron-validation
  */
 import { Cron } from 'croner';
+import { cronFitsCap, TASK_CRON_TOO_LONG } from '@dorkos/shared/task-cron';
 
 /**
  * A cron that is valid everywhere, used only to make croner judge a timezone on
@@ -83,6 +84,13 @@ const HARMLESS_PATTERN = '0 0 * * *';
  * over 1.5s — a busy loop would be a thousand times that). Leap day
  * (`0 0 29 2 *`) resolves to a real date and was never affected either way.
  *
+ * ## The length cap is asked before croner is
+ *
+ * A cron over `TASK_CRON_MAX_BYTES` is refused before croner sees it, without
+ * quoting it back: it may be very long. The request schemas refuse it too; this
+ * covers the doors that read a file or a package instead, and agrees with
+ * `TaskSchedulerService.registerTask`, which declines to start one.
+ *
  * The `Cron` objects here are transient and never started — constructed with no
  * handler, read, and dropped — so this schedules nothing and cannot disturb a
  * registered job, exactly as `cron-preview.ts` does.
@@ -103,6 +111,8 @@ export function describeScheduleProblem(
       return `"${timezone}" is not a timezone DorkOS knows. Use an IANA name like "America/New_York" or "UTC".`;
     }
   }
+
+  if (cron && !cronFitsCap(cron)) return `${TASK_CRON_TOO_LONG}.`;
 
   if (cron) {
     try {

@@ -21,8 +21,7 @@
 # (`Unexpected end of JSON input`); failed alone on #6062 and #6119, 2026-12-23.
 apps/server/src/services/runtimes/opencode/__tests__/custody/stock-native-exit.test.ts  # owner=ci-steward ticket=DOR-5098 since=2026-12-23
 
-# Native Codex browser fixture: registerRuntimes runs past vitest's 5s default in a
-# cold worker (11.9s alone locally; passes on main only after other files warm it).
-# Failed alone on #6183, 2026-12-24. Fix: #6190 (load-ceiling timeouts); remove this
-# line once #6190 has merged and #6183 has its retry.
-apps/server/src/startup/test-composition/__tests__/codex-browser-fixture.test.ts  # owner=dorkos-code ticket=DOR-5098 since=2026-12-24
+# Auth live connections: "closes every stream after a reset outside this process,
+# within a sweep" (expected false to be true) failed alone on #6190 (run 51559804398
+# attempt 1), which touched only a test file, and passed on the re-run. 2026-12-24.
+apps/server/src/services/core/auth/__tests__/live-connections.integration.test.ts  # owner=dorkos-code ticket=DOR-5098 since=2026-12-24

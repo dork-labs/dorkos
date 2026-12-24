@@ -1,4 +1,3 @@
-import { hasMisplacedSchedulePermissions } from '@dorkos/shared/schedule-file-problems';
 import { TaskScheduleReview } from './review/TaskScheduleReview';
 import { useState, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -6,7 +5,7 @@ import { MoreHorizontal, Pencil, Play, Trash2, AlertCircle, Shield, RotateCcw } 
 import { toast } from 'sonner';
 import {
   isScheduleAwaitingApproval,
-  ScheduleFileProblem,
+  TaskParkReason,
   useUpdateTask,
   useTriggerTask,
   useDeleteTask,
@@ -205,7 +204,6 @@ export function TaskRow({
   const nextRunLabel = task.nextRun ? formatNextRun(task.nextRun, viewerZone) : null;
 
   const isMinimal = size === 'minimal';
-  const misplacedMode = hasMisplacedSchedulePermissions(task);
   const awaitingApproval = !isMinimal && isScheduleAwaitingApproval(task);
   const isCompact = size === 'compact';
   const isComfortable = size === 'comfortable';
@@ -385,17 +383,7 @@ export function TaskRow({
                 )}
               </>
             )}
-            {/* File complaints are server-authored; an agent's case belongs on its card. */}
-            {isScheduleAwaitingApproval(task) &&
-              (task.origin === 'file' || task.reasonSource === 'dorkos') &&
-              task.reason && (
-                <div
-                  data-slot="task-park-reason"
-                  className="text-muted-foreground min-w-0 text-xs break-words"
-                >
-                  {misplacedMode ? <ScheduleFileProblem /> : task.reason}
-                </div>
-              )}
+            <TaskParkReason task={task} />
             {/* Names the source on the row itself, not only in the expanded
                 panel — otherwise a package-shipped schedule found switched off
                 is indistinguishable from one the person switched off

@@ -347,8 +347,8 @@ const REFUSED = (): { accepted: boolean } => ({ accepted: false });
 /** Every dispatch this file's runner made, in order. */
 const triggered: TriggerCall[] = [];
 
-vi.mock('../../session/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../session/index.js')>()),
+vi.mock('../../session/message-dispatcher.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../session/message-dispatcher.js')>()),
   // Faithful to `trigger-turn.ts` in the one respect DOR-2447 turns on: a
   // turn's launch step runs, under its lock, BEFORE the runtime is called — and
   // never for a dispatch refused before it launched (see {@link REFUSED}).

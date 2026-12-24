@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
+import { loadCeilingMs } from '@dorkos/shared/test-budget';
 import type { ConnectorProviderInstanceId } from '@dorkos/shared/connector-provider';
 
 import { env as flags } from '../../env.js';
@@ -106,30 +107,40 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 const deps = () => ({ db, dorkHome: home, currentCreditsRelay: () => null });
+// registerRuntimes loads the runtimes cold, which takes past 5s in a fresh worker.
+const LOAD_MS = Math.min(60_000, loadCeilingMs(10_000));
 
 describe('recorded demo boot with seeded outside services enabled', () => {
-  it('constructs only test-mode instances and never constructs a model client', async () => {
-    const result = await registerRuntimes(deps());
-    expect(runtimeRegistry.listRuntimes().map((runtime) => runtime.type)).toEqual([
-      'test-mode',
-      'claude-code',
-      'codex',
-    ]);
-    expect(
-      runtimeRegistry.listRuntimes().every((runtime) => runtime instanceof TestModeRuntime)
-    ).toBe(true);
-    expect(result.claudeRuntime).toBeNull();
-    expect(result.doeRuntime).toBeNull();
-    expect(result.creditsRelay).toBeNull();
-    expect(constructed.model).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
-  });
-  it('keeps relay and its chat-app connections off despite the config and env override', async () => {
-    await registerRuntimes(deps());
-    expect(relayStartsEnabled(undefined, true)).toBe(false);
-    expect(relayStartsEnabled(true, true)).toBe(false);
-    expect(await startRelayAdapters({ relayEnabled: true } as never)).toBeUndefined();
-  });
+  it(
+    'constructs only test-mode instances and never constructs a model client',
+    async () => {
+      const result = await registerRuntimes(deps());
+      expect(runtimeRegistry.listRuntimes().map((runtime) => runtime.type)).toEqual([
+        'test-mode',
+        'claude-code',
+        'codex',
+      ]);
+      expect(
+        runtimeRegistry.listRuntimes().every((runtime) => runtime instanceof TestModeRuntime)
+      ).toBe(true);
+      expect(result.claudeRuntime).toBeNull();
+      expect(result.doeRuntime).toBeNull();
+      expect(result.creditsRelay).toBeNull();
+      expect(constructed.model).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    },
+    LOAD_MS
+  );
+  it(
+    'keeps relay and its chat-app connections off despite the config and env override',
+    async () => {
+      await registerRuntimes(deps());
+      expect(relayStartsEnabled(undefined, true)).toBe(false);
+      expect(relayStartsEnabled(true, true)).toBe(false);
+      expect(await startRelayAdapters({ relayEnabled: true } as never)).toBeUndefined();
+    },
+    LOAD_MS
+  );
   it('never constructs connection clients, reads keys, or registers raw MCP servers', async () => {
     await registerRuntimes(deps());
     const create = vi.fn(() => {
