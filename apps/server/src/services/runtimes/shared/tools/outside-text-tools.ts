@@ -37,11 +37,7 @@ import {
 import path from 'node:path';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { commandReadsOutsideText, shellCommandOf } from './shell-outside-text.js';
-import {
-  clearedReadOwedOf,
-  instructionFilesChangedSince,
-  readTargetsChangedSince,
-} from './cleared-file-reads.js';
+import type * as ClearedFileReads from './cleared-file-reads.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 
 /** What a call that marks read, named for the mark record (`outside-text-source.ts`). */
@@ -260,6 +256,30 @@ function localReadTargetsOf(
   return root === null ? 'unsure' : { files: [], roots: [root] };
 }
 
+/** The cleared-chat checks this module asks, as `cleared-file-reads.ts` hands them in. */
+export type ClearedFileChecks = Pick<
+  typeof ClearedFileReads,
+  'clearedReadOwedOf' | 'instructionFilesChangedSince' | 'readTargetsChangedSince'
+>;
+
+/**
+ * The cleared-chat checks, reached through this port rather than an import so the computer
+ * side's import closure holds (`scripts/computer-closure`). `cleared-file-reads.ts` registers them
+ * when it loads, which the boot does; with none registered, as before the boot wires its lookup,
+ * no chat reads as cleared.
+ */
+let cleared: ClearedFileChecks | undefined;
+
+/**
+ * Hand in the cleared-chat checks, or `undefined` to drop them. Called by `cleared-file-reads.ts`
+ * as it loads.
+ *
+ * @param next - The checks.
+ */
+export function setClearedFileChecks(next: ClearedFileChecks | undefined): void {
+  cleared = next;
+}
+
 /**
  * The launcher sources a local tool call of a chat a person cleared of its launcher's mark carries
  * (`cleared-file-reads.ts`): every one when the call may read a file that changed since the
@@ -279,7 +299,7 @@ export function clearedReadSources(
   input: unknown,
   cwd: string | undefined
 ): readonly ReadMarkSource[] {
-  const owed = clearedReadOwedOf(sessionId);
+  const owed = cleared?.clearedReadOwedOf(sessionId);
   if (owed === undefined) return [];
   if (owed === 'unreadable') return [{ kind: 'unknown' }];
   let targets: ReturnType<typeof localReadTargetsOf>;
@@ -290,7 +310,7 @@ export function clearedReadSources(
   }
   if (targets === undefined) return [];
   if (targets === 'unsure' || owed.since === undefined) return owed.sources;
-  return readTargetsChangedSince(targets, owed.since) ? owed.sources : [];
+  return cleared!.readTargetsChangedSince(targets, owed.since) ? owed.sources : [];
 }
 
 /**
@@ -308,12 +328,14 @@ export function clearedInstructionSources(
   cwd: string | undefined,
   home: string | undefined
 ): readonly ReadMarkSource[] {
-  const owed = clearedReadOwedOf(sessionId);
+  const owed = cleared?.clearedReadOwedOf(sessionId);
   if (owed === undefined) return [];
   if (owed === 'unreadable') return [{ kind: 'unknown' }];
   if (owed.since === undefined || !cwd || !home) return owed.sources;
   try {
-    return instructionFilesChangedSince(cwd, home, owed.since, owed.claudeRoot) ? owed.sources : [];
+    return cleared!.instructionFilesChangedSince(cwd, home, owed.since, owed.claudeRoot)
+      ? owed.sources
+      : [];
   } catch {
     return owed.sources;
   }

@@ -23,6 +23,7 @@ import { lstatSync, readdirSync, readFileSync, realpathSync, statSync, type Stat
 import path from 'node:path';
 import type { ClearedReadOwed } from '@dorkos/shared/computer-records';
 import { expandTilde } from '../../../../lib/boundary.js';
+import { setClearedFileChecks } from './outside-text-tools.js';
 
 /** What a chat's reads owe its launcher, or `undefined` for a chat that was not cleared. */
 export type ClearedReadLookup = (sessionId: string) => ClearedReadOwed | undefined;
@@ -302,3 +303,6 @@ function importsChanged(importers: readonly string[], since: number, walk: Walk)
   }
   return false;
 }
+
+// Hand the checks to the read classifier, which reaches them through its port (`outside-text-tools.ts`).
+setClearedFileChecks({ clearedReadOwedOf, instructionFilesChangedSince, readTargetsChangedSince });

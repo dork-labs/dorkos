@@ -15,6 +15,7 @@ covers:
   - 'feat(db): session_metadata.spin_off_start, backfilled legacy for agent launches'
   - "fix(spin-off): a cleared spin-off's start lives on its own row, so no record means not known clean"
   - "refactor(spin-off): the start record's writers stay inside its module, and the merge sits with the other row merges"
+  - "refactor(spin-off): the read classifier reaches the cleared-chat checks through a port, so the computer side's closure holds"
 ---
 
 ### Added
