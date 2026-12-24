@@ -44,6 +44,14 @@ const MAX_WATCHED_CHANGES = 20_000;
  * @internal Exported for testing.
  */
 export const MAX_FOLDER_WALK = 2_000;
+/**
+ * How long after it is first seen a changed folder is looked through again on
+ * every render, for a scanner whose watch may not see into it at first. Its
+ * last look is at least this long after it was seen.
+ *
+ * @internal Exported for testing.
+ */
+export const YOUNG_FOLDER_MS = 10_000;
 
 /** Where a deep glob splits into its base folder and the name it matches. */
 const DEEP = '/**/';
@@ -83,6 +91,8 @@ interface BackgroundScan {
   changed: Set<string>;
   /** Paths changed since the running scan started; replayed when it lands. */
   sinceStart?: Set<string>;
+  /** Changed folders still looked through on every render, with when each was first seen. */
+  young: Map<string, number>;
   /** Bumped whenever the watch loses track; a scan from before is thrown away. */
   generation: number;
 }
@@ -227,6 +237,7 @@ function loseTrack(scan: BackgroundScan): void {
   scan.watch?.close();
   scan.watch = undefined;
   scan.changed.clear();
+  scan.young.clear();
   scan.sinceStart = undefined;
 }
 
@@ -240,16 +251,36 @@ function noteChange(scan: BackgroundScan, name: string | null): void {
 }
 
 /**
+ * Whether a folder that could not be read leaves a result that can't be
+ * vouched for, as a full scan reads it (`rgOutcome`): one that went away, or
+ * that the agent can't open either (a privacy block, or another owner's), holds
+ * nothing to name; one the person owns but has shut by its mode bits can be
+ * opened again with `chmod`, and any other error can't be told.
+ */
+function cannotVouch(dir: string, error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EPERM') return false;
+  if (code !== 'EACCES') return true;
+  try {
+    return fs.lstatSync(dir).uid === process.getuid?.();
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Bring a result up to date with paths that changed under `base`: a path
  * that is gone takes everything under it; a file that matches is added; a
- * folder (made, or moved in with its contents) is looked through. `false`
- * when a folder is too big to look through, so the result can't be vouched for.
+ * folder (made, or moved in with its contents) is looked through, and noted in
+ * `young` at `at` when given. `false` when a folder is too big to look through
+ * or can't be read ({@link cannotVouch}), so the result can't be vouched for.
  */
 function applyChanges(
   files: Set<string>,
   base: string,
   patterns: readonly DeepPattern[],
-  changed: Iterable<string>
+  changed: Iterable<string>,
+  young?: { folders: Map<string, number>; at: number }
 ): boolean {
   const matches = (relative: string) => patterns.some((p) => matchOf(p, relative) !== undefined);
   for (const relative of changed) {
@@ -266,6 +297,7 @@ function applyChanges(
       if (matches(relative)) files.add(full);
       continue;
     }
+    if (young !== undefined && !young.folders.has(relative)) young.folders.set(relative, young.at);
     const stack = [relative];
     let seen = 0;
     while (stack.length > 0) {
@@ -273,7 +305,8 @@ function applyChanges(
       let names: fs.Dirent[];
       try {
         names = fs.readdirSync(`${base}/${dir}`, { withFileTypes: true });
-      } catch {
+      } catch (error) {
+        if (cannotVouch(`${base}/${dir}`, error)) return false;
         continue;
       }
       for (const entry of names) {
@@ -321,14 +354,24 @@ export function backgroundFiles(
 ): string[] | null {
   const key = backgroundKey(base, globs);
   const skipping = globs.filter((glob) => glob.startsWith('!'));
-  const scan = background.get(key) ?? { changed: new Set<string>(), generation: 0 };
+  const scan = background.get(key) ?? {
+    changed: new Set<string>(),
+    young: new Map<string, number>(),
+    generation: 0,
+  };
   background.set(key, scan);
-  // First the paths changed since the last render; one that can't be followed
-  // loses track, and the watch and a scan start again below.
-  if (scan.files !== undefined && scan.changed.size > 0) {
-    const changed = [...scan.changed];
+  // A watch that may not see into a folder it only just started watching:
+  // each changed folder is looked through again until it is old enough.
+  const young = () =>
+    scanner.missesNewFolders === true ? { folders: scan.young, at: now() } : undefined;
+  // First the paths changed since the last render, and the young folders; one
+  // that can't be followed loses track, and the watch and a scan start again below.
+  if (scan.files !== undefined && (scan.changed.size > 0 || scan.young.size > 0)) {
+    const changed = [...scan.changed, ...scan.young.keys()];
     scan.changed.clear();
-    if (!applyChanges(scan.files, base, patterns, changed)) loseTrack(scan);
+    if (!applyChanges(scan.files, base, patterns, changed, young())) loseTrack(scan);
+    for (const [dir, seen] of scan.young)
+      if (now() - seen >= YOUNG_FOLDER_MS) scan.young.delete(dir);
   }
   if (scan.watch === undefined) {
     // Watch first, then scan: nothing that changes in between is missed.
@@ -356,7 +399,7 @@ export function backgroundFiles(
       .then((files) => {
         if (files === null || scan.generation !== generation) return;
         const next = new Set(files);
-        if (!applyChanges(next, base, patterns, sinceStart)) return loseTrack(scan);
+        if (!applyChanges(next, base, patterns, sinceStart, young())) return loseTrack(scan);
         scan.files = next;
         scan.skipped = skipping;
         scan.finishedAt = now();
