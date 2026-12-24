@@ -70,6 +70,10 @@ export function relayServesLaunchOrigin(kind: TurnOrigin['kind']): boolean {
     case 'account-handoff':
     case 'account-resume':
       return true;
+    // A direct send's chat: the owner may read and answer it from the web, as
+    // in the app (spec `send-to-an-agent` §6.4).
+    case 'direct-send':
+      return true;
     // An agent's own work nobody typed into (a room turn, a scheduled run, a
     // beat), a chat bridged from off this machine, a conversation another
     // agent or an outside sender started over the bus, a connector event's
@@ -116,6 +120,7 @@ const KNOWN_LAUNCH_ORIGINS: Readonly<Record<TurnOrigin['kind'], true>> = {
   'account-resume': true,
   resume: true,
   'watcher-wake': true,
+  'direct-send': true,
   heartbeat: true,
   'test-harness': true,
 };
