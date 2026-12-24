@@ -709,7 +709,7 @@ export const roomEntries = sqliteTable(
 
     /**
      * Where the words of the chats that wrote the post came from (spec `fewer-asks` §8.2.1): JSON
-     * sources as `@dorkos/shared/stored-mark-sources` stores them, `[]` for a known clean post,
+     * sources as `lib/mark-sources` stores them, `[]` for a known clean post,
      * and NULL when nobody knows (no calling chat, a hand-off's stand-in, a row from before this
      * column), which a reader counts as an unknown source. Written only by the server, in the
      * insert's own transaction; an edit stores the union, never a replacement. Off the wire.

@@ -11,9 +11,15 @@
  * stays, which is the safer side. A mark that cannot be placed refuses the call instead, since a
  * hook that throws would let the tool run unmarked.
  *
+ * A read of a room's posted file stands for its post's sources (spec `fewer-asks` §8.2.1), judged
+ * before the tool runs. The file could change between that check and the read, so
+ * {@link OUTSIDE_TEXT_AFTER} checks it again when the call ends, and marks the read as a room
+ * attachment's if it changed. A call with no id to find it by again is never tied.
+ *
  * @module services/runtimes/claude-code/tool-gate/outside-text-hook
  */
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
   markRunningTurnOutsider,
   roomFileReadSources,
@@ -31,6 +37,72 @@ import { outsideTextSourceOf } from '../../shared/tools/outside-text-source.js';
  */
 export const UNMARKED_REFUSAL =
   'DorkOS could not record that this turn reads outside text, so this tool did not run.';
+
+/** A tied read of a room's file, waiting for its call to end so the file can be checked again. */
+interface TiedRead {
+  sessionId: string;
+  agentPath: string | undefined;
+  /** The read itself, marked if the file changed. */
+  source: ReadMarkSource;
+  unchanged: () => boolean;
+}
+
+/** A bound on reads left waiting by calls that never ended, far above one turn's calls. */
+const MAX_TIED_READS = 1_000;
+
+/** Tied reads by tool call id, until the call ends. */
+const tiedReads = new Map<string, TiedRead>();
+
+/** Mark the turn for one read, keeping a tied room file's read to check when its call ends. */
+function markRead(
+  sessionId: string,
+  agentPath: string | undefined,
+  read: ReadMarkSource,
+  callId?: string
+) {
+  const tie = roomFileReadSources(read);
+  // Without the call's id the file can't be checked again after the read, so the read is not tied.
+  const sources = tie.unchanged && !callId ? [read] : tie.sources;
+  for (const source of sources) markRunningTurnOutsider(sessionId, agentPath, source);
+  if (!tie.unchanged || !callId) return;
+  tiedReads.delete(callId);
+  tiedReads.set(callId, { sessionId, agentPath, source: read, unchanged: tie.unchanged });
+  while (tiedReads.size > MAX_TIED_READS) {
+    // The oldest waited longest: mark it now rather than forget it.
+    const [oldest, tied] = tiedReads.entries().next().value!;
+    tiedReads.delete(oldest);
+    markRunningTurnOutsider(tied.sessionId, tied.agentPath, tied.source);
+  }
+}
+
+/**
+ * The `PostToolUse` and `PostToolUseFailure` entry: a room file read tied before the call is
+ * checked again now it has run, and marked as a room attachment's read if the file changed.
+ */
+export const OUTSIDE_TEXT_AFTER: HookCallbackMatcher = {
+  matcher: CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
+  hooks: [
+    async (hookInput) => {
+      if (
+        hookInput.hook_event_name !== 'PostToolUse' &&
+        hookInput.hook_event_name !== 'PostToolUseFailure'
+      ) {
+        return {};
+      }
+      const tied = tiedReads.get(hookInput.tool_use_id);
+      if (!tied) return {};
+      tiedReads.delete(hookInput.tool_use_id);
+      let same = false;
+      try {
+        same = tied.unchanged();
+      } catch {
+        // A check that cannot run counts as a changed file.
+      }
+      if (!same) markRunningTurnOutsider(tied.sessionId, tied.agentPath, tied.source);
+      return {};
+    },
+  ],
+};
 
 /**
  * The `PreToolUse` entry for one launch.
@@ -61,11 +133,8 @@ export function outsideTextHookMatcher(
         }
         if (!reads) return {};
         try {
-          const read = outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd);
-          // A read of a room's posted file stands for its post's sources.
-          for (const source of roomFileReadSources(read)) {
-            markRunningTurnOutsider(sessionId(), agentPath ?? undefined, source);
-          }
+          const source = outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd);
+          markRead(sessionId(), agentPath ?? undefined, source, hookInput.tool_use_id);
           return {};
         } catch {
           return {

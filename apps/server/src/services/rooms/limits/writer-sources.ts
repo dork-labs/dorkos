@@ -8,7 +8,10 @@
  * @module server/services/rooms/limits/writer-sources
  */
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
-import { STRANGER_WRITER_SOURCES, storedWriterSources } from '@dorkos/shared/stored-mark-sources';
+import {
+  STRANGER_WRITER_SOURCES,
+  storedWriterSources,
+} from '../../../lib/mark-sources/stored-mark-sources.js';
 
 /** Who wrote a post, as far as its stored sources are concerned. */
 export interface PostWriters {

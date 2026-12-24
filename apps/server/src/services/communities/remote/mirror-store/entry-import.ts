@@ -21,7 +21,7 @@ import {
 } from '@dorkos/db';
 import { CommunityEntrySchema, type CommunityRef } from '@dorkos/shared/community-adapter';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
-import { STRANGER_WRITER_SOURCES } from '@dorkos/shared/stored-mark-sources';
+import { STRANGER_WRITER_SOURCES } from '../../../../lib/mark-sources/stored-mark-sources.js';
 import type { AuthorRegistry } from '../../../rooms/author-registry.js';
 import { toEntry } from '../../../rooms/room-rows.js';
 import { isNativeAuthorKind } from './rows.js';

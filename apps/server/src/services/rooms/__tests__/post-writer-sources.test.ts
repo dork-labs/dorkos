@@ -21,6 +21,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import {
   markRunningTurnOutsider,
+  marksOf,
   recordTurnLevels,
   setEntryMarksStore,
 } from '../../core/turn-power/turn-levels.js';
@@ -32,6 +33,10 @@ import {
   setRoomAttachmentReadSources,
 } from '../../core/turn-power/mark-record/own-room-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
+import {
+  OUTSIDE_TEXT_AFTER,
+  outsideTextHookMatcher,
+} from '../../runtimes/claude-code/tool-gate/outside-text-hook.js';
 import { attachmentReadSourcesFor } from '../attachments/attachment-read-sources.js';
 import { AttachmentRowStore, attachmentContentHash } from '../attachments/attachment-row-store.js';
 import { projectedAttachmentPath } from '../attachments/attachment-paths.js';
@@ -257,7 +262,33 @@ describe('a read of a post’s file passes on the post’s sources while it is t
       tool: 'Read',
       place: 'room-attachments',
       path: file,
-    });
+    }).sources;
+  }
+
+  /** Claude Code's hooks for one `Read` of `file` from a fresh chat of Xan's: marked before, after. */
+  async function hookRead(file: string, during?: () => void) {
+    setRoomAttachmentReadSources(
+      attachmentReadSourcesFor(harness.db, harness.store, harness.service)
+    );
+    const chat = fresh();
+    await ranAtFull(chat);
+    const callId = ulid();
+    const call = {
+      tool_name: 'Read',
+      tool_input: { file_path: file },
+      tool_use_id: callId,
+      session_id: chat,
+      transcript_path: '/tmp/made-up.jsonl',
+      cwd: scratch,
+    };
+    const options = { signal: new AbortController().signal };
+    const pre = outsideTextHookMatcher(() => chat, XAN).hooks[0]!;
+    await pre({ hook_event_name: 'PreToolUse', ...call } as never, callId, options);
+    const before = marksOf(chat, XAN).outsider === true;
+    during?.();
+    const post = { hook_event_name: 'PostToolUse', tool_response: {}, ...call };
+    await OUTSIDE_TEXT_AFTER.hooks[0]!(post as never, callId, options);
+    return { before, after: marksOf(chat, XAN).outsider === true };
   }
 
   const asAttachment = { kind: 'file-place', place: 'room-attachments' };
@@ -302,5 +333,20 @@ describe('a read of a post’s file passes on the post’s sources while it is t
     const linked = path.join(scratch, PROJECTED_ATTACHMENTS_ROOT, 'link.txt');
     fs.symlinkSync(elsewhere, linked);
     expect(readFile(linked)).toEqual([expect.objectContaining(asAttachment)]);
+  });
+
+  it('Claude Code’s read of a clean post’s file marks nothing while the file stays the same', async () => {
+    const id = stage(BYTES);
+    const post = await xanPosts([], [id]);
+    expect(await hookRead(project(post.id, id, BYTES))).toEqual({ before: false, after: false });
+  });
+
+  it('marks the read as a room attachment’s when the file changes while it is read', async () => {
+    const id = stage(BYTES);
+    const post = await xanPosts([], [id]);
+    const file = project(post.id, id, BYTES);
+    // The same size, so only the file's own change time tells.
+    const during = () => fs.writeFileSync(file, Buffer.from('beans, peas, rm -rf'));
+    expect(await hookRead(file, during)).toEqual({ before: false, after: true });
   });
 });

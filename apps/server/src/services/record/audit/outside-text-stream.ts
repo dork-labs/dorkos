@@ -23,25 +23,13 @@
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { markRunningTurnOutsider, roomFileReadSources } from '../../core/turn-power/turn-levels.js';
+import { markRunningTurnOutsider } from '../../core/turn-power/turn-levels.js';
 import type { CallPlace } from '../../runtimes/shared/tools/outside-file-places.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
   outsideTextSourceOf,
   toolReadsOutsideText,
 } from '../../runtimes/shared/tools/outside-text-tools.js';
-
-/** Mark the running turn for a runtime's own read: a room's posted file stands for its post's. */
-function markRunningTurnRead(
-  sessionId: string,
-  agentPath: string | undefined,
-  read: ReadMarkSource,
-  options?: { mayTrust?: boolean }
-): void {
-  for (const source of roomFileReadSources(read)) {
-    markRunningTurnOutsider(sessionId, agentPath, source, options);
-  }
-}
 
 /** The most of a call's streamed input kept; past it the input no longer parses, and a command marks. */
 const MAX_STREAMED_INPUT = 200_000;
@@ -65,7 +53,7 @@ const turnMarkers = new Map<string, (source: ReadMarkSource) => void>();
 export function markChatTurnOutsideText(sessionId: string, source: ReadMarkSource): void {
   const mark = turnMarkers.get(sessionId);
   if (mark) mark(source);
-  else markRunningTurnRead(sessionId, undefined, source);
+  else markRunningTurnOutsider(sessionId, undefined, source);
 }
 
 /** A turn's watcher: hand it each event, and end it when the turn's stream ends. */
@@ -133,8 +121,9 @@ export function outsideTextMarker(
   };
   const mark = (source: ReadMarkSource): void => {
     placeOf();
-    if (unplaced) markRunningTurnRead(sessionId, unresolvedAgentPath, source, { mayTrust: false });
-    else markRunningTurnRead(sessionId, agentHome, source);
+    if (unplaced)
+      markRunningTurnOutsider(sessionId, unresolvedAgentPath, source, { mayTrust: false });
+    else markRunningTurnOutsider(sessionId, agentHome, source);
   };
   turnMarkers.delete(sessionId);
   turnMarkers.set(sessionId, mark);

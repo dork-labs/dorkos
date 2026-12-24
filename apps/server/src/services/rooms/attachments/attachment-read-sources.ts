@@ -1,6 +1,7 @@
 /**
  * Which post a room file an agent read came with, and the sources that read passes on (spec
- * `fewer-asks` §8.2.1): the rooms domain's half of `roomFileReadSources` (`core/turn-power/mark-record/own-room-words.ts`).
+ * `fewer-asks` §8.2.1): the rooms domain's half of `roomFileReadSources`
+ * (`core/turn-power/mark-record/own-room-words.ts`).
  *
  * A read is tied to a post only when every step holds:
  *
@@ -11,6 +12,10 @@
  * 3. The file's bytes now hash to that, so an overwritten copy (a projection is a hardlink, so a
  *    write to it is a write to the room's own file) is never read as the post's.
  * 4. The post is still there.
+ *
+ * The answer comes with a check for after the read (`unchanged`): the path still leads to the
+ * same file, with the same inode, size and change time as when it was hashed. A runtime that
+ * cannot ask it after the read does not tie the read at all.
  *
  * Then the read passes on what a room read of that one post would (`roomReadSources`): nothing for
  * the team's own clean words, its writer chats' sources, or the room's stranger source. Anything
@@ -51,18 +56,29 @@ function projectedIds(real: string): { entryId: string; attachmentId: string } |
   return { entryId, attachmentId };
 }
 
-/** Whether the file at `real` is still exactly the bytes the record kept the hash of. */
-function stillPosted(real: string, row: AttachmentRow): boolean {
-  if (!row.contentSha256) return false;
+/** What a file is now: its device, inode, size and change time. Any write moves the change time. */
+function fingerprintOf(real: string): string {
+  const stat = fs.statSync(real, { bigint: true });
+  return `${stat.dev}:${stat.ino}:${stat.size}:${stat.ctimeNs}`;
+}
+
+/**
+ * The file's fingerprint while it is exactly the bytes the record kept the hash of, taken before
+ * and after hashing so a write during the hash is caught; `null` otherwise.
+ */
+function postedFingerprint(real: string, row: AttachmentRow): string | null {
+  if (!row.contentSha256) return null;
   if (
     path.basename(real) !==
     path.posix.basename(projectedAttachmentPath(row.entryId!, row.id, row.name))
   ) {
-    return false;
+    return null;
   }
   const stat = fs.statSync(real);
-  if (!stat.isFile() || stat.size !== row.size) return false;
-  return attachmentContentHash(fs.readFileSync(real)) === row.contentSha256;
+  if (!stat.isFile() || stat.size !== row.size) return null;
+  const before = fingerprintOf(real);
+  if (attachmentContentHash(fs.readFileSync(real)) !== row.contentSha256) return null;
+  return fingerprintOf(real) === before ? before : null;
 }
 
 /**
@@ -84,11 +100,22 @@ export function attachmentReadSourcesFor(
       const ids = projectedIds(real);
       if (!ids) return undefined;
       const bound = rows.boundTo(ids.entryId, ids.attachmentId);
-      if (bound.length !== 1 || !stillPosted(real, bound[0]!)) return undefined;
+      const posted = bound.length === 1 ? postedFingerprint(real, bound[0]!) : null;
+      if (posted === null) return undefined;
       const roomId = bound[0]!.roomId;
       const entry = store.getEntryById(roomId, ids.entryId);
       if (!entry) return undefined;
-      return roomReadSources(rooms, [{ roomId, entry }]);
+      return {
+        sources: roomReadSources(rooms, [{ roomId, entry }]),
+        // Asked once the read is done: the path still leads to the file that was hashed, unchanged.
+        unchanged: () => {
+          try {
+            return fs.realpathSync(read.path) === real && fingerprintOf(real) === posted;
+          } catch {
+            return false;
+          }
+        },
+      };
     } catch {
       return undefined;
     }

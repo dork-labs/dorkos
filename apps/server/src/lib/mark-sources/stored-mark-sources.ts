@@ -14,10 +14,10 @@
  * spec `fewer-asks` §8.2.1), where an empty list is a known clean post and anything that does not
  * read back is unknown.
  *
- * @module shared/stored-mark-sources
+ * @module server/lib/mark-sources/stored-mark-sources
  */
 import { z } from 'zod';
-import type { ReadMarkSource } from './mark-source.js';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 
 /** The most sources one row stores; a sender past it stores the kinds alone, then none. */
 const MAX_CARRIED_SOURCES = 64;

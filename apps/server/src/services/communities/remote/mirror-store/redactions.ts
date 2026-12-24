@@ -18,7 +18,7 @@ import {
   type Db,
 } from '@dorkos/db';
 import { CommunityEntrySchema, type CommunityRef } from '@dorkos/shared/community-adapter';
-import { editedWriterSources } from '@dorkos/shared/stored-mark-sources';
+import { editedWriterSources } from '../../../../lib/mark-sources/stored-mark-sources.js';
 import { rewriteRoomEntryNotifications } from '../../../notifications/room-entry-notifications.js';
 import type { AuthorRegistry } from '../../../rooms/author-registry.js';
 import { attachmentsToDrop } from './rows.js';

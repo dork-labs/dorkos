@@ -286,14 +286,20 @@ type RoomFileRead = Extract<ReadMarkSource, { kind: 'file-place' }> & {
   readonly path: string;
 };
 
+/** A read of a room's file tied to its post: what it passes on, and a check for after the read. */
+interface RoomFileTie {
+  /** The post's sources: an empty list for a clean post. */
+  readonly sources: readonly ReadMarkSource[];
+  /** Whether the file is still the bytes that were judged; asked once the read is done. */
+  readonly unchanged: () => boolean;
+}
+
 /**
- * The sources a read of a room's file passes on: those of the post it came with (an empty list
- * for a clean one), or `undefined` when the read cannot be tied to a post whose bytes it still is.
- * The rooms domain answers it (`rooms/attachments/attachment-read-sources.ts`), set at boot.
+ * Ties a read of a room's file to its post, or `undefined` when the read cannot be tied to a post
+ * whose bytes it still is. The rooms domain answers it (`rooms/attachments/attachment-read-sources.ts`),
+ * set at boot.
  */
-export type RoomAttachmentReadSources = (
-  read: RoomFileRead
-) => readonly ReadMarkSource[] | undefined;
+export type RoomAttachmentReadSources = (read: RoomFileRead) => RoomFileTie | undefined;
 
 let roomFiles: RoomAttachmentReadSources | undefined;
 
@@ -316,20 +322,28 @@ function asPassedOn(source: ReadMarkSource): ReadMarkSource {
 /**
  * What a runtime's own read stands for (spec `fewer-asks` §8.2.1, "a room attachment carries its
  * room's sources"): itself, or, for a read of a room's file that is provably the posted bytes, the
- * sources of the post it came with. Only a runtime's own read is asked: a source carried from
- * another chat, a post or a stored row never is, so a file read once and changed since is never
- * re-judged by its bytes now. Anything the answer cannot settle keeps `room-attachments`, which no
- * trusted entry covers, so it marks as before; each source passed on is then judged like any read.
+ * sources of the post it came with and a check the caller must make once the read is done
+ * (`unchanged`), marking the read itself when it fails. A caller that cannot check after the read
+ * marks the read itself instead. Only a runtime's own read is asked: a source carried from another
+ * chat, a post or a stored row never is, so a file read once and changed since is never re-judged
+ * by its bytes now. Anything the answer cannot settle keeps `room-attachments`, which no trusted
+ * entry covers, so it marks as before; each source passed on is then judged like any read.
  *
  * @param source - What the read read.
  */
-export function roomFileReadSources(source: ReadMarkSource): readonly ReadMarkSource[] {
-  if (source.kind !== 'file-place' || source.place !== 'room-attachments') return [source];
-  if (typeof source.path !== 'string' || !roomFiles) return [source];
+export function roomFileReadSources(source: ReadMarkSource): {
+  sources: readonly ReadMarkSource[];
+  unchanged?: () => boolean;
+} {
+  if (source.kind !== 'file-place' || source.place !== 'room-attachments')
+    return { sources: [source] };
+  if (typeof source.path !== 'string' || !roomFiles) return { sources: [source] };
   try {
-    const passed = roomFiles(source as RoomFileRead);
-    return passed === undefined ? [source] : passed.map(asPassedOn);
+    const tie = roomFiles(source as RoomFileRead);
+    return tie === undefined
+      ? { sources: [source] }
+      : { sources: tie.sources.map(asPassedOn), unchanged: tie.unchanged };
   } catch {
-    return [source];
+    return { sources: [source] };
   }
 }

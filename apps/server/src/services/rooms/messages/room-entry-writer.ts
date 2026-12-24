@@ -17,7 +17,7 @@ import {
   noteEntryMarks,
 } from '../../core/turn-power/turn-levels.js';
 import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
-import { parseWriterSources } from '@dorkos/shared/stored-mark-sources';
+import { parseWriterSources } from '../../../lib/mark-sources/stored-mark-sources.js';
 import { carryWriterChats } from '../limits/chain-origin.js';
 import { writerSourcesOf } from '../limits/writer-sources.js';
 import { landedPostOf } from '../limits/own-room-reply.js';

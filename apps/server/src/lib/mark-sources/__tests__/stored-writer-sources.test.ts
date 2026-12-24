@@ -4,7 +4,7 @@
  * set and never narrows it; anything that does not read back is unknown.
  */
 import { describe, expect, it } from 'vitest';
-import type { ReadMarkSource } from '../mark-source.js';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
   editedWriterSources,
   parseWriterSources,
