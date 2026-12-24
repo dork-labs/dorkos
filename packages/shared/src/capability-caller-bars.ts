@@ -260,8 +260,15 @@ export interface PersonAtThisComputerCopy {
  * - `a runtime's sign-in`: a runtime's key or the address its prompts go to (`holdCredentialSave`,
  *   `routes/runtimes-http.ts`); the only subject a `credential` hold may name.
  * - `remote access`: who can reach this computer from elsewhere (`routes/remote-access.ts`).
+ * - `what a chat connection may do`: turning a chat connection back on
+ *   (`relay.turn_on_connection`, once `PUT /api/relay/adapters/:id/enabled`), and the
+ *   connection routes that stay by hand.
  */
-export const STEP_UP_SUBJECTS = ["a runtime's sign-in", 'remote access'] as const;
+export const STEP_UP_SUBJECTS = [
+  "a runtime's sign-in",
+  'remote access',
+  'what a chat connection may do',
+] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
 export type StepUpSubject = (typeof STEP_UP_SUBJECTS)[number];
@@ -314,6 +321,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Choose an account from this computer.',
   'Choose a folder from this list.',
   'Choose a sign-in from this list.',
+  // Keeping DorkOS credits out of a chat's project (`runtimes.keep_credits_out_of_project`).
+  'Send the chat as `sessionId`.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

@@ -597,6 +597,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.key_status': 'local',
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
+  // Keeping credits out of a chat's project (DOR-4978): the project's account rules.
+  'runtimes.keep_credits_out_of_project': 'local',
   ...COMPUTER_READS,
   ...SYSTEM_READS,
   ...ACCOUNT_READS,

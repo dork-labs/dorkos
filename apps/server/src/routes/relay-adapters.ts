@@ -30,7 +30,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem } from '@dorkos/http-kit';
 import { logger } from '../lib/logger.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
-import { registerConfirmReferencesRoute, registerEnableRoute } from './relay-adapter-http.js';
+import { registerConfirmReferencesRoute } from './relay-adapter-http.js';
 import { BINDING_NOT_FOUND, BINDINGS_STARTING } from './relay-problems.js';
 import { registerSettingRoutes } from './relay-adapter-setting-routes.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
@@ -45,7 +45,7 @@ export interface AdapterRouteDeps {
 
 /**
  * The connection routes that stay by hand: test, add and save a connection,
- * confirm its settings, turn it back on, and test a chat route. Mounted under the Relay routes when an
+ * confirm its settings, and test a chat route. Mounted under the Relay routes when an
  * {@link AdapterManager} is available.
  *
  * @param deps - See {@link AdapterRouteDeps}.
@@ -57,8 +57,8 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
 
   // The lists and the `/:id` reads are capabilities the mount serves
   // (`services/relay/setup-reads/`, DOR-4978), and so are re-reading the saved
-  // connections, turning one off, and a connection's events and seen chats
-  // (`services/relay/bus-doors/relay-connection-doors.ts`).
+  // connections, turning one off or back on, and a connection's events and seen chats
+  // (`services/relay/bus-doors/`).
 
   // Test, add and save: held for "Confirm it's you" when they hand a
   // connection a person's setting (DOR-3234).
@@ -68,8 +68,6 @@ export function createAdapterRoutes(deps: AdapterRouteDeps): Hono<ApiEnv> {
   // person's door, behind "Confirm it's you" (`services/relay/setup-reads/`, DOR-4978).
 
   registerConfirmReferencesRoute(router, adapterManager);
-
-  registerEnableRoute(router, adapterManager);
 
   // POST /bindings, PATCH /bindings/:id and POST /bindings/widenings are the chat route
   // capabilities on the mount: `relay.create_binding`, `relay.update_binding` and

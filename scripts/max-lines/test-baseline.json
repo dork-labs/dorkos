@@ -123,7 +123,7 @@
     "apps/server/src/routes/__tests__/remote-communities.test.ts": 1211,
     "apps/server/src/routes/__tests__/rooms-files.test.ts": 910,
     "apps/server/src/routes/__tests__/rooms-repo.test.ts": 605,
-    "apps/server/src/routes/__tests__/runtimes-account-eligibility.test.ts": 559,
+    "apps/server/src/routes/__tests__/runtimes-account-eligibility.test.ts": 552,
     "apps/server/src/routes/__tests__/runtimes-connect.test.ts": 918,
     "apps/server/src/routes/__tests__/session-recording.test.ts": 588,
     "apps/server/src/routes/__tests__/session-relay-passkeys.test.ts": 1095,

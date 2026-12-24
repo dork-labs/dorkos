@@ -63,7 +63,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 301 -> 299: a room's files status and a seat's move options moved, with the room caller (DOR-4978).
 // 299 -> 294: a person's room controls (behind the room caller) and removing a group of dead letters (behind the owner bar) moved onto the mount (DOR-4978).
 // 294 -> 292: an MCP server's switches and applying a reviewed grant change moved onto the mount, trying first then holding (DOR-4978).
-const PENDING_CEILING = 292;
+// 292 -> 290: turning a chat connection back on (front-door step-up) and keeping credits out of a chat's project (person bar) moved onto the mount (DOR-4978).
+const PENDING_CEILING = 290;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

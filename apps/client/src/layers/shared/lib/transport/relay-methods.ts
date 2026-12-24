@@ -193,7 +193,7 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async toggleRelayAdapter(id: string, enabled: boolean): Promise<{ ok: boolean }> {
-      const operation = enabled ? 'relay.enable_adapter' : 'relay.turn_off_connection';
+      const operation = enabled ? 'relay.turn_on_connection' : 'relay.turn_off_connection';
       return (await api.call(operation, { path: { id } })) as { ok: boolean };
     },
 
