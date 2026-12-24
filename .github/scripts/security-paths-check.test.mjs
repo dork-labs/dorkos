@@ -190,8 +190,8 @@ const pairs = [
     'apps/server/src/services/core/request-codex/request-code.ts',
   ],
   [
-    'apps/server/src/services/notifications/declared/sign-in-check-notifications.ts',
-    'apps/server/src/services/notifications/declaredx/sign-in-check-notifications.ts',
+    'apps/server/src/services/core/sign-in-notices/sign-in-check-notifications.ts',
+    'apps/server/src/services/core/sign-in-noticesx/sign-in-check-notifications.ts',
   ],
   ['apps/server/src/lib/process/network-fault.ts', 'apps/server/src/lib/processx/x.ts'],
   [

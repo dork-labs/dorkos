@@ -7,7 +7,7 @@
  *   a connected app (DOR-2739).
  * - `web-device-notifications.ts`: a new browser used chat from the web here
  *   (DOR-2946).
- * - `declared/sign-in-check-notifications.ts`: a passkey or authenticator app was added
+ * - `core/sign-in-notices/sign-in-check-notifications.ts`: a passkey or authenticator app was added
  *   to the owner's account, or removed from it (DOR-3647).
  * - `community-notifications.ts`: a space's teammates reached their monthly
  *   limit, or it was changed (DOR-2956).
@@ -54,7 +54,7 @@ import {
 import {
   SIGN_IN_CHECK_ENTRIES,
   type SignInCheckPayloads,
-} from './declared/sign-in-check-notifications.js';
+} from '../core/sign-in-notices/sign-in-check-notifications.js';
 import {
   SPENDING_ENTRIES,
   SPENDING_NOTIFICATION_KINDS,

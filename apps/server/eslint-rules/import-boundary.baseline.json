@@ -316,6 +316,7 @@
     "notifications -> core/approvals": 1,
     "notifications -> core/auth": 1,
     "notifications -> core/request-code": 1,
+    "notifications -> core/sign-in-notices": 1,
     "notifications -> core/turn-power": 1,
     "notifications -> core/usage": 2,
     "notifications -> extensions": 1,

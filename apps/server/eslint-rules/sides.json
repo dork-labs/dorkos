@@ -119,6 +119,7 @@
       "core/room-turn-ref",
       "core/room-worktree-name",
       "core/server-role",
+      "core/sign-in-notices",
       "core/skills-ledger",
       "core/tool-names",
       "core/untrusted-text"

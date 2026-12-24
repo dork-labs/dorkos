@@ -70,6 +70,11 @@
       "from": "core/auth/step-up/request-code.ts",
       "to": "core/request-code",
       "ticket": "DOR-5158"
+    },
+    {
+      "from": "core/auth/factors/sign-in-check-notifications.ts",
+      "to": "core/sign-in-notices",
+      "ticket": "DOR-5158"
     }
   ]
 }
