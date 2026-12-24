@@ -194,6 +194,10 @@ function applyStep(
     const now = deps.runs.get(run.id);
     if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return false;
     if (!remote.leases.isCurrentSend(run.id, send)) return false;
+    // `cancel` answers false only for an extension start it defers or cannot own
+    // (`deferCancel`, `unownedStart`). Neither reaches here: only an extension
+    // start has a start owner, `handTo` never asks `remoteHandTo` for a run with
+    // one, and an extension start with no intent is cancelled, never deferred.
     if (step.kind === 'cancel') return deps.starts.cancel(run.id, step.why);
     deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
     return true;

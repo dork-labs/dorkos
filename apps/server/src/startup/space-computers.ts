@@ -368,7 +368,8 @@ function endRemoteRunsOutOfContact(): void {
   const record = getRunRecord();
   if (!record) return;
   try {
-    const ended = endLostContact({ runs: record.store, leases: remoteRunLeases });
+    const release = (runId: string) => computerFaces()?.releaseRun(runId);
+    const ended = endLostContact({ runs: record.store, leases: remoteRunLeases, release });
     if (ended.length > 0) logger.info('[SpaceComputers] lost contact with remote runs', { ended });
   } catch (error) {
     logger.warn('[SpaceComputers] could not end remote runs out of contact', {
