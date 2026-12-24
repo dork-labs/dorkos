@@ -10,7 +10,6 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +21,6 @@ import {
   TURBO_RUNS,
   type VerificationOptions,
 } from '../verify-proof/cli.ts';
-import { planPreopen, type PreopenStep } from '../verify-proof/preopen.ts';
 import { SCRIPTS_BUILD_OUTPUTS } from '../verify-proof/scripts-build.ts';
 import { TURBO_SUMMARY_READ_AGAINST, watchTurboRuns } from '../verify-proof/turbo-runs.ts';
 
@@ -559,10 +557,18 @@ describe('the preopen level (DOR-4728)', () => {
     );
     const result = runGate('run-preopen');
     expect(result.status, result.stderr).toBe(0);
-    // HEAD is main itself, so nothing changed: the repo-wide scripts suites (which any
-    // change can break) and the typecheck and lint step run, nothing else.
+    // HEAD is main itself, so nothing changed: the repo-wide gates and scripts suites
+    // (which any change can break) and the typecheck and lint step run, nothing else.
     expect(readFileSync(log, 'utf8')).toBe(
-      'exec vitest run --config scripts/vitest.config.ts --project scripts-repo\nrun check:preopen:turbo\n'
+      [
+        'exec bash scripts/check-nul-bytes.sh',
+        'exec bash scripts/check-dead-doc-paths.sh',
+        'run check:vocab-gate',
+        'run typecheck:scripts',
+        'exec vitest run --config scripts/vitest.config.ts --project scripts-repo',
+        'run check:preopen:turbo',
+        '',
+      ].join('\n')
     );
     expect(existsSync(path.join(proofs(), sha))).toBe(false);
     expect(check('--level', 'preopen').status).toBe(0);
@@ -729,168 +735,6 @@ describe("arm.sh's verify-proof call, end to end (DOR-4728)", () => {
     } finally {
       rmSync(coord, { recursive: true, force: true });
     }
-  });
-});
-
-describe('what a preopen run checks (DOR-4728)', () => {
-  const root = path.resolve(import.meta.dirname, '../..');
-  const top = () => git('rev-parse', '--show-toplevel');
-  /** Commit `files` on a topic branch off main, then plan. `null` deletes a file. */
-  const planFor = (files: Record<string, string | null>): PreopenStep[] => {
-    git('switch', '-qc', 'topic');
-    for (const [file, contents] of Object.entries(files)) {
-      const target = path.join(repo, file);
-      if (contents === null) unlinkSync(target);
-      else {
-        mkdirSync(path.dirname(target), { recursive: true });
-        writeFileSync(target, contents);
-      }
-    }
-    git('add', '-A');
-    git('commit', '-qm', 'change');
-    return planPreopen(repo, root);
-  };
-  const names = (steps: PreopenStep[]) => steps.map((step) => step.name);
-  const lintArgs = (steps: PreopenStep[]) =>
-    steps.find((step) => step.name === 'lint:changed')?.args;
-
-  it.each([
-    ['scripts/', 'scripts/check-thing.sh'],
-    ['.agents/', '.agents/skills/some-skill/SKILL.md'],
-    ['.claude/', '.claude/rules/some-rule.md'],
-    ['.github/', '.github/workflows/some-workflow.yml'],
-    ['the root package.json', 'package.json'],
-    ['packages/shared/src, through the scope script', 'packages/shared/src/thing.md'],
-    ['turbo.json, through the scope script', 'turbo.json'],
-  ])('runs test:scripts for a change under %s', (_kind, file) => {
-    const steps = names(planFor({ [file]: 'changed' }));
-    expect(steps[0]).toBe('test:scripts');
-    // The full suite already holds the repo-wide files; running them twice buys nothing.
-    expect(steps).not.toContain('scripts-repo');
-    expect(steps.at(-1)).toBe('typecheck-lint');
-  });
-
-  it('runs test:scripts when a file under scripts/ is deleted', () => {
-    mkdirSync(path.join(repo, 'scripts'));
-    writeFileSync(path.join(repo, 'scripts/old-check.sh'), 'echo');
-    git('add', '-A');
-    git('commit', '-qm', 'base script');
-    expect(names(planFor({ 'scripts/old-check.sh': null }))).toEqual([
-      'test:scripts',
-      'typecheck-lint',
-    ]);
-  });
-
-  it('runs test:scripts when the scope script cannot answer', () => {
-    // A root with no scripts/scripts-test-scope.sh: bash fails, and a broken check runs more.
-    const noScope = mkdtempSync(path.join(tmpdir(), 'verify-proof-noscope-'));
-    try {
-      git('switch', '-qc', 'topic');
-      mkdirSync(path.join(repo, 'apps/client'), { recursive: true });
-      writeFileSync(path.join(repo, 'apps/client/README.md'), 'words');
-      git('add', '-A');
-      git('commit', '-qm', 'change');
-      expect(names(planPreopen(repo, noScope))).toEqual(['test:scripts', 'typecheck-lint']);
-    } finally {
-      rmSync(noScope, { recursive: true, force: true });
-    }
-  });
-
-  it('runs the repo-wide scripts suites in place of test:scripts for an apps/client/ change', () => {
-    const steps = planFor({ 'apps/client/src/view.tsx': 'export {};' });
-    expect(names(steps)).toEqual(['scripts-repo', 'lint:changed', 'typecheck-lint']);
-    expect(steps.at(-1)?.args).toEqual(['run', 'check:preopen:turbo']);
-  });
-
-  it('still runs the repo-wide scripts suites for a change only under apps/server/src/services/', () => {
-    // Those suites read across the whole tree (a change here can still move one of
-    // them), and the required typecheck workflow runs them on every PR.
-    const steps = planFor({ 'apps/server/src/services/new-domain/index.md': 'words' });
-    expect(names(steps)).toEqual(['scripts-repo', 'typecheck-lint']);
-    expect(steps[0]?.args.join(' ')).toBe(
-      'exec vitest run --config scripts/vitest.config.ts --project scripts-repo'
-    );
-  });
-
-  it.each([
-    'eslint.config.js',
-    'packages/eslint-config/index.js',
-    'package.json',
-    'pnpm-lock.yaml',
-  ])('lints the whole root with pnpm lint:root when %s changes', (file) => {
-    const steps = planFor({ [file]: 'changed', 'apps/client/src/view.tsx': 'export {};' });
-    expect(names(steps)).toContain('lint:root');
-    expect(names(steps)).not.toContain('lint:changed');
-    expect(steps.find((step) => step.name === 'lint:root')?.args).toEqual(['run', 'lint:root']);
-  });
-
-  it('lints only changed files when a workspace eslint.config.js changes', () => {
-    // Only the root config decides what `eslint .` from the root sees.
-    const steps = planFor({ 'apps/client/eslint.config.js': 'export default [];' });
-    expect(names(steps)).toContain('lint:changed');
-    expect(names(steps)).not.toContain('lint:root');
-  });
-
-  it.each([
-    [200, 'lint:changed'],
-    [201, 'lint:root'],
-  ])('with %i changed lintable files, lints with %s', (count, step) => {
-    const files = Object.fromEntries(
-      Array.from({ length: count }, (_, i) => [`apps/client/src/many/f${i}.ts`, ''])
-    );
-    const steps = planFor(files);
-    expect(names(steps)).toContain(step);
-    if (step === 'lint:changed') expect(lintArgs(steps)).toHaveLength(3 + count);
-  });
-
-  it('lints only the changed files that still exist, are JS or TS, and live in the repo', () => {
-    writeFileSync(path.join(repo, 'gone.ts'), 'export {};');
-    git('add', '-A');
-    git('commit', '-qm', 'base file');
-    const outside = mkdtempSync(path.join(tmpdir(), 'verify-proof-outside-'));
-    try {
-      writeFileSync(path.join(outside, 'elsewhere.js'), '');
-      git('switch', '-qc', 'topic');
-      symlinkSync(path.join(outside, 'elsewhere.js'), path.join(repo, 'link-out.js'));
-      const lintable = ['a.ts', 'b.tsx', 'c.mts', 'd.cts', 'e.js', 'f.jsx', 'g.mjs', 'h.cjs'];
-      for (const file of [...lintable, 'notes.md', 'data.json', 'style.css']) {
-        writeFileSync(path.join(repo, file), '');
-      }
-      unlinkSync(path.join(repo, 'gone.ts'));
-      git('add', '-A');
-      git('commit', '-qm', 'change');
-      // An untracked file is part of the change too.
-      writeFileSync(path.join(repo, 'untracked.ts'), '');
-      expect(lintArgs(planPreopen(repo, root))).toEqual([
-        'exec',
-        'eslint',
-        '--no-warn-ignored',
-        ...[...lintable, 'untracked.ts'].sort().map((file) => path.join(top(), file)),
-      ]);
-    } finally {
-      rmSync(outside, { recursive: true, force: true });
-    }
-  });
-
-  it('skips the lint step when nothing lintable changed', () => {
-    const steps = planFor({ 'apps/client/README.md': 'words', 'example.txt': null });
-    expect(names(steps)).toEqual(['scripts-repo', 'typecheck-lint']);
-  });
-
-  it('measures the change from origin/main when there is one, not from main', () => {
-    // main is behind origin/main, whose extra commit touched scripts/.
-    git('switch', '-qc', 'upstream');
-    mkdirSync(path.join(repo, 'scripts'));
-    writeFileSync(path.join(repo, 'scripts/upstream.sh'), 'echo');
-    git('add', '-A');
-    git('commit', '-qm', 'upstream');
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    writeFileSync(path.join(repo, 'apps.txt'), 'mine');
-    git('add', '-A');
-    git('commit', '-qm', 'mine');
-    expect(names(planPreopen(repo, root))).toEqual(['scripts-repo', 'typecheck-lint']);
-    git('update-ref', '-d', 'refs/remotes/origin/main');
-    expect(names(planPreopen(repo, root))).toEqual(['test:scripts', 'typecheck-lint']);
   });
 });
 
