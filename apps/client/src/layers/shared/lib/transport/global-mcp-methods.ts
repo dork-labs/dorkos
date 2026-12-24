@@ -47,7 +47,12 @@ export function createGlobalMcpMethods(baseUrl: string) {
       name: string,
       patch: GlobalMcpServerPatch
     ): Promise<GlobalMcpServerView> {
-      return api.call('mcpServers.update', { path: { name }, body: patch });
+      const answer = await api.call('mcp.set_global_server_access', {
+        path: { name },
+        body: patch,
+      });
+      // The document also lists the capability mount's 202 approval answer; the cast keeps today's type.
+      return answer as GlobalMcpServerView;
     },
 
     async removeGlobalMcpServer(name: string): Promise<void> {

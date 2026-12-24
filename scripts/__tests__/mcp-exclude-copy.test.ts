@@ -15,10 +15,7 @@ const SOURCE_DIRS = [
 ] as const;
 
 /** Single files on the same surfaces. */
-const SOURCE_FILES = [
-  'apps/server/src/routes/mcp-servers.ts',
-  'docs/connections/index.mdx',
-] as const;
+const SOURCE_FILES = ['docs/connections/index.mdx'] as const;
 
 /** Words that would promise the key is out of a shell's reach. */
 const OVER_CLAIMS = [/can[’']t see/i, /never sees?\b/i, /\bonly you\b/i] as const;

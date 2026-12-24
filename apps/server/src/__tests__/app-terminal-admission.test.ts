@@ -316,8 +316,8 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/devices');
     // 80 -> 81: the forced-limit seam for re-seating, test runtime only (DOR-3143).
     expect(mounts).toContain('/api/test/account-world');
-    // 81 -> 82: the MCP servers a person adds for every agent (DOR-3213).
-    expect(mounts).toContain('/api/mcp-servers');
+    // 81 -> 82: the MCP servers a person adds for every agent (DOR-3213); asked for by hand since
+    // their last route moved onto the capability mount (DOR-4978, 69 -> 68).
     // 82 -> 83: the step-up before a task change, on the bare path (DOR-3330).
     expect(mounts).toContain('/api/tasks');
     // 83 -> 84: every chat running now, ahead of `/api/sessions` (DOR-3460).
@@ -357,7 +357,7 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/runtime-control/starts/admission-fixture');
     // 68 -> 69: the owner's own view of a published page, read-only (canvas-html).
     expect(mounts).toContain('/api/page-views');
-    expect(mounts).toHaveLength(69);
+    expect(mounts).toHaveLength(68);
     const byHand = [
       '/',
       '/x/fixture',
@@ -391,6 +391,7 @@ describe('main HTTP admission through the real app', () => {
       '/api/system/load-gate/waiting',
       '/api/templates',
       '/api/mcp-config',
+      '/api/mcp-servers',
       '/api/debug/dispatches',
       '/api/debug/doc-channels',
       '/api/read-cursors/room/admission-fixture',

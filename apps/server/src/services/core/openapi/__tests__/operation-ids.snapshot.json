@@ -416,7 +416,7 @@
   "PATCH /api/config": "config.update",
   "PATCH /api/config/backups/{name}": "config.move_backup",
   "PATCH /api/connectors/connections/{connectionId}": "connectors.rename_connection",
-  "PATCH /api/mcp-servers/{name}": "mcpServers.update",
+  "PATCH /api/mcp-servers/{name}": "mcp.set_global_server_access",
   "PATCH /api/mesh/agents/{id}": "mesh.updateAgents",
   "PATCH /api/notifications": "notifications.mark_all_read",
   "PATCH /api/notifications/{id}": "notifications.mark_read",

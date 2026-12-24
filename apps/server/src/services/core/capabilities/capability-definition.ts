@@ -652,6 +652,8 @@ export function isInvalidCursor(error: unknown): boolean {
 
 /** Seal server state a confirm-first hold binds (`ConfirmFirstSheet.heldState`), for a handler to compare. */
 export { sealHeldState } from './declarations/held-state.js';
+/** What a `tryFirst` handler throws to hold its own call for the person's confirm (`try-first.ts`). */
+export { HoldForConfirmation } from './declarations/held-state.js';
 /** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
 export { callerChatOf } from './context/caller-chat.js';
 export type { RoomAuthor } from './context/room-author.js';
