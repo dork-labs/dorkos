@@ -535,7 +535,7 @@ export const RoomCanvasDiffReviewSchema = z.object({
 export type RoomCanvasDiffReview = z.infer<typeof RoomCanvasDiffReviewSchema>;
 
 /**
- * What `PUT /api/rooms/{id}/canvas/{documentId}/diff` answers.
+ * What `PUT /api/rooms/{id}/canvas/documents/{documentId}/diff` answers.
  *
  * **A conflict is control flow, not a failure**, exactly as it is on the
  * session diff: the file moved underneath the review, so the answer carries

@@ -60,13 +60,13 @@ import {
   adapterResult,
   cardConnection,
   noOwnerRefusal,
-  quotedName,
   secretWriter,
   sendAdapterError,
   settingName,
   settingNamesText,
 } from './relay-adapter-http.js';
 import { holdForStepUp } from './step-up-guard.js';
+import { quotedName } from '../services/relay/bus-doors/connection-sheet-name.js';
 import {
   addedListIds,
   grantEffect,

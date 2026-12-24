@@ -8,6 +8,46 @@ import { isFloorArea } from '@dorkos/shared/permissions';
 
 const WORK_QUEUE_CAPABILITY = /^work-queue\./;
 
+/** What the permission catalog says about one action, as the Always allow write checks it. */
+export interface SettableActionInfo {
+  /** The action's own area, or `null` for an action with no permission of its own. */
+  area: string | null;
+  /** Whether the action asks every time, so it is never Allowed. */
+  alwaysAsks?: boolean;
+}
+
+/** The live permission catalog, by action id; unset in a process that has none. */
+let actionLookup: ((capabilityId: string) => SettableActionInfo | undefined) | undefined;
+
+/**
+ * Hand over (or clear) the live permission catalog the Always allow write validates against
+ * (`PermissionService.setAgent`), so a card offers it only for an action that write accepts.
+ *
+ * @param next - The action's catalog entry by id, read at each call; `undefined` clears it.
+ */
+export function setSettableActionLookup(
+  next: ((capabilityId: string) => SettableActionInfo | undefined) | undefined
+): void {
+  actionLookup = next;
+}
+
+/**
+ * Whether the Always allow write would accept this action: in the catalog, with an area of its own
+ * that is not a floor area, and not one that asks every time. A card filed under a marked turn's
+ * hold for an action with no area of its own (a room post) is not one. With no catalog wired, the
+ * write still validates, so the rules above decide alone.
+ */
+function actionTakesASetting(capabilityId: string): boolean {
+  if (!actionLookup) return true;
+  const action = actionLookup(capabilityId);
+  return (
+    action !== undefined &&
+    action.area !== null &&
+    !isFloorArea(action.area) &&
+    action.alwaysAsks !== true
+  );
+}
+
 /**
  * Whether a card may offer "Always allow" (spec `agent-permissions` D7): DorkOS
  * knows which agent asked, the action has an area, that area is not a floor
@@ -71,6 +111,8 @@ export function isAlwaysOffered(row: {
     row.capabilityId !== 'permissions.change' &&
     // Work-queue cards bind one exact change, so a standing yes would skip the
     // person on the next one. A regex, because a caller may omit the id.
-    !WORK_QUEUE_CAPABILITY.test(row.capabilityId)
+    !WORK_QUEUE_CAPABILITY.test(row.capabilityId) &&
+    // The card's area is where the gate filed it; the write checks the action's own.
+    actionTakesASetting(row.capabilityId)
   );
 }

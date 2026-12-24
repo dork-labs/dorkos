@@ -82,6 +82,7 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.halt': { out: 'a person’s route; the room gets a line DorkOS writes' },
   'rooms.halt_agent': { out: 'a person’s route; the room gets a line DorkOS writes' },
   'rooms.promote_hold': { out: 'a person’s route; reorders a wait, carries no words' },
+  'rooms.update_canvas_diff': { out: 'a person’s route; writes their reviewed file, no room line' },
   'relay.create_binding': { out: 'asks in every marked turn already (`binding_create`)' },
   'relay.update_binding': { out: 'may only narrow a chat route; a widening is refused' },
   'relay.widen_binding': { out: 'only the person widens a chat route' },

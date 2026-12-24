@@ -3,7 +3,9 @@
  * {@link RoomCanvasService} (spec `room-canvas` §4). Its three JSON reads (the
  * list, one document, a worktree diff's two copies) are `rooms.list_canvas`,
  * `rooms.read_canvas_document` and `rooms.read_canvas_diff` on the capability
- * mount (DOR-4978, `services/rooms/doors/room-canvas-read-doors.ts`).
+ * mount (DOR-4978, `services/rooms/doors/room-canvas-read-doors.ts`), and
+ * putting a reviewed file back is `rooms.update_canvas_diff` on the review's
+ * own path (`room-canvas-diff-write-door.ts`).
  *
  * **Mounted under the rooms router**, so `:id` is the room and every route here
  * inherits the caller resolution the rest of that file describes: an agent
@@ -17,12 +19,11 @@
  * such room". The service enforces it on every method; these handlers add no
  * rule of their own.
  *
- * **The five writing routes refuse an archived room; the four reads do not.**
+ * **The five writing routes refuse an archived room; the media read does not.**
  * That asymmetry is the whole point of archiving: the record survives, the
  * activity stops.
  *
- * **Two of the eight are a PERSON's**: saying what you are looking at, and the
- * review of somebody else's working copy. Both refuse an agent 403
+ * **Saying what you are looking at is a PERSON's**: it refuses an agent 403
  * `PEOPLE_ONLY`, through the same predicate `PUT /:id/files/content` uses.
  *
  * @module routes/room-canvas
@@ -38,19 +39,7 @@ import {
   OpenCanvasDocumentRequestSchema,
   UpdateCanvasDocumentRequestSchema,
 } from '@dorkos/shared/room-schemas';
-import { RoomCanvasDiffWriteRequestSchema } from '@dorkos/shared/room-files';
-import {
-  getRoomFilesService,
-  getRoomService,
-  RoomError,
-  tryGetRoomRepoService,
-} from '../services/rooms/index.js';
-import {
-  REVIEWING_IS_A_PERSONS,
-  writeCanvasDiffReview,
-  type CanvasDiffReviewDeps,
-} from '../services/rooms/canvas/canvas-diff-review.js';
-import { canvasDiffReviewDeps } from '../services/rooms/canvas/read-room-canvas.js';
+import { getRoomService, RoomError } from '../services/rooms/index.js';
 import {
   findRoomCanvasMedia,
   roomPageHeaders,
@@ -355,54 +344,6 @@ router.post('/:documentId/editing', (c) => {
         c.req.param('documentId'),
         body.editing
       )
-    );
-  });
-});
-
-/**
- * The seams the review writes through, resolved per call.
- *
- * Late rather than captured, for the reason every other late resolution in this
- * domain gives: the repo and files services are registered further into boot
- * than this router is, and an install with no repo machinery answers `null`
- * forever — which is exactly right, because then no room has working copies and
- * there is nothing to review.
- */
-function reviewDeps(): CanvasDiffReviewDeps {
-  return canvasDiffReviewDeps({
-    rooms: getRoomService(),
-    files: getRoomFilesService,
-    worktreesPath: (roomId) => tryGetRoomRepoService()?.worktreesPathFor(roomId) ?? null,
-  });
-}
-
-/**
- * PUT /:documentId/diff — put a reviewed file back in the member's working copy.
- * Reading the two copies is `rooms.read_canvas_diff` on the capability mount, at
- * `/:id/canvas/documents/:documentId/diff` (DOR-4978).
- *
- * **Still a hand route** (DOR-4978): a write on the mount needs a network-reach
- * row in the signed baseline (`http/hand-routes/network-reach.baseline.json`).
- *
- * How turning a hunk down lands: the whole file, conditional on the hash the
- * diff was computed against. A file the agent changed in between comes back
- * `ok: false` with what it holds now — a conflict is control flow, and the
- * screen recomputes rather than clobbering work that carried on.
- *
- * **A person's** (403 `PEOPLE_ONLY`), on the same instrument
- * `PUT /:id/files/content` uses: this writes into a colleague's checkout, and an
- * agent doing that leaves that colleague dirty — the state their own merge then
- * refuses. Any member who is a person may do it, not only the owner — the
- * ownership line is drawn at the MERGE and nowhere else. Archived rooms refuse
- * it too, like every other canvas write.
- */
-router.put('/:documentId/diff', (c) => {
-  const body = parseOrRefuse(c, RoomCanvasDiffWriteRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'PUT /:id/canvas/:documentId/diff', async (caller) => {
-    requireCanvasAccess(c, caller, { write: true, personOnly: REVIEWING_IS_A_PERSONS });
-    return c.json(
-      await writeCanvasDiffReview(reviewDeps(), roomOf(c), c.req.param('documentId'), body)
     );
   });
 });

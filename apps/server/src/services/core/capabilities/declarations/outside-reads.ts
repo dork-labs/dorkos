@@ -40,6 +40,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.read_canvas_document': 'outside',
   // A person's alone (an agent gets 403): the file changes an agent made, for a person's review.
   'rooms.read_canvas_diff': 'outside',
+  // A person's too: on a conflict it answers the file as an agent left it.
+  'rooms.update_canvas_diff': 'outside',
   // ── Text a third party wrote ───────────────────────────────────────────────
   // A watch's label and its app's name are the mini app's words (one-wake §6.3, K4).
   'wakes.list': 'outside',
