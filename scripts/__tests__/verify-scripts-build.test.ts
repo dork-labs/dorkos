@@ -42,25 +42,34 @@ beforeEach(() => {
 afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
 describe('the local scripts build prerequisite (DOR-4995)', () => {
-  it('runs the existing repo-wide scripts lane with no dist when the change is outside scripts scope', () => {
+  it('builds first on a cold checkout outside scripts scope too, for typecheck:scripts', () => {
     write('apps/client/README.md', 'words');
     expect(planPreopen(repo, root).map(({ name }) => name)).toEqual([
+      'scripts-build',
+      'nul-bytes',
+      'dead-doc-paths',
+      'vocab-gate',
+      'typecheck:scripts',
       'scripts-repo',
       'typecheck-lint',
     ]);
+    write('.git/info/exclude', 'packages/*/dist/\n');
+    for (const file of SCRIPTS_BUILD_OUTPUTS) write(file, '');
+    expect(planPreopen(repo, root)[0]?.name).toBe('nul-bytes');
   });
 
   it('prepares the full scripts suite on a cold checkout and when a dependency is missing', () => {
     write('scripts/check-thing.ts', 'export {};');
     const plan = () => planPreopen(repo, root);
-    expect(plan().slice(0, 2)).toEqual([
-      build,
-      { name: 'test:scripts', args: ['run', 'test:scripts'] },
-    ]);
+    expect(plan()[0]).toEqual(build);
+    expect(plan()[4]).toEqual({ name: 'test:scripts', args: ['run', 'test:scripts'] });
 
     write('.git/info/exclude', 'packages/*/dist/\n');
     for (const file of SCRIPTS_BUILD_OUTPUTS) write(file, '');
     expect(plan().map(({ name }) => name)).toEqual([
+      'nul-bytes',
+      'dead-doc-paths',
+      'vocab-gate',
       'test:scripts',
       'lint:changed',
       'typecheck-lint',
@@ -87,10 +96,17 @@ describe('the local scripts build prerequisite (DOR-4995)', () => {
     };
     expect(await runPreopen(steps, exec('scripts-build'))).toBe(3);
     expect(ran.splice(0)).toEqual(['scripts-build']);
+    const gates = ['nul-bytes', 'dead-doc-paths', 'vocab-gate'];
     expect(await runPreopen(steps, exec('lint:changed'))).toBe(3);
-    expect(ran.splice(0)).toEqual(['scripts-build', 'test:scripts', 'lint:changed']);
+    expect(ran.splice(0)).toEqual(['scripts-build', ...gates, 'test:scripts', 'lint:changed']);
     expect(await runPreopen(steps, exec())).toBe(0);
-    expect(ran).toEqual(['scripts-build', 'test:scripts', 'lint:changed', 'typecheck-lint']);
+    expect(ran).toEqual([
+      'scripts-build',
+      ...gates,
+      'test:scripts',
+      'lint:changed',
+      'typecheck-lint',
+    ]);
   });
 
   it.each([

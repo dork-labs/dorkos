@@ -50,7 +50,9 @@ export const LADDER: readonly Stage[] = [
   {
     name: 'preopen',
     when: 'never on its own; optional, for debugging before a PR',
-    runs: 'the scripts suites in scope, typecheck and lint of affected packages; no package tests',
+    runs:
+      'the NUL-byte, dead-doc-path and vocab gates, the scripts typecheck and suites in scope, ' +
+      'typecheck and lint of affected packages, and the tool census tests when tools change',
     command: ['node', 'scripts/verify-proof/cli.ts', 'run-preopen'],
   },
   {
