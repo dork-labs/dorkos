@@ -151,13 +151,9 @@ export class RemoteRunRules {
    * push a new copy to each whose rules came out different (G9).
    *
    * @param agentId - The agent.
-   * @param options - `stricter: false` for a resume, the one change that loosens a copy (W19).
    * @returns The runs a new copy was sent for.
    */
-  async agentChanged(
-    agentId: string,
-    options: { readonly stricter?: boolean } = {}
-  ): Promise<string[]> {
+  async agentChanged(agentId: string): Promise<string[]> {
     const pushed: string[] = [];
     for (const [runId, kept] of [...this.kept]) {
       if (kept.inputs.agentId !== agentId) continue;
@@ -170,9 +166,33 @@ export class RemoteRunRules {
       if (channel === null) continue;
       // A background copy is re-signed as a renewal is: never past its deadline, none once it passed.
       // Stricter by construction (the level only tightens): unacknowledged in 5 s, the run stops.
-      // Only a resume loosens one, and it stops nothing.
-      const stricter = options.stricter ?? true;
-      const put = await this.deps.rules().putRules(channel, view.run, undefined, { stricter });
+      const put = await this.deps
+        .rules()
+        .putRules(channel, view.run, undefined, { stricter: true });
+      if (put.ok) pushed.push(runId);
+    }
+    return pushed;
+  }
+
+  /**
+   * The agent was paused or resumed (W19): push every live run of it a new
+   * copy, which carries `paused` from the space's pause now. A pause is a
+   * stricter change; a resume, the one change that loosens a copy, is not.
+   *
+   * @param agentId - The agent.
+   * @param paused - Whether it is paused now.
+   * @returns The runs a new copy was sent for.
+   */
+  async pauseChanged(agentId: string, paused: boolean): Promise<string[]> {
+    const pushed: string[] = [];
+    for (const [runId, kept] of [...this.kept]) {
+      if (kept.inputs.agentId !== agentId) continue;
+      const view = this.deps.rules().views.live(runId);
+      const channel = view ? this.deps.channel(view.run.computerId) : null;
+      if (!view || channel === null) continue;
+      const put = await this.deps
+        .rules()
+        .putRules(channel, view.run, undefined, { stricter: paused });
       if (put.ok) pushed.push(runId);
     }
     return pushed;

@@ -202,7 +202,7 @@ export function composeRemotePauses(input: RemotePausesInput): RemotePauses {
   setRemotePauseHook((agentId, paused) => {
     // The copy and the pause go side by side: neither waits on the other's answer.
     const told = Promise.all([
-      remoteRunRules()?.agentChanged(agentId, { stricter: paused }),
+      remoteRunRules()?.pauseChanged(agentId, paused),
       pauses.changed(agentId, paused),
     ]);
     void told.catch((error: unknown) => {

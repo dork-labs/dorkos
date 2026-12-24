@@ -202,7 +202,7 @@ describe('a pause on the copy (W19)', () => {
     await startRun(2, OTHER);
     expect(putsFor(1)[0]?.rules.paused).toBeUndefined();
     pausedAgents.add(AGENT);
-    expect(await kept.agentChanged(AGENT)).toEqual([runId(1)]);
+    expect(await kept.pauseChanged(AGENT, true)).toEqual([runId(1)]);
     expect(putsFor(1).at(-1)?.rules.paused).toBe(true);
     expect(putsFor(2)).toHaveLength(1);
     const told: UnacknowledgedPut[] = [];
@@ -210,7 +210,7 @@ describe('a pause on the copy (W19)', () => {
     const refused: RelayError = { status: 409, code: 'conflict', message: 'Refused.' };
     channel = { computerId: COMPUTER, sendControl: async () => ({ ok: false, error: refused }) };
     pausedAgents.delete(AGENT);
-    expect(await kept.agentChanged(AGENT, { stricter: false })).toEqual([]);
+    expect(await kept.pauseChanged(AGENT, false)).toEqual([]);
     expect(told).toEqual([expect.objectContaining({ runId: runId(1), stricter: false })]);
   });
 
@@ -219,7 +219,7 @@ describe('a pause on the copy (W19)', () => {
     await startRun(1);
     expect(putsFor(1)[0]?.rules.paused).toBe(true);
     pausedAgents.delete(AGENT);
-    expect(await kept.agentChanged(AGENT, { stricter: false })).toEqual([runId(1)]);
+    expect(await kept.pauseChanged(AGENT, false)).toEqual([runId(1)]);
     expect(putsFor(1).at(-1)?.rules.paused).toBeUndefined();
   });
 });
