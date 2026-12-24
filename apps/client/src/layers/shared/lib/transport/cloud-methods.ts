@@ -99,8 +99,8 @@ export function createCloudMethods(baseUrl: string) {
       return api.call('cloud.get_account_link', {});
     },
 
-    cancelCloudLink(): Promise<CloudLinkStatus> {
-      return api.call('cloud.cancel_link_flow', {});
+    async cancelCloudLink(): Promise<CloudLinkStatus> {
+      return (await api.call('cloud.cancel_link_flow', {})) as CloudLinkStatus;
     },
 
     unlinkCloud(): Promise<{ ok: boolean }> {
@@ -111,8 +111,8 @@ export function createCloudMethods(baseUrl: string) {
       return (await api.call('cloud.link_summary', {})) as CloudLinkSummary;
     },
 
-    checkCloudLink(): Promise<CloudLinkSummary> {
-      return api.call('cloud.check_account_link', {});
+    async checkCloudLink(): Promise<CloudLinkSummary> {
+      return (await api.call('cloud.check_account_link', {})) as CloudLinkSummary;
     },
 
     async getCloudPlan(): Promise<CloudPlanResponse> {

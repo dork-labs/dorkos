@@ -9,7 +9,7 @@
  *
  * @module services/runtimes/claude-code/sessions/session-pump-contract
  */
-import type { Query, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { Query, SDKMessage, SDKMessageOrigin } from '@anthropic-ai/claude-agent-sdk';
 import type { SessionEndReason, SessionWarmth } from '@dorkos/shared/agent-runtime';
 import type { BackgroundEndReason } from '@dorkos/shared/additional-context';
 import type { HeldUserPrompt } from '../sdk/sdk-utils.js';
@@ -342,6 +342,12 @@ export interface PumpWorkEnding {
   at: number;
 }
 
+/** What a steer into the open turn did (`SessionPump.steer`). */
+export type PumpSteerOutcome = 'delivered' | 'no-open-turn' | 'stream-closed';
+
+/** What a stage onto the held stream did (`SessionPump.stage`). */
+export type PumpStageOutcome = 'delivered' | 'no-process' | 'stream-closed';
+
 /** One message being dispatched into the pump. */
 export interface PumpDispatch {
   /** The person's words, exactly as they will reach the model. */
@@ -359,6 +365,8 @@ export interface PumpDispatch {
   messageId: string;
   /** Optional synchronous, owned first-response preparation for this prompt. */
   beforeSend?: (() => boolean | void) | undefined;
+  /** The SDK `origin` when the words did not come from the owner typing (`message-origin.ts`). */
+  origin?: SDKMessageOrigin | undefined;
 }
 
 /** Everything a pump needs to own one session's process. */

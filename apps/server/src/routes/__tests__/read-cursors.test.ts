@@ -54,7 +54,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-import { composedListener, withReadState } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import {
   createRoomSubsystem,
   setRoomService,
@@ -76,7 +76,7 @@ import {
 const admission = new MainRequestAdmission();
 
 // The PUT is `read-cursors.advance` on the capability mount (DOR-4978).
-const testServer = listeningServer(composedListener(admission, withReadState()));
+const testServer = listeningServer(composedListener(admission, withRoomDoors({}, true)));
 
 /** Port of the file-scoped listener shared by Supertest and the raw SSE client. */
 function testServerPort(): number {

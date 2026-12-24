@@ -121,3 +121,24 @@ it.each(ORIGINS)(
     expect(tierOf(intentRun)).toBe(tierOf(wordsRun));
   }
 );
+
+it('a watcher’s wake /compact into a wake-only chat keeps the stricter ceiling the face adds', async () => {
+  // A scheduled run's chat, bound here: only a wake reaches it, and nobody attends it (O14).
+  vi.spyOn(runtimeRegistry, 'getSessionLaunchOrigin').mockReturnValue('schedule');
+  vi.spyOn(runtimeRegistry, 'getSessionBindings').mockImplementation(
+    (ids) => new Map(ids.map((id) => [id, { runtime: inner.type }] as const)) as never
+  );
+  await handOver(
+    {
+      cwd: FOLDER,
+      origin: { kind: 'watcher-wake' },
+      tier: 'owner',
+      commandIntent: { id: 'compact' },
+    },
+    () => inner.executeCommandIntent.mock.calls.length > 0
+  );
+
+  const [, , intentOpts] = inner.executeCommandIntent.mock.calls[0]!;
+  // The start carried no ceiling: the one the turn runs under is the wake's ask stop.
+  expect(intentOpts?.permissionCeiling).toEqual({ asks: 'always', reach: 'edit' });
+});

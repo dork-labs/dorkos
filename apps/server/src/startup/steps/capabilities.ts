@@ -24,6 +24,7 @@ import { logger } from '../../lib/logger.js';
 import { auditCapabilityDeps } from '../../services/record/audit/index.js';
 import { createDorkLinkLookups } from '../../services/core/links/link-lookups.js';
 import { callerViewer } from '../../services/rooms/service/room-caller-author.js';
+import { roomDomainDeps } from '../../services/communities/index.js';
 import { sessionExists } from '../../services/session/launch/session-exists.js';
 import { kitDepsFor } from './capability-wiring/kit-wiring.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
@@ -57,22 +58,15 @@ import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
 import { wireReadScope } from './permissions/trusted-sources-wiring.js';
 import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
 import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
-import {
-  connectorRuntimeConsumer,
-  connectorRuntimeHeaders,
-} from '../../services/runtimes/connector-tools.js';
+import { connectorRuntimeConsumer } from '../../services/runtimes/connector-tools.js';
 import { connectorThreadKeys } from '../../services/connectors/principal/thread-keys.js';
 import { getExtensionConnectionServices } from '../../services/connectors/extensions/extension-connections-seam.js';
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
 import { env } from '../../env.js';
 import { chatTurnCapabilityDeps } from './work-graph.js';
-import { createDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-probe.js';
 import { configureDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-scenario.js';
-import type {
-  ConnectorRuntimeRequestProbe,
-  ConnectorRuntimeExecutionProbe,
-} from '../../routes/test-control.js';
+import { wireTestRuntimeProbes } from './test-runtime/connector-probes.js';
 import { ConnectorEventAccessQueryService } from '../../services/connectors/events/access-query-service.js';
 import type { WireConnectorEventsAndApprovalsResult } from './connector-events-approvals.js';
 import type { MountCoreRoutesResult } from './core-routes.js';
@@ -85,6 +79,7 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { ServerRefs } from '../server-refs.js';
 import { globalMcpPersonDepsFor } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
+import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { telemetryDestinationDepsFor } from './capability-wiring/telemetry-destination-deps.js';
 import { publishingDepsFor } from './capability-wiring/publishing-deps.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
@@ -109,10 +104,11 @@ import {
   projectComputerPlacement,
   projectComputerPlacementById,
 } from '../../routes/computer-placement.js';
-import { agentPersonaDeps } from './agent-persona-deps.js';
+import { agentDoorDeps } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
+import { localBrowserDoorDepsOf } from '../../services/core/runtime-doors/local-browser-doors.js';
 
 /** What {@link composeCapabilities} reads from the startup steps before it. */
 export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
@@ -259,13 +255,12 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       connectorDeps: {
         registry: connectorRegistry,
         catalog: (input) =>
-          connectorOperatorQueries.catalog({
-            ...input,
-            includeAuthenticationSetup: false,
-          }),
+          connectorOperatorQueries.catalog({ ...input, includeAuthenticationSetup: false }),
         ...(refs.adapterManager && { relay: refs.adapterManager }),
       },
       localBrowserDeps: localBrowserService,
+      // The Agent browser's human controls on the mount (DOR-4978), where its hand routes ran.
+      ...localBrowserDoorDepsOf(localBrowserService, deps.localBrowserProfiles),
       connectorExecutionDeps: {
         authorization: connectorAuthorization,
         broker: connectorBroker,
@@ -289,7 +284,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // `mcp.import` fallback closure narrows `meshCore`.
       ...(mcpDeps && { mcpDeps }),
       // The MCP servers a person adds for every agent, on their REST paths (DOR-4978).
-      ...globalMcpPersonDepsFor(deps, () => refs.meshCore),
+      ...globalMcpPersonDepsFor(deps, () => refs.meshCore, readOwnerAccount),
       // Where usage data goes, on `/api/telemetry-destinations` (DOR-5000).
       ...telemetryDestinationDepsFor(telemetryDestinations),
       ...publishingDepsFor(() => refs.meshCore, roomStore), // published pages (publish-and-share §8)
@@ -312,15 +307,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).
       ...routeDoorDeps(deps),
-      // The rooms domain (room-participation spec §10.2, §10.3): the verbs an
-      // agent has in the rooms it belongs to. The SAME service instances the
-      // REST routes and the trigger dispatcher hold — one set of membership
-      // rules, one cascade guard, one budget, one merge queue, whichever surface
-      // reaches them.
-      roomDeps: { rooms: roomService, merges: roomMerges, repos: roomRepos },
-      // How a saved note learns which room it was written in (DOR-632), derived for the
-      // CALLING session so a model cannot name its own provenance.
-      memoryDeps: { roomLabelForSession: (id: string) => roomService.roomLabelForSession(id) },
+      // The rooms domain, the room list on the mount and a note's room label (one set of
+      // membership rules, one cascade guard, one budget, one merge queue, whichever surface).
+      ...roomDomainDeps(roomService, roomMerges, roomRepos),
       ...memoryTidyDepsFor(() => refs.meshCore), // the memory tidy and its doors (DOR-4308)
       // `audit.verify`: anyone may check the audit log's chain (spec `audit-trail`).
       auditDeps: {
@@ -330,7 +319,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       },
       // `agent.pause` / `agent.resume`: anyone may stop any agent (spec `audit-trail` PR5).
       agentPauseDeps: { pauses: agentPauses },
-      agentHomeDeps: agentPersonaDeps, // a persona move finds its agent (DOR-4978)
+      // A persona move finds its agent (DOR-4978); who may send to it directly (DOR-5314).
+      ...agentDoorDeps(db, () => refs.meshCore),
       // `approvals.withdraw`: an agent takes back its own waiting request (DOR-4586).
       approvalWithdrawDeps: { db },
       // `link.resolve`: what a `/r/<dork-uri>` link opens, for the caller (DOR-5046).
@@ -500,102 +490,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       });
     }
     if (env.DORKOS_TEST_RUNTIME) {
-      // Same original boot service and managed-turn lifecycle as the connector probes below.
-      // Fixed log-only Doc workflow: no model call, arbitrary tool dispatch or extra authority policy.
-      configureDocFrameSdkProbe(
-        createDocFrameSdkProbe({
-          enabled: true,
-          tools: {
-            principals: scopedPrincipals,
-            listenerUrl: refs.connectorRuntimeMcpListener.url,
-            agentToolsUrl: refs.connectorRuntimeMcpListener.agentUrl,
-            isConnectorCapabilityId: isConnectorRuntimeCapabilityId,
-          },
-          channels: docChannelHttp.channels,
-          bindProbeSession: async (sessionId, agentPath) => {
-            await runtimeRegistry.persistSessionRuntime(
-              sessionId,
-              'claude-code',
-              { kind: 'test-harness' },
-              agentPath
-            );
-          },
-        })
-      );
-      const callRuntimeConnectorTool = async (input: {
-        readonly sessionId: string;
-        readonly agentPath: string;
-        readonly signal: AbortSignal;
-        readonly name: 'connectors.request_connection' | 'connectors.execute_read';
-        readonly arguments: Record<string, unknown>;
-      }) => {
-        await runtimeRegistry.persistSessionRuntime(
-          input.sessionId,
-          'claude-code',
-          { kind: 'test-harness' },
-          input.agentPath
-        );
-        let ownsBinding = true;
-        const binding = await connectorRuntimePrincipals.openTurn(
-          {
-            runtime: 'claude-code',
-            canonicalSessionId: input.sessionId,
-            agentPath: input.agentPath,
-            canonicalCwd: input.agentPath,
-            signal: input.signal,
-          },
-          { isCurrent: () => ownsBinding && !input.signal.aborted }
-        );
-        const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
-          import('@modelcontextprotocol/sdk/client/index.js'),
-          import('@modelcontextprotocol/sdk/client/streamableHttp.js'),
-        ]);
-        const client = new Client(
-          { name: 'dorkos-e2e-connector-request', version: '1.0.0' },
-          { capabilities: {} }
-        );
-        try {
-          await client.connect(
-            new StreamableHTTPClientTransport(new URL(refs.connectorRuntimeMcpListener!.url), {
-              requestInit: {
-                headers: connectorRuntimeHeaders({
-                  bearer: binding.bearer,
-                  runtime: 'claude-code',
-                  canonicalCwd: input.agentPath,
-                }),
-              },
-            })
-          );
-          return await client.callTool(
-            {
-              name: input.name,
-              arguments: input.arguments,
-            },
-            undefined,
-            { signal: input.signal, timeout: 120_000 }
-          );
-        } finally {
-          ownsBinding = false;
-          await client.close().catch(() => {});
-          await connectorRuntimePrincipals.revoke(binding.bindingId, 'turn_terminal');
-        }
-      };
-      const runtimeRequestProbe: ConnectorRuntimeRequestProbe = (input) =>
-        callRuntimeConnectorTool({
-          ...input,
-          name: 'connectors.request_connection',
-          arguments: { ...input.request },
-        });
-      const runtimeExecutionProbe: ConnectorRuntimeExecutionProbe = (input) =>
-        callRuntimeConnectorTool({
-          ...input,
-          name: 'connectors.execute_read',
-          arguments: { ...input.target },
-        });
-      if (deps.testControl) {
-        deps.testControl.connectorRequestProbe = () => runtimeRequestProbe;
-        deps.testControl.connectorExecutionProbe = () => runtimeExecutionProbe;
-      }
+      wireTestRuntimeProbes({
+        principals: connectorRuntimePrincipals,
+        scopedPrincipals,
+        listener: refs.connectorRuntimeMcpListener,
+        channels: docChannelHttp.channels,
+        testControl: deps.testControl,
+      });
     }
     logger.info('[Connectors] Runtime execution listener initialized');
   }

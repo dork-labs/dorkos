@@ -220,7 +220,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     management: {
       registry: connectorRegistry,
       reviews: connectorManagementReviews,
-      reconciliation: connectorReconciliation,
       ...connectorOwnerBoundary,
     },
     resources: {

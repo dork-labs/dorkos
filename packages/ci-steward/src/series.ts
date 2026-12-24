@@ -34,6 +34,7 @@ export function trimRun(r: Record<string, unknown>): Run {
     created_at: String(r.created_at),
     updated_at: String(r.updated_at),
     run_attempt: Number(r.run_attempt ?? 1),
+    ...(typeof r.run_started_at === 'string' ? { run_started_at: r.run_started_at } : {}),
     head_branch: typeof r.head_branch === 'string' ? r.head_branch : null,
     head_sha: String(r.head_sha),
     ...(/^bisect [0-9a-f]{40} for run \d+$/.test(String(r.display_title ?? ''))

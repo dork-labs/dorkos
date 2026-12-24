@@ -51,6 +51,7 @@ import type { TaskModeUndoTransport, TaskRunPageTransport } from './transport-ta
 import type { GlobalMcpTransport } from './transport-global-mcp.js';
 import type { PagesTransport } from './transport-pages.js';
 import type { ProgramsTransport } from './transport-programs.js';
+import type { SendPolicyTransport } from './transport-send-policy.js';
 import type { ShellCheckTransport } from './transport-shell-check.js';
 import type { TelemetryCardTransport } from './transport-telemetry-card.js';
 import type { TelemetryDestinationsTransport } from './transport-telemetry-destinations.js';
@@ -116,6 +117,7 @@ export interface TransportSlices
     TaskRunPageTransport,
     GlobalMcpTransport,
     ProgramsTransport,
+    SendPolicyTransport,
     PagesTransport,
     ShellCheckTransport,
     TelemetryCardTransport,

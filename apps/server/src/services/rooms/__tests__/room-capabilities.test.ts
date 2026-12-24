@@ -164,13 +164,13 @@ describe('the rooms capability domain', () => {
 
   describe('what it declares', () => {
     it('advertises its tools under these names, none in the tokenless carve-out', () => {
-      // Tier, area and MCP servers per verb are pinned for every capability by
-      // `core/capabilities/__tests__/capability-pin-census.json`. What it does not
-      // hold is pinned here: the tool name each verb answers to, and that no room
-      // verb answers a tokenless caller. Every one returns other people's
-      // messages, a roster, or which rooms the operator is in: the shape of
-      // somebody's install, which every other way to read asks for something first.
-      expect(roomsDomain.capabilities.map((c) => `${c.id} ${c.surfaces.mcp?.toolName}`)).toEqual([
+      // Tier, area and MCP servers per verb are pinned by `capability-pin-census.json`. Pinned
+      // here: each tool's name (HTTP-only room controls have none), and that no room verb
+      // answers a tokenless caller. Every one returns other people's messages, a roster, or
+      // which rooms the operator is in: the shape of somebody's install, which every other way
+      // to read asks for something first.
+      const tools = roomsDomain.capabilities.filter((c) => c.surfaces.mcp);
+      expect(tools.map((c) => `${c.id} ${c.surfaces.mcp?.toolName}`)).toEqual([
         'rooms.post post_to_room',
         'rooms.react react_to_room_entry',
         'rooms.merge merge_to_room_main',
@@ -203,11 +203,8 @@ describe('the rooms capability domain', () => {
       const whole = composeCapabilityRegistryForDocs();
 
       expect(whole.get('rooms.post')).toBeDefined();
-      expect(
-        whole.capabilities.filter(
-          (capability) => capability.surfaces.mcp?.toolName === 'post_to_room'
-        )
-      ).toHaveLength(1);
+      const posts = whole.capabilities.filter((c) => c.surfaces.mcp?.toolName === 'post_to_room');
+      expect(posts).toHaveLength(1);
     });
 
     it('serves the tool names in the Rooms area through the catalog', () => {

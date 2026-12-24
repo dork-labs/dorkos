@@ -43,6 +43,12 @@ export const sessionMetadata = sqliteTable(
     // person's chat, a chat the server placed itself, or one bound before this
     // column existed.
     launchedBy: text('launched_by'),
+    // What an agent-launched chat started with from the chat that launched it (spec `fewer-asks`
+    // item 12): `clean` when the launcher held no mark, `carried` when it starts with the
+    // launcher's mark, `cleared` when a person's yes cleared that mark, `legacy` for a row from
+    // before this column. Written once at launch, first-write-wins, never overwritten, and kept on
+    // a rename like `launchOrigin`. NULL on an agent's launch = not known: read as cleared.
+    spinOffStart: text('spin_off_start', { enum: ['clean', 'carried', 'cleared', 'legacy'] }),
     // The episode `resetsAt` (else `since`) of the last usage limit core resumed
     // this session from by itself (spec `claude-account-fleet` D9 "Wait, then
     // resume by itself"): at most one automatic resume per window reset. Kept

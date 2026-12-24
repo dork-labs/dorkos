@@ -81,6 +81,8 @@ function wiring(over: Partial<SessionRelayWiring> = {}): SessionRelayWiring {
     },
     remoteAccessOn: () => true,
     handOverTurn: () => undefined,
+    stopTurn: vi.fn(async () => ({ outcome: 'acked' as const, runtime: 'claude-code' })),
+    answerTurn: vi.fn(() => true),
     ...over,
   };
 }
@@ -129,6 +131,29 @@ describe('liveRelayDeps', () => {
       row: null,
       ownedBy: { room: false, task: false, beat: false },
     });
+  });
+
+  it('stops and answers only through the turn port start-up hands in, never the runtime', async () => {
+    const interruptQuery = vi.fn();
+    const stoppable = { ...runtime, interruptQuery } as never;
+
+    // Unwired, which the relay never serves under: both fail closed.
+    const bare = liveRelayDeps(() => null);
+    await expect(bare.stopTurn(CHAT, stoppable)).rejects.toThrow();
+    await expect(bare.answerTool(CHAT, 'tool-1', true, {})).resolves.toBe(false);
+
+    const wired = wiring();
+    const deps = liveRelayDeps(() => wired);
+    await expect(deps.stopTurn(CHAT, stoppable)).resolves.toMatchObject({ outcome: 'acked' });
+    await expect(deps.answerTool(CHAT, 'tool-1', true, {})).resolves.toBe(true);
+    expect(wired.stopTurn).toHaveBeenCalledWith(CHAT, stoppable);
+    expect(wired.answerTurn).toHaveBeenCalledWith(
+      CHAT,
+      'tool-1',
+      { kind: 'tool', approved: true },
+      runtime
+    );
+    expect(interruptQuery).not.toHaveBeenCalled();
   });
 
   describe('the chat stream the space side serves (spec computer-side-starts-alone §5.12)', () => {

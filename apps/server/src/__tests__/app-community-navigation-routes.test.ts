@@ -133,11 +133,9 @@ vi.mock('../services/communities/remote/state.js', () => ({
 import { composedListener } from '../http/__tests__/composed-listener.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../services/core/capabilities/index.js';
-import {
-  CLOUD_FOLDER_READS,
-  createCloudReadDomain,
-} from '../services/core/cloud/cloud-read-capabilities.js';
-import { createCloudAccountDomain } from '../services/core/cloud/cloud-account-capabilities.js';
+import { CLOUD_FOLDER_READS } from '../services/core/cloud/cloud-read-capabilities.js';
+import { createCloudDomains } from '../services/core/cloud/doors/cloud-domains.js';
+import { communityMoveUploads } from '../services/core/cloud/community-move-upload.js';
 import { spacesEnabled } from '../services/communities/spaces-config.js';
 
 const target = swappableServer();
@@ -145,14 +143,18 @@ const target = swappableServer();
 /** A finished app with the production API mounts, routed as the running server routes. */
 function bootApp() {
   const admission = new MainRequestAdmission();
-  // The hosted-space name check and writes are capabilities the mount serves (DOR-4978).
-  const cloudReads = createCloudReadDomain({
+  // The hosted-space reads and writes are capabilities the mount serves (DOR-4978).
+  const unused = async () => ({}) as never;
+  const cloud = createCloudDomains({
     ...CLOUD_FOLDER_READS,
     linkSummary: () => ({ linked: false, accountLabel: null, lastHeartbeatAt: null }),
     spacesEnabled,
+    uploads: communityMoveUploads,
+    startLink: unused,
+    cancelLink: unused,
+    checkLink: unused,
   });
-  const cloudDoors = createCloudAccountDomain({ startLink: async () => ({}) as never });
-  const capabilities = composeRegistry([cloudReads, cloudDoors], { logger: noopLogger });
+  const capabilities = composeRegistry(cloud, { logger: noopLogger });
   return target.mount(composedListener(admission, { capabilities }));
 }
 

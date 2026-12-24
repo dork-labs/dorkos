@@ -31,7 +31,10 @@ export interface ConnectionManagementDeps {
    */
   readonly agentApprovals?: (requestId: string) => { approvedBy?: ConnectorAgentApproval };
   /** Which agents may use what. */
-  readonly reconciliation: Pick<ConnectorReconciliationService, 'preview' | 'revokeEveryAgent'>;
+  readonly reconciliation: Pick<
+    ConnectorReconciliationService,
+    'preview' | 'revokeEveryAgent' | 'apply'
+  >;
   /** Undo of an agent's change to an agent's access. */
   readonly narrowing: Pick<AccessNarrowingService, 'undo'>;
   /** What an app lets agents do, read on demand and kept. */

@@ -182,6 +182,8 @@ export interface DispatchMessageOpts {
   restoredCommandMessageId?: string;
   /** Display-only source of this send, carried through queuing to the runtime. */
   turnStarter?: MessageOpts['turnStarter'];
+  /** Where this send's words came from, carried with it to the runtime (`wordsFromOrigin`). */
+  wordsFrom?: MessageOpts['wordsFrom'];
   sessionId: string;
   /**
    * What is starting this turn. Required: the run record keeps it (spec
@@ -499,6 +501,7 @@ export interface DispatchPlan extends Pick<DispatchMessageOpts, 'runId' | 'words
   turn: Pick<
     DispatchMessageOpts,
     | 'turnStarter'
+    | 'wordsFrom'
     | 'claimExtensionSend'
     | 'cwd'
     | 'context'
@@ -582,6 +585,8 @@ export interface DeliverSteerOpts {
   additionalContext?: AdditionalContext;
   /** The runtime this session resolves to. */
   runtime: AgentRuntime;
+  /** Where the words came from, handed to the runtime (`MessageOpts.wordsFrom`). */
+  wordsFrom?: MessageOpts['wordsFrom'];
 }
 
 /**
@@ -611,6 +616,8 @@ export interface DeliverStageOpts {
   additionalContext?: AdditionalContext;
   /** The runtime this session resolves to. */
   runtime: AgentRuntime;
+  /** Where the words came from, handed to the runtime (`MessageOpts.wordsFrom`). */
+  wordsFrom?: MessageOpts['wordsFrom'];
 }
 
 /**

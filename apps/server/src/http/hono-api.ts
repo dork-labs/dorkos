@@ -67,7 +67,11 @@ import {
 import { createCommunityConnectionsRoutes } from '../routes/community-connections.js';
 import configRoutes from '../routes/config.js';
 import { createConfigBackupsRoutes } from '../routes/config-backups.js';
-import { mountComputerRoutes, type ComputerRoutesService } from '../routes/computers.js';
+import {
+  mountComputerRoutes,
+  withComputerPrecheck,
+  type ComputerRoutesService,
+} from '../routes/computers.js';
 import diffRoutes from '../routes/diff.js';
 import { createDiscoveryRoutes } from '../routes/discovery.js';
 import { createExtensionApiRoutes } from '../routes/extension-api.js';
@@ -137,7 +141,6 @@ import { createTestControlRoutes, type TestControlDeps } from '../routes/test-co
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
 import tunnelRoutes from '../routes/tunnel.js';
 import { createLanAccessRoutes } from '../routes/lan-access.js';
-import { createMcpServerRoutes } from '../routes/mcp-servers.js';
 import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-store.js';
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
 import eventsRoutes from '../routes/events.js';
@@ -219,7 +222,7 @@ export interface ComposedGroupDeps {
   computers?: ComputerRoutesService;
   localBrowser?: LocalBrowserService;
   localBrowserProfiles?: LocalBrowserProfileRouteDeps;
-  /** The MCP servers a person added for every agent (`/api/mcp-servers`, DOR-3213). */
+  /** The MCP servers a person added for every agent (DOR-3213), served by their capabilities. */
   mcpServers?: GlobalMcpStore;
   /** First-seen tools for those servers' sheets (DOR-4118), read by their capabilities. */
   mcpServerTools?: GlobalMcpToolLedger;
@@ -370,8 +373,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.use('/api/runtime-control/starts/*', leasePathOnly);
   const capabilityRoutes = mountedCapabilities();
   const registry = () => deps.capabilities;
-  // The Relay-off 404 and the marketplace-off 503 (DOR-4978).
-  const ports = withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps);
+  // The Relay-off 404, the marketplace-off 503, and the 404 where no agent computer is mounted
+  // (DOR-4978).
+  const ports = withComputerPrecheck(
+    withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps)
+  );
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
@@ -568,12 +574,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route(
       '/api/browser-viewers',
       createBrowserViewerRoutes(viewers, () => env.DORKOS_AGENT_BROWSER_STREAM, viewerInput)
-    );
-  }
-  if (deps.mcpServers) {
-    app.route(
-      '/api/mcp-servers',
-      createMcpServerRoutes(deps.mcpServers, (id) => deps.mesh?.meshCore.get(id))
     );
   }
   mountComputerRoutes(app, deps.computers, deps.mesh?.meshCore);

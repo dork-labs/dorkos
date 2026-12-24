@@ -68,6 +68,8 @@ export type SessionStartCallerResolver = () =>
       unattended?: boolean;
       /** Durable queued-work bound, never read from tool arguments. */
       permissionCeiling?: import('@dorkos/shared/agent-runtime').TurnPermissionLevel;
+      /** The call's abort signal: a stopped call ends a hold on a person's card. */
+      signal?: AbortSignal;
     }
   | undefined;
 
@@ -112,6 +114,7 @@ function callerOf(
       preparation?: Preparation;
       unattended: boolean;
       permissionCeiling?: import('@dorkos/shared/agent-runtime').TurnPermissionLevel;
+      signal?: AbortSignal;
     })
   | null {
   const resolved = resolveCaller?.();
@@ -136,6 +139,7 @@ function callerOf(
     unattended: resolved.unattended === true,
     assertCurrent: resolved.assertCurrent,
     permissionCeiling: resolved.permissionCeiling,
+    ...(resolved.signal ? { signal: resolved.signal } : {}),
     chat: inChat
       ? {
           sessionId: resolved.sessionId ?? null,

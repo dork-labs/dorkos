@@ -203,7 +203,7 @@ import {
 import { noteTaskTypes } from './diagnostics/task-type-log.js';
 import { readRequiredClaudeLaunch } from '../messaging/launch/required-launch.js';
 import { dropMissingResumeAnchor } from '../messaging/launch/resume-anchor.js';
-import { observePumpResponse, preparePumpPrompt } from './dispatch/model-response.js';
+import { joinedOrigin, observePumpResponse, preparePumpPrompt } from './dispatch/model-response.js';
 import type { SessionBundle, PersistentDispatchArgs } from './dispatch/state.js';
 export type { PersistentDispatchArgs } from './dispatch/state.js';
 import { drainUnprojected } from './dispatch/unprojected-window.js';
@@ -950,7 +950,7 @@ export class PersistentDispatch {
       return { delivered: false, reason: 'no-open-turn' };
     }
     const enriched = enrichDeliveredContent(content, opts.additionalContext);
-    const outcome = bundle.pump.steer(enriched, opts.messageId);
+    const outcome = bundle.pump.steer(enriched, opts.messageId, joinedOrigin(bundle, opts, key));
     // A push that fails after the tag (the amnesiac stream-closed race) leaves
     // the id on the window with nothing sent under it — harmless: the window
     // still closes on its own `result` (or the crash that abandoned the stream),
@@ -1114,7 +1114,7 @@ export class PersistentDispatch {
         throw new Error('The retained recovery account or billing choice cannot be preserved.');
       }
     }
-    const outcome = bundle.pump.stage(enriched, opts.messageId);
+    const outcome = bundle.pump.stage(enriched, opts.messageId, joinedOrigin(bundle, opts, key));
     // `no-process` after a resolved `warm()` means the process went away between
     // the two — the same amnesiac race as a `stream-closed`, reported the same
     // way so the caller degrades rather than believing a dropped message landed.

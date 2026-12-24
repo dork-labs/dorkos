@@ -55,7 +55,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import { scriptedRunner } from '../../services/rooms/__tests__/room-test-harness.js';
 import { STREAM_EPOCH } from '../../lib/stream-cursor.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
@@ -85,7 +85,7 @@ function registerAgent(db: Db, name: string, projectPath: string): void {
     .run();
 }
 
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withRoomDoors()));
 
 /** Port of the file-scoped listener shared by Supertest and the raw SSE client. */
 function testServerPort(): number {

@@ -10,6 +10,7 @@ import type { Transport } from '@dorkos/shared/transport';
 import { globalMcpTransportMocks } from './mock-global-mcp.js';
 import { pagesTransportMocks } from './mock-pages.js';
 import { programsTransportMocks } from './mock-programs.js';
+import { sendPolicyTransportMocks } from './mock-send-policy.js';
 import { todoPromiseTransportMocks } from './mock-todo-promises.js';
 import { todoTransportMocks } from './mock-todos.js';
 
@@ -47,6 +48,7 @@ export function agentWorkTransportMocks() {
     ...workQueueTransportMocks(),
     ...globalMcpTransportMocks(),
     ...programsTransportMocks(),
+    ...sendPolicyTransportMocks(),
     ...pagesTransportMocks(),
   };
 }

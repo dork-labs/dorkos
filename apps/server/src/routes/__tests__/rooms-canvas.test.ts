@@ -64,7 +64,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withRoomDoors } from '../../http/__tests__/composed-listener.js';
 import type { RoomEvent } from '@dorkos/shared/room-schemas';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
 import {
@@ -93,7 +93,7 @@ function registerAgent(db: Db, name: string, projectPath: string): void {
     .run();
 }
 
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withRoomDoors()));
 
 /** A URL document — content with a natural identity, so opens dedupe. */
 const urlContent = (url: string) => ({ type: 'url' as const, url });

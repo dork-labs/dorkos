@@ -1,0 +1,30 @@
+# Known flaky failures of whole jobs in test.yml, by a line their log prints:
+# the only non-shard failures .github/workflows/queue-flake-rerun.yml retries on
+# a pull request (scripts/flake-rerun.sh). When a pull request's `test` run
+# failed only in covered shards (ci/known-flakes.txt) and in jobs whose log
+# contains a signature listed here for that job, the failed jobs are re-run once
+# for that head. Anything else stays red.
+#
+# The workflow reads main's copy of this file, never a pull request's, so an
+# entry counts only once it has merged. Only the jobs scripts/flake-rerun.sh
+# names in job_flake_step (today: codex-sandbox) can be covered; a line for any
+# other job is ignored, so this file can never widen which jobs are retried.
+#
+# ONE ENTRY PER LINE, three fields separated by single TABs:
+#
+#   <job><TAB><signature><TAB>owner=<who> ticket=DOR-<n> since=<YYYY-MM-DD>
+#
+# The signature is a fixed string (grep -F, never a pattern), 20 to 200
+# printable characters with no leading or trailing space, matched against the
+# job's log with timestamps and colour codes removed. A line with no owner= or
+# no ticket=, or that is not exactly three fields, is ignored (and
+# `bash scripts/flake-rerun.sh check-job-list` fails on it, which
+# scripts/test-flake-rerun.sh runs). Add a signature only after it explained a
+# failure on at least one pull request that passed on a re-run, and link that
+# evidence in the ticket. Remove the line in the pull request that fixes it.
+
+# A Codex sandbox policy check stats a /tmp/.git that another parallel binary
+# test creates and removes. Runs 51518853511 (#6138), 51513155209 (#6177),
+# 51511104424 (merge queue, #6158), 51516068404 and 51520648818 (#6178),
+# 2026-12-24.
+codex-sandbox	ENOENT: no such file or directory, stat '/tmp/.git'	owner=ci-steward ticket=DOR-5098 since=2026-12-24

@@ -445,7 +445,12 @@ export const memoryDomain: CapabilityDomain = {
             // A note saved in a turn that read outside words hands them on (DOR-3969). Its stamp
             // names no source a trusted entry could match, so it stays untrusted (§8.2.1).
             if (snapshot.content.includes(OUTSIDER_PROVENANCE_PHRASE))
-              markCallerTurnOutsider(context, { kind: 'memory', tool: 'memory.read' });
+              markCallerTurnOutsider(
+                context,
+                { kind: 'memory', tool: 'memory.read' },
+                // A note another turn saved: its words came in then, not now (carried).
+                { carried: true }
+              );
             return {
               ok: true,
               text: fenceNotes(snapshot.content, snapshot.warning ? [snapshot.warning] : []),

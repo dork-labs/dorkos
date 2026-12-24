@@ -16,6 +16,13 @@ import { toast } from 'sonner';
 import type { Transport } from '@dorkos/shared/transport';
 
 /**
+ * The refusals whose own sentence says why the summary could not start: a
+ * paused agent, an account that is out, a full or still-starting computer.
+ * The server writes each for a person, so the toast shows it under the headline.
+ */
+const SAYS_WHY = new Set(['agent_paused', 'conflict', 'temporarily_unavailable']);
+
+/**
  * Fire the `compact` intent and toast on failure.
  *
  * Trigger-only (202): the compaction itself is delivered out-of-band over the
@@ -41,10 +48,15 @@ export async function dispatchCompactIntent(
     await transport.runCommandIntent(sessionId, 'compact', instructions);
     return true;
   } catch (err) {
-    const locked = (err as { code?: string }).code === 'session_locked';
-    toast.error(
-      locked ? 'Your agent is busy. Try again in a moment.' : 'Couldn’t compact the chat.'
-    );
+    const { code, message } = err as { code?: string; message?: string };
+    if (code === 'session_locked') {
+      toast.error('Your agent is busy. Try again in a moment.');
+    } else if (code !== undefined && SAYS_WHY.has(code) && message) {
+      // The authored line is the headline; the server's reason is under it (DOR-1755).
+      toast.error('Couldn’t compact the chat.', { description: message });
+    } else {
+      toast.error('Couldn’t compact the chat.');
+    }
     return false;
   }
 }

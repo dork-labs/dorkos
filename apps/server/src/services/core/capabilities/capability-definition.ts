@@ -51,6 +51,7 @@ import type { LegacyGateActionId } from './declarations/gate-action.js';
 import type { CapabilityService } from './declarations/requires.js';
 import type { RoomAuthorAccess } from './context/room-author.js';
 import type { CapabilityHttpError } from './declarations/refusal-sentences.js';
+import type { ProblemCode } from '@dorkos/shared/problem';
 
 /**
  * The service-dependency bag threaded into every capability's `invoke` at boot,
@@ -99,8 +100,13 @@ export interface CapabilityDeps {
  */
 export type CapabilityNetworkMode = 'lowers-power' | 'person-held' | 'handler-rules';
 
-/** A refusal status a capability's HTTP route may document on its own. */
-export type CapabilityHttpErrorStatus = 400 | 403 | 404 | 409 | 412 | 413 | 415 | 500 | 503;
+/**
+ * A refusal status a capability's HTTP route may document on its own. `502` and the rest after
+ * `415` are for a moved hand route's own refusals ({@link ownRefusals}): an upstream
+ * that failed, a row that is gone or locked, a full disk.
+ */
+export type CapabilityHttpErrorStatus =
+  400 | 403 | 404 | 409 | 410 | 412 | 413 | 415 | 422 | 423 | 500 | 501 | 502 | 503 | 504 | 507;
 
 /**
  * A capability declared by a service domain: the single source of truth every
@@ -652,8 +658,79 @@ export function isInvalidCursor(error: unknown): boolean {
 
 /** Seal server state a confirm-first hold binds (`ConfirmFirstSheet.heldState`), for a handler to compare. */
 export { sealHeldState } from './declarations/held-state.js';
+/** What a `tryFirst` handler throws to hold its own call for the person's confirm (`try-first.ts`). */
+export { HoldForConfirmation } from './declarations/held-state.js';
 /** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
 export { callerChatOf } from './context/caller-chat.js';
 export type { RoomAuthor } from './context/room-author.js';
 /** The one-way digest an agent token is stored under: a verified agent's binding (amendment 16). */
 export { agentCredentialDigest } from './context/caller-binding.js';
+
+/**
+ * One refusal a moved hand route answered on its own (DOR-4978, "own refusal sentences"): the
+ * status, problem code and sentence it sent, word for word, and when, for the API document.
+ */
+interface OwnRefusal {
+  /** The status the hand route answered; it must be `code`'s own status on the shared list. */
+  readonly status: CapabilityHttpErrorStatus;
+  /** The problem code the hand route answered. */
+  readonly code: ProblemCode;
+  /** The hand route's sentence, word for word. */
+  readonly detail: string;
+  /** When it is answered: "no source has that name". */
+  readonly when: string;
+}
+
+/** A capability's own refusals, by the tool code its handler throws (upper case). */
+export type OwnRefusalTable = Readonly<Record<Uppercase<string>, OwnRefusal>>;
+
+/** What {@link ownRefusals} hands back: the declaration, and the one way to throw from it. */
+export interface OwnRefusals<T extends OwnRefusalTable> {
+  /** The capability's `httpErrors`: one status per entry, each with its sentences in `says`. */
+  readonly httpErrors: Readonly<Partial<Record<CapabilityHttpErrorStatus, CapabilityHttpError>>>;
+  /**
+   * The refusal for `invoke` to throw.
+   *
+   * @param key - Which entry of the table.
+   */
+  refuse(key: keyof T & string): CapabilityToolError;
+}
+
+/**
+ * Declare a moved hand route's own refusals once, beside its capability (DOR-4978).
+ *
+ * A hand route answered `problem(c, 'not_found', { detail: '…' })` itself. On the mount the
+ * handler throws `refusals.refuse('SOURCE_NOT_FOUND')`, and the dispatcher answers the status, code
+ * and sentence the table declares for that key, on the REST path and on `/invoke` alike. It is a
+ * thin layer over `httpErrors.says` (`declarations/refusal-sentences.ts`), so the mount, the API
+ * document and compose read it as any declared sentence: compose refuses a key not in upper case
+ * and a code whose status is not the one declared. Over MCP the refusal is
+ * `{ error: <the sentence>, code: <the key> }`. It decides nothing about the caller.
+ *
+ * @param table - Every refusal, by the tool code the handler throws. A literal, so `refuse` takes
+ *   only its keys.
+ * @returns The `httpErrors` to declare and the `refuse` to throw with. Spread `httpErrors` beside
+ *   any other the capability documents, never under the same status.
+ */
+export function ownRefusals<const T extends OwnRefusalTable>(table: T): OwnRefusals<T> {
+  const byStatus = new Map<CapabilityHttpErrorStatus, [string, OwnRefusal][]>();
+  for (const [key, refusal] of Object.entries(table) as [string, OwnRefusal][]) {
+    byStatus.set(refusal.status, [...(byStatus.get(refusal.status) ?? []), [key, refusal]]);
+  }
+  const httpErrors = Object.fromEntries(
+    [...byStatus].map(([status, entries]) => [
+      status,
+      {
+        description: entries.map(([, r]) => `\`${r.code}\`: ${r.when}.`).join(' '),
+        says: Object.fromEntries(
+          entries.map(([key, r]) => [key, { code: r.code, detail: r.detail }])
+        ),
+      } satisfies CapabilityHttpError,
+    ])
+  );
+  return {
+    httpErrors,
+    refuse: (key) =>
+      new CapabilityToolError({ code: key, error: (table[key] as OwnRefusal).detail }),
+  };
+}

@@ -1,7 +1,7 @@
 /**
- * The `/api/cloud` hand groups with the account doors the capability mount
- * serves beside them (DOR-4978), in the app's order, with the server's own prechecks
- * hands the mount, so a route test reaches every path the group used to answer.
+ * The `/api/cloud` hand groups with the account capabilities the mount serves
+ * beside them (DOR-4978), in the app's order, with the server's own prechecks,
+ * so a route test reaches every path the group used to answer.
  *
  * @module routes/__tests__/cloud-account-doors
  */
@@ -11,36 +11,58 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import type { CapabilityDoorPorts } from '../capability-dispatch.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
-import { createCloudAccountDomain } from '../../services/core/cloud/cloud-account-capabilities.js';
+import { createCloudDomains } from '../../services/core/cloud/doors/cloud-domains.js';
+import { CLOUD_FOLDER_READS } from '../../services/core/cloud/cloud-read-capabilities.js';
+import {
+  communityMoveUploads,
+  type CommunityMoveUploads,
+} from '../../services/core/cloud/community-move-upload.js';
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
+import { spacesEnabled } from '../../services/communities/spaces-config.js';
 import cloudRouter from '../cloud.js';
 
+/** What a test may set about the account capabilities. */
+export interface CloudDoorOptions {
+  /** Prechecks that replace the server's own (`precheckOf`). */
+  prechecks?: CapabilityDoorPorts['prechecks'];
+  /** Where moves' uploads run; the process-wide registry by default. */
+  uploads?: CommunityMoveUploads;
+}
+
 /**
- * The mount's account doors, as boot serves them.
+ * The mount's account capabilities, as boot serves them.
  *
- * @param prechecks - Prechecks that replace the server's own (`precheckOf`). A test of a hand
- *   group it mounts without its gate leaves that gate's precheck out the same way.
+ * @param options - What the test sets; see {@link CloudDoorOptions}. A test of a hand group it
+ *   mounts without its gate leaves that gate's precheck out the same way.
  */
-export function cloudAccountDoors(prechecks?: CapabilityDoorPorts['prechecks']): MountedGroup {
-  const domain = createCloudAccountDomain({
-    startLink: (options) => getCloudLinkManager().startLink(options),
+export function cloudAccountDoors(options: CloudDoorOptions = {}): MountedGroup {
+  const { prechecks, uploads = communityMoveUploads } = options;
+  const domains = createCloudDomains({
+    ...CLOUD_FOLDER_READS,
+    linkSummary: () => getCloudLinkManager().getSummary(),
+    startLink: (start) => getCloudLinkManager().startLink(start),
+    cancelLink: () => getCloudLinkManager().cancelLink(),
+    checkLink: () => getCloudLinkManager().checkLink(),
+    spacesEnabled,
+    uploads,
   });
+  const domain = { name: 'cloud', capabilities: domains.flatMap((d) => d.capabilities) };
   return capabilityGroup(domain, {}, prechecks ? { prechecks } : undefined);
 }
 
 /**
- * The account doors, then a hand group at `path`.
+ * The account capabilities, then a hand group at `path`.
  *
  * @param routes - The hand group; the whole `/api/cloud` router by default.
  * @param path - Where it mounts.
- * @param prechecks - The doors' prechecks; see {@link cloudAccountDoors}.
+ * @param options - What the test sets; see {@link cloudAccountDoors}.
  */
 export function cloudGroups(
   routes: Hono<ApiEnv> = cloudRouter,
   path = '/api/cloud',
-  prechecks?: CapabilityDoorPorts['prechecks']
+  options: CloudDoorOptions = {}
 ): MountedGroup[] {
-  return [cloudAccountDoors(prechecks), { path, routes }];
+  return [cloudAccountDoors(options), { path, routes }];
 }
 
 /**
@@ -66,11 +88,18 @@ export const HELD_ACCOUNT_WRITES = new Map<string, readonly [string, string] | u
 ]);
 
 /**
- * The account doors, then the hosted-space group at its mount with neither its
- * gate nor the doors' `hosted-spaces` precheck: a test of the routes themselves.
+ * The account capabilities, then the hosted-space group at its mount with neither its
+ * gate nor the `hosted-spaces` precheck: a test of the routes themselves.
  *
  * @param routes - The hosted-space group.
+ * @param uploads - Where moves' uploads run, shared with the hand group.
  */
-export function ungatedSpaceGroups(routes: Hono<ApiEnv>): MountedGroup[] {
-  return cloudGroups(routes, '/api/cloud/communities', { 'hosted-spaces': () => undefined });
+export function ungatedSpaceGroups(
+  routes: Hono<ApiEnv>,
+  uploads?: CommunityMoveUploads
+): MountedGroup[] {
+  return cloudGroups(routes, '/api/cloud/communities', {
+    prechecks: { 'hosted-spaces': () => undefined },
+    ...(uploads ? { uploads } : {}),
+  });
 }

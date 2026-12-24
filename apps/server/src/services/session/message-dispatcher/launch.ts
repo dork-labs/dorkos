@@ -274,6 +274,7 @@ export function launchDispatch(
       sessionId: plan.sessionId,
       ...checkRunSend(plan, !getMessageQueueStore()?.get(messageId)),
       ...(turn.turnStarter !== undefined ? { turnStarter: turn.turnStarter } : {}),
+      ...(turn.wordsFrom !== undefined ? { wordsFrom: turn.wordsFrom } : {}),
       clientId,
       // The ROW's words, not the ones the plan was built with: a message that
       // waited may have been reworded while it waited, and running what the

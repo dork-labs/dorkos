@@ -101,10 +101,9 @@ import {
 
 /**
  * What each door says when it refuses a caller that is not the person who owns
- * this install, word for word as its hand route said it. `seats` is shared with
- * the seat release, still a hand route (`routes/cloud.ts`).
+ * this install, word for word as its hand route said it.
  */
-export const ACCOUNT_DOOR_WORDING = {
+const ACCOUNT_DOOR_WORDING = {
   linkStart: {
     personOnly: 'Only you can link this computer to a DorkOS account, from the DorkOS app.',
     action: 'link this computer to a DorkOS account',

@@ -131,7 +131,8 @@ export const chatDomain: CapabilityDomain = {
       title: 'Message another chat',
       description:
         'Send a message to another chat, the way a person types into it. `to` is a chat id ' +
-        '(posts into that chat) or an agent id (posts into your own DM chat with that agent, ' +
+        '(posts into that chat) or an agent id or `dork:agent:` reference (posts into your own ' +
+        'DM chat with that agent, ' +
         'started if needed). The other side sees it came from you and this chat, never from the ' +
         'person. It waits until that chat’s current turn ends (delivery `queue`, the default); ' +
         '`steer` joins its running turn now, `interrupt` stops its turn and runs this next. ' +
@@ -157,7 +158,12 @@ export const chatDomain: CapabilityDomain = {
       area: 'messages',
       approvalDisplayFields: ['to', 'summary', 'message'],
       input: z.object({
-        to: z.string().trim().min(1).max(200).describe('A chat id or an agent id.'),
+        to: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .describe('A chat id, an agent id, or a dork:agent: reference.'),
         message: z
           .string()
           .min(1)

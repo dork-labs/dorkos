@@ -207,6 +207,45 @@ const AGENT_SENDER_PREFIX = 'relay.agent.';
 const BINDING_SENDER_PREFIXES = ['relay.human.'] as const;
 
 /**
+ * Whether what started a turn says its words are never the owner's or one of our agents'
+ * (Security's ruling, 2026-12-23): a mini app's message or start, a watcher's wake, a connected
+ * app's event, an outside agent. Exhaustive like {@link permissionSeedForOrigin}: a new origin does
+ * not compile until somebody decides. The rest answer `undefined`, and their marks decide: a room
+ * post or a bridged chat is a stranger's only when its turn says so.
+ *
+ * @param kind - What started the turn.
+ * @returns `'outside'`, or `undefined` when the origin alone does not say.
+ */
+export function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined {
+  switch (kind) {
+    case 'extension-message':
+    case 'extension-start':
+    case 'watcher-wake':
+    case 'connector-event':
+    case 'outside-sender':
+      return 'outside';
+    case 'interactive':
+    case 'session-relay':
+    case 'relay-binding':
+    case 'room':
+    case 'schedule':
+    case 'heartbeat':
+    case 'agent-dm':
+    case 'agent-launch':
+    case 'chat-message':
+    case 'account-handoff':
+    case 'account-resume':
+    case 'resume':
+    case 'test-harness':
+      return undefined;
+    default: {
+      const unhandled: never = kind;
+      throw new Error(`unhandled turn origin: ${String(unhandled)}`);
+    }
+  }
+}
+
+/**
  * Who may read a session's transcript, decided by what started it (spec
  * `audit-trail` §3.4). The visibility half of the rule {@link
  * permissionSeedForOrigin} is the power half of, and exhaustive the same way:

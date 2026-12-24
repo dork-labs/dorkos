@@ -180,6 +180,7 @@
       "agentDenials",
       "agentIdentityTokens",
       "agentPauses",
+      "agentSendPolicies",
       "agentWorkQueues",
       "agents",
       "apikey",

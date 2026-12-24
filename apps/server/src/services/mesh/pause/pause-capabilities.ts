@@ -23,6 +23,10 @@
  */
 import { migratePersonaCapability } from '../doors/agent-persona-capability.js';
 import { agentCurrentCapability } from '../doors/agent-current-capability.js';
+import {
+  getSendPolicyCapability,
+  setSendPolicyCapability,
+} from '../send-policy/send-policy-capabilities.js';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import {
   AgentPauseRequestSchema,
@@ -218,5 +222,8 @@ export const agentPauseDomain: CapabilityDomain = {
     // (`GET /api/agents/current`), ride in this `agent` domain (DOR-4978).
     migratePersonaCapability,
     agentCurrentCapability,
+    // Who may send to an agent directly, a person's door (DOR-5314).
+    getSendPolicyCapability,
+    setSendPolicyCapability,
   ],
 };

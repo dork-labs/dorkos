@@ -34,6 +34,8 @@ import type { ExtensionManager } from '../../services/extensions/extension-manag
 import { setWorkspaceManager, type GatedWorkspaceManager } from '../../services/workspace/index.js';
 import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createCloudOwnerWriteDomain } from '../../services/core/cloud/doors/cloud-owner-writes.js';
+import { communityMoveUploads } from '../../services/core/cloud/community-move-upload.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { env } from '../../env.js';
 import { RENAMED_HAND_ROUTES } from './renamed-hand-routes.js';
@@ -96,10 +98,17 @@ beforeAll(async () => {
   } as unknown as GatedWorkspaceManager);
   // Admin and Relay need running services and are not mounted: the central list
   // answers a network device on each of their renamed paths before any route.
-  // The workspace path lookup is `workspaces.lookup` on the capability mount (DOR-4978).
+  // The workspace path lookup is `workspaces.lookup` on the capability mount (DOR-4978), and so
+  // is handing a seat back, `cloud.release_seat`; nothing here reaches the link.
+  const unused = async () => ({}) as never;
+  const cloudOwnerWrites = createCloudOwnerWriteDomain({
+    cancelLink: unused,
+    checkLink: unused,
+    uploads: communityMoveUploads,
+  });
   const app: RequestListener = frontDoorListener(
     composeFrontDoor(new MainRequestAdmission(), {
-      capabilities: composeRegistry([workspacesDomain], { logger: noopLogger }),
+      capabilities: composeRegistry([workspacesDomain, cloudOwnerWrites], { logger: noopLogger }),
       extensions: {
         manager: { get: () => undefined } as unknown as ExtensionManager,
         dorkHome: home,

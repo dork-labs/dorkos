@@ -67,6 +67,7 @@ const AUDIT_ACTIONS = new Map<string, AuditActionRule>([
     { operation: 'remove', targets: new Set(['browser-profile']) },
   ],
   ['local_browser.profiles.root_not_directory', { operation: 'remove', targets: new Set([null]) }],
+  ['codex.full_start.refused', { operation: 'execute', targets: new Set(['session']) }],
 ]);
 
 /**

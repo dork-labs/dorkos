@@ -4,8 +4,10 @@
  * ended, how its usage is counted) knows a stop was asked for.
  *
  * The turn port lives in another domain, so start-up hands its stop in
- * ({@link setChatStopper}, `stopChatTurn` in `services/runs`); until then the
- * runtime is asked directly, with nothing written.
+ * ({@link setChatStopper}, `stopChatTurn` in `services/runs`). It does so in
+ * `wireCoreStores`, before the chat message service that stops chats exists
+ * (`startSessionServices`), so a stop asked with none handed in fails closed:
+ * no runtime is asked around the port.
  *
  * @module services/conversations/chat-messages/sending/recorded-stop
  */
@@ -30,15 +32,17 @@ export function setChatStopper(next: ChatStopper | undefined): void {
 }
 
 /**
- * Stop the chat's turn through the turn port once start-up handed it in.
+ * Stop the chat's turn through the turn port start-up handed in.
  *
  * @param sessionId - The chat.
- * @param runtime - The chat's runtime.
+ * @param runtime - The chat's runtime, the port's fallback for a turn it did not start.
  * @returns The receipt.
+ * @throws When start-up has not handed the stop in yet; no runtime is asked.
  */
-export function stopWithRecord(
+export async function stopWithRecord(
   sessionId: string,
   runtime: Pick<AgentRuntime, 'interruptQuery'>
 ): Promise<InterruptReceipt> {
-  return stopper ? stopper(sessionId, runtime) : runtime.interruptQuery(sessionId);
+  if (!stopper) throw new Error('A chat stop was asked before start-up wired the turn port');
+  return stopper(sessionId, runtime);
 }

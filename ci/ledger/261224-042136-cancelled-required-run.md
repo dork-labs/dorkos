@@ -8,7 +8,7 @@ gates:
   - wf.changelog-fragment-check.fragment-present
   - wf.changelog-fragment-check.no-fragment-under-skip-label
   - wf.queue-reentry.sweep
-prs: []
+prs: [6176]
 hypothesis:
   metric: tracked.expected-context-blocks
   baseline: 1
