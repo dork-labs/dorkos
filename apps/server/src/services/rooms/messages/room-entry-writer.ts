@@ -17,7 +17,9 @@ import {
   noteEntryMarks,
 } from '../../core/turn-power/turn-levels.js';
 import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
+import { parseWriterSources } from '../../../lib/mark-sources/stored-mark-sources.js';
 import { carryWriterChats } from '../limits/chain-origin.js';
+import { writerSourcesOf } from '../limits/writer-sources.js';
 import { landedPostOf } from '../limits/own-room-reply.js';
 import {
   chatCarriesOutsideWords,
@@ -419,16 +421,28 @@ export class RoomEntryWriter {
         : level !== undefined
           ? marksOfLevel({ ...level, outsider: true })
           : { outsider: true };
+    // Where the writer chats' words came from (spec `fewer-asks` §8.2.1), kept on the row in the
+    // same transaction, so a reader after a restart still gets them; `null` reads as unknown.
+    const writerSources = writerSourcesOf(
+      {
+        ...(opts?.carryWordsFrom ? { carryWordsFrom: opts.carryWordsFrom } : {}),
+        standIn: standIn !== undefined,
+        fromOutside:
+          input.via !== undefined || (author != null && isExternalNaturalKey(author.naturalKey)),
+      },
+      chatReadSources
+    );
     const bindTransactional =
-      bindAfterInsert || mirrorWrite || rowMarks || held
+      bindAfterInsert || mirrorWrite || rowMarks || held || writerSources !== null
         ? (tx: DbTransaction, seq: number) => {
             bindAfterInsert?.(id, tx, seq);
             mirrorWrite?.enqueue(id, tx);
-            if (rowMarks || held) {
+            if (rowMarks || held || writerSources !== null) {
               tx.update(roomEntries)
                 .set({
                   ...(rowMarks ? { turnMarks: JSON.stringify(rowMarks) } : {}),
                   ...(held ? { heldToDefault: true } : {}),
+                  ...(writerSources !== null ? { writerSources } : {}),
                 })
                 .where(and(eq(roomEntries.roomId, roomId), eq(roomEntries.id, id)))
                 .run();
@@ -503,7 +517,7 @@ export class RoomEntryWriter {
       opts?.carryWordsFrom,
       standIn !== undefined,
       chainOriginOf,
-      chatReadSources
+      parseWriterSources(writerSources)
     );
     this.publisher.publishEntry(entry, opts?.attachments ?? []);
     // Anonymous usage (DOR-5002): a person's or an agent's post, never a system line or moment.

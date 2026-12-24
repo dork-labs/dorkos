@@ -122,7 +122,12 @@ export function publishingDepsFor(
         'page-share'
       ),
     markOutside: (context) =>
-      markCallerTurnOutsider(context, { kind: 'dorkos-tool', tool: 'page-read' }),
+      // A published page holds words another turn stored: carried, so no arrival time is kept.
+      markCallerTurnOutsider(
+        context,
+        { kind: 'dorkos-tool', tool: 'page-read' },
+        { carried: true }
+      ),
     audit: (context, input) =>
       runAsAgent(context.identity, context.sessionId, () => void recordAudit(input), {
         inSession: context.mcpServer === 'in-session',

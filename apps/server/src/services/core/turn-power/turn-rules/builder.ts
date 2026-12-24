@@ -18,14 +18,14 @@ import { choseFullAutonomy, ownLevelBounds } from '../full-autonomy.js';
 import { NO_MARKS, marksOfCeiling, teammateOrigins } from '../turn-marks.js';
 
 /** How long a Mac's rules object is good for before the run renews it. */
-const TURN_RULES_LEASE_MS = 5 * 60_000;
+export const TURN_RULES_LEASE_MS = 5 * 60_000;
 
 /** What the builder reads about one turn. */
 export interface TurnRulesInput {
   /** This computer's own id. */
   computerId: string;
-  /** The run the object binds to. */
-  runId: string;
+  /** The run record the object binds to; absent when the send had none. */
+  runId?: string;
   /** The chat the turn runs in. */
   sessionId: string;
   /** The agent, by its home folder, when the chat has one. */
@@ -55,7 +55,7 @@ export function buildTurnRules(input: TurnRulesInput): TurnRules {
     version: input.version ?? 1,
     computerId: input.computerId,
     agentId: input.agentId ?? null,
-    runId: input.runId,
+    ...(input.runId !== undefined ? { runId: input.runId } : {}),
     sessionId: input.sessionId,
     level: ceiling === undefined ? null : structuredClone(ceiling),
     ownBounds: structuredClone(ownLevelBounds(ceiling)) ?? null,

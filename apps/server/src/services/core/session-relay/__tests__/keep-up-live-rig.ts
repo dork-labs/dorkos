@@ -131,6 +131,8 @@ async function inWorld<T>(
       meshCore: () => undefined,
       origins: {},
       handOverTurn: () => undefined,
+      stopTurn: async () => ({ outcome: 'not-running' as const, runtime: 'claude-code' }),
+      answerTurn: () => false,
       remoteAccessOn,
     });
     const pin: RelayPin = pinAs(

@@ -12,7 +12,8 @@
  * leave it alone.
  *
  * Observe-only: every hook answers `{}`, so no tool is held, changed or
- * refused by this.
+ * refused by this. The outside-text re-check that rides the same registrations
+ * may mark the turn, which holds what the turn does next, never this call.
  *
  * @module services/runtimes/claude-code/audit-tool-hooks
  */
@@ -26,6 +27,7 @@ import {
 } from '../../record/audit/record-tool-use.js';
 import { logger } from '../../../lib/logger.js';
 import type { ShellRefusalRecorder } from './shell-guard/shell-path-guard.js';
+import { OUTSIDE_TEXT_AFTER } from './tool-gate/outside-text-hook.js';
 import { UNCLEAR_AUDIT_WORDS } from './shell-guard/refusal-words.js';
 import type { ShellRefusalVerdict } from './shell-guard/verdict.js';
 import { recordHeldFolderRefusal, type FolderHold } from './folder-settings/dev-link-deny.js';
@@ -363,7 +365,10 @@ export function recordRuntimeRefusal(
 
 /**
  * The `PostToolUse` and `PostToolUseFailure` registrations, matching every
- * tool: a helper may run any of them.
+ * tool: a helper may run any of them. Beside the record, a room's file read the
+ * outside-text hook tied to its post is checked again once the call has run
+ * (`tool-gate/outside-text-hook.ts`, spec `fewer-asks` §8.2.1); it needs the same
+ * two events, so it rides the same registrations.
  *
  * @param options - The session and the launching turn.
  */
@@ -372,5 +377,8 @@ export function auditToolHookMatchers(options: AuditToolHookOptions): {
   PostToolUseFailure: HookCallbackMatcher[];
 } {
   const hook = createAuditToolHook(options);
-  return { PostToolUse: [{ hooks: [hook] }], PostToolUseFailure: [{ hooks: [hook] }] };
+  return {
+    PostToolUse: [{ hooks: [hook] }, OUTSIDE_TEXT_AFTER],
+    PostToolUseFailure: [{ hooks: [hook] }, OUTSIDE_TEXT_AFTER],
+  };
 }

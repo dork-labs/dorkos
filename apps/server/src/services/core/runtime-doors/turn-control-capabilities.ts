@@ -72,12 +72,13 @@ export interface TurnControl {
    */
   interrupt(chatId: string, expectedRunId?: string): Promise<InterruptSessionResponse>;
   /**
-   * Stop one background task of the chat's turn.
+   * Stop one background task of the chat, through the turn port to the run
+   * that started it (`stopChatTask` in `services/runs`).
    *
    * @param chatId - A chat id that parsed.
    * @param taskId - The task.
    */
-  stopTask(chatId: string, taskId: string): Promise<TaskStopOutcome>;
+  stopChatTask(chatId: string, taskId: string): Promise<TaskStopOutcome>;
   /**
    * Stop every background task the chat holds, whichever reply started it,
    * and save the line that says so (DOR-3844).
@@ -225,7 +226,7 @@ export const turnControlDomain: CapabilityDomain = {
       },
       invoke: async (_deps, input, context) => {
         const { id, turns } = readableChat(input.id, context);
-        const outcome = await turns.stopTask(id, input.taskId);
+        const outcome = await turns.stopChatTask(id, input.taskId);
         // Only `not-running` is refused: `unconfirmed` and `failed` receipts are
         // answers about a real task (spec `runtime-interrupt-receipts` §2).
         if (outcome.kind === 'stopped') return { receipt: outcome.receipt, taskId: input.taskId };

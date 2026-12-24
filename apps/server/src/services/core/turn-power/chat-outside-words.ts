@@ -21,6 +21,7 @@
  * @module services/core/turn-power/chat-outside-words
  */
 import { env } from '../../../env.js';
+import type { ClearedReadOwed } from '@dorkos/shared/computer-records';
 import { runtimeRegistry } from '../runtime-registry.js';
 import {
   bridgedSenderVouched,
@@ -34,6 +35,7 @@ import {
   chatEverReadOutsideText,
   chatEverTookOutsideWords,
   everSourcesOf,
+  firstOutsideAtOf,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 import {
@@ -317,4 +319,208 @@ export function sourcesPassedUnheld(sessionId: string): readonly ReadMarkSource[
   const first = primaryOf(sessionId);
   if (!chatEverReadOutsideText(first)) return undefined;
   return everSourcesOf(first) ?? [UNKNOWN_READ_SOURCE];
+}
+
+// Spin-offs a person cleared of their launcher's carried mark (spec `fewer-asks` item 12), and
+// what their file reads still owe the launcher. A cleared chat starts without the launcher's mark,
+// but its launcher can leave words in a file for it to read later. So a file the cleared chat reads
+// that changed since its launcher first took outside words carries the launcher's sources, as a
+// read of the launcher's own words would ({@link chatReadSources}). Fails closed: a launcher whose
+// first outside time is unknown makes every such read carry its sources, and one with no recorded
+// sources an unknown one. The runtimes' read checks ask through a port set at startup
+// (`runtimes/shared/tools/cleared-file-reads.ts`). The launcher and its first outside time live in
+// memory only; across a restart (or past the memory bound) the chat's own row, written before the
+// yes is spent, says it started cleared ({@link setClearedStartRecord}), and then every file read,
+// search or shell command it makes carries an unknown source, since the launcher's are gone.
+
+/** How many cleared chats are remembered; the oldest is forgotten first. */
+const CLEARED_MEMORY = 10_000;
+
+/** How long a record that could not be read answers for, before it is asked again. */
+const UNREADABLE_FOR_MS = 30_000;
+
+/** A cleared chat's launcher, and the Claude config folder it was launched on, if any. */
+interface ClearedLaunch {
+  launcher: string;
+  claudeRoot?: string;
+}
+
+/** Cleared chat (by each id it was started or settled under) → its launch. */
+const cleared = new Map<string, ClearedLaunch>();
+
+/**
+ * Note that a chat started cleared of its launcher's carried mark. Called only by `session_start`
+ * after a person's yes was spent on the launch, under the id it minted and again under the id the
+ * chat settled on.
+ *
+ * @param chat - The cleared chat.
+ * @param launcher - The chat that started it.
+ * @param claudeRoot - The Claude config folder it was launched on, when it runs on Claude Code.
+ */
+export function noteClearedSpinOff(chat: string, launcher: string, claudeRoot?: string): void {
+  cleared.delete(chat);
+  cleared.set(chat, { launcher, ...(claudeRoot !== undefined ? { claudeRoot } : {}) });
+  while (cleared.size > CLEARED_MEMORY) cleared.delete(cleared.keys().next().value!);
+  rememberOnRecord(chat, true);
+}
+
+/**
+ * Forget a launch that never started, under the id it was minted with: nothing will read it again.
+ *
+ * @param chat - The id the launch was minted under.
+ */
+export function forgetClearedSpinOff(chat: string): void {
+  cleared.delete(chat);
+  onRecord.delete(chat);
+}
+
+/**
+ * The durable record of how a chat started (`session_metadata.spin_off_start`): whether its start
+ * was cleared, under every id it answers to (`'unreadable'` when not known clean), how a launch
+ * writes it once (whether the row now holds the value), and how a cleared chat's rename is written.
+ */
+export interface ClearedStartRecord {
+  cleared: (ids: readonly string[]) => boolean | 'unreadable';
+  started: (sessionId: string, value: 'clean' | 'carried' | 'cleared') => boolean;
+  renamed: (from: string, to: string) => void;
+}
+
+let clearedOnRecord: ClearedStartRecord | undefined;
+
+/** Chat (by the id asked) → what the durable record said, so a chat pays one lookup a process. */
+const onRecord = new Map<string, boolean>();
+
+/** Chat → until when a record that could not be read keeps answering `'unreadable'`. */
+const unreadableUntil = new Map<string, number>();
+
+/** Keep one record verdict, newest last, dropping the oldest past the bound. */
+function rememberOnRecord(chat: string, wasCleared: boolean): void {
+  onRecord.delete(chat);
+  onRecord.set(chat, wasCleared);
+  while (onRecord.size > CLEARED_MEMORY) onRecord.delete(onRecord.keys().next().value!);
+}
+
+/**
+ * Hand over how the durable record of a chat's start is read and written (startup, where the card
+ * can be raised), or `undefined` for none: then no chat here can be, or have been, cleared.
+ *
+ * @param next - Reads and writes a chat's start, and writes a cleared chat's rename.
+ */
+export function setClearedStartRecord(next: ClearedStartRecord | undefined): void {
+  clearedOnRecord = next;
+  onRecord.clear();
+  unreadableUntil.clear();
+}
+
+/**
+ * Write how a launch started, once, before its yes is spent: `false` when it is not on the record
+ * (no record here, or it could not be written), and then the launch must not clear. Never throws.
+ *
+ * @param chat - The new chat, by the id its launch minted.
+ * @param value - How it starts.
+ */
+export function recordSpinOffStart(chat: string, value: 'clean' | 'carried' | 'cleared'): boolean {
+  try {
+    return clearedOnRecord?.started(chat, value) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the durable record says this chat started cleared, under every id it answers to. */
+function startedClearedOnRecord(sessionId: string): boolean | 'unreadable' {
+  if (!clearedOnRecord) return false;
+  const known = onRecord.get(sessionId);
+  if (known !== undefined) return known;
+  if ((unreadableUntil.get(sessionId) ?? 0) > Date.now()) return 'unreadable';
+  unreadableUntil.delete(sessionId);
+  let found: boolean | 'unreadable';
+  try {
+    found = clearedOnRecord.cleared([...new Set([sessionId, primaryOf(sessionId)])]);
+  } catch {
+    found = 'unreadable';
+  }
+  if (found !== 'unreadable') rememberOnRecord(sessionId, found);
+  else {
+    // Not known clean is asked again a while later: a launch may yet write its row.
+    unreadableUntil.set(sessionId, Date.now() + UNREADABLE_FOR_MS);
+    while (unreadableUntil.size > CLEARED_MEMORY) {
+      unreadableUntil.delete(unreadableUntil.keys().next().value!);
+    }
+  }
+  return found;
+}
+
+/**
+ * Whether a chat started cleared of its launcher's mark, in memory or on the record (or its
+ * record cannot be read): such a chat's title is the launcher's to set, and no one saw it.
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ */
+export function chatWasCleared(sessionId: string): boolean {
+  if (cleared.has(sessionId) || cleared.has(primaryOf(sessionId))) return true;
+  return startedClearedOnRecord(sessionId) !== false;
+}
+
+/**
+ * When a launcher first took outside words, as a cleared chat's checks read it, or `undefined`
+ * when that is not known (then every check fails closed).
+ *
+ * @param launcher - The launching chat, by any id it answers to.
+ */
+export function launcherOutsideSince(launcher: string): number | undefined {
+  return firstOutsideAtOf(primaryOf(launcher));
+}
+
+/**
+ * What this chat's file reads owe its launcher, or `undefined` for a chat that was not cleared.
+ *
+ * @param sessionId - The chat reading, by any id it answers to.
+ */
+export function clearedReadOwed(sessionId: string): ClearedReadOwed | undefined {
+  const launch = cleared.get(sessionId) ?? cleared.get(primaryOf(sessionId));
+  if (launch === undefined) {
+    // Cleared before a restart, or forgotten: the launcher's words and time are gone, so every
+    // read carries an unknown source. A record that cannot be read counts as cleared.
+    return startedClearedOnRecord(sessionId) === false
+      ? undefined
+      : { since: undefined, sources: [UNKNOWN_READ_SOURCE] };
+  }
+  const sources = chatReadSources(launch.launcher);
+  return {
+    since: launcherOutsideSince(launch.launcher),
+    sources: sources.length > 0 ? sources : [UNKNOWN_READ_SOURCE],
+    ...(launch.claudeRoot !== undefined ? { claudeRoot: launch.claudeRoot } : {}),
+  };
+}
+
+/**
+ * Follow a chat's rename (`aliasRoomTurnWords`): a cleared chat stays cleared under its new id,
+ * in memory and on the durable record, which is what a restart reads. A chat whose record cannot
+ * be read is written down as cleared: it marks more, never less. Never throws.
+ *
+ * @param from - The id the chat went by.
+ * @param to - The id it goes by now.
+ */
+export function aliasClearedSpinOff(from: string, to: string): void {
+  try {
+    const launch = cleared.get(from) ?? cleared.get(primaryOf(from));
+    if (launch !== undefined) noteClearedSpinOff(to, launch.launcher, launch.claudeRoot);
+    if (launch === undefined && startedClearedOnRecord(from) === false) return;
+    rememberOnRecord(to, true);
+    clearedOnRecord?.renamed(from, to);
+  } catch {
+    // The rename goes ahead; the new id reads its own record after a restart.
+  }
+}
+
+/**
+ * Forget every cleared chat.
+ *
+ * @internal Exported for testing only — the record outlives one test.
+ */
+export function resetClearedSpinOffs(): void {
+  cleared.clear();
+  onRecord.clear();
+  unreadableUntil.clear();
 }

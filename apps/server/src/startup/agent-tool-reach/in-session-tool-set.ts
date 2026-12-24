@@ -15,7 +15,7 @@
 import { ulid } from 'ulidx';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { McpServerId } from '@dorkos/shared/capabilities';
-import { toolsPortRefusal } from '@dorkos/shared/tools-port';
+import { toolsPortMayReach, toolsPortRefusal } from '@dorkos/shared/tools-port';
 import { logger } from '../../lib/logger.js';
 import type {
   CapabilityDefinition,
@@ -24,7 +24,6 @@ import type {
 } from '../../services/core/capabilities/index.js';
 import type { ToolSubCall } from '../../services/core/capabilities/context/invocation-context.js';
 import { runInToolCallScope } from '../../services/record/audit/index.js';
-import { SUB_CALL_TOOLS } from '../../services/tools-port/index.js';
 import { boundMessage, innerOutcomeOf } from '../../services/tools-port/outcome.js';
 import {
   capabilitiesForMcpServer,
@@ -83,18 +82,21 @@ function factsWith(
 
 /**
  * Run one ordinary call with a door to its inner tools, for a call that skips
- * the tools port (§5.11). The door holds the port's rules: only the fixed list,
- * never a tool this runtime is not shown, depth one (an inner call gets no door),
+ * the tools port (§5.11). The door holds the port's rules: only the outer tool's
+ * own inner tools (the shared pin), never a tool this runtime is not shown,
+ * depth one (an inner call gets no door),
  * and each inner call gated and audited on its own under the same caller facts,
  * its rows naming the outer call.
  *
  * @param registry - The composed capability registry.
+ * @param outer - The outer tool's capability id, which decides what its door reaches.
  * @param run - The outer call, given the facts that carry its door.
  * @param options - The caller facts, the hold and what is hidden.
  * @param signal - The SDK's per-call signal, when it sends one.
  */
 function withInnerDoor(
   registry: CapabilityRegistry,
+  outer: string,
   run: (facts: InSessionCallFacts) => Promise<CallToolResult>,
   options: InSessionCapabilityOptions,
   signal: AbortSignal | undefined
@@ -102,7 +104,7 @@ function withInnerDoor(
   const callId = ulid();
   const subCall: ToolSubCall = async (inner, input) => {
     const capability =
-      SUB_CALL_TOOLS.includes(inner) && !options.hidden?.has(inner)
+      toolsPortMayReach(outer, inner) && !options.hidden?.has(inner)
         ? registry.get(inner)
         : undefined;
     if (!capability) return toolsPortRefusal('tool_not_found');
@@ -204,7 +206,7 @@ export function inSessionCapabilityTools(
             signal
           );
         return options.innerDoor
-          ? withInnerDoor(registry, invoke, options, signal)
+          ? withInnerDoor(registry, listed.id, invoke, options, signal)
           : invoke(options.facts);
       }
       const principalBound = connector.get(name);

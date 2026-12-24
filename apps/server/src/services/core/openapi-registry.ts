@@ -1042,8 +1042,7 @@ registry.registerPath({
     'support the intent (e.g. Codex) returns `422` and the adapter is never called — ' +
     'never a silent no-op. Unlike the message trigger (which queues instead), this ' +
     'route still answers `409` `session_locked` when a turn is already running: a ' +
-    "command intent is not a person's words waiting to be said, so it is refused " +
-    'rather than queued.',
+    "command intent is not a person's words, so it is refused rather than queued.",
   request: {
     params: z.object({ sessionId: z.string().uuid(), intent: z.enum(['compact']) }),
     body: {
@@ -1069,8 +1068,9 @@ registry.registerPath({
     },
     400: problemResponse('Invalid session id or malformed request body'),
     404: problemResponse('Session not found'),
-    409: problemResponse('Session locked by another client'),
+    409: problemResponse('The chat is busy, its agent is paused, or its account is out'),
     422: problemResponse('Unknown intent, or the session runtime does not support it'),
+    503: problemResponse('DorkOS is still starting, or this computer is running all it can'),
   },
 });
 

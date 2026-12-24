@@ -78,3 +78,10 @@ it('writes nothing on a run still starting, and still asks the runtime', async (
   expect(runtime.interruptQuery).toHaveBeenCalledWith(CHAT);
   expect(runs.get(runId)?.endingDetail.stopRequests).toBeUndefined();
 });
+
+it('asks no runtime around the port when start-up has not wired the stop', async () => {
+  runOf('running');
+  setChatStopper(undefined);
+  await expect(interruptChatTurn(CHAT)).rejects.toThrow();
+  expect(runtime.interruptQuery).not.toHaveBeenCalled();
+});

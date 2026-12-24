@@ -1,7 +1,8 @@
 name: queue-flake-rerun
 
 # Re-runs a pull request's failed test shards once, when every failure in its
-# `test` run is a test file on ci/known-flakes.txt (DOR-5098).
+# `test` run is a test file on ci/known-flakes.txt, or a codex-sandbox job whose
+# log holds a signature on ci/known-job-flakes.txt (DOR-5098).
 #
 # WHY. A pull request whose only red is a known flaky test had no way back to
 # green: no local agent touches an open PR (no re-runs, no empty pushes, no
@@ -16,24 +17,38 @@ name: queue-flake-rerun
 # `pull_request` run of test.yml from a branch of this repository, failed on
 # its first attempt, for an open pull request still at that head, with no run
 # of test.yml for the head ever re-run, where every failed job is a
-# `test-shard (k/n)` job failed at its suite step (or the `test` fan-in failing
-# only on the shards), and every failing test file those shards' logs name is
-# on the list. Then `rerun-failed-jobs`, which re-runs those shards and the
-# fan-in. Once per head, never twice. Ledger: ci/ledger/*-flake-rerun.md.
+# `test-shard (k/n)` job failed at its suite step or a codex-sandbox job failed
+# at its binary-suite step (or the `test` fan-in failing only on those), every
+# failing test file those shards' logs name is on the list, and each failed
+# codex-sandbox log contains, as a fixed string, a signature
+# ci/known-job-flakes.txt lists for it. Then `rerun-failed-jobs`, which re-runs
+# those jobs and the fan-in. Once per head, never twice. Ledger:
+# ci/ledger/*-flake-rerun.md and ci/ledger/*-flake-rerun-job-signatures.md.
 #
 # WHEN IT RUNS. When a `test` run finishes; only a failed `pull_request` run
-# from this repository gets a runner. `workflow_run` runs the default branch's
-# copy of this file, and the checkout pins the default branch, so the script
-# and the list are main's: a pull request cannot add its own failure to the
-# list or change the rule that judges it. Nothing from a pull request is
-# checked out or run; its logs are only read, as text, through the API.
+# from this repository gets a runner. And every 30 minutes, a sweep (`sweep`
+# in the script) applies the same judgement to every open pull request into
+# main: not a draft, not from a fork, not held (queue-reentry.sh's hold
+# labels), whose newest `pull_request` run of test.yml at its current head
+# failed at least 10 minutes ago. That catches a pull request already red on a
+# flake before this workflow existed, or whose event was lost; it re-runs at
+# most 5 per sweep, lowest number first. Both paths share one verdict, and a
+# run either re-ran is a second attempt the other skips, so it is still once
+# per head. Scheduled workflows are throttled here (queue-reentry.yml measured
+# a median gap of about 162 minutes against a 10-minute ask), so the sweep is
+# a backstop, not the main path. `workflow_run` and `schedule` run the default
+# branch's copy of this file, and the checkout pins the default branch (a
+# dispatch from a branch too), so the script and the lists are main's: a pull
+# request cannot add its own failure to a list or change the rule that
+# judges it. Nothing from a pull request is checked out or run; its logs are
+# only read, as text, through the API.
 #
 # Never gates a merge and never goes red: every failure is a `::warning::`,
 # and anything that cannot be read means "do nothing".
 #
 # WHOSE KEY: this job's own GITHUB_TOKEN, with `actions: write` (re-running
-# jobs, reading job logs) and `pull-requests: read` (the pull request's head),
-# scoped to this one job. The dorkos-merge-tail app does not hold Actions:
+# jobs, reading job logs) and `pull-requests: read` (the pull request's head;
+# the sweep's list of open pull requests and their labels), scoped to this one job. The dorkos-merge-tail app does not hold Actions:
 # write (daily-release.yml falls back for the same reason). A re-run the
 # workflow token starts still reports its checks on the pull request, which is
 # all auto-merge waits for. Its finish may wake no other `workflow_run`
@@ -45,12 +60,16 @@ on:
   workflow_run:
     workflows: [test]
     types: [completed]
+  # The sweep: the backstop for a pull request no event will wake.
+  schedule:
+    - cron: '13,43 * * * *'
   workflow_dispatch:
     inputs:
       run_id:
-        description: 'The id of a failed pull_request run of test.yml to judge'
+        description: 'The id of a failed pull_request run of test.yml to judge; empty sweeps every open pull request'
         type: string
-        required: true
+        required: false
+        default: ''
       dry_run:
         description: 'Print the verdict without re-running anything'
         type: boolean
@@ -66,27 +85,31 @@ env:
 
 jobs:
   rerun:
-    # A failed pull-request run from this repository; anything else skips
+    # A sweep, a dispatch, or a failed pull-request run from this repository; any other run skips
     # without a runner. The script checks all of it again from the API.
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
       (github.event.workflow_run.event == 'pull_request' &&
        github.event.workflow_run.conclusion == 'failure' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     # One judgement per run at a time, from either trigger: the second sees the
-    # first's attempt. Two runs for the same head are kept to one re-run by the
-    # script's check of every run for the head, read again just before it acts.
+    # first's attempt. One sweep at a time. Two runs for the same head, or a
+    # sweep and an event judging the same run, are kept to one re-run by the
+    # script's check of every run for the head, read again just before it
+    # acts; GitHub refuses a second re-run of a run still re-running.
     concurrency:
-      group: queue-flake-rerun-${{ github.event.workflow_run.id || inputs.run_id }}
+      group: queue-flake-rerun-${{ github.event.workflow_run.id || inputs.run_id || 'sweep' }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    # A handful of reads and a few megabytes of log per failed shard.
-    timeout-minutes: 5
+    # A handful of reads and a few megabytes of log per failed shard; a sweep
+    # judges at most 20 runs.
+    timeout-minutes: 10
     permissions:
       contents: read
       # To read the run's job logs and re-run its failed jobs. Nothing else.
       actions: write
-      # To read the pull request's state and head.
+      # To read the pull request's state and head, and list the open ones.
       pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,6 +120,7 @@ jobs:
           sparse-checkout: |
             scripts/flake-rerun.sh
             ci/known-flakes.txt
+            ci/known-job-flakes.txt
           sparse-checkout-cone-mode: false
 
       - name: Re-run the failed shards once if every failure is a known flake
@@ -111,5 +135,10 @@ jobs:
           [[ -f scripts/flake-rerun.sh ]] || { echo "::warning::flake-rerun: main has no scripts/flake-rerun.sh"; exit 0; }
           args=()
           [[ "$DRY_RUN" == true ]] && args=(--dry-run)
-          bash scripts/flake-rerun.sh run "$RUN_ID" "${args[@]}" \
-            || echo "::warning::flake-rerun: the judgement stopped early"
+          if [[ -n "$RUN_ID" ]]; then
+            bash scripts/flake-rerun.sh run "$RUN_ID" "${args[@]}" \
+              || echo "::warning::flake-rerun: the judgement stopped early"
+          else
+            bash scripts/flake-rerun.sh sweep "${args[@]}" \
+              || echo "::warning::flake-rerun: the sweep stopped early"
+          fi

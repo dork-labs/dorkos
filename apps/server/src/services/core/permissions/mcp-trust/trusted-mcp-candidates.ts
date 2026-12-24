@@ -9,8 +9,9 @@
  *
  * Each candidate has an id the add names (`../trusted-source-writes.ts`), and the add looks the id up
  * here again, so the endpoint stored is always one this server computed, never one a caller typed.
- * The read shows the endpoint in words: an address with no sign-in part, or a command, its
- * arguments, its folder and its variables' names. A variable's value never leaves the server.
+ * The read shows the endpoint in words: an address with no sign-in part and its query's parameters
+ * by name only, or a command, its arguments, its folder and its variables' names. A variable's
+ * value and a query parameter's value never leave the server.
  *
  * Only a person reads them, at this computer, as the trusted sources themselves.
  *
@@ -169,11 +170,11 @@ export const viewMcpTrustCandidatesCapability = defineCapability({
   title: 'Read the MCP servers that can be trusted',
   description:
     'Every MCP server this computer can bind a trusted source to, by server name: where its ' +
-    'config came from, its endpoint in words (an address, or a command with its arguments, ' +
-    'folder and variable names, never their values), and whether its code can change under the ' +
-    'same endpoint. An add names one by its id. It comes a page at a time (limit, at most 200): ' +
-    'pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this ' +
-    'computer: an agent or a program holding a key is refused.',
+    'config came from, its endpoint in words (an address with its query parameters by name, or ' +
+    'a command with its arguments, folder and variable names, never their values), and whether ' +
+    'its code can change under the same endpoint. An add names one by its id. It comes a page ' +
+    'at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the ' +
+    'last one. Only a person, at this computer: an agent or a program holding a key is refused.',
   tier: 'observe',
   area: null,
   areaNote: 'a person’s own list, read on the Permissions page; no agent reads it',

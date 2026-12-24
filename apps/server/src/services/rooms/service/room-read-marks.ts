@@ -121,8 +121,9 @@ export function projectRoomsRead(
   caller: CallerTurn,
   details: readonly RoomDetail[]
 ): Record<string, unknown>[] {
+  // Room names other chats stored: carried, so the reader keeps no arrival time for them.
   if (roomsHoldOutsideNames(rooms, details))
-    markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' });
+    markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' }, { carried: true });
   return details.map((detail) => projectDetail(rooms, detail));
 }
 
@@ -152,7 +153,7 @@ export function projectMemberRoomList(
   } catch {
     outside = true;
   }
-  if (outside) markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' });
+  if (outside) markCallerTurnOutsider(caller, { kind: 'room', tool: 'rooms' }, { carried: true });
   return listed.map((room) => ({
     roomId: room.roomId,
     ref: dorkReferenceOrNull('room', room.roomId),

@@ -24,6 +24,8 @@ export interface OpenCodeTurnOptions {
    * `MessageOpts.unattended`), so a held DorkOS tool answers at once (C10-5b).
    */
   unattended?: boolean;
+  /** The run record this turn belongs to (`MessageOpts.runId`), when it has one (C16). */
+  runId?: string;
 }
 
 /** Read the live chat mode under this send's own selection, before applying carried bounds. */
