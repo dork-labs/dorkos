@@ -36,6 +36,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.list_allowance_teams': 'account-decision',
   'connectors.allow_agent_writes': 'account-decision',
   'connectors.stop_agent_allowance': 'account-decision',
+  // Agents' requests, the preview, Undo of an access change and an app's actions (DOR-4978).
+  'connectors.list_agent_requests': 'account-decision',
+  'connectors.get_agent_request': 'account-decision',
+  'connectors.preview_reconciliation': 'account-decision',
+  'connectors.reverse_access_change': 'account-decision',
+  'connectors.list_app_actions': 'account-decision',
   // The A1 train's account bucket (DOR-4978): behind the account-decision bar, as by hand.
   'connectors.list_owner_access_changes': 'account-decision',
   'connectors.get_owner_access_change': 'account-decision',
@@ -99,4 +105,11 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
   'mcp.set_global_server_access': 'front-door',
+  // The person's Claude sign-in list (DOR-4978).
+  'runtimes.claude_signins': 'account-owner',
+  'runtimes.add_never_use_organization': 'account-owner',
+  'runtimes.remove_never_use_organization': 'account-owner',
+  'runtimes.add_never_use_folder': 'account-owner',
+  'runtimes.remove_never_use_folder': 'account-owner',
+  'runtimes.confirm_signin': 'account-owner',
 };

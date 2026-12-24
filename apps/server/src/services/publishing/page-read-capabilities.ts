@@ -21,6 +21,7 @@ import type {
   McpSurface,
   McpToolHints,
 } from '@dorkos/shared/capabilities';
+import type { PageAttribution, PageRow } from '@dorkos/shared/publishing-schemas';
 import {
   PageDetailSchema,
   PageIdInputSchema,
@@ -36,6 +37,8 @@ import { defineCapability } from '../core/capabilities/capability-definition.js'
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import { withPublishClient } from './page-access.js';
 import { copyPageSource, isAgentCaller, isPersonCalling } from './page-copy.js';
+import { attributionLookup, attributionOf } from './page-attribution.js';
+import type { PageRecord } from './page-records.js';
 import { holdsOutsideWords, pageRowOf, versionOf } from './page-view.js';
 import type { PublishClient } from './publish-client.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
@@ -135,6 +138,9 @@ export const pagePreviewCapability = defineCapability({
   },
 });
 
+/** How many of DorkOS Publish's pages one filtered list reads at most. */
+const FILTER_CALLS = 10;
+
 /** `page.list`: the owner's published pages, a page at a time. */
 export const pageListCapability = defineCapability({
   id: 'page.list',
@@ -152,20 +158,45 @@ export const pageListCapability = defineCapability({
     cli: pageVerb('list'),
   },
   invoke: async (deps, input, context) => {
+    // A person the request does not prove is the owner, such as a room's guest, sees none of
+    // the owner's pages, filtered or not (Security, DOR-5776).
+    if (context.caller?.kind === 'person' && context.request?.ownerProven !== true) {
+      return { items: [], nextCursor: null };
+    }
     const publishing = publishingDepsOf(deps);
-    const list = await withPublishClient(publishing, (client) =>
-      onService(() =>
-        client.listPages({
-          ...(input.cursor ? { cursor: input.cursor } : {}),
-          ...(input.limit ? { limit: input.limit } : {}),
-        })
-      )
-    );
-    // One read of the records for the whole list.
-    const records = await publishing.records.all();
-    const outside = list.items.some((page) => holdsOutsideWords(records[page.id]));
+    const filtered = input.roomId !== undefined || input.agentId !== undefined;
+    const matches = (attribution: PageAttribution) =>
+      (input.roomId === undefined || attribution.room?.roomId === input.roomId) &&
+      (input.agentId === undefined || attribution.publisher?.agentId === input.agentId);
+    const items: PageRow[] = [];
+    let cursor = input.cursor;
+    let calls = 0;
+    let records: Readonly<Record<string, PageRecord>> | undefined;
+    let attributionFor: ((pageId: string) => PageAttribution) | undefined;
+    // A filter reads on through DorkOS Publish's pages until a page's worth match, or a few
+    // calls ran: the answer can hold more or fewer rows than the limit.
+    do {
+      const list = await withPublishClient(publishing, (client) =>
+        onService(() =>
+          client.listPages({
+            ...(cursor ? { cursor } : {}),
+            ...(input.limit ? { limit: input.limit } : {}),
+          })
+        )
+      );
+      calls += 1;
+      cursor = list.nextCursor ?? undefined;
+      // One read of the records for the whole list, once DorkOS Publish has answered.
+      records ??= await publishing.records.all();
+      attributionFor ??= attributionLookup(publishing, records);
+      for (const page of list.items) {
+        const row = pageRowOf(page, attributionFor(page.id));
+        if (!filtered || matches(row)) items.push(row);
+      }
+    } while (filtered && cursor && items.length < input.limit && calls < FILTER_CALLS);
+    const outside = items.some((row) => holdsOutsideWords(records?.[row.pageId]));
     markWhenOutside(publishing, context, outside);
-    return { items: list.items.map(pageRowOf), nextCursor: list.nextCursor };
+    return { items, nextCursor: cursor ?? null };
   },
 });
 
@@ -195,7 +226,7 @@ export const pageGetCapability = defineCapability({
     const record = await publishing.records.get(pageId);
     markWhenOutside(publishing, context, holdsOutsideWords(record));
     return {
-      page: pageRowOf(detail.page),
+      page: pageRowOf(detail.page, attributionOf(publishing, record)),
       versions: detail.versions.map((version) => versionOf(version, record)),
       shownFiles: shown.files.map((file) => ({
         path: file.path,

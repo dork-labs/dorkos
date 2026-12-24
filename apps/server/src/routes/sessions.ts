@@ -20,7 +20,6 @@ import { mountSessionSendMessage } from './session-send-message.js';
 import type { SessionTurns } from './session-chat-box.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
-import { openedChatToolWarnings } from '../services/session/launch/session-tool-warnings.js';
 import { ForkSessionRequestSchema } from '@dorkos/shared/schemas';
 import type { MeshCore } from '@dorkos/mesh';
 import { stampHistory } from '../services/conversations/chat-messages/chat-message-stamps.js';
@@ -35,25 +34,17 @@ import { recordChatFork } from '../services/work-graph/index.js';
 import { readQuery } from '../http/request-query.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
-import { readCallerPrincipal, type CallerPrincipal } from '../lib/caller-principal.js';
+import type { CallerPrincipal } from '../lib/caller-principal.js';
 import { askEntitlement, type AskSubject } from '../services/session/asks/ask-entitlement.js';
 import type { RoomBindingsPort, SessionOriginResolvers } from '../services/session/index.js';
 import {
   listPendingInteractionsAcrossSessions,
   countSessionsPerDay,
   listQueuedMessages,
-  applySessionOriginOverlays,
-  applySessionFleetOverlay,
-  sessionFleetOverlayDeps,
-  sessionOriginResolvers,
-  overlayStoredSettings,
   resolveSessionCwdOrDefault,
   resolveSessionCwdOrNull,
-  peekProjector,
 } from '../services/session/index.js';
-import { accountUsageForSession } from '../services/session/fleet/session-account.js';
 import { projectsOfFolders } from '../services/projects/project-registry.js';
-import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import { createSessionAnswerRoutes } from './session-answers.js';
 import {
   setTurnControl,
@@ -83,7 +74,6 @@ import { mountWindowSignalRoutes } from './session-touch-handler.js';
 import { mountSessionListRoutes } from './session-lists.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
 import { interruptSessionChat } from './session-interrupt.js';
-import { sessionOpeningOrMissing } from './session-extension-start-read.js';
 import { sessionDevtoolsActionHandler, sessionDevtoolsIngestHandler } from './session-devtools.js';
 import { createSessionCanvasRoutes, type SessionCanvasDeps } from './session-canvas.js';
 import { sessionDevtoolsRecordingHandler } from './session-recording.js';
@@ -97,6 +87,8 @@ import {
 } from './session-continue.js';
 import { setChatDetailControl } from '../services/core/runtime-doors/chat-detail-capabilities.js';
 import { sessionDetailControl } from './session-detail-control.js';
+import { setChatReadControl } from '../services/core/runtime-doors/chat-read-capabilities.js';
+import { sessionReadControl } from './session-read-control.js';
 import type { RoomSessionPlacePort } from '../services/workspace/room-session-place.js';
 // A control request that outlived its bound is not a claude-code-only idea, but
 // claude-code is the only runtime with one today, so the class still lives with
@@ -255,8 +247,7 @@ export function createSessionRoutes(
   // such as `/recent` reaches it as an id that does not parse, which it passes.
   router.use('/:id/*', guardSessionParam);
 
-  // GET /api/sessions and GET /api/sessions/recent, a page at a time
-  // (`session-lists.ts`). Before the `/:id` routes, which would answer `recent`.
+  // GET /api/sessions, a page at a time (`session-lists.ts`).
   mountSessionListRoutes(router, deps);
 
   // GET /api/sessions/daily-counts, GET /api/sessions/pending-interactions and
@@ -272,81 +263,9 @@ export function createSessionRoutes(
   // capabilities the mount serves (`services/session/reads/session-read-capabilities.ts`,
   // DOR-4978), each with the read guard folded in.
 
-  // GET /api/sessions/:id - Get session details
-  // Like `/:id/messages`, no `?cwd=` is required for a session the server can
-  // already place (DOR-1444): a window that opened the session URL without `&dir=`
-  // used to read an unrelated default directory. The same ladder places both.
-  router.get('/:id', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-
-    const cwdParam = (readQuery(c).cwd as string) || undefined;
-
-    // Translate client-facing session ID to backend-internal session ID
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    const internalSessionId = runtime.getInternalSessionId(sessionId) ?? sessionId;
-    const projectDir = await resolveSessionCwdOrNull(runtime, sessionId, cwdParam);
-    if (!projectDir) return sessionOpeningOrMissing(c, sessionId);
-    // A directory the caller never named is judged here — otherwise omitting
-    // `?cwd=` would read a session that naming the same directory is refused for.
-    const outside = await boundaryRefusal(projectDir, { allowDorkHome: true });
-    if (outside) return sendProblem(c, outside);
-    const session = await runtime.getSession(projectDir, internalSessionId);
-    if (!session) return sessionOpeningOrMissing(c, sessionId);
-    await runtimeRegistry.rememberNativeSession?.(
-      session,
-      readCallerPrincipal(honoRequestFacts(c))
-    );
-    // Adapters tag `runtime` themselves (task 1.1); backstop sloppy ones so
-    // the required field always reaches the wire.
-    //
-    // It stays a backstop, and this route does NOT get PATCH's `runtimeUnbound`
-    // bit (DOR-1693, decided with it). The runtime asked here is the one that
-    // just produced the session, so `runtime` names the store the transcript was
-    // actually read out of — a fact about this read, and the route makes no claim
-    // about who will own the session after its first turn. PATCH is different
-    // because its answer can contradict a `runtime` the same request just sent.
-    // And the field would have to live on `SessionSchema` to reach here, which
-    // would put a per-read provenance bit on the shape the list endpoint and the
-    // client's caches carry around, where it would go stale on binding.
-    if (!session.runtime) session.runtime = runtime.type;
-    // Overlay persisted settings (ADR-0260) so the toolbar reflects the operator's
-    // chosen mode/model/etc., not just what the transcript recorded. Same shared
-    // resolver (and therefore the same single key) as the list endpoint above —
-    // including when this route is reached by a retired id, since the resolver
-    // keys off the session it actually resolved, not the id asked for.
-    overlayStoredSettings([session], runtimeRegistry);
-    applySessionOriginOverlays([session], sessionOriginResolvers(deps));
-    // The same fleet fields the list carries, so a session reads the same either
-    // way (spec claude-account-fleet D7). It runs FIRST: the usage block below
-    // spreads onto the status it sets, and both merge rather than replace.
-    // The accounts' usage is the list envelope's, so it is not returned here.
-    await applySessionFleetOverlay([session], sessionFleetOverlayDeps());
-    // The account's cached usage, so a single-session read shows it before any
-    // turn (spec `claude-account-fleet` §6 U). A live projector's stamp is the
-    // one its snapshot carries; otherwise it is read from the store here. This
-    // read never creates a projector or a settings row.
-    const live = peekProjector(sessionId)?.getStatus();
-    const accountUsage =
-      live?.accountUsage ??
-      (await accountUsageForSession(getAccountUsageStore(), runtime, sessionId, projectDir));
-    // A runtime with no usage ledger (test-mode) has nothing to add here.
-    if (accountUsage) {
-      session.status = {
-        ...(session.status ?? { lifecycle: live?.lifecycle ?? 'idle', limit: live?.limit ?? null }),
-        accountUsage,
-      };
-    }
-    // A session the fleet overlay could not name (no transcript and no folder it
-    // matched) still has an account once its usage resolved one.
-    if (session.accountId === undefined && session.status?.accountUsage?.accountId) {
-      session.accountId = session.status.accountUsage.accountId;
-    }
-    return c.json({
-      ...session,
-      ...(await openedChatToolWarnings(runtime, projectDir, sessionId)),
-    });
-  });
+  // GET /api/sessions/:id and GET /api/sessions/recent are capabilities the mount serves
+  // (`runtime-doors/chat-read-capabilities.ts`, DOR-4978), the read guard folded in; they read here.
+  setChatReadControl(sessionReadControl(deps, sessionTurnControl.mayReadChat));
 
   // GET /api/sessions/:id/tasks - Get task state from SDK transcript
   router.get('/:id/tasks', async (c) => {

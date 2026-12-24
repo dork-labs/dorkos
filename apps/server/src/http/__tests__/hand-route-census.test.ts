@@ -54,8 +54,11 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 344 -> 343: this install's feedback reports moved onto the capability mount (DOR-4978).
 // 343 -> 342: a package source's "Check now" moved onto the capability mount (DOR-4978).
 // 342 -> 339: Settings → Backups' list (behind its own bar), the spend limit and an app's price moved onto the capability mount (DOR-4978).
-// 339 -> 337: an MCP server's switches and applying a reviewed grant change moved onto the mount, trying first then holding (DOR-4978).
-const PENDING_CEILING = 337;
+// 339 -> 334: agents' requests, the access preview, Undo and an app's actions moved onto the mount (DOR-4978).
+// 334 -> 328: the Claude sign-in list moved onto the capability mount (DOR-4978).
+// 328 -> 326: a chat and the latest chats across agents moved onto the capability mount (DOR-4978).
+// 326 -> 324: an MCP server's switches and applying a reviewed grant change moved onto the mount, trying first then holding (DOR-4978).
+const PENDING_CEILING = 324;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';
@@ -106,7 +109,6 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
   'ALL /api/owner-factors/*': 'middleware (`use`) in front of the group',
   'ALL /api/person-session/*': 'middleware (`use`) in front of the group',
   'ALL /api/runtime-control/starts/*': 'middleware: the lease id must come from the path',
-  'ALL /api/runtimes/claude-code/signins/*': 'middleware (`use`) in front of the group',
   'ALL /api/session-locations/*': 'middleware (`use`) in front of the group',
   'ALL /api/sessions/:id/*': 'middleware (`use`) in front of the group',
   'ALL /api/sign-in-landings/*': 'middleware (`use`) in front of the group',

@@ -154,6 +154,8 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only a person can change spending, in the DorkOS app.',
   'Only the owner of this DorkOS can change spending.',
   'This page is private. Open it in your browser.',
+  // The person's Claude sign-in list (`runtimes.*_signin*`, DOR-4978): one sentence for both.
+  'Only you can change Claude sign-ins, in the app.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -253,6 +255,12 @@ export const INPUT_REFUSAL_SENTENCES = [
   'No such app.',
   // Turning an MCP server every agent gets on or off (`mcp.set_global_server_access`).
   'Send enabled or excludedAgents.',
+  // The person's Claude sign-in list (`runtimes.*_signin*`, DOR-4978).
+  'Enter an organization ID and a label.',
+  'Choose an organization from this list.',
+  'Choose an account from this computer.',
+  'Choose a folder from this list.',
+  'Choose a sign-in from this list.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */
@@ -261,14 +269,15 @@ export type InputRefusalSentence = (typeof INPUT_REFUSAL_SENTENCES)[number];
 /**
  * What a capability answers when its input fails its schema, in place of the mount's generic
  * `invalid_request` (DOR-4978): its route's own `400 invalid_request` with this `detail`, and
- * no `issues` unless {@link HttpInputRefusal.issues} keeps them, as the hand route answered.
+ * with the failure's `issues` only when {@link HttpInputRefusal.issues} says so, as the hand
+ * route answered.
  */
 export interface HttpInputRefusal {
   /** The sentence for any failure {@link HttpInputRefusal.fields} does not name. */
   readonly detail: InputRefusalSentence;
   /**
-   * Keep the failure's `issues` beside the sentence, as a hand route that called
-   * `validationProblem(c, error, { detail })` did. Never with `fields`.
+   * Also send the failure's `issues`, as a hand route that called `validationProblem` with its
+   * own `detail` did. Absent, the answer carries the sentence alone.
    */
   readonly issues?: true;
   /** By input field: the sentence when the first failing check is on that field. */

@@ -310,6 +310,11 @@ gates:
     source: .github/workflows/queue-reentry.yml
     purpose: Never gates a merge. After the merge queue itself takes a PR out, turns auto-merge back on once its head is green and mergeable (at most twice per head, never after a person's dequeue, a hold or a repeat failure), and asks the author once per head to merge main when it conflicts; also tells the author, once per head, of any PR with auto-merge on that conflicts with main, since GitHub then runs no checks or review on it (DOR-5098); and enqueues, once per head, a PR GitHub left out of the queue with auto-merge on for 30+ minutes and every required check green, unless someone other than the merge-tail app turned auto-merge off or dequeued it since (DOR-5633).
 
+  # --- queue-flake-rerun.yml ---
+  - id: wf.queue-flake-rerun.rerun
+    source: .github/workflows/queue-flake-rerun.yml
+    purpose: Never gates a merge. When a pull request's test run fails, runs from main and re-runs its failed shards once per head, only when every failed job is a test shard (or the test fan-in) and every failing test file its logs name is on main's ci/known-flakes.txt; anything unreadable or unlisted stays red (DOR-5098). Its own workflow token, actions write and pull requests read.
+
   # --- queue-required-workflows-on-label.yml ---
   - id: wf.queue-required-workflows-on-label.rerun
     source: .github/workflows/queue-required-workflows-on-label.yml

@@ -121,9 +121,6 @@ export function assertStepUpHold(
   if (sentences.some((said) => !INPUT_REFUSAL_SENTENCES.some((known) => known === said))) {
     fail('declares an input refusal, so it says a sentence from the closed list');
   }
-  if (refusal?.issues && refusal.fields !== undefined) {
-    fail('keeps the issues of its input refusal, so it names no field sentences');
-  }
   if (stepUp === undefined) {
     if (hold !== undefined) fail('builds a step-up statement but declares no http.stepUp');
     return;

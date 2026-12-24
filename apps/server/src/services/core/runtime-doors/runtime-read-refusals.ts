@@ -8,6 +8,7 @@
  *
  * @module services/core/runtime-doors/runtime-read-refusals
  */
+import { z } from 'zod';
 import { PERSON_BAR_CROSS_SITE } from '@dorkos/shared/capabilities';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import type { ProblemCode } from '@dorkos/shared/problem';
@@ -81,7 +82,16 @@ interface RuntimeToolRefusal {
   readonly code: ProblemCode;
   readonly detail: string;
   readonly alsoSays?: readonly string[];
+  /** The extension members drawn from the refusal, for one that carries more than a sentence. */
+  readonly extensions?: (payload: unknown) => Readonly<Record<string, unknown>> | undefined;
 }
+
+/** What a chat still opening carries beside its sentence (`sessions.get`), and nothing else. */
+const StartPendingMembers = z.object({
+  runId: z.string(),
+  startState: z.string(),
+  startTitle: z.string().optional(),
+});
 
 const S = RUNTIME_READ_SENTENCES;
 const C = COMPUTER_READ_SENTENCES;
@@ -143,4 +153,13 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
     alsoSays: SHIPPED_RUNTIMES.map(runtimeNotAvailableSentence),
   },
   LIMIT_HISTORY_FAILED: { code: 'internal_error', detail: S.limitHistoryFailed },
+  // A chat a mini app started, still opening (`chat-read-capabilities.ts`): the start rides along.
+  SESSION_START_PENDING: {
+    code: 'session_start_pending',
+    detail: 'This chat is still getting ready.',
+    extensions: (payload) => {
+      const members = StartPendingMembers.safeParse(payload);
+      return members.success ? members.data : undefined;
+    },
+  },
 };

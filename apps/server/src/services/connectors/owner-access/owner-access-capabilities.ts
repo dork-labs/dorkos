@@ -14,7 +14,7 @@
  * (`resources/owner-capabilities.ts`), whose bar and refusals they share:
  * person-only, with no MCP surface, and the connector store's `503` first, as
  * the hand groups answered it. Each answers the codes and sentences its hand
- * route did (`routes/connector-access-changes.ts`,
+ * route did (the deleted `routes/connector-access-changes.ts`,
  * `routes/connector-writes-back.ts`, the deleted `routes/connector-mini-app-access.ts`,
  * `routes/connector-resources.ts`).
  *
@@ -22,8 +22,9 @@
  * answered a network sign-in on the hand routes, behind the same bar, so each
  * declares `handler-rules` with no rule of its own
  * (`http/hand-routes/network-reach.baseline.json`). Undoing an agent's access
- * change and turning writes back on wait for "Confirm it's you" on their own
- * terms, so they stay hand routes.
+ * change is `connectors.reverse_access_change`
+ * (`owner-requests/owner-request-capabilities.ts`); turning writes back on waits for
+ * "Confirm it's you" on its own terms, so it stays a hand route.
  *
  * @module services/connectors/owner-access/owner-access-capabilities
  */

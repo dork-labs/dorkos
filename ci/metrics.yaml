@@ -314,6 +314,16 @@ tracked:
       the reading. Read by hand with `scripts/queue-reentry.sh sweep
       --dry-run` (an `ARM` line for a pull request opened that long ago is
       one); not computed by the daily collector. Lower is better.
+  - id: tracked.flake-only-pr-wait
+    unit: minutes
+    definition: >-
+      For pull_request runs of test.yml in the window whose only failures are
+      test files on ci/known-flakes.txt (scripts/flake-rerun.sh answers
+      `verdict=RERUN`, or would have), the longest wait in minutes from the
+      run's finish to its second attempt starting, or to the reading when
+      none started. Read by hand from queue-flake-rerun.yml's run logs and the
+      runs API (`run_attempt`, `run_started_at`); not computed by the daily
+      collector. Lower is better.
   - id: tracked.review-head-resolve-failures
     unit: count
     definition: >-

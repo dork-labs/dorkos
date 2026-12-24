@@ -17,7 +17,7 @@ export const TRUSTED_SOURCES_EMPTY = 'Nothing trusted yet.';
 /** The list couldn't be read, for a reason other than where this device is. */
 export const TRUSTED_SOURCES_LOAD_ERROR = 'Couldn’t load trusted sources.';
 
-/** The kinds a person can pick, and the one they can't yet. */
+/** The kinds a person can pick. */
 export const TRUSTED_SOURCE_KIND_LABEL = {
   connection: 'Connected account',
   host: 'Website or code host',
@@ -25,8 +25,59 @@ export const TRUSTED_SOURCE_KIND_LABEL = {
   'mcp-server': 'MCP server',
 } as const;
 
-/** Why the MCP server kind can't be picked. A Security Must: said plainly. */
-export const MCP_SERVERS_NOT_YET = 'MCP servers can’t be trusted yet.';
+/** An MCP server can hand back text from anyone. */
+export const OUTSIDE_WRITERS_MCP = 'An MCP server can return text other people wrote.';
+
+/** An MCP entry stored with no endpoint: it matches nothing. */
+export const MCP_ENTRY_UNBOUND = 'Not tied to an address or command, so it trusts nothing.';
+
+/** The MCP server picker. */
+export const TRUSTED_SOURCE_MCP_LABEL = 'Server';
+
+/** The MCP server picker's placeholder. */
+export const TRUSTED_SOURCE_MCP_PLACEHOLDER = 'Pick a server';
+
+/** No MCP server to pick. */
+export const TRUSTED_SOURCE_NO_MCP_SERVERS =
+  'No MCP servers to trust yet. Servers you add or agents use show here.';
+
+/** The MCP servers couldn't be read. */
+export const TRUSTED_SOURCE_MCP_LOAD_ERROR = 'Couldn’t load MCP servers.';
+
+/** No MCP server picked. */
+export const TRUSTED_SOURCE_PICK_MCP = 'Pick a server first.';
+
+/** What trusting a picked server binds to. A Security Must: said plainly. */
+export const MCP_ENDPOINT_BOUND = 'Trusted only while it runs exactly as shown here.';
+
+/** A launcher that fetches its code at start. A Security Must: said plainly. */
+export const MCP_ENDPOINT_UNPINNED =
+  'Its code downloads at each start and can change while this stays the same.';
+
+/** The rows of a picked server's endpoint. */
+export const MCP_ENDPOINT_LABEL = {
+  url: 'Address',
+  command: 'Command',
+  args: 'Arguments',
+  cwd: 'Folder',
+  env: 'Variables',
+  origin: 'Set up in',
+} as const;
+
+/** An empty endpoint row. */
+export const MCP_ENDPOINT_NONE = 'None';
+
+/** The variables row says their values stay hidden. */
+export const MCP_ENDPOINT_ENV_HIDDEN = 'Values not shown.';
+
+/** Where a picked server's config came from. */
+export const MCP_ORIGIN_LABEL = {
+  global: 'DorkOS, for every agent',
+  project: 'The agent’s .mcp.json',
+  plugin: 'A plugin',
+  injected: 'DorkOS, for this agent',
+  other: 'Settings outside DorkOS',
+} as const;
 
 /** A host or a code host's repos can take text from outside the team. */
 export const OUTSIDE_WRITERS_HOST = 'Public repos and pages accept text from anyone.';

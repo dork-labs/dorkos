@@ -55,7 +55,6 @@ import { registerMeshAgentsOpenApi } from './mesh-agents-openapi.js';
 import { registerRuntimesOpenApi } from './runtimes-openapi.js';
 import { registerFeedbackOpenApi } from './feedback-openapi.js';
 import { registerOwnerMadeOpenApi } from './owner-made-openapi.js';
-import { registerConnectorAgentRequestsOpenApi } from './connector-agent-requests-openapi.js';
 
 // The chat and room stream frames, for the hand registry's two stream routes.
 export { RoomStreamFrameSchema, SessionStreamFrameSchema } from './stream-frames-openapi.js';
@@ -110,7 +109,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerRuntimesOpenApi(registry);
   registerFeedbackOpenApi(registry);
   registerOwnerMadeOpenApi(registry);
-  registerConnectorAgentRequestsOpenApi(registry);
 }
 
 /**

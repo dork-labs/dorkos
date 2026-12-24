@@ -484,6 +484,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'permissions.view_agent_outside_text': 'local',
   // The owner's trusted sources: places a person named. A person's read only, never an agent's.
   'permissions.view_trusted_sources': 'local',
+  // The MCP servers that can be trusted, with their endpoints in words. A person's read only.
+  'permissions.view_mcp_trust_candidates': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
