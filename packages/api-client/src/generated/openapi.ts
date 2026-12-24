@@ -3087,23 +3087,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/connectors/reconciliation/revisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Apply an exact grant replacement from one preview */
-        post: operations["connectors.apply_reconciliation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/connectors/executions": {
         parameters: {
             query?: never;
@@ -4840,9 +4823,11 @@ export interface paths {
         head?: never;
         /**
          * Turn an MCP server every agent gets on or off
-         * @description Changes one or both switches of a server every agent gets: `enabled`, and the agents it skips. Only the install’s owner, using the app at this computer or over an encrypted link, may change them: never an agent or an API key. Once there is an owner, a change that lets more agents run the server waits for "Confirm it’s you" (428); turning it off or keeping an agent from it answers at once. Secret values never come back. A request over plain `http` from another device on your network is refused (`not_from_network`).
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Turn a server every agent gets on or off, or change which agents it skips. A change that lets more agents run it waits until the owner confirms it’s them; turning it off or keeping an agent from it is immediate. Only the owner, at this computer.
          */
-        patch: operations["mcpServers.update"];
+        patch: operations["mcp.set_global_server_access"];
         trace?: never;
     };
     "/api/mcp-servers/{name}/tools": {
@@ -5621,6 +5606,28 @@ export interface paths {
          *     Start signing in to an app for the agent that asked for it. Waits for the owner to confirm it’s them. Only the owner of this DorkOS.
          */
         post: operations["connectors.start_agent_request_sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/reconciliation/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a reviewed change to an app’s access
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Apply a reviewed change to which agents may do what in a connected app. Taking access away from those it names is immediate when it leaves the review as settled as it was; anything that may give more waits for the owner to confirm it’s them. Only the owner of this DorkOS.
+         */
+        post: operations["connectors.apply_reconciliation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -43309,89 +43316,6 @@ export interface operations {
             };
         };
     };
-    "connectors.apply_reconciliation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    previewId: string;
-                    grants: {
-                        agentId: string;
-                        operationRevisionIds: string[];
-                        /** @enum {string} */
-                        level?: "read" | "read-write";
-                    }[];
-                    everyAgent?: {
-                        operationRevisionIds: string[];
-                        /** @enum {string} */
-                        level?: "read" | "read-write";
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description Exact persisted grants and hosted authority synchronization state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        connectionId: string;
-                        /** @enum {string} */
-                        reconciliationStatus: "ready" | "migration_needs_reconcile";
-                        authoritySync: {
-                            /** @enum {string} */
-                            status: "ready";
-                        } | {
-                            /** @enum {string} */
-                            status: "pending";
-                        } | {
-                            /** @enum {string} */
-                            status: "failed";
-                            reason: string;
-                        };
-                        grants: {
-                            agentId: string;
-                            operationRevisionIds: string[];
-                            /** @enum {string} */
-                            level?: "read" | "read-write";
-                        }[];
-                        everyAgent?: {
-                            operationRevisionIds: string[];
-                            /** @enum {string} */
-                            level?: "read" | "read-write";
-                        };
-                    };
-                };
-            };
-            /** @description The preview was consumed, expired, or superseded */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
     "connectors.createExecutions": {
         parameters: {
             query?: never;
@@ -52814,26 +52738,28 @@ export interface operations {
             };
         };
     };
-    "mcpServers.update": {
+    "mcp.set_global_server_access": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The server’s name. */
+                /** @description The server. */
                 name: string;
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": {
+                    /** @description Whether every agent may run it. */
                     enabled?: boolean;
+                    /** @description The agents it skips, in full. */
                     excludedAgents?: string[];
                 };
             };
         };
         responses: {
-            /** @description The server as it is now */
+            /** @description Turn an MCP server every agent gets on or off result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -52866,7 +52792,16 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing to change, or anything besides the two switches (`invalid_request`) */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -52875,17 +52810,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Login is on and the request carries no sign-in or key (the login gate’s body); or the app at this computer has no sign-in yet and must confirm it’s you first (`person_session_required`, a problem document) */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthRequired"];
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not the owner using the app at this computer or over an encrypted link (`operator_only`); a change that waits for confirming from a caller with no browser sign-in (`person_only`); or from another device on your network over plain `http` (`not_from_network`) */
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -52894,8 +52828,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No server by that name (`not_found`) */
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -52914,7 +52866,25 @@ export interface operations {
                     "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
-            /** @description The saved servers could not be read, so nothing changed (`temporarily_unavailable`) */
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -60330,6 +60300,170 @@ export interface operations {
                         reason: string;
                         /** Format: date-time */
                         completedAt: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.apply_reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    previewId: string;
+                    grants: {
+                        agentId: string;
+                        operationRevisionIds: string[];
+                        /** @enum {string} */
+                        level?: "read" | "read-write";
+                    }[];
+                    everyAgent?: {
+                        operationRevisionIds: string[];
+                        /** @enum {string} */
+                        level?: "read" | "read-write";
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Apply a reviewed change to an app’s access result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connectionId: string;
+                        /** @enum {string} */
+                        reconciliationStatus: "ready" | "migration_needs_reconcile";
+                        authoritySync: {
+                            /** @enum {string} */
+                            status: "ready";
+                        } | {
+                            /** @enum {string} */
+                            status: "pending";
+                        } | {
+                            /** @enum {string} */
+                            status: "failed";
+                            reason: string;
+                        };
+                        grants: {
+                            agentId: string;
+                            operationRevisionIds: string[];
+                            /** @enum {string} */
+                            level?: "read" | "read-write";
+                        }[];
+                        everyAgent?: {
+                            operationRevisionIds: string[];
+                            /** @enum {string} */
+                            level?: "read" | "read-write";
+                        };
                     };
                 };
             };
