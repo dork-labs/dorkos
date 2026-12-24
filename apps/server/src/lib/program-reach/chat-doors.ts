@@ -127,7 +127,7 @@ const SEAT_IF_NAMED = { seat: 'sessionId', ifNamed: true } as const;
  * The capabilities that take a chat id or carry a chat's content, by id, and
  * how a seat-bound caller meets each, on every door that runs it: its own REST
  * path, `POST /api/capabilities/:id/invoke` and the outside MCP server.
- * Enforced inside the registry's gate (`capabilities/context/seat-reach.ts`).
+ * Enforced inside the registry's gate, by the caller's `SeatScope.refusal` (`program-reach.ts`).
  */
 export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> = {
   // One chat, as its route under `/api/sessions/:chat` answers.

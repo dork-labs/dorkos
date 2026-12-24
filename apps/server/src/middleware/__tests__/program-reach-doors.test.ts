@@ -27,14 +27,15 @@ import { programReachGate } from '../program-reach-gate.js';
 
 const OWN_CHAT = '11111111-1111-4111-8111-111111111111';
 const OTHER_CHAT = '22222222-2222-4222-8222-222222222222';
-const SCOPE = { callerKey: 'program:key-own' };
+const KEY = 'program:key-own';
+const scope = () => mcpSeatScopeOf({ keyId: 'key-own' })!;
 
 afterEach(() => installProgramReach(null));
 
 const install = () =>
   installPrograms(
     [{ id: 'key-own', row: { reach: 'own' } }],
-    [{ callerKey: SCOPE.callerKey, sessionId: OWN_CHAT }]
+    [{ callerKey: KEY, sessionId: OWN_CHAT }]
   );
 
 async function call(method: string, path: string, headers: Record<string, string> = {}) {
@@ -68,12 +69,14 @@ describe('an agent header beside a key with own reach', () => {
 
   it('keeps the key on its seats unless the token named a live agent', async () => {
     install();
-    expect(seatScopeOf(facts() as never)).toEqual(SCOPE);
-    expect(seatScopeOf(facts({ agentPath: '/a', inactive: 'revoked' }) as never)).toEqual(SCOPE);
+    expect(seatScopeOf(facts() as never)?.callerKey).toBe(KEY);
+    expect(seatScopeOf(facts({ agentPath: '/a', inactive: 'revoked' }) as never)?.callerKey).toBe(
+      KEY
+    );
     expect(seatScopeOf(facts({ agentPath: '/a' }) as never)).toBeUndefined();
     // On `/mcp`, a peer is always bound, and a key with own reach too.
-    expect(mcpSeatScopeOf({ peer: 'local-token' })).toEqual({ callerKey: 'peer:local-token' });
-    expect(mcpSeatScopeOf({ keyId: 'key-own' })).toEqual(SCOPE);
+    expect(mcpSeatScopeOf({ peer: 'local-token' })?.callerKey).toBe('peer:local-token');
+    expect(scope().callerKey).toBe(KEY);
     expect(
       await call('GET', `/api/sessions/${OTHER_CHAT}/messages`, { 'x-dorkos-agent': 'nope' })
     ).toBe(404);
@@ -93,7 +96,7 @@ describe('the lists of every chat', () => {
 describe('the reader a seat-bound call reads chats as', () => {
   it('reads only the chats seated under it, whatever their class', () => {
     install();
-    const reader = readerFor({}, { seatScope: SCOPE });
+    const reader = readerFor({}, { seatScope: scope() });
     expect(reader.kind).toBe('seat');
     expect(readableSessionIds(reader, [OWN_CHAT, OTHER_CHAT])).toEqual(new Set([OWN_CHAT]));
     expect(canReadSession(reader, 'space')).toBe(false);
@@ -127,7 +130,7 @@ describe('a chat capability on every door', () => {
 
   it('reads its own chat, answers any other as missing, and refuses a person-only one', async () => {
     install();
-    const seat = { seatScope: SCOPE };
+    const seat = { seatScope: scope() };
     await registry.invoke('audit.transcript_read', { sessionId: OWN_CHAT }, seat);
     await expect(
       registry.invoke('audit.transcript_read', { sessionId: OTHER_CHAT }, seat)

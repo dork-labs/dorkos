@@ -20,6 +20,7 @@ import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { ProgramLevelSchema, PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { agentSendSeats, and, eq, inArray, programCallers, type Db } from '@dorkos/db';
 import { readCallerPrincipal } from '../caller-principal.js';
+import { CHAT_CAPABILITIES } from './chat-doors.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 
 /** What a key may read: its own conversations, or all chats. */
@@ -152,10 +153,57 @@ export function programTurnOf(keyId: string): {
   }
 }
 
-/** Whose seats bound a caller: the caller key a chat's seat must hold. */
+/**
+ * Whose seats bound a caller: the caller key a chat's seat must hold, and the
+ * two answers every door asks of it. It carries its answers so the readers and
+ * the registry's gate ask them without reaching into this module.
+ */
 export interface SeatScope {
   /** `program:<key id>` or `peer:<credential>`. */
   readonly callerKey: string;
+  /** Which of these chats are seated under this caller. */
+  seated(sessionIds: readonly string[]): Set<string>;
+  /** Why this caller may not make this capability call, or `undefined` when it may. */
+  refusal(capabilityId: string, input: unknown): SeatRefusal | undefined;
+}
+
+/** A chat a seat-bound caller may not reach answers as one that does not exist. */
+const NO_SUCH_CHAT = { error: 'No session with that id could be read.', code: 'NOT_FOUND' };
+
+/** What a person-only chat capability tells a seat-bound caller. */
+const PERSON_ONLY = {
+  error: 'Only the person can read this. This key reaches its own chats only.',
+  code: 'person_only',
+};
+
+/** A capability call a seat-bound caller may not make, as the tool error it answers. */
+export interface SeatRefusal {
+  /** A sentence for the caller. */
+  readonly error: string;
+  /** `NOT_FOUND` for a chat past its seats, `person_only` for the person's own. */
+  readonly code: string;
+}
+
+/**
+ * The scope for one caller key.
+ *
+ * @param callerKey - `program:<key id>` or `peer:<credential>`.
+ */
+function scopeFor(callerKey: string): SeatScope {
+  const scope: SeatScope = {
+    callerKey,
+    seated: (sessionIds) => seatedChats(scope, sessionIds),
+    refusal(capabilityId, input) {
+      const answer = CHAT_CAPABILITIES[capabilityId];
+      if (answer === undefined) return undefined;
+      if (answer === 'person') return PERSON_ONLY;
+      const chatId = (input as Record<string, unknown> | null | undefined)?.[answer.seat];
+      if (answer.ifNamed && chatId === undefined) return undefined;
+      if (typeof chatId === 'string' && holdsSeat(scope, chatId)) return undefined;
+      return NO_SUCH_CHAT;
+    },
+  };
+  return scope;
 }
 
 /**
@@ -186,7 +234,7 @@ export function seatScopeOf(
   if (principal.kind !== 'program') return undefined;
   return programReachOf(principal.keyId) === 'all'
     ? undefined
-    : { callerKey: programCallerKey(principal.keyId) };
+    : scopeFor(programCallerKey(principal.keyId));
 }
 
 /**
@@ -202,9 +250,9 @@ export function mcpSeatScopeOf(caller: {
   if (caller.keyId !== undefined) {
     return programReachOf(caller.keyId) === 'all'
       ? undefined
-      : { callerKey: programCallerKey(caller.keyId) };
+      : scopeFor(programCallerKey(caller.keyId));
   }
-  return caller.peer !== undefined ? { callerKey: `peer:${caller.peer}` } : undefined;
+  return caller.peer !== undefined ? scopeFor(`peer:${caller.peer}`) : undefined;
 }
 
 /**

@@ -120,7 +120,6 @@ import {
 } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from './capability-definition.js';
 import { CapabilityToolError } from './mcp-envelope.js';
-import { assertSeatReach } from './context/seat-reach.js';
 import type { SeatScope } from '../../../lib/program-reach/program-reach.js';
 import {
   resolveDecisionAuthority,
@@ -317,7 +316,8 @@ export interface SuppliedCallerProofs {
  * - A person-only capability (`surfaces.http.audience: 'person'`) runs only
  *   with a {@link PersonCaller} or a trusted marker, whatever door the call
  *   came through (ADR 261123-170830); anything else is refused `PERSON_ONLY`.
- * - A seat-bound caller reaches only its own chats (`assertSeatReach`).
+ * - A seat-bound caller reaches only its own chats (`SeatScope.refusal`,
+ *   by the table in `lib/program-reach/chat-doors.ts`).
  *
  * @param id - The capability id, for the error.
  * @param capability - The capability, for its audience.
@@ -355,5 +355,7 @@ export function assertCallerProofs(
     const error = capability.surfaces.http?.agentsUse ?? PERSON_ONLY_MESSAGE;
     throw new CapabilityToolError({ error, code: PERSON_ONLY_CODE });
   }
-  assertSeatReach(id, input, supplied.seatScope);
+  // A chat past a seat-bound caller's seats answers as missing; a person-only one refuses.
+  const seatRefusal = supplied.seatScope?.refusal(id, input);
+  if (seatRefusal) throw new CapabilityToolError(seatRefusal);
 }

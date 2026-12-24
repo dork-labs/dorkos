@@ -1680,10 +1680,11 @@ describe('contract: the same groups with login on', () => {
       headers: cookie,
       expect: { status: 200, schema: DOC_METRICS },
     });
+    // A new key reaches its own chats only (spec `send-to-an-agent` §8.7): debug reads are the person's.
     await check(server, {
       path: '/api/debug/dispatches',
       headers: apiKey,
-      expect: { status: 200, schema: DISPATCHES },
+      expect: { status: 403 },
     });
     await check(server, {
       method: 'POST',

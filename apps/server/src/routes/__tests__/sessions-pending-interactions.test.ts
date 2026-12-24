@@ -144,6 +144,12 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
 } from '../../services/record/audit/session-visibility.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 const SESSION_ID = '00000000-0000-4000-8000-000000000001';
 const OTHER_SESSION_ID = '00000000-0000-4000-8000-000000000002';

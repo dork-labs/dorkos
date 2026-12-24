@@ -996,11 +996,12 @@ describe('contract: the same groups with login on', () => {
     }
   });
 
-  it('lets an API key read the Inbox but not mark it read, nor touch push devices', async () => {
+  it('keeps the Inbox and push devices from a new API key', async () => {
+    // A new key reaches its own chats only (spec `send-to-an-agent` §8.7): the Inbox is the person's.
     await check(server, {
       path: '/api/notifications',
       headers: apiKey,
-      expect: { status: 200, schema: ListNotificationsResponseSchema },
+      expect: { status: 403, schema: PROBLEM_CODE('person_only') },
     });
     await check(server, {
       method: 'PATCH',
