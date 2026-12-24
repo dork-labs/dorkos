@@ -110,6 +110,7 @@ import {
   type CallerBarPasses,
 } from './capability-person-bars.js';
 import { callerOfRequest } from './capability-caller.js';
+import { requestFactValues, withRequestFacts } from './capability-request-facts.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 import { roomCallerFor } from './room-caller-pass.js';
 import { roomErrorResponse } from './room-route.js';
@@ -223,8 +224,11 @@ export async function dispatchCapability(
 
   const facts = honoRequestFacts(c);
   // The caller bar, before the input is read (DOR-4978): the same function the
-  // hand routes run, so the order, codes and step-up note match.
-  const bar = http ? callerBarOf(http, dispatch.ports?.accountDecision) : undefined;
+  // hand routes run, so the order, codes and step-up note match. Then any request
+  // fact it declares (`http.requestFacts`), as the hand guards checked it next.
+  const bar = http
+    ? withRequestFacts(http, callerBarOf(http, dispatch.ports?.accountDecision))
+    : undefined;
   const asked = bar?.(facts);
   if (asked && !asked.ok) return sendProblem(c, asked.problem);
   // A front-door confirm-first capability runs its bar first, as its hand route
@@ -439,7 +443,8 @@ async function invokeAs(
       ...(call.personBar ? { personBar: call.personBar } : {}),
       request: capabilityRequestFacts(
         facts,
-        restRead && person !== undefined && !presentsProgramCredential(facts)
+        restRead && person !== undefined && !presentsProgramCredential(facts),
+        capability?.surfaces.http
       ),
       retryChannel: 'http-header',
       ...(confirmed !== undefined ? { confirmed } : {}),
@@ -506,12 +511,14 @@ async function invokeAs(
  * @param facts - The request's facts.
  * @param personOnRestPath - Whether the capability's own REST path minted a person proof for
  *   this read, with no program credential (no API key or bearer).
- * @returns The derived answers; no header value is in them.
+ * @param http - The capability's HTTP surface: the request facts it declares are read too.
+ * @returns The derived answers; no header value is in them but a declared fact's, validated.
  * @internal Exported for testing.
  */
 export function capabilityRequestFacts(
   facts: RequestFacts,
-  personOnRestPath = false
+  personOnRestPath = false,
+  http?: Pick<HttpSurface, 'requestFacts'>
 ): CapabilityRequestFacts {
   let agentBar: boolean | undefined;
   let accountOwner: boolean | undefined;
@@ -574,5 +581,6 @@ export function capabilityRequestFacts(
       return (shellDoor ??= isAgentShellDoor(facts));
     },
     personOnRestPath,
+    ...requestFactValues(facts, http),
   });
 }

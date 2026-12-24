@@ -1,8 +1,8 @@
 /**
  * Relay message bus routes — send messages, a delivery receipt, an address's
- * inbox and its removal, removing dead letters, and external adapter management.
- * The message reads, mailboxes, dead-letter reads, metrics and traces are
- * capabilities the mount serves (`services/relay/bus-doors/`, DOR-4978).
+ * inbox and its removal, and external adapter management. The message reads,
+ * mailboxes, dead letters, metrics and traces are capabilities the mount serves
+ * (`services/relay/bus-doors/`, DOR-4978).
  *
  * @module routes/relay
  */
@@ -25,7 +25,6 @@ import {
   NETWORK_ACTION_REFUSAL,
 } from '../services/core/auth/sessions/network-level.js';
 import { createAdapterRoutes } from './relay-adapters.js';
-import { createRelayWebhookRoutes } from './relay-webhooks.js';
 import { logger } from '../lib/logger.js';
 import {
   createReceiptStatusHandler,
@@ -73,8 +72,8 @@ const RESERVED_SUBJECT_REFUSAL = 'DorkOS keeps that address for itself. Send som
 
 /**
  * The Relay routes, mounted at `/api/relay`: sending a message, its receipt, an
- * address's inbox and removal, and removing dead letters, plus the connection
- * routes when an adapter manager is handed over.
+ * address's inbox and removal, plus the connection routes when an adapter
+ * manager is handed over.
  *
  * @param deps - The bus, and the optional adapter manager, traces and activity feed.
  * @returns The routes.
@@ -178,29 +177,12 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     return c.json({ success: true });
   });
 
-  // DELETE /dead-letters — Remove dead letters matching a source + reason group
-  router.delete('/dead-letters', async (c) => {
-    const { source, reason } = readJsonBody(c, { emptyAs: {} }) as {
-      source: string;
-      reason: string;
-    };
-    if (!source || !reason) {
-      return problem(c, 'invalid_request', { detail: 'Send both `source` and `reason`.' });
-    }
-    const deadLetters = await relayCore.getDeadLetters();
-    const toRemove = deadLetters.filter(
-      (dl) => (dl.envelope?.from ?? 'unknown') === source && dl.reason === reason
-    );
-    for (const dl of toRemove) {
-      await relayCore.removeDeadLetter(dl.endpointHash, dl.messageId);
-    }
-    return c.json({ removed: toRemove.length });
-  });
+  // DELETE /dead-letters is `relay.remove_dead_letters` on the capability mount, behind the
+  // account-owner bar (`services/relay/bus-doors/relay-dead-letter-removal.ts`, DOR-4978).
 
   // --- Adapter Management Routes ---
   if (adapterManager) {
     router.route('/', createAdapterRoutes({ adapterManager, activity: deps.activity }));
-    router.route('/', createRelayWebhookRoutes(adapterManager));
   }
 
   return router;

@@ -12,8 +12,8 @@
  * edit to the central list that would change a row's answer.
  *
  * A moved `refused` row declares no caller bar and no front-door confirm-first
- * hold, but for the `this-computer` bar on a row whose handler refused every
- * other caller itself. Every rule a moved `handler-rules` handler keeps names a runnable test
+ * hold, but for the `this-computer` bar (or, on the Agent browser's rows, the `local-browser`
+ * bar) on a row whose handler refused every other caller itself. Every rule a moved `handler-rules` handler keeps names a runnable test
  * on the REST path and one on `/invoke` (`network-reach-proofs.ts`), and no
  * `handler-rules` capability has an MCP surface.
  *
@@ -48,14 +48,56 @@ type Reach = 'list' | 'refused' | 'observe' | 'handler-rules';
 interface Row {
   readonly reach: Reach;
   readonly rules?: readonly (NetworkHandlerRule | 'none')[];
-  readonly bar?: 'person' | 'account-decision';
+  readonly bar?: 'person' | 'account-decision' | 'account-owner' | 'room-caller';
   readonly movesWith?: string;
   readonly reason: string;
 }
 
 const rows = Object.entries(baseline.routes as Record<string, Row>);
 /** The `handler-rules` rows whose hand route ran only the owner bar, pinned by key (DOR-4978). */
-const OWNER_BAR_ROWS: ReadonlySet<string> = new Set(['POST /api/onboarding/welcome']);
+const OWNER_BAR_ROWS: ReadonlySet<string> = new Set([
+  'POST /api/onboarding/welcome',
+  // The agent computer's writes (DOR-4978): their rows name the account-owner bar themselves.
+  'POST /api/computers',
+  'PUT /api/computers/running',
+  'DELETE /api/computers/running',
+  'POST /api/computers/sign-in-window',
+  'POST /api/computers/sessions',
+  'POST /api/computers/control',
+  'DELETE /api/computers/control',
+  'POST /api/computers/input',
+  // The DorkOS account's owner writes that take no hold: their rows name the `account-owner` bar,
+  // `refuseUnlessAccountOwner`, as the hand routes ran it (`routes/cloud-owner-bar.ts`; Security).
+  'DELETE /api/cloud/link-flows/current',
+  'POST /api/cloud/account-link/checks',
+  'DELETE /api/cloud/seats/:seatId/assignment',
+  'POST /api/cloud/credits/undo-filled',
+  'POST /api/cloud/credits/notices/dismiss',
+  'POST /api/cloud/communities/moves/:moveId/cancel',
+]);
+
+/**
+ * Whether a mounted route's shape (`routeKey`, parameter names erased) is one of
+ * {@link OWNER_BAR_ROWS}: a parameterised row matches its own route whatever the parameter is
+ * called, and never a sibling route of another shape.
+ *
+ * @param shape - The route's shape, as {@link routeKey} gives it.
+ */
+function isOwnerBarShape(shape: string): boolean {
+  return [...OWNER_BAR_ROWS].some((key) => routeKey(...splitEntry(key)) === shape);
+}
+/**
+ * The bar a moved capability keeps, as a row names it: its caller bar, or `room-caller` for one
+ * that takes the room routes' own caller (`http.roomCaller`) and no caller bar (DOR-4978), so a
+ * room row's bar is the room's own check, which answers a non-member 404 before anything else.
+ *
+ * @param capability - The capability now serving the row.
+ */
+function declaredBar(capability: CapabilityDefinition): string | undefined {
+  const http = capability.surfaces.http;
+  if (http?.roomCaller === true && http.callerBar === undefined) return 'room-caller';
+  return http?.callerBar;
+}
 const pending = new Set(pendingFile.routes);
 /**
  * The rows held by hand: until a ruled ticket lands, or for good (DOR-4978: cookies, the
@@ -96,6 +138,15 @@ const THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
   'POST /api/system/shell-check/continue',
 ]);
 
+/**
+ * The only refused rows whose capability may declare the `local-browser` bar, by row key: the
+ * Agent browser's controls, whose hand router refused every caller not at this computer
+ * `operator_only` before anything else, as the bar does (DOR-4978, mount gaps condition 1).
+ */
+const LOCAL_BROWSER_ROWS: ReadonlySet<string> = new Set([
+  'DELETE /api/local-browser/profiles/:id/agents/:agentId',
+]);
+
 /** A route with every parameter filled in, as a request would name it. */
 function samplePath(route: string): string {
   return route.replace(/:[A-Za-z]+(?:\{[^}]*\})?/g, 'x');
@@ -131,7 +182,10 @@ const movedTo = (entry: string): CapabilityDefinition | undefined => {
 const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 
 describe('the network reach baseline', () => {
-  it('holds its rows: 139, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // The 8 new agent computer rows, the 6 DorkOS account rows whose bar is now `account-owner`, the
+  // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
+  // bar (DOR-4978) await Security's signature: the digest below is unchanged until Security signs.
+  it('holds its rows: 152, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -142,12 +196,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 139,
+      all: 152,
       list: 8,
       refused: 45,
       observe: 19,
-      handlerRules: 67,
-      barred: 15,
+      handlerRules: 80,
+      barred: 28,
       movesWith: 2,
     });
   });
@@ -229,21 +283,28 @@ describe('a moved route keeps its network reach', () => {
       const exempt =
         THIS_COMPUTER_ROWS.has(entry) &&
         row.reason.startsWith('This computer only: the handler refuses');
+      const browser =
+        LOCAL_BROWSER_ROWS.has(entry) &&
+        row.reason.startsWith('This computer only: the handler refuses');
       const bar = capability.surfaces.http?.callerBar;
-      expect(exempt && bar === 'this-computer' ? undefined : bar, 'caller bar').toBeUndefined();
+      const allowed = (exempt && bar === 'this-computer') || (browser && bar === 'local-browser');
+      expect(allowed ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
     }
     // Security t2d term 4: a bar keeps its route's reach only where the row says so. The row's
-    // `bar` names only the two bars Security signed it with; the welcome's row says in its reason
+    // `bar` names only the bars Security signed it with; the welcome's row says in its reason
     // that it keeps the owner bar, which is now the declared `account-owner` bar (DOR-4978).
-    const bar = capability.surfaces.http?.callerBar;
+    const bar = declaredBar(capability);
     const ownerBarRow = OWNER_BAR_ROWS.has(entry) && bar === 'account-owner';
     expect(bar === row.bar || ownerBarRow || row.reach !== 'handler-rules').toBe(true);
+    // A `room-caller` row is served only by a capability that takes the room routes' caller.
+    if (row.bar === 'room-caller') expect(capability.surfaces.http?.roomCaller).toBe(true);
   });
 
-  it('pins the this-computer rows to refused rows of the signed baseline', () => {
+  it('pins the this-computer and local-browser rows to refused rows of the signed baseline', () => {
     const byKey = new Map(rows);
-    for (const key of THIS_COMPUTER_ROWS) expect(byKey.get(key)?.reach, key).toBe('refused');
+    for (const key of [...THIS_COMPUTER_ROWS, ...LOCAL_BROWSER_ROWS])
+      expect(byKey.get(key)?.reach, key).toBe('refused');
   });
 
   it('proves every rule a moved handler keeps, on the REST path and on /invoke (term 2)', () => {
@@ -322,8 +383,8 @@ describe('network modes', () => {
       .filter((capability) => capability.network === 'handler-rules')
       .filter((capability) => {
         const row = capability.surfaces.http ? rowOf.get(shapeOf(capability)) : undefined;
-        const bar = capability.surfaces.http?.callerBar;
-        const ownerBarRow = OWNER_BAR_ROWS.has(shapeOf(capability)) && bar === 'account-owner';
+        const bar = declaredBar(capability);
+        const ownerBarRow = isOwnerBarShape(shapeOf(capability)) && bar === 'account-owner';
         return row?.reach !== 'handler-rules' || (bar !== row.bar && !ownerBarRow);
       });
     expect(strays.map((capability) => capability.id)).toEqual([]);
@@ -334,6 +395,29 @@ describe('network modes', () => {
 function splitEntry(entry: string): [string, string] {
   return entry.split(' ') as [string, string];
 }
+
+describe('the owner-bar rows match by shape', () => {
+  it('matches a parameterised row to its own route, and never a sibling of another shape', () => {
+    const own = routeKey('DELETE', honoPath('/api/cloud/seats/{seatId}/assignment'));
+    expect(isOwnerBarShape(own)).toBe(true);
+    // The same route with its parameter named otherwise is still that route.
+    expect(isOwnerBarShape(routeKey('DELETE', '/api/cloud/seats/:id/assignment'))).toBe(true);
+    // Siblings under the same parameter, by another method or another path, are not.
+    expect(isOwnerBarShape(routeKey('POST', '/api/cloud/seats/:seatId/assign'))).toBe(false);
+    expect(isOwnerBarShape(routeKey('DELETE', '/api/cloud/seats/:seatId'))).toBe(false);
+    expect(isOwnerBarShape(routeKey('POST', '/api/cloud/seats/:seatId/assignment'))).toBe(false);
+    expect(isOwnerBarShape(routeKey('GET', '/api/cloud/communities/moves/:moveId'))).toBe(false);
+  });
+
+  it('matches no baseline row beyond the ones it names', () => {
+    const extra = rows
+      .map(([entry]) => entry)
+      .filter(
+        (entry) => !OWNER_BAR_ROWS.has(entry) && isOwnerBarShape(routeKey(...splitEntry(entry)))
+      );
+    expect(extra).toEqual([]);
+  });
+});
 
 describe('a proof resolves to a runnable test', () => {
   const title = 'refuses a raise from the network on the REST path';

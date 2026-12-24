@@ -3,4 +3,4 @@
  *
  * @module relay/adapters/webhook
  */
-export { WebhookAdapter, verifySignature, WEBHOOK_MANIFEST } from './webhook-adapter.js';
+export { WebhookAdapter, WEBHOOK_MANIFEST } from './webhook-adapter.js';

@@ -54,9 +54,13 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 344 -> 343: this install's feedback reports moved onto the capability mount (DOR-4978).
 // 343 -> 342: a package source's "Check now" moved onto the capability mount (DOR-4978).
 // 342 -> 339: Settings → Backups' list (behind its own bar), the spend limit and an app's price moved onto the capability mount (DOR-4978).
-// 339 -> 337: a room's files status and a seat's move options moved, with the room caller (DOR-4978).
-// 337 -> 327: a room's JSON reads (the list, threads, one room, entries, sessions, files, canvas) moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 327;
+// 339 -> 330: the agent computer's reads and seven of its writes moved onto the mount, behind the owner bar (DOR-4978).
+// 330 -> 317: the DorkOS account's organization, credits and hosted-space reads and its owner writes moved onto the capability mount (DOR-4978).
+// 317 -> 314: the Agent browser's modes, profile list and stopping a share moved onto the mount, behind the local-browser bar (DOR-4978).
+// 314 -> 312: a room's files status and a seat's move options moved, with the room caller (DOR-4978).
+// 312 -> 307: a person's room controls (behind the room caller) and removing a group of dead letters (behind the owner bar) moved onto the mount (DOR-4978).
+// 307 -> 297: a room's JSON reads (the list, threads, one room, entries, sessions, files, canvas) moved onto the capability mount (DOR-4978).
+const PENDING_CEILING = 297;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -283,7 +283,7 @@ let uploads: InstanceType<typeof CommunityMoveUploads>;
 // Built per request, over the upload registry the running test made, behind
 // the real `/api` chain.
 const server = listeningServer((req, res) =>
-  honoGroupListener(ungatedSpaceGroups(createCloudCommunitiesRoutes(uploads)))(req, res)
+  honoGroupListener(ungatedSpaceGroups(createCloudCommunitiesRoutes(uploads), uploads))(req, res)
 );
 
 /**
@@ -303,7 +303,7 @@ const gatedServer = listeningServer((req, res) => {
     }))
   );
   routes.route('/', createCloudCommunitiesRoutes(uploads));
-  return honoGroupListener(cloudGroups(routes, '/api/cloud/communities'))(req, res);
+  return honoGroupListener(cloudGroups(routes, '/api/cloud/communities', { uploads }))(req, res);
 });
 
 /** The loopback origin the fake listens on. */

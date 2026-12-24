@@ -45,9 +45,9 @@ export const G10_SITE_NAMES = [
   'viewers.still_person', // routes/browser-viewers.ts:106
   'profile_removal.person', // routes/local-browser-profile-removal.ts:20
   'profiles.share', // routes/local-browser-profiles.ts:65
-  'profiles.unshare', // routes/local-browser-profiles.ts:106
+  'profiles.unshare', // local-browser.stop_profile_share, lib/http/local-browser-bar.ts
   'profiles.share_commit', // routes/local-browser-profiles.ts:86-88, one answer for all three
-  'local_browser.owner_read', // routes/local-browser.ts:153 on a read, after the place at :149
+  'local_browser.owner_read', // local-browser.get_modes, lib/http/local-browser-bar.ts on a read
   'local_browser.owner_write', // routes/local-browser.ts:153 on a write
   'local_browser.person_only', // routes/local-browser.ts:135
   'local_browser.viewer', // routes/local-browser.ts:181

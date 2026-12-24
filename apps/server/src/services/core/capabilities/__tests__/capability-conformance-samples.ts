@@ -87,6 +87,7 @@ export function conformanceRestDeps(): Pick<
         registerEndpoint: async (subject: string) =>
           ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
         getDeadLetters: async () => [],
+        removeDeadLetter: async () => undefined,
         getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
       },
     },
@@ -318,11 +319,25 @@ export function conformanceSampleInputs(
     // The account doors, each with its required fields; the person-only door refuses the
     // anonymous call before it runs.
     'cloud.assign_seat': { seatId: 'conformance-seat', subject: { kind: 'user', id: 'u1' } },
+    // One desktop action: no agent computer is mounted here, so it answers unavailable.
+    'computers.send_input': {
+      kind: 'pointer',
+      action: 'move',
+      x: 1,
+      y: 1,
+      leaseId: 'conformance-lease',
+      generation: 1,
+    },
     'cloud.open_billing_page': { page: 'portal' },
     'cloud.start_community': { idempotencyKey: 'conformance-key', name: 'Conformance' },
     'cloud.take_community_claim_link': { communityId: 'conformance-space' },
     'cloud.keep_community': { communityId: 'conformance-space', expectedHeldCommunityIds: [] },
     'cloud.restore_community': { communityId: 'conformance-space' },
+    'cloud.list_org_seats': { orgId: 'conformance-org' },
+    'cloud.list_org_members': { orgId: 'conformance-org' },
+    'cloud.get_move': { moveId: 'conformance-move' },
+    'cloud.release_seat': { seatId: 'conformance-seat' },
+    'cloud.cancel_move': { moveId: 'conformance-move' },
     // The runtime setup reads, each with its required field; the person-only door refuses
     // the anonymous call before it runs.
     'runtimes.account_usage': { runtime: 'claude-code' },
@@ -562,6 +577,12 @@ export function conformanceSampleInputs(
     'rooms.merge': { roomId: fixture.roomId, summary: 'a conformance merge' },
     'rooms.set_up_files': { roomId: fixture.roomId },
     'rooms.repo_status': { roomId: fixture.roomId },
+    // A person's room controls (DOR-4978): HTTP only, so below the mount each refuses, structured.
+    'rooms.remove_member': { roomId: fixture.roomId, authorId: 'conformance-agent' },
+    'rooms.halt': { roomId: fixture.roomId },
+    'rooms.halt_agent': { roomId: fixture.roomId, authorId: 'conformance-agent' },
+    'rooms.promote_hold': { roomId: fixture.roomId, authorId: 'conformance-agent' },
+    'relay.remove_dead_letters': { source: 'conformance', reason: 'no route' },
     'rooms.handoff_status': { handoffId: 'a-conformance-hand-off' },
     'rooms.read_history': { roomId: fixture.roomId, limit: 5 },
     'rooms.search_history': { roomId: fixture.roomId, query: 'conformance' },

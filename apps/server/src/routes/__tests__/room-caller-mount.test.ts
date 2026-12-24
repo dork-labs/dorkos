@@ -7,9 +7,8 @@
  * `GET /api/rooms/{id}/members/{authorId}/reseat-options`, and of the room reads
  * `GET /api/rooms/{id}`, `/sessions` and `/entries`) are compared, caller by
  * caller, with their deleted hand routes, rebuilt here word for word on
- * `roomRoute`. A write is compared with a hand route that remains, the real
- * `DELETE /api/rooms/:id/members/:authorId`, through a probe that declares the
- * same resolver at a write. Each row asserts status, code, sentence and body.
+ * `roomRoute`. The moved writes have their own matrix (`room-control-mount.test.ts`).
+ * Each row asserts status, code, sentence and body.
  *
  * @vitest-environment node
  */
@@ -41,7 +40,6 @@ import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { parseOrRefuse, roomRoute } from '../room-route.js';
-import roomsRouter from '../rooms.js';
 import { ANA_PATH, roomAuthorInstall, type CallerKind } from './room-author-harness.js';
 
 /** A merge service whose only room has no files: membership decides, then "no files". */
@@ -53,35 +51,6 @@ const merges = new RoomMergeService({
   ...mergeDeps,
   store: { getRow: () => null },
 } as unknown as RoomMergeServiceDeps);
-
-/** A write at the room routes' caller, on the same service call as the remaining hand route. */
-const probeDomain: CapabilityDomain = {
-  name: 'probe',
-  capabilities: [
-    defineCapability({
-      id: 'probe.remove_member',
-      title: 'Remove a member, as the room routes do',
-      description: 'Test probe.',
-      tier: 'act',
-      area: null,
-      areaNote: 'a test probe',
-      input: z.object({ roomId: z.string(), authorId: z.string() }),
-      output: z.unknown(),
-      surfaces: {
-        http: {
-          method: 'delete',
-          path: '/api/probe/rooms/{id}/members/{authorId}',
-          params: { id: 'roomId' },
-          success: 204,
-          roomCaller: true,
-        },
-      },
-      invoke: async (_deps, input, context) => {
-        getRoomService().removeMember(input.roomId, context.roomCaller!.viewer(), input.authorId);
-      },
-    }),
-  ],
-};
 
 /** The deleted hand routes, as they were (`git show a3dc5cb34d:apps/server/src/routes/…`). */
 function deletedHandRoutes(): Hono<ApiEnv> {
@@ -136,7 +105,6 @@ function groups() {
       name: 'rooms',
       capabilities: [repoStatusCapability, reseatCapabilities[0]!, ...roomReadDoors],
     },
-    probeDomain,
   ];
   const registry = composeRegistry(domains, {
     logger: noopLogger,
@@ -152,7 +120,6 @@ function groups() {
     },
     { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
     { path: '/api/twin', routes: deletedHandRoutes() },
-    { path: '/api/rooms', routes: roomsRouter },
   ];
 }
 const install = roomAuthorInstall(groups);
@@ -188,7 +155,7 @@ const KIND: Record<Row, CallerKind> = {
   unverified: 'unverified token',
 };
 
-type Method = 'get' | 'delete';
+type Method = 'get';
 /** One request as one caller: the revoked agent rides beside the six harness kinds. */
 function ask(row: Row | 'revoked agent', method: Method | 'post', url: string): Test {
   return row === 'revoked agent'
@@ -327,38 +294,6 @@ describe('GET /api/rooms/{id}/entries answers as its hand route did', () => {
       if (limit === 0) expect(doors.hand.status).toBe(400);
     }
   );
-});
-
-describe('a write at the room routes’ caller answers as the remaining hand route does', () => {
-  // DELETE /api/rooms/:id/members/:authorId is still a hand route; nobody is removed (no such
-  // member), so each row is the caller's answer and the room's, never a change.
-  it.each(ROWS)('%s', async (row) => {
-    const doors = await threeDoors(
-      row,
-      'delete',
-      {
-        hand: `/api/rooms/${roomA}/members/nobody-here`,
-        rest: `/api/probe/rooms/${roomA}/members/nobody-here`,
-      },
-      { id: 'probe.remove_member', input: { roomId: roomA, authorId: 'nobody-here' } }
-    );
-    if (row === 'network') {
-      // The one row the room caller does not settle: the mount refuses an `act` capability to a
-      // network sign-in unless it declares a network mode, which needs a Security-signed row of
-      // `network-reach.baseline.json`. The hand route lets it through. So the room writes stay
-      // hand routes until their rows exist.
-      expect(doors.hand.code).toBe('not_found');
-      expect([doors.rest.code, doors.invoke.code]).toEqual([
-        'not_from_network',
-        'not_from_network',
-      ]);
-      return;
-    }
-    expect(doors.rest).toEqual(doors.hand);
-    expect(doors.invoke).toEqual(doors.hand);
-    // A write with no session once an owner exists needs the person's session (DOR-3330).
-    if (row === 'person, login off') expect(doors.hand.code).toBe('person_session_required');
-  });
 });
 
 describe('the declaration', () => {

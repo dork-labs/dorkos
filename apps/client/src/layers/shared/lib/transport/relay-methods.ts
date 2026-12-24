@@ -128,7 +128,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async dismissDeadLetterGroup(source: string, reason: string): Promise<{ removed: number }> {
-      return await api.call('relay.deleteDeadLetters', { body: { source, reason } });
+      return (await api.call('relay.remove_dead_letters', { body: { source, reason } })) as {
+        removed: number;
+      };
     },
 
     async listRelayConversations(): Promise<{ conversations: RelayConversation[] }> {
