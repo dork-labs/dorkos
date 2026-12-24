@@ -30,6 +30,8 @@ import { DORKOS_MCP_SERVER_NAME } from '../../../../core/tool-names/tool-names.j
  * session, which is what a room post, a bridged chat or an outside sender is. `human` would claim
  * the owner typed it; `peer` is another Claude Code session, whose delivery the CLI may hold; and
  * `unclassified` is the same "unattributed" an absent origin is.
+ *
+ * @internal Exported for testing.
  */
 export const OUTSIDE_WORDS_ORIGIN: SDKMessageOrigin = Object.freeze({
   kind: 'channel',
