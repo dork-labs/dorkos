@@ -6264,6 +6264,10 @@
                                   "type": "string",
                                   "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
                                 },
+                                "endpoint": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{64}$"
+                                },
                                 "id": {
                                   "type": "string",
                                   "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -16325,6 +16329,10 @@
                                 "server": {
                                   "type": "string",
                                   "pattern": "^(?!.*__)[\\w.:-]{1,120}$"
+                                },
+                                "endpoint": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{64}$"
                                 },
                                 "id": {
                                   "type": "string",

@@ -490,6 +490,7 @@ export const OPERATION_ROUTES = {
   "permissions.view_agent_level": { method: "GET", path: "/agents/{agentId}/level" },
   "permissions.view_agent_outside_text": { method: "GET", path: "/agents/{agentId}/permissions/outside-text" },
   "permissions.view_history": { method: "GET", path: "/permissions/history" },
+  "permissions.view_mcp_trust_candidates": { method: "GET", path: "/permissions/trusted-sources/mcp-candidates" },
   "permissions.view_outside_text": { method: "GET", path: "/permissions/outside-text" },
   "permissions.view_trusted_sources": { method: "GET", path: "/permissions/trusted-sources" },
   "personSession.create": { method: "POST", path: "/person-session" },

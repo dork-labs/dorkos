@@ -18,6 +18,7 @@ export { useAgentLevel } from './model/use-agent-level';
 export { useAgentOutsideText, useOutsideText, useSetOutsideText } from './model/use-outside-text';
 export {
   useAddTrustedSource,
+  useMcpTrustCandidates,
   useRemoveTrustedSource,
   useTrustedSources,
 } from './model/use-trusted-sources';

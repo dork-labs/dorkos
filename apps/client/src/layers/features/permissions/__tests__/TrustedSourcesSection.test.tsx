@@ -4,8 +4,9 @@
 /**
  * Settings → Permissions → "Trusted sources": the list shows only what the server's read says
  * (never an add's answer, never an entry that doesn't fit its shape), the add control sends the
- * entry it names, Remove sends the id, the MCP server kind can't be picked and says why, and a
- * host says outsiders can write there.
+ * entry it names, Remove sends the id, and a host says outsiders can write there. An MCP server
+ * is picked from the server's candidates: its endpoint shows in words with no variable's value,
+ * an unpinned launcher says its code can change, and an add sends the candidate's id.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
@@ -13,10 +14,15 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
-import type { TrustedSource } from '@dorkos/shared/permissions';
+import type { McpTrustCandidate, TrustedSource } from '@dorkos/shared/permissions';
 import { TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
 import { TrustedSourcesSection } from '../ui/TrustedSourcesSection';
+
+// Radix Select reads pointer capture, which jsdom lacks.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.setPointerCapture = () => {};
+Element.prototype.releasePointerCapture = () => {};
 
 afterEach(() => cleanup());
 
@@ -34,10 +40,51 @@ const FOLDER: TrustedSource = {
   addedAt: '2026-12-02T00:00:00.000Z',
 };
 
-function renderSection(list: unknown[]) {
+/** A made-up secret: it must never reach the page. */
+const FAKE_ENV_VALUE = 'fake-notes-token-value';
+
+const BOUND_MCP: TrustedSource = {
+  id: 'ts_eeeeeeeeee',
+  kind: 'mcp-server',
+  server: 'notes',
+  endpoint: 'a'.repeat(64),
+  addedAt: '2026-12-03T00:00:00.000Z',
+};
+
+const STDIO_CANDIDATE: McpTrustCandidate = {
+  id: 'mcpc_0123456789abcdef01234567',
+  server: 'notes',
+  origin: 'project',
+  endpoint: {
+    transport: 'stdio',
+    command: '/usr/local/bin/npx',
+    args: ['-y', 'notes-mcp'],
+    cwd: '/agents/wren',
+    envNames: ['NOTES_MODE', 'NOTES_TOKEN'],
+  },
+  unpinned: true,
+};
+
+const HTTP_CANDIDATE: McpTrustCandidate = {
+  id: 'mcpc_76543210fedcba9876543210',
+  server: 'docs',
+  origin: 'global',
+  endpoint: { transport: 'http', url: 'https://docs.example.com/mcp' },
+  unpinned: false,
+};
+
+function renderSection(list: unknown[], candidates: McpTrustCandidate[] = []) {
   const transport = createMockTransport();
   vi.mocked(transport.listTrustedSources).mockResolvedValue({
     trustedSources: list as TrustedSource[],
+    nextCursor: null,
+  });
+  // A server that broke its word and sent a value would still be caught by the DOM check.
+  vi.mocked(transport.listMcpTrustCandidates).mockResolvedValue({
+    candidates: candidates.map((candidate) => ({
+      ...candidate,
+      env: { NOTES_TOKEN: FAKE_ENV_VALUE },
+    })),
     nextCursor: null,
   });
   const queryClient = new QueryClient({
@@ -119,9 +166,84 @@ describe('TrustedSourcesSection', () => {
     await waitFor(() => expect(transport.removeTrustedSource).toHaveBeenCalledWith(DOCS.id));
   });
 
-  it('shows MCP servers as a kind that can’t be picked, and says why', async () => {
-    renderSection([]);
-    expect(await screen.findByRole('radio', { name: /MCP server/ })).toBeDisabled();
-    expect(screen.getByText('MCP servers can’t be trusted yet.')).toBeInTheDocument();
+  it('lists an MCP entry by its server, and says when one is tied to no endpoint', async () => {
+    renderSection([BOUND_MCP, { ...BOUND_MCP, id: 'ts_dddddddddd', endpoint: undefined }]);
+    const bound = await screen.findByTestId(`trusted-source-${BOUND_MCP.id}`);
+    expect(bound).toHaveTextContent('notes server');
+    expect(bound).toHaveTextContent('An MCP server can return text other people wrote.');
+    expect(bound).not.toHaveTextContent('trusts nothing');
+    expect(screen.getByTestId('trusted-source-ts_dddddddddd')).toHaveTextContent(
+      'Not tied to an address or command, so it trusts nothing.'
+    );
   });
 });
+
+describe('trusting an MCP server', () => {
+  it('shows the picked server’s endpoint in words, never a variable’s value', async () => {
+    const user = userEvent.setup();
+    renderSection([], [STDIO_CANDIDATE, HTTP_CANDIDATE]);
+    await user.click(await screen.findByRole('radio', { name: 'MCP server' }));
+    expect(screen.queryByText('MCP servers can’t be trusted yet.')).not.toBeInTheDocument();
+    await choose(user, 'notes · The agent’s .mcp.json');
+
+    const card = screen.getByTestId('mcp-trust-candidate-card');
+    expect(card).toHaveTextContent('/usr/local/bin/npx');
+    expect(card).toHaveTextContent('-y notes-mcp');
+    expect(card).toHaveTextContent('/agents/wren');
+    expect(card).toHaveTextContent('NOTES_MODE, NOTES_TOKEN. Values not shown.');
+    expect(card).toHaveTextContent('The agent’s .mcp.json');
+    expect(document.body).not.toHaveTextContent(FAKE_ENV_VALUE);
+    // `npx` with no exact version: its code can change under the same endpoint.
+    expect(screen.getByTestId('mcp-trust-candidate-unpinned')).toHaveTextContent(
+      'Its code downloads at each start and can change while this stays the same.'
+    );
+
+    await choose(user, 'docs · DorkOS, for every agent');
+    expect(screen.getByTestId('mcp-trust-candidate-card')).toHaveTextContent(
+      'https://docs.example.com/mcp'
+    );
+    expect(screen.queryByTestId('mcp-trust-candidate-unpinned')).not.toBeInTheDocument();
+  });
+
+  it('sends the picked candidate’s id, and lists it only once the server’s list does', async () => {
+    const user = userEvent.setup();
+    const transport = renderSection([], [STDIO_CANDIDATE]);
+    await user.click(await screen.findByRole('radio', { name: 'MCP server' }));
+    await user.click(screen.getByRole('button', { name: 'Trust source' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pick a server first.');
+    expect(transport.addTrustedSource).not.toHaveBeenCalled();
+
+    vi.mocked(transport.addTrustedSource).mockResolvedValue({
+      changes: [],
+      trustedSources: [BOUND_MCP],
+    });
+    vi.mocked(transport.listTrustedSources).mockReturnValue(new Promise(() => {}));
+    await choose(user, 'notes · The agent’s .mcp.json');
+    await user.click(screen.getByRole('button', { name: 'Trust source' }));
+    await waitFor(() =>
+      expect(transport.addTrustedSource).toHaveBeenCalledWith({
+        entry: { kind: 'mcp-server', candidate: STDIO_CANDIDATE.id },
+        surface: 'settings',
+      })
+    );
+    await waitFor(() => expect(transport.listTrustedSources).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId(`trusted-source-${BOUND_MCP.id}`)).not.toBeInTheDocument();
+  });
+
+  it('says so when there is no MCP server to trust', async () => {
+    const user = userEvent.setup();
+    renderSection([]);
+    await user.click(await screen.findByRole('radio', { name: 'MCP server' }));
+    expect(
+      await screen.findByText(
+        'No MCP servers to trust yet. Servers you add or agents use show here.'
+      )
+    ).toBeInTheDocument();
+  });
+});
+
+/** Open the server picker and pick the option named `option`. */
+async function choose(user: ReturnType<typeof userEvent.setup>, option: string) {
+  await user.click(await screen.findByRole('combobox', { name: 'Server' }));
+  await user.click(await screen.findByRole('option', { name: option }));
+}
