@@ -80,7 +80,7 @@ const BASELINE: Record<string, number> = {
   // chat with no readable record reads as possibly cleared, so its reads fail closed.
   'server/services/core/runtime-seam/session-metadata-columns.ts': 2,
   'server/services/core/runtime-seam/spin-off-start.ts': 1,
-  'server/services/core/session-relay/relay-serves.ts': 14,
+  'server/services/core/session-relay/relay-serves.ts': 15,
   'server/services/notifications/emitters/run-lifecycle.ts': 2,
   'server/services/record/audit/session-visibility.ts': 1,
   'server/services/rooms/handoff/handoff-presentation.ts': 4,
@@ -109,7 +109,7 @@ const BASELINE: Record<string, number> = {
   'server/services/session/launch/launch-session.ts': 8,
   'server/services/session/launch/protected-launch.ts': 1,
   'server/services/session/local-browser/outside-turn.ts': 3,
-  'server/services/session/origin/turn-origin.ts': 42, // + wordsFromOrigin, Security 12-23/24
+  'server/services/session/origin/turn-origin.ts': 45, // + wordsFromOrigin, Security 12-23/24
   'server/services/session/package-commands/package-command-turn.ts': 1,
   'server/services/session/turn-port/chat-box-launch.ts': 2,
   'server/services/session/turn-port/chat-message-launch.ts': 2,
@@ -121,10 +121,10 @@ const BASELINE: Record<string, number> = {
   'server/startup/agent-tool-reach/background-calls.ts': 1,
   'server/startup/computers/agent-run-starts.ts': 2,
   'shared/turn-chat-box.ts': 2,
-  'shared/turn-command-intent.ts': 6, // wordsWaitInComposer, moved from turn-port.ts
-  'shared/turn-origin-marks.ts': 14,
-  'shared/turn-origin.ts': 14,
-  'shared/turn-port.ts': 14,
+  'shared/turn-command-intent.ts': 7, // wordsWaitInComposer, moved from turn-port.ts
+  'shared/turn-origin-marks.ts': 15,
+  'shared/turn-origin.ts': 15,
+  'shared/turn-port.ts': 15,
 };
 
 describe('origin-kind trust sites', () => {

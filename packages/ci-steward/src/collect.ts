@@ -15,7 +15,9 @@
  *   their reasons, new commits, ready-for-review);
  * - one compare range per release published that day, for what it shipped
  *   (`tracked.merged-to-released`, release-lead.ts);
- * - a sample of queue builds' test reports, for flaky-test-runs.
+ * - a sample of queue builds' test reports, for flaky-test-runs;
+ * - for a hand re-run of a PR test run whose PR GitHub no longer links, one
+ *   `commits/{sha}/pulls` read to name the PR (hand-reruns.ts).
  *
  * Once per run it also reads the releases, the Actions cache, and the three
  * rulesets: the merge-queue ruleset is reconciled against
@@ -45,6 +47,7 @@ import { localExportHealth } from './local-health.ts';
 import type { Config } from './schemas.ts';
 import { fetchMergedPrs, type PrFacts } from './prs.ts';
 import { failingGatesFor, priorQueueBuilds, repeatEjections } from './ejection-facts.ts';
+import { fillHandRerunPrs, handReruns } from './hand-reruns.ts';
 import { refreshOlderDays } from './refresh.ts';
 import { mergesOf, releaseContents } from './release-lead.ts';
 import {
@@ -56,32 +59,15 @@ import {
   queueBuilds,
   reviews,
   trimRun,
+  type Run,
 } from './series.ts';
 import { globalChecks, type GlobalChecks } from './rulesets.ts';
 import { deadlineMinutes, effectiveTimeouts } from './slo.ts';
 import { addDays, dayOf, dayRange, daysBetween, round, secondOfDay } from './time.ts';
 import type { WorkflowModel } from './workflows.ts';
 
-/** One workflow run, trimmed to what the collector reads. */
-export interface Run {
-  id: number;
-  path: string;
-  event: string;
-  status: string;
-  conclusion: string | null;
-  created_at: string;
-  updated_at: string;
-  run_attempt: number;
-  /** When the latest attempt started; absent from older recordings, so `created_at` stands in. */
-  run_started_at?: string;
-  head_branch: string | null;
-  head_sha: string;
-  /**
-   * A rolling-bisect run (DOR-5122): a `workflow_dispatch` on main titled
-   * `bisect <sha> for run <id>` that tests an older merge, not main's head.
-   */
-  bisect?: true;
-}
+/** One workflow run; defined beside `trimRun`, its one constructor. */
+export type { Run } from './series.ts';
 
 /** Everything a collect run needs. */
 export interface CollectOptions {
@@ -478,6 +464,7 @@ function collectDay(
   snap.canary = canaryRuns(runs, config.default_branch, config.canary.workflows);
   reviews(runs, config.collect.review_workflow, snap);
   snap.desktop_release_runs = desktopReleaseRuns(runs, global.releases);
+  snap.hand_reruns = fillHandRerunPrs(gh, repo, handReruns(runs, day), runs);
   // A tag pushed late in the day may not have its release out by the time the
   // day is collected. Not a failure: the reader also looks the tag up in the
   // releases the next day's snapshot records. Said out loud so it is not a gap

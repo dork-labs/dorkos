@@ -1,0 +1,249 @@
+/**
+ * What each remote run's rules copy is built from, kept on the home while the
+ * run lives (spec `space-computer-contract` §5.2, §5.6; step W15), and the
+ * push of a change to every live run of an agent (G9).
+ *
+ * - **The copy's rules** are the turn's rules object from step 6's builder
+ *   (C16), less what the envelope says once. Its level is every bound that
+ *   holds the run: the start's own bound and the agent's level as the home
+ *   read it. Its marks are the run's own, merged as a Mac's turn merges them:
+ *   its bound's, those it carries, and its origin's. Every input is the home's own: nothing a computer reports, its
+ *   synced copy of the agent included, is read here (O7).
+ * - **A change** ({@link RemoteRunRules.agentChanged}) reads the agent's level
+ *   again for each of its live runs and, where the run's rules came out
+ *   different, sends a new copy at once (`rules.put`, a higher version). The
+ *   level only ever holds tighter: a raised level reaches the agent's next
+ *   turn, never a running one. A renewal is not a change and sends nothing
+ *   here: it rides the next status answer (`HomeRules.renewalsFor`).
+ * - **Fail closed.** A level the home cannot read, and a copy signed before
+ *   any read, hold the run to the strictest level (`READ_ONLY_LEVEL`: read
+ *   only, always asking), never the runtime's default: missing never means
+ *   looser.
+ * - **The end.** A run the home no longer counts as live is forgotten, and its
+ *   copy dropped, before the next renewals are signed ({@link RemoteRunRules.prune}).
+ *
+ * @module services/core/hub-relay/rules-copy/remote-run-rules
+ */
+import type {
+  TurnPermissionBound,
+  TurnPermissionCeiling,
+  TurnPermissionLevel,
+} from '@dorkos/shared/agent-runtime';
+import { READ_ONLY_LEVEL, stricterLevel } from '@dorkos/shared/permission-semantics';
+import type { TurnRules } from '@dorkos/shared/turn-rules';
+import type { RulesCopy } from '@dorkos/shared/wire/rules';
+import { logger } from '../../../../lib/logger.js';
+import type { HomeRules, RulesChannel } from './home-rules.js';
+import type { RulesCopyRun } from './rules-signer.js';
+
+/** What one run's rules are built from. */
+export interface RemoteRunInputs {
+  readonly computerId: string;
+  readonly sessionId: string;
+  readonly agentId: string;
+  /** The start's own bound, after marks; absent when it named none. */
+  readonly permissionCeiling?: TurnPermissionCeiling;
+  /**
+   * The marks the run carries beside its bound, merged as a Mac's turn merges
+   * them (its carried marks and its origin's); absent when it carries none.
+   */
+  readonly marks?: Pick<TurnPermissionLevel, 'outsider' | 'teammate'>;
+  /** Whether nobody can answer a card in this turn. */
+  readonly unattended?: boolean;
+}
+
+/** The fields step 6's builder takes for one run: its bound is every bound that holds it. */
+interface RemoteRulesBuild extends RemoteRunInputs {
+  readonly runId: string;
+}
+
+/**
+ * The agent's level for one run as the home reads it, or `null` when nothing
+ * is set. A level it cannot read is the strictest one, never missing.
+ */
+type RemoteLevelOf = (
+  runId: string,
+  inputs: RemoteRunInputs
+) => Promise<TurnPermissionLevel | null>;
+
+/** What the kept rules read and send through. */
+export interface RemoteRunRulesDeps {
+  /** Step 6's builder: the turn's rules object, as a Mac's turn gets it. */
+  build(input: RemoteRulesBuild): TurnRules;
+  /** The home's rules copies; read at call time, since they are built over these rules. */
+  rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'views'>;
+  /** The computer's live connection, or `null` while it is away. */
+  channel(computerId: string): RulesChannel | null;
+  /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
+  levelOf: RemoteLevelOf;
+}
+
+/** One kept run: its inputs and the agent levels that hold it. */
+interface Kept {
+  readonly inputs: RemoteRunInputs;
+  /** The agent's level at its strictest so far. */
+  readonly level: TurnPermissionLevel | undefined;
+  /** Whether the agent's level was read for this run; unread holds it to the strictest level. */
+  readonly read: boolean;
+}
+
+/** The rules of every remote run this home sent, by run. */
+export class RemoteRunRules {
+  private readonly kept = new Map<string, Kept>();
+
+  /**
+   * Build the kept rules over their sources.
+   *
+   * @param deps - The builder, the home's rules copies, the channels and the level reader.
+   */
+  constructor(private readonly deps: RemoteRunRulesDeps) {}
+
+  /**
+   * Keep a run's inputs when its start is built. A run sent again keeps the
+   * level it already holds.
+   *
+   * @param runId - The run.
+   * @param inputs - What its rules are built from.
+   */
+  keep(runId: string, inputs: RemoteRunInputs): void {
+    const before = this.kept.get(runId);
+    this.kept.set(runId, { inputs, level: before?.level, read: before?.read ?? false });
+  }
+
+  /**
+   * Read a kept run's agent level, before its first copy is signed. A copy
+   * signed before any read is held to the strictest level, never looser.
+   *
+   * @param runId - The run.
+   */
+  async readLevel(runId: string): Promise<void> {
+    await this.hold(runId);
+  }
+
+  /**
+   * The rules a run's copy carries now (the signer's builder port), or `null`
+   * for a run this home never kept.
+   *
+   * @param run - What the copy is for.
+   */
+  rulesOf(run: RulesCopyRun): RulesCopy['rules'] | null {
+    const kept = this.kept.get(run.runId);
+    if (!kept) return null;
+    const ceiling = ceilingOf(kept);
+    const { permissionCeiling: _own, ...inputs } = kept.inputs;
+    return toCopyRules(
+      this.deps.build({
+        ...inputs,
+        runId: run.runId,
+        ...(ceiling === undefined ? {} : { permissionCeiling: ceiling }),
+      })
+    );
+  }
+
+  /**
+   * The agent changed: read its level again for each of its live runs, and
+   * push a new copy to each whose rules came out different (G9).
+   *
+   * @param agentId - The agent.
+   * @returns The runs a new copy was sent for.
+   */
+  async agentChanged(agentId: string): Promise<string[]> {
+    const pushed: string[] = [];
+    for (const [runId, kept] of [...this.kept]) {
+      if (kept.inputs.agentId !== agentId) continue;
+      const view = this.deps.rules().views.live(runId);
+      const before = view ? this.rulesOf(view.run) : null;
+      await this.hold(runId);
+      if (!view || before === null) continue;
+      if (JSON.stringify(this.rulesOf(view.run)) === JSON.stringify(before)) continue;
+      const channel = this.deps.channel(view.run.computerId);
+      if (channel === null) continue;
+      // A background copy is re-signed as a renewal is: never past its deadline, none once it passed.
+      const put = await this.deps.rules().putRules(channel, view.run);
+      if (put.ok) pushed.push(runId);
+    }
+    return pushed;
+  }
+
+  /**
+   * Forget every run the home no longer counts as live, and drop its copy:
+   * on the computer when it is connected, else the home's view only.
+   *
+   * @param isLive - Whether a run is still live on the home.
+   */
+  prune(isLive: (runId: string) => boolean): void {
+    for (const [runId, kept] of [...this.kept]) {
+      if (isLive(runId)) continue;
+      this.kept.delete(runId);
+      const rules = this.deps.rules();
+      const channel = this.deps.channel(kept.inputs.computerId);
+      if (channel === null) {
+        rules.views.drop(runId);
+        continue;
+      }
+      void rules.dropRules(channel, runId).catch((error: unknown) => {
+        logger.warn('[HubRelay] A rules copy could not be dropped', {
+          error: (error as Error).name,
+        });
+      });
+    }
+  }
+
+  /** Read the agent's level for a kept run, holding it at the strictest read so far. */
+  private async hold(runId: string): Promise<void> {
+    const kept = this.kept.get(runId);
+    if (!kept) return;
+    // Fail closed: a read that throws holds the run to the strictest level.
+    const read = await this.deps.levelOf(runId, kept.inputs).catch(() => READ_ONLY_LEVEL);
+    const now = this.kept.get(runId);
+    if (!now) return;
+    const level = read === null ? now.level : now.level ? stricterLevel(now.level, read) : read;
+    this.kept.set(runId, { ...now, read: true, level });
+  }
+}
+
+/** The start's own bound, then the agent's level, or the strictest level while none was read. */
+function ceilingOf(kept: Kept): TurnPermissionCeiling | undefined {
+  const own = kept.inputs.permissionCeiling;
+  const bounds: TurnPermissionBound[] =
+    own === undefined
+      ? []
+      : Array.isArray(own)
+        ? [...(own as readonly TurnPermissionBound[])]
+        : [own as TurnPermissionBound];
+  if (kept.level) bounds.push(kept.level);
+  if (!kept.read) bounds.push(READ_ONLY_LEVEL);
+  if (bounds.length === 0) return undefined;
+  return bounds.length === 1 ? bounds[0] : bounds;
+}
+
+/** A rules object as a copy carries it: the envelope's own fields left out. */
+function toCopyRules(rules: TurnRules): RulesCopy['rules'] {
+  const {
+    label: _label,
+    version: _version,
+    computerId: _computerId,
+    runId: _runId,
+    sessionId: _sessionId,
+    notAfter: _notAfter,
+    ...rest
+  } = rules;
+  return structuredClone(rest);
+}
+
+let installed: RemoteRunRules | null = null;
+
+/**
+ * Install this home's kept rules, so an agent change reaches its live remote
+ * runs. Startup calls it once; `null` withdraws it.
+ *
+ * @param rules - The kept rules startup composed.
+ */
+export function installRemoteRunRules(rules: RemoteRunRules | null): void {
+  installed = rules;
+}
+
+/** This home's kept rules, or `null` where none were composed (an agent computer, a test). */
+export function remoteRunRules(): RemoteRunRules | null {
+  return installed;
+}

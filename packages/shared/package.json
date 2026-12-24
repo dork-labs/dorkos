@@ -637,6 +637,10 @@
       "types": "./src/wire/tools.ts",
       "default": "./dist/wire/tools.js"
     },
+    "./wire/rules": {
+      "types": "./src/wire/rules.ts",
+      "default": "./dist/wire/rules.js"
+    },
     "./wire/kit": {
       "types": "./src/wire/kit.ts",
       "default": "./dist/wire/kit.js"
@@ -1009,6 +1013,10 @@
     "./connector-read-requests": {
       "types": "./src/connector-read-requests.ts",
       "default": "./dist/connector-read-requests.js"
+    },
+    "./task-cron": {
+      "types": "./src/task-cron.ts",
+      "default": "./dist/task-cron.js"
     },
     "./schedule-file-problems": {
       "types": "./src/schedule-file-problems.ts",

@@ -99,6 +99,7 @@ describe('sessionVisibilityForOrigin', () => {
       'account-resume': 'participants',
       resume: 'participants',
       'watcher-wake': 'participants',
+      'direct-send': 'participants',
       'test-harness': 'participants',
     };
     for (const [kind, expected] of Object.entries(table)) {

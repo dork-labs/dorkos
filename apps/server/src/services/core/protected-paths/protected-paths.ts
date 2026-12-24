@@ -107,6 +107,9 @@ export const DATA_FOLDER_SECRET_PATHS = group('data', 'read', [
   // This computer's relay pin (it holds the relay secret), its own signing key,
   // and the passkeys it takes approvals from (`session-relay/`).
   ['session-relay', 'folder'],
+  // An agent computer's signed copies of its runs' rules (W10). Never readable:
+  // no agent may learn, or plant, what decides its own calls.
+  ['agent-computer/rules', 'folder'],
   // The key page stamps are signed with, and its temp file (`step-up/page-stamp.ts`).
   ['step-up/page-stamp.key*', 'file'],
   // The database: sign-in sessions and connected-app tokens, with its -wal/-shm,
@@ -272,9 +275,12 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  * - `agent-computer/synced/` holds an agent computer's copies of its agents'
  *   facts, as its home synced them (`session-relay/agent-sync/`, W11).
  *   Only the server writes them, from its home's put.
+ * - `agent-computer/rules/` holds its signed rules copies (W10); only the
+ *   server writes them, from its home's `rules.put`, and deletes them at boot.
  * - `hub-signing-key.pem` (and its temp files beside it) is the home's own
- *   signing key (`hub/hub-signing-key.ts`), and `step-up/page-stamp.key` (and
- *   its temp file) the key page stamps are signed with (`step-up/page-stamp.ts`).
+ *   signing key (`hub/hub-signing-key.ts`); replacing it would let an agent
+ *   sign its own rules copies. `step-up/page-stamp.key` (and its temp file) is
+ *   the key page stamps are signed with (`step-up/page-stamp.ts`).
  *   Only the server creates them.
  * - `relay/adapters.json` holds the chat connections and the bot tokens they
  *   sign in with (`relay/adapter-config.ts`), and `mcp/global-servers.json` the
@@ -334,6 +340,8 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['permissions', 'folder'],
     ['session-relay', 'folder'],
     ['agent-computer/synced', 'folder'],
+    ['agent-computer/rules', 'folder'],
+    // Replacing the home's key would let an agent sign its own rules copies.
     ['hub-signing-key.pem*', 'file'],
     ['step-up/page-stamp.key*', 'file'],
     ['relay/adapters.json*', 'file'],

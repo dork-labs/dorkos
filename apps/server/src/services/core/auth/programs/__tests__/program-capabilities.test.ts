@@ -224,7 +224,8 @@ describe('changing a program (Security t1j round 2)', () => {
     const sheetFor = (change: Record<string, unknown>) =>
       (updateProgramCapability.confirmFirst as FrontDoorConfirmFirst<never>).sheet(
         { programDeps: deps } as never,
-        { programId: made.id, ...change } as never
+        { programId: made.id, ...change } as never,
+        {}
       );
     expect((await patch(made.id, { level: PROGRAM_LEVELS.Act })).status).toBe(428);
     // The name's direction override is dropped, so it can't reorder the line.

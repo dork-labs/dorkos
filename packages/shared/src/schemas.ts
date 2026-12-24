@@ -63,6 +63,7 @@ export {
  */
 import { z } from 'zod';
 import { extendZodWithOpenApiOnce } from './zod-openapi.js';
+import { TaskCronSchema } from './task-cron.js';
 import {
   nextCursorOutput,
   pageCursorInput,
@@ -6754,7 +6755,8 @@ export const CreateTaskRequestSchema = z
      */
     description: z.string().min(1).max(TASK_DESCRIPTION_MAX),
     prompt: z.string().min(1),
-    cron: z.string().min(1).nullable().optional(),
+    /** At most 256 bytes, so a run's start frame fits its budget. See `task-cron.ts`. */
+    cron: TaskCronSchema.min(1).nullable().optional(),
     /**
      * An IANA timezone like `Europe/Berlin`. Non-empty: the frontmatter
      * defaults this to `UTC` when the key is absent, so an empty string is not
@@ -6946,7 +6948,8 @@ export const UpdateTaskRequestSchema = z
     displayName: z.string().nullable().optional(),
     description: z.string().min(1).optional(),
     prompt: z.string().min(1).optional(),
-    cron: z.string().min(1).nullable().optional(),
+    /** At most 256 bytes; see {@link CreateTaskRequestSchema}. */
+    cron: TaskCronSchema.min(1).nullable().optional(),
     /**
      * An IANA timezone like `Europe/Berlin`. Non-empty: the frontmatter
      * defaults this to `UTC` when the key is absent, so an empty string is not

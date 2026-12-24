@@ -13,7 +13,7 @@
  *
  * @module services/core/session-relay/link-signature
  */
-import { createHash, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
+import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
 import {
   relayLinkRequestTranscript,
   relayLinkResponseTranscript,
@@ -28,6 +28,7 @@ import {
   type RelayLinkResponseV2,
 } from '@dorkos/shared/wire/link';
 import { pinnableKey } from './channel.js';
+import { signAsComputer } from './link/computer-signing.js';
 
 /** The DER prefix of an Ed25519 SubjectPublicKeyInfo, before the raw 32 bytes. */
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
@@ -123,7 +124,7 @@ export function signRelayLinkRequest<R extends AnyRelayLinkRequest>(
     hubOrigin,
     relayLinkCodeHash(fields.code)
   );
-  const signature = sign(null, requestBytes(fields, input), signingKey);
+  const signature = signAsComputer(requestBytes(fields, input), signingKey);
   return { ...fields, computerKey, signature: signature.toString('base64url') } as R;
 }
 

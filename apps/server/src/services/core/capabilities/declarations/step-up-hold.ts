@@ -21,6 +21,59 @@ import { INPUT_REFUSAL_SENTENCES, STEP_UP_SUBJECTS } from '@dorkos/shared/capabi
 
 import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
+import type { CapabilityHandlerContext } from '../registry.js';
+
+/**
+ * What a hold may see of the call besides its input (DOR-4978, mount gap `stepup-request`): the
+ * request facts the HTTP mount worked out (never the body or a header value), the agent identity
+ * the registry verified, and the approval the gate granted just before the hold. On MCP and
+ * in-process calls `request` is absent, so a hold that reads it (`readsRequest`) holds the call
+ * without asking `when`. Never read `request.accountOwner` in a hold: reading it marks a refusal
+ * for want of the person's session (`routes/capability-dispatch.ts`).
+ */
+export type HoldCall = Readonly<
+  Pick<CapabilityHandlerContext, 'request' | 'identity' | 'approval'>
+>;
+
+/**
+ * The {@link HoldCall} for one call: only the three things a hold may see of its context.
+ *
+ * @param context - The call's handler context.
+ */
+export function holdCallOf(context: CapabilityHandlerContext): HoldCall {
+  return Object.freeze({
+    ...(context.request ? { request: context.request } : {}),
+    ...(context.identity ? { identity: context.identity } : {}),
+    ...(context.approval ? { approval: context.approval } : {}),
+  });
+}
+
+/**
+ * How a hold decides which calls it holds, the same on a confirm-first hold and an
+ * `http.stepUp` hold.
+ *
+ * @template Input - The capability's parsed input.
+ */
+export interface HoldDecision<Input> {
+  /**
+   * Whether this call is held; absent, every call is. It may read the server's own state
+   * through `deps` and the call's {@link HoldCall}, and may wait on a lookup. Throw a
+   * `CapabilityToolError` to refuse the call outright (a raise from the network, say). A
+   * confirming call runs it again with the confirming request before the confirmation is spent:
+   * a throw refuses and spends nothing, and a call it no longer holds still runs, as the person
+   * confirmed it.
+   */
+  readonly when?: (
+    input: Input,
+    deps: CapabilityDeps,
+    call: HoldCall
+  ) => boolean | Promise<boolean>;
+  /**
+   * `when` reads `call.request`. With no request (MCP, in-process) the call is held without
+   * asking `when`, so it fails closed. Compose requires an HTTP surface.
+   */
+  readonly readsRequest?: true;
+}
 
 /**
  * What one held call is bound to and shows, built by the server from the parsed input and its
@@ -51,27 +104,26 @@ export interface StepUpStatement {
  *
  * @template Input - The capability's parsed input.
  */
-export interface CapabilityStepUpHold<Input = unknown> {
+export interface CapabilityStepUpHold<Input = unknown> extends HoldDecision<Input> {
   /**
    * The step-up kind the statement names, for a `setting` hold. A `credential` hold names none:
    * `holdCredentialSave` always holds `connection.credential`.
    */
   readonly action?: StepUpActionKind;
   /**
-   * Whether this call is held; absent, every call is. It may read the server's own state through
-   * `deps`, never the request.
-   */
-  readonly when?: (input: Input, deps: CapabilityDeps) => boolean;
-  /**
    * A call `when` lets through tries its write first, and the handler holds it when the write
    * refuses for want of a confirm (`try-first.ts`). Requires `when`.
    */
   readonly tryFirst?: true;
   /**
-   * Build the statement for one held call. Throw a `CapabilityToolError` to refuse before
-   * anything is held.
+   * Build the statement for one held call; it may wait on a lookup. Throw a `CapabilityToolError`
+   * to refuse before anything is held.
    */
-  readonly statement: (deps: CapabilityDeps, input: Input) => StepUpStatement;
+  readonly statement: (
+    deps: CapabilityDeps,
+    input: Input,
+    call: HoldCall
+  ) => StepUpStatement | Promise<StepUpStatement>;
 }
 
 /**

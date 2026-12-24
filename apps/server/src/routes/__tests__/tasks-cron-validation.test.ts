@@ -17,6 +17,7 @@ import { TaskRegistrar } from '../../services/tasks/task-registrar.js';
 import type { TaskSchedulerService } from '../../services/tasks/task-scheduler-service.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
+import { TASK_CRON_TOO_LONG } from '@dorkos/shared/task-cron';
 
 /**
  * The data directory this suite mounts its router on, and the prefix its
@@ -106,6 +107,12 @@ function createMockScheduler(): TaskSchedulerService {
     isRegistered: vi.fn().mockReturnValue(false),
   } as unknown as TaskSchedulerService;
 }
+
+// Crons croner reads, 256 and 257 bytes long: the cap is the only thing between them.
+const minutes = Array.from({ length: 60 }, (_, i) => i).join(',');
+const hours = Array.from({ length: 24 }, (_, i) => i).join(',');
+const AT_CAP = `${minutes} ${hours} 1,2,3,4,5,6,7,8,9,10 * *`;
+const OVER_CAP = `${minutes} ${hours} 1,2,3,4,5,6,7,8,10,11 * *`;
 
 /** The body `POST /api/tasks` needs, with the field under test overridden. */
 function createBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -209,6 +216,22 @@ describe('Tasks routes — a schedule nothing can read is refused at the door', 
       expect(res.status).toBe(201);
     });
 
+    it('accepts a cron of exactly 256 bytes and refuses 257, writing nothing', async () => {
+      const over = await request(fixtureServer)
+        .post('/api/tasks')
+        .send(createBody({ cron: OVER_CAP }));
+      expect(over.status).toBe(400);
+      expect(over.body.detail).toContain(TASK_CRON_TOO_LONG);
+      expect(writeSkillFile).not.toHaveBeenCalled();
+      expect(store.getTasks()).toHaveLength(0);
+
+      const at = await request(fixtureServer)
+        .post('/api/tasks')
+        .send(createBody({ cron: AT_CAP }));
+      expect(at.status).toBe(201);
+      expect(at.body.cron).toBe(AT_CAP);
+    });
+
     it('accepts an on-demand task, which has no cron to read', async () => {
       const res = await request(fixtureServer)
         .post('/api/tasks')
@@ -269,6 +292,45 @@ describe('Tasks routes — a schedule nothing can read is refused at the door', 
         .send({ cron: '0 2 * * *' });
 
       expect(res.status).toBe(200);
+      expect(store.getTask(task.id)?.cron).toBe('0 2 * * *');
+    });
+
+    it('accepts a cron of exactly 256 bytes and refuses 257, leaving the row', async () => {
+      const task = store.createTask(taskInput({ name: 'nightly', cron: '0 2 * * *' }));
+
+      const over = await request(fixtureServer)
+        .patch(`/api/tasks/${task.id}`)
+        .send({ cron: OVER_CAP });
+      expect(over.status).toBe(400);
+      expect(over.body.detail).toContain(TASK_CRON_TOO_LONG);
+      expect(store.getTask(task.id)?.cron).toBe('0 2 * * *');
+
+      const at = await request(fixtureServer).patch(`/api/tasks/${task.id}`).send({ cron: AT_CAP });
+      expect(at.status).toBe(200);
+      expect(store.getTask(task.id)?.cron).toBe(AT_CAP);
+    });
+
+    // A row saved before the cap is kept, and stays editable like any other row
+    // whose stored cron cannot run; changing its schedule is held to the cap.
+    it('keeps a row saved with a longer cron editable and fixable', async () => {
+      const task = store.createTask(taskInput({ name: 'saved-long', cron: OVER_CAP }));
+
+      const pause = await request(fixtureServer)
+        .patch(`/api/tasks/${task.id}`)
+        .send({ enabled: false });
+      expect(pause.status).toBe(200);
+      expect(store.getTask(task.id)?.cron).toBe(OVER_CAP);
+
+      const retime = await request(fixtureServer)
+        .patch(`/api/tasks/${task.id}`)
+        .send({ timezone: 'Asia/Tokyo' });
+      expect(retime.status).toBe(400);
+      expect(retime.body.detail).toBe(`${TASK_CRON_TOO_LONG}.`);
+
+      const fix = await request(fixtureServer)
+        .patch(`/api/tasks/${task.id}`)
+        .send({ cron: '0 2 * * *' });
+      expect(fix.status).toBe(200);
       expect(store.getTask(task.id)?.cron).toBe('0 2 * * *');
     });
 

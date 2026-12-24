@@ -79,6 +79,27 @@ describe('the shared schedules slot', () => {
   });
 });
 
+describe('the cron length cap', () => {
+  // A package's schedule becomes a SKILL.md, whose block refuses a cron over 256
+  // bytes; the manifest says so first, where the author sees it before publishing.
+  const minutes = Array.from({ length: 60 }, (_, i) => i).join(',');
+  const hours = Array.from({ length: 24 }, (_, i) => i).join(',');
+  const atCap = `${minutes} ${hours} 1,2,3,4,5,6,7,8,9,10 * *`;
+  const overCap = `${minutes} ${hours} 1,2,3,4,5,6,7,8,10,11 * *`;
+
+  it('accepts a cron of exactly 256 bytes and refuses 257', () => {
+    expect(atCap).toHaveLength(256);
+    expect(overCap).toHaveLength(257);
+    const schedules = parseSchedules(
+      manifestOf('plugin', { schedules: [inlineSchedule({ cron: atCap })] })
+    );
+    expect(schedules[0]?.cron).toBe(atCap);
+    expect(
+      issuePaths(manifestOf('plugin', { schedules: [inlineSchedule({ cron: overCap })] }))
+    ).toContain('schedules.0.cron');
+  });
+});
+
 describe('the adapter refusal', () => {
   it('rejects a schedules slot on an adapter manifest rather than stripping it', () => {
     expect(issuePaths(manifestOf('adapter', { schedules: [inlineSchedule()] }))).toContain(

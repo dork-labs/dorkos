@@ -48,6 +48,7 @@ export {
 export {
   StepUpRequired,
   type CapabilityStepUpHold,
+  type HoldCall,
   type StepUpStatement,
 } from './declarations/step-up-hold.js';
 export {

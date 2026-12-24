@@ -128,7 +128,6 @@ import {
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
 import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
-  RoomCanvasDiffReviewSchema,
   RoomCanvasDiffWriteRequestSchema,
   RoomCanvasDiffWriteResultSchema,
   RoomFileChangeResponseSchema,
@@ -185,12 +184,6 @@ import {
   SetAgentOutsideTextBodySchema,
   SetOutsideTextBodySchema,
   PatchAgentPermissionsBodySchema,
-  PatchPermissionDefaultsBodySchema,
-  UndoConflictResponseSchema,
-  UndoPermissionChangeBodySchema,
-  UndoPermissionChangeResponseSchema,
-  PermissionsResponseSchema,
-  SetPermissionPresetBodySchema,
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
@@ -2910,50 +2903,6 @@ const PermissionWriteResponseSchema = (view: z.ZodTypeAny) =>
     permissions: view,
   });
 
-registry.registerPath({
-  method: 'put',
-  path: '/api/permissions/preset',
-  tags: ['Permissions'],
-  summary: 'Choose a preset',
-  description:
-    'Sets the preset every area starts from and clears the changes on top of the old one. ' +
-    "`applyToAgents` also clears those agents' own settings, so they follow the new preset. " +
-    'Records one `permission.changed` Activity event.',
-  request: { body: { content: { 'application/json': { schema: SetPermissionPresetBodySchema } } } },
-  responses: {
-    200: {
-      description: 'The preset changed',
-      content: {
-        'application/json': { schema: PermissionWriteResponseSchema(PermissionsResponseSchema) },
-      },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/permissions/defaults',
-  tags: ['Permissions'],
-  summary: 'Change what agents may do by default',
-  description:
-    'Sets areas and single actions to Blocked, Ask or Allowed for everyone; `null` removes a ' +
-    "change. `applyToAgents` removes those agents' own settings for the same keys in the same " +
-    'write. Records one `permission.changed` Activity event naming every agent touched.',
-  request: {
-    body: { content: { 'application/json': { schema: PatchPermissionDefaultsBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The defaults changed',
-      content: {
-        'application/json': { schema: PermissionWriteResponseSchema(PermissionsResponseSchema) },
-      },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-  },
-});
-
 const TemplateBringsSchema = z.object({
   source: z.string(),
   contentHash: z.string(),
@@ -3041,40 +2990,6 @@ registry.registerPath({
     412: problemResponse(
       '`precondition_failed`: the package changed what it runs since it was shown'
     ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/permissions/history/{eventId}/reversal',
-  operationId: 'permissions.reverse_history_event',
-  tags: ['Permissions'],
-  summary: 'Undo one permission change',
-  description:
-    'Sets every key a recorded `permission.changed` event moved back to its value before, as one ' +
-    "new change recorded with `surface: 'undo'` and `undoOf`. A key whose value changed since is " +
-    'a conflict: a change to one target is refused (409 `UNDO_CONFLICT`, listing each conflict) ' +
-    'and writes nothing, while a change that reached several targets sets back the ones that ' +
-    'still match and reports the rest in `skipped`. `force` sets every key back. A preset switch ' +
-    'goes back as one unit. An Undo never writes Allowed in a locked area. Undoing a "Not now" ' +
-    'on Always allow brings the suggestion back (`suggestionRestored`). A key already back is a no-op.',
-  request: {
-    params: z.object({ eventId: z.string() }),
-    body: { content: { 'application/json': { schema: UndoPermissionChangeBodySchema } } },
-  },
-  responses: {
-    200: {
-      description: 'What the Undo changed, and what it left alone',
-      content: { 'application/json': { schema: UndoPermissionChangeResponseSchema } },
-    },
-    ...PERMISSION_WRITE_REFUSALS,
-    404: problemResponse('`not_found`: no such permission change'),
-    409: problemResponse('`conflict`: the history line is not a change Undo can put back'),
-    412: {
-      description:
-        '`precondition_failed`, with `conflicts`: a key changed since; send `force` to set it back',
-      content: { [PROBLEM_CONTENT_TYPE]: { schema: UndoConflictResponseSchema } },
-    },
   },
 });
 
@@ -4070,42 +3985,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     403: followPeopleOnly,
     404: roomNotFound,
-  },
-});
-
-/**
- * 400 on the read: the document is not a review, or its stored tree or path is
- * not one this room keeps.
- *
- * A 400 rather than a 409 because `CANVAS_ACTION_NOT_AVAILABLE_IN_A_ROOM` is
- * what the room's error table maps it to — the request named something this
- * surface has no answer for, rather than meeting a room state that will change.
- */
-const canvasDiffNotReviewable = problemResponse(
-  'The document is not a review of somebody’s working copy, or its tree or path is not one this room keeps (`invalid_request`)'
-);
-
-/** 409 on the read: the one room-state refusal it can meet. */
-const canvasDiffNoRoomFiles = problemResponse('This room has no files of its own (`conflict`)');
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/rooms/{id}/canvas/{documentId}/diff',
-  tags: ['Rooms'],
-  summary: 'Read the two copies of the file behind a worktree diff',
-  description:
-    'The room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a member’s working copy lives under the DorkOS data directory, which the raw file surfaces are deliberately confined out of — so this names a room and a DOCUMENT, and the tree and the path both come off that row rather than being chosen by the caller. `base` is the empty string for a file this work ADDS, which is ordinary rather than an error. **People only, unlike every other room read**: this hands back the contents of somebody ELSE’s working copy, which an agent is refused everywhere else, so a member agent is refused 403 `person_only` — the same instrument `PUT /:id/files/content` uses. Membership is asked FIRST, so a caller who is not on the roster gets the same 404 an unknown room gets and never learns the room exists. Any member who is a person may read it; whether they may MERGE what they see is a separate question, answered by `POST /:id/repo/merge`, which is the owner’s alone.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    200: {
-      description: 'Both copies, and the fingerprint a later write must carry back',
-      content: { 'application/json': { schema: RoomCanvasDiffReviewSchema } },
-    },
-    400: canvasDiffNotReviewable,
-    401: roomAgentUnverified,
-    403: canvasDiffPeopleOnly,
-    404: canvasDiffNotFound,
-    409: canvasDiffNoRoomFiles,
   },
 });
 

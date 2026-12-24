@@ -88,8 +88,8 @@ const triggered: TriggerCall[] = [];
  */
 let duringDispatch: () => Promise<void> = () => Promise.resolve();
 
-vi.mock('../../session/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../session/index.js')>()),
+vi.mock('../../session/message-dispatcher.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../session/message-dispatcher.js')>()),
   dispatchMessage: async (opts: TriggerCall) => {
     triggered.push(opts);
     await duringDispatch();

@@ -146,6 +146,8 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
   ['notifications.mark_all_read', 'handler-rules', 'patch', '/api/notifications', undefined],
   ['notifications.mark_read', 'handler-rules', 'patch', '/api/notifications/{id}', undefined],
   ['onboarding.post_welcome', 'handler-rules', 'post', '/api/onboarding/welcome', 'person'],
+  ['permissions.set_defaults', 'handler-rules', 'patch', '/api/permissions/defaults', 'person'],
+  ['permissions.set_preset', 'handler-rules', 'put', '/api/permissions/preset', 'person'],
   [
     'profile.link_identity',
     'handler-rules',

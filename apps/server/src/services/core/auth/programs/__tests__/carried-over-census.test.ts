@@ -61,6 +61,7 @@ import { assessThisComputer } from '../../../../../lib/http/this-computer-bar.js
 import { assessAccountOwner } from '../../../../../lib/http/account-owner-bar.js';
 import { assessPersonAtThisComputer } from '../../../../../lib/http/person-at-this-computer-bar.js';
 import { assessFrontDoor } from '../../../../../lib/http/front-door-bar.js';
+import { assessDecisionAuthority } from '../../../../../lib/http/decision-authority-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
@@ -162,6 +163,7 @@ type Verdict =
   | 'person-at-this-computer'
   | 'front-door'
   | 'local-browser'
+  | 'decision-authority'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -239,6 +241,11 @@ async function verdictOf(
   if (http.callerBar === 'local-browser') {
     const refused = assessLocalBrowser(keyFacts(http.method), http.localBrowserPersonOnly);
     return refused ? 'local-browser' : 'reached';
+  }
+  // A permission write's two bars (DOR-4978): an API key is never a person's browser session.
+  if (http.callerBar === 'decision-authority') {
+    const outcome = assessDecisionAuthority(keyFacts(http.method));
+    return outcome.ok ? 'reached' : 'decision-authority';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

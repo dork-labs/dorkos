@@ -1,19 +1,15 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import type { NetworkInterfaceInfo } from 'node:os';
 import { join } from 'node:path';
-import { loadCeilingMs } from '@dorkos/shared/test-budget';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COLD_START_TIMEOUT_MS, itColdStart } from '../../../__tests__/cold-start.js';
 
 const networkInterfaces = vi.hoisted(() => vi.fn<() => NodeJS.Dict<NetworkInterfaceInfo[]>>());
 vi.mock('node:os', async (original) => ({
   ...(await original<typeof import('node:os')>()),
   networkInterfaces,
 }));
-
-// Loading and registering the runtimes cold takes past 5s in a fresh worker, so the
-// tests that call registerRuntimes get the same limit as the module load.
-const LOAD_MS = Math.min(60_000, loadCeilingMs(10_000));
 
 describe.skipIf(process.platform === 'win32')('native Codex browser fixture composition', () => {
   let root: string;
@@ -84,7 +80,7 @@ describe.skipIf(process.platform === 'win32')('native Codex browser fixture comp
     await import('../../../services/runtimes/test-mode/test-mode-runtime.js');
     await import('../scenario-world.js');
     await import('../compose-test-cloud.js');
-  }, LOAD_MS);
+  }, COLD_START_TIMEOUT_MS);
 
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -113,24 +109,22 @@ describe.skipIf(process.platform === 'win32')('native Codex browser fixture comp
     return runtimeRegistry;
   }
 
-  it(
+  itColdStart(
     'keeps ordinary test mode scripted when the saved config enables native runtimes',
     async () => {
       const registry = await compose(false);
       expect(registry.listRuntimes().map(({ type }) => type)).toEqual(['test-mode']);
-    },
-    LOAD_MS
+    }
   );
 
-  it(
+  itColdStart(
     'registers the real Codex adapter only for the explicit isolated fixture',
     async () => {
       const registry = await compose(true);
       const { CodexRuntime } = await import('../../../services/runtimes/codex/index.js');
       expect(registry.listRuntimes().map(({ type }) => type)).toEqual(['test-mode', 'codex']);
       expect(registry.get('codex')).toBeInstanceOf(CodexRuntime);
-    },
-    LOAD_MS
+    }
   );
 
   it('refuses to arm outside test mode or without an isolated loopback interface', async () => {
