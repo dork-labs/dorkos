@@ -74,8 +74,7 @@ import { pendingFirstStart } from '../../services/extensions/boot/extension-read
 import { setTurnToolsWait } from '../../services/core/runtime-seam/wait-for-turn-tools.js';
 import { onPermissionsChanged } from '../../services/core/permissions/permission-history.js';
 import { registerRuntimes } from '../runtimes.js';
-import { computerReader, runtimeSettingsReader } from '../../routes/runtime-settings-reader.js';
-import { setRuntimeSettingsReader } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
+import { computerReader, wireRuntimeSettingsDoors } from '../../routes/runtime-settings-reader.js';
 import { setComputerReader } from '../../services/core/runtime-doors/computer-read-capabilities.js';
 import { setRuntimeMenuReader } from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
 import { runtimeMenuReader } from './capability-wiring/runtime-menu-reader.js';
@@ -438,8 +437,8 @@ export async function startTelemetryExtensionsAndRuntimes(
   // tool list its runtime builds at launch has the mini apps' tools.
   setTurnToolsWait(() => pendingFirstStart(refs.extensionManager));
 
-  // The runtime setup reads and this computer's own reads, on the capability mount (DOR-4978).
-  setRuntimeSettingsReader(runtimeSettingsReader());
+  // The runtime setup doors and this computer's own reads, on the capability mount (DOR-4978).
+  wireRuntimeSettingsDoors();
   setComputerReader(computerReader());
   // A person's own chat lists its installed package commands, read at call time (DOR-4440).
   const personChats = sessionLocationStore(db);

@@ -1,7 +1,7 @@
 /**
  * Undoing an agent's access change gives back the access it gave up, so it
  * waits for the owner to confirm it's them (DOR-4355). The change itself only
- * ever narrows, and is made by the agent's own tools, not by this route.
+ * ever narrows, and is made by the agent's own tools, not by this door.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDb, runMigrations } from '@dorkos/db';
@@ -11,7 +11,9 @@ import {
   connectionAccessDomain,
   type ConnectionAccessDeps,
 } from '../../services/connectors/owner-access/owner-access-capabilities.js';
-import { createConnectorAccessChangeRoutes } from '../connector-access-changes.js';
+import { connectionRequestDomain } from '../../services/connectors/owner-requests/owner-request-capabilities.js';
+import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
+import { managedCloudRefusalCode } from '../managed-cloud-error.js';
 import { accessChangeReads } from '../../services/connectors/access/access-change-ledger.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
@@ -29,15 +31,23 @@ describe('access change undo confirmation', () => {
       loginEnabled: () => true,
       trustedOrigins: () => [ORIGIN],
     };
-    // The list is `connectors.list_owner_access_changes` on the mount (DOR-4978).
+    // The list and Undo are capabilities on the mount (DOR-4978).
     const doors = { ledger: accessChangeReads(db) } as unknown as ConnectionAccessDeps;
+    const owned = {
+      narrowing,
+      cloudRefusalCode: managedCloudRefusalCode,
+    } as unknown as ConnectionOwnerDeps;
     return [
       capabilityGroup(
         connectionAccessDomain,
         { connectionAccessDeps: doors },
         { accountDecision: bar }
       ),
-      { path: '/api/connectors', routes: createConnectorAccessChangeRoutes({ narrowing, ...bar }) },
+      capabilityGroup(
+        connectionRequestDomain,
+        { connectionOwnerDeps: owned },
+        { accountDecision: bar }
+      ),
     ];
   });
   beforeEach(() => {

@@ -232,7 +232,8 @@ contractSuite('the session routes, login off, nothing started', [
   {
     name: 'GET /api/sessions/:id nobody started is a 404',
     path: `${S}/${UNKNOWN}`,
-    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
+    // On the mount (DOR-4978): its refusal repeats the title as its detail.
+    expect: { status: 404, headers: PROBLEM_TYPE, body: MOUNT_SESSION_NOT_FOUND },
   },
   {
     name: 'GET /api/sessions/:id/runtime-type infers the owner, writing nothing',
@@ -1311,8 +1312,8 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     ]) {
       const answer = await call(server, 'GET', url, undefined, AGENT);
       expect(answer.status, url).toBe(404);
-      // The two the mount serves repeat the title as their detail (DOR-4978).
-      const mounted = /(limit-history|chat-messages)$/.test(url);
+      // The ones the mount serves repeat the title as their detail (DOR-4978).
+      const mounted = /(limit-history|chat-messages)$/.test(url) || url === `${S}/${person}`;
       expect(answer.json, url).toEqual(mounted ? MOUNT_SESSION_NOT_FOUND : SESSION_NOT_FOUND);
     }
     for (const route of ['answers', 'process/switch', 'opened']) {

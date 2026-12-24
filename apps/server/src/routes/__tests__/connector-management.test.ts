@@ -913,7 +913,6 @@ describe('connector management routes', () => {
           registry: { migrationHealth: () => ({ status: 'ready', migrated: false }) },
           reviews,
           reconciliation,
-          agentRequests,
           resolveOwner: (user) => (user ? { kind: 'user', userId: user.userId } : undefined),
           loginEnabled: () => false,
           trustedOrigins: () => ['http://localhost:4242'],
