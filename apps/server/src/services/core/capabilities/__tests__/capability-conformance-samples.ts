@@ -622,9 +622,16 @@ export function conformanceSampleInputs(
     // The SESSION canvas read (spec `canvas-agent-seat` §1.8). Its input is a
     // document id and nothing else — there is no session argument, which is the
     // whole security property — so the conformance call runs the handler with no
-    // session in context and gets the sentence that says so. That is the verb
-    // really running: a wiring fault would throw instead.
+    // session in context and gets the sentence that says so (a wiring fault would throw).
     'ui.read_canvas_document': { documentId: 'conformance-document' },
+    'canvas.read_session_document': { documentId: 'conformance-document' }, // refuses: no sub-call
+    'canvas.read_session_state': {}, // refuses: no sub-call
+    'rooms.read_room_canvas_state': { roomId: 'conformance-room' }, // refuses: no sub-call
+    'rooms.read_canvas_folders': { roomId: 'conformance-room' }, // refuses: no sub-call
+    'rooms.apply_canvas_command': {
+      roomId: 'conformance-room',
+      command: { action: 'close_canvas' },
+    }, // refuses: no sub-call
     'ui.configure_doc_channel': { documentId: 'conformance-document', channel: { routes: [] } },
     'ui.approve_doc_route': {
       documentId: 'conformance-document',

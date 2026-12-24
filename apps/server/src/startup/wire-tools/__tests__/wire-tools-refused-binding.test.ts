@@ -24,7 +24,12 @@ import type { WireToolsCall } from '../../../services/core/hub-relay/tools-recei
 import { AccountIds } from '../../../services/record/audit/account-ids.js';
 import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
-import { installRunRecord, uninstallRunRecord } from '../../../services/runs/index.js';
+import {
+  getRunRecord,
+  installRunRecord,
+  uninstallRunRecord,
+} from '../../../services/runs/index.js';
+import { writeStopRequest } from '../../../services/runs/run-stops.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import { relayOwnerActor } from '../../../services/core/session-relay/live-deps.js';
 import {
@@ -41,6 +46,7 @@ const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const AGENT_PATH = '/projects/prober';
 const BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WK';
+const EARLIER_BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WJ';
 const EPOCH = '01BOOTEPOCH000000000000000';
 
 let db: Db;
@@ -88,30 +94,54 @@ function link(name: string): { recordId: string; hostId: string } {
   return { recordId: record.id, hostId: hostRefOf(record.id) };
 }
 
-/** Start a running run of the agent in `chat`, owned by `owner`'s boot. */
-function runOwnedBy(ownerHostId: string): string {
+/** How a test's run differs from a running run of `chat` owned by this computer's boot. */
+interface RunShape {
+  readonly boot?: string;
+  readonly chatKey?: string;
+  readonly status?: 'running' | 'ended';
+}
+
+/** Start a run of the agent, owned by `ownerHostId`'s boot: running, in `chat`, unless `shape` says otherwise. */
+function runOwnedBy(ownerHostId: string, shape: RunShape = {}): string {
   const store = installRunRecord(db, { epoch: EPOCH, ownerHolds: () => true });
   setBackgroundCalls(createBackgroundCalls({ db, homeOf: () => AGENT_PATH }));
-  const run = store.create({ chatKey: chat, status: 'queued', openedBy: 'caller', origin: null });
+  const chatKey = shape.chatKey ?? chat;
+  const run = store.create({ chatKey, status: 'queued', openedBy: 'caller', origin: null });
   db.update(turnRuns)
-    .set({ status: 'running', agentId: AGENT, ownerEpoch: remoteRunOwner(ownerHostId, BOOT) })
+    .set({
+      status: shape.status ?? 'running',
+      agentId: AGENT,
+      ownerEpoch: remoteRunOwner(ownerHostId, shape.boot ?? BOOT),
+    })
     .where(eq(turnRuns.id, run.id))
     .run();
   return run.id;
 }
 
-/** Serve one `tools.call` of `probe_read` from `hostId`'s boot. */
-function callFrom(hostId: string, runId: string | undefined): Promise<unknown> {
+/** Serve one `tools.call` of `probe_read` from `hostId`'s boot, from background work when named. */
+function callFrom(
+  hostId: string,
+  runId: string | undefined,
+  backgroundWorkId?: string
+): Promise<unknown> {
   const call = {
     op: 'tools.call',
     agentId: AGENT,
     sessionId: chat,
     ...(runId !== undefined ? { runId } : {}),
+    ...(backgroundWorkId !== undefined ? { backgroundWorkId } : {}),
     tool: 'probe_read',
     input: { name: 'ledger' },
   } as WireToolsCall;
   const computer = { hostId, bootId: BOOT, callId: randomUUID(), agreed: [], hold: () => true };
   return server.serve(call, new AbortController().signal, computer);
+}
+
+/** Link a computer and place the agent on it; answers its host id. */
+function placedHere(): string {
+  const { hostId, recordId } = link('Made-up box');
+  new PlacementSync(db).place(AGENT, recordId, new Date().toISOString());
+  return hostId;
 }
 
 /** The refusal rows the audit log holds. */
@@ -187,6 +217,64 @@ describe('a wire call bound to no run of its computer', () => {
     expect(await callFrom(mine.hostId, runId)).toMatchObject({ ok: false, code: 'not_your_run' });
     expect(ran).toEqual([]);
     expectOneRow(mine.hostId, 'an agent placed on another computer');
+  });
+
+  it.each([
+    ['stopped', 'stop'],
+    ['paused', 'pause'],
+  ] as const)(
+    '(G10) a call under a %s run is refused, runs nothing, and is recorded',
+    async (_case, via) => {
+      const hostId = placedHere();
+      const runId = runOwnedBy(hostId);
+      expect(writeStopRequest(getRunRecord()!.store, chat, { via })).toBeDefined();
+      expect(await callFrom(hostId, runId)).toMatchObject({ ok: false, code: 'not_your_run' });
+      expect(ran).toEqual([]);
+      expectOneRow(hostId, 'a run asked to stop or pause');
+    }
+  );
+
+  it('(G10) a call under an ended run is refused, runs nothing, and is recorded', async () => {
+    const hostId = placedHere();
+    const runId = runOwnedBy(hostId, { status: 'ended' });
+    expect(await callFrom(hostId, runId)).toMatchObject({ ok: false, code: 'not_your_run' });
+    expect(ran).toEqual([]);
+    expectOneRow(hostId, 'a run that is not live');
+  });
+
+  it('(G10) a call from background work the run never registered is refused, runs nothing, and is recorded', async () => {
+    const hostId = placedHere();
+    const runId = runOwnedBy(hostId, { status: 'ended' });
+    expect(await callFrom(hostId, runId, 'made-up-task')).toMatchObject({
+      ok: false,
+      code: 'not_your_run',
+    });
+    expect(ran).toEqual([]);
+    expectOneRow(hostId, 'a helper the run never registered');
+  });
+
+  it('(G10) a call naming an earlier boot’s run of this computer is refused, runs nothing, and is recorded', async () => {
+    const hostId = placedHere();
+    const runId = runOwnedBy(hostId, { boot: EARLIER_BOOT });
+    expect(await callFrom(hostId, runId)).toMatchObject({ ok: false, code: 'not_your_run' });
+    expect(ran).toEqual([]);
+    expectOneRow(hostId, 'a run this computer’s boot does not own');
+  });
+
+  it('(G10) a call naming another chat’s run is refused, runs nothing, and is recorded', async () => {
+    const hostId = placedHere();
+    const runId = runOwnedBy(hostId, { chatKey: randomUUID() });
+    expect(await callFrom(hostId, runId)).toMatchObject({ ok: false, code: 'not_your_run' });
+    expect(ran).toEqual([]);
+    expectOneRow(hostId, 'another chat’s run');
+  });
+
+  it('(G15) a call for an agent placed on no computer is refused, runs nothing, and is recorded', async () => {
+    const { hostId } = link('Made-up box');
+    const runId = runOwnedBy(hostId);
+    expect(await callFrom(hostId, runId)).toMatchObject({ ok: false, code: 'not_your_run' });
+    expect(ran).toEqual([]);
+    expectOneRow(hostId, 'an agent placed on another computer');
   });
 
   it('(G10) past 10 refusals a minute a computer’s calls are counted, not recorded one by one, and one row says how many', async () => {

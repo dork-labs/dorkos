@@ -40,6 +40,7 @@ import {
   servedFileKey,
 } from '../../../workbench-serve/bridge-ledger.js';
 import { readSessionCanvasDocument } from '../read-canvas-document.js';
+import { withInnerReads } from './inner-read-fixture.js';
 
 let root: string;
 
@@ -65,7 +66,10 @@ describe('read_canvas_document on a browser document', () => {
       content: { type: 'browser', url: 'http://localhost:5173/app?x=1' },
     });
     frameBridgeLedger.record(previewPageKey(5173, '/app'), 'csp');
-    const result = (await readSessionCanvasDocument('doc-1', { sessionId: 's1' })) as {
+    const result = (await readSessionCanvasDocument(
+      'doc-1',
+      withInnerReads({ sessionId: 's1' })
+    )) as {
       bridge?: { status: string; reason: string; note: string };
     };
     expect(result.bridge).toMatchObject({ status: 'refused', reason: 'csp' });
@@ -75,7 +79,10 @@ describe('read_canvas_document on a browser document', () => {
   it('resolves a local file against the calling session’s folder', async () => {
     documents.set('doc-2', { id: 'doc-2', content: { type: 'url', url: 'index.html' } });
     frameBridgeLedger.record(servedFileKey(path.join(root, 'index.html')), 'no-head');
-    const result = (await readSessionCanvasDocument('doc-2', { sessionId: 's1', cwd: root })) as {
+    const result = (await readSessionCanvasDocument(
+      'doc-2',
+      withInnerReads({ sessionId: 's1', cwd: root })
+    )) as {
       bridge?: { reason: string };
     };
     expect(result.bridge?.reason).toBe('no-head');
@@ -91,10 +98,16 @@ describe('read_canvas_document on a browser document', () => {
       content: { type: 'browser', url: 'https://example.com/' },
     });
     frameBridgeLedger.record(previewPageKey(3000, '/'), null);
-    const added = (await readSessionCanvasDocument('doc-3', { sessionId: 's1' })) as {
+    const added = (await readSessionCanvasDocument(
+      'doc-3',
+      withInnerReads({ sessionId: 's1' })
+    )) as {
       bridge?: unknown;
     };
-    const external = (await readSessionCanvasDocument('doc-4', { sessionId: 's1' })) as {
+    const external = (await readSessionCanvasDocument(
+      'doc-4',
+      withInnerReads({ sessionId: 's1' })
+    )) as {
       bridge?: unknown;
     };
     expect(added.bridge).toEqual({ status: 'added' });
