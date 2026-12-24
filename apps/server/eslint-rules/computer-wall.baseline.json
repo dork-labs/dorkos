@@ -501,11 +501,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/turn-context/turn-context-redaction.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/workspace/index.ts": {
       "space": 2,
       "frontDoor": 0,

@@ -56,7 +56,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
 ^packages/shared/src/turn-port\.ts$
 ^packages/shared/src/turn-rules\.ts$
-^packages/shared/src/(tools-port|computer-records|computer-kit|mcp-limits)\.ts$
+^packages/shared/src/(tools-port|computer-records|computer-kit|mcp-limits|secret-text)\.ts$
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/
