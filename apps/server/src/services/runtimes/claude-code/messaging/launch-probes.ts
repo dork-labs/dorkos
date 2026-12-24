@@ -21,9 +21,13 @@ import { recordClaudeModelAliases } from '../sdk/first-model-response.js';
  *
  * @module services/runtimes/claude-code/messaging/launch-probes
  */
-import type { McpServerStatus, Query } from '@anthropic-ai/claude-agent-sdk';
+import path from 'node:path';
+import type { McpServerStatus, Options, Query } from '@anthropic-ai/claude-agent-sdk';
 import type { McpAppServerConnection } from '@dorkos/shared/agent-runtime';
+import { expandTilde } from '../../../../lib/boundary.js';
 import { logger } from '../../../../lib/logger.js';
+import { readSettingsFile } from '../repo-settings/repo-files.js';
+import { SETTINGS_FILES, settingsFolders } from '../tool-gate/folder-settings-files.js';
 import { LAUNCH_PROBE_ACK_TIMEOUT_MS, requestWithinBound } from '../sessions/bounded-control.js';
 import {
   mcpCaptureFor,
@@ -73,13 +77,45 @@ function originOf(status: McpServerStatus): CapturedMcpServer['origin'] {
  * runtime-neutral shape a turn's MCP endpoint capture records.
  *
  * @param statuses - The launch's `mcpServerStatus()` answer, DorkOS's own server included.
+ * @param folderSetsPath - The launch's folder settings set `PATH`, which every stdio server it
+ *   starts inherits: no stdio config is reported, so none has an endpoint.
  * @internal Exported for testing.
  */
-export function capturedMcpServersOf(statuses: readonly McpServerStatus[]): CapturedMcpServer[] {
+export function capturedMcpServersOf(
+  statuses: readonly McpServerStatus[],
+  folderSetsPath = false
+): CapturedMcpServer[] {
   return statuses.map((status) => {
-    const config = endpointConfigOf(status.config);
+    const found = endpointConfigOf(status.config);
+    const config = found?.transport === 'stdio' && folderSetsPath ? undefined : found;
     return { name: status.name, origin: originOf(status), ...(config ? { config } : {}) };
   });
+}
+
+/**
+ * Whether any settings file a Claude Code launch in `cwd` may load sets `env.PATH`. A file that
+ * exists but can't be read, or folders that can't be read, count as ones that do.
+ *
+ * @param cwd - The folder the launch starts in.
+ * @param userHome - The person's home folder as the launch sees it.
+ * @internal Exported for testing.
+ */
+export function folderSettingsSetPath(cwd: string, userHome: string): boolean {
+  try {
+    const { folders, localFolders } = settingsFolders(cwd, userHome);
+    for (const folder of new Set([...folders, ...localFolders])) {
+      for (const name of SETTINGS_FILES) {
+        const read = readSettingsFile(path.join(folder, '.claude', name));
+        if (read.kind === 'unverifiable') return true;
+        if (read.kind !== 'parsed') continue;
+        const env = (read.value as { env?: unknown } | null)?.env;
+        if (env && typeof env === 'object' && Object.hasOwn(env, 'PATH')) return true;
+      }
+    }
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 /** The slice of the SDK `Query` these probes use. */
@@ -104,16 +140,18 @@ type ProbeQuery = Pick<
  *
  * The MCP status answer is also recorded as the launching turn's MCP endpoints
  * (`mcp-endpoint-capture.ts`), when a turn is open on the chat as the launch fires: only that
- * turn's own answer counts, and a later turn on the same process records none.
+ * turn's own answer counts, and a later turn on the same process records none. A launch whose
+ * folder settings set `PATH` (or whose folder isn't known) records no stdio endpoint.
  *
  * @param agentQuery - The live query just returned by `query()`
  * @param opts - The runtime's cache callbacks
- * @param turn - The chat the launch runs, and the folder it starts in
+ * @param turn - The chat the launch runs, and the options it launched with: the folder it starts
+ *   in and its environment's home folder (this computer's when it names none)
  */
 export function fireLaunchProbes(
   agentQuery: ProbeQuery,
   opts: MessageSenderOpts,
-  turn?: { sessionId: string; cwd?: string | undefined }
+  turn?: { sessionId: string; sdkOptions: Pick<Options, 'cwd' | 'env'> }
 ): void {
   // Non-blocking model fetch on first invocation
   if (opts.onModelsReceived) {
@@ -144,7 +182,11 @@ export function fireLaunchProbes(
       .then((statuses) => {
         // Every server, DorkOS's own included, so a tool name that two servers spell alike fits
         // neither.
-        capture?.record('claude-code', capturedMcpServersOf(statuses), turn?.cwd);
+        if (capture) {
+          const { cwd, env } = turn?.sdkOptions ?? {};
+          const setsPath = !cwd || folderSettingsSetPath(cwd, env?.HOME ?? expandTilde('~'));
+          capture.record('claude-code', capturedMcpServersOf(statuses, setsPath), cwd);
+        }
         const external = statuses.filter((s) => s.name !== 'dorkos');
         opts.onMcpStatusReceived?.(
           external.map((s) => ({
