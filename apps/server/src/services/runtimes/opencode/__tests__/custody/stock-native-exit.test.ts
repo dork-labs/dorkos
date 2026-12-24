@@ -39,7 +39,8 @@ async function until<T>(operation: Promise<T>, deadline: number): Promise<T> {
 if (process.env.DORKOS_TEST_STOCK_NATIVE_EXIT === 'worker') {
   it(heldWorker, { timeout: 30_000 }, holdPinnedSidecar);
 } else {
-  it.runIf(hostedLinux).each(['root', 'direct'])(
+  // TEMPORARY proof commit, dropped before ready: 20 runs of each entry.
+  it.runIf(hostedLinux).each(Array.from({ length: 40 }, (_, i) => (i % 2 ? 'direct' : 'root')))(
     'reaps the real pinned sidecar after stock %s main death with its worker held',
     { timeout: 50_000 },
     async (entry) => {
