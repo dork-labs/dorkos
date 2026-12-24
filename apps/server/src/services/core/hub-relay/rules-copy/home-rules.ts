@@ -87,7 +87,7 @@ export interface TurnEndWork {
  * Why a put was refused before it was sent: the signer's reasons, a background
  * copy no turn end made, or a background copy whose deadline has passed.
  */
-export type RulesPutRefusal = RulesSignRefusal | 'no_turn_end' | 'deadline_passed';
+type RulesPutRefusal = RulesSignRefusal | 'no_turn_end' | 'deadline_passed';
 
 /** What a put or a drop came to. */
 export type RulesSendResult =
