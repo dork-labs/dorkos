@@ -69,7 +69,7 @@ function hostOf(read: () => RemoteAccessHost | undefined): RemoteAccessHost {
 
 const MODES = ['off', 'byo', 'managed'] as const;
 /** One of the three ways to reach this computer from elsewhere. */
-export type RemoteAccessModeChoice = (typeof MODES)[number];
+type RemoteAccessModeChoice = (typeof MODES)[number];
 
 /** The front-door bar and the hold, as the hand routes ran them. */
 const FRONT_DOOR = {

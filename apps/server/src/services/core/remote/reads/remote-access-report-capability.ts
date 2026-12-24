@@ -37,7 +37,7 @@ import {
 import { createTunnelDomain } from '../doors/tunnel-close-capability.js';
 
 /** What the domain's actions need from the managed remote coordinator. */
-export type RemoteAccessCoordinatorPort = RemoteAccessWithdrawPort &
+type RemoteAccessCoordinatorPort = RemoteAccessWithdrawPort &
   RemoteAccessClosePort &
   RemoteAccessActionsPort;
 
@@ -53,6 +53,7 @@ async function liveCoordinator(): Promise<RemoteAccessCoordinatorPort> {
  * @param report - Where remote access stands right now; read on each call.
  * @param coordinator - The actions' coordinator; the running server's by default.
  * @param host - The login check and the own tunnel for setup and mode; the installed one by default.
+ * @internal Exported for testing.
  */
 export function createRemoteAccessDomain(
   report: () => Promise<RemoteAccessReport>,
