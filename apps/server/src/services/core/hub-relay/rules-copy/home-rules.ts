@@ -26,7 +26,7 @@
  * - **Only the turn's end signs a background copy.** A `background` put that
  *   no {@link HomeRules.endTurn} made is refused (`no_turn_end`) and nothing
  *   is sent; a background view the home holds no turn end for is never
- *   renewed, and is forgotten. W16 owns calling `endTurn` for a remote run.
+ *   renewed, and is forgotten. W17 owns calling `endTurn` for a remote run (G13).
  *   Every background put, a change's re-put included, is signed as a renewal
  *   is: the time left now, for no longer than that, and refused
  *   (`deadline_passed`) once the deadline has passed.
