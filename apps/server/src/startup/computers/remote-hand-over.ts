@@ -17,7 +17,6 @@ import type { Db } from '@dorkos/db';
 import type { RuntimeCapabilities, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
-import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
@@ -64,28 +63,37 @@ const LIVE = new Set(['starting', 'started', 'running']);
 export interface HomeLevelSources {
   /** The agent's home on this home, or `undefined` when Mesh does not know it. */
   agentPath(agentId: string): string | undefined;
-  /** The runtime a run's chat is bound to there (its forwarding runtime's type), or `null`. */
-  runtimeOf(sessionId: string): string | null;
+  /**
+   * The agent's own runtime for a run (`claude-code`, never the forwarding
+   * runtime the chat is bound to here): the chat binding's runtime type, else
+   * the agent's configured runtime, or `null` when neither names one.
+   */
+  runtimeOf(sessionId: string, agentId: string): string | null;
   /** A runtime's declared capabilities, or `undefined`; the runtime registry's by default. */
   capabilitiesOf?: (type: string) => RuntimeCapabilities | undefined;
   /** The agent's level on a runtime; the server's own reader by default. */
   readLevel?: typeof resolveAgentLaunchLevel;
 }
 
-/** A runtime's capabilities from the registry: this computer's, or a forwarding runtime's. */
+/** A runtime's capabilities from this home's runtime registry. */
 function registeredCapabilities(type: string): RuntimeCapabilities | undefined {
   return runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined;
 }
 
 /**
  * The agent's level for one remote run, as this home reads it: from the
- * agent's home here, through the forwarding runtime's modes. It fails closed:
- * a level that cannot be read (no home, no runtime, a read that throws, a mode
- * the runtime does not declare) holds the run to the strictest level, read
- * only and always asking, never the runtime's default. Nothing configured
- * anywhere is no bound, as for a chat on this Mac.
+ * agent's home here, through the modes of the agent's own runtime as this home
+ * registers it. A forwarding runtime declares no modes and no config section,
+ * so it is never the one read through.
  *
- * @param sources - The agent's home, the chat's runtime and the level reader.
+ * It fails closed: a level that cannot be read holds the run to the strictest
+ * level, read only and always asking, never the runtime's default. That is no
+ * home, no runtime, a runtime that declares no modes (a forwarding one
+ * included), a read that throws, a stop set with no mode for it, and a mode
+ * the runtime does not declare. Nothing configured anywhere is no bound, as
+ * for a chat on this Mac.
+ *
+ * @param sources - The agent's home, its runtime and the level reader.
  * @param inputs - The run's inputs.
  * @internal Exported for testing.
  */
@@ -94,14 +102,17 @@ export async function homeLevelOf(
   inputs: Pick<RemoteRunInputs, 'agentId' | 'sessionId'>
 ): Promise<TurnPermissionLevel | null> {
   const agentPath = sources.agentPath(inputs.agentId);
-  const type = sources.runtimeOf(inputs.sessionId);
+  const type = sources.runtimeOf(inputs.sessionId, inputs.agentId);
   const capabilities =
-    type === null ? undefined : (sources.capabilitiesOf ?? registeredCapabilities)(type);
+    type === null || type.startsWith(FORWARDING_RUNTIME_PREFIX)
+      ? undefined
+      : (sources.capabilitiesOf ?? registeredCapabilities)(type);
   if (agentPath === undefined || capabilities === undefined) return READ_ONLY_LEVEL;
+  if (capabilities.permissionModes.values.length === 0) return READ_ONLY_LEVEL;
   try {
     const read = sources.readLevel ?? resolveAgentLaunchLevel;
-    const { mode } = await read({ agentPath, capabilities });
-    if (mode === undefined) return null;
+    const { stop, mode } = await read({ agentPath, capabilities });
+    if (mode === undefined) return stop === null ? null : READ_ONLY_LEVEL;
     return levelOfMode(capabilities.permissionModes, mode) ?? READ_ONLY_LEVEL;
   } catch {
     return READ_ONLY_LEVEL;
@@ -206,14 +217,11 @@ function remoteHandOver(
   if (role === 'agent-computer') return undefined;
   const computers = wireComputerReads(db);
   const bindings = new ChatComputerBindings(db);
-  const runtimeOf = (sessionId: string): string | null => {
-    const binding = bindings.get(sessionId);
-    if (!binding) return null;
-    return `${FORWARDING_RUNTIME_PREFIX}${hostIdOfRef(binding.hostId) ?? binding.hostId}:${binding.runtimeType}`;
-  };
   const rules = composeRules(db, {
     agentPath: (agentId) => refs.meshCore?.getProjectPath(agentId),
-    runtimeOf,
+    // The agent's own runtime, whose modes this home declares; never the chat's forwarding one.
+    runtimeOf: (sessionId, agentId) =>
+      bindings.get(sessionId)?.runtimeType ?? refs.meshCore?.get(agentId)?.runtime ?? null,
   });
   const faces = new ComputerFaces(
     getComputerTurnPort,
