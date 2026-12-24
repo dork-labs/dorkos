@@ -39,7 +39,7 @@ import { runWithAuditActor } from '../../services/record/audit/audit-context.js'
 import { personWhoDecided } from '../../services/record/audit/audit-trail.js';
 
 /** The action id a native ask's card names: an ask, never a capability anyone can invoke. */
-export const NATIVE_ASK_CAPABILITY_ID = 'computers.native_ask';
+const NATIVE_ASK_CAPABILITY_ID = 'computers.native_ask';
 
 /** The card's one line under its title: what a yes does. */
 const CARD_SUMMARY = 'Allow it once on that computer, or deny it.';

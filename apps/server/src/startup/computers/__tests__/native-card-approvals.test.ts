@@ -30,11 +30,7 @@ import { NativeCards } from '../../../services/core/hub-relay/native-cards/nativ
 import { NativeAnswers } from '../../../services/core/hub-relay/remote-face/native-answer.js';
 import type { RulesChannel } from '../../../services/core/hub-relay/rules-copy/home-rules.js';
 import { PendingAnswers } from '../../../services/runs/wire-receipts/pending-answers.js';
-import {
-  NATIVE_ASK_CAPABILITY_ID,
-  NativeCardApprovals,
-  describeNativeAskCapability,
-} from '../native-card-approvals.js';
+import { NativeCardApprovals, describeNativeAskCapability } from '../native-card-approvals.js';
 
 const HOST = '01KJXYKJYW4N8QGQ5W4GB6YH01';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
@@ -163,7 +159,7 @@ describe('a native ask on Needs you (G12)', () => {
     const pending = approvals.listPending();
     expect(pending).toHaveLength(1);
     expect(pending[0]).toMatchObject({
-      capabilityId: NATIVE_ASK_CAPABILITY_ID,
+      capabilityId: 'computers.native_ask',
       capabilityTitle: 'Build box · Claude Code wants to run Bash',
       tier: 'destructive',
       requestedVia: 'Build box',
