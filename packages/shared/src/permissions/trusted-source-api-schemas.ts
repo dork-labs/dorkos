@@ -66,8 +66,9 @@ export const MCP_TRUST_CANDIDATE_ORIGINS = [
 ] as const;
 
 /**
- * An MCP server's endpoint in words, for the add card: the address with no sign-in part, or the
- * command, its arguments, its folder and the NAMES of its environment variables. Never a value.
+ * An MCP server's endpoint in words, for the add card: the address with no sign-in part and its
+ * query's parameters by name only, or the command, its arguments, its folder and the NAMES of its
+ * environment variables. Never a value.
  */
 const McpTrustEndpointWordsSchema = z.discriminatedUnion('transport', [
   z.object({ transport: z.enum(['http', 'sse']), url: z.string() }),
