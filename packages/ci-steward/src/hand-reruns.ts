@@ -38,13 +38,13 @@ export const HandRerunSchema = z
 export type HandRerun = z.infer<typeof HandRerunSchema>;
 
 /** The workflow whose PR runs are watched. */
-export const HAND_RERUN_WORKFLOW = 'test.yml';
+const HAND_RERUN_WORKFLOW = 'test.yml';
 
 /**
  * Logins whose re-runs are the pipeline's own: flake-rerun (job GITHUB_TOKEN)
  * and queue-reentry (the merge-tail App, `dorkos-merge-tail`).
  */
-export const PIPELINE_ACTORS: ReadonlySet<string> = new Set([
+const PIPELINE_ACTORS: ReadonlySet<string> = new Set([
   'github-actions[bot]',
   'dorkos-merge-tail[bot]',
 ]);
@@ -53,7 +53,7 @@ export const PIPELINE_ACTORS: ReadonlySet<string> = new Set([
 const BRANCH_SHAPE = /^[A-Za-z0-9._/-]{1,100}$/;
 
 /** The head branch if it has a plain shape, else null: a fork PR's author picks this text. */
-export function safeBranch(branch: string | null | undefined): string | null {
+function safeBranch(branch: string | null | undefined): string | null {
   return typeof branch === 'string' && BRANCH_SHAPE.test(branch) ? branch : null;
 }
 
