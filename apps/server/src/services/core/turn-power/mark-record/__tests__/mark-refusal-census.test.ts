@@ -128,6 +128,8 @@ const NOT_GATES: Record<string, string> = {
   'services/heartbeats/beat-cycle.ts': 'carries a beat’s marks into its launch',
   'services/runtimes/claude-code/turn-permission.ts': 'the hold predicate the hooks ask',
   'services/runtimes/claude-code/folder-settings/own-folder-open.ts': 'own-folder setup decision',
+  'services/runtimes/claude-code/messaging/launch/message-origin.ts':
+    'labels a marked turn’s words as not the owner’s for the runtime; nothing is refused',
   'services/runtimes/claude-code/messaging/launch-resolver.ts':
     'leaves extra folders out of a marked launch; nothing is refused',
   'services/conversations/chat-messages/chat-message-ceiling.ts':
