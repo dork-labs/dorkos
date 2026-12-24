@@ -202,6 +202,10 @@ describe('a status names only its own computer’s runs (Security S3)', () => {
     clock = 300_000;
     const named = { ...status([theirs.id], [theirsEarlier.id]), owedMore: true };
     apply(named);
+    // Neither dropped by the status nor renewed by it: each holds to its own end, no further.
+    clock = LEASE_MS - 1;
+    expect(leases.holds(theirs.id)).toBe(true);
+    expect(leases.holds(theirsEarlier.id)).toBe(true);
     clock = LEASE_MS;
     expect(leases.holds(theirs.id)).toBe(false);
     expect(leases.holds(theirsEarlier.id)).toBe(false);

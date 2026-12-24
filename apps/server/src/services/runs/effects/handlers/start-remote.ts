@@ -16,7 +16,8 @@
  *    the run keeps `starting` and the computer's status decides, and a throw
  *    after `starting` is written is no answer too, so the worker's last
  *    attempt never reaches `start_failed` for a start that may have reached
- *    the computer.
+ *    the computer. An answer that comes after the run moved on or changed
+ *    owner writes nothing.
  *
  * @module services/runs/effects/handlers/start-remote
  */
@@ -169,7 +170,13 @@ async function sendOnce(face: RemoteComputerFace, start: RemoteStart): Promise<R
   }
 }
 
-/** Write what the step decided. */
+/**
+ * Write what the step decided, only while the run is still the `starting` this
+ * send wrote, owned by the same boot: an answer that arrives after the run
+ * moved on or changed owner writes nothing, leaves its lease and its sent
+ * start alone, and leaves the `start_turn` to whoever moved it. The check and
+ * the write share one transaction.
+ */
 function applyStep(
   deps: StartTurnDeps,
   remote: RemoteStartDeps,
@@ -179,16 +186,17 @@ function applyStep(
   retry: (waiting: WaitReason) => EffectAnswer
 ): EffectAnswer {
   if (step.kind === 'await' || step.kind === 'resend') return { kind: 'await' };
-  remote.leases.drop(run.id);
-  face.release(run.id);
-  if (step.kind === 'cancel') {
-    deps.starts.cancel(run.id, step.why);
-    return { kind: 'done' };
-  }
-  deps.runs.transaction(() => {
+  const applied = deps.runs.transaction(() => {
     const now = deps.runs.get(run.id);
-    if (now?.status !== 'starting') return;
-    deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
+    if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return false;
+    remote.leases.drop(run.id);
+    face.release(run.id);
+    if (step.kind === 'cancel') deps.starts.cancel(run.id, step.why);
+    else
+      deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
+    return true;
   });
-  return retry(step.wait);
+  // Not this send's to decide any more: whoever moved the run owns its start now.
+  if (!applied) return { kind: 'await' };
+  return step.kind === 'cancel' ? { kind: 'done' } : retry(step.wait);
 }

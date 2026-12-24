@@ -257,6 +257,42 @@ describe('remoteHandTo', () => {
   });
 });
 
+describe('an answer that comes after the run changed owner (Security S2)', () => {
+  const LATER = '01KJXYKJYW4N8QGQ5W4GB6YB02';
+
+  it('writes nothing, and keeps the lease and the sent start, for a cancel or a wait', async () => {
+    for (const answer of [refused('invalid_agent_path'), refused('not_this_computer')]) {
+      const request = queuedRun();
+      const released: string[] = [];
+      const face = {
+        async start() {
+          // While the start is out, the run goes back in line and is sent to the computer's next boot.
+          const now = record.store.get(request.runId)!;
+          const back = record.store.move(now, 'queued', {
+            ownerEpoch: null,
+            leaseUntil: null,
+            waitReason: null,
+          });
+          record.store.move(back, 'starting', {
+            ownerEpoch: remoteRunOwner(HOST, LATER),
+            leaseUntil: null,
+          });
+          return answer;
+        },
+        release: (runId: string) => released.push(runId),
+      } as unknown as RemoteComputerFace;
+      const { deps, leases } = depsWith(face);
+      await expect(remoteHandTo(deps, EFFECT, CTX, request)).resolves.toEqual({ kind: 'await' });
+      expect(record.store.get(request.runId)).toMatchObject({
+        status: 'starting',
+        ownerEpoch: remoteRunOwner(HOST, LATER),
+      });
+      expect(leases.holds(request.runId)).toBe(true);
+      expect(released).toEqual([]);
+    }
+  });
+});
+
 describe('the store and face picked by binding, then placement (W15)', () => {
   const OTHER = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
 
