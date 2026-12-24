@@ -70,11 +70,16 @@ describe.skipIf(process.platform === 'win32')('native Codex browser fixture comp
         },
       ],
     });
-    [startup, config, runtimes] = await Promise.all([
-      import('../../runtimes.js'),
-      import('../../../services/core/config-manager.js'),
-      import('../../../services/core/runtime-registry.js'),
-    ]);
+    // One at a time, and with what the test-mode branch imports on demand, so
+    // the first cold load spends this hook's load budget, not a case's 5 s. One
+    // at a time also guards against Vitest's runner handing a second import a
+    // half-built module when shared code has an import cycle.
+    startup = await import('../../runtimes.js');
+    config = await import('../../../services/core/config-manager.js');
+    runtimes = await import('../../../services/core/runtime-registry.js');
+    await import('../../../services/runtimes/test-mode/test-mode-runtime.js');
+    await import('../scenario-world.js');
+    await import('../compose-test-cloud.js');
   }, COLD_START_TIMEOUT_MS);
 
   afterEach(() => {
