@@ -180,12 +180,6 @@ describe('the home’s view of a copy', () => {
 
 describe('an agent leaving a computer (W18)', () => {
   const other = { ...run(3), agentId: '01KJXYKJYW4N8QGQ5W4GB6YA02' };
-  const work = {
-    ...run(2),
-    phase: 'background' as const,
-    deadlineMs: 1,
-    backgroundWorkIds: ['w1'],
-  };
 
   it.each([true, false])(
     'drops its turns’ and background copies alone (connected: %s)',
@@ -195,7 +189,8 @@ describe('an agent leaving a computer (W18)', () => {
         runId: (request as { runId: string }).runId,
         version: 1,
       }));
-      for (const one of [run(1), work, other]) await home.putRules(ack.end, one);
+      for (const one of [run(1), run(2), other]) await home.putRules(ack.end, one);
+      await home.endTurn(ack.end, run(2), { backgroundWorkIds: ['w1'] });
       const told: unknown[] = [];
       home.onBackground((event) => told.push(event));
       ack.sent.length = 0;
