@@ -49,13 +49,13 @@ import { setProductEventSink } from '../../../../lib/telemetry-events/product-ev
 import {
   cardTemplateGate,
   inspectTemplate,
-  SETTINGS_FILE_MAX_BYTES,
   personTemplateGate,
   TemplateApprovalPendingError,
   TemplateDeclinedError,
   TemplateNeedsReviewError,
   type TemplateGate,
 } from '../template-gate.js';
+import { SETTINGS_FILE_MAX_BYTES } from '../tree-disclosures.js';
 import type {
   ConfirmationProvider,
   ConfirmationRequest,

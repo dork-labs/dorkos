@@ -46,7 +46,7 @@ import { lstat, readdir, readlink, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { disclosesAnything } from '@dorkos/shared/marketplace-schemas';
 import type { WorkspaceProviderType } from '@dorkos/shared/workspace';
-import type { TreeDisclosures } from '../core/agent-templates/template-gate.js';
+import type { TreeDisclosures } from '../core/agent-templates/tree-disclosures.js';
 import type {
   ConfirmationProvider,
   ConfirmationRequest,
@@ -127,7 +127,7 @@ async function listLinks(root: string): Promise<WorkspaceLink[]> {
 async function readClone(staged: string): Promise<[string, TreeDisclosures, WorkspaceLink[]]> {
   const [{ hashTree }, { readTreeDisclosures }] = await Promise.all([
     import('./package-hash.js'),
-    import('../core/agent-templates/template-gate.js'),
+    import('../core/agent-templates/tree-disclosures.js'),
   ]);
   return Promise.all([
     hashTree(staged, skipGitDir),

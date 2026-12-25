@@ -2,7 +2,7 @@
   "$comment": "The computer side import closure (scripts/computer-closure/check-computer-closure.ts, spec computer-side-starts-alone §7.4, C23, DOR-5158). From the roots in the script, following relative value imports: files, every file reached; space, those on the space side of apps/server/eslint-rules/sides.json; coreAuth, those under services/core/auth/; routes, those under src/routes/. Each may only fall. Run `pnpm check:computer-closure -- --update` after a drop; never raise a number by hand.",
   "counts": {
     "files": 521,
-    "space": 198,
+    "space": 197,
     "coreAuth": 2,
     "routes": 0
   }
