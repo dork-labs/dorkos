@@ -12,7 +12,6 @@ import type { ComputerRecord } from '@dorkos/shared/computer-records';
 import type { RunStatus } from '@dorkos/shared/turn-port';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
-import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { mintLocalRecordFrom } from '../from.js';
 import {
   createRecordWriters,
@@ -83,20 +82,11 @@ describe('a Full launch’s line on its starting run', () => {
     );
   });
 
-  it('refuses another boot’s starting run and another agent', () => {
+  it('refuses another boot’s starting run, another agent, and an ended run', () => {
     expect(write(line('starting', AGENT, OTHER_EPOCH))).toBe(false);
     expect(write(line('starting', OTHER_AGENT))).toBe(false);
+    expect(write(line('ended'))).toBe(false);
     expect(fullAction).not.toHaveBeenCalled();
-  });
-
-  it('is kept on this Mac’s ended run, an earlier boot’s included, never another computer’s', () => {
-    expect(write(line('ended'))).toBe(true);
-    expect(write(line('settled', AGENT, OTHER_EPOCH))).toBe(true);
-    const remote = remoteRunOwner(
-      'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH',
-      '01HZY8X3K7Q4M2N6P9R5T1V0WJ'
-    );
-    expect(write(line('ended', AGENT, remote))).toBe(false);
   });
 
   it('calls the agent what a person named it', () => {

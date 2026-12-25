@@ -8,15 +8,15 @@ import { resolveFolderConfigForLaunch } from '../../claude-code/folder-settings/
 export interface ManagedConfigTurn {
   /** The turn runs at Full autonomy. */
   full: boolean;
-  /** The chat it runs in, which its Full line in Activity is written for. */
+  /** The chat it runs in; with none, it is never taken as Full. */
   sessionId?: string;
 }
 
 /**
  * Hold changed manifests below Full without recording a Full load as approved.
  *
- * With no chat it fails closed: a Full launch nobody could write an Activity line for is checked
- * as one below Full, so a changed manifest is held.
+ * With no chat it fails closed: a Full launch that belongs to no chat is checked as one below
+ * Full, so a changed manifest is held.
  *
  * @param home - The turn's agent home, if any; none has no manifest to hold.
  * @param cwd - The folder the turn launches in.
@@ -42,7 +42,6 @@ export async function managedConfigHeld(
     home,
     cwd,
     full: turn.full && turn.sessionId !== undefined,
-    ...(turn.sessionId !== undefined ? { sessionId: turn.sessionId } : {}),
     agent: agent ? { id: agent.id, name: agent.displayName ?? agent.name ?? agent.id } : undefined,
   });
   return decision.held.includes('manifest');

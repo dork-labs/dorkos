@@ -14,8 +14,6 @@ import {
   DecisionOfferResponseSchema,
   ListExtensionDecisionsQuerySchema,
   ListExtensionDecisionsResponseSchema,
-  ProjectSettingsQuerySchema,
-  ProjectSettingsResponseSchema,
   PutProjectSettingsRequestSchema,
   StartWorkRequestSchema,
   StartWorkResponseSchema,
@@ -131,25 +129,6 @@ export function registerExtensionDecisionsOpenApi(registry: OpenAPIRegistry): vo
   });
 
   registry.registerPath({
-    method: 'get',
-    path: '/api/extensions/{id}/decisions',
-    tags: ['Extensions'],
-    summary: 'List one extension’s open decisions (its own pages)',
-    description:
-      'What `api.listDecisions()` calls: the open decisions this extension raised, as the inbox ' +
-      'shows them. Scoped to `{id}`.',
-    request: { params: extensionIdParam },
-    responses: {
-      200: {
-        description: 'The extension’s open decisions',
-        content: json(ListExtensionDecisionsResponseSchema),
-      },
-      400: error('`invalid_request`: not a valid extension id'),
-      503: error('`temporarily_unavailable`: the inbox is not ready yet'),
-    },
-  });
-
-  registry.registerPath({
     method: 'post',
     path: '/api/extensions/{id}/decisions/{decisionId}/action',
     tags: ['Extensions'],
@@ -173,25 +152,6 @@ export function registerExtensionDecisionsOpenApi(registry: OpenAPIRegistry): vo
       502: error('`temporarily_unavailable`: the extension refused it'),
       503: error('`temporarily_unavailable`: the inbox is not ready yet'),
       504: error('`temporarily_unavailable`: the extension did not answer in time'),
-    },
-  });
-
-  registry.registerPath({
-    method: 'get',
-    path: '/api/extensions/{id}/project-settings',
-    tags: ['Extensions'],
-    summary: 'Read an extension’s settings for one project',
-    description:
-      'What `api.projectSettings.get()` calls: the value a person stored for this extension in ' +
-      'the project `project` belongs to, or null.',
-    request: { params: extensionIdParam, query: ProjectSettingsQuerySchema },
-    responses: {
-      200: {
-        description: 'The stored value, or null',
-        content: json(ProjectSettingsResponseSchema),
-      },
-      400: error('`invalid_request`: no `project` query, or not a valid extension id'),
-      403: error('`outside_boundary`: the folder is outside the server’s directory boundary'),
     },
   });
 

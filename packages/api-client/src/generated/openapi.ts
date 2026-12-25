@@ -9095,6 +9095,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read this computer’s settings
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The settings the app shows, with this server’s version and what is running. A few fields describe the caller rather than the server (`isLocalCaller`, `onTrustedConnection`, `callerRoute`), so the answer is never cached. The MCP token is never in it: only `POST /api/config/mcp/reveal-token` shows it. Any caller the login gate lets in may read it.
+         */
+        get: operations["config.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Save settings
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Deep-merges a partial settings object into the saved settings and answers with them, secrets withheld. Arrays replace. An agent may save ordinary preferences; a setting only a person may change is refused for anyone else (`403`), and one that decides who reaches DorkOS, its accounts and keys, or the code it runs waits for the owner to confirm it’s them (`428`). Permissions and remote access have their own routes (`400`).
+         */
+        patch: operations["config.update"];
+        trace?: never;
+    };
     "/api/templates": {
         parameters: {
             query?: never;
@@ -9253,34 +9281,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read this computer’s settings
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The settings the app shows, with this server’s version and what is running. A few fields describe the caller rather than the server (`isLocalCaller`, `onTrustedConnection`, `callerRoute`), so the answer is never cached. The MCP token is never in it: only `POST /api/config/mcp/reveal-token` shows it. Any caller the login gate lets in may read it.
-         */
-        get: operations["config.get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        patch: operations["config.update"];
         trace?: never;
     };
     "/api/config/mcp/reveal-token": {
@@ -11204,46 +11204,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/extensions/{id}/secrets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List a mini app’s secrets and whether each is set
-         * @description The secrets the mini app’s manifest declares, in manifest order, each with whether a value is saved. Never returns a value.
-         */
-        get: operations["extensions.listSecrets"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/extensions/{id}/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List a mini app’s settings with their values
-         * @description The settings the mini app’s manifest declares, in manifest order, each with its saved value or its default.
-         */
-        get: operations["extensions.listSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/extensions/{id}/settings/{key}": {
         parameters: {
             query?: never;
@@ -11355,26 +11315,6 @@ export interface paths {
          * @description Turns it off on every open window at once, and records it in Activity. An extension that ships with DorkOS and is required stays on. Behind the person bar: a page from another site, an agent or an approval token is refused, and with login on so is a caller without the person’s browser session. Refused from another device on your network.
          */
         delete: operations["extensions.disable_extension"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/extensions/{id}/init-server": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start an extension’s server half
-         * @description The app asks this for every extension with a server half when a page loads. Asking again is not a restart: one already running from the same source is left alone. The yes to run code is checked here as everywhere server code starts. Refused from another device on your network.
-         */
-        post: operations["extensions.init_server"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12610,6 +12550,110 @@ export interface paths {
         get: operations["extensions.list_step_up_risks"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a mini app’s secrets and whether each is set
+         * @description The secrets the mini app’s manifest declares, in manifest order, each with whether a value is saved. Never returns a value.
+         */
+        get: operations["extensions.list_secrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a mini app’s settings with their values
+         * @description The settings the mini app’s manifest declares, in manifest order, each with its saved value or its default.
+         */
+        get: operations["extensions.list_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List one mini app’s open decisions
+         * @description What `api.listDecisions()` calls: the open decisions this mini app raised, as the inbox shows them, oldest first. `offers` is always empty here.
+         */
+        get: operations["extensions.list_decisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/project-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a mini app’s settings for one project
+         * @description What `api.projectSettings.get()` calls: the value a person stored for this mini app in the project `project` belongs to, or null. A folder outside the folders DorkOS may read is refused `403 outside_boundary`.
+         */
+        get: operations["extensions.get_project_settings"];
+        /**
+         * Change an extension’s settings for one project
+         * @description The only writer of an extension’s per-project settings (an autonomy dial lives here): the extension’s server half can read them and never write them. The project must hold a copy of the extension or have been reported by it. The value is any JSON, at most 16 KiB. Recorded as written from the extension's page, with an Activity entry. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.
+         */
+        put: operations["extensions.updateProjectSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/{id}/init-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a mini app’s server half
+         * @description The app asks this for every mini app with a server half when a page loads. Asking again is not a restart: one already running from the same source is left alone. The yes to run code is checked here as everywhere server code starts.
+         */
+        post: operations["extensions.init_server"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14196,26 +14240,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/extensions/{id}/decisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List one extension’s open decisions (its own pages)
-         * @description What `api.listDecisions()` calls: the open decisions this extension raised, as the inbox shows them. Scoped to `{id}`.
-         */
-        get: operations["extensions.getDecisions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/extensions/{id}/decisions/{decisionId}/action": {
         parameters: {
             query?: never;
@@ -14230,30 +14254,6 @@ export interface paths {
          * @description What `api.answerDecision()` calls. Scoped to `{id}`: another extension’s decision is 404. An answer here is attributed to the extension ("answered in Flow"), never to a person, and never returns an offer. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.
          */
         post: operations["extensions.createDecisionsAction"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/extensions/{id}/project-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read an extension’s settings for one project
-         * @description What `api.projectSettings.get()` calls: the value a person stored for this extension in the project `project` belongs to, or null.
-         */
-        get: operations["extensions.getProjectSettings"];
-        /**
-         * Change an extension’s settings for one project
-         * @description The only writer of an extension’s per-project settings (an autonomy dial lives here): the extension’s server half can read them and never write them. The project must hold a copy of the extension or have been reported by it. The value is any JSON, at most 16 KiB. Recorded as written from the extension's page, with an Activity entry. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.
-         */
-        put: operations["extensions.updateProjectSettings"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16310,6 +16310,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -18502,6 +18503,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22358,33 +22360,6 @@ export interface components {
             /** @description ISO-8601 time it was posted. */
             createdAt: string;
         };
-        ExtensionSecretStatus: {
-            key: string;
-            label: string;
-            description?: string;
-            required: boolean;
-            /** @description Whether a value is saved. The value itself is never returned. */
-            isSet: boolean;
-        };
-        ExtensionSettingValue: {
-            key: string;
-            /** @enum {string} */
-            type: "text" | "number" | "boolean" | "select";
-            label: string;
-            description?: string;
-            placeholder?: string;
-            group?: string;
-            /** @description The saved value, else the manifest’s default, else null. */
-            value: string | number | boolean | null;
-            /** @description True when nothing is saved for this key. */
-            isDefault: boolean;
-            options?: {
-                label: string;
-                value: string | number;
-            }[];
-            min?: number;
-            max?: number;
-        };
         ExtensionRoomRef: {
             /** @description The room’s id. */
             id: string;
@@ -22696,6 +22671,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22741,6 +22717,7 @@ export interface components {
                 kind: "mcp-server";
                 server: string;
                 endpoint?: string;
+                endpointLabel?: string;
                 id: string;
                 /** Format: date-time */
                 addedAt: string;
@@ -22752,6 +22729,7 @@ export interface components {
                 /** Format: date-time */
                 addedAt: string;
             })[];
+            eventId: string | null;
         };
         AddTrustedSourceBody: {
             entry: {
@@ -22852,6 +22830,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -23039,6 +23018,102 @@ export interface components {
             /** @description The plugin that carried it, when it came inside one. */
             plugin: string | null;
         };
+        ExtensionSecretStatus: {
+            key: string;
+            label: string;
+            description?: string;
+            required: boolean;
+            /** @description Whether a value is saved. The value itself is never returned. */
+            isSet: boolean;
+        };
+        ExtensionSettingValue: {
+            key: string;
+            /** @enum {string} */
+            type: "text" | "number" | "boolean" | "select";
+            label: string;
+            description?: string;
+            placeholder?: string;
+            group?: string;
+            /** @description The saved value, else the manifest’s default, else null. */
+            value: string | number | boolean | null;
+            /** @description True when nothing is saved for this key. */
+            isDefault: boolean;
+            options?: {
+                label: string;
+                value: string | number;
+            }[];
+            min?: number;
+            max?: number;
+        };
+        ListExtensionDecisionsResponse: {
+            decisions: components["schemas"]["ExtensionDecision"][];
+            offers: components["schemas"]["PendingDecisionOffer"][];
+        };
+        ExtensionDecision: {
+            requestCode?: string;
+            answerNeedsStepUp?: boolean;
+            id: string;
+            extensionId: string;
+            extensionName: string;
+            key: string;
+            title: string;
+            why: string;
+            detail: string | null;
+            project: components["schemas"]["ProjectRef"] | null;
+            projectLabel: string | null;
+            since: string | null;
+            actions: components["schemas"]["DecisionActions"];
+            link: string | null;
+            raisedAt: string;
+            needsYou: boolean;
+            watch: components["schemas"]["DecisionWatch"];
+            revision: number;
+        };
+        DecisionActions: {
+            /** @enum {string} */
+            kind: "yes-no";
+            approveLabel: string;
+            rejectLabel: string;
+            rejectAsksForNote?: boolean;
+        } | {
+            /** @enum {string} */
+            kind: "word";
+            label: string;
+            href?: string;
+            input?: {
+                placeholder: string;
+                maxLength: number;
+            };
+        } | {
+            /** @enum {string} */
+            kind: "choice";
+            choices: components["schemas"]["DecisionChoice"][];
+            defaultChoice?: string;
+            decideBy?: string;
+            allowReply?: boolean;
+        };
+        DecisionChoice: {
+            id: string;
+            label: string;
+        };
+        DecisionWatch: {
+            sessionId: string;
+            label: string;
+        } | null;
+        PendingDecisionOffer: {
+            requestCode?: string;
+            answerNeedsStepUp?: boolean;
+            decisionId: string;
+            revision?: number;
+            text: string;
+            expiresAt: string;
+        };
+        ProjectSettingsResponse: {
+            value?: unknown;
+            updatedAt: string | null;
+            /** @enum {string|null} */
+            updatedBy: "person" | "extension-page" | null;
+        };
         VapidPublicKeyResponse: {
             key: string | null;
         };
@@ -23196,6 +23271,7 @@ export interface components {
                             kind: "mcp-server";
                             server: string;
                             endpoint?: string;
+                            endpointLabel?: string;
                             id: string;
                             /** Format: date-time */
                             addedAt: string;
@@ -23265,6 +23341,7 @@ export interface components {
                 kind: "mcp-server";
                 server: string;
                 endpoint?: string;
+                endpointLabel?: string;
                 id: string;
                 /** Format: date-time */
                 addedAt: string;
@@ -23389,6 +23466,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -23482,6 +23560,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -23752,69 +23831,6 @@ export interface components {
         WorkbenchProbeRequest: {
             port: number;
         };
-        ListExtensionDecisionsResponse: {
-            decisions: components["schemas"]["ExtensionDecision"][];
-            offers: components["schemas"]["PendingDecisionOffer"][];
-        };
-        ExtensionDecision: {
-            requestCode?: string;
-            answerNeedsStepUp?: boolean;
-            id: string;
-            extensionId: string;
-            extensionName: string;
-            key: string;
-            title: string;
-            why: string;
-            detail: string | null;
-            project: components["schemas"]["ProjectRef"] | null;
-            projectLabel: string | null;
-            since: string | null;
-            actions: components["schemas"]["DecisionActions"];
-            link: string | null;
-            raisedAt: string;
-            needsYou: boolean;
-            watch: components["schemas"]["DecisionWatch"];
-            revision: number;
-        };
-        DecisionActions: {
-            /** @enum {string} */
-            kind: "yes-no";
-            approveLabel: string;
-            rejectLabel: string;
-            rejectAsksForNote?: boolean;
-        } | {
-            /** @enum {string} */
-            kind: "word";
-            label: string;
-            href?: string;
-            input?: {
-                placeholder: string;
-                maxLength: number;
-            };
-        } | {
-            /** @enum {string} */
-            kind: "choice";
-            choices: components["schemas"]["DecisionChoice"][];
-            defaultChoice?: string;
-            decideBy?: string;
-            allowReply?: boolean;
-        };
-        DecisionChoice: {
-            id: string;
-            label: string;
-        };
-        DecisionWatch: {
-            sessionId: string;
-            label: string;
-        } | null;
-        PendingDecisionOffer: {
-            requestCode?: string;
-            answerNeedsStepUp?: boolean;
-            decisionId: string;
-            revision?: number;
-            text: string;
-            expiresAt: string;
-        };
         DecisionActionResponse: {
             resolved: boolean;
             message: string | null;
@@ -23839,12 +23855,6 @@ export interface components {
         };
         DecisionOfferRequest: {
             accept: boolean;
-        };
-        ProjectSettingsResponse: {
-            value?: unknown;
-            updatedAt: string | null;
-            /** @enum {string|null} */
-            updatedBy: "person" | "extension-page" | null;
         };
         PutProjectSettingsRequest: {
             project: string;
@@ -86550,6 +86560,166 @@ export interface operations {
             };
         };
     };
+    "config.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    /** @description Always `no-store`: part of the answer is about this caller. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerConfig"];
+                };
+            };
+            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthRequired"];
+                };
+            };
+        };
+    };
+    "config.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Save settings result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        /** @description The saved settings, secrets withheld. */
+                        config: {
+                            [key: string]: unknown;
+                        };
+                        warnings?: string[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: a setting failed its check, or has its own route. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`, `owner_only`, `operator_only`: a setting this caller may not change, with `paths` and `message`; `not_from_network`: a raise of a Files & commands stop. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden`: a setting moved since it was asked for. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the settings weren’t saved. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "templates.list": {
         parameters: {
             query?: never;
@@ -88022,83 +88192,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "config.get": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings */
-            200: {
-                headers: {
-                    /** @description Always `no-store`: part of the answer is about this caller. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerConfig"];
-                };
-            };
-            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthRequired"];
-                };
-            };
-        };
-    };
-    "config.update": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
         };
@@ -97959,106 +98052,6 @@ export interface operations {
             };
         };
     };
-    "extensions.listSecrets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The mini app’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The declared secrets */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExtensionSecretStatus"][];
-                };
-            };
-            /** @description `invalid_request`: not a valid mini app id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such mini app is installed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: the saved values could not be read */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "extensions.listSettings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The mini app’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The declared settings */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExtensionSettingValue"][];
-                };
-            };
-            /** @description `invalid_request`: not a valid mini app id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such mini app is installed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: the saved values could not be read */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "extensions.updateSettings": {
         parameters: {
             query?: never;
@@ -98591,77 +98584,6 @@ export interface operations {
             };
             /** @description `internal_error`: it could not be turned off; try again */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "extensions.init_server": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The extension id, in lowercase, like `my-extension`. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Running */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                    };
-                };
-            };
-            /** @description `invalid_request`: not a valid extension id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_from_network` (sent from another device on your network) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no extension by that id is installed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: the server half could not be started; try again */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: its server half did not start */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104156,6 +104078,638 @@ export interface operations {
                             reason: "agent-folder" | "changed";
                             agentName?: string;
                         }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.list_secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List a mini app’s secrets and whether each is set result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionSecretStatus"][];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.list_settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List a mini app’s settings with their values result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionSettingValue"][];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.list_decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List one mini app’s open decisions result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListExtensionDecisionsResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.get_project_settings": {
+        parameters: {
+            query: {
+                /** @description Any folder inside the project. */
+                project: string;
+            };
+            header?: never;
+            path: {
+                /** @description The extension’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a mini app’s settings for one project result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSettingsResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.updateProjectSettings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PutProjectSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: not `{ project, value }`, or the value is not JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: not a person */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such extension, or it is not set up in that project */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the value is larger than 16 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.init_server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The extension’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Start a mini app’s server half result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
                     };
                 };
             };
@@ -114225,47 +114779,6 @@ export interface operations {
             };
         };
     };
-    "extensions.getDecisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The extension id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The extension’s open decisions */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListExtensionDecisionsResponse"];
-                };
-            };
-            /** @description `invalid_request`: not a valid extension id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the inbox is not ready yet */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "extensions.createDecisionsAction": {
         parameters: {
             query?: never;
@@ -114366,110 +114879,6 @@ export interface operations {
             };
             /** @description `temporarily_unavailable`: the extension did not answer in time */
             504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "extensions.getProjectSettings": {
-        parameters: {
-            query: {
-                project: string;
-            };
-            header?: never;
-            path: {
-                /** @description The extension id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The stored value, or null */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectSettingsResponse"];
-                };
-            };
-            /** @description `invalid_request`: no `project` query, or not a valid extension id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `outside_boundary`: the folder is outside the server’s directory boundary */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "extensions.updateProjectSettings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The extension id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PutProjectSettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description Saved */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `invalid_request`: not `{ project, value }`, or the value is not JSON */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: not a person */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such extension, or it is not set up in that project */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the value is larger than 16 KiB */
-            413: {
                 headers: {
                     [name: string]: unknown;
                 };

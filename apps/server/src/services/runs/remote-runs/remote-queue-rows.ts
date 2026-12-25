@@ -20,6 +20,7 @@ import { wordsWaitInComposer, type StartTurnInput } from '@dorkos/shared/turn-po
 import type { RunStore, TurnRun } from '../run-store.js';
 import type { RemoteChatQueue } from './remote-chat-queue.js';
 import type { RemoteLeases } from './remote-lease.js';
+import type { stopRemoteRun } from './remote-run-face.js';
 import { remoteTargetOf, type RemoteTargetSources } from './remote-target.js';
 
 /** The remote queue, and where runs go. */
@@ -31,6 +32,11 @@ export interface RemoteQueueSources extends RemoteTargetSources {
   >;
   /** The home's leases of remote runs, which a run leaving its turn gives up. */
   readonly leases?: Pick<RemoteLeases, 'drop'>;
+  /**
+   * Stop a run another computer owns, through that computer (`stopRemoteRun`,
+   * W16). Supplied here, so the port's stop and a pause load no routing code.
+   */
+  readonly stopRun: typeof stopRemoteRun;
 }
 
 /**

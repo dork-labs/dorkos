@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { AccountUsageStore as AccountUsageStoreType } from '../../services/core/usage/account-usage-store.js';
+import { configGroups } from './config-doors.js';
 
 // The cockpit's user owns this install: account folders are a front-door
 // setting, changed by the owner at this computer (DOR-2969).
@@ -73,7 +74,7 @@ async function mountApp(): Promise<Mods> {
   // Config and the usage read answer from the Hono `/api` app, as the running server routes them.
   target.mount(
     honoGroupListener(
-      [{ path: '/api/config', routes: configRouter }, capabilityGroup(runtimeReadsDomain)],
+      [...(await configGroups(configRouter)), capabilityGroup(runtimeReadsDomain)],
       {
         before: (c, next) => {
           c.set('user', user);

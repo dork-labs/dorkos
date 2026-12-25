@@ -85,6 +85,25 @@ describe('PATCH /api/config, who may write what', () => {
     expect((await store()).getDot('server.boundary')).not.toBe('/');
   });
 
+  it.each(['an agent', 'a per-user API key'] as const)(
+    'refuses %s an operator-only setting on /invoke too (DOR-4978)',
+    async (who) => {
+      await enableLogin();
+      if (who === 'an agent') asAgent();
+      else caller.signedInUser = { userId: 'user_cockpit', credential: 'api-key' };
+      const before = (await store()).getDot('server.boundary');
+      const refused = await request(server)
+        .post('/api/capabilities/config.update/invoke')
+        .send({ server: { boundary: '/' } })
+        .expect(403);
+      expect(refused.body.code).toBe('person_only');
+      expect(refused.body.paths).toContain('server.boundary');
+      // The key meets the sign-in bar, not only the agent bar behind it.
+      if (who !== 'an agent') expect(refused.body.message).toContain('Only a person signed in');
+      expect((await store()).getDot('server.boundary')).toEqual(before);
+    }
+  );
+
   it.each([
     // The file every connection trusts; it replaced NODE_EXTRA_CA_CERTS because
     // anything running as the user could set that (DOR-3361).

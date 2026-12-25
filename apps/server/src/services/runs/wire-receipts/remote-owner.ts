@@ -71,3 +71,16 @@ export function isOwnedByHost(owner: string | null, hostId: string): boolean {
   const rest = owner.slice(`${PREFIX}${host}:`.length);
   return owner.startsWith(`${PREFIX}${host}:`) && ULID.test(rest);
 }
+
+/**
+ * The computer record a remote owner names, as its `dork:host:` reference, or
+ * `null` for an owner that is not exactly one: what a run's stop or answer is
+ * routed by (W16), read here so nothing else splits the string.
+ *
+ * @param owner - The run's `ownerEpoch`.
+ */
+export function hostOfRemoteOwner(owner: string | null): string | null {
+  const match =
+    owner === null ? null : /^host:([0-9A-HJKMNP-TV-Z]{26}):([0-9A-HJKMNP-TV-Z]{26})$/.exec(owner);
+  return match ? `dork:host:${match[1]}` : null;
+}

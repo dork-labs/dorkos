@@ -218,20 +218,19 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
 /**
  * Whether a run takes a record in any state, since work a turn left running calls tools after its
  * stream is over: a read's mark, which only adds and which the tool it guards must not run without,
- * and a line that decides nothing ({@link onlySaysSo}).
+ * and a refusal a mark caused, which decides nothing.
  */
-function outlivesTheStream(record: ComputerRecordOf<CheckedKind>, from: RecordFrom): boolean {
-  if (record.kind === 'mark_refused' || onlySaysSo(record, from)) return true;
+function outlivesTheStream(record: ComputerRecordOf<CheckedKind>): boolean {
+  if (record.kind === 'mark_refused') return true;
   return record.kind === 'mark_raised' && READ_MARKS.has(record.raised.mark);
 }
 
 /**
- * Whether this Mac's own record only tells a person what happened: a refusal a mark caused, or what
- * a Full launch loaded. With no live run each is kept on the chat's last ended run, an earlier
- * boot's included, rather than lost.
+ * Whether this Mac's own record only tells a person what happened: a refusal a mark caused. With no
+ * live run it is kept on the chat's last ended run, an earlier boot's included, rather than lost.
  */
 function onlySaysSo(record: ComputerRecord, from: RecordFrom): boolean {
-  return from.kind === 'local' && (record.kind === 'mark_refused' || record.kind === 'full_action');
+  return from.kind === 'local' && record.kind === 'mark_refused';
 }
 
 /** The marks a read raises. */
@@ -351,7 +350,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       if (
         !live &&
         !(run.status === 'starting' && reportsAtLaunch(record)) &&
-        !outlivesTheStream(record, from)
+        !outlivesTheStream(record)
       ) {
         return 'a run that is not live';
       }

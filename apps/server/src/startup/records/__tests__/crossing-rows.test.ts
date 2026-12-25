@@ -1,10 +1,10 @@
 /**
- * Every row the computer side's turn-power and mark records end in (spec
- * `computer-side-starts-alone` §5.5, C23b part 3), through the ports boot wires: the Activity line
- * for what a Full launch loaded, the `turn.mark_refused` row, and the `turn.marked` rows of a read, a
- * cleared chat's read, a read whose file changed and a chat's rename. Each is still written with no
- * live run, with no agent named and in a turn the agent started itself, and a write that fails
- * never fails the work that caused it.
+ * Every row the computer side's mark records end in (spec `computer-side-starts-alone` §5.5, C23b
+ * part 3), through the ports boot wires: the `turn.mark_refused` row, and the `turn.marked` rows of
+ * a read, a cleared chat's read, a read whose file changed and a chat's rename. Each is still
+ * written with no live run, with no agent named and in a turn the agent started itself, and a write
+ * that fails never fails the work that caused it. The lines that need no run are proven beside this
+ * file (`own-folder-rows.test.ts`, `full-load-rows.test.ts`).
  */
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +35,6 @@ import { mintLocalRecordFrom } from '../../../services/runs/records/from.js';
 import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
 import { createRunFactsSink } from '../../../services/runs/run-facts-sink.js';
 import { RunStore } from '../../../services/runs/run-store.js';
-import { reportFullAction } from '../../../services/runtimes/claude-code/folder-settings/full-action-report.js';
 import { reportMarkRefused } from '../../../services/runtimes/shared/policy/mark-refusal-report.js';
 import {
   reportClearedRead,
@@ -100,15 +99,6 @@ const rowsOf = (action: string) => auditRows().filter((row) => row.action === ac
 
 /** Each report a computer-side crossing makes, and how many rows it has written. */
 const ROWS = {
-  'a Full launch’s line': {
-    report: () =>
-      void reportFullAction(chat, {
-        actionId: 'folder-config.load',
-        did: 'loaded its hooks, which nobody approved',
-        limit: 'they wait for a person',
-      }),
-    written: () => lines().length,
-  },
   'a refusal a mark caused': {
     report: () => reportMarkRefused(chat, 'Write', 'held-folders'),
     written: () => rowsOf('turn.mark_refused').length,
@@ -150,8 +140,8 @@ const ROWS = {
 } as const;
 type RowName = keyof typeof ROWS;
 const NAMES = Object.keys(ROWS) as RowName[];
-/** The rows only a chat with some run on record writes; the others' reports are refused, loudly. */
-const SAID_ONLY: RowName[] = ['a Full launch’s line', 'a refusal a mark caused'];
+/** The row only a chat with some run on record writes; the others' reports are refused, loudly. */
+const SAID_ONLY: RowName[] = ['a refusal a mark caused'];
 const READS: RowName[] = [
   'an outside read',
   'a cleared chat’s read',

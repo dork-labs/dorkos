@@ -87,7 +87,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'applyGuardedConfigWrite(',
     allowed: {
       'routes/config-patch-http.ts':
-        'the cockpit REST route `PATCH /api/config`, moved out of routes/config.ts with its bars (DOR-4355) — builds its authority from the request, refusing operator-only paths for any caller that is not a trusted caller (DOR-467), and with login on for any caller without a session cookie (DOR-505); a lasting access change is also held for the owner to confirm, and the authority is rebuilt from the confirming request before the write',
+        'the settings write behind `config.update` on `PATCH /api/config` (DOR-4355, DOR-4978) — its authority is built from the request (`routes/config-write-authority.ts`), refusing operator-only paths for any caller that is not a trusted caller (DOR-467), and with login on for any caller without a session cookie (DOR-505); a lasting access change is also held for the owner to confirm, and the authority is rebuilt from the confirming request before the write',
       'services/core/operator/operator-tool-handlers.ts':
         'the agent capability — OPERATOR_TOOL_AUTHORITY refuses operator-only paths unconditionally (DOR-488)',
       'services/core/operator/config-write.ts': 'the definition itself',
@@ -694,7 +694,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'a person making a workspace over HTTP (DOR-2335). It does not skip a gate: a person is SHOWN what a new workspace brings (409 `needs_review`) and makes it with the review hash they saw; everyone else gets an approval card',
       'routes/session-workspace-caller.ts':
         'a turn that names a workspaceKey (DOR-2335): a person is shown a new workspace, never let through unseen (one that needs review is skipped and the turn runs where it would have); everyone else gets a remembered card',
-      'routes/config.ts': 'a person changing their own settings in their own cockpit',
+      'routes/config-write-authority.ts': 'a person changing their own settings in Settings',
       'routes/shapes.ts':
         'a person clicking a Shape in their own cockpit — applying one writes files, rewrites config and creates and deletes scheduled work, so an agent is asked first (DOR-625)',
       'lib/http/person-bar.ts':

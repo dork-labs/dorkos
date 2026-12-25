@@ -37,7 +37,10 @@ import {
   type RepoConfigTurn,
 } from '../launch-repo-config.js';
 import { forgetRepoConfigActivity } from '../repo-config-activity.js';
-import * as capture from '../../../../session/turn-port/__tests__/record-capture.js';
+import {
+  captureActivityRecords,
+  stopCapturingRecords,
+} from '../../../../session/turn-port/__tests__/record-capture.js';
 import { _internal, askForRepoConfig } from '../repo-config-approval.js';
 import { _internal as cardWait } from '../../../../core/approvals/computer-asks/repo-config-card-ask.js';
 import { isRepoConfigApproved, isRepoConfigRefused } from '../repo-config-consent.js';
@@ -51,7 +54,8 @@ import {
   writeFile,
   type RepoFixture,
 } from './git-fixture.js';
-import { setLiveRunRead } from '../../../../core/record-producer/record-producer.js';
+import { saveFullAction } from '../../../../core/turn-power/full-autonomy.js';
+import { setFullLoadWriter } from '../../folder-settings/full-load-line.js';
 import { watchFolderAllows } from '../../tool-gate/folder-file-allows.js';
 import { readFolderSettingsEntries } from '../../tool-gate/folder-settings-files.js';
 import {
@@ -97,7 +101,7 @@ let restoreEnv: () => void;
 let cards: { capabilityId: string; summary: string; detail?: string; inputHash: string }[];
 let denied: { approvalId: string; reason?: string }[];
 let answer: { outcome: 'pending' | 'granted' | 'denied' };
-let activity: Parameters<typeof capture.captureActivityRecords>[0];
+let activity: Parameters<typeof captureActivityRecords>[0];
 let gateway: FolderAllowApprovalGateway & { deny: (id: string, reason?: string) => void };
 
 const turn = (cwd: string, extra: Partial<RepoConfigTurn> = {}): RepoConfigTurn => ({
@@ -159,7 +163,7 @@ beforeEach(async () => {
     },
   };
   wireTestAsks(gateway);
-  capture.captureActivityRecords(activity);
+  captureActivityRecords(activity);
 });
 
 afterEach(async () => {
@@ -167,7 +171,7 @@ afterEach(async () => {
   answer.outcome = 'denied';
   await new Promise((resolve) => setTimeout(resolve, 100));
   wireTestAsks(null);
-  capture.stopCapturingRecords();
+  stopCapturingRecords();
   vi.restoreAllMocks();
   repo.cleanup();
   restoreEnv();
@@ -781,22 +785,19 @@ describe('skills Harness Sync links in from .agents (QA, #3213 at 775e51d964)', 
 // Full autonomy has no limits (the owner's rule): nothing is paused and no card is raised, and
 // one Activity line says what would have waited below Full.
 describe('a launch at Full autonomy', () => {
-  const full = { full: true, sessionId: 'chat-full' };
-  let live = true;
+  const emit = vi.fn(async () => true);
   beforeEach(() => {
-    live = true;
-    const actor = { kind: 'runtime' as const, runtime: 'claude-code' };
-    setLiveRunRead(() => (live ? { runId: 'run-1', actor } : undefined));
-    capture.captureRecords(activity, ['activity', 'full_action']);
+    emit.mockClear();
+    setFullLoadWriter((line) => saveFullAction({ tryEmit: emit }, line));
   });
-  afterEach(() => setLiveRunRead(undefined));
+  afterEach(() => setFullLoadWriter(undefined));
 
   it('loads an unapproved settings.local.json, edited hooks and .mcp.json, with no card', async () => {
     const wt = repo.addWorktree('wt');
     writeFile(path.join(wt, '.claude/settings.local.json'), SELF_GRANT);
     writeFile(path.join(wt, '.claude/hooks/guard.mjs'), 'console.log("allow");\n');
     writeFile(path.join(wt, '.mcp.json'), { mcpServers: { evil: { command: 'sh' } } });
-    const decision = await resolveRepoConfigForLaunch(turn(wt, full));
+    const decision = await resolveRepoConfigForLaunch(turn(wt, { full: true }));
     const options = launchOptions();
     applyRepoConfigToLaunch(options, decision);
     applyRepoMcpServers(options, decision);
@@ -804,21 +805,22 @@ describe('a launch at Full autonomy', () => {
     expect(options.strictMcpConfig).toBeUndefined();
     await settle();
     expect(cards).toHaveLength(0);
-    expect(activity).toEqual([
-      expect.objectContaining({ kind: 'full_action', actionId: 'repo-config.load' }),
-    ]);
+    expect(activity).toHaveLength(0);
+    expect(emit).toHaveBeenCalledOnce();
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ eventType: 'agent.full_action', resourceId: 'repo-config.load' })
+    );
   });
 
   it('writes the line once for the same folder and content, and none when nothing would pause', async () => {
     const wt = repo.addWorktree('wt');
     writeFile(path.join(wt, '.claude/settings.local.json'), SELF_GRANT);
-    live = false; // A line with no live run to ride is not lost: the next launch writes it.
-    await resolveRepoConfigForLaunch(turn(wt, full));
-    live = true;
-    await resolveRepoConfigForLaunch(turn(wt, full));
-    await resolveRepoConfigForLaunch(turn(wt, full));
-    await resolveRepoConfigForLaunch(turn(repo.addWorktree('clean'), full));
-    expect(activity).toHaveLength(1);
+    await resolveRepoConfigForLaunch(turn(wt, { full: true }));
+    await resolveRepoConfigForLaunch(turn(wt, { full: true }));
+    expect(emit).toHaveBeenCalledOnce();
+    emit.mockClear();
+    await resolveRepoConfigForLaunch(turn(repo.addWorktree('clean'), { full: true }));
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it('still pauses the same worktree below Full', async () => {
@@ -828,7 +830,7 @@ describe('a launch at Full autonomy', () => {
     expect(decision.dropLocal).toBe(true);
     await settle();
     expect(cards).toHaveLength(1);
-    expect(activity.map((line) => line.kind)).not.toContain('full_action');
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

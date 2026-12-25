@@ -66,6 +66,13 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses Trusted from the network on /invoke',
     },
   },
+  'PATCH /api/config': {
+    'no-raise': {
+      file: 'routes/__tests__/config/config.remote-access.test.ts',
+      rest: 'refuses a looser one, for everyone or for one runtime, and changes nothing',
+      invoke: 'refuses a looser one from the network on /invoke, and changes nothing',
+    },
+  },
   'PATCH /api/permissions/defaults': {
     'no-raise': {
       file: 'routes/__tests__/permissions-network.test.ts',

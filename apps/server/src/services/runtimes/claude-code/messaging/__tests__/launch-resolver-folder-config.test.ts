@@ -20,12 +20,8 @@ import { resolveLaunchAccountRoot } from '../../claude-config-dir.js';
 import { _internal } from '../../folder-settings/folder-allow-approval.js';
 import { _internal as configCards } from '../../folder-settings/folder-config-approval.js';
 import { _internal as cardWait } from '../../../../core/approvals/computer-asks/folder-config-card-ask.js';
-import { setMarkedFullActivity } from '../../../../core/turn-power/full-autonomy.js';
-import type { ComputerRecord } from '@dorkos/shared/computer-records';
-import {
-  setLiveRunRead,
-  setRecordSinkSlot,
-} from '../../../../core/record-producer/record-producer.js';
+import { saveFullAction } from '../../../../core/turn-power/full-autonomy.js';
+import { setFullLoadWriter } from '../../folder-settings/full-load-line.js';
 import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
 import { writeDenyRules } from '../directory-grants.js';
 import { type FolderAllowApprovalGateway } from '../../../../core/approvals/computer-asks/index.js';
@@ -85,7 +81,7 @@ let closeCards: () => void;
 let mode: AgentSession['permissionMode'];
 /** The agent the home belongs to. */
 let agent: { id: string; name: string; displayName: string };
-const activityEmit = vi.fn();
+const activityEmit = vi.fn(async (_row: { resourceId?: string | null }) => true);
 
 function write(rel: string, body: unknown): void {
   const file = path.join(home, rel);
@@ -135,7 +131,7 @@ beforeEach(async () => {
   mode = 'default';
   agent = AGENT;
   activityEmit.mockClear();
-  setMarkedFullActivity({ emit: activityEmit } as never);
+  setFullLoadWriter((line) => saveFullAction({ tryEmit: activityEmit }, line));
   root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'launch-folder-config-')));
   home = path.join(root, 'agent');
   write('.claude/settings.json', { hooks: {} });
@@ -179,7 +175,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   closeCards();
-  setMarkedFullActivity(undefined);
+  setFullLoadWriter(undefined);
   wireTestAsks(null);
   setAgentHomeRegistry(undefined);
   rmSync(root, { recursive: true, force: true });
@@ -261,24 +257,15 @@ describe('an agent home at launch', () => {
 
 describe('a new agent whose home already has settings (DOR-3432)', () => {
   const tickets = () => cards.filter((card) => card.capabilityId === 'runtime.apply_folder_config');
-  let lines: ComputerRecord[];
   const fullLines = () =>
-    lines.filter((line) => line.kind === 'full_action' && line.actionId === 'folder-config.load');
+    activityEmit.mock.calls.filter(([event]) => event.resourceId === 'folder-config.load');
 
   beforeEach(() => {
-    lines = [];
-    const actor = { kind: 'agent' as const, agentId: '01NEWAGENT' };
-    setLiveRunRead(() => ({ runId: 'run-1', actor }));
-    setRecordSinkSlot({ record: (line) => void lines.push(line) });
     // Registered after the upgrade, so nothing ever pinned it.
     agent = { id: '01NEWAGENT', name: 'fresh', displayName: 'Fresh' };
     home = path.join(root, 'fresh');
     write('.claude/settings.json', { hooks: HOOK });
     write('.dork/agent.json', { id: agent.id, mcpServers: [], account: 'work' });
-  });
-  afterEach(() => {
-    setLiveRunRead(undefined);
-    setRecordSinkSlot(undefined);
   });
 
   it('at Full, loads them, asks nobody, and logs one Activity line', async () => {
@@ -290,19 +277,11 @@ describe('a new agent whose home already has settings (DOR-3432)', () => {
     expect(accountAsked()).toBe('work');
     expect(tickets()).toEqual([]);
     expect(fullLines()).toHaveLength(1);
-    expect(fullLines()[0]).toMatchObject({ actor: { kind: 'agent', agentId: agent.id } });
+    expect(fullLines()[0]?.[0]).toMatchObject({
+      resourceId: 'folder-config.load',
+      actorLabel: 'Fresh',
+    });
     // The next launch of the same content adds no second line.
-    await launch();
-    expect(fullLines()).toHaveLength(1);
-  });
-
-  it('at Full in a chat that has run no turn yet, writes the line at the next launch', async () => {
-    mode = 'bypassPermissions';
-    setLiveRunRead(() => undefined);
-    await launch();
-    expect(fullLines()).toEqual([]);
-    const actor = { kind: 'agent' as const, agentId: agent.id };
-    setLiveRunRead(() => ({ runId: 'run-1', actor }));
     await launch();
     expect(fullLines()).toHaveLength(1);
   });

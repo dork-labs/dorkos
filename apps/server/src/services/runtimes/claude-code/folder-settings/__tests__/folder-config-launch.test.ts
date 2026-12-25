@@ -622,7 +622,7 @@ describe('managed-server launches on the other engines', () => {
       mcpServers: [{ name: 'changed' }],
     });
     expect(await managedConfigHeld(home, home, { full: true, sessionId: 'c' }, mesh)).toBe(false);
-    // With no chat there is no line to write, so it is held as below Full.
+    // With no chat it is held as below Full.
     expect(await managedConfigHeld(home, home, { full: true }, mesh)).toBe(true);
     expect(await managedConfigHeld(home, home, { full: false }, mesh)).toBe(true);
   });

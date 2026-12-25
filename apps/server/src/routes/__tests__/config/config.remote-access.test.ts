@@ -20,6 +20,7 @@ import {
   asBrowser,
   asPerson,
   caller,
+  configGroups,
   server,
   stepUpGroup,
   store,
@@ -118,6 +119,23 @@ describe('PATCH /api/config, a Files & commands stop from the network (DOR-3037)
     expect((await store()).get('runtimes')?.defaultTrustStop).toBe('ask');
   });
 
+  it('refuses a looser one from the network on /invoke, and changes nothing', async () => {
+    caller.arrivedVia = 'lan';
+    await request(server)
+      .post('/api/capabilities/config.update/invoke')
+      .send({ runtimes: { defaultTrustStop: 'ask' } })
+      .expect(200);
+    const res = await request(server)
+      .post('/api/capabilities/config.update/invoke')
+      .send({ runtimes: { defaultTrustStop: 'autonomy' } })
+      .expect(403);
+    expect(res.body).toMatchObject({
+      detail: 'Raising permissions works only at this computer.',
+      code: 'not_from_network',
+    });
+    expect((await store()).get('runtimes')?.defaultTrustStop).toBe('ask');
+  });
+
   it('takes a looser one at this computer', async () => {
     await request(server)
       .patch('/api/config')
@@ -167,7 +185,7 @@ describe('the Remote Access switch (DOR-3650)', () => {
     // The owner, signed in at this computer, as the app's own requests are.
     const inner = honoGroupListener(
       [
-        { path: '/api/config', routes: configRouter },
+        ...(await configGroups(configRouter)),
         { path: '/api/probe', routes: probe },
         await stepUpGroup(),
       ],

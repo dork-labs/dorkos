@@ -184,6 +184,11 @@
       "bar": "account-owner",
       "reason": "The owner's agent computer: only the account-owner bar, with no network check, as the hand route ran it."
     },
+    "PATCH /api/config": {
+      "reach": "handler-rules",
+      "rules": ["no-raise"],
+      "reason": "Settings: from the network a Files & commands stop only tightens; the handler refuses a raise."
+    },
     "PUT /api/config/agents/defaultAgent": {
       "reach": "handler-rules",
       "rules": ["none"],

@@ -5,7 +5,7 @@ import type {
 
 /** The start record behind a chat, past the copies an account carry made of it (bounded walk). */
 function originalStartOf(
-  store: SessionStartedByStore | undefined,
+  store: Pick<SessionStartedByStore, 'get'> | undefined,
   sessionId: string
 ): StartedByRecord | null {
   let record = store?.get(sessionId) ?? null;
@@ -41,7 +41,7 @@ export function reportTargetFromStore(
  * @param sessionId - The spin-off.
  */
 export function reportStartedAtFromStore(
-  store: SessionStartedByStore | undefined,
+  store: Pick<SessionStartedByStore, 'get'> | undefined,
   sessionId: string
 ): number | null {
   const record = originalStartOf(store, sessionId);

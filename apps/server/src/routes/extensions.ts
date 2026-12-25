@@ -231,25 +231,8 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // POST /api/extensions/:id/init-server -- Initialize server-side extension
-  router.post('/:id/init-server', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      if (!extensionManager.get(id)) return noSuchExtension(c, id);
-      const result = await extensionManager.initializeServer(id);
-      if (!result.ok) {
-        logger.warn(`[Extensions] ${id} did not start: ${result.error}`);
-        return problem(c, 'upstream_unavailable', {
-          detail: 'Its server didn’t start. Check Settings.',
-        });
-      }
-      return c.json({ ok: true });
-    } catch (err) {
-      logger.error(`[Extensions] Failed to init server for ${id}`, err);
-      return failed(c, 'start the extension’s server');
-    }
-  });
+  // POST /api/extensions/:id/init-server is `extensions.init_server` on the capability mount
+  // (DOR-4978).
 
   // POST /api/extensions/rescans and /cwd-changed are `extensions.rescan` and
   // `extensions.follow_folder` on the capability mount (DOR-4978).
@@ -335,31 +318,8 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // GET /api/extensions/:id/secrets -- List declared secrets with isSet status (never returns values)
-  router.get('/:id/secrets', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-
-      const declared = record.manifest.serverCapabilities?.secrets ?? [];
-      const store = new ExtensionSecretStore(id, dorkHome);
-      const result = await Promise.all(
-        declared.map(async (s) => ({
-          key: s.key,
-          label: s.label,
-          description: s.description,
-          required: s.required ?? false,
-          isSet: await store.has(s.key),
-        }))
-      );
-      return c.json(result);
-    } catch (err) {
-      logger.error(`[Extensions] Failed to list secrets for ${id}`, err);
-      return failed(c, 'list the extension’s secrets');
-    }
-  });
+  // GET /api/extensions/:id/secrets and /settings are `extensions.list_secrets` and
+  // `extensions.list_settings` on the capability mount (DOR-4978).
 
   // PUT /api/extensions/:id/secrets/:key -- Set a secret value (write-only)
   router.put('/:id/secrets/:key', async (c) => {
@@ -463,42 +423,6 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     } catch (err) {
       logger.error(`[Extensions] Failed to delete secret for ${id}`, err);
       return failed(c, 'delete the secret');
-    }
-  });
-
-  // GET /api/extensions/:id/settings -- List declared settings with current values
-  router.get('/:id/settings', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-
-      const declared = record.manifest.serverCapabilities?.settings ?? [];
-      const store = new ExtensionSettingsStore(dorkHome, id);
-      const stored = await store.getAll();
-
-      return c.json(
-        declared.map((s) => {
-          const hasStored = s.key in stored;
-          return {
-            key: s.key,
-            type: s.type,
-            label: s.label,
-            description: s.description,
-            placeholder: s.placeholder,
-            group: s.group,
-            value: hasStored ? stored[s.key] : (s.default ?? null),
-            isDefault: !hasStored,
-            ...(s.options && { options: s.options }),
-            ...(s.min !== undefined && { min: s.min }),
-            ...(s.max !== undefined && { max: s.max }),
-          };
-        })
-      );
-    } catch (err) {
-      logger.error(`[Extensions] Failed to list settings for ${id}`, err);
-      return failed(c, 'list the extension’s settings');
     }
   });
 

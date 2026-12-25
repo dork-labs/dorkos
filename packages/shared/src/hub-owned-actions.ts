@@ -42,6 +42,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   // computer, so an agent there may not reload the hub's mini apps through it.
   ['extensions.rescan', 'extensions'],
   ['extensions.follow_folder', 'extensions'],
+  ['extensions.init_server', 'extensions'],
   ['test_extension', 'extensions'],
   ['marketplace.install', 'packages'],
   ['marketplace.update', 'packages'],

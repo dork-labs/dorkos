@@ -80,7 +80,7 @@ const MEMORY = 1_000;
 type OwnFolderSnapshot = Map<string, string>;
 
 /** The last look at each home and selection, by real path and watched names. */
-const lastSeen = new Map<string, OwnFolderSnapshot>();
+const lastSeen = new Map<string, { look: number; snapshot: OwnFolderSnapshot }>();
 
 /** Hash a file's content, or its size and change time past {@link MAX_HASHED_BYTES}. */
 async function contentDigest(
@@ -263,19 +263,49 @@ export function changedPaths(before: OwnFolderSnapshot, after: OwnFolderSnapshot
   return [...changed].sort();
 }
 
+/** How many looks have started, so a look knows whether a later one was already remembered. */
+let looks = 0;
+/** The save under way at each home and selection, so saves for one home take turns. */
+const saving = new Map<string, Promise<void>>();
+
 /**
- * Compare the setup with the last observation of these same names. Switching
- * runtimes must not count files outside the new selection as removed.
+ * Compare the setup with the last look at these same names, and hand any change to `record`. The
+ * new look is remembered only once `record` says the change was saved, so one that was not is
+ * found again at the next look. Saves for one home take turns, so two chats never record the same
+ * change twice; reading the files does not, so a read that hangs holds up only its own look.
+ * Switching runtimes must not count files outside the new selection as removed.
+ *
+ * @param home - The agent home.
+ * @param parts - Fixed setup names relative to this home, supplied by the runtime.
+ * @param record - Saves the changed paths and answers whether they were saved.
  */
-export async function observeOwnFolder(home: string, parts: readonly string[]): Promise<string[]> {
+export async function observeOwnFolder(
+  home: string,
+  parts: readonly string[],
+  record: (changed: string[]) => Promise<boolean>
+): Promise<void> {
+  const look = (looks += 1);
   const resolved = await realpath(home).catch(() => path.resolve(home));
   const key = JSON.stringify([resolved, parts]);
   const now = await snapshotOwnFolder(resolved, parts);
-  const before = lastSeen.get(key);
-  lastSeen.delete(key);
-  lastSeen.set(key, now);
-  if (lastSeen.size > MEMORY) lastSeen.delete(lastSeen.keys().next().value!);
-  return before ? changedPaths(before, now) : [];
+  const save = (saving.get(key) ?? Promise.resolve()).then(async () => {
+    const before = lastSeen.get(key);
+    // A look that started later was remembered first: this one is out of date.
+    if (before && before.look > look) return;
+    const changed = before ? changedPaths(before.snapshot, now) : [];
+    if (changed.length > 0 && !(await record(changed))) return;
+    lastSeen.delete(key);
+    lastSeen.set(key, { look, snapshot: now });
+    if (lastSeen.size > MEMORY) lastSeen.delete(lastSeen.keys().next().value!);
+  });
+  // The next save waits for this one, and runs whether or not this one failed.
+  const settled = save.catch(() => {});
+  saving.set(key, settled);
+  try {
+    await save;
+  } finally {
+    if (saving.get(key) === settled) saving.delete(key);
+  }
 }
 
 /**

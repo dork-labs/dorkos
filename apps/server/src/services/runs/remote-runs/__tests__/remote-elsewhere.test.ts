@@ -42,6 +42,7 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
     },
     leases: new RemoteLeases(() => 0),
     queue: new RemoteChatQueue(db),
+    stopRun: async () => undefined,
   };
 }
 

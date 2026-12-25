@@ -14,6 +14,7 @@ import { hasPublishAbility, type PublishAbility } from '@dork-labs/cloud-api';
 import type { AuditChange, AuditOperation } from '@dorkos/shared/audit-schemas';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 
+import { logError, logger } from '../../lib/logger.js';
 import { CapabilityToolError } from '../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import type { VersionProvenance } from './page-records.js';
@@ -195,7 +196,28 @@ export async function withPublishClient<T>(
 }
 
 /**
+ * The room to stamp on a version. The page is already saved on DorkOS Publish
+ * when this runs, so a lookup that fails must not fail the call: it leaves the
+ * stamp out, and the room is worked out when the page is read.
+ */
+function roomStamp(
+  deps: PublishingDeps,
+  sessionId: string | undefined
+): Pick<VersionProvenance, 'room'> {
+  if (!sessionId) return { room: null };
+  try {
+    const roomId = deps.pageRoomIdOf(sessionId);
+    return { room: roomId ? dorkReferenceOrNull('room', roomId) : null };
+  } catch (error) {
+    logger.warn('[publishing] could not read which room a page counts for', logError(error));
+    return {};
+  }
+}
+
+/**
  * Who is saving a version, and from which turn, as the app records it (§4.2).
+ * The room is worked out now, from the calling chat alone, and kept: a seat
+ * that later moves to another chat does not take the page's room with it.
  *
  * @param deps - The capabilities' deps.
  * @param context - Who is calling.
@@ -213,6 +235,7 @@ export function provenanceOf(
   return {
     savedBy,
     chat: context.sessionId ? dorkReferenceOrNull('chat', context.sessionId) : null,
+    ...roomStamp(deps, context.sessionId),
     readOutsideWords: deps.turnReadOutsideWords(context),
     at: (deps.now ?? (() => new Date()))().toISOString(),
   };

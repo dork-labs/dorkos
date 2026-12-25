@@ -53,7 +53,7 @@ import {
   isFolderConfigApproved,
   lastApprovedParts,
 } from './folder-config-consent.js';
-import { reportFullAction } from './full-action-report.js';
+import { noteFullLoad } from './full-load-line.js';
 import {
   changedParts,
   FOLDER_CONFIG_PARTS,
@@ -71,8 +71,6 @@ export interface FolderConfigTurn {
   cwd: string;
   /** The turn runs at Full autonomy, which has no limits: nothing is held. */
   full?: boolean;
-  /** The chat the turn runs in, for a Full launch's Activity line. */
-  sessionId?: string;
 }
 
 /** What a launch holds back of the agent's own folder settings. */
@@ -86,11 +84,6 @@ export interface FolderConfigLaunch {
 /** Nothing held back. */
 const NOTHING_HELD: FolderConfigLaunch = { held: [], inHome: false };
 
-/** Homes and content a Full launch already wrote its Activity line for, newest last. */
-const fullLoadsNoted = new Set<string>();
-/** How many {@link fullLoadsNoted} remembers, oldest dropped first. */
-const FULL_LOAD_MEMORY = 10_000;
-
 /** Each part of an agent's folder settings, in a person's words. */
 const PART_NAMES: Record<FolderConfigPart, string> = {
   hooks: 'its hooks and settings',
@@ -100,32 +93,27 @@ const PART_NAMES: Record<FolderConfigPart, string> = {
 
 /**
  * Write the one Activity line for a Full launch loading what would wait below
- * Full, once per home and content per server run. A line that could not be
- * sent (a chat with no run yet) is tried again on the next launch.
+ * Full, once per home and content per server run.
  *
- * @param sessionId - The chat the turn runs in; the space names its run's agent.
+ * @param agent - The agent the turn runs as.
  * @param home - The registered agent home.
  * @param held - What a launch below Full would hold back.
  * @param digests - The content loaded, so a later change gets its own line.
  */
 function noteLoadAtFull(
-  sessionId: string | undefined,
+  agent: { name: string },
   home: string,
   held: readonly FolderConfigPart[],
   digests: unknown
 ): void {
   const key = JSON.stringify([home, held, digests]);
-  if (sessionId === undefined || fullLoadsNoted.has(key)) return;
-  const sent = reportFullAction(sessionId, {
+  noteFullLoad(key, {
     actionId: 'folder-config.load',
     did: `loaded ${held.map((part) => PART_NAMES[part]).join(', ')}, which nobody approved`,
     limit: 'they wait for a person',
+    agentPath: home,
+    agentName: agent.name,
   });
-  if (!sent) return;
-  fullLoadsNoted.add(key);
-  if (fullLoadsNoted.size > FULL_LOAD_MEMORY) {
-    fullLoadsNoted.delete(fullLoadsNoted.values().next().value!);
-  }
 }
 
 /**
@@ -185,7 +173,7 @@ export async function resolveFolderConfigForLaunch(
   // Loaded, logged, and deliberately NOT recorded as approved: lowering the agent
   // below Full brings the check and the card straight back.
   if (turn.full) {
-    noteLoadAtFull(turn.sessionId, home, held, now.digests);
+    noteLoadAtFull(agent, home, held, now.digests);
     return NOTHING_HELD;
   }
   logger.warn("[FolderConfig] Holding back an agent's changed folder settings", {

@@ -96,7 +96,7 @@ import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { experimentOn } from '../../services/core/config/describe-experiments.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
-import { writeDefaultAgent } from '../../routes/config.js';
+import { configDoorDeps } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
 import { relaySetupReadDepsFrom } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
@@ -243,8 +243,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       readStateDoorDeps,
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
-      // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
-      defaultAgentDeps: { write: writeDefaultAgent },
+      // The config doors' writers (default agent, settings write) on every server (DOR-4978).
+      defaultAgentDeps: configDoorDeps,
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
       preparedStarts: wirePreparedStarts(refs, db),
       ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals, refs)),
@@ -304,7 +304,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
       providerKeyDeps: connectorRoutes.providers,
-      ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
+      // DOR-4978: the stores live where the extension routes keep them.
+      ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions?.dorkHome),
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).

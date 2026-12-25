@@ -15,6 +15,7 @@ import { recordHeldFolderRefusal } from '../../../runtimes/claude-code/folder-se
 import { reportMarkRefused } from '../../../runtimes/shared/policy/mark-refusal-report.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
+import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { mintLocalRecordFrom } from '../from.js';
 import { createRecordWriters, resetRecordPorts, setRecordPorts } from '../index.js';
 
@@ -82,6 +83,23 @@ describe('a refusal a mark caused', () => {
     expect(markRefused).toHaveBeenCalledOnce();
     actor = OTHER_AGENT;
     reportMarkRefused(CHAT, 'Write', 'held-folders');
+    expect(markRefused).toHaveBeenCalledOnce();
+  });
+
+  it('is kept on an ended run of this Mac’s earlier boot, never on another computer’s', () => {
+    ended = { ended: true };
+    const endedUnder = (ownerEpoch: string) => {
+      db.update(turnRuns)
+        .set({ status: 'settled', ownerEpoch })
+        .where(eq(turnRuns.id, runId))
+        .run();
+      reportMarkRefused(CHAT, 'Write', 'held-folders');
+    };
+    endedUnder(
+      remoteRunOwner('dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH', '01HZY8X3K7Q4M2N6P9R5T1V0WJ')
+    );
+    expect(markRefused).not.toHaveBeenCalled();
+    endedUnder('01BOOTEPOCH000000000000000X');
     expect(markRefused).toHaveBeenCalledOnce();
   });
 

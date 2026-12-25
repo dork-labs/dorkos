@@ -32,6 +32,8 @@ export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
   'operator.update_agent',
   'operator.update_agent_execution',
   'operator.config_patch',
+  // The settings write on the capability mount (DOR-4978): the same change as `config_patch`.
+  'config.update',
   'binding_create',
   'marketplace.install',
   'marketplace.update',
@@ -75,6 +77,8 @@ const CARD_AREA_WITHOUT_ONE: Readonly<Record<string, PermissionAreaId>> = {
   'connectors.execute_write': 'connections',
   // DorkOS's own record of what turns used (DOR-5017), cleared like a setting.
   'runs.clear_turn_usage': 'settings',
+  // The settings write (DOR-4978), which an agent otherwise saves preferences through unasked.
+  'config.update': 'settings',
 };
 
 /**
