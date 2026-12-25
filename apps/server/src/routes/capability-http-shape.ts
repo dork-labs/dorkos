@@ -8,6 +8,7 @@
  */
 import {
   HTTP_RATE_LIMIT_SENTENCES,
+  HTTP_ROOM_CALLER_DOORS,
   HTTP_VARY_HEADERS,
   type HttpSurface,
 } from '@dorkos/shared/capabilities';
@@ -37,6 +38,12 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
       fail('takes its body as a field, which fills nothing else');
     if (http.bodyMustMatchPath)
       fail('takes its body as a field or matches it to the path: not both');
+  }
+  if (http.roomCallerDoor !== undefined) {
+    if (http.roomCaller === undefined) fail('names a room caller door, so it asks for the caller');
+    if (!HTTP_ROOM_CALLER_DOORS.includes(http.roomCallerDoor)) {
+      fail('names a room caller door off the closed list');
+    }
   }
   const rate = http.rateLimit;
   if (rate) {

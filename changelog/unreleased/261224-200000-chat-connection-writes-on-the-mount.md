@@ -11,6 +11,7 @@ covers:
   - "refactor(api): a capability's path segment may hold slashes"
   - 'refactor(api): a capability may take its whole JSON body as one field'
   - 'refactor(api): a capability may declare its own rate limit'
+  - "refactor(api): a chat route's caller keeps its own name on the mount"
 ---
 
 ### Changed

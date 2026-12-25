@@ -130,4 +130,6 @@ export interface HttpAnswerSurface {
    * `/invoke` share one count per caller.
    */
   rateLimit?: HttpRateLimit;
+  /** With `roomCaller`, the hand route's name the caller is resolved under. Absent, the room routes'. */
+  roomCallerDoor?: HttpRoomCallerDoor;
 }
