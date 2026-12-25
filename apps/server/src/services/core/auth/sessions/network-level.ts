@@ -6,8 +6,8 @@
  * The level is about that proof, not the place (DOR-3172): the same person on
  * the own tunnel, managed remote access or `https` gets what the desk gets
  * (`isOnEncryptedConnection` in `../gate-policy.ts`). So a network sign-in gets
- * a lower level: it can chat, read, and answer
- * approvals that are not front-door settings, and is refused (403,
+ * a lower level: it can chat, read, and deny an approval. A yes to one is refused
+ * at its own route (`refuseApprovalYesFromNetwork`, DOR-3648). It is refused (403,
  * {@link NOT_FROM_NETWORK}) on everything in {@link NETWORK_REFUSED_ROUTES}:
  *
  * - **the terminal**, over HTTP and its WebSocket;
