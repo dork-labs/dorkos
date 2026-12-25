@@ -779,7 +779,7 @@ describe('session_start', () => {
     await asScout()({ ...BASE, model: 'claude-opus' });
     expect(vi.mocked(runtimeRegistry.saveSessionSettings).mock.calls[0]![1]).toEqual({
       model: 'claude-opus',
-      permissionMode: 'default',
+      permissionMode: 'plan',
     });
   });
 
@@ -883,7 +883,7 @@ describe('session_start', () => {
           cwd: '/work/project',
           runtime: 'claude-code',
           account: 'work',
-          permissionMode: 'default',
+          permissionMode: 'plan',
         },
       });
     });
@@ -1550,28 +1550,23 @@ describe("session_start runs at the calling chat's level or lower (spec inherite
       });
     });
 
-    it('is held to Accept edits with no stop of its own', async () => {
+    it('is held to the lowest level with no stop of its own, never Accept edits (P33)', async () => {
       expect(
-        await expectRefused(externalHandler(), { ...BASE, permissionMode: 'bypassPermissions' })
+        await expectRefused(externalHandler(), { ...BASE, permissionMode: 'acceptEdits' })
       ).toEqual({
         error:
-          'Without a chat of your own, you can start a chat at Accept edits or lower, ' +
-          'not Bypass permissions.',
+          'Without a chat of your own, you can start a chat at Read only or lower, ' +
+          'not Accept edits.',
         code: 'ABOVE_YOUR_LEVEL',
       });
-      const result = await externalHandler()({ ...BASE, permissionMode: 'acceptEdits' });
-      expect(savedMode()).toBe('acceptEdits');
+      const result = await externalHandler()(BASE);
+      expect(savedMode()).toBe('plan');
       expect(payloadOf(result).permission).toEqual({
-        mode: 'acceptEdits',
-        label: 'Accept edits',
+        mode: 'plan',
+        label: 'Plan',
         callerMode: null,
         sameAsCaller: false,
       });
-    });
-
-    it("gets the runtime's default when it asks for no mode", async () => {
-      await externalHandler()(BASE);
-      expect(savedMode()).toBe('default');
     });
   });
 

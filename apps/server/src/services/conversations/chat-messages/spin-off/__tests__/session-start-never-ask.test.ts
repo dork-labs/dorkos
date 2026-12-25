@@ -53,6 +53,15 @@ describe('an agent cannot pick Never ask', () => {
   });
 });
 
+describe('an agent with no chat and no level set', () => {
+  it('starts OpenCode, which has no read-only mode, at its strictest mode and no higher', async () => {
+    const fromNoStop = (requested?: string) =>
+      resolveStartPermission(requested, null, 'opencode', null);
+    expect(await fromNoStop()).toMatchObject({ ok: true, permission: { mode: 'default' } });
+    expect(await fromNoStop('acceptEdits')).toMatchObject({ ok: false, code: 'ABOVE_YOUR_LEVEL' });
+  });
+});
+
 describe('a chat set to Never ask only starts chats that cannot ask', () => {
   it('passes Never ask on when no mode is named, or when it is named', async () => {
     expect(await start('dontAsk', undefined)).toMatchObject({

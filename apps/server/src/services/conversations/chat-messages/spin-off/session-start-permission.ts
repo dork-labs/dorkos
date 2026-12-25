@@ -38,16 +38,6 @@ import {
 
 type Registry = Pick<StartServices['runtimeRegistry'], 'has' | 'get' | 'getSessionSettings'>;
 
-/**
- * The ceiling for a caller that has no chat (the external `/mcp` server) and no
- * Files & commands stop to go by: the new chat's runtime's own `act` stop, the
- * position Claude Code's `acceptEdits` sits at. There is no chat level to
- * inherit, so it keeps the limit every caller had before chats could pass on
- * their own, on whichever runtime the chat runs (C9b). A registered agent with a
- * stop is held to that stop instead (spec `trusted-by-default-flip` §5.2).
- */
-const NO_CHAT_CEILING_STOP: PermissionStop = 'act';
-
 /** A runtime DorkOS cannot name: it declares no modes, so its ceiling is {@link FLOOR}. */
 export const UNKNOWN_RUNTIME = '';
 
@@ -216,9 +206,12 @@ async function storedModeOf(
  * 2. In a chat with no live mode: its stored settings row.
  * 3. Neither, or an id its runtime does not declare: that runtime's declared
  *    default, and {@link FLOOR} when even that cannot be found. Fails closed.
- * 4. No chat at all: the calling agent's own Files & commands stop, else
- *    {@link NO_CHAT_CEILING_STOP}, as the new chat's runtime declares it, and
- *    {@link FLOOR} when it declares no mode there.
+ * 4. No chat at all: the calling agent's own Files & commands stop, as the new
+ *    chat's runtime declares it; {@link FLOOR}, the lowest level, when the agent
+ *    has no stop or the runtime declares no mode there (spec `send-to-an-agent`
+ *    §12.4: the caller's own level, never a fixed cap). Unnamed, that start
+ *    runs at the runtime's strictest mode. A runtime with no read-only mode has
+ *    that strictest mode as its lowest level, for an agent with no stop.
  */
 async function ceilingOf(
   runtimeRegistry: Registry,
@@ -227,7 +220,7 @@ async function ceilingOf(
 ): Promise<Ceiling> {
   if (!chat) {
     const values = declaredModes(runtimeRegistry, noChat.runtimeType).values;
-    const ownStop = resolveStopMode(noChat.stop ?? NO_CHAT_CEILING_STOP, values);
+    const ownStop = resolveStopMode(noChat.stop, values);
     const found = ownStop ? values.find((m) => m.id === ownStop) : undefined;
     const base = {
       callerMode: null,
@@ -237,9 +230,16 @@ async function ceilingOf(
       live: false,
       runtime: noChat.runtimeType,
     };
-    return found
-      ? { ...base, level: found, label: found.label, inheritId: null }
-      : { ...base, level: FLOOR, label: FLOOR_LABEL, inheritId: null };
+    if (found) return { ...base, level: found, label: found.label, inheritId: null };
+    // Unnamed, the start takes the strictest mode that fits under the floor.
+    const lowest = strictestMode(values);
+    const inheritId = lowest && isNoLooserThan(FLOOR, lowest) ? lowest.id : null;
+    // No mode there reads only: its strictest is as low as it goes, and never past its `act` mode.
+    const act = values.find((m) => m.id === resolveStopMode('act', values));
+    if (noChat.stop === null && lowest && !inheritId && act && isNoLooserThan(act, lowest)) {
+      return { ...base, level: lowest, label: lowest.label, inheritId: lowest.id };
+    }
+    return { ...base, level: FLOOR, label: FLOOR_LABEL, inheritId };
   }
   const modes = declaredModes(runtimeRegistry, chat.runtime);
   const id = chat.permissionMode ?? (await storedModeOf(runtimeRegistry, chat.sessionId));
@@ -546,7 +546,7 @@ export async function chatlessCallerStop(
  * @param runtimeType - The runtime the new chat runs on.
  * @param callerStop - With no chat, the calling agent's own resolved Files &
  *   commands stop (its own, then the runtime's, then the global one), which
- *   is its ceiling; `null` keeps {@link NO_CHAT_CEILING_STOP}. Ignored in a
+ *   is its ceiling; `null` holds it to {@link FLOOR}. Ignored in a
  *   chat, whose own level is the ceiling.
  * @param marked - Whether the starting turn carries a mark: the new chat is
  *   then also held to its runtime's default ({@link cappedForMarkedStart}).

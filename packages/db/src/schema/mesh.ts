@@ -103,6 +103,8 @@ export const agentPauses = sqliteTable('agent_pauses', {
   pausedByKind: text('paused_by_kind').notNull(),
   /** That account's name at the time. */
   pausedByName: text('paused_by_name').notNull(),
+  /** The key's record id when a program paused it (DOR-5516); null for anyone else. */
+  pausedByKeyId: text('paused_by_key_id'),
   /** When it was paused. ISO 8601 UTC. */
   pausedAt: text('paused_at').notNull(),
   /** Why, when whoever paused it said. */

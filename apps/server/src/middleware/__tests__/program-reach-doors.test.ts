@@ -26,6 +26,8 @@ import { defineCapability } from '../../services/core/capabilities/capability-de
 import { programReachGate } from '../program-reach-gate.js';
 import { readableChatId } from '../../services/core/runtime-doors/chat-detail-capabilities.js';
 import { CapabilityToolError } from '../../services/core/capabilities/mcp-envelope.js';
+import { KEY_REACH_REFUSAL } from '@dorkos/shared/capabilities';
+import { toolRefusalProblem } from '../../routes/capability-refusals.js';
 
 const OWN_CHAT = '11111111-1111-4111-8111-111111111111';
 const OTHER_CHAT = '22222222-2222-4222-8222-222222222222';
@@ -40,7 +42,7 @@ const install = () =>
     [{ callerKey: KEY, sessionId: OWN_CHAT }]
   );
 
-async function call(method: string, path: string, headers: Record<string, string> = {}) {
+async function request(method: string, path: string, headers: Record<string, string> = {}) {
   const app = new Hono<ApiEnv>();
   app.use(async (c, next) => {
     c.set('user', keyUser('key-own'));
@@ -59,7 +61,16 @@ async function call(method: string, path: string, headers: Record<string, string
       },
     }
   );
-  return res.status;
+  return res;
+}
+
+async function call(method: string, path: string, headers: Record<string, string> = {}) {
+  return (await request(method, path, headers)).status;
+}
+
+async function callWithBody(method: string, path: string) {
+  const res = await request(method, path);
+  return { status: res.status, body: (await res.json()) as { detail?: string } };
 }
 
 describe('an agent header beside a key with own reach', () => {
@@ -113,6 +124,31 @@ describe('a chat past a key’s seats on /invoke', () => {
   });
 });
 
+describe('what a key with own reach is told', () => {
+  it('says where its owner widens it, on the gate and every capability door', async () => {
+    install();
+    expect(KEY_REACH_REFUSAL).toBe(
+      'This key reaches only its own chats. Widen it in Settings → Login & security → Programs.'
+    );
+    const { status, body } = await callWithBody('GET', '/api/search');
+    expect(status).toBe(403);
+    expect(body.detail).toBe(KEY_REACH_REFUSAL);
+    expect(toolRefusalProblem({ code: 'PERSON_ONLY', error: KEY_REACH_REFUSAL }).detail).toBe(
+      KEY_REACH_REFUSAL
+    );
+  });
+});
+
+describe('what a peer is told', () => {
+  it('is refused with no advice to widen a reach nobody can widen', () => {
+    install();
+    expect(mcpSeatScopeOf({ peer: 'local-token' })!.refusal('audit.running_chats', {})).toEqual({
+      error: 'Only the person can open this.',
+      code: 'PERSON_ONLY',
+    });
+  });
+});
+
 describe('the reader a seat-bound call reads chats as', () => {
   it('reads only the chats seated under it, whatever their class', () => {
     install();
@@ -157,7 +193,7 @@ describe('a chat capability on every door', () => {
       registry.invoke('audit.transcript_read', { sessionId: OTHER_CHAT }, seat)
     ).rejects.toMatchObject({ payload: { code: 'NOT_FOUND' } });
     await expect(registry.invoke('audit.running_chats', {}, seat)).rejects.toMatchObject({
-      payload: { code: 'person_only' },
+      payload: { code: 'PERSON_ONLY', error: KEY_REACH_REFUSAL },
     });
     // Without a seat scope (the person, a key with all reach), nothing here holds it.
     await registry.invoke('audit.running_chats', {}, {});
@@ -169,7 +205,7 @@ describe('a chat capability on every door', () => {
     ran.length = 0;
     await expect(
       registry.invoke('rooms.read_history', {}, { seatScope: scope() })
-    ).rejects.toMatchObject({ payload: { code: 'person_only' } });
+    ).rejects.toMatchObject({ payload: { code: 'PERSON_ONLY' } });
     await registry.invoke('rooms.read_history', {}, {});
     await registry.invoke(
       'rooms.read_history',

@@ -17,7 +17,7 @@
 import type { Context } from 'hono';
 import { problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import { PROBLEM_CODES, type Problem, type ProblemCode } from '@dorkos/shared/problem';
-import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
+import { KEY_REACH_REFUSAL, PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
 import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
@@ -144,11 +144,11 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     detail: 'Couldn’t reach the server to start the sign-in. Try again.',
   },
   // Who is asking. A person-only capability may name the tool an agent uses instead
-  // (`http.agentsUse`), one of a fixed list.
+  // (`http.agentsUse`), one of a fixed list, or tell a key where its owner widens it.
   PERSON_ONLY: {
     code: 'person_only',
     detail: FAMILY_DETAIL.person_only,
-    alsoSays: PERSON_ONLY_AGENT_HINTS,
+    alsoSays: [...PERSON_ONLY_AGENT_HINTS, KEY_REACH_REFUSAL],
   },
   AGENT_IDENTITY_UNVERIFIED: {
     code: 'agent_identity_unverified',

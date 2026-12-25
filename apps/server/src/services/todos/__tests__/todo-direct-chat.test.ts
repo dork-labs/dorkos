@@ -20,6 +20,8 @@ import {
   type TodoDirectChatPort,
 } from '../todo-direct-chat.js';
 import type { TodoTurnLaunch } from '../todo-turns.js';
+import { setComputerReads } from '../../core/computer-reads/computer-reads.js';
+import type { LaunchFacts } from '@dorkos/shared/turn-launch-facts';
 
 const CHAT = { roomId: 'room-dm', sessionId: 'session-dm' };
 
@@ -204,5 +206,33 @@ describe('the to-do launcher', () => {
       todoId: 'todo-1',
     });
     expect(db.select().from(roomEntries).all()).toEqual([]);
+  });
+});
+
+describe("an agent's level for its to-do turn (spec send-to-an-agent §12.4)", () => {
+  const ACT = { asks: 'when-risky', reach: 'edit' } as const;
+  /** The agent's level as the port reads it, with this computer answering `facts`. */
+  async function levelWith(facts: Pick<LaunchFacts, 'stop' | 'level'>) {
+    setComputerReads(() => ({
+      launchFacts: async () => ({
+        runtime: 'claude-code',
+        runtimeKnown: true,
+        runtimesReady: true,
+        ...facts,
+      }),
+    }));
+    try {
+      return await todoDirectChatPort(createTestDb()).agentLevel('/agents/a', 'claude-code');
+    } finally {
+      setComputerReads(undefined);
+    }
+  }
+
+  it('holds an agent with no stop of its own to the lowest level, not the runtime default', async () => {
+    expect(await levelWith({ stop: null, level: ACT })).toEqual({ asks: 'always', reach: 'read' });
+  });
+
+  it('keeps an agent with a stop of its own at exactly that level', async () => {
+    expect(await levelWith({ stop: 'act', level: ACT })).toEqual(ACT);
   });
 });

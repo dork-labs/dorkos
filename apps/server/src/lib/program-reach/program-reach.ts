@@ -18,6 +18,7 @@
  */
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { ProgramLevelSchema, PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { KEY_REACH_REFUSAL } from '@dorkos/shared/capabilities';
 import { agentSendSeats, and, eq, inArray, programCallers, type Db } from '@dorkos/db';
 import { readCallerPrincipal } from '../caller-principal.js';
 import { chatCapabilityAnswer } from './chat-doors.js';
@@ -173,17 +174,17 @@ export interface SeatScope {
  */
 const NO_SUCH_CHAT = { error: 'No chat with that id.', code: 'SESSION_NOT_FOUND' };
 
-/** What a person-only chat capability tells a seat-bound caller. */
-const PERSON_ONLY = {
-  error: 'Only the person can read this. This key reaches its own chats only.',
-  code: 'person_only',
-};
+/** What a person-only chat capability tells a seat-bound caller: where its owner widens it. */
+const PERSON_ONLY = { error: KEY_REACH_REFUSAL, code: 'PERSON_ONLY' };
+
+/** The same for a peer, whose reach nobody can widen (§8.7). */
+const PEER_PERSON_ONLY = { error: 'Only the person can open this.', code: 'PERSON_ONLY' };
 
 /** A capability call a seat-bound caller may not make, as the tool error it answers. */
 interface SeatRefusal {
   /** A sentence for the caller. */
   readonly error: string;
-  /** `NOT_FOUND` for a chat past its seats, `person_only` for the person's own. */
+  /** The chat doors' missing-chat code for a chat past its seats, `PERSON_ONLY` for the person's own. */
   readonly code: string;
 }
 
@@ -199,7 +200,8 @@ function scopeFor(callerKey: string): SeatScope {
     refusal(capabilityId, input) {
       const answer = chatCapabilityAnswer(capabilityId);
       if (answer === undefined) return undefined;
-      if (answer === 'person') return PERSON_ONLY;
+      if (answer === 'person')
+        return callerKey.startsWith('peer:') ? PEER_PERSON_ONLY : PERSON_ONLY;
       const chatId = (input as Record<string, unknown> | null | undefined)?.[answer.seat];
       if (answer.ifNamed && chatId === undefined) return undefined;
       if (typeof chatId === 'string' && holdsSeat(scope, chatId)) return undefined;
