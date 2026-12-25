@@ -14,6 +14,9 @@
  *   runtime (and the run is the named chat's, if it names one). Another
  *   computer's outside-words mark is also taken once its run is over, and then
  *   only raises run marks (W17);
+ * - when it is background work from another computer: the run is live and that
+ *   very boot's, its actor is the run's, and the run has registered fewer items
+ *   than a background copy can name (W17);
  * - when it names a chat and no run: the chat is placed on this computer, and
  *   its actor is that chat's agent, or, for an account notice, its runtime
  *   when the chat's own session record names no agent, or cannot say and the
@@ -38,6 +41,7 @@ import {
   type ComputerRecordKind,
   type ComputerRecordOf,
 } from '@dorkos/shared/computer-records';
+import { RULES_COPY_MAX_BACKGROUND_WORK } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../lib/logger.js';
 import type { RunBackgroundWork } from '../run-background-work.js';
 import type { RunStore } from '../run-store.js';
@@ -159,8 +163,8 @@ const LOCAL_ONLY: ReadonlySet<CheckedKind> = new Set(['seat_failed', 'config_wri
  * call: an audit row takes its actor from the ambient audit scope, which for
  * another computer's would be whoever's request is open here (M2), so it
  * stays this Mac's own. One with no run is kept, its actor the space's answer
- * (R1, `runless.ts`). Background work waits for the step that keeps another
- * computer's (W16).
+ * (R1, `runless.ts`). Background work never comes here: it registers through
+ * its own checks (`registerRemote`).
  */
 function remoteRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
   if (LOCAL_ONLY.has(record.kind)) return 'a record only this Mac may report';
@@ -354,16 +358,45 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     return live && ownsRun(live, from) ? live : undefined;
   }
 
+  /** Why another computer's item may not register, or `undefined` when it may. */
+  function remoteWorkRefusal(
+    record: ComputerRecordOf<'background_work_registered'>,
+    from: RecordFrom
+  ): string | undefined {
+    const run = store.get(record.runId);
+    if (!run || !ownsRun(run, from)) return 'no such run on this computer';
+    if (run.status !== 'started' && run.status !== 'running') return 'a run that is not live';
+    if (!actsFor(record, run)) return 'an actor that is not the run’s';
+    // What one background copy can name.
+    return deps.work.itemsOf(run.id).length < RULES_COPY_MAX_BACKGROUND_WORK
+      ? undefined
+      : 'more background work than one run may register';
+  }
+
+  /** Register another computer's item, checked in the transaction that inserts it (W17, G13). */
+  function registerRemote(raw: ComputerRecord, from: RecordFrom): boolean {
+    const parsed = ComputerRecordSchema.safeParse(raw);
+    const record = parsed.success ? parsed.data : undefined;
+    if (record?.kind !== 'background_work_registered') {
+      logger.warn('[runs] a record was refused', {
+        kind: 'background_work_registered',
+        why: 'a record that does not parse',
+      });
+      return false;
+    }
+    return store.transaction(() => {
+      const why = remoteWorkRefusal(record, from);
+      if (why === undefined) return deps.work.register(record);
+      logger.warn('[runs] a record was refused', { kind: record.kind, runId: record.runId, why });
+      return false;
+    });
+  }
+
   function write(raw: ComputerRecord, from: RecordFrom): boolean {
     if (!isMintedRecordFrom(from))
       throw new Error('A record’s source must be built by the server.');
     if (raw?.kind === 'background_work_registered') {
-      if (from.kind === 'local') return deps.work.register(raw);
-      logger.warn('[runs] a record was refused', {
-        kind: raw.kind,
-        why: 'background work another computer keeps',
-      });
-      return false;
+      return from.kind === 'local' ? deps.work.register(raw) : registerRemote(raw, from);
     }
     const kind = typeof raw?.kind === 'string' ? raw.kind.slice(0, 64) : undefined;
     // Read before the parse, so a required re-key that does not parse is refused loudly too.

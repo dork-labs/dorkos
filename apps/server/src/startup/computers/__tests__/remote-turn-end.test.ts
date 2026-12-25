@@ -10,6 +10,9 @@
  */
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ulid } from 'ulidx';
+import { eq, turnRuns } from '@dorkos/db';
+import { createTestDb } from '@dorkos/test-utils/db';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
@@ -22,7 +25,13 @@ import {
   type RulesChannel,
 } from '../../../services/core/hub-relay/rules-copy/home-rules.js';
 import { RemoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
-import type { TurnRun } from '../../../services/runs/run-store.js';
+import { createRecordWriters } from '../../../services/runs/records/index.js';
+import { remoteFactsOver } from '../../../services/runs/remote-runs/__tests__/remote-fact-fakes.js';
+import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
+import { RunStore, type TurnRun } from '../../../services/runs/run-store.js';
+import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usage-store.js';
+import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
+import { createWireReceiver } from '../../../services/runs/wire-receipts/wire-receiver.js';
 import { remoteTurnEnd } from '../remote-turn-end.js';
 
 const homeKey = generateKeyPairSync('ed25519');
@@ -174,5 +183,50 @@ describe('a remote turn’s end (G13)', () => {
     // Sent once, not again with the next status.
     await home.dropExpired(channel);
     expect(sent.filter((one) => one.op === 'rules.drop')).toHaveLength(1);
+  });
+
+  it('goes from the computer’s own report of an item to a signed copy that names it', async () => {
+    const db = createTestDb();
+    const store = new RunStore(db, { epoch: '01BOOTEPOCH000000000000000' });
+    store.create({ id: RUN, chatKey: CHAT, status: 'queued', openedBy: 'caller', origin: null });
+    db.update(turnRuns)
+      .set({ status: 'running', agentId: AGENT, ownerEpoch: remoteRunOwner(HOST, BOOT) })
+      .where(eq(turnRuns.id, RUN))
+      .run();
+    const work = createRunBackgroundWork(db, store);
+    const receiver = createWireReceiver({
+      db,
+      store,
+      writers: createRecordWriters({ work, store }),
+      facts: remoteFactsOver(store, {
+        turnEnded: remoteTurnEnd({
+          home,
+          kept,
+          channelOf: () => channel,
+          bootOf: () => boot,
+          itemsOf: (runId) => work.itemsOf(runId),
+          marksOf: () => undefined,
+        }),
+      }),
+      usage: createTurnUsageStore(db, store),
+    });
+    const report = (body: object) =>
+      receiver.receive({ id: ulid(), bootId: BOOT, ...body } as never, { hostId: HOST });
+    report({
+      op: 'records.put',
+      record: {
+        kind: 'background_work_registered',
+        actor: { kind: 'agent', agentId: AGENT },
+        at: Date.now(),
+        runId: RUN,
+        backgroundWorkId: 'bash-9',
+        workKind: 'bash',
+        label: 'Build',
+        startedAt: Date.now(),
+      },
+    });
+    report({ op: 'run.fact', fact: { kind: 'ended', runId: RUN, ending: 'completed' } });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(lastPut()).toMatchObject({ phase: 'background', backgroundWorkIds: ['bash-9'] });
   });
 });
