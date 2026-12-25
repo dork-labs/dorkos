@@ -136,7 +136,7 @@ describe('the boot registers the record writers’ ports', () => {
       'utf8'
     );
     expect(step).toMatch(
-      /\bsetOwnFolderWriter\(\(line\) => saveFullAction\(activityService, line\)\)/u
+      /\bsetOwnFolderWriter\(\(line\) => saveFullAction\(activityService, line\)\);[^;]*\bnoteChangesSinceLastRun\(\)/u
     );
     expect(step).toMatch(
       /\bsetFullLoadWriter\(\(line\) => saveFullAction\(activityService, line\)\)/u

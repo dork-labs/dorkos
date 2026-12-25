@@ -1,6 +1,5 @@
 /** Completed-work reports share the hand-off outbox's database and the worker's lease. */
 import { createHash } from 'node:crypto';
-import { z } from 'zod';
 import {
   and,
   asc,
@@ -18,75 +17,13 @@ import {
   reportStartedAtFromStore,
   reportTargetFromStore,
 } from '../../../conversations/chat-messages/report-back/report-target.js';
+import { epoch, payload, type ReportCarry, type SavedReport } from './report-payload.js';
 import { reportSeatScope } from './report-seat-scope.js';
 import { OUTBOX_RETENTION_MS } from './outbox-retention.js';
 import { mergeMarks } from '../../../core/turn-power/turn-marks.js';
 import { heldHere, outboxLeases, settleLease } from './outbox-leases.js';
 
-const marks = z
-  .object({
-    outsider: z.literal(true).optional(),
-    teammate: z
-      .array(z.object({ roomId: z.string().min(1), authorId: z.string().min(1) }).strict())
-      .readonly()
-      .optional(),
-  })
-  .strict();
-const epoch = z
-  .object({
-    createdAt: z.string().datetime({ offset: true }),
-    agentId: z.string().min(1),
-    agentPath: z.string().min(1),
-    runtime: z.string().min(1),
-  })
-  .strict();
-const payload = z
-  .object({
-    version: z.literal(1),
-    kind: z.enum(['turn', 'waiting', 'startup']),
-    reason: z.enum([
-      'finished',
-      'failed',
-      'stopped',
-      'limit',
-      'needs-you',
-      'holding',
-      'never-started',
-    ]),
-    window: z
-      .object({ from: z.number().finite().optional(), to: z.number().finite().optional() })
-      .strict(),
-    marks,
-    outsideWords: z.boolean(),
-    // An unbound startup can only leave a notice, never authorize a delivery.
-    source: epoch.nullable(),
-    parent: epoch,
-    seat: z.union([
-      z.null(),
-      z.literal('unavailable'),
-      z
-        .object({
-          roomId: z.string().min(1),
-          authorId: z.string().min(1),
-          joinedAt: z.string().datetime({ offset: true }),
-          agentPath: z.string().min(1),
-        })
-        .strict(),
-    ]),
-    attempt: z.number().int().nonnegative(),
-    retryAt: z.number().finite().optional(),
-    detail: z.string().optional(),
-    earliestFrom: z.number().finite().optional(),
-    since: z.number().finite(),
-    message: z.string().optional(),
-  })
-  .strict()
-  .refine(
-    (saved) =>
-      saved.source !== null || (saved.kind === 'startup' && saved.reason === 'never-started'),
-    'Only a startup failure may lack a bound source.'
-  );
-export type SavedReport = z.infer<typeof payload>;
+export type { ReportCarry, SavedReport };
 export type ReportOutboxRow = typeof roomReportOutbox.$inferSelect;
 type State = ReportOutboxRow['state'];
 const WAITING: State[] = ['collecting', 'deferred', 'ready'];
@@ -228,6 +165,61 @@ export class ReportOutboxStore {
     );
   }
 
+  /**
+   * End a chat's waits on the person that have not gone, because one report now speaks for them.
+   *
+   * @param sourceSessionId - The chat.
+   * @param now - Epoch ms.
+   * @param into - The report that does, when it is one of them: it carries what they carried.
+   * @returns What they carried, for a report not saved yet.
+   */
+  dropWaits(sourceSessionId: string, now: number, into?: string): ReportCarry {
+    return this.db.transaction(
+      () => {
+        let carry: ReportCarry = { marks: {}, outsideWords: false };
+        const rows = this.db
+          .select()
+          .from(roomReportOutbox)
+          .where(
+            and(
+              eq(roomReportOutbox.sourceSessionId, sourceSessionId),
+              inArray(roomReportOutbox.state, ['collecting', 'deferred'])
+            )
+          )
+          .all();
+        for (const row of rows) {
+          const saved = this.decode(row);
+          if (row.id === into || saved.kind !== 'waiting') continue;
+          carry = {
+            marks: mergeMarks(carry.marks, saved.marks),
+            outsideWords: carry.outsideWords || saved.outsideWords,
+          };
+          this.set(row.id, { state: 'superseded', settledAt: now });
+          settleLease(KIND, row.id);
+        }
+        if (into !== undefined) this.carryMore(into, carry);
+        return carry;
+      },
+      { behavior: 'immediate' }
+    );
+  }
+
+  /**
+   * End one wait that has not gone, because a newer try for the same card takes it over.
+   *
+   * @param id - The waiting report.
+   * @param now - Epoch ms.
+   */
+  dropWait(id: string, now: number): void {
+    this.db.transaction(
+      () => {
+        this.set(id, { state: 'superseded', settledAt: now });
+        settleLease(KIND, id);
+      },
+      { behavior: 'immediate' }
+    );
+  }
+
   /** Canonical native renames keep the same journal identity and original marks. */
   rekeyWithin(tx: DbTransaction, fromId: string, toId: string): void {
     tx.update(roomReportOutbox)
@@ -300,7 +292,12 @@ export class ReportOutboxStore {
     }
   }
 
-  update(id: string, state: 'deferred' | 'ready', saved: SavedReport, deadline?: number): boolean {
+  update(
+    id: string,
+    state: 'collecting' | 'deferred' | 'ready',
+    saved: SavedReport,
+    deadline?: number
+  ): boolean {
     return this.db.transaction(
       () =>
         heldHere(KIND, id) &&
@@ -314,6 +311,24 @@ export class ReportOutboxStore {
           .where(and(eq(roomReportOutbox.id, id), inArray(roomReportOutbox.state, WAITING)))
           .run().changes === 1
     );
+  }
+
+  /**
+   * Add to what a report still waiting carries, never taking anything away. Any other state is past
+   * waiting: its words are saved with their own marks.
+   *
+   * @param id - The waiting report.
+   * @param more - What it now carries too.
+   */
+  carryMore(id: string, more: ReportCarry): void {
+    const row = this.get(id);
+    if (row?.state !== 'collecting' && row?.state !== 'deferred') return;
+    const saved = this.decode(row);
+    this.update(id, row.state, {
+      ...saved,
+      marks: mergeMarks(saved.marks, more.marks),
+      outsideWords: saved.outsideWords || more.outsideWords,
+    });
   }
 
   /** Seat callers claim at beforeRun, after placement; private sends claim before their first effect. */
@@ -352,6 +367,11 @@ export class ReportOutboxStore {
   /** Shutdown: hand this boot's waiting reports to the next boot at once (`OutboxLeases.letGo`). */
   letGo(): void {
     outboxLeases()?.letGo(KIND);
+  }
+
+  /** Whether this boot may carry the report out. */
+  holds(id: string): boolean {
+    return heldHere(KIND, id);
   }
 
   /** A busy runtime's retry under the worker that claimed it: still this boot's, running, valid. */

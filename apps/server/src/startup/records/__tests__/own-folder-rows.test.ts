@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityItem } from '@dorkos/shared/activity-schemas';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
@@ -44,6 +44,7 @@ let rows: ActivityItem[];
 
 beforeEach(() => {
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'own-folder-rows-')));
+  vi.stubEnv('DORK_HOME', path.join(home, 'data'));
   resetOwnFolderWatch();
   const db = createTestDb();
   store = new RunStore(db, { epoch: '01BOOTEPOCH000000000000000' });
@@ -63,6 +64,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   setOwnFolderWriter(undefined);
   setMarkedFullActivity(undefined);
   setRecordSinkSlot(undefined);
@@ -100,6 +102,7 @@ describe('an own-folder change', () => {
     begin();
     const watch = { home, agentName: 'Demo', sessionId: CHAT };
     await noteOwnFolderChanges(watch, 'launch');
+    rows = [];
     fs.writeFileSync(path.join(home, '.mcp.json'), '{}');
     await noteOwnFolderChanges(watch, 'turn-end');
     await noteOwnFolderChanges(watch, 'launch');
@@ -111,6 +114,19 @@ describe('an own-folder change', () => {
         actorLabel: 'Demo',
         resourceLabel: 'changed its own folder setup: .mcp.json',
       }),
+    ]);
+  });
+
+  it('is DorkOS’s row in a live run too, when the last look was an earlier run’s', async () => {
+    const watch = { home, agentName: 'Demo', sessionId: CHAT };
+    await noteOwnFolderChanges(watch, 'launch');
+    rows = [];
+    fs.writeFileSync(path.join(home, '.mcp.json'), '{}');
+    resetOwnFolderWatch();
+    start('caller', { agentId: AGENT });
+    await noteOwnFolderChanges(watch, 'launch');
+    expect(rows).toEqual([
+      expect.objectContaining({ actorType: 'system', actorId: null, actorLabel: 'DorkOS' }),
     ]);
   });
 });
