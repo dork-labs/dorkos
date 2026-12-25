@@ -38,9 +38,10 @@ import { ComputerRecordActorSchema, ComputerTimeSchema } from './computer-record
 import {
   BeatNotedRecordSchema,
   ChatRekeyedRecordSchema,
+  ChatRenamedRecordSchema,
   SeatFailedRecordSchema,
 } from './computer-records/chat.js';
-import { MarkRaisedRecordSchema } from './computer-records/marks.js';
+import { MarkRaisedRecordSchema, MarkRefusedRecordSchema } from './computer-records/marks.js';
 import { NoticeRecordSchema } from './computer-records/notices.js';
 import {
   ProjectConfigSeenRecordSchema,
@@ -92,9 +93,11 @@ export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   McpSignInEvidenceRecordSchema,
   NoticeRecordSchema,
   MarkRaisedRecordSchema,
+  MarkRefusedRecordSchema,
   SeatFailedRecordSchema,
   BeatNotedRecordSchema,
   ChatRekeyedRecordSchema,
+  ChatRenamedRecordSchema,
   RelayEventRecordSchema,
   ProjectConfigSeenRecordSchema,
 ]);

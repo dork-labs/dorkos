@@ -36,13 +36,13 @@ import { logger } from '../../../../lib/logger.js';
 import { readDevLinks } from '../../../marketplace/dev-links/registry.js';
 import {
   onRunningTurnOutsider,
-  recordMarkRefused,
   keptOutsideWordsHold,
 } from '../../../core/turn-power/outsider-turn.js';
 import {
   ceilingCarriesOutsider,
   ceilingHoldsForOutsider,
 } from '@dorkos/shared/permission-semantics';
+import { reportMarkRefused } from '../../shared/policy/mark-refusal-report.js';
 import type { heldToACeiling } from '../turn-permission.js';
 import { addLaunchDenyRules, writeDenyRules } from '../messaging/directory-grants.js';
 import {
@@ -206,7 +206,7 @@ export function recordHeldFolderRefusal(
   heldBy: FolderHold | undefined
 ): void {
   if (heldBy !== undefined && MARK_HOLDS.has(heldBy)) {
-    recordMarkRefused({ sessionId }, toolName, 'held-folders');
+    reportMarkRefused(sessionId, toolName, 'held-folders');
   }
 }
 

@@ -26,7 +26,7 @@ const READS_MARK =
 
 /** The recorders: the helper itself, and what a gate was handed or wraps it in. */
 const RECORDERS =
-  'recordMarkRefused|recordMarkCard|recordHeldFolderRefusal|recordSeatMarkDecline|recordBrowserMarkRefusal|recordSpendMarkRefusal|recordMarkedCeiling|refusedMarked|markedTurnFor|withMarkCard';
+  'recordMarkRefused|reportMarkRefused|recordMarkCard|recordHeldFolderRefusal|recordSeatMarkDecline|recordBrowserMarkRefusal|recordSpendMarkRefusal|recordMarkedCeiling|refusedMarked|markedTurnFor|withMarkCard';
 
 /**
  * Whether a file calls a recorder: a call, never the recorder's own definition (`function x(`),

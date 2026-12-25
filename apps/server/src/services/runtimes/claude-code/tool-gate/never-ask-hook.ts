@@ -50,7 +50,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import { CHAT_SEND_TOOL } from '@dorkos/shared/chat-messages';
 import { chatReadOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
-import { marksHold, recordMarkRefused } from '../../../core/turn-power/turn-marks.js';
+import { marksHold } from '../../../core/turn-power/turn-marks.js';
 import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { NEVER_ASK_MODE_ID } from '../runtime-constants.js';
 import { IN_SESSION_TOOL_PREFIX, inSessionToolName } from '../../../core/tool-names/tool-names.js';
@@ -64,6 +64,7 @@ import {
 } from './never-ask-status-reads.js';
 import { OWN_CONNECTION_READS_QUALIFIED } from './own-connection-reads.js';
 import { approvedReadFor, type ApprovedReadSession } from './approved-connector-reads.js';
+import { reportMarkRefused } from '../../shared/policy/mark-refusal-report.js';
 import { recordApprovedConnectorRead, type AuditToolHookOptions } from '../audit-tool-hooks.js';
 import type { ToolApprovalContext, ToolGateLogger } from '../messaging/interactive-handlers.js';
 
@@ -293,7 +294,7 @@ export function createNeverAskHook(
       return {};
     }
     // Refused for the mark: on the record (spec `fewer-asks` §5.3).
-    recordMarkRefused({ sessionId: hookInput.session_id }, hookInput.tool_name, 'never-ask');
+    reportMarkRefused(audit?.sessionId ?? hookInput.session_id, hookInput.tool_name, 'never-ask');
     return DENY_OWN_GRANTS_MARKED;
   };
 }

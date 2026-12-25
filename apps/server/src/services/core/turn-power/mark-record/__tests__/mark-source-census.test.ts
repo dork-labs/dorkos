@@ -47,6 +47,8 @@ const FORWARDERS: Record<string, string> = {
 
 /** Readers that cannot name a source, and why. */
 const UNKNOWN_ALLOWED: Record<string, string> = {
+  'services/core/turn-power/turn-levels.ts':
+    'a renamed chat with no recorded level: its mark follows it, and no read of the new id names one',
   'startup/wire-tools/wire-tools-server.ts': 'another computer reports a mark with no source',
   'startup/records/record-ports.ts': "a computer's stream record names no source",
 };

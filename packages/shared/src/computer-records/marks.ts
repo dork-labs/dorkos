@@ -1,17 +1,17 @@
 /**
- * The mark record kind (spec `computer-side-starts-alone` §5.5): a turn's
+ * The mark record kinds (spec `computer-side-starts-alone` §5.5): a turn's
  * marks, as computer code raises or carries them today, on its run or chat.
  *
  * A mark record only adds. Nothing here clears a mark: a room turn's words
  * are recorded only when they came from outside, a carried level merges into
  * the stricter of the two levels, never replacing what the new id holds, and a
  * teammate turn's cost only counts up. A turn's own level is not a record:
- * the space builds it.
+ * the space builds it. A refusal a mark caused (`mark_refused`) is its own kind.
  *
  * @module shared/computer-records/marks
  */
 import { z } from 'zod';
-import { RecordChatIdSchema, recordBase, ShortTextSchema } from './base.js';
+import { RecordChatIdSchema, recordBase, RecordIdSchema, ShortTextSchema } from './base.js';
 
 /** A name a source carries: a tool, a server, a host. Never text that was read. */
 const NameSchema = ShortTextSchema.optional();
@@ -78,4 +78,19 @@ const MarkSchema = z.discriminatedUnion('mark', [
 export const MarkRaisedRecordSchema = z.strictObject({
   ...recordBase('mark_raised'),
   raised: MarkSchema,
+});
+
+/** The gates that run on the computer and refuse because a turn is marked. */
+const ComputerMarkGateSchema = z.enum(['never-ask', 'held-folders']);
+
+/**
+ * One tool call a computer-side gate refused because the turn is marked, for a
+ * `turn.mark_refused` row. It names the gate from a closed list and the tool by
+ * its id, or a digest when its name is not one: never its input, a path or a
+ * sentence. The agent is the run's, so a record names a run.
+ */
+export const MarkRefusedRecordSchema = z.strictObject({
+  ...recordBase('mark_refused'),
+  gate: ComputerMarkGateSchema,
+  toolRef: RecordIdSchema.max(160),
 });

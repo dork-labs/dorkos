@@ -118,6 +118,16 @@ export interface RecordPorts {
    * computer's own alias, decided from the space's own data (M3); throws to refuse.
    */
   carryLevel?: (fromChatId: string, toChatId: string, source: { local: boolean }) => void;
+  /** Whether the space holds a record of a chat, under any id it answers to. */
+  chatKnown?: (chatId: string) => boolean;
+  /** `aliasTurnLevel`: a renamed chat's level and marks, merged stricter into its new id. */
+  renamed?: (fromChatId: string, toChatId: string) => void;
+  /** `recordMarkRefused`: a gate on the computer refused a tool because the turn is marked. */
+  markRefused?: (
+    turn: { sessionId: string; agentPath?: string },
+    toolRef: string,
+    gate: ComputerRecordOf<'mark_refused'>['gate']
+  ) => void;
   /** `recordFailedSeatTurn`: a room chat's failed turn, kept for one recovery. */
   seatFailed?: (
     chatId: string,

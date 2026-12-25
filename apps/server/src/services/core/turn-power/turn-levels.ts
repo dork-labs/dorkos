@@ -540,13 +540,18 @@ export function aliasTurnLevel(from: string, to: string): void {
       target.capture.eligible = false;
       record.capture.eligible = false;
     }
-    remember(turnLevels, to, { level: record.level, capture: record.capture });
+    // Only ever stricter: a rename never lifts a limit or a mark the new id holds (Security B3).
+    const level = target ? stricterLevel(target.level, record.level) : record.level;
+    remember(turnLevels, to, { level, capture: record.capture });
   }
-  if (record !== undefined) noteCarriedOutsider(from, to, record.level);
+  noteCarriedOutsider(from, to, record?.level);
   turnStarts.aliasTurnStart(from, to);
   turnStarts.aliasChainOrigin(from, to);
   const handOff = handOffLevels.get(from);
-  if (handOff !== undefined && from !== to) remember(handOffLevels, to, handOff);
+  if (handOff !== undefined && from !== to) {
+    const theirs = handOffLevels.get(to);
+    remember(handOffLevels, to, theirs ? stricterLevel(theirs, handOff) : handOff);
+  }
   if (strangerHeld.has(from) && from !== to) strangerHeld.add(to);
   aliasTurnSerial(from, to);
   // Like the level: only a turn this process recorded under `from` replaces what `to` holds.
@@ -593,11 +598,13 @@ export function carryTurnLevel(from: string, to: string): void {
  * reads name (DOR-4794), so it is recorded as unknown there. A rename within one conversation
  * shares its first id, and so its sources, and is left alone.
  */
-function noteCarriedOutsider(from: string, to: string, level: TurnPermissionLevel): void {
+function noteCarriedOutsider(from: string, to: string, level?: TurnPermissionLevel): void {
   const target = primaryOf(to);
   if (primaryOf(from) === target) return;
-  if (level.outsider === true || sessionReadOutsideText(primaryOf(from))) {
+  if (level?.outsider === true || sessionReadOutsideText(primaryOf(from))) {
     noteUnsourcedMark(target);
+    // With no level to carry the mark, the read record holds it for the new id.
+    if (level === undefined) noteReadMark(target, undefined, { kind: 'unknown' });
   }
 }
 

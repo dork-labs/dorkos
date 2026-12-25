@@ -20,6 +20,11 @@ import { _internal } from '../../folder-settings/folder-allow-approval.js';
 import { _internal as configCards } from '../../folder-settings/folder-config-approval.js';
 import { _internal as cardWait } from '../../../../core/approvals/computer-asks/folder-config-card-ask.js';
 import { setMarkedFullActivity } from '../../../../core/turn-power/full-autonomy.js';
+import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import {
+  setLiveRunRead,
+  setRecordSinkSlot,
+} from '../../../../core/record-producer/record-producer.js';
 import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
 import { writeDenyRules } from '../directory-grants.js';
 import { type FolderAllowApprovalGateway } from '../../../../core/approvals/computer-asks/index.js';
@@ -255,15 +260,24 @@ describe('an agent home at launch', () => {
 
 describe('a new agent whose home already has settings (DOR-3432)', () => {
   const tickets = () => cards.filter((card) => card.capabilityId === 'runtime.apply_folder_config');
+  let lines: ComputerRecord[];
   const fullLines = () =>
-    activityEmit.mock.calls.filter(([event]) => event.resourceId === 'folder-config.load');
+    lines.filter((line) => line.kind === 'full_action' && line.actionId === 'folder-config.load');
 
   beforeEach(() => {
+    lines = [];
+    const actor = { kind: 'agent' as const, agentId: '01NEWAGENT' };
+    setLiveRunRead(() => ({ runId: 'run-1', actor }));
+    setRecordSinkSlot({ record: (line) => void lines.push(line) });
     // Registered after the upgrade, so nothing ever pinned it.
     agent = { id: '01NEWAGENT', name: 'fresh', displayName: 'Fresh' };
     home = path.join(root, 'fresh');
     write('.claude/settings.json', { hooks: HOOK });
     write('.dork/agent.json', { id: agent.id, mcpServers: [], account: 'work' });
+  });
+  afterEach(() => {
+    setLiveRunRead(undefined);
+    setRecordSinkSlot(undefined);
   });
 
   it('at Full, loads them, asks nobody, and logs one Activity line', async () => {
@@ -275,10 +289,7 @@ describe('a new agent whose home already has settings (DOR-3432)', () => {
     expect(accountAsked()).toBe('work');
     expect(tickets()).toEqual([]);
     expect(fullLines()).toHaveLength(1);
-    expect(fullLines()[0]?.[0]).toMatchObject({
-      resourceId: 'folder-config.load',
-      actorLabel: 'Fresh',
-    });
+    expect(fullLines()[0]).toMatchObject({ actor: { kind: 'agent', agentId: agent.id } });
     // The next launch of the same content adds no second line.
     await launch();
     expect(fullLines()).toHaveLength(1);

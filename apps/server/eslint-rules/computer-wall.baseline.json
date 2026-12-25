@@ -121,11 +121,6 @@
       "frontDoor": 4,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/connector-turn-context.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/credits-root.ts": {
       "space": 0,
       "frontDoor": 1,
@@ -182,11 +177,6 @@
       "tables": 0
     },
     "src/services/runtimes/claude-code/sessions/identity/failed-seat-authority.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/sessions/identity/sdk-session-rebind.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
@@ -472,7 +462,7 @@
       "tables": 0
     },
     "src/services/session/session-state-projector.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },

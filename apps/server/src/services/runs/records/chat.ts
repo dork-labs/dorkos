@@ -62,6 +62,29 @@ export function writeMark(
 }
 
 /**
+ * A tool call a gate on the computer refused because the turn is marked. The
+ * turn and its agent are the run's, from the space's own run record and
+ * directory, so a record with no run writes nothing.
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @param ctx - The run it was checked against.
+ * @returns Whether it was written.
+ */
+export function writeMarkRefused(
+  record: ComputerRecordOf<'mark_refused'>,
+  ports: RecordPorts,
+  ctx: RecordContext
+): boolean {
+  const markRefused = portOf(ports, 'markRefused', record.kind);
+  if (!ctx.run) return false;
+  const agentPath = agentOfRecord(record, ports)?.path;
+  const turn = { sessionId: ctx.run.sessionId, ...(agentPath !== undefined ? { agentPath } : {}) };
+  markRefused(turn, record.toolRef, record.gate);
+  return true;
+}
+
+/**
  * A room chat's failed turn, kept for one recovery. Its account folder is a
  * folder on the computer that reported it, so only this Mac's own record is
  * kept: the home never looks a computer's folder up on its own disk (S-E).
@@ -135,5 +158,22 @@ export function writeChatRekeyed(
   ctx: RecordContext
 ): boolean {
   portOf(ports, 'chatRekeyed', record.kind)(record, { local: ctx.local === true });
+  return true;
+}
+
+/**
+ * A renamed chat's level and marks, carried to the id it goes by now and
+ * merged into the stricter of the two; the old id keeps its own. Which ids the
+ * record may name was decided from the run record (`renamed.ts`).
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @returns Always `true`.
+ */
+export function writeChatRenamed(
+  record: ComputerRecordOf<'chat_renamed'>,
+  ports: RecordPorts
+): boolean {
+  portOf(ports, 'renamed', record.kind)(record.fromChatId, record.toChatId);
   return true;
 }

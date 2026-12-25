@@ -37,6 +37,7 @@ import type {
 import { logger } from '../../lib/logger.js';
 import type { TurnNotices } from './effects/turn-notices.js';
 import { withdrawExtensionStart } from './run-stops.js';
+import { moveRunsOfChat } from './records/renamed.js';
 import { isUniqueViolation, type RunStore, type TurnRun } from './run-store.js';
 
 /** What the sink needs of the turn port's hand-overs (`effects/start-turns.ts`). */
@@ -493,7 +494,7 @@ function dispatcherFeed(
         });
       }),
 
-    rekeyChat: (fromChatKey, toChatKey) => store.rekeyChat(fromChatKey, toChatKey),
+    rekeyChat: (fromChatKey, toChatKey) => moveRunsOfChat(store, fromChatKey, toChatKey),
 
     // The run record keeps nothing for these; the wake store does (`wakes/wake-facts.ts`).
     chatCarried: () => undefined,

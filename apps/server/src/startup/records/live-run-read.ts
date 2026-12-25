@@ -15,20 +15,21 @@ import { chatTurnRunOf } from '../../services/session/turn-port/live-runs.js';
  * The read of a chat's live run on this computer, from its run record.
  *
  * @param storeOf - The run store, once startup installed it.
- * @returns A chat's live run and its actor, or `undefined` when it has no live
- *   run, the store is not installed, or the row names neither an agent nor a runtime yet.
+ * @returns A chat's live run and its actor, or its last one, marked `ended`, or `undefined` when it has
+ *   neither, the store is not installed, or the row names neither an agent nor a runtime yet.
  */
 export function liveRunReadOf(
   storeOf: () => RunStore | undefined
 ): (chatId: string) => ChatRun | undefined {
   return (chatId) => {
-    // Only a running turn's entry: an ended run's marker names no live run.
+    // An ended run's marker says so: every producer but a chat's rename leaves it alone.
     const entry = chatTurnRunOf(chatId);
-    if (entry === undefined || entry.ended) return undefined;
+    if (entry === undefined) return undefined;
     const { runId } = entry;
+    const ended = entry.ended ? { ended: true as const } : {};
     const run = storeOf()?.get(runId);
-    if (run?.agentId) return { runId, actor: { kind: 'agent', agentId: run.agentId } };
-    if (run?.runtime) return { runId, actor: { kind: 'runtime', runtime: run.runtime } };
+    if (run?.agentId) return { runId, actor: { kind: 'agent', agentId: run.agentId }, ...ended };
+    if (run?.runtime) return { runId, actor: { kind: 'runtime', runtime: run.runtime }, ...ended };
     return undefined;
   };
 }

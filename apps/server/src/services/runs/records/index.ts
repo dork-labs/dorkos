@@ -18,6 +18,8 @@
  *   record is this Mac's own (`agentless.ts`);
  * - when it names neither: its actor is a runtime, never an agent, so it is
  *   attributed to the computer;
+ * - when it renames a run's chat: the old id is that run's chat's and the new
+ *   one is unknown or already the same chat's (`renamed.ts`);
  * - when it carries a chat to a new id: the new id is unknown or this
  *   computer's; and a payload that names an agent names the actor.
  *
@@ -48,13 +50,16 @@ import {
 import {
   writeBeatNoted,
   writeChatRekeyed,
+  writeChatRenamed,
   writeMark,
+  writeMarkRefused,
   writeNotice,
   writeSeatFailed,
 } from './chat.js';
 import { writeProjectConfigSeen, writeRelayEvent } from './reports.js';
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
+import { renameRefusal } from './renamed.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   recordPorts,
@@ -124,9 +129,11 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   mcp_sign_in_evidence: writeMcpEvidence,
   notice: writeNotice,
   mark_raised: writeMark,
+  mark_refused: writeMarkRefused,
   seat_failed: writeSeatFailed,
   beat_noted: writeBeatNoted,
   chat_rekeyed: writeChatRekeyed,
+  chat_renamed: writeChatRenamed,
   relay_event: writeRelayEvent,
   project_config_seen: writeProjectConfigSeen,
 };
@@ -161,7 +168,9 @@ function remoteRefusal(record: ComputerRecordOf<CheckedKind>): string | undefine
 
 /** A carry's two ids, when the record is a re-key or a carried level. */
 function carryOf(record: ComputerRecordOf<CheckedKind>): { from: string; to: string } | undefined {
-  if (record.kind === 'chat_rekeyed') return { from: record.fromChatId, to: record.toChatId };
+  if (record.kind === 'chat_rekeyed' || record.kind === 'chat_renamed') {
+    return { from: record.fromChatId, to: record.toChatId };
+  }
   if (record.kind === 'mark_raised' && record.raised.mark === 'alias_level') {
     return { from: record.raised.fromChatId, to: record.raised.toChatId };
   }
@@ -272,6 +281,14 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     if (record.kind === 'chat_rekeyed') {
       if (record.actor.kind !== 'runtime') return 'a re-key that names an agent';
       if (record.runId === undefined) return {};
+    }
+    if (record.kind === 'chat_renamed') {
+      // Its run may have ended by the time a late rename arrives: its chat keeps its marks still.
+      const run = store.get(record.runId);
+      if (!run || !ownsRun(run, from)) return 'no such run on this computer';
+      if (!actsFor(record, run)) return 'an actor that is not the run’s';
+      const known = recordPorts().chatKnown;
+      return renameRefusal(store, run, record, (id) => known?.(id) ?? true) ?? { run };
     }
     const chatId = carry?.from ?? record.chatId;
     let run: TurnRun | undefined;

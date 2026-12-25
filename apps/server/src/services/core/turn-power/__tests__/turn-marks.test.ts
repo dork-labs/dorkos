@@ -15,6 +15,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import {
   clampModeToCeiling,
   READ_ONLY_LEVEL,
+  ceilingOnlyRecords,
   resolveCeilingLevel,
 } from '@dorkos/shared/permission-semantics';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
@@ -23,7 +24,6 @@ import {
   agentMarksRunning,
   carriesAllMarks,
   ceilingCarrying,
-  ceilingOnlyRecords,
   hasMarks,
   marksForTurn,
   marksHold,

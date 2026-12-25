@@ -18,10 +18,12 @@ import { recordFullAction } from '../../services/core/turn-power/full-autonomy.j
 import { accountAdvisorOwner } from '../../services/core/usage/account-advisor.js';
 import { noteRoomTurnWords } from '../../services/core/turn-power/outside-words.js';
 import {
+  aliasTurnLevel,
   carryTurnLevel,
   markRunningTurnOutsider,
   noteWordsWithoutSource,
 } from '../../services/core/turn-power/turn-levels.js';
+import { chatRecordKnown } from '../../services/core/turn-power/continuation-hold.js';
 import { createCarriedLevel } from '../../services/conversations/chat-origin/carried-level.js';
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
 import { writeComputerNotice } from '../../services/notifications/computer-records/notice-port.js';
@@ -48,6 +50,7 @@ import { outsideTextSourceOf } from '../../services/runtimes/shared/tools/outsid
 import { setClearedReadOwed } from '../../services/runtimes/shared/tools/cleared-file-reads.js';
 import { writeMarkOutcomeRow } from '../../services/record/audit/mark-outcome-rows.js';
 import {
+  recordMarkRefused,
   setMarkOutcomeSink,
   settleMarkCard,
 } from '../../services/core/turn-power/mark-record/mark-outcomes.js';
@@ -240,6 +243,9 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
       noteRoomTurnWords(chatId, true);
       noteWordsWithoutSource(chatId);
     },
+    chatKnown: chatRecordKnown,
+    renamed: aliasTurnLevel,
+    markRefused: (turn, toolRef, gate) => recordMarkRefused(turn, toolRef, gate),
     carryLevel: createCarriedLevel(db, chatRekeyDeps(), carryTurnLevel),
     seatFailed: recordFailedSeatTurn,
     beatNoted: noteNonBeatMessage,

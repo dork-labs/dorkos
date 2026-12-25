@@ -101,6 +101,8 @@ export interface ChatRun {
   runId: string;
   /** Who acts in it: the record's actor. */
   actor: ComputerRecordActor;
+  /** The run has ended and nothing has replaced it: only a chat's rename still names it. */
+  ended?: true;
 }
 
 /** The read that answers a chat's live run; none until startup hands it in. */
@@ -135,6 +137,7 @@ export function setLiveRunRead(read: ((chatId: string) => ChatRun | undefined) |
  * @param kinds - The record kinds it reports.
  * @param warn - The producer's own logger.
  * @param now - The computer's clock.
+ * @param opts - `ended`: report on the run that ended last too, until the chat's next turn.
  * @returns Report one record about a chat, built on its live run; never throws. It answers
  *   whether the record was handed to the sink, so a caller can keep its own row when not.
  */
@@ -142,12 +145,13 @@ export function runRecordProducer(
   name: string,
   kinds: readonly ComputerRecordKind[],
   warn: NoticeWarn,
-  now: () => number = Date.now
+  now: () => number = Date.now,
+  opts: { ended?: boolean } = {}
 ): (chatId: string, build: (run: ChatRun & { at: number }) => ComputerRecord) => boolean {
   const report = recordProducer(name, kinds);
   return (chatId, build) => {
     const run = liveRunRead?.(chatId);
-    if (run === undefined) {
+    if (run === undefined || (run.ended && opts.ended !== true)) {
       const key = `${name}\n${chatId}`;
       if (toldNoRun.has(key)) return false;
       toldNoRun.add(key);
@@ -275,5 +279,35 @@ export function noticeProducer(
         error: error instanceof Error ? error.message : String(error),
       });
     }
+  };
+}
+
+/** The chat renames' producer, declared as this module loads so boot's check sees it (R4). */
+const CHAT_RENAMES = 'chat-renames';
+recordProducer(CHAT_RENAMES, ['chat_renamed']);
+
+/**
+ * The function a runtime's chat rename is reported through (C23b part 3, Security B3): the turn's
+ * level and marks follow to the new id through a `chat_renamed` record on the chat's run. The space
+ * decides whether the new id may take them and merges only stricter. A late rename still names the
+ * run that ended last, so a stopped turn's marks are not left behind. Reporting never throws.
+ *
+ * @param warn - Where a rename that cannot be sent is said.
+ * @returns Report that a chat goes by a new id now.
+ */
+export function chatRenameReporter(warn: NoticeWarn): (from: string, to: string) => void {
+  const report = runRecordProducer(CHAT_RENAMES, ['chat_renamed'], warn, undefined, {
+    ended: true,
+  });
+  return (from, to) => {
+    if (from === to) return;
+    report(from, ({ runId, actor, at }) => ({
+      kind: 'chat_renamed',
+      actor,
+      at,
+      runId,
+      fromChatId: from,
+      toChatId: to,
+    }));
   };
 }
