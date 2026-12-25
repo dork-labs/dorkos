@@ -439,7 +439,7 @@ async function invokeAs(
       ...(active ? { signal: active.signal } : {}),
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-      ...callerAccountFacts(facts),
+      ...(await callerAccountFacts(facts, call.rest)),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(room ? { roomCallerPass: room.pass } : {}),
