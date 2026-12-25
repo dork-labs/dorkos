@@ -425,9 +425,11 @@ function invokeThroughRegistry(
     ...(context?.subCall ? { subCall: context.subCall } : {}),
     ...(context?.subCallOf ? { subCallOf: context.subCallOf } : {}),
     ...((signal ?? context?.signal) ? { signal: signal ?? context?.signal } : {}),
-    // Who is calling, as the `/mcp` gate minted it (D11). An approval-token retry has no
-    // caller: its approval binds to the call, not to who carries it.
-    ...(context?.callerPass && !approvalToken ? { callerPass: context.callerPass } : {}),
+    // Who is calling, as the `/mcp` gate minted it from this request's own credential (D11).
+    // An approval-token retry keeps it only where the approval is bound to the caller too.
+    ...(context?.callerPass && (!approvalToken || registry.get(id)?.approvalBindsCaller)
+      ? { callerPass: context.callerPass }
+      : {}),
     ...(approvalToken ? { approvalToken } : {}),
     retryChannel: 'mcp-argument',
   });

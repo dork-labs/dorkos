@@ -11,11 +11,14 @@
  * hours still ends with its reply (P11). Only the run ending, a refusal to read
  * it, or Ctrl-C does.
  *
+ * An agent is sent no `run.text`: it reads the reply once, in `run.ended`, so a
+ * follow by an agent says so when the run starts and then stays quiet.
+ *
  * @module commands/ask/run-follow
  */
 import type { RunRead, RunStreamEvent } from '@dorkos/shared/agent-send-schemas';
 import type { RunEnding, RunStatus } from '@dorkos/shared/run-schemas';
-import { ApiError, apiCall, apiRequest } from '../../lib/api-client.js';
+import { ApiError, apiCall, apiRequest, carriesAgentToken } from '../../lib/api-client.js';
 import { printSendError } from './send-error.js';
 
 /** A run id, as `runs.get` takes it: a ULID. */
@@ -166,6 +169,8 @@ class FollowState {
   /** The run completed, but nothing was printed and its end carried no reply to print. */
   replyMissing = false;
   private waiting: string | undefined;
+  /** An agent was told that its reply comes whole, at the end. */
+  private toldReplyComesLast = false;
 
   constructor(private readonly json: boolean) {}
 
@@ -180,6 +185,7 @@ class FollowState {
           console.error(`Waiting: ${waiting.replaceAll('_', ' ')}.`);
         }
         this.waiting = waiting;
+        this.sayReplyComesLast();
         return undefined;
       }
       case 'run.text':
@@ -191,6 +197,14 @@ class FollowState {
       case 'run.ended':
         return this.ended(event.payload);
     }
+  }
+
+  /** Tell an agent once, when the run is working, that no words come before the end. */
+  private sayReplyComesLast(): void {
+    if (this.json || this.toldReplyComesLast || !carriesAgentToken()) return;
+    if (this.status !== 'started' && this.status !== 'running') return;
+    this.toldReplyComesLast = true;
+    console.error('Working. The reply comes when the run ends.');
   }
 
   /** A delta adds to the text; a snapshot replaces it, printing only what is new. */
