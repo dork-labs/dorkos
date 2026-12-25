@@ -32,7 +32,7 @@ vi.mock('../../lib/logger.js', () => ({
 }));
 
 import { createApiApp } from '../api-chain.js';
-import { MCP_MAX_REQUEST_BODY_BYTES } from '../../services/core/capabilities/mcp-input/limits.js';
+import { MCP_MAX_REQUEST_BODY_BYTES } from '@dorkos/shared/mcp-limits';
 import { readJsonBody, type BodyRule, problemBody } from '@dorkos/http-kit';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';

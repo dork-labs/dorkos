@@ -57,9 +57,9 @@ import {
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import type { RawSessionEvent } from '../session-state-projector.js';
 // The leaf module rather than the `core/capabilities` barrel, for the reason
-// `./devtools-reads` states in full: the barrel closes an import cycle back to
-// this domain, and the domain reads schemas from these files at module scope.
-import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
+// The kit's own refusal (a kernel port): a home-only kit tool's, which the kit's adapter maps
+// to the registry's on the way out (C15). See `./devtools-reads`.
+import { KitToolError } from '../../core/capability-kit/capability-kit.js';
 import { logger } from '../../../lib/logger.js';
 import { emitToSession } from './session-reach.js';
 import { uiTurnFacts, type UiRoomTurn } from './ui-turn-facts.js';
@@ -108,7 +108,7 @@ export interface UiCallerContext {
  * @param caller - The calling session, its directory, and which surface it came
  *   in on.
  * @returns What happened, in the shape the model reads.
- * @throws {CapabilityToolError} On every refusal — an invalid command, a
+ * @throws {KitToolError} On every refusal — an invalid command, a
  *   surface with no session, a room or session canvas that said no.
  */
 export async function controlUi(
@@ -117,7 +117,7 @@ export async function controlUi(
 ): Promise<Record<string, unknown>> {
   const sessionId = caller.sessionId;
   if (sessionId === undefined) {
-    throw new CapabilityToolError({
+    throw new KitToolError({
       ...SESSIONLESS_UI_ERROR,
       action: (args as { action?: string }).action,
     });
@@ -125,7 +125,7 @@ export async function controlUi(
 
   const parsed = UiCommandSchema.safeParse(args);
   if (!parsed.success) {
-    throw new CapabilityToolError({ error: 'Invalid UI command', details: parsed.error.issues });
+    throw new KitToolError({ error: 'Invalid UI command', details: parsed.error.issues });
   }
   let command = parsed.data;
 
@@ -134,7 +134,7 @@ export async function controlUi(
   // the surface by spec `canvas-agent-seat` §5). Decided before anything is
   // written, and answered on the one channel that reaches the model.
   if (caller.fromRuntimeSurface === true && reachesPastTheScreen(command.action)) {
-    throw new CapabilityToolError({
+    throw new KitToolError({
       success: false,
       action: command.action,
       error: uiActionRefusalMessage(command.action),
@@ -148,7 +148,7 @@ export async function controlUi(
   // runs, so a refused file gets no document, no event and no room line.
   const protectedSource = canvasSourceRefusal(command, roomTurn?.cwd ?? caller.cwd);
   if (protectedSource !== null) {
-    throw new CapabilityToolError({
+    throw new KitToolError({
       success: false,
       action: command.action,
       code: protectedSource.code,
@@ -189,7 +189,7 @@ export async function controlUi(
   const outsideFolder = await canvasPlacementRefusal(command, { cwd: caller.cwd });
   if (outsideFolder?.code === 'OWN_PAGE') command = outsideFolder.command;
   else if (outsideFolder !== null) {
-    throw new CapabilityToolError({
+    throw new KitToolError({
       success: false,
       action: command.action,
       code: outsideFolder.code,
@@ -225,7 +225,7 @@ export async function controlUi(
     const applied = applyToSessionCanvasSafely(sessionId, caller.cwd, command, caller.principal);
     if (applied !== null) {
       if (!applied.applied) {
-        throw new CapabilityToolError({
+        throw new KitToolError({
           success: false,
           target: 'session',
           reason: applied.reason,
@@ -275,11 +275,11 @@ export async function controlUi(
  *
  * @param caller - The calling session and the tools port's door to the inner reads.
  * @returns The report.
- * @throws {CapabilityToolError} When the surface carries no session, or the canvas said no.
+ * @throws {KitToolError} When the surface carries no session, or the canvas said no.
  */
 export async function getUiState(caller: UiCallerContext): Promise<unknown> {
   const done = await uiStateReport(caller);
-  if ('refusal' in done) throw new CapabilityToolError(done.refusal);
+  if ('refusal' in done) throw new KitToolError(done.refusal);
   return done.answer;
 }
 
@@ -424,7 +424,7 @@ function canvasRefusalMessage(err: unknown): string | undefined {
  * @param roomId - The room it is going to.
  * @param roomTurn - The room this turn is answering in, if any.
  * @param kind - A room turn's own write, or a targeted one.
- * @throws {CapabilityToolError} On every refusal.
+ * @throws {KitToolError} On every refusal.
  */
 async function toRoom(
   sessionId: string,
@@ -452,7 +452,7 @@ async function toRoom(
     placement
   );
   if (done.kind === 'outside') {
-    throw new CapabilityToolError({
+    throw new KitToolError({
       success: false,
       action: command.action,
       code: done.code,
@@ -461,7 +461,7 @@ async function toRoom(
   }
   if (done.kind === 'refused') {
     // A targeted write names the room it was sent to; a room turn's is the turn's own.
-    throw new CapabilityToolError({
+    throw new KitToolError({
       success: false,
       target: 'room',
       ...(kind === 'targeted' ? { roomId } : {}),

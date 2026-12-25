@@ -63,6 +63,10 @@ import {
   recordRuntimeToolCall,
 } from '../../services/record/audit/record-tool-use.js';
 import { recordFailedSeatTurn } from '../../services/rooms/reseat/failed-seat-record.js';
+import { setRelayAuditWriter } from '../../services/core/session-relay/relay-audit.js';
+import { relayAuditWriterOnTrail } from './relay-audit-writer.js';
+import { setLaunchAuditWriter } from '../../services/session/launch/launch-audit.js';
+import { accountLabelOf } from '../../services/session/fleet/carry-over.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
 import { getRunRecord } from '../../services/runs/index.js';
@@ -74,6 +78,8 @@ import {
   type RecordPorts,
   type ToolCallPhase,
 } from '../../services/runs/records/index.js';
+import { openLocalRecords } from '../../services/runs/records/local-records.js';
+import { setLocalRecords } from '../../services/runs/run-bindings.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { chatRekeyDeps } from '../space-views.js';
 
@@ -109,18 +115,22 @@ export function chatAgentOf(db: Db, chatId: string): 'agent' | 'none' | 'unknown
  *   §5.5, DOR-5152). {@link wireRecordPorts} wires it here; its own test imports it.
  */
 export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
-  { agentPath, phase, ...call },
+  { agentPath, phase, runless, ...call },
   outcome,
   error
 ) => {
   const accounts = auditTrail()?.accounts;
   if (!accounts) return;
+  // With no run and no agent the space can name, it is DorkOS's, never a guess (R1).
   const actor =
     agentPath !== undefined
       ? accounts.agentAtHome(agentPath)
-      : accounts.unidentified(`A ${call.runtime} session outside any agent's home`);
+      : runless
+        ? accounts.system()
+        : accounts.unidentified(`A ${call.runtime} session outside any agent's home`);
+  const reason = runless ? runlessReason(runless.claimDiffered) : undefined;
   if (phase === undefined) {
-    recordRuntimeToolCall({ ...call, actor }, outcome, error);
+    recordRuntimeToolCall({ ...call, actor, ...(reason ? { reason } : {}) }, outcome, error);
     return;
   }
   // Another computer's call still running, or its helper started (W14): one action, the
@@ -143,9 +153,17 @@ export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
     // A helper's later calls name it (`causedBy: helper:<id>`), so its row is the helper.
     target: helper ? { type: 'helper', id: call.toolCallId } : null,
     outcome: 'ok',
+    ...(reason ? { reason } : {}),
     summary: PHASE_SUMMARY[phase](call.name),
   });
 };
+
+/** What a row with no run says (R1): that it had none, and when the computer named someone else. */
+function runlessReason(claimDiffered: boolean): string {
+  return claimDiffered
+    ? 'No turn was running; the computer named a different actor than DorkOS’s own record'
+    : 'No turn was running';
+}
 
 /** What a row in each phase says, around the tool's already-cleaned name. */
 const PHASE_SUMMARY: Record<ToolCallPhase, (name: string) => string> = {
@@ -154,26 +172,57 @@ const PHASE_SUMMARY: Record<ToolCallPhase, (name: string) => string> = {
 };
 
 /**
- * Another computer's relay event, as an audit row (W14, Security M2): acted
- * by this home's system account, never the owner or a person; its source
- * names the computer; only the owner reads it, named by the relay's own
- * owner read, as the home's own relay rows are.
+ * Another computer's relay row, as an audit row (W14 M2, C6): its source names
+ * the computer. A relay event is acted by this home's system account; a
+ * relayed action a person took is the home's own owner's, named from this
+ * home's trail, never from the record. Who reads it comes from the home's
+ * table keyed by the action: the owner alone, or the admins.
  *
  * @param row - The row in the home's own words.
  * @param hostId - The computer that reported it.
+ * @param who - Its actor and readers, from the home's own table.
  * @returns Whether a row was written.
  * @internal Exported for testing.
  */
-export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (row, hostId) => {
+export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (row, hostId, who) => {
+  const accounts = auditTrail()?.accounts;
+  if (!accounts) return false;
+  const owner = relayOwnerActor();
+  return (
+    recordAudit({
+      ...row,
+      actor: who.actor === 'owner' ? owner : accounts.system(),
+      source: { surface: 'relay', via: 'computer', hostId },
+      ...(who.readers === 'admins'
+        ? { visibility: 'admins' as const }
+        : { visibility: 'participants' as const, participants: [owner.accountId] }),
+    }) !== undefined
+  );
+};
+
+/**
+ * Another computer's launch row, as an audit row (S7): acted by the agent at
+ * its home when its run vouched for it, else by this home's system account,
+ * never a person; its source names the computer.
+ *
+ * @param row - The row in the home's own words.
+ * @param hostId - The computer that reported it.
+ * @param agentPath - The vouched agent's home, when there is one.
+ * @returns Whether a row was written.
+ * @internal Exported for testing.
+ */
+export const writeComputerLaunch: NonNullable<RecordPorts['computerLaunch']> = (
+  row,
+  hostId,
+  agentPath
+) => {
   const accounts = auditTrail()?.accounts;
   if (!accounts) return false;
   return (
     recordAudit({
       ...row,
-      actor: accounts.system(),
-      source: { surface: 'relay', via: 'computer', hostId },
-      visibility: 'participants',
-      participants: [relayOwnerActor().accountId],
+      actor: agentPath !== undefined ? accounts.agentAtHome(agentPath) : accounts.system(),
+      source: { surface: 'system', via: 'computer', hostId },
     }) !== undefined
   );
 };
@@ -190,6 +239,12 @@ export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (ro
  * @param meshCore - Mesh, read when a record names an agent; absent until it is built.
  */
 export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): void {
+  // The relay's own rows on this Mac's audit trail, as the owner's (C6).
+  setRelayAuditWriter(relayAuditWriterOnTrail);
+  // A launch for a caller other than the person, on this Mac's audit trail, as today (S7).
+  setLaunchAuditWriter((row) => {
+    recordAudit(row);
+  });
   // A computer-side record names its chat’s live run and that run’s own actor (W14).
   setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
@@ -233,8 +288,11 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     audit: (input) => recordAudit(input) !== undefined,
     toolCall: writeRuntimeToolCall,
     computerRelay: writeComputerRelay,
+    computerLaunch: writeComputerLaunch,
     fullAction: recordFullAction,
     advisor: accountAdvisorOwner,
+    // A carried chat's line names each account by the space's own label (C6).
+    accountLabel: (accountId, runtime) => accountLabelOf(accountId, null, runtime),
     outsider: markRunningTurnOutsider,
     // The record names no source: the computer's stream saw a read it did not name.
     outsideText: (chatId) => markChatTurnOutsideText(chatId, { kind: 'unknown' }),
@@ -250,5 +308,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     seatFailed: recordFailedSeatTurn,
     beatNoted: noteNonBeatMessage,
   });
+  // This Mac's own sink writes its records with the space's writers.
+  setLocalRecords(openLocalRecords);
   requireRecordSink();
 }

@@ -21,6 +21,7 @@ import { connectionListDomain } from '../../services/connectors/owner-lists/owne
 import { connectionAccountDomain } from '../../services/connectors/owner-accounts/owner-account-capabilities.js';
 import { connectionAllowanceDomain } from '../../services/connectors/owner-access/agent-allowance-capabilities.js';
 import { connectionRequestDomain } from '../../services/connectors/owner-requests/owner-request-capabilities.js';
+import { connectionEventDomain } from '../../services/connectors/events/owner-event-capabilities.js';
 import {
   connectionAccessDomain,
   type ConnectionAccessDeps,
@@ -51,7 +52,8 @@ export function withOwnerDoors<D extends DoorDeps>(
     accountDecision: deps,
     ...(store ? { prechecks: { 'connector-store': () => connectorStoreUnavailable(store) } } : {}),
   };
-  const owned = { cloudRefusalCode: managedCloudRefusalCode, ...deps, ...extra };
+  // A connection's notification doors read the notification group's own deps (`events`).
+  const owned = { cloudRefusalCode: managedCloudRefusalCode, events: deps, ...deps, ...extra };
   const doors = {
     connectionOwnerDeps: owned as unknown as ConnectionOwnerDeps,
     connectionAccessDeps: owned as unknown as ConnectionAccessDeps,
@@ -64,6 +66,7 @@ export function withOwnerDoors<D extends DoorDeps>(
     capabilityGroup(connectionAllowanceDomain, doors, ports),
     capabilityGroup(connectionAccessDomain, doors, ports),
     capabilityGroup(connectionRequestDomain, doors, ports),
+    capabilityGroup(connectionEventDomain, doors, ports),
     { path: '/api/connectors', routes: build(deps) },
   ];
 }

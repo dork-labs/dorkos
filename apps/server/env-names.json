@@ -534,7 +534,7 @@
       "name": "DORKOS_API_URL",
       "secret": false,
       "required": false,
-      "description": "Set by DorkOS for an agent: the local server that started its turn, which CLI commands call."
+      "description": "Set by DorkOS for an agent: the local server that started its turn, which CLI commands call unless DORKOS_PORT names another."
     },
     {
       "name": "DORKOS_APPROVAL_TTL_MS",

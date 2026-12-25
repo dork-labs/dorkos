@@ -16,11 +16,9 @@ import type {
 } from './tier-enforcement.js';
 import type { SpendAsk } from './spend-permission.js';
 
-/** The MCP tool argument a retry passes its approval token in. */
-export const APPROVAL_TOKEN_ARGUMENT = 'approvalToken';
-
-/** The HTTP header a retry passes its approval token in. */
-export const APPROVAL_TOKEN_HEADER = 'x-dorkos-approval';
+// The two retry names are plain strings both sides read: they live in packages/shared.
+import { APPROVAL_TOKEN_ARGUMENT, APPROVAL_TOKEN_HEADER } from '@dorkos/shared/approval-text';
+export { APPROVAL_TOKEN_ARGUMENT, APPROVAL_TOKEN_HEADER };
 
 /**
  * The sentence every gated caller gets, whatever surface it arrived on

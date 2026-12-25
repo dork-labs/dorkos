@@ -4,18 +4,23 @@
  * `harness-boot.ts` instead of each keeping its own copy.
  *
  * Each step takes what it reads from the space side as an argument, which
- * `space.ts` builds in the full server.
+ * `space.ts` builds in the full server. The computer entry composes these and
+ * nothing else from the full server's boot (spec §7.3, E3b), so this module's
+ * import graph is the entry's: no `core/auth` and no `routes/` may be on it
+ * (`__tests__/computer-entry-imports.test.ts`). The session step still wires
+ * space-side services beside the computer's, so it lives in `session-step.ts`
+ * until C23b splits it.
  *
  * @module startup/compose/computer
  */
 import { registerClaudeCodeFacts } from '../register-claude-code-facts.js';
 import { applyClaudeAccountChange } from '../../services/runtimes/claude-code/account-switch.js';
-import { wireSessionServices, type WireSessionServicesInput } from '../steps/session-services.js';
 import type { Db } from '@dorkos/db';
 import { configManager } from '../../services/core/config-manager.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { logger } from '../../lib/logger.js';
-import { wireGitGuardRoots } from '../agent-facts.js';
+import { setGitGuardRoots } from '../../services/core/agent-identity/may-run-git.js';
+import { resolveAgentsDirectory } from '../../lib/agents-home.js';
 import { aggregateSessionList } from '../../services/session/catalog/aggregate-session-list.js';
 import { markRunsShutdown } from '../../services/runs/index.js';
 import { fillPauseSet, type PauseEntry } from '../../services/session/turn-port/index.js';
@@ -27,8 +32,15 @@ import {
   setWorkspaceRoot,
   type WorkspaceReconcilerLifecycle,
 } from '../../services/workspace/index.js';
+import type { AgentFactsPort } from '@dorkos/shared/agent-facts';
+import { setBrowserFacts } from '../../services/browser/agent-facts.js';
+import { setGitGuard } from '../../services/core/git-status.js';
+import { setDiffFacts } from '../../services/diff/agent-facts.js';
+import { setRuntimeFacts } from '../../services/runtimes/agent-facts.js';
+import { setSessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
+import { setWorkspaceFacts } from '../../services/workspace/agent-facts.js';
+import { setHarnessPackageFacts } from '../../services/harness/agent-facts.js';
 import type { ServerRefs } from '../server-refs.js';
-import type { ComputerRulesInputs } from './computer-rules.js';
 
 /**
  * Register Claude Code's folder facts. First, before any step that could check
@@ -38,6 +50,23 @@ import type { ComputerRulesInputs } from './computer-rules.js';
  */
 export function registerComputerFacts(): void {
   registerClaudeCodeFacts();
+}
+
+/**
+ * Fill every computer-side agent facts slot with one port (spec §5.3), and
+ * hand the harness its package reads. The full server passes its own port
+ * (`startup/agent-facts.ts`); the computer entry passes the space side's.
+ *
+ * @param facts - The agent facts port.
+ */
+export function fillAgentFacts(facts: AgentFactsPort): void {
+  setRuntimeFacts(facts);
+  setSessionAgentFacts(facts);
+  setWorkspaceFacts(facts);
+  setDiffFacts(facts);
+  setGitGuard((dir) => facts.mayRunGit(dir));
+  setBrowserFacts(facts);
+  setHarnessPackageFacts(facts);
 }
 
 /**
@@ -72,21 +101,6 @@ export function stopRuns(): void {
 }
 
 /**
- * Wire the session services, permission gate and notification pipeline.
- *
- * @param refs - The server's live references, which shutdown reads.
- * @param built - What the steps before this one built.
- * @param rules - What the permission gate reads from the space side.
- */
-export function startSessionServices(
-  refs: ServerRefs,
-  built: Omit<WireSessionServicesInput, 'rules'>,
-  rules: ComputerRulesInputs
-) {
-  return wireSessionServices(refs, { ...built, rules });
-}
-
-/**
  * Register the workspace root and, when the managed layer is on, start the
  * workspace subsystem (DOR-84) under `lifecycle`, which shutdown disposes.
  *
@@ -108,7 +122,12 @@ export async function startWorkspaces(
   // not the managed layer is enabled: which checkouts exist on disk is true
   // either way, and that honesty is the whole point of the /workspaces page.
   setWorkspaceRoot(resolveWorkspaceRoot({ dorkHome, config: workspaceConfig }));
-  wireGitGuardRoots(dorkHome);
+  // The folders the git kill switch never runs git in besides the data
+  // directory (DOR-3343). Config can move both out of it, so they are read per call.
+  setGitGuardRoots(() => [
+    resolveWorkspaceRoot({ dorkHome, config: configManager.get('workspace') }),
+    resolveAgentsDirectory(configManager.get('agents').defaultDirectory),
+  ]);
   if (workspaceConfig.enabled) {
     const {
       service: workspaceService,

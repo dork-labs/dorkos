@@ -27,6 +27,7 @@ vi.mock('../../launch/launch-session.js', () => ({
 // The "could not move it" notice goes out as a record; these cases count the reports.
 vi.mock('../notices/chat-notice-actor.js', () => ({
   reportChatNotice: vi.fn(async () => undefined),
+  chatNoticeActor: vi.fn(async () => ({ kind: 'runtime', runtime: 'claude-code' })),
 }));
 vi.mock('../../../core/config-manager.js', () => ({
   configManager: {
@@ -295,7 +296,6 @@ describe('carryOverSession (defence in depth)', () => {
         targetAccountId: 'client',
         by: 'advisor',
         launch: { meshCore: undefined, roomSessionPlace: undefined },
-        activity: undefined,
       })
     );
     expect(err).toBeInstanceOf(AccountNotAllowedError);
@@ -312,7 +312,6 @@ describe('carryOverSession (defence in depth)', () => {
         targetAccountId: 'spare',
         by: 'advisor',
         launch: { meshCore: undefined, roomSessionPlace: undefined },
-        activity: undefined,
       })
     ).resolves.toBe('new-1');
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
@@ -332,7 +331,6 @@ describe('carryOverSession (defence in depth)', () => {
         source,
         targetAccountId: 'spare',
         by: 'advisor',
-        activity: undefined,
         launch: {
           ...deps,
           turns: {
@@ -418,7 +416,6 @@ describe('carryOverSession (defence in depth)', () => {
         targetAccountId: 'spare',
         by: 'person',
         launch: deps,
-        activity: undefined,
       })
     ).rejects.toMatchObject({ status: 409 });
     expect(dispatchSessionMessage).not.toHaveBeenCalled();

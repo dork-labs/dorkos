@@ -58,6 +58,7 @@ import * as heartbeats from './services/heartbeats/index.js';
 import { env } from './env.js';
 import { claimDataDirectory } from './startup/steps/data-directory.js';
 import * as computer from './startup/compose/computer.js';
+import * as session from './startup/compose/session-step.js';
 import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
 import { bootProgress } from './startup/boot-watch/boot-progress.js';
 import { raiseExistingChatsOnBoot } from './startup/steps/boot-upgrades/raise-existing-chats.js';
@@ -212,7 +213,7 @@ async function start() {
   space.wireTurnHeld();
   const upToSessionServices = {
     ...upToCoreStores,
-    ...(await computer.startSessionServices(
+    ...(await session.startSessionServices(
       refs,
       { ...upToCoreStores, heldAgentIds },
       space.computerRulesInputs(refs)

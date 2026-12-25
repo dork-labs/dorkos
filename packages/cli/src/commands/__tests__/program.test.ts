@@ -32,6 +32,7 @@ beforeEach(() => {
   vi.stubEnv('DORK_HOME', home);
   vi.stubEnv('DORKOS_API_KEY', '');
   vi.stubEnv('DORKOS_AGENT_TOKEN', '');
+  vi.stubEnv('DORKOS_API_URL', '');
   headers = [];
   out = [];
   err = [];

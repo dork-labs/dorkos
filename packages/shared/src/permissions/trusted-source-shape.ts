@@ -238,8 +238,15 @@ export function trustedSourcePlaceKey(entry: NewTrustedSource): string {
       // The same name at another endpoint is another place.
       return JSON.stringify([entry.kind, entry.server, entry.endpoint ?? null]);
     case 'local-path':
-      return JSON.stringify([entry.kind, entry.path.replace(/\/+$/, '') || '/']);
+      return JSON.stringify([entry.kind, withoutTrailingSlashes(entry.path) || '/']);
   }
+}
+
+/** The path with every trailing `/` cut, in one pass from the end (CodeQL alerts #398, #399). */
+function withoutTrailingSlashes(path: string): string {
+  let end = path.length;
+  while (end > 0 && path[end - 1] === '/') end -= 1;
+  return path.slice(0, end);
 }
 
 /**
@@ -261,7 +268,7 @@ export function trustedSourceLabel(entry: NewTrustedSource): string {
       return `${entry.server} server`;
     case 'local-path': {
       // The folder's own name only: the history is read in places a full path shouldn't reach.
-      const name = entry.path.replace(/\/+$/, '').split('/').pop();
+      const name = withoutTrailingSlashes(entry.path).split('/').pop();
       return name ? `The ${name} folder` : 'A folder on this computer';
     }
   }

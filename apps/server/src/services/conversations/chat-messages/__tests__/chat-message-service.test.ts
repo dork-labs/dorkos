@@ -304,7 +304,6 @@ describe('send — to an idle chat', () => {
     levels.set(ANA.sessionId, { ...MIDDLE, teammate });
     await service.send(ANA, { to: 'chat-b', message: 'hi' });
     const ceiling = service.ceilingForQueuedMessage(sentByAna()[0]!.queueMessageId!);
-    expect(ceiling).toBeDefined();
     expect(marksOfCeiling(ceiling!)).toEqual({ teammate });
     expect(ceilingOnlyRecords(ceiling!)).toBe(true);
     expect(dispatched[0]!.origin).toEqual({ kind: 'chat-message' });

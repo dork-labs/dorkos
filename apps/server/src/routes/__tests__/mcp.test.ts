@@ -32,7 +32,7 @@ import type { Server } from 'node:http';
 import { honoListener, swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { apiRequestBody } from '../../http/request-body.js';
-import { MCP_MAX_REQUEST_BODY_BYTES } from '../../services/core/capabilities/mcp-input/limits.js';
+import { MCP_MAX_REQUEST_BODY_BYTES } from '@dorkos/shared/mcp-limits';
 import { createMcpEndpoint } from '../mcp.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents } from '@dorkos/db';

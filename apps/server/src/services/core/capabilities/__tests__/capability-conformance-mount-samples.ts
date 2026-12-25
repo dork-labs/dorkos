@@ -55,6 +55,11 @@ export function conformanceMountMoveSamples(
     'rooms.list_canvas': { roomId },
     'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
     'rooms.read_canvas_diff': { roomId, documentId: 'a-conformance-document' },
+    // Which Claude accounts work in which projects (DOR-4978).
+    'runtimes.set_project_accounts': { project: '/made-up/conformance-project', allow: null },
+    'runtimes.set_account_only_projects': { id: 'conformance-account', projects: null },
+    'runtimes.set_account_no_auto_move': { id: 'conformance-account', noAutoMove: true },
+    'runtimes.set_account_agents_may_pick': { id: 'conformance-account', agentsMayPick: false },
     // Putting a reviewed file back: HTTP only, so below the mount it refuses, structured.
     'rooms.update_canvas_diff': {
       roomId,
@@ -65,5 +70,13 @@ export function conformanceMountMoveSamples(
     // Turning a chat connection back on, and keeping credits out of a chat's project.
     'relay.turn_on_connection': { id: 'conformance-connection' },
     'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },
+    // A connection's notifications: behind the account-decision bar, refused before any service.
+    'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
+    'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
+    'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.remove_event_subscription': {
+      connectionId: 'conformance-connection',
+      subscriptionId: 'conformance-subscription',
+    },
   };
 }

@@ -30,7 +30,6 @@
 import path from 'node:path';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { ActivityService } from '../../../record/activity/activity-service.js';
 import type { NoticeWarn } from '../../../core/record-producer/record-producer.js';
 import { computerProjectConfigLines } from '../../project-config-report.js';
 import { logger, logError } from '../../../../lib/logger.js';
@@ -70,33 +69,11 @@ export function setPluginRestartActivity(next: PluginRestartActivityPort | undef
 }
 
 /**
- * Build the writer that records a plugin restart in the Activity feed.
- *
- * @param activityService - The Activity feed writer.
- */
-export function createPluginRestartActivityWriter(
-  activityService: ActivityService
-): PluginRestartActivityPort {
-  return (entry) => {
-    void activityService.emit({
-      actorType: 'system',
-      actorLabel: 'DorkOS',
-      category: 'system',
-      eventType: 'opencode_project_plugins.restarted',
-      resourceType: 'folder',
-      resourceId: entry.folder,
-      summary: entry.summary,
-      metadata: { folders: entry.folders },
-    });
-  };
-}
-
-/**
  * The computer's half of this slot (spec `space-computer-contract` §5.7): each restart's line
  * as a record on its chat's live run, for its home to write (`project-config-report.ts`).
  *
  * @param warn - Where a line that cannot be sent is said.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it in this slot.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it in this slot.
  */
 export function createPluginRestartHomeWriter(warn: NoticeWarn): PluginRestartActivityPort {
   const send = computerProjectConfigLines('opencode_project_plugins.restarted', warn);

@@ -3,7 +3,9 @@
  * §5.7, step W14), for its entry to install with `setToolCallReporter`
  * (`record/audit/tool-call-report.ts`, step W20): each row as a `tool_use`
  * record on the chat's live run, its actor the run's own, and its home writes
- * the row in its own words.
+ * the row in its own words. With no live run (a helper calling after its turn
+ * ended) the record names no run, and its home names who acted from its own
+ * record (Security's R1 ruling, `runs/records/runless.ts`).
  *
  * An input over {@link REMOTE_TOOL_INPUT_MAX} characters is cut and named whole
  * by its sha256; an error is cut at 2,000. Its home reads the target from the
@@ -88,20 +90,33 @@ recordProducer(TOOL_CALLS, ['tool_use']);
  * @param warn - Where a record that cannot be sent is said.
  * @param now - The computer's clock.
  * @returns The reporter `setToolCallReporter` takes.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function computerToolCalls(warn: NoticeWarn, now?: () => number): ToolCallReporter {
   const report = runRecordProducer(TOOL_CALLS, ['tool_use'], warn, now);
   return (call, row) => {
     // A name or id its home could not read would lose the row there: it is kept here instead.
     if (!readable(call.name) || !readable(call.toolCallId)) return false;
-    return report(call.sessionId, ({ runId, actor, at }) => ({
-      kind: 'tool_use',
-      actor,
-      at,
-      runId,
-      chatId: call.sessionId,
-      entry: entryOf(call, row),
-    }));
+    const entry = entryOf(call, row);
+    return report(
+      call.sessionId,
+      ({ runId, actor, at }) => ({
+        kind: 'tool_use',
+        actor,
+        at,
+        runId,
+        chatId: call.sessionId,
+        entry,
+      }),
+      // No live run (a helper after its turn ended): its home keeps the row and names who it
+      // was from its own record (R1). The runtime is all this half can say.
+      (at) => ({
+        kind: 'tool_use',
+        actor: { kind: 'runtime', runtime: call.runtime },
+        at,
+        chatId: call.sessionId,
+        entry,
+      })
+    );
   };
 }

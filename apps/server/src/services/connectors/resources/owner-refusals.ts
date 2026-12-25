@@ -339,6 +339,12 @@ export const NOT_FROM_THIS_DEVICE: ConnectorProblem = {
 /** The tool code {@link NOT_FROM_THIS_DEVICE} is thrown with. */
 export const NOT_FROM_THIS_DEVICE_TOOL_CODE = 'CONNECTION_NOT_FROM_THIS_DEVICE';
 
+/** The tool code a notification door's bad page link or field is thrown with (DOR-4978). */
+export const EVENTS_INVALID_TOOL_CODE = 'CONNECTION_EVENTS_INVALID';
+
+/** The tool code a notification door's unknown failure is thrown with (DOR-4978). */
+export const EVENTS_UNAVAILABLE_TOOL_CODE = 'CONNECTION_EVENTS_UNAVAILABLE';
+
 /** The tool code a lifecycle refusal is thrown with. */
 export function lifecycleToolCode(code: ConnectorLifecycleError['code']): string {
   return `CONNECTION_LIFECYCLE_${code.toUpperCase()}`;
@@ -405,4 +411,13 @@ export const CONNECTION_OWNER_TOOL_REFUSALS: Readonly<Record<string, ConnectorPr
   CONNECTION_REQUEST_FAILED,
   [AGENT_REQUESTS_OFF_TOOL_CODE]: AGENT_REQUESTS_OFF,
   [NOT_FROM_THIS_DEVICE_TOOL_CODE]: NOT_FROM_THIS_DEVICE,
+  // A notification route's own answers for a bad input and an unknown failure (DOR-4978).
+  [EVENTS_INVALID_TOOL_CODE]: {
+    code: 'invalid_request',
+    detail: 'Check the notification settings and try again.',
+  },
+  [EVENTS_UNAVAILABLE_TOOL_CODE]: {
+    code: 'temporarily_unavailable',
+    detail: 'Notifications aren’t available right now. Try again later.',
+  },
 };

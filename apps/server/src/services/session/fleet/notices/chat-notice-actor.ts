@@ -27,10 +27,11 @@ export function setNoticeRuntimeOf(read: (chatId: string) => string | undefined)
 /**
  * Who a notice about a chat is from: the agent whose home the chat belongs to,
  * else the runtime the chat is bound to (Claude Code when none is recorded).
+ * A carried chat's record names its source chat's the same way (C6).
  *
  * @param chatId - The chat.
  */
-async function chatNoticeActor(chatId: string): Promise<ComputerRecordActor> {
+export async function chatNoticeActor(chatId: string): Promise<ComputerRecordActor> {
   const facts = sessionAgentFacts();
   try {
     const home = await facts.ofChat(chatId);
@@ -48,6 +49,18 @@ async function chatNoticeActor(chatId: string): Promise<ComputerRecordActor> {
     // No database yet (a unit test, early boot).
   }
   return { kind: 'runtime', runtime: runtime ?? 'claude-code' };
+}
+
+/**
+ * The agent a chat's notices name, or `null` when its runtime reports them.
+ * The continue door binds a person's carry-over to this same answer, so the
+ * binding and the record's actor never come from two sources (C6).
+ *
+ * @param chatId - The chat.
+ */
+export async function chatNoticeAgentId(chatId: string): Promise<string | null> {
+  const actor = await chatNoticeActor(chatId);
+  return actor.kind === 'agent' ? actor.agentId : null;
 }
 
 /**

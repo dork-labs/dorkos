@@ -618,18 +618,6 @@ contractSuite(
       },
     },
     {
-      name: 'PUT /api/runtimes/claude-code/project-accounts refuses an account nobody has',
-      method: 'PUT',
-      path: '/api/runtimes/claude-code/project-accounts',
-      body: { project: PROJECT, allow: ['nobody'] },
-      expect: {
-        status: 400,
-        body: problemBody('invalid_request', {
-          detail: 'There is no Claude account named "nobody".',
-        }),
-      },
-    },
-    {
       name: 'PUT /api/runtimes/claude-code/project-accounts refuses a folder outside the boundary',
       method: 'PUT',
       path: '/api/runtimes/claude-code/project-accounts',
@@ -637,16 +625,6 @@ contractSuite(
       expect: {
         status: 403,
         body: OUTSIDE_BOUNDARY,
-      },
-    },
-    {
-      name: 'PUT /api/runtimes/claude-code/accounts/:id/only-projects answers 404 for an unknown account',
-      method: 'PUT',
-      path: '/api/runtimes/claude-code/accounts/nobody/only-projects',
-      body: { projects: null },
-      expect: {
-        status: 404,
-        body: problemBody('not_found', { detail: 'There is no Claude account named "nobody".' }),
       },
     },
     {

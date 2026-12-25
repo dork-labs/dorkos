@@ -130,16 +130,17 @@ describe('the computer wall', { timeout: LINT_TIMEOUT_MS }, () => {
 
   it('holds a baselined file to each column: one more fails, one fewer must be locked in', async () => {
     // Purpose: fails if a column could be grown past, or a drop left unlocked.
-    // A computer file that still names space tables (C13's; C19 emptied the birth writers).
-    const path = 'src/services/session/recovery/rekey-metadata.ts';
-    const entry = BASELINE[path]!;
+    // Any computer file still on the baseline: the tables column is empty since C23b, so a
+    // space table it gains is one past a baseline of 0.
+    const [path, entry] = Object.entries(BASELINE).find(([, counts]) => (counts.space ?? 0) > 0)!;
+    const allowed = entry.tables ?? 0;
     const source = readFileSync(`${SERVER}${path}`, 'utf8');
     expect(await wall(path, source)).toEqual([]);
     const grown = `import { pulseRuns } from '@dorkos/db';\n${source}`;
     expect(await wall(path, grown)).toEqual(
-      Array.from({ length: entry.tables! + 1 }, () =>
+      Array.from({ length: allowed + 1 }, () =>
         expect.stringContaining(
-          `This file names ${entry.tables! + 1} space tables; its baseline allows ${entry.tables}.`
+          `This file names ${allowed + 1} space tables; its baseline allows ${allowed}.`
         )
       )
     );

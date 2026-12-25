@@ -17,7 +17,6 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ActivityService } from '../../../record/activity/activity-service.js';
 import type { NoticeWarn } from '../../../core/record-producer/record-producer.js';
 import { computerProjectConfigLines } from '../../project-config-report.js';
 
@@ -59,33 +58,11 @@ export function setProjectConfigActivity(next: ProjectConfigActivityPort | undef
 }
 
 /**
- * Build the writer that records a loaded folder config in the Activity feed.
- *
- * @param activityService - The Activity feed writer.
- */
-export function createProjectConfigActivityWriter(
-  activityService: ActivityService
-): (entry: ProjectConfigActivityEntry) => void {
-  return (entry) => {
-    void activityService.emit({
-      actorType: 'system',
-      actorLabel: 'DorkOS',
-      category: 'system',
-      eventType: 'codex_project_config.loaded',
-      resourceType: 'folder',
-      resourceId: entry.cwd,
-      summary: entry.summary,
-      metadata: { file: PROJECT_CONFIG, files: entry.files },
-    });
-  };
-}
-
-/**
  * The computer's half of this slot (spec `space-computer-contract` §5.7): each line as a
  * record on its chat's live run, for its home to write (`project-config-report.ts`).
  *
  * @param warn - Where a line that cannot be sent is said.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it in this slot.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it in this slot.
  */
 export function createProjectConfigHomeWriter(warn: NoticeWarn): ProjectConfigActivityPort {
   const send = computerProjectConfigLines('codex_project_config.loaded', warn);

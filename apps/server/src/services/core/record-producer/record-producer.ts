@@ -138,8 +138,10 @@ export function setLiveRunRead(read: ((chatId: string) => ChatRun | undefined) |
  * @param warn - The producer's own logger.
  * @param now - The computer's clock.
  * @param opts - `ended`: report on the run that ended last too, until the chat's next turn.
- * @returns Report one record about a chat, built on its live run; never throws. It answers
- *   whether the record was handed to the sink, so a caller can keep its own row when not.
+ * @returns Report one record about a chat, built on its live run, or with `runless` the record
+ *   its home keeps with no run (Security's R1 ruling: a helper's tool call after its turn
+ *   ended); never throws. It answers whether the record was handed to the sink, so a caller
+ *   can keep its own row when not.
  */
 export function runRecordProducer(
   name: string,
@@ -147,11 +149,28 @@ export function runRecordProducer(
   warn: NoticeWarn,
   now: () => number = Date.now,
   opts: { ended?: boolean } = {}
-): (chatId: string, build: (run: ChatRun & { at: number }) => ComputerRecord) => boolean {
+): (
+  chatId: string,
+  build: (run: ChatRun & { at: number }) => ComputerRecord,
+  runless?: (at: number) => ComputerRecord
+) => boolean {
   const report = recordProducer(name, kinds);
-  return (chatId, build) => {
+  return (chatId, build, runless) => {
     const run = liveRunRead?.(chatId);
-    if (run === undefined || (run.ended && opts.ended !== true)) {
+    const named = run !== undefined && (!run.ended || opts.ended === true);
+    if (!named && runless !== undefined && liveRunRead !== undefined) {
+      try {
+        report(runless(now()));
+        return true;
+      } catch (error) {
+        warn('[record-producer] a record could not be recorded', {
+          producer: name,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return false;
+      }
+    }
+    if (!named) {
       const key = `${name}\n${chatId}`;
       if (toldNoRun.has(key)) return false;
       toldNoRun.add(key);
@@ -310,4 +329,32 @@ export function chatRenameReporter(warn: NoticeWarn): (from: string, to: string)
       toChatId: to,
     }));
   };
+}
+
+/** How the space side leaves its ambient audit scope; none until its audit context loads. */
+let exitAuditScope: (<T>(fn: () => T) => T) | undefined;
+
+/**
+ * Hand in how to leave the ambient audit scope (`record/audit/audit-context.ts`, as it loads).
+ * A scope exists only once that module has loaded, so before then there is nothing to leave.
+ *
+ * @param exit - Runs a function outside the audit scope.
+ */
+export function setAuditScopeExit(exit: <T>(fn: () => T) => T): void {
+  exitAuditScope = exit;
+}
+
+/**
+ * Wrap a callback so each call runs outside the audit scope it was created in: the form for a
+ * timer or loop this computer's code starts (`setInterval(outsideAuditScope(tick), ms)`), so its
+ * later work is DorkOS's own and never the person's whose request started it. The space side
+ * keeps the scope; this computer-side wrapper only asks it to step out, read at each call.
+ *
+ * @param fn - The callback.
+ * @returns The same callback, detached from whatever scope it was created in.
+ */
+export function outsideAuditScope<A extends unknown[], R>(
+  fn: (...args: A) => R
+): (...args: A) => R {
+  return (...args: A) => (exitAuditScope ? exitAuditScope(() => fn(...args)) : fn(...args));
 }

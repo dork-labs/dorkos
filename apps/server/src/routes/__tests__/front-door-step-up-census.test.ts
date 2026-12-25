@@ -40,7 +40,6 @@ const M3_GROUPS = [
   'unclaimed-chats',
 ];
 const GROUPS = [
-  'remote-access',
   'tunnel',
   'lan-access',
   'extensions-trusted-sources',
@@ -65,8 +64,6 @@ const EXCEPTIONS: Record<string, string> = {
   'tasks POST /:id/trigger':
     'Runs once under its existing owner bar without changing any lasting credits choice.',
   'tasks PATCH /runs/:id': 'Stops a run.',
-  'remote-access POST /closures': 'Only closes access.',
-  'tunnel DELETE /': 'Only closes access.',
   'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'permissions DELETE /permissions/trusted-sources/:entryId': 'Removes trust.',
   'cloud DELETE /account-link': 'Removes the account link.',
@@ -84,8 +81,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
-  'connector-events DELETE ${prefix}/subscriptions/:subscriptionId':
-    'Removes an event subscription.',
   'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
@@ -213,8 +208,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // DOR-4355 M3's route files are in M3_GROUPS, judged per route. These are their helpers.
   'connector-step-up.ts': 'Shared connector hold helpers; their routes are in M3_GROUPS.',
   'task-arm-raise.ts': 'The task raise rules and holds (HOLD_HELPERS); their routes are checked.',
-  'account-eligibility-hold.ts':
-    'The account widening hold (HOLD_HELPERS); its routes are checked.',
   'relay-adapter-grants.ts': 'The approver/DM list rules, used by relay-adapter-setting-routes.ts.',
   // Not held: decided writes that are not a lasting grant, each a call for Security to confirm.
   'agents.ts':
@@ -232,7 +225,6 @@ const ROUTERS = new Set(['router', 'app']);
  */
 const HOLD_HELPERS = new Map([
   ['holdBindingRaise', 'relay-binding-step-up'],
-  ['holdAccountWidening', 'account-eligibility-hold'],
   ['holdCredentialSave', 'runtimes-http'],
   ['holdTaskArm', 'task-arm-raise'],
   ['holdTaskRaise', 'task-arm-raise'],
@@ -279,7 +271,6 @@ function callsFrom(
 
 // These conditions are the explicit N branches of mixed P/N routes.
 const NARROWING: Record<string, string[]> = {
-  'remote-access POST /mode': ["mode === 'off'"],
   'lan-access POST /': ['!parsed.data.enabled', '!enabled'],
   'config PATCH /': ['guarded.length === 0'],
   'session-relay PATCH /level': ["level !== 'full' || deps.readPin()?.level === 'full'"],

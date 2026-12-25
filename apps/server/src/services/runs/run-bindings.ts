@@ -28,10 +28,8 @@ import { logger } from '../../lib/logger.js';
 import type { TurnFactsSink } from '../session/turn-port/index.js';
 import { EffectStore } from './effects/effect-store.js';
 import type { TurnNotices } from './effects/turn-notices.js';
-import { createRunBackgroundWork } from './run-background-work.js';
+import { createRunBackgroundWork, type RunBackgroundWork } from './run-background-work.js';
 import { createRunFactsSink, type HandedStarts } from './run-facts-sink.js';
-import { mintLocalRecordFrom } from './records/from.js';
-import { createRecordWriters } from './records/index.js';
 import { isUniqueViolation, type RunStore } from './run-store.js';
 import type { RunRuleView, TurnRun } from './run-types.js';
 import { createTurnUsageStore } from './turn-usage/turn-usage-store.js';
@@ -40,8 +38,25 @@ import { WakeStore } from './wakes/wake-store.js';
 
 type BoundFact = Extract<RunFact, { kind: 'bound' }>;
 
-/** This computer, as its in-process sink reports records: minted here and nowhere else. */
-const LOCAL_FROM = mintLocalRecordFrom();
+/** Opens the writers of what this Mac's own sink reports. */
+export type OpenLocalRecords = (deps: {
+  work: RunBackgroundWork;
+  store: RunStore;
+}) => Required<Pick<TurnFactsSink, 'record' | 'takes'>>;
+
+let openLocalRecords: OpenLocalRecords | undefined;
+
+/**
+ * Hand this Mac's sink the space's record writers, or take them back. The
+ * space side's boot does (`startup/records/record-ports.ts`), before any turn.
+ * Unfilled, the sink takes no kind, so the boot check refuses to start, and a
+ * record is an error rather than a lost row.
+ *
+ * @param open - `records/local-records.ts`'s opener.
+ */
+export function setLocalRecords(open: OpenLocalRecords | undefined): void {
+  openLocalRecords = open;
+}
 
 const LIVE: ReadonlySet<string> = new Set(LIVE_TURN_RUN_STATUSES);
 
@@ -142,7 +157,7 @@ function keepUsage(usage: TurnUsageStore, store: RunStore, fact: RunFact): void 
 
 /**
  * The run record's facts sink, with `bound` facts linked here, `usage` facts
- * kept in the turn usage ledger, records written by {@link createRecordWriters},
+ * kept in the turn usage ledger, records written by the space's writers ({@link setLocalRecords}),
  * a chat's moves and its end handed to the wake store too
  * ({@link withWakeFacts}), and every other fact written as
  * {@link createRunFactsSink} writes it.
@@ -164,7 +179,10 @@ export function linkingFactsSink(
 ): TurnFactsSink {
   const sink = createRunFactsSink(store, notices, starts);
   const bindings = createRunBindings(db, store);
-  const records = createRecordWriters({ work: createRunBackgroundWork(db, store), store });
+  const work = createRunBackgroundWork(db, store);
+  let opened: ReturnType<OpenLocalRecords> | undefined;
+  // Opened on first use: the run record may be built before the space fills the slot.
+  const records = () => (opened ??= openLocalRecords?.({ work, store }));
   return {
     report: (fact) =>
       fact.kind === 'bound'
@@ -174,7 +192,11 @@ export function linkingFactsSink(
           : sink.report(fact),
     // A chat's registrations follow it when it is re-keyed, carried or gone (§6.7).
     dispatcher: withWakeFacts(sink.dispatcher, wakes),
-    record: (record) => void records.write(record, LOCAL_FROM),
-    takes: (kind) => records.takes(kind),
+    record: (record) => {
+      const writers = records();
+      if (!writers) throw new Error('No record writers are wired, so a record cannot be kept.');
+      writers.record(record);
+    },
+    takes: (kind) => records()?.takes(kind) ?? false,
   };
 }

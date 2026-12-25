@@ -56,12 +56,14 @@ export function holdCallOf(context: CapabilityHandlerContext): HoldCall {
  */
 export interface HoldDecision<Input> {
   /**
-   * Whether this call is held; absent, every call is. It may read the server's own state
-   * through `deps` and the call's {@link HoldCall}, and may wait on a lookup. Throw a
-   * `CapabilityToolError` to refuse the call outright (a raise from the network, say). A
-   * confirming call runs it again with the confirming request before the confirmation is spent:
-   * a throw refuses and spends nothing, and a call it no longer holds still runs, as the person
-   * confirmed it.
+   * Whether this call is held; absent, every call is. Its third argument is the call's
+   * {@link HoldCall} (`request`, `identity`, `approval`); it may read the server's own state
+   * through `deps`, and may return a promise. A `when` that reads `call.request` must declare
+   * {@link HoldDecision.readsRequest}: with no HTTP request facts (MCP, in-process) the call is
+   * then held without calling `when`, so it fails closed. Throw a `CapabilityToolError` to refuse
+   * the call outright (a raise from the network, say). On a confirm the registry runs `when`
+   * again with the confirming request before it spends the confirmation: a throw refuses and
+   * spends nothing, and `false` still runs the call, as the person confirmed it.
    */
   readonly when?: (
     input: Input,
@@ -116,8 +118,9 @@ export interface CapabilityStepUpHold<Input = unknown> extends HoldDecision<Inpu
    */
   readonly tryFirst?: true;
   /**
-   * Build the statement for one held call; it may wait on a lookup. Throw a `CapabilityToolError`
-   * to refuse before anything is held.
+   * Build the statement for one held call. Its third argument is the same {@link HoldCall}
+   * `when` gets, and it may return a promise. Throw a `CapabilityToolError` to refuse before
+   * anything is held.
    */
   readonly statement: (
     deps: CapabilityDeps,

@@ -9,6 +9,30 @@
       "types": "./src/browser-viewer-control.ts",
       "default": "./dist/browser-viewer-control.js"
     },
+    "./secret-text": {
+      "types": "./src/secret-text.ts",
+      "default": "./dist/secret-text.js"
+    },
+    "./mcp-limits": {
+      "types": "./src/mcp-limits.ts",
+      "default": "./dist/mcp-limits.js"
+    },
+    "./package-runtime-state": {
+      "types": "./src/package-runtime-state.ts",
+      "default": "./dist/package-runtime-state.js"
+    },
+    "./file-digest": {
+      "types": "./src/file-digest.ts",
+      "default": "./dist/file-digest.js"
+    },
+    "./tree-disclosures": {
+      "types": "./src/tree-disclosures.ts",
+      "default": "./dist/tree-disclosures.js"
+    },
+    "./path-refusal": {
+      "types": "./src/path-refusal.ts",
+      "default": "./dist/path-refusal.js"
+    },
     "./account-usage": {
       "types": "./src/account-usage.ts",
       "default": "./dist/account-usage.js"

@@ -15,7 +15,9 @@
  * - when it names a chat and no run: the chat is placed on this computer, and
  *   its actor is that chat's agent, or, for an account notice, its runtime
  *   when the chat's own session record names no agent, or cannot say and the
- *   record is this Mac's own (`agentless.ts`);
+ *   record is this Mac's own (`agentless.ts`); a runtime's tool call with no
+ *   run is kept, and who acted is the space's answer, never the claim
+ *   (`runless.ts`);
  * - when it names neither: its actor is a runtime, never an agent, so it is
  *   attributed to the computer;
  * - when it renames a run's chat: the old id is that run's chat's and the new
@@ -56,10 +58,13 @@ import {
   writeNotice,
   writeSeatFailed,
 } from './chat.js';
-import { writeProjectConfigSeen, writeRelayEvent } from './reports.js';
+import { writeProjectConfigSeen, writeRelayAction, writeRelayEvent } from './reports.js';
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
 import { renameRefusal } from './renamed.js';
+import { writeChatCarriedOver } from './carry-over.js';
+import { writeLaunchChange } from './launch.js';
+import { runlessToolUse } from './runless.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   recordPorts,
@@ -74,6 +79,7 @@ export type {
   /** @public Staged for W14 (DOR-5292, specs/space-computer-contract); see `from.ts`. */
   RecordFrom,
 } from './from.js';
+export { bindCarryOverRequest } from './carry-over.js';
 export {
   /** @internal Exported for testing. */
   resetRecordPorts,
@@ -135,6 +141,9 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   chat_rekeyed: writeChatRekeyed,
   chat_renamed: writeChatRenamed,
   relay_event: writeRelayEvent,
+  relay_action: writeRelayAction,
+  chat_carried_over: writeChatCarriedOver,
+  launch_change: writeLaunchChange,
   project_config_seen: writeProjectConfigSeen,
 };
 
@@ -149,11 +158,12 @@ const LOCAL_ONLY: ReadonlySet<CheckedKind> = new Set(['seat_failed', 'config_wri
 
 /**
  * Why another computer's record may not be written, or `undefined` when its
- * kind may be (step W14). A tool use names its run and its chat and is a
- * runtime's tool call: an audit row takes its actor from the ambient audit
- * scope, which for another computer's would be whoever's request is open
- * here (M2), so it stays this Mac's own. Background work waits for the step
- * that keeps another computer's (W16).
+ * kind may be (step W14). A tool use names its chat and is a runtime's tool
+ * call: an audit row takes its actor from the ambient audit scope, which for
+ * another computer's would be whoever's request is open here (M2), so it
+ * stays this Mac's own. One with no run is kept, its actor the space's answer
+ * (R1, `runless.ts`). Background work waits for the step that keeps another
+ * computer's (W16).
  */
 function remoteRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
   if (LOCAL_ONLY.has(record.kind)) return 'a record only this Mac may report';
@@ -162,8 +172,17 @@ function remoteRefusal(record: ComputerRecordOf<CheckedKind>): string | undefine
     return 'a project config line with no run';
   }
   if (record.kind !== 'tool_use') return undefined;
-  if (record.runId === undefined || record.chatId === undefined) return 'a tool use with no run';
+  if (record.chatId === undefined) return 'a tool use with no chat';
   return record.entry.via === 'tool_call' ? undefined : 'an audit row only this Mac may report';
+}
+
+/** Whether the record is a runtime's tool call that names no run (R1). */
+function isRunlessToolCall(
+  record: ComputerRecordOf<CheckedKind>
+): record is ComputerRecordOf<'tool_use'> {
+  return (
+    record.kind === 'tool_use' && record.runId === undefined && record.entry.via === 'tool_call'
+  );
 }
 
 /** A carry's two ids, when the record is a re-key or a carried level. */
@@ -188,6 +207,8 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
   // Codex's project config line fires at thread start, often while its run is still
   // `starting` (W14-6, Security's OK). The run must still be the reporting boot's own.
   if (record.kind === 'project_config_seen' || record.kind === 'full_action') return true;
+  // A chat bound for another caller is recorded as its first turn starts (S7).
+  if (record.kind === 'launch_change') return true;
   return (
     record.kind === 'notice' && record.notice.notificationKind === 'agent.folder_rules_too_long'
   );
@@ -305,6 +326,11 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       if (chatId !== undefined && !store.listForChat(chatId).some((r) => r.id === runId)) {
         return 'a run of another chat';
       }
+    } else if (chatId !== undefined && isRunlessToolCall(record)) {
+      // No live run (R1): kept, its actor the space's answer from the chat's runs here.
+      const own = placedRunsOf(chatId, from);
+      if (own.length === 0) return 'a chat not placed on this computer';
+      return { runless: runlessToolUse(record, own) };
     } else if (chatId !== undefined) {
       const why = chatRefusal(record, chatId, from);
       if (why !== undefined) return why;

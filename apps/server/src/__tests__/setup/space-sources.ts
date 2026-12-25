@@ -8,3 +8,19 @@
  * imports `rooms/reseat/required-launch-store.ts` itself.
  */
 import '../../services/rooms/reseat/chat-birth-sources.js';
+
+// The space's package hash port, filled with this computer's hasher as each boot does
+// (`startup/compose/space.ts`): both light modules, file reads and a slot.
+import { packageHasher } from '../../services/workspace/package-hash.js';
+import { setPackageHasher } from '../../services/marketplace/lib/content-hash.js';
+
+setPackageHasher(packageHasher);
+
+// The clone gate's tree reader, loaded only when a clone is read: it pulls the marketplace package.
+import { setTreeReader } from '../../services/workspace/tree-reader.js';
+
+setTreeReader(async (dir) => {
+  const { readTreeDisclosures } =
+    await import('../../services/core/agent-templates/tree-disclosures.js');
+  return readTreeDisclosures(dir);
+});

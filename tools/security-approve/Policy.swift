@@ -33,6 +33,8 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/runtimes/turn-rules-wiring\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
+^apps/server/src/services/runtimes/(codex/tool-turn/tool-turn-context|(doe|opencode)/tool-turn/context|doe/execute-turn)\.ts$
+^scripts/computer-entry-imports/
 ^packages/shared/src/turn-start-(hooks|carries)\.ts$
 ^apps/server/src/__tests__/setup/space-sources\.ts$
 ^apps/server/src/services/runtimes/claude-code/(folder-secrets|folder-settings|secret-files|shell-guard)/
@@ -42,7 +44,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/opencode/events/session-event-mapper\.ts$
 ^apps/server/src/services/runtimes/opencode/(messaging/(project-plugin-(guard|recheck)|keep-asks)|server-manager|sidecar-custody|tool-turn/prompt)\.ts$
 ^packages/shared/src/(git-hardening|directory-grants)\.ts$
-^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names)/
+^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names|request-code|sign-in-notices)/
 ^packages/shared/src/(chat-client-id|heartbeat-schemas|room-attachment-paths|connections-lease|computer-asks|approval-text|consent-entries|folder-allows-card|agent-facts|session-relay|session-relay-agent-computer)\.ts$
 ^packages/shared/src/session-relay-link\.ts$
 ^packages/shared/src/space-computers\.ts$
@@ -58,7 +60,8 @@ let gatePathEntries = #"""
 ^packages/shared/src/turn-port\.ts$
 ^packages/shared/src/turn-(origin|origin-marks|command-intent)\.ts$
 ^packages/shared/src/turn-rules\.ts$
-^packages/shared/src/(tools-port|computer-records|computer-kit)\.ts$
+^packages/shared/src/(tools-port|computer-records|computer-kit|mcp-limits|secret-text)\.ts$
+^apps/server/src/services/record/activity/runtime-config-activity\.ts$
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/
@@ -72,6 +75,8 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/space-views\.ts$
 ^apps/server/src/services/core/record-producer/
 ^apps/server/src/startup/records/record-ports\.ts$
+^apps/server/src/startup/records/relay-audit-writer\.ts$
+^packages/shared/src/(package-runtime-state|file-digest|path-refusal|tree-disclosures)\.ts$
 ^apps/server/src/services/conversations/chat-origin/carried-level\.ts$
 ^apps/server/src/services/notifications/computer-records/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
@@ -97,6 +102,11 @@ let gatePathEntries = #"""
 ^apps/server/src/services/communities/remote/
 ^apps/server/src/env\.ts$
 ^apps/server/src/index\.ts$
+^apps/server/src/computer-entry\.ts$
+^apps/server/src/__tests__/computer-entry(-imports\.test\.ts|-imports-baseline\.json|-graph\.ts|\.test\.ts)$
+^apps/server/src/__tests__/fixtures/computer-entry-graph/
+^apps/server/eslint-rules/(sides\.json|computer-wall\.js)$
+^scripts/lib/code-only\.mjs$
 ^apps/server/src/lib/process/
 ^apps/server/src/(http|routes|middleware)/
 ^apps/server/src/services/(connectors|relay|extensions|mesh|browser|session/local-browser|core/browser-registry|session/chat-rows)/
@@ -228,7 +238,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/shared/awareness/
 ^apps/server/src/lib/event-stream/global-event-frames\.ts$
 ^apps/server/src/services/session/catalog/session-list-broadcaster\.ts$
-^apps/server/src/services/core/(agent-templates/template-downloader|credential-provider)\.ts$
+^apps/server/src/services/core/(agent-templates/(template-downloader|template-gate|tree-disclosures)|credential-provider)\.ts$
 ^apps/server/src/__tests__/(child-env-census\.(test\.ts|json)|child-env-scan\.ts|git-token-kinds\.test\.ts|person-bar-census\.test\.ts)$
 ^packages/cli/src/lib/__tests__/project-env-census\.test\.ts$
 ^apps/server/src/services/runtimes/shared/__tests__/runtime-launch-census\.test\.ts$

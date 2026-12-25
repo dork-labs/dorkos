@@ -44,11 +44,7 @@ import type {
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
-import {
-  ceilingOnlyRecords,
-  isNoLooserThan,
-  mergeTeammateOrigins,
-} from '@dorkos/shared/permission-semantics';
+import { isNoLooserThan, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { turnAgentOf } from '../agent-identity/agent-home.js';
 import { countWhileRunning, runningMarksOf } from './live-outsider-turns.js';
 import { teammateTurnRefusal } from './teammate-mark.js';

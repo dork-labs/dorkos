@@ -844,15 +844,6 @@
         }
       ]
     },
-    "services/core/session-relay/live-deps.ts": {
-      "owner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: the session relay's account"
-        }
-      ]
-    },
     "services/core/session-relay/relay-dialer.ts": {
       "ownerExists": [
         {
@@ -1321,6 +1312,15 @@
           "class": "e",
           "n": 1,
           "reason": "who is calling, or names the owner: todo writes ownerless"
+        }
+      ]
+    },
+    "startup/records/relay-audit-writer.ts": {
+      "owner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: the session relay's account"
         }
       ]
     },

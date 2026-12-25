@@ -62,11 +62,10 @@ vi.mock('../../message-dispatcher.js', () => ({
   })),
   onDispatchLifecycle: vi.fn(() => () => undefined),
 }));
-vi.mock('../../../record/audit/audit-trail.js', () => ({ recordAudit: vi.fn() }));
 
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { dispatchMessage } from '../../message-dispatcher.js';
-import { recordAudit } from '../../../record/audit/audit-trail.js';
+import { setLaunchAuditWriter, type LaunchAuditRow } from '../launch-audit.js';
 import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch-session.js';
 import type { SessionLauncher } from '../launch-caller.js';
 import { resolveAgentHome } from '../../../core/agent-identity/index.js';
@@ -79,6 +78,10 @@ import { registerClaudeCodeFacts } from '../../../../startup/register-claude-cod
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.
 registerClaudeCodeFacts();
+
+// The audit log's writer, as a Mac's boot installs it (`startup/records/record-ports.ts`).
+const recordAudit = vi.fn<(row: LaunchAuditRow) => void>();
+setLaunchAuditWriter(recordAudit);
 
 const SESSION = '11111111-1111-4111-8111-111111111111';
 

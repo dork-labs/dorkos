@@ -8,9 +8,10 @@
  *   written here, unchanged.
  * - **On a computer whose home is another computer**, the computer's entry
  *   (step W20) installs the half in `core/record-producer/tool-call-records.ts`:
- *   the row becomes a `tool_use` record on the chat's live run. A row that half
- *   could not send (no live run, a name its home could not read) is written
- *   here as today, so no call goes unrecorded.
+ *   the row becomes a `tool_use` record on the chat's live run, or with no
+ *   live run a record its home attributes itself (R1). A row that half could
+ *   not send (a name its home could not read, no sink yet) is written here as
+ *   today, so no call goes unrecorded.
  *
  * @module services/record/audit/tool-call-report
  */
@@ -41,7 +42,7 @@ let reporter: ToolCallReporter | undefined;
  * Install the computer's half (step W20), or take it back with `undefined`.
  *
  * @param next - `computerToolCalls`'s reporter (`core/record-producer/tool-call-records.ts`).
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function setToolCallReporter(next: ToolCallReporter | undefined): void {
   reporter = next;
@@ -55,6 +56,6 @@ export function setToolCallReporter(next: ToolCallReporter | undefined): void {
  * @param row - Today's audit row for it.
  */
 export function writeToolCallRow(call: ToolCallOf, row: RecordAuditInput): void {
-  // Not sent (no live run: a helper calling after its turn ended), it is kept here instead.
+  // Not sent (a name its home could not read, or no sink yet), it is kept here instead.
   if (!reporter?.(call, row)) recordAudit(row);
 }

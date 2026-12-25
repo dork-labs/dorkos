@@ -4,7 +4,7 @@
  * Only server code builds one, and a writer accepts only a value built here,
  * compared by identity, never by its fields: the brand exists only at the type
  * level, and there is no schema, so no parsed frame can ever be one. This Mac's
- * one local value is minted by the in-process sink (`runs/run-bindings.ts`).
+ * one local value is minted for the in-process sink (`local-records.ts`).
  * Another computer's is minted by the wire receiver (`runs/wire-receipts/`,
  * step W14) from the proven connection's computer record and the report's
  * boot, never from a field of the report.

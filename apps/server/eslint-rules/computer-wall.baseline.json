@@ -16,11 +16,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/core/keep-awake/keep-awake-service.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/core/runtime-seam/decorate-runtime.ts": {
       "space": 4,
       "frontDoor": 0,
@@ -32,21 +27,6 @@
       "tables": 0
     },
     "src/services/core/secret-file-scan/secret-file-scan-service.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/core/session-relay/index.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/core/session-relay/live-deps.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/core/session-relay/relay-audit.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
@@ -66,17 +46,7 @@
       "frontDoor": 3,
       "tables": 0
     },
-    "src/services/diff/diff-capabilities.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/harness/project-with-consent.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/harness/skills-watcher.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
@@ -221,16 +191,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/codex/app-server/project-config-activity.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/codex/app-server/trusted-folders-notice.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/codex/codex-runtime.ts": {
       "space": 0,
       "frontDoor": 5,
@@ -267,16 +227,6 @@
       "tables": 0
     },
     "src/services/runtimes/connector-mcp/agent-runtime-server.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/connector-mcp/listener.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/connector-mcp/router.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
@@ -316,11 +266,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/opencode/messaging/project-plugin-recheck.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/opencode/opencode-runtime.ts": {
       "space": 0,
       "frontDoor": 1,
@@ -341,33 +286,23 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/browser-seat/devtools-reads.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/browser-seat/protected-file-checks.ts": {
       "space": 2,
       "frontDoor": 0,
       "tables": 0
     },
     "src/services/session/browser-seat/ui-control.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/browser-viewers/viewer-person.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
     "src/services/session/fleet/auto-handoff.ts": {
-      "space": 1,
+      "space": 0,
       "frontDoor": 1,
       "tables": 0
     },
     "src/services/session/fleet/carry-over.ts": {
-      "space": 3,
+      "space": 2,
       "frontDoor": 3,
       "tables": 0
     },
@@ -399,11 +334,6 @@
     "src/services/session/fleet/session-status-hydration.ts": {
       "space": 0,
       "frontDoor": 1,
-      "tables": 0
-    },
-    "src/services/session/launch/launch-audit.ts": {
-      "space": 1,
-      "frontDoor": 0,
       "tables": 0
     },
     "src/services/session/launch/launch-session.ts": {
@@ -449,7 +379,7 @@
     "src/services/session/recovery/rekey-metadata.ts": {
       "space": 1,
       "frontDoor": 0,
-      "tables": 3
+      "tables": 0
     },
     "src/services/session/resolution/resolve-session-defaults.ts": {
       "space": 1,
@@ -471,11 +401,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/session/turn-context/turn-context-redaction.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/workspace/index.ts": {
       "space": 2,
       "frontDoor": 0,
@@ -487,11 +412,6 @@
       "tables": 0
     },
     "src/services/workspace/workspace-gate.ts": {
-      "space": 4,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/workspace/workspace-reconciler.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0

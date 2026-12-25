@@ -2,7 +2,7 @@
  * DorkOS tools on the authenticated runtime listener, through the tools port
  * (spec `computer-side-starts-alone` §5.1, step C10-4).
  */
-import { MCP_SERVER_OPTIONS } from '../../core/capabilities/mcp-input/limits.js';
+import { MCP_SERVER_OPTIONS } from '@dorkos/shared/mcp-limits';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ZodObject, ZodType } from 'zod';
