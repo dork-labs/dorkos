@@ -227,7 +227,8 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
 /**
  * Whole domains a seat-bound caller meets as the person's only, each with why:
  * every capability in them reads or acts on chats, rooms or what was said in
- * them, and none is seat-checked. A row of {@link CHAT_CAPABILITIES} wins.
+ * them, and none is seat-checked. A row of {@link CHAT_CAPABILITIES} or
+ * {@link NOT_CHAT_CAPABILITIES} wins.
  *
  * @internal Exported for testing.
  */
@@ -308,14 +309,15 @@ export const NOT_CHAT_DOMAINS: Readonly<Record<string, string>> = {
 };
 
 /**
- * How a seat-bound caller meets a capability: its row, else its domain's
- * person answer, else `undefined` (no chat door).
+ * How a seat-bound caller meets a capability: its row, in either table, else
+ * its domain's person answer, else `undefined` (no chat door).
  *
  * @param capabilityId - The capability.
  */
 export function chatCapabilityAnswer(capabilityId: string): ChatCapabilityAnswer | undefined {
   const row = CHAT_CAPABILITIES[capabilityId];
   if (row !== undefined) return row;
+  if (NOT_CHAT_CAPABILITIES[capabilityId] !== undefined) return undefined;
   const domain = capabilityId.split('.')[0]!;
   return PERSON_DOMAINS[domain] === undefined ? undefined : 'person';
 }
@@ -336,12 +338,15 @@ export const MCP_CHAT_RESOURCES: Readonly<Record<string, 'seat'>> = {
 const READS_AS_ITS_READER =
   'reads chats as its reader, which shows a seat-bound caller its seats only';
 
+/** Why a program's claims on work need no row. */
+const OWN_CLAIMS = 'a program’s own claims, behind the program bar; no chat id or content';
+
 /** Why a lease's own calls need no row. */
 const LEASE_HOLDER = 'answers only the holder of the start lease, by its secret';
 
 /**
- * Capabilities that name a chat or return chat ids but need no row above,
- * each with why. The census reads these as answered.
+ * Capabilities that name a chat, return chat ids or sit in a person domain but
+ * need no row above, each with why. A row here wins over {@link PERSON_DOMAINS}.
  *
  * @internal Exported for testing.
  */
@@ -354,6 +359,10 @@ export const NOT_CHAT_CAPABILITIES: Readonly<Record<string, string>> = {
   'runtime-control.release': LEASE_HOLDER,
   'runtime-control.cancel': LEASE_HOLDER,
   'runtime-control.status': LEASE_HOLDER,
+  // The rest of `work-claims` is a chat's own; these three are a program's (DOR-5463).
+  'work-claims.create_program_claim': OWN_CLAIMS,
+  'work-claims.delete_program_claim': OWN_CLAIMS,
+  'work-claims.list_program_claims': OWN_CLAIMS,
 };
 
 /**

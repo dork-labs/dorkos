@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { composeCapabilityRegistryForDocs } from '../../../services/core/self-description/dorkos-registry.js';
 import {
   CHAT_CAPABILITIES,
+  chatCapabilityAnswer,
   chatDoorOf,
   MCP_CHAT_RESOURCES,
   NEW_CHAT_DOOR,
@@ -136,6 +137,16 @@ describe('chat doors census', () => {
             PERSON_DOMAINS[domainOf(id)] === undefined
         )
     ).toEqual([]);
+  });
+
+  it('leaves every door made for a program key open to one', () => {
+    const programDoors = registry.capabilities
+      .filter((c) => c.surfaces.http?.callerBar === 'program')
+      .map((c): string => c.id);
+    expect(programDoors.length).toBeGreaterThan(0);
+    expect(programDoors.filter((id) => chatCapabilityAnswer(id) !== undefined)).toEqual([]);
+    // The chats' own claims beside them stay the person's.
+    expect(chatCapabilityAnswer('work-claims.claim')).toBe('person');
   });
 
   it('checks each seat row on a field its input declares, and names only what exists', () => {
