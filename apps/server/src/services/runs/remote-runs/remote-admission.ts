@@ -19,6 +19,11 @@ export interface RemoteComputerState {
   readonly bootId: string | null;
   /** Whether its latest status says its outbox is full. */
   readonly outboxFull: boolean;
+  /**
+   * Whether it left a pause unacknowledged past its copy's end and has not
+   * answered one since (§5.6, W19): its runs wait `computer_not_ready`.
+   */
+  readonly unhealthy?: boolean;
 }
 
 /**
@@ -31,5 +36,6 @@ export function remoteComputerWait(state: RemoteComputerState): WaitReason | nul
   if (REMOTE_COMPUTER_MIN_FEATURES.some((feature) => !state.agreed.includes(feature))) {
     return 'computer_not_ready';
   }
+  if (state.unhealthy) return 'computer_not_ready';
   return state.outboxFull ? 'computer_busy' : null;
 }

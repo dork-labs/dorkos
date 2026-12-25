@@ -9,6 +9,7 @@
  */
 import type { RelayComputerFrame, RelayError } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
+import type { PauseConfigFrame } from '@dorkos/shared/wire/pause-config';
 import type { RulesRequestFrame, SignedRulesCopy } from '@dorkos/shared/wire/rules';
 import type { TurnControlRequest, TurnRequestFrame, TurnStartRun } from '@dorkos/shared/wire/turns';
 
@@ -78,7 +79,7 @@ export interface WireRulesHome {
 export interface WireRulesComputer {
   features(): readonly string[];
   handle(
-    frame: RulesRequestFrame | TurnRequestFrame,
+    frame: RulesRequestFrame | TurnRequestFrame | PauseConfigFrame,
     emit: (frame: RelayComputerFrame) => void
   ): void;
   /** Every start it accepted, as it got them. */

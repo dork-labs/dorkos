@@ -81,6 +81,7 @@ const PATHS: Record<AgentComputerFeature, Path> = {
   'computer.status.refusals': COMPUTER,
   'run.fact': COMPUTER,
   'records.put': COMPUTER,
+  'records.turn_held': COMPUTER,
   'asks.raise': COMPUTER,
   'agent.pause': CONTROL,
   'config.changed': CONTROL,

@@ -19,6 +19,7 @@ import type { ComputerReportSource } from '../wire-clients/status-reporter.js';
 import type { AgentComputerReadServer } from '../agent-computer-server.js';
 import type { AgentSyncServer } from '../agent-sync/agent-sync-server.js';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
+import type { PauseConfigFrame } from '@dorkos/shared/wire/pause-config';
 import type { TurnRequestFrame } from '@dorkos/shared/wire/turns';
 import type { KitServer } from '../wire-clients/kit-server.js';
 
@@ -88,13 +89,18 @@ export interface RelayDialerDeps {
   rules?: Pick<ComputerRules, 'features' | 'handle' | 'renew'>;
   /**
    * Takes the whole start of a turn (`turn.start` under `turn.start.run`, step
-   * W15), after its rules copy, and its stop, answers and chats' end (W16).
+   * W15), after its rules copy, and its stop, answers and chats' end (W16);
+   * and an agent's pause and resume and the config notice, for the computer
+   * face (W19, `PauseConfigServed` in `wire-clients/hub-served.ts`).
    * Composed by the computer entry (W20); none, the dialer names no turn
    * feature and every such request is refused by name.
    */
   turns?: {
     features(): readonly string[];
-    handle(frame: TurnRequestFrame, emit: (frame: RelayComputerFrame) => void): void;
+    handle(
+      frame: TurnRequestFrame | PauseConfigFrame,
+      emit: (frame: RelayComputerFrame) => void
+    ): void;
   };
   /**
    * Runs the home's kit calls on an agent-computer pin (step W13); named in
