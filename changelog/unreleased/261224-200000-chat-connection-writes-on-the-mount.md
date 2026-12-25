@@ -7,6 +7,7 @@ covers:
   - 'refactor(server): let the front-door bar guard eight more things'
   - 'refactor(server): let the front-door bar guard adding and removing a package source'
   - 'refactor(shared): list what a decision bar may guard besides permissions'
+  - "refactor(server): run a decision bar's declared subject on the mount"
 ---
 
 ### Changed
