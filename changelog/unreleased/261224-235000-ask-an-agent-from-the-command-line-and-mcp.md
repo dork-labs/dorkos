@@ -4,6 +4,7 @@ covers:
   - "fix(cli): dorkos ask says when it is the agent's token that was refused (DOR-5322)"
   - 'feat(runs): an approved send or stop over MCP keeps its caller (DOR-5323)'
   - 'fix(cli): dorkos ask and run speak for an agent only on its own server (DOR-5322)'
+  - 'fix(cli): dorkos run stop does not fail on a run that is still starting (DOR-5322)'
 ---
 
 ### Added

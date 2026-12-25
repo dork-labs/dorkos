@@ -80,7 +80,10 @@ async function runShow(args: RunArgs): Promise<number> {
   return 0;
 }
 
-/** Implements `dorkos run stop`: 0 when this call stopped it, else 1 with why. */
+/**
+ * Implements `dorkos run stop`: 0 when this call stopped it, or when the run is
+ * still starting and its stop is saved for then; else 1 with why.
+ */
 async function runStop(args: RunArgs): Promise<number> {
   const answer = await apiCall<RunHaltAnswer>('POST', `/api/runs/${args.runId}/halt`, {});
   if (args.json) printJson(answer);
@@ -88,7 +91,7 @@ async function runStop(args: RunArgs): Promise<number> {
   else if (answer.note) console.log(answer.note);
   else if (answer.status === 'settled') console.log('Not stopped: the run had already ended.');
   else console.log(`Not stopped: it is ${answer.status}.`);
-  return answer.stopped ? 0 : 1;
+  return answer.stopped || answer.status === 'starting' ? 0 : 1;
 }
 
 /**

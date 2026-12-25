@@ -305,6 +305,15 @@ describe('dorkos ask', () => {
 });
 
 describe('dorkos run stop', () => {
+  it('prints the note for a run still starting, whose stop is saved, and does not fail', async () => {
+    const note = 'It is still starting. It will be stopped once it has started.';
+    await serve((_req, res) =>
+      json(res, 200, { run: RUN_REF, status: 'starting', stopped: false, note })
+    );
+    expect(await runRunDispatcher(['stop', RUN_REF])).toBe(0);
+    expect(out).toBe(`${note}\n`);
+  });
+
   it('prints why a run was not stopped', async () => {
     await serve((_req, res) =>
       json(res, 200, {
