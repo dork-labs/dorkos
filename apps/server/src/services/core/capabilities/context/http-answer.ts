@@ -42,6 +42,8 @@ declare module '../registry.js' {
 class HttpAnswerPassMarker {
   /** What the handler gets. */
   readonly choice: HttpAnswerChoice;
+  /** Set once the registry accepted the call's input and handed the choice on. */
+  reached = false;
   #status: HttpSuccessStatus | undefined;
 
   constructor(http: HttpSurface) {
@@ -65,12 +67,13 @@ class HttpAnswerPassMarker {
 export type HttpAnswerPass = HttpAnswerPassMarker;
 
 /**
- * Mint the choice for one call, or `undefined` for a surface that declares none.
+ * Mint the choice for one call, or `undefined` for a surface that declares nothing about its
+ * answer. One that declares only headers gets it too, so the door knows the input was accepted.
  *
  * @param http - The capability's HTTP surface, if it has one.
  */
 export function mintHttpAnswer(http: HttpSurface | undefined): HttpAnswerPass | undefined {
-  return http?.successes ? new HttpAnswerPassMarker(http) : undefined;
+  return http?.successes || http?.answerHeaders ? new HttpAnswerPassMarker(http) : undefined;
 }
 
 /**
@@ -83,5 +86,7 @@ export function httpAnswerContext(supplied: { readonly httpAnswerPass?: unknown 
   readonly httpAnswer?: HttpAnswerChoice;
 } {
   const pass = supplied.httpAnswerPass;
-  return pass instanceof HttpAnswerPassMarker ? { httpAnswer: pass.choice } : {};
+  if (!(pass instanceof HttpAnswerPassMarker)) return {};
+  pass.reached = true;
+  return { httpAnswer: pass.choice };
 }

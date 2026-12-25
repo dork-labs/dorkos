@@ -5,6 +5,7 @@ covers:
   - 'refactor(api): closed lists for how a capability answers and what it learns of its caller'
   - "refactor(api): split a capability's input and answer out of the mount"
   - 'refactor(api): a capability may pick its success status per call'
+  - 'refactor(api): a capability may declare what its answer varies on'
 ---
 
 ### Changed

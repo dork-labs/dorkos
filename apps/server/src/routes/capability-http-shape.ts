@@ -6,7 +6,7 @@
  *
  * @module routes/capability-http-shape
  */
-import type { HttpSurface } from '@dorkos/shared/capabilities';
+import { HTTP_VARY_HEADERS, type HttpSurface } from '@dorkos/shared/capabilities';
 
 /**
  * Check one capability's declared answer and caller fields.
@@ -20,4 +20,13 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
     throw new Error(`Capability "${id}" ${why}.`);
   };
   if (http.successes?.length === 0) fail('declares per-call statuses, so it names at least one');
+  const headers = http.answerHeaders;
+  if (headers) {
+    if (http.noStore) fail('declares its answer headers and no-store: not both');
+    // Every `/api` answer varies on it already, and this replaces that header.
+    if (!headers.vary.includes('Origin')) fail('varies its answers, so on Origin too');
+    if (!headers.vary.every((name) => HTTP_VARY_HEADERS.includes(name))) {
+      fail('varies its answers on a header off the closed list');
+    }
+  }
 }

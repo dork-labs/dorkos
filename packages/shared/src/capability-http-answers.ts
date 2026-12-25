@@ -81,6 +81,14 @@ export const HTTP_CALLER_FACTS = [
 /** One of {@link HTTP_CALLER_FACTS}. */
 export type HttpCallerFact = (typeof HTTP_CALLER_FACTS)[number];
 
+/** Headers a capability's own path answers with ({@link HttpAnswerSurface.answerHeaders}). */
+export interface HttpAnswerHeaders {
+  /** The `Vary` names, `Origin` among them. */
+  vary: readonly HttpVaryHeader[];
+  /** The `Cache-Control` value, when the answer is one person's and must not be kept. */
+  cacheControl?: 'private, no-store';
+}
+
 /** The optional answer and caller fields of an `HttpSurface`. */
 export interface HttpAnswerSurface {
   /**
@@ -89,4 +97,6 @@ export interface HttpAnswerSurface {
    * no body. `/invoke` always answers a success `200`, whatever was picked.
    */
   successes?: readonly HttpSuccessStatus[];
+  /** Headers its own path answers with once the input was accepted, on a success and on a handler's refusal. */
+  answerHeaders?: HttpAnswerHeaders;
 }
