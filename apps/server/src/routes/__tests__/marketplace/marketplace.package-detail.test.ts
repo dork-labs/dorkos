@@ -7,7 +7,13 @@
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { InvalidPackageError } from '../../../services/marketplace/installer/errors.js';
+import { BoundaryError } from '../../../lib/boundary.js';
+import { MarketplaceNotFoundError } from '../../../services/marketplace/package-resolver.js';
+import { GitRemoteUnreachableError } from '../../../services/marketplace/lib/git/git-tree.js';
+import {
+  InvalidPackageError,
+  NEEDS_NEWER_DORKOS,
+} from '../../../services/marketplace/installer/errors.js';
 import {
   InvalidPackageNameError,
   PathEscapeError,
@@ -112,6 +118,63 @@ describe('GET /packages/:name', () => {
     const res = await h.get('/packages/broken');
     expect(res.status).toBe(400);
     expect(res.body.errors).toEqual(['bad manifest']);
+  });
+
+  // The mount rebuilds the marketplace's own problem (DOR-4978): each status, sentence and
+  // member the page reads arrives whole.
+  it.each([
+    [
+      new InvalidPackageError(['Needs DorkOS 9.9.9. This is 1.0.0.'], [NEEDS_NEWER_DORKOS]),
+      {
+        status: 400,
+        code: 'invalid_request',
+        detail: 'Needs DorkOS 9.9.9. This is 1.0.0.',
+        errors: ['Needs DorkOS 9.9.9. This is 1.0.0.'],
+        codes: [NEEDS_NEWER_DORKOS],
+      },
+    ],
+    [
+      new BoundaryError('/made-up/outside', 'OUTSIDE_BOUNDARY'),
+      { status: 403, code: 'outside_boundary', detail: 'Pick a folder DorkOS may use.' },
+    ],
+    [
+      new MarketplaceNotFoundError('made-up'),
+      {
+        status: 404,
+        code: 'not_found',
+        detail: "That marketplace isn't configured. Add it first.",
+      },
+    ],
+    [
+      new GitRemoteUnreachableError('https://example.test/made-up.git', 'refused'),
+      {
+        status: 502,
+        code: 'upstream_unavailable',
+        detail: "Couldn't reach the package's repository. Try again.",
+      },
+    ],
+    [
+      new Error('/made-up/home/path'),
+      {
+        status: 500,
+        code: 'internal_error',
+        detail: 'Something went wrong on the DorkOS side. Try again.',
+      },
+    ],
+  ])('answers %s as the marketplace words it', async (err, problem) => {
+    h.installer.preview.mockRejectedValue(err);
+    const res = await detail();
+    expect(res.status).toBe(problem.status);
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    const { type: _type, title: _title, ...said } = res.body;
+    expect(said).toEqual(problem);
+  });
+
+  it('refuses a repeated marketplace before anything is fetched', async () => {
+    const res = await h.get('/packages/sample-plugin?marketplace=a&marketplace=b');
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.issues.fieldErrors)).toEqual(['marketplace']);
+    expect(h.installer.preview).not.toHaveBeenCalled();
   });
 
   it('returns 400 when the installer refuses the marketplace address (DOR-1710)', async () => {

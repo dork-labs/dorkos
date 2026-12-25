@@ -7,7 +7,10 @@
  *
  * @module services/core/capabilities/__tests__/capability-conformance-samples
  */
-import { conformanceStartInputs } from './capability-conformance-starts.js';
+import {
+  conformanceShapeListDeps,
+  conformanceStartInputs,
+} from './capability-conformance-starts.js';
 import {
   conformanceConnectionSwitches,
   conformanceMountMoveSamples,
@@ -66,8 +69,8 @@ export function conformanceRestDeps(): Pick<
   return {
     // `GET /api/rooms` on the mount (DOR-4978): no rooms here, and no other community.
     roomListDeps: { list: async () => ({ rooms: [], warnings: [] }) },
-    // `GET /api/shapes` (DOR-4978): a data directory with no Shapes installed.
-    shapeListDeps: { dorkHome: '/nonexistent-conformance-home', activeShape: () => null },
+    // `GET /api/shapes` and its fork (DOR-4978): a data directory with no Shapes installed.
+    shapeListDeps: conformanceShapeListDeps,
     // The chat-connection setup reads on `/api/relay` (DOR-4978): nothing set up, routes starting.
     relaySetupReadDeps: {
       adapterManager: {
