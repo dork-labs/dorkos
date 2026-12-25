@@ -89,11 +89,13 @@ export * from './runs/turn-usage.js';
 export * from './runs/extension-start-intents.js';
 export * from './runs/run-background-work.js';
 export * from './runs/wake-registrations.js';
+export * from './runs/agent-sends.js';
 export * from './space-computers/space-computers.js';
 export * from './space-computers/wire-receipts.js';
 export * from './space-computers/computer-outbox.js';
 export * from './space-computers/chat-computer-bindings.js';
 export * from './space-computers/remote-chat-queue.js';
+export * from './space-computers/wire-pending-answers.js';
 
 export * from './session/room-seat-launch-requirements.js';
 export * from './session/room-seat-failures.js';

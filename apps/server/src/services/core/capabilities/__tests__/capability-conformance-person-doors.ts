@@ -69,6 +69,8 @@ export const conformancePersonDoorDeps: Pick<
       // The rescans (DOR-4978): nothing to scan, and no folder's mini apps change.
       requestRefresh: () => undefined,
       updateCwd: async () => ({ added: [], removed: [] }),
+      // One mini app's own reads and its server start: none is installed.
+      get: () => undefined,
     } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
     broadcastReloaded: () => undefined,
   },
@@ -176,7 +178,8 @@ export const conformancePersonDoorDeps: Pick<
     agentFolderOf: () => undefined,
     agentIdOf: () => undefined,
     agentNameOf: () => undefined,
-    roomOfChat: () => undefined,
+    pageRoomIdOf: () => undefined,
+    channelNamed: () => undefined,
     turnReadOutsideWords: () => false,
     recordMarkRefused: () => undefined,
     markOutside: () => undefined,

@@ -54,6 +54,8 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 
 const target = swappableServer();
 
@@ -116,6 +118,8 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
   }
 
   beforeEach(() => {
+    // Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+    everyKeyReachesAll();
     db = createTestDb();
     home = mkdtempSync(join(tmpdir(), 'dorkos-person-reads-'));
     // Real config and a real auth store: login off and no owner, as on a fresh install.
@@ -140,6 +144,7 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    installProgramReach(null);
     resetPermissionGate();
     resetCapabilityTierGate();
     resetAuditTrail();

@@ -160,6 +160,7 @@ let installed:
   | (RunRecord & {
       renew: ReturnType<typeof setInterval>;
       onResumed?: RunRecordOptions['onResumed'];
+      remote?: RunRecordOptions['remote'];
       stopResumes?: () => void;
     })
   | undefined;
@@ -475,7 +476,7 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
     }
   }, RUN_LEASE_RENEW_MS);
   renew.unref?.();
-  installed = { ...record, renew, ...(opts.onResumed ? { onResumed: opts.onResumed } : {}) };
+  installed = { ...record, renew, onResumed: opts.onResumed, remote: opts.remote };
   return store;
 }
 

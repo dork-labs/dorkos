@@ -67,6 +67,15 @@ export function conformanceMountMoveSamples(
       content: 'conformance',
       expectedHash: 'a-conformance-hash',
     },
+    // One mini app's own reads and its server start: no mini app is installed here.
+    'extensions.list_secrets': { id: 'conformance-ext' },
+    'extensions.list_settings': { id: 'conformance-ext' },
+    'extensions.list_decisions': { id: 'conformance-ext' },
+    'extensions.get_project_settings': {
+      id: 'conformance-ext',
+      project: '/made-up/conformance-project',
+    },
+    'extensions.init_server': { id: 'conformance-ext' },
     // Turning a chat connection back on, and keeping credits out of a chat's project.
     'relay.turn_on_connection': { id: 'conformance-connection' },
     'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },

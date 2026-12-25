@@ -13,7 +13,10 @@ import {
   type ConfigWriteRefusal,
 } from '../services/core/operator/config-write.js';
 import { deepMerge, sanitizedConfigSnapshot } from '../services/core/operator/config-patch.js';
-import { findOperatorOnlyPaths } from '../services/core/operator/config-write-policy.js';
+import {
+  findOperatorOnlyPaths,
+  OPERATOR_ONLY_CONFIG_ERROR,
+} from '../services/core/operator/config-write-policy.js';
 import { frontDoorSubjectOf } from '../services/core/operator/front-door-settings.js';
 import type {
   SettingsPatchCheck,
@@ -112,8 +115,16 @@ export function checkSettingsPatch(
   const dedicated = refuseDedicatedConfigPaths(patch);
   if (dedicated) return { refused: problemOf(dedicated) };
   const paths = findOperatorOnlyPaths(patch);
-  const refusal = paths.length > 0 ? request.configWrite?.refuseOperatorOnly(paths) : undefined;
-  if (refusal) return { refused: problemOf(refusal) };
+  if (paths.length > 0) {
+    // No bars to ask is a refusal, never a pass.
+    if (!request.configWrite) {
+      return {
+        refused: { status: 403, code: 'person_only', detail: OPERATOR_ONLY_CONFIG_ERROR },
+      };
+    }
+    const refusal = request.configWrite.refuseOperatorOnly(paths);
+    if (refusal) return { refused: problemOf(refusal) };
+  }
   const guarded = frontDoorStepUpPaths(patch);
   if (guarded.length === 0) return { held: false };
   const valid = UserConfigSchema.safeParse(

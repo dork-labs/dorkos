@@ -51,8 +51,12 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { AuditLog } from './audit-log.js';
 import type { AccountIds } from './account-ids.js';
 import { isPlainSessionId } from './plain-session-id.js';
-import { OWNER_READER, type AuditReader } from './visibility.js';
-import { canReadSession, type SessionVisibility } from './session-visibility.js';
+import { OWNER_READER, seatReader, type AuditReader } from './visibility.js';
+import {
+  canReadSession,
+  readableSessionIds,
+  type SessionVisibility,
+} from './session-visibility.js';
 import {
   readAuditEvent,
   readAuditQuery,
@@ -106,7 +110,8 @@ function requireAuditDeps(deps: CapabilityDeps): AuditDeps {
 /**
  * Who is reading, from the invocation context.
  *
- * An identified agent reads as itself. A call that presented an agent token
+ * A caller bound to its own seats (a key with `own` reach, or a peer: the
+ * context's `seatScope`) reads only the chats seated under it. An identified agent reads as itself. A call that presented an agent token
  * nobody could resolve, or an in-session call with no identity, is an agent
  * we cannot name: it reads as `unidentified`, which sees what any agent sees
  * and nothing private. Everything else (the app, a person's own API key or the
@@ -119,6 +124,8 @@ export function readerFor(
   audit: Pick<AuditDeps, 'accounts'>,
   context: CapabilityInvocationContext | undefined
 ): AuditReader {
+  // A key or peer bound to its seats reads only those chats, whatever header came beside it.
+  if (context?.seatScope) return seatReader(context.seatScope);
   if (context?.identity) {
     const accountId =
       audit.accounts?.forAgentIdentity(context.identity).accountId ?? 'unidentified';
@@ -146,6 +153,7 @@ function mayReadSession(audit: AuditDeps, reader: AuditReader, sessionId: string
 function readableTo(audit: AuditDeps, reader: AuditReader): ReadableSessions {
   return (sessionIds) => {
     if (reader.kind === 'owner') return new Set(sessionIds);
+    if (reader.kind === 'seat') return readableSessionIds(reader, sessionIds);
     const visibilities = audit.sessionVisibilities?.(sessionIds);
     return new Set(
       sessionIds.filter((id) => canReadSession(reader, visibilities?.get(id) ?? 'participants'))

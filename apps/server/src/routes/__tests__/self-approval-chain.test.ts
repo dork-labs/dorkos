@@ -35,7 +35,7 @@
  *
  * @vitest-environment node
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { PERSON_PROOF_HEADER, PERSON_SESSION_REQUIRED_CODE } from '@dorkos/shared/person-session';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -59,6 +59,13 @@ import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { env } from '../../env.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Keys here are from before the reach, which keep all chats (spec `send-to-an-agent` §8.5,
+// DOR-5325): this file pins each door's own answer to a key.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;

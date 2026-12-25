@@ -108,7 +108,13 @@ describe('continuing a chat on another runtime is a person’s alone', () => {
       403,
       'person_only',
     ],
-    ['the owner’s own API key', () => ({ authorization: `Bearer ${apiKey}` }), 403, 'person_only'],
+    // Spec right, expectation changes (§8.7): a new key has `own` reach, and a chat it has no seat in answers as missing.
+    [
+      'the owner’s own API key',
+      () => ({ authorization: `Bearer ${apiKey}` }),
+      404,
+      'session_not_found',
+    ],
   ] as const;
 
   const rows = routes.flatMap(([method, route, body]) =>

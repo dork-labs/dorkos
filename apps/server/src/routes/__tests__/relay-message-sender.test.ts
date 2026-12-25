@@ -34,6 +34,8 @@ import { countWhileRunning } from '../../services/core/turn-power/live-outsider-
 import { honoRequestFacts } from '../../http/request-facts.js';
 import { sessionLauncherOf } from '../session-launcher.js';
 import { relayRoutesListener } from './relay-routes-listener.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 
 const target = swappableServer();
 const SUBJECT = 'relay.agent.default.scout';
@@ -186,9 +188,12 @@ beforeAll(async () => {
 
 afterAll(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
+  installProgramReach(null);
 });
 
 beforeEach(() => {
+  // Spec right, setup changes (§8.7): this file tests the sender rule, so its key reaches all chats.
+  everyKeyReachesAll();
   configManager.set('auth', { enabled: false });
   relayCore = createRelayCore();
   launcherSeen = undefined;
@@ -246,7 +251,12 @@ describe('a relay message from someone other than the person', () => {
     expect(sent).toMatchObject({ subject: SUBJECT, from: 'relay.external.http' });
     const { __carriedTurnLimits: stamp, ...words } = sent!.payload as Record<string, unknown>;
     expect(words).toEqual({ content: 'hello' });
-    expect(stamp).toEqual({ carriedMarks: { outsider: true }, seal: expect.any(String) });
+    // A caller DorkOS cannot name runs at the lowest level, marked (DOR-5325).
+    expect(stamp).toEqual({
+      permissionCeiling: { asks: 'always', reach: 'read' },
+      carriedMarks: { outsider: true },
+      seal: expect.any(String),
+    });
   });
 
   it('spells out the outsider mark on a message from the outside address (DOR-5201)', async () => {
@@ -257,7 +267,7 @@ describe('a relay message from someone other than the person', () => {
     expect(stamp.carriedMarks).toEqual({ outsider: true });
     const { opts } = await runPublishedTurn();
     expect(opts.carriedMarks).toEqual({ outsider: true });
-    expect(opts.permissionCeiling).toBe('runtime-default');
+    expect(opts.permissionCeiling).toEqual(['runtime-default', { asks: 'always', reach: 'read' }]);
   });
 
   it('seals the limits it stamps for the address it sends from, and only that one', async () => {
@@ -407,7 +417,8 @@ describe('who the person is, pinned', () => {
       kind: 'unidentified',
     },
     { name: 'the owner’s cookie, a password asked', password: true, cookie: true, kind: 'person' },
-    { name: 'an API key, a password asked', password: true, apiKey: true, kind: 'unidentified' },
+    // A key is its program in every posture, and a program is not the person (DOR-5325).
+    { name: 'an API key, a password asked', password: true, apiKey: true, kind: 'program' },
     {
       name: 'the owner’s cookie and an agent token, a password asked',
       password: true,
@@ -427,7 +438,7 @@ describe('who the person is, pinned', () => {
     const from = published().map((p) => p.from);
     if (c.kind === 'person') expect(from).toEqual(['relay.human.console']);
     if (c.kind === 'agent') expect(from).toEqual([PORTER_SUBJECT]);
-    if (c.kind === 'unidentified') {
+    if (c.kind === 'unidentified' || c.kind === 'program') {
       expect(res.status).toBe(403);
       expect(from).toEqual([]);
     }

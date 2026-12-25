@@ -4,7 +4,9 @@
 // NOTE: this file resolves @dorkos/a2a-gateway from its built dist — run
 // `pnpm --filter @dorkos/a2a-gateway build` first, or a stale/missing dist
 // fails these tests with confusing module-resolution or assertion errors.
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { installProgramReach } from '../lib/program-reach/program-reach.js';
+import { installPrograms, keyUser } from '../lib/program-reach/__tests__/program-fixture.js';
 import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { honoListener, swappableServer } from '@dorkos/test-utils/listening-server';
@@ -126,6 +128,8 @@ interface BuildOptions {
   /** Per-minute RPC/card limits (default high enough not to trip in tests). */
   rpcMaxPerMinute?: number;
   cardMaxPerMinute?: number;
+  /** The caller the session gate resolved, when a test sends a key. */
+  user?: ReturnType<typeof keyUser>;
 }
 
 function buildTestApp(agents: AgentManifest[] = [], options: BuildOptions = {}) {
@@ -135,6 +139,10 @@ function buildTestApp(agents: AgentManifest[] = [], options: BuildOptions = {}) 
 
   const app = new Hono<ApiEnv>();
   app.use(apiRequestBody());
+  app.use(async (c, next) => {
+    if (options.user) c.set('user', options.user);
+    await next();
+  });
   // Mounted as the server mounts them: the spec path (AGENT_CARD_PATH) plus
   // the legacy alias, and everything under /a2a.
   app.route(
@@ -440,6 +448,22 @@ describe('A2A routes', () => {
   // -----------------------------------------------------------------------
   // POST /a2a/agents/:id (per-agent JSON-RPC — deterministic binding, F5)
   // -----------------------------------------------------------------------
+
+  describe('a key that reaches its own chats only', () => {
+    afterEach(() => installProgramReach(null));
+
+    it('is refused the task doors, and still reads the cards', async () => {
+      installPrograms([{ id: 'key-own', row: { reach: 'own' } }]);
+      const { app } = buildTestApp([AGENT_ALPHA], { user: keyUser('key-own') });
+      const target = fixtureTarget.mount(app);
+      const rpc = { jsonrpc: '2.0', id: 1, method: 'tasks/get', params: { id: 'task-1' } };
+      expect((await request(target).post('/a2a').send(rpc)).status).toBe(403);
+      expect((await request(target).post(`/a2a/agents/${AGENT_ALPHA.id}`).send(rpc)).status).toBe(
+        403
+      );
+      expect((await request(target).get('/.well-known/agent-card.json')).status).toBe(200);
+    });
+  });
 
   describe('POST /a2a/agents/:id', () => {
     it('returns a JSON-RPC 404 error for an unknown agent', async () => {

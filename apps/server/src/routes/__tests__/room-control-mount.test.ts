@@ -14,7 +14,7 @@
  * @vitest-environment node
  */
 import { createHash } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { Test } from '@dorkos/test-utils/supertest';
@@ -36,6 +36,12 @@ import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { roomRoute } from '../room-route.js';
 import { ANA_PATH, roomAuthorInstall, type CallerKind } from './room-author-harness.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 /** The four deleted hand routes, as they were. */
 function deletedHandRoutes(): Hono<ApiEnv> {

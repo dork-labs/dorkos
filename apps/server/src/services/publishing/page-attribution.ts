@@ -9,27 +9,48 @@
  * unless DorkOS Publish deleted it since. A page the app has no record of
  * answers `null` for all three: its kind is not guessed.
  *
+ * The room is the one stamped on that version, a stamped "none" included; its
+ * name is read now. A version saved before rooms were stamped has its room
+ * worked out here, the same way a stamp is.
+ *
  * @module services/publishing/page-attribution
  */
 import type { PublishPage } from '@dork-labs/cloud-api';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
 import type { PageAttribution, PageRow } from '@dorkos/shared/publishing-schemas';
 
-import type { PageRecord } from './page-records.js';
+import { logError, logger } from '../../lib/logger.js';
+import type { PageRecord, VersionProvenance } from './page-records.js';
 import type { PublishingDeps } from './publishing-deps.js';
 import { pageRowOf } from './page-view.js';
 
 /** The name lookups attribution reads. */
-export type AttributionDeps = Pick<PublishingDeps, 'agentNameOf' | 'roomOfChat'>;
+export type AttributionDeps = Pick<PublishingDeps, 'agentNameOf' | 'pageRoomIdOf' | 'channelNamed'>;
 
 /** No record: nothing is known. */
 const UNKNOWN: PageAttribution = { publisher: null, room: null, kind: null };
 
 /** The id inside a `dork:<kind>:<id>` reference, or `undefined` for another kind. */
-function idOf(ref: string | null, kind: 'agent' | 'chat'): string | undefined {
+function idOf(ref: string | null, kind: 'agent' | 'chat' | 'room'): string | undefined {
   if (!ref) return undefined;
   const parsed = parseDorkReference(ref, kind);
   return parsed.ok ? parsed.value.id : undefined;
+}
+
+/**
+ * The room a version counts for: its stamp, or the same lookup for one saved without a stamp.
+ * A lookup that fails only leaves the row without a room.
+ */
+function roomOf(deps: AttributionDeps, saved: VersionProvenance): PageAttribution['room'] {
+  const chatId = idOf(saved.chat, 'chat');
+  try {
+    const roomId =
+      saved.room === undefined ? chatId && deps.pageRoomIdOf(chatId) : idOf(saved.room, 'room');
+    return (roomId && deps.channelNamed(roomId)) || null;
+  } catch (error) {
+    logger.warn('[publishing] could not read which room a page counts for', logError(error));
+    return null;
+  }
 }
 
 /**
@@ -49,17 +70,25 @@ export function attributionOf(
   // A person, or an agent no longer registered here, is no publisher the list can name.
   const agentId = idOf(first.savedBy, 'agent');
   const name = agentId ? deps.agentNameOf(agentId) : undefined;
-  const chatId = idOf(first.chat, 'chat');
   return {
     publisher: agentId && name ? { agentId, name } : null,
-    room: (chatId && deps.roomOfChat(chatId)) || null,
+    room: roomOf(deps, first),
     kind,
+  };
+}
+
+/** A lookup that asks once for each id. */
+function once<T>(read: (id: string) => T): (id: string) => T {
+  const known = new Map<string, T>();
+  return (id) => {
+    if (!known.has(id)) known.set(id, read(id));
+    return known.get(id) as T;
   };
 }
 
 /**
  * The attribution for a list of pages from one read of the records, each
- * agent and chat looked up once.
+ * agent, chat and room looked up once.
  *
  * @param deps - The agent and room name lookups.
  * @param records - Every record, by page id.
@@ -68,17 +97,10 @@ export function attributionLookup(
   deps: AttributionDeps,
   records: Readonly<Record<string, PageRecord>>
 ): (pageId: string) => PageAttribution {
-  const names = new Map<string, string | undefined>();
-  const rooms = new Map<string, ReturnType<AttributionDeps['roomOfChat']>>();
   const cached: AttributionDeps = {
-    agentNameOf: (id) => {
-      if (!names.has(id)) names.set(id, deps.agentNameOf(id));
-      return names.get(id);
-    },
-    roomOfChat: (id) => {
-      if (!rooms.has(id)) rooms.set(id, deps.roomOfChat(id));
-      return rooms.get(id);
-    },
+    agentNameOf: once(deps.agentNameOf),
+    pageRoomIdOf: once(deps.pageRoomIdOf),
+    channelNamed: once(deps.channelNamed),
   };
   return (pageId) => attributionOf(cached, records[pageId]);
 }

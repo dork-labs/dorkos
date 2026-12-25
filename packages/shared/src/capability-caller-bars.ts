@@ -369,6 +369,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send the chat as `sessionId`.',
   // Saving settings with a body that is not an object (`config.update`, DOR-4978).
   'Request body must be a JSON object',
+  // One mini app's own reads and its server start (`extension-store-capabilities.ts`, DOR-4978).
+  'Use an extension id in lowercase, like my-extension.',
+  'Use a valid extension ID.',
+  'Send ?project=<folder>.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

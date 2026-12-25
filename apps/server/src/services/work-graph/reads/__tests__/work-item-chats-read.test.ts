@@ -7,7 +7,7 @@
  * private spans on the same days read as one, with no count; and a span handed
  * over to a chat the reader may not read ends on the day, naming no one.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { WorkClaimService } from '../../../conversations/claims/work-claim-service.js';
 import { recordChatClaim } from '../../index.js';
 import {
@@ -21,6 +21,12 @@ import {
   stores,
   useWorkGraphReads,
 } from './work-graph-reads-fixture.js';
+import { installProgramReach } from '../../../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): these lists are the person's for an `own` key; this file reads as a key with `all`.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 useWorkGraphReads();
 

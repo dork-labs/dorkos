@@ -22,6 +22,7 @@ import type { ComputerReportRuns } from '../../computer-status/computer-reports.
 import type { RulesChannel } from '../../rules-copy/home-rules.js';
 import { buildPromptBlocks, type PromptBlockFacts } from '../prompt-blocks.js';
 import { RemoteComputerFace, type RemoteStart } from '../remote-face.js';
+import { NO_CARDS, ackedRules } from './face-deps.js';
 
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
@@ -115,7 +116,8 @@ function faceOver(channel: RulesChannel, latest: ComputerReportRuns | null = nul
   return new RemoteComputerFace({
     channel: () => channel,
     latest: () => latest,
-    rules: { putRules: async () => ({ ok: true, version: 1 }) },
+    rules: ackedRules(),
+    ...NO_CARDS,
   });
 }
 
@@ -127,7 +129,9 @@ function decodedOnComputer(text: string): TurnPromptBlocks {
   );
   link.read(JSON.stringify({ type: 'features', features: ['turn.start', 'turn.start.run'] }));
   const read = link.read(text);
-  if (read.kind !== 'turn') throw new Error(`The computer read ${read.kind}, not a turn start`);
+  if (read.kind !== 'turn' || read.frame.request.op !== 'turn.start') {
+    throw new Error(`The computer read ${read.kind}, not a turn start`);
+  }
   return read.frame.request.blocks;
 }
 

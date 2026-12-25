@@ -41,6 +41,7 @@ import type {
   PublishCopyRequest,
 } from '../copy-port.js';
 import { createPageRecordStore, pageDomain, publishingDomain } from '../index.js';
+import '../../../__tests__/wire-member-directory.js';
 import type { PageRecordStore } from '../page-records.js';
 import type { PublishingDeps } from '../publishing-deps.js';
 import { testDocThread } from './doc-thread-fixture.js';
@@ -275,7 +276,8 @@ export class PageHarness {
         agentFolderOf: (id) => agents[id],
         agentIdOf: (folder) => Object.entries(agents).find(([, at]) => at === folder)?.[0],
         agentNameOf: (id) => (agents[id] ? `Agent ${id}` : undefined),
-        roomOfChat: () => undefined,
+        pageRoomIdOf: () => undefined,
+        channelNamed: () => undefined,
         turnReadOutsideWords: () => this.readOutside,
         recordMarkRefused: () => undefined,
         markOutside: (context) => void this.marked.push(context),

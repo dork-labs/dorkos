@@ -6,12 +6,18 @@
  * span (days, no note, no name); a removed key's span reads as a removed program; and no reader
  * ever sees a key's id or first characters.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, afterEach } from 'vitest';
 import { apikey, eq } from '@dorkos/db';
 import { ProgramClaimService } from '../../../conversations/claims/program-claim-service.js';
 import { WorkClaimService } from '../../../conversations/claims/work-claim-service.js';
 import { recordChatClaim, recordProgramClaim } from '../../index.js';
 import { bind, get, invoke, SCOUT, stores, useWorkGraphReads } from './work-graph-reads-fixture.js';
+import { installProgramReach } from '../../../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): these lists are the person's for an `own` key; this file reads as a key with `all`.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 useWorkGraphReads();
 

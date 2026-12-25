@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e7ece745-5409-43d6-be6e-06599d6ee295",
-  "prevId": "f35df385-f2cc-44dd-9ce7-d87825c37e0d",
+  "id": "cfeee6c8-7254-463d-b2bf-c32c7d024528",
+  "prevId": "370d5f63-1116-4dda-9416-9023f59a09e8",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -18881,6 +18881,218 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "agent_send_seats": {
+      "name": "agent_send_seats",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "caller_kind": {
+          "name": "caller_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "caller_key": {
+          "name": "caller_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_key": {
+          "name": "conversation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "agent_send_seats_one_per_key": {
+          "name": "agent_send_seats_one_per_key",
+          "columns": [
+            "agent_id",
+            "caller_key",
+            "conversation_key"
+          ],
+          "isUnique": true,
+          "where": "\"agent_send_seats\".\"conversation_key\" IS NOT NULL"
+        },
+        "agent_send_seats_session": {
+          "name": "agent_send_seats_session",
+          "columns": [
+            "session_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "agent_send_seats_caller_kind": {
+          "name": "agent_send_seats_caller_kind",
+          "value": "\"agent_send_seats\".\"caller_kind\" IN ('person', 'program', 'agent', 'peer')"
+        },
+        "agent_send_seats_caller_key": {
+          "name": "agent_send_seats_caller_key",
+          "value": "length(\"agent_send_seats\".\"caller_key\") > length(\"agent_send_seats\".\"caller_kind\") + 1 AND substr(\"agent_send_seats\".\"caller_key\", 1, length(\"agent_send_seats\".\"caller_kind\") + 1) = \"agent_send_seats\".\"caller_kind\" || ':'"
+        },
+        "agent_send_seats_conversation_key": {
+          "name": "agent_send_seats_conversation_key",
+          "value": "\"agent_send_seats\".\"conversation_key\" IS NULL OR length(\"agent_send_seats\".\"conversation_key\") > 0"
+        }
+      }
+    },
+    "agent_sends": {
+      "name": "agent_sends",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "seat_id": {
+          "name": "seat_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "caller_key": {
+          "name": "caller_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "caller_kind": {
+          "name": "caller_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "conversation_key": {
+          "name": "conversation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "agent_sends_run": {
+          "name": "agent_sends_run",
+          "columns": [
+            "run_id"
+          ],
+          "isUnique": true
+        },
+        "agent_sends_seat": {
+          "name": "agent_sends_seat",
+          "columns": [
+            "seat_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "agent_sends_caller_kind": {
+          "name": "agent_sends_caller_kind",
+          "value": "\"agent_sends\".\"caller_kind\" IN ('person', 'program', 'agent', 'peer')"
+        },
+        "agent_sends_request_hash": {
+          "name": "agent_sends_request_hash",
+          "value": "length(\"agent_sends\".\"request_hash\") = 64 AND \"agent_sends\".\"request_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "agent_sends_content": {
+          "name": "agent_sends_content",
+          "value": "length(\"agent_sends\".\"content\") > 0"
+        }
+      }
+    },
     "turn_usage": {
       "name": "turn_usage",
       "columns": {
@@ -19799,6 +20011,75 @@
           "value": "\"remote_chat_queue\".\"state\" in ('queued', 'in_turn', 'restored')"
         }
       }
+    },
+    "wire_pending_answers": {
+      "name": "wire_pending_answers",
+      "columns": {
+        "host_id": {
+          "name": "host_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "boot_id": {
+          "name": "boot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ask_id": {
+          "name": "ask_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "input_digest": {
+          "name": "input_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "response": {
+          "name": "response",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "given_at": {
+          "name": "given_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "wire_pending_answers_host_id_boot_id_run_id_ask_id_pk": {
+          "columns": [
+            "host_id",
+            "boot_id",
+            "run_id",
+            "ask_id"
+          ],
+          "name": "wire_pending_answers_host_id_boot_id_run_id_ask_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     }
   },
   "views": {},

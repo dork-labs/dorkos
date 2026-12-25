@@ -41,6 +41,7 @@ import { parseResumeCursor } from '../lib/stream-cursor.js';
 import { logger } from '../lib/logger.js';
 import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { readerOfRequest } from './audit-reader.js';
+import { holdsSeat, seatScopeOf } from '../lib/program-reach/program-reach.js';
 
 /** Matches `/api/sessions/:id/events`, capturing the session id. */
 const SESSION_EVENTS_PATH = /^\/api\/sessions\/([^/]+)\/events$/;
@@ -78,13 +79,13 @@ export const sessionEventsRoute: UpgradeRoute = {
     if (!sessionId) return refuse(400, 'Invalid session ID');
     // The same read check as the SSE handler: a person's own chat is not an
     // agent's to watch, and reads as not found (spec `audit-trail` §3.4).
-    if (
-      !readableSessionIds(readerOfRequest(upgradeCaller(headers, locals)), [sessionId]).has(
-        sessionId
-      )
-    ) {
+    const caller = upgradeCaller(headers, locals);
+    if (!readableSessionIds(readerOfRequest(caller), [sessionId]).has(sessionId)) {
       return refuse(404, 'Session not found');
     }
+    // A key with `own` reach watches only the chats seated under it (DOR-5325).
+    const scope = seatScopeOf(caller);
+    if (scope && !holdsSeat(scope, sessionId)) return refuse(404, 'Session not found');
 
     const cwdParam = url.searchParams.get('cwd') || undefined;
     /** Judge one directory against the boundary; a refusal is the decision. */

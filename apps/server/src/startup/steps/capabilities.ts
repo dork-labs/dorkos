@@ -304,7 +304,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
       providerKeyDeps: connectorRoutes.providers,
-      ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
+      // DOR-4978: the stores live where the extension routes keep them.
+      ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions?.dorkHome),
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).

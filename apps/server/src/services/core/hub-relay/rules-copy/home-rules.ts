@@ -26,13 +26,22 @@
  * - **Only the turn's end signs a background copy.** A `background` put that
  *   no {@link HomeRules.endTurn} made is refused (`no_turn_end`) and nothing
  *   is sent; a background view the home holds no turn end for is never
- *   renewed, and is forgotten. W16 owns calling `endTurn` for a remote run.
+ *   renewed, and is forgotten. W17 owns calling `endTurn` for a remote run (G13).
  *   Every background put, a change's re-put included, is signed as a renewal
  *   is: the time left now, for no longer than that, and refused
  *   (`deadline_passed`) once the deadline has passed.
  * - **Unacknowledged** ({@link HomeRules.onUnacknowledged}): a put refused,
- *   timed out or answered wrongly is told to each listener. W16 wires the
- *   5-second `turn.stop` to it.
+ *   timed out or answered wrongly is told to each listener. A stricter change
+ *   (`stricter`, a pushed copy that tightens a live run) is told after
+ *   {@link STRICTER_ACK_MS} with no acknowledgement while the channel is up,
+ *   or at once when the computer refuses it; startup stops the run then
+ *   (`turn.stop`, W16). A stricter change lost because the channel was down
+ *   is not told: the computer keeps its old copy until that copy's life ends.
+ * - **Sent again at the same version** ({@link HomeRules.resendUnacknowledged},
+ *   W16, D6, D17): the last put of each run the computer never acknowledged
+ *   is kept, byte for byte, while the home's view of that copy lives, and
+ *   sent again when the computer is back; the computer takes identical bytes
+ *   at the same version once.
  *
  * @module services/core/hub-relay/rules-copy/home-rules
  */
@@ -42,6 +51,7 @@ import {
   RULES_COPY_MAX_LIFE_MS,
   encodeRulesFrame,
   parseRulesAnswer,
+  type RulesCopy,
   type RulesDrop,
   type RulesPut,
   type SignedRulesCopy,
@@ -67,13 +77,36 @@ export type RulesChannel = Pick<HubComputerConnection, 'computerId' | 'sendContr
 /** The features a rules request needs. */
 const RULES_FEATURES: readonly AgentComputerFeature[] = ['rules.copy'];
 
+/** How long a stricter change waits for its acknowledgement while the channel is up (§5.6). */
+const STRICTER_ACK_MS = 5_000;
+
 /** A put the computer did not acknowledge. */
 export interface UnacknowledgedPut {
   readonly computerId: string;
   readonly runId: string;
   readonly version: number;
   readonly error: RelayError;
+  /** Whether it tightened a live run: then the run is stopped (§5.6). */
+  readonly stricter: boolean;
 }
+
+/** One put on its way to the computer, kept until it is acknowledged. */
+interface SentPut {
+  readonly computerId: string;
+  readonly request: RulesPut;
+  readonly copy: RulesCopy;
+  readonly stricter: boolean;
+}
+
+/** A stricter change with no acknowledgement in time. */
+const STRICTER_NOT_ACKNOWLEDGED: RelayError = {
+  status: 504,
+  code: 'internal',
+  message: 'The computer did not acknowledge a stricter rules copy in time.',
+};
+
+/** Whether an error says the channel was down, so nothing reached the computer to refuse. */
+const channelDown = (error: RelayError) => error.status === 503;
 
 /** The background work a run's turn ended with. */
 export interface TurnEndWork {
@@ -102,6 +135,8 @@ export class HomeRules {
   private readonly listeners = new Set<(put: UnacknowledgedPut) => void>();
   /** When each background copy's turn ended, on the steady clock, by run. */
   private readonly turnEnds = new Map<string, number>();
+  /** Each run's last put the computer has not acknowledged yet. */
+  private readonly unacked = new Map<string, SentPut>();
 
   /**
    * Build the home's rules over its ports.
@@ -122,11 +157,13 @@ export class HomeRules {
    * @param channel - The computer's live connection.
    * @param run - What the copy is for.
    * @param lifeMs - The copy's life; 5 minutes by default, and a background copy's never past its deadline.
+   * @param options - `stricter` for a pushed copy that tightens a live run.
    */
   async putRules(
     channel: RulesChannel,
     run: RulesCopyRun,
-    lifeMs: number = RULES_COPY_MAX_LIFE_MS
+    lifeMs: number = RULES_COPY_MAX_LIFE_MS,
+    options: { readonly stricter?: boolean } = {}
   ): Promise<RulesSendResult> {
     // Only the turn's end signs a background copy: it records the end first.
     if (run.phase === 'background' && !this.turnEnds.has(run.runId)) {
@@ -140,18 +177,61 @@ export class HomeRules {
     const { copy } = signed.value;
     const request: RulesPut = { op: 'rules.put', ...signed.value.signed };
     this.views.note(copy);
+    const put = { computerId: channel.computerId, request, copy, stricter: !!options.stricter };
+    return this.send(channel, put);
+  }
+
+  /**
+   * Send again, byte for byte, each run's last put on this computer that it
+   * never acknowledged, while the home's view of that copy still lives: the
+   * computer is back (W16, D6, D17). A stricter one waits
+   * {@link STRICTER_ACK_MS} for its acknowledgement again.
+   *
+   * @param channel - The computer's live connection.
+   */
+  async resendUnacknowledged(channel: RulesChannel): Promise<void> {
+    for (const put of [...this.unacked.values()]) {
+      if (put.computerId !== channel.computerId) continue;
+      if (this.views.live(put.copy.runId)?.version !== put.copy.version) {
+        this.unacked.delete(put.copy.runId);
+        continue;
+      }
+      await this.send(channel, put);
+    }
+  }
+
+  /** Send one put and wait for its acknowledgement, keeping it until then. */
+  private async send(channel: RulesChannel, put: SentPut): Promise<RulesSendResult> {
+    const { request, copy } = put;
+    this.unacked.set(copy.runId, put);
+    const tell = (error: RelayError) =>
+      this.unacknowledged({
+        computerId: put.computerId,
+        runId: copy.runId,
+        version: copy.version,
+        error,
+        stricter: put.stricter,
+      });
+    let told = false;
+    const timer = put.stricter
+      ? setTimeout(() => {
+          told = true;
+          tell(STRICTER_NOT_ACKNOWLEDGED);
+        }, STRICTER_ACK_MS)
+      : undefined;
+    timer?.unref?.();
     const answer = await channel.sendControl(
       RULES_FEATURES,
       (id) => encodeRulesFrame(id, request),
       (body) => parseRulesAnswer(request, body)
     );
-    if (answer.ok) return { ok: true, version: copy.version };
-    this.unacknowledged({
-      computerId: channel.computerId,
-      runId: run.runId,
-      version: copy.version,
-      error: answer.error,
-    });
+    clearTimeout(timer);
+    if (answer.ok) {
+      if (this.unacked.get(copy.runId) === put) this.unacked.delete(copy.runId);
+      return { ok: true, version: copy.version };
+    }
+    // A stricter change the channel never carried stops nothing: it is sent again on return.
+    if (!told && !(put.stricter && channelDown(answer.error))) tell(answer.error);
     return answer;
   }
 
@@ -164,6 +244,7 @@ export class HomeRules {
   async dropRules(channel: RulesChannel, runId: string): Promise<RulesSendResult> {
     this.views.drop(runId);
     this.turnEnds.delete(runId);
+    this.unacked.delete(runId);
     const request: RulesDrop = { op: 'rules.drop', runId };
     const answer = await channel.sendControl(
       RULES_FEATURES,

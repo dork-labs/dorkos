@@ -28,6 +28,7 @@ import type {
   RemoteStartOutcome,
 } from '../../../core/hub-relay/remote-face/remote-face.js';
 import type { TurnRun } from '../../run-store.js';
+import { writeStopReceipt } from '../../run-stops.js';
 import {
   remoteComputerWait,
   type RemoteComputerState,
@@ -148,13 +149,63 @@ export async function remoteHandTo(
 
   try {
     const face = remote.faceFor(placement.computerId);
-    const start = remote.startOf(run, sent, placement.computerId);
-    let step = remoteHandOverStep(await sendOnce(face, start), false);
-    if (step.kind === 'resend') step = remoteHandOverStep(await sendOnce(face, start), true);
+    // A stop recorded on the run before its start leaves keeps it on the home (W16).
+    const start = {
+      ...remote.startOf(run, sent, placement.computerId),
+      stopped: () => stoppedOnHome(deps, run.id),
+    };
+    let outcome = await sendOnce(face, start);
+    let step = remoteHandOverStep(outcome, false);
+    if (step.kind === 'resend') {
+      outcome = await sendOnce(face, start);
+      step = remoteHandOverStep(outcome, true);
+    }
+    // A stop recorded while the start was on its way reaches the computer now (W16).
+    if (heldThere(outcome)) await stopLateStops(deps, remote, face, { run, send });
     return applyStep(deps, remote, face, { run, send }, step, retry);
   } catch {
     // Past `starting` the start may have left: the computer's status decides, never a cancel.
     return { kind: 'await' };
+  }
+}
+
+/** Whether a person's stop was recorded on the run on the home. */
+function stoppedOnHome(deps: StartTurnDeps, runId: string): boolean {
+  return (deps.runs.get(runId)?.endingDetail.stopRequests ?? []).some((ask) => ask.via === 'stop');
+}
+
+/** Whether the computer took the start, or already held it. */
+function heldThere(outcome: RemoteStartOutcome): boolean {
+  if (outcome.kind !== 'answered') return false;
+  const { answer } = outcome;
+  return 'accepted' in answer || answer.refused === 'already_held';
+}
+
+/**
+ * A stop recorded on the run while its start was on its way, after the face's
+ * last check and before the computer answered, that no door has sent yet:
+ * the port's own stop leaves a `starting` run to its start. Sent now, as the
+ * computer holds the run, with its receipt on the request; only while the run
+ * is still the `starting` this very send wrote. A person's stop is never
+ * dropped.
+ */
+async function stopLateStops(
+  deps: StartTurnDeps,
+  remote: RemoteStartDeps,
+  face: RemoteComputerFace,
+  attempt: { run: TurnRun; send: number }
+): Promise<void> {
+  const { run, send } = attempt;
+  const now = deps.runs.get(run.id);
+  if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return;
+  if (!remote.leases.isCurrentSend(run.id, send)) return;
+  const unsent = (now.endingDetail.stopRequests ?? []).filter(
+    (ask) => ask.via === 'stop' && ask.outcome === undefined
+  );
+  if (unsent.length === 0) return;
+  const receipt = await face.stop(run.id);
+  for (const ask of unsent) {
+    writeStopReceipt(deps.runs, { runId: run.id, at: ask.at, via: ask.via }, receipt);
   }
 }
 
@@ -194,6 +245,10 @@ function applyStep(
     const now = deps.runs.get(run.id);
     if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return false;
     if (!remote.leases.isCurrentSend(run.id, send)) return false;
+    // `cancel` answers false only for an extension start it defers or cannot own
+    // (`deferCancel`, `unownedStart`). Neither reaches here: only an extension
+    // start has a start owner, `handTo` never asks `remoteHandTo` for a run with
+    // one, and an extension start with no intent is cancelled, never deferred.
     if (step.kind === 'cancel') return deps.starts.cancel(run.id, step.why);
     deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
     return true;

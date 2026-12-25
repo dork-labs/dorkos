@@ -11,7 +11,7 @@
  * standing up an HTTP server to reach it would test the upgrade router (which
  * has its own suite) rather than this.
  */
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
 import type { WebSocket } from 'ws';
 import { decodeDorkOsEventFrame, type DorkOsEventFrame } from '@dorkos/shared/dorkos-event-frame';
 import { SSE } from '../../config/constants.js';
@@ -34,6 +34,13 @@ import {
   type RawSessionEvent,
 } from '../../services/session/session-state-projector.js';
 import type { UpgradeAttempt } from '../../services/core/streams/upgrade-router.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Keys here are from before the reach, which keep all chats (spec `send-to-an-agent` §8.5,
+// DOR-5325): this file pins each door's own answer to a key.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 const ERRORED_ID = '88888888-8888-4888-8888-888888888888';
 const IDLE_ID = '99999999-9999-4999-8999-999999999999';
