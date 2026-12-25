@@ -7,7 +7,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { createDb } from '@dorkos/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { writeProgramKey } from '../program-keys.js';
 import {
@@ -52,7 +51,7 @@ async function tool(who: string, name: string, args: object): Promise<string> {
       jsonrpc: '2.0',
       id: 1,
       method: 'tools/call',
-      params: { name, arguments: { agent_id: agentId, ...args } },
+      params: { name, arguments: args },
     },
     { ...callers[who], 'mcp-protocol-version': '2025-03-26' }
   );
@@ -78,15 +77,7 @@ beforeAll(async () => {
   server = await bootComposedServer();
   const dbPath = path.join(server.dorkHome, 'dork.db');
   await writeProgramKey(dbPath, 'made-up-own');
-  await writeProgramKey(dbPath, 'made-up-all');
-  const db = createDb(dbPath);
-  db.$client
-    .prepare(
-      `INSERT INTO program_callers (key_id, level_json, words_trusted, reach, updated_at)
-       VALUES ('key-made-up-all', NULL, 0, 'all', 'now')`
-    )
-    .run();
-  db.$client.close();
+  await writeProgramKey(dbPath, 'made-up-all', 'all');
   const seeded = await send('POST', '/api/test/seed-agent', {
     slot: 'shared',
     instance: `setup-${randomUUID().slice(0, 8)}`,
@@ -114,7 +105,9 @@ describe('an agent’s setup', () => {
   it.each(['own', 'peer'])('is the person’s only as a tool: %s', async (who) => {
     const before = files();
     for (const [name, args] of TOOLS) {
-      expect(await tool(who, name, args), name).toContain('"person_only"');
+      expect(await tool(who, name, { agent_id: agentId, ...args }), name).toContain(
+        '"person_only"'
+      );
     }
     expect(files()).toEqual(before);
   });
@@ -134,10 +127,49 @@ describe('an agent’s setup', () => {
     expect(files()).toEqual(before);
   });
 
+  it('leaves a mini app’s routes to the person and a live agent', async () => {
+    const at = '/api/ext/made-up-app/items';
+    expect((await send('GET', at, undefined, callers.own)).status).toBe(403);
+    // Past the reach, an app that is not installed is not found.
+    const beside = { ...callers.own, 'x-dorkos-agent': callers.agent!['x-dorkos-agent']! };
+    for (const headers of [callers.all, beside, {}]) {
+      expect((await send('GET', at, undefined, headers)).status).toBe(404);
+    }
+  });
+
+  it('holds a tool call with no token to what the local token opens, at this computer only', async () => {
+    for (const [name, args] of [
+      ['tasks_list', {}],
+      ['tasks_get_run_history', { schedule_id: 'made-up' }],
+      ['activity_list', {}],
+      ['agents_recent_activity', {}],
+    ] as const) {
+      const call = {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      };
+      const elsewhere: Record<string, string>[] = [
+        { 'x-forwarded-for': '203.0.113.9' },
+        { origin: 'https://made-up.example' },
+        { origin: 'null' },
+      ];
+      for (const headers of elsewhere) {
+        const refused = await send('POST', '/mcp', call, headers);
+        expect(refused.status, `${name} ${JSON.stringify(headers)} ${refused.text}`).toBeOneOf([
+          401, 403,
+        ]);
+      }
+      expect(await tool('nobody', name, args), name).toContain('"person_only"');
+    }
+    expect(await tool('nobody', 'get_server_info', {})).not.toContain('person_only');
+  });
+
   it.each(['all', 'agent'])('stays open to the others: %s', async (who) => {
-    expect(await tool(who, 'get_agent', {})).toContain(agentId);
+    expect(await tool(who, 'get_agent', { agent_id: agentId })).toContain(agentId);
     const words = `made-up soul from ${who}`;
-    await tool(who, 'update_agent', { soulContent: words });
+    await tool(who, 'update_agent', { agent_id: agentId, soulContent: words });
     expect(files()[1]).toContain(words);
   });
 });

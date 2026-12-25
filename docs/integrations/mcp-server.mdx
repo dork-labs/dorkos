@@ -69,7 +69,7 @@ curl -X POST http://localhost:4242/mcp \
 
 Find your token in **Settings → Advanced → Tools → Connect other apps to DorkOS**: click **Reveal token**, and the setup snippets fill in with it so you can copy one and paste it straight into your client. It also lives in a file called `mcp-local-token` in your DorkOS data folder (`~/.dork/` by default). Rotating the token from Settings makes a new one and turns off the old one right away, so any client you already set up stops working until you paste in the new token.
 
-**What the local token can open.** A client that uses the local token, or `MCP_API_KEY`, can open only its own chats. Tools that show or change your other work answer `person_only`: scheduled tasks, bindings, Relay, activity, to-dos, and an agent's setup. To let a client use those:
+**What the local token can open.** A client that uses the local token, `MCP_API_KEY` or no token can open only its own chats. Tools that show or change your other work answer `person_only`: scheduled tasks, bindings, Relay, activity, to-dos, and an agent's setup. To let a client use those:
 
 1. Turn on login in **Settings → Login & security**.
 2. Under **Programs**, make a key for that client.
