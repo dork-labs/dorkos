@@ -3,7 +3,7 @@
  * `send-to-an-agent` §4.7, §9.4, §12.3, D11): projected from the same
  * capabilities as the HTTP doors, with `context.caller` from the `/mcp` gate's
  * decision and from nothing a tool argument says. P1, P38 and P39 through MCP,
- * P27 and P31, and P11's read after the wait. Real SQLite, the real run record
+ * P27 and P31, P11's read after the wait, and P52's approved retry. Real SQLite, the real run record
  * and the real `/mcp` endpoint over HTTP; only the credential check before it is
  * stood in for.
  *
@@ -152,7 +152,7 @@ describe('the send doors on /mcp', () => {
     const nobody = await clientFor();
     const unnamed = await tool(nobody, 'agent_send', { to: AGENT, words: 'Hello.' });
     expect(unnamed.isError).toBe(true);
-    expect(unnamed.body.code).toBe('SEND_CALLER_UNIDENTIFIED');
+    expect(unnamed.body.code).toBe('CALLER_UNIDENTIFIED');
 
     const forged = await tool(nobody, 'agent_send', {
       to: AGENT,

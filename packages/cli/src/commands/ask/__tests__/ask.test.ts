@@ -201,6 +201,31 @@ describe('dorkos ask', () => {
     expect(posts[1].idempotencyKey).toBe(posts[0].idempotencyKey);
   });
 
+  it('prints the reply once, at the end, for an agent, which gets no words before it', async () => {
+    vi.stubEnv('DORKOS_AGENT_TOKEN', 'agent-token-made-up');
+    await serve((req, res) => {
+      if (req.method === 'POST') {
+        return json(res, 202, accepted({ kind: 'agent', name: 'Fox', level: null }));
+      }
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write(frame('run.status', { status: 'started' }, 'f1'));
+      res.write(frame('run.status', { status: 'running' }, 'f2'));
+      res.write(frame('run.status', { status: 'ended' }, 'f5'));
+      const reply = {
+        text: 'Three things shipped.',
+        at: 'x',
+        moreInChat: true,
+        outsideWords: false,
+      };
+      res.end(frame('run.ended', { ending: 'completed', reply }, 'f6'));
+    });
+
+    expect(await ask(['nightly-bot', 'go'])).toBe(0);
+
+    expect(out).toBe('Three things shipped.\n');
+    expect(err).toEqual(['Working. The reply comes when the run ends.']);
+  });
+
   it.each([
     [
       'expired',
