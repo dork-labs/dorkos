@@ -73,6 +73,21 @@ export interface ExtensionPersonDeps {
    * the list carries none.
    */
   readonly approvalRequestCode?: (id: string) => string;
+  /**
+   * The data directory a mini app's secrets, settings and project settings are kept
+   * in (`extension-store-capabilities.ts`). Absent, as in a suite that reads no store,
+   * those reads fault.
+   */
+  readonly dorkHome?: string;
+  /**
+   * The project a folder belongs to, asked for one mini app: its root, null when there is
+   * none, or `'outside'` past the folders DorkOS may read. Handed in, so extensions do not
+   * reach into the project registry. Absent, the project-settings read faults.
+   */
+  readonly resolveProject?: (
+    dir: string,
+    extensionId: string
+  ) => Promise<{ readonly root: string } | null | 'outside'>;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {

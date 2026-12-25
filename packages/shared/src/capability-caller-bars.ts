@@ -353,6 +353,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send `agentsMayPick` as true or false.',
   // Keeping DorkOS credits out of a chat's project (`runtimes.keep_credits_out_of_project`).
   'Send the chat as `sessionId`.',
+  // One mini app's own reads and its server start (`extension-store-capabilities.ts`, DOR-4978).
+  'Use an extension id in lowercase, like my-extension.',
+  'Use a valid extension ID.',
+  'Send ?project=<folder>.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

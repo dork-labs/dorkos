@@ -12,6 +12,7 @@ import type { Hono } from 'hono';
 import type { ApiEnv } from '../../../../http/api-chain.js';
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
 import { composeRegistry } from '../../../core/capabilities/index.js';
+import { projectRegistry } from '../../../projects/project-registry.js';
 import type { ExtensionManager } from '../../extension-manager.js';
 import {
   extensionPersonDomain,
@@ -23,8 +24,8 @@ import { extensionListDomain } from '../extension-list-capabilities.js';
  * The doors' routes, at `/api/extensions/{id}/…`, and the lists' (DOR-4978).
  *
  * @param manager - The manager the doors act on (a narrow fake is fine).
- * @param extra - The broadcast, the Activity feed and the waiting list's request code,
- *   when the test reads them.
+ * @param extra - The broadcast, the Activity feed, the waiting list's request code and the
+ *   data directory, when the test reads them.
  */
 export function extensionDoorRoutes(
   manager: Partial<ExtensionManager>,
@@ -35,8 +36,10 @@ export function extensionDoorRoutes(
     extensionPersonDeps: {
       manager: manager as ExtensionManager,
       broadcastReloaded: extra.broadcastReloaded ?? (() => {}),
+      resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
       ...(extra.activity ? { activity: extra.activity } : {}),
       ...(extra.approvalRequestCode ? { approvalRequestCode: extra.approvalRequestCode } : {}),
+      ...(extra.dorkHome ? { dorkHome: extra.dorkHome } : {}),
     },
   });
   return createCapabilityHttpRoutes({

@@ -18153,74 +18153,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/secrets": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List a mini app’s secrets and whether each is set",
-        "description": "The secrets the mini app’s manifest declares, in manifest order, each with whether a value is saved. Never returns a value.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The declared secrets",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ExtensionSecretStatus"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app is installed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the saved values could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.listSecrets",
-        "x-stability": "internal"
-      }
-    },
     "/api/extensions/{id}/secrets/{key}": {
       "delete": {
         "tags": [
@@ -18324,74 +18256,6 @@
           }
         },
         "operationId": "extensions.deleteSecrets",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/settings": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List a mini app’s settings with their values",
-        "description": "The settings the mini app’s manifest declares, in manifest order, each with its saved value or its default.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The declared settings",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ExtensionSettingValue"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app is installed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the saved values could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.listSettings",
         "x-stability": "internal"
       }
     },
@@ -19179,102 +19043,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/init-server": {
-      "post": {
-        "operationId": "extensions.init_server",
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Start an extension’s server half",
-        "description": "The app asks this for every extension with a server half when a page loads. Asking again is not a restart: one already running from the same source is left alone. The yes to run code is checked here as everywhere server code starts. Refused from another device on your network.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The extension id, in lowercase, like `my-extension`."
-            },
-            "required": true,
-            "description": "The extension id, in lowercase, like `my-extension`.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Running",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid extension id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`not_from_network` (sent from another device on your network)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no extension by that id is installed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the server half could not be started; try again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: its server half did not start",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -28028,6 +27796,789 @@
                   },
                   "required": [
                     "risks"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/secrets": {
+      "get": {
+        "operationId": "extensions.list_secrets",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List a mini app’s secrets and whether each is set",
+        "description": "The secrets the mini app’s manifest declares, in manifest order, each with whether a value is saved. Never returns a value.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
+            },
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a mini app’s secrets and whether each is set result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExtensionSecretStatus"
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/settings": {
+      "get": {
+        "operationId": "extensions.list_settings",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List a mini app’s settings with their values",
+        "description": "The settings the mini app’s manifest declares, in manifest order, each with its saved value or its default.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
+            },
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a mini app’s settings with their values result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExtensionSettingValue"
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/decisions": {
+      "get": {
+        "operationId": "extensions.list_decisions",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List one mini app’s open decisions",
+        "description": "What `api.listDecisions()` calls: the open decisions this mini app raised, as the inbox shows them, oldest first. `offers` is always empty here.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
+            },
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List one mini app’s open decisions result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListExtensionDecisionsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/project-settings": {
+      "get": {
+        "operationId": "extensions.get_project_settings",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Read a mini app’s settings for one project",
+        "description": "What `api.projectSettings.get()` calls: the value a person stored for this mini app in the project `project` belongs to, or null. A folder outside the folders DorkOS may read is refused `403 outside_boundary`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
+            },
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Any folder inside the project."
+            },
+            "required": true,
+            "description": "Any folder inside the project.",
+            "name": "project",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a mini app’s settings for one project result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettingsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "put": {
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Change an extension’s settings for one project",
+        "description": "The only writer of an extension’s per-project settings (an autonomy dial lives here): the extension’s server half can read them and never write them. The project must hold a copy of the extension or have been reported by it. The value is any JSON, at most 16 KiB. Recorded as written from the extension's page, with an Activity entry. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The extension id."
+            },
+            "required": true,
+            "description": "The extension id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutProjectSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "`invalid_request`: not `{ project, value }`, or the value is not JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: not a person",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such extension, or it is not set up in that project",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`request_too_large`: the value is larger than 16 KiB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "extensions.updateProjectSettings",
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/init-server": {
+      "post": {
+        "operationId": "extensions.init_server",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Start a mini app’s server half",
+        "description": "The app asks this for every mini app with a server half when a page loads. Asking again is not a restart: one already running from the same source is left alone. The yes to run code is checked here as everywhere server code starts.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
+            },
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Start a mini app’s server half result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }
@@ -41818,61 +42369,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/decisions": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List one extension’s open decisions (its own pages)",
-        "description": "What `api.listDecisions()` calls: the open decisions this extension raised, as the inbox shows them. Scoped to `{id}`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The extension id."
-            },
-            "required": true,
-            "description": "The extension id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The extension’s open decisions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListExtensionDecisionsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid extension id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the inbox is not ready yet",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getDecisions",
-        "x-stability": "internal"
-      }
-    },
     "/api/extensions/{id}/decisions/{decisionId}/action": {
       "post": {
         "tags": [
@@ -42012,145 +42508,6 @@
           }
         },
         "operationId": "extensions.createDecisionsAction",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/project-settings": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Read an extension’s settings for one project",
-        "description": "What `api.projectSettings.get()` calls: the value a person stored for this extension in the project `project` belongs to, or null.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The extension id."
-            },
-            "required": true,
-            "description": "The extension id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "project",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The stored value, or null",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectSettingsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: no `project` query, or not a valid extension id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`outside_boundary`: the folder is outside the server’s directory boundary",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getProjectSettings",
-        "x-stability": "internal"
-      },
-      "put": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Change an extension’s settings for one project",
-        "description": "The only writer of an extension’s per-project settings (an autonomy dial lives here): the extension’s server half can read them and never write them. The project must hold a copy of the extension or have been reported by it. The value is any JSON, at most 16 KiB. Recorded as written from the extension's page, with an Activity entry. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The extension id."
-            },
-            "required": true,
-            "description": "The extension id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PutProjectSettingsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Saved"
-          },
-          "400": {
-            "description": "`invalid_request`: not `{ project, value }`, or the value is not JSON",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not a person",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such extension, or it is not set up in that project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "`request_too_large`: the value is larger than 16 KiB",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.updateProjectSettings",
         "x-stability": "internal"
       }
     },
@@ -46621,121 +46978,6 @@
           "createdAt"
         ]
       },
-      "ExtensionSecretStatus": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "required": {
-            "type": "boolean"
-          },
-          "isSet": {
-            "type": "boolean",
-            "description": "Whether a value is saved. The value itself is never returned."
-          }
-        },
-        "required": [
-          "key",
-          "label",
-          "required",
-          "isSet"
-        ]
-      },
-      "ExtensionSettingValue": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "text",
-              "number",
-              "boolean",
-              "select"
-            ]
-          },
-          "label": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "placeholder": {
-            "type": "string"
-          },
-          "group": {
-            "type": "string"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The saved value, else the manifest’s default, else null."
-          },
-          "isDefault": {
-            "type": "boolean",
-            "description": "True when nothing is saved for this key."
-          },
-          "options": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "value": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "label",
-                "value"
-              ]
-            }
-          },
-          "min": {
-            "type": "number"
-          },
-          "max": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "key",
-          "type",
-          "label",
-          "value",
-          "isDefault"
-        ]
-      },
       "ExtensionRoomRef": {
         "type": "object",
         "properties": {
@@ -49601,6 +49843,452 @@
           "id",
           "path",
           "plugin"
+        ]
+      },
+      "ExtensionSecretStatus": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "isSet": {
+            "type": "boolean",
+            "description": "Whether a value is saved. The value itself is never returned."
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "required",
+          "isSet"
+        ]
+      },
+      "ExtensionSettingValue": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "boolean",
+              "select"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The saved value, else the manifest’s default, else null."
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "True when nothing is saved for this key."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ]
+            }
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "label",
+          "value",
+          "isDefault"
+        ]
+      },
+      "ListExtensionDecisionsResponse": {
+        "type": "object",
+        "properties": {
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionDecision"
+            }
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingDecisionOffer"
+            }
+          }
+        },
+        "required": [
+          "decisions",
+          "offers"
+        ]
+      },
+      "ExtensionDecision": {
+        "type": "object",
+        "properties": {
+          "requestCode": {
+            "type": "string"
+          },
+          "answerNeedsStepUp": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "extensionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "extensionName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projectLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actions": {
+            "$ref": "#/components/schemas/DecisionActions"
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "raisedAt": {
+            "type": "string"
+          },
+          "needsYou": {
+            "type": "boolean"
+          },
+          "watch": {
+            "$ref": "#/components/schemas/DecisionWatch"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "extensionId",
+          "extensionName",
+          "key",
+          "title",
+          "why",
+          "detail",
+          "project",
+          "projectLabel",
+          "since",
+          "actions",
+          "link",
+          "raisedAt",
+          "needsYou",
+          "watch",
+          "revision"
+        ]
+      },
+      "DecisionActions": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "yes-no"
+                ]
+              },
+              "approveLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "rejectLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "rejectAsksForNote": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "approveLabel",
+              "rejectLabel"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "word"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "href": {
+                "type": "string",
+                "minLength": 1
+              },
+              "input": {
+                "type": "object",
+                "properties": {
+                  "placeholder": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "maxLength": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2000
+                  }
+                },
+                "required": [
+                  "placeholder",
+                  "maxLength"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "label"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "choice"
+                ]
+              },
+              "choices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DecisionChoice"
+                },
+                "minItems": 2,
+                "maxItems": 5
+              },
+              "defaultChoice": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decideBy": {
+                "type": "string"
+              },
+              "allowReply": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "choices"
+            ]
+          }
+        ]
+      },
+      "DecisionChoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "DecisionWatch": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "sessionId",
+          "label"
+        ]
+      },
+      "PendingDecisionOffer": {
+        "type": "object",
+        "properties": {
+          "requestCode": {
+            "type": "string"
+          },
+          "answerNeedsStepUp": {
+            "type": "boolean"
+          },
+          "decisionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decisionId",
+          "text",
+          "expiresAt"
+        ]
+      },
+      "ProjectSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "person",
+              "extension-page",
+              null
+            ]
+          }
+        },
+        "required": [
+          "updatedAt",
+          "updatedBy"
         ]
       },
       "VapidPublicKeyResponse": {
@@ -52693,310 +53381,6 @@
           "port"
         ]
       },
-      "ListExtensionDecisionsResponse": {
-        "type": "object",
-        "properties": {
-          "decisions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExtensionDecision"
-            }
-          },
-          "offers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PendingDecisionOffer"
-            }
-          }
-        },
-        "required": [
-          "decisions",
-          "offers"
-        ]
-      },
-      "ExtensionDecision": {
-        "type": "object",
-        "properties": {
-          "requestCode": {
-            "type": "string"
-          },
-          "answerNeedsStepUp": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "extensionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "extensionName": {
-            "type": "string",
-            "minLength": 1
-          },
-          "key": {
-            "type": "string",
-            "minLength": 1
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1
-          },
-          "why": {
-            "type": "string",
-            "minLength": 1
-          },
-          "detail": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "project": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProjectRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "projectLabel": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "since": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "actions": {
-            "$ref": "#/components/schemas/DecisionActions"
-          },
-          "link": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "raisedAt": {
-            "type": "string"
-          },
-          "needsYou": {
-            "type": "boolean"
-          },
-          "watch": {
-            "$ref": "#/components/schemas/DecisionWatch"
-          },
-          "revision": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "id",
-          "extensionId",
-          "extensionName",
-          "key",
-          "title",
-          "why",
-          "detail",
-          "project",
-          "projectLabel",
-          "since",
-          "actions",
-          "link",
-          "raisedAt",
-          "needsYou",
-          "watch",
-          "revision"
-        ]
-      },
-      "DecisionActions": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "yes-no"
-                ]
-              },
-              "approveLabel": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 40
-              },
-              "rejectLabel": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 40
-              },
-              "rejectAsksForNote": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "kind",
-              "approveLabel",
-              "rejectLabel"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "word"
-                ]
-              },
-              "label": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 40
-              },
-              "href": {
-                "type": "string",
-                "minLength": 1
-              },
-              "input": {
-                "type": "object",
-                "properties": {
-                  "placeholder": {
-                    "type": "string",
-                    "maxLength": 80
-                  },
-                  "maxLength": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 2000
-                  }
-                },
-                "required": [
-                  "placeholder",
-                  "maxLength"
-                ]
-              }
-            },
-            "required": [
-              "kind",
-              "label"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "choice"
-                ]
-              },
-              "choices": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/DecisionChoice"
-                },
-                "minItems": 2,
-                "maxItems": 5
-              },
-              "defaultChoice": {
-                "type": "string",
-                "minLength": 1
-              },
-              "decideBy": {
-                "type": "string"
-              },
-              "allowReply": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "kind",
-              "choices"
-            ]
-          }
-        ]
-      },
-      "DecisionChoice": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          },
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40
-          }
-        },
-        "required": [
-          "id",
-          "label"
-        ]
-      },
-      "DecisionWatch": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "sessionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40
-          }
-        },
-        "required": [
-          "sessionId",
-          "label"
-        ]
-      },
-      "PendingDecisionOffer": {
-        "type": "object",
-        "properties": {
-          "requestCode": {
-            "type": "string"
-          },
-          "answerNeedsStepUp": {
-            "type": "boolean"
-          },
-          "decisionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "revision": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "text": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 160
-          },
-          "expiresAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "decisionId",
-          "text",
-          "expiresAt"
-        ]
-      },
       "DecisionActionResponse": {
         "type": "object",
         "properties": {
@@ -53103,33 +53487,6 @@
         },
         "required": [
           "accept"
-        ]
-      },
-      "ProjectSettingsResponse": {
-        "type": "object",
-        "properties": {
-          "value": {},
-          "updatedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "updatedBy": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "person",
-              "extension-page",
-              null
-            ]
-          }
-        },
-        "required": [
-          "updatedAt",
-          "updatedBy"
         ]
       },
       "PutProjectSettingsRequest": {

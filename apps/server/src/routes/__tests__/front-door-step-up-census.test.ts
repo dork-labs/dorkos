@@ -114,8 +114,6 @@ const EXCEPTIONS: Record<string, string> = {
   'canvas-doc-route-controls POST /:id/routes/:routeId/review':
     'Marks a page route reviewed; grants nothing.',
   'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
-  'extensions POST /:id/init-server':
-    'Starts the server of an extension that is already on; turns nothing on.',
   'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
   'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
   'extensions PUT /:id/settings/:key':

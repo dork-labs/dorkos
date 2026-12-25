@@ -48,6 +48,7 @@ import { broadcastExtensionReloaded } from './extensions.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import { APPROVAL_BAR } from '../services/extensions/http-capabilities/extension-door-words.js';
 import type { ExtensionPersonDeps } from '../services/extensions/http-capabilities/extension-person-capabilities.js';
+import { projectRegistry } from '../services/projects/project-registry.js';
 import { registerExtensionApprovalSetRoutes } from './extensions-approval-set.js';
 
 /**
@@ -57,16 +58,20 @@ import { registerExtensionApprovalSetRoutes } from './extensions-approval-set.js
  *
  * @param manager - The extension manager, when extensions started.
  * @param activity - The Activity feed each change is recorded in.
+ * @param dorkHome - The data directory the extension routes keep each mini app's stores in.
  */
 export function extensionPersonDoorDeps(
   manager: ExtensionManager | undefined,
-  activity: Pick<ActivityService, 'emit'>
+  activity: Pick<ActivityService, 'emit'>,
+  dorkHome?: string
 ): { extensionPersonDeps?: ExtensionPersonDeps } {
   return manager
     ? {
         extensionPersonDeps: {
           manager,
           activity,
+          ...(dorkHome !== undefined && { dorkHome }),
+          resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
           broadcastReloaded: broadcastExtensionReloaded,
           trustedSources: () => configManager.get('extensions').trustedSources ?? [],
           approvalRequestCode: (id) => approvalRequestCode(manager, id),

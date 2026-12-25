@@ -88,14 +88,15 @@ const refusal = (code: string) =>
       detail: z.string(),
     })
     .strict();
-const TOGGLE_REFUSED = refusal('person_only');
-const APPROVAL_REFUSED = refusal('person_only');
-const TRUST_REFUSED = refusal('person_only');
+/** Turning on, allowing to run and trusting a source all refuse alike. */
+const PERSON_ONLY_REFUSED = refusal('person_only');
 const NO_ROUTES = (id: string) =>
   problemBody('not_found', { detail: `${id} has no server routes.` });
 /** No extension with this id is installed. */
 const NO_SUCH = (id: string) =>
   problemBody('not_found', { detail: `No extension named ${id} is installed.` });
+/** The same refusal on the capability mount, whose sentences are fixed (DOR-4978). */
+const MOUNT_404 = problemBody('not_found', { detail: 'No extension with that id is installed.' });
 const EXTENSION_LIST = z.array(
   z.object({ id: z.string(), status: z.string(), approvedToRun: z.boolean() }).loose()
 );
@@ -170,14 +171,14 @@ const CASES: ContractCase[] = [
     method: 'PUT',
     path: `/api/extensions/${MISSING}/enabled`,
     headers: AGENT,
-    expect: { status: 403, schema: TOGGLE_REFUSED },
+    expect: { status: 403, schema: PERSON_ONLY_REFUSED },
   },
   {
     name: 'disable refuses an agent too: turning code off is a person’s call',
     method: 'DELETE',
     path: `/api/extensions/${MISSING}/enabled`,
     headers: AGENT,
-    expect: { status: 403, schema: TOGGLE_REFUSED },
+    expect: { status: 403, schema: PERSON_ONLY_REFUSED },
   },
   {
     name: 'enable refuses a page from another site',
@@ -206,7 +207,7 @@ const CASES: ContractCase[] = [
     method: 'PUT',
     path: `/api/extensions/${MISSING}/run-approval`,
     headers: AGENT,
-    expect: { status: 403, schema: APPROVAL_REFUSED },
+    expect: { status: 403, schema: PERSON_ONLY_REFUSED },
   },
   {
     name: 'approve refuses a page from another site',
@@ -226,7 +227,7 @@ const CASES: ContractCase[] = [
     method: 'DELETE',
     path: `/api/extensions/${MISSING}/run-approval`,
     headers: AGENT,
-    expect: { status: 403, schema: APPROVAL_REFUSED },
+    expect: { status: 403, schema: PERSON_ONLY_REFUSED },
   },
   {
     name: 'revoke of an extension that is not installed is a 404',
@@ -240,7 +241,7 @@ const CASES: ContractCase[] = [
     path: `/api/extensions/${MISSING}/dismiss-approval`,
     headers: AGENT,
     body: {},
-    expect: { status: 403, schema: APPROVAL_REFUSED },
+    expect: { status: 403, schema: PERSON_ONLY_REFUSED },
   },
   {
     name: '"Not now" needs the copy the person was shown',
@@ -259,7 +260,7 @@ const CASES: ContractCase[] = [
     path: '/api/extensions/trusted-sources',
     headers: AGENT,
     body: { source: 'dork-labs/marketplace' },
-    expect: { status: 403, schema: TRUST_REFUSED },
+    expect: { status: 403, schema: PERSON_ONLY_REFUSED },
   },
   {
     name: 'trusting a source needs one',
@@ -289,7 +290,7 @@ const CASES: ContractCase[] = [
     path: '/api/extensions/trusted-sources',
     headers: { ...AGENT, ...deleteBody({ source: 'dork-labs/marketplace' }) },
     body: { source: 'dork-labs/marketplace' },
-    expect: { status: 403, schema: TRUST_REFUSED },
+    expect: { status: 403, schema: PERSON_ONLY_REFUSED },
   },
   {
     name: 'stop trusting a source that is not trusted is a 404',
@@ -306,7 +307,7 @@ const CASES: ContractCase[] = [
     name: 'starting a server half of an extension that is not installed is a 404',
     method: 'POST',
     path: `/api/extensions/${MISSING}/init-server`,
-    expect: { status: 404, headers: PROBLEM_TYPE_A2, body: NO_SUCH(MISSING) },
+    expect: { status: 404, headers: PROBLEM_TYPE_A2, body: MOUNT_404 },
   },
   {
     // DOR-4785: the Restart on a stopped-app notice meets the same chain as every write.
@@ -350,7 +351,7 @@ const CASES: ContractCase[] = [
   {
     name: 'secrets of an extension that is not installed is a 404',
     path: `/api/extensions/${MISSING}/secrets`,
-    expect: { status: 404, body: NO_SUCH(MISSING) },
+    expect: { status: 404, body: MOUNT_404 },
   },
   {
     name: 'a secret needs a value',
@@ -371,7 +372,7 @@ const CASES: ContractCase[] = [
   {
     name: 'settings of an extension that is not installed is a 404',
     path: `/api/extensions/${MISSING}/settings`,
-    expect: { status: 404, body: NO_SUCH(MISSING) },
+    expect: { status: 404, body: MOUNT_404 },
   },
   {
     name: 'a setting needs a string, number or boolean',
@@ -781,7 +782,7 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
       path: `/api/extensions/${ROUTED}/run-approval`,
       headers: AGENT,
       body: {},
-      expect: { status: 403, schema: APPROVAL_REFUSED },
+      expect: { status: 403, schema: PERSON_ONLY_REFUSED },
     });
     await check(server, {
       path: `/api/ext/${ROUTED}/where`,
@@ -1179,7 +1180,7 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
       method: 'DELETE',
       path: `/api/extensions/${ROUTED}/enabled`,
       headers: AGENT,
-      expect: { status: 403, schema: TOGGLE_REFUSED },
+      expect: { status: 403, schema: PERSON_ONLY_REFUSED },
     });
     await check(server, { path: `/api/ext/${ROUTED}/where`, expect: { status: 200 } });
     for (const id of [ROUTED, ISOLATED]) {

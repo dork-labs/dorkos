@@ -393,6 +393,20 @@ describe('the mini app rescan (DOR-4978)', () => {
   });
 });
 
+describe('one mini app’s own reads (DOR-4978)', () => {
+  it.each([
+    ['extensions.list_secrets', [], [{ key: 'token', label: 'Token' }]],
+    ['extensions.list_settings', [], [{ key: 'region', label: 'Region' }]],
+    ['extensions.list_decisions', { decisions: [] }, { decisions: [{ title: 'Ship it' }] }],
+    ['extensions.get_project_settings', { value: null }, { value: { autonomy: 'ask' } }],
+  ])('%s marks once it holds the app’s own words', (id, empty, held) => {
+    const check = dorkosToolReadOf(id);
+    if (typeof check !== 'function') throw new Error(`${id} is checked`);
+    expect(check(empty)).toBe(false);
+    expect(check(held)).toBe(true);
+  });
+});
+
 describe('security-fix summaries on installed packages (DOR-3069)', () => {
   it("marks a list carrying a marketplace's summary, even for a package from the person's own", () => {
     // Purpose: the summary is the marketplace's words; an agent reading it is steered by them.
