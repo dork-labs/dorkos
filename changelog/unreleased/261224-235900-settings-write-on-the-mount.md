@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): saving settings moves onto the capability mount (DOR-4978)'
+  - 'fix(api): a person-only setting is refused when the caller checks are missing'
 ---
 
 ### Changed

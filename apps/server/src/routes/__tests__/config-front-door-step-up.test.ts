@@ -83,6 +83,33 @@ describe('front-door settings confirmation', () => {
     expect([...declared].sort()).toEqual(Object.values(FRONT_DOOR_STAKES).sort());
   });
 
+  it("answers a write that throws with the route's own sentence, never the error's text", async () => {
+    const real = configManager.get.bind(configManager);
+    const spy = vi.spyOn(configManager, 'get').mockImplementation(((key: string) => {
+      if (key === 'telemetry') throw new Error('ENOENT /made-up/secret/path');
+      return real(key as never);
+    }) as typeof configManager.get);
+    try {
+      const res = await owner.call('patch', '/api/config').send({ ui: { theme: 'dark' } });
+      expect(res.status).toBe(500);
+      expect(res.body).toMatchObject({
+        code: 'internal_error',
+        detail: 'The settings weren’t saved. Try again.',
+      });
+      expect(JSON.stringify(res.body)).not.toContain('made-up');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('refuses an operator-only setting when the request brings no bars to ask', () => {
+    const noBars = { fromNetwork: false } as unknown as CapabilityRequestFacts;
+    expect(checkSettingsPatch({ server: { lanAccess: true } }, noBars)).toMatchObject({
+      refused: { status: 403, code: 'person_only' },
+    });
+    expect(checkSettingsPatch({ ui: { theme: 'dark' } }, noBars)).toEqual({ held: false });
+  });
+
   it('keeps front-door patches from the network refused', async () => {
     const res = await owner
       .call('patch', '/api/config', 'lan')
