@@ -86,8 +86,7 @@ export interface ConnectorResourcesRouterDeps extends ConnectorOwnerBoundaryDeps
 /**
  * The answer for an error a resource route caught. Anything it does not know
  * is answered with a generic 500, never thrown on, and logs only the route's
- * pattern and the error's class: a connected service's error can hold other
- * people's words, and the real path names an account.
+ * pattern and the error's class.
  */
 function resourceErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
   if (error instanceof ZodError) {

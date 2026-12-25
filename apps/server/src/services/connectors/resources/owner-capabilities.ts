@@ -374,10 +374,9 @@ export const connectionOwnerDomain: CapabilityDomain = {
 
 /**
  * A management refusal as the hand routes answered it; anything else is a
- * fault (a 500). The mount logs a fault whole, and a connected service's error
- * can hold other people's words, so a fault leaves here as a fixed sentence,
- * with only the door and the error's class logged. A service's own schema
- * error is a fault too, never a 400 naming its internal fields.
+ * fault (a 500). A fault leaves here as a fixed sentence, with only the door
+ * and the error's class logged. A service's own schema error is a fault too,
+ * never a 400 naming its internal fields.
  *
  * @param deps - The registry's deps.
  * @param id - The door's capability id, for the log.

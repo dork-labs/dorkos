@@ -1,7 +1,7 @@
 /**
  * What a connection request leaves behind when it fails for no known reason: one log line with
- * the request and the error's class. The error itself goes no further, since a connected
- * service's error can hold other people's words, its `code` and `cause` included.
+ * the request and the error's class. The error itself, its `code` and `cause` included, is
+ * neither logged nor passed on here.
  *
  * @module services/connectors/unknown-failure
  */
