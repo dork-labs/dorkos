@@ -14,7 +14,12 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry, type CapabilityHandlerContext } from '../index.js';
 import { defineCapability } from '../capability-definition.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
-import { buildCaller, type CallerBuilderPorts } from '../context/caller.js';
+import {
+  buildCaller,
+  buildMcpCaller,
+  type CallerBuilderPorts,
+  type McpCallerFacts,
+} from '../context/caller.js';
 import type { RequestFacts } from '../../../../http/request-facts.js';
 import type { RequestUser } from '../../auth/session-gate.js';
 
@@ -136,6 +141,46 @@ describe('the caller, in its order', () => {
   });
 });
 
+describe('the caller on /mcp, from its gate (D11)', () => {
+  /** The caller a tool's handler sees for one `/mcp` decision. */
+  async function mcpCaller(decision: Omit<McpCallerFacts, 'agentIdentityPresented'>) {
+    const { seen, registry } = world();
+    const callerPass = buildMcpCaller(
+      { agentIdentityPresented: decision.agentIdentity !== undefined, ...decision },
+      ports()
+    );
+    await registry.invoke('testcaller.read', {}, callerPass ? { callerPass } : {});
+    return seen[0]!.caller;
+  }
+
+  it.each([
+    [
+      'a verified key',
+      { user: PROGRAM_USER },
+      { kind: 'program', accountId: 'owner-1', keyId: 'key-nightly' },
+    ],
+    [
+      'a live agent token beside a key',
+      { user: PROGRAM_USER, agentIdentity: AGENT },
+      { kind: 'agent', agentId: 'agent-scout' },
+    ],
+    [
+      'a revoked agent token beside a key',
+      { user: PROGRAM_USER, agentIdentity: { ...AGENT, inactive: 'revoked' as const } },
+      undefined,
+    ],
+    [
+      'the local token',
+      { peer: 'local-token' as const },
+      { kind: 'peer', credential: 'local-token' },
+    ],
+    ['a cookie', { user: { userId: 'owner-1', credential: 'cookie' as const } }, undefined],
+    ['no credential', {}, undefined],
+  ])('names %s as the HTTP order does', async (_name, decision, expected) => {
+    expect(await mcpCaller(decision)).toEqual(expected);
+  });
+});
+
 describe('a caller nobody minted', () => {
   it('is dropped by the registry: a hand-built program caller never reaches a handler', async () => {
     const { seen, registry } = world();
@@ -155,7 +200,7 @@ describe('a caller nobody minted', () => {
     expect(seen[0]!.caller).toBeUndefined();
   });
 
-  it('is built by the HTTP dispatcher alone', () => {
+  it('is built by the HTTP dispatcher and the /mcp route alone', () => {
     const src = fileURLToPath(new URL('../../../../', import.meta.url));
     const builders: string[] = [];
     const walk = (dir: string) => {
@@ -163,7 +208,7 @@ describe('a caller nobody minted', () => {
         const file = path.join(dir, name);
         if (name === '__tests__' || name === 'node_modules') continue;
         if (statSync(file).isDirectory()) walk(file);
-        else if (/\.ts$/.test(name) && /buildCaller\(/.test(readFileSync(file, 'utf8'))) {
+        else if (/\.ts$/.test(name) && /build(Mcp)?Caller\(/.test(readFileSync(file, 'utf8'))) {
           builders.push(path.relative(src, file).split(path.sep).join('/'));
         }
       }

@@ -27,6 +27,8 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { closeResponseWithSignIn } from '../http/raw-node-stream.js';
 import { readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
+import type { CallerPass } from '../services/core/capabilities/context/caller.js';
+import { callerOfMcpRequest } from './capability-caller.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { honoMcpAuth } from '../middleware/mcp-auth.js';
 import { requireMcpEnabled } from '../middleware/mcp-enabled.js';
@@ -72,6 +74,12 @@ export interface McpCaller {
    * peer credential (spec `send-to-an-agent` §8.7). Absent for anyone else.
    */
   seatScope?: SeatScope;
+  /**
+   * Who is calling, minted from the gate's decision (`callerOfMcpRequest`):
+   * every capability tool hands it to the registry as `context.caller`
+   * (spec `send-to-an-agent` §6.2, D11).
+   */
+  callerPass?: CallerPass;
 }
 
 /** Builds a fresh MCP server per request, specialized to whoever is calling. */
@@ -156,11 +164,18 @@ export function createMcpEndpoint(serverFactory: McpServerFactory): Hono<ApiEnv>
       const user = c.get('user');
       // A live agent has its own read rules; otherwise a key with `own` reach and a peer are seat-bound.
       const seatScope = outsideSeatScopeOf({ identity, user, peer: c.get('mcpPeer') });
+      const callerPass = callerOfMcpRequest({
+        ...(identity ? { agentIdentity: identity } : {}),
+        agentIdentityPresented,
+        ...(user ? { user } : {}),
+        ...(c.get('mcpPeer') ? { peer: c.get('mcpPeer') } : {}),
+      });
       const server = await serverFactory({
         ...(identity ? { identity } : {}),
         ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
         ...sessionAccountFacts(user),
         ...(seatScope ? { seatScope } : {}),
+        ...(callerPass ? { callerPass } : {}),
       });
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined, // stateless

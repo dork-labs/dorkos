@@ -198,6 +198,13 @@ export const AgentSendAnswerSchema = z
     reply: RunReplySchema.optional().describe(
       'Present only when `waitSeconds` was above 0 and the run ended in time.'
     ),
+    note: z
+      .string()
+      .optional()
+      .describe(
+        'Present only when `waitSeconds` was above 0 and the run had not ended in time: ' +
+          'the work goes on, and `runs.get` reads its reply later.'
+      ),
   })
   .openapi('AgentSendAnswer');
 

@@ -64,6 +64,8 @@ const knownCommands = new Set([
   'page',
   'activity',
   'program',
+  'ask',
+  'run',
   'permissions',
   'connections',
   'capabilities',
@@ -380,7 +382,7 @@ if (process.argv[2] === 'telemetry') {
   process.exit(await runTelemetryDispatcher(DORK_HOME, process.argv[3], process.argv.slice(4)));
 }
 
-// Operator verbs (`agent`, `task`, `page`, `activity`, `program`, `connections`, `version`). Each has its own flag
+// Operator verbs (`agent`, `task`, `page`, `activity`, `program`, `ask`, `run`, `connections`, `version`). Each has its own flag
 // namespace (`--json` plus per-verb fields), so intercept before the top-level
 // parseArgs call. They call the running server's HTTP API via the shared
 // api-client (server-discovery + local port resolution) — the CLI is the only
@@ -389,7 +391,7 @@ if (process.argv[2] === 'telemetry') {
 // cache when no server is running. Setting DORK_HOME lets the api-client resolve
 // the configured port and the version cache read the right data directory.
 const operatorVerbs = new Set(
-  'agent task room page activity program permissions connections capabilities call debug version'.split(
+  'agent task room page activity program ask run permissions connections capabilities call debug version'.split(
     ' '
   )
 );
@@ -397,16 +399,20 @@ if (operatorVerbs.has(process.argv[2] ?? '')) {
   // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
   process.env.DORK_HOME = DORK_HOME;
   const subArgs = process.argv.slice(3);
-  if (process.argv[2] === 'program')
-    process.exit(await (await import('./commands/program.js')).runProgramDispatcher(subArgs));
-  if (process.argv[2] === 'agent')
-    process.exit(await (await import('./commands/agent.js')).runAgentDispatcher(subArgs));
-  if (process.argv[2] === 'task')
-    process.exit(await (await import('./commands/task.js')).runTaskDispatcher(subArgs));
-  if (process.argv[2] === 'room')
-    process.exit(await (await import('./commands/room.js')).runRoomDispatcher(subArgs));
-  if (process.argv[2] === 'page')
-    process.exit(await (await import('./commands/page.js')).runPageDispatcher(subArgs));
+  // The verbs whose module routes its own subcommands, help and errors: one call each.
+  const verbDispatchers: Record<string, () => Promise<(args: string[]) => Promise<number>>> = {
+    program: async () => (await import('./commands/program.js')).runProgramDispatcher,
+    ask: async () => (await import('./commands/ask/ask.js')).runAskCommand,
+    run: async () => (await import('./commands/ask/run-commands.js')).runRunDispatcher,
+    agent: async () => (await import('./commands/agent.js')).runAgentDispatcher,
+    task: async () => (await import('./commands/task.js')).runTaskDispatcher,
+    room: async () => (await import('./commands/room.js')).runRoomDispatcher,
+    page: async () => (await import('./commands/page.js')).runPageDispatcher,
+    permissions: async () => (await import('./commands/permissions.js')).runPermissionsDispatcher,
+    connections: async () => (await import('./commands/connections.js')).runConnectionsDispatcher,
+  };
+  const dispatch = verbDispatchers[process.argv[2] ?? ''];
+  if (dispatch) process.exit(await (await dispatch())(subArgs));
   if (process.argv[2] === 'activity') {
     if (subArgs[0] === '--help' || subArgs[0] === '-h') {
       const { ACTIVITY_HELP } = await import('./commands/activity.js');
@@ -420,14 +426,6 @@ if (operatorVerbs.has(process.argv[2] ?? '')) {
       console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
       process.exit(1);
     }
-  }
-  if (process.argv[2] === 'permissions') {
-    const { runPermissionsDispatcher } = await import('./commands/permissions.js');
-    process.exit(await runPermissionsDispatcher(subArgs));
-  }
-  if (process.argv[2] === 'connections') {
-    const { runConnectionsDispatcher } = await import('./commands/connections.js');
-    process.exit(await runConnectionsDispatcher(subArgs));
   }
   if (process.argv[2] === 'capabilities') {
     if (subArgs[0] === '--help' || subArgs[0] === '-h') {
@@ -521,6 +519,9 @@ Commands:
   agent <sub>          Manage agents (list|show|create|update|permissions) — add --json for machine output
   permissions <sub>    See and change what agents may do (list|set|reset|history)
   program list         List your programs: your API keys and what each may do
+  ask <agent> [words]  Send to an agent and print its reply (--key keeps a conversation)
+  ask --attach <run>   Follow a run you started
+  run <show|stop> <r>  Read or stop a run that ask started
   task <sub>           Manage scheduled tasks (list|create|trigger|runs)
   room export <room>   Save a channel or DM's history as a file (--out|--force)
   page <sub>           Publish and manage pages (preview|publish|update|list|show|take-down)

@@ -11,6 +11,7 @@ import type { AgentIdentity } from './agent-identity/agent-identity-service.js';
 import { logger } from '../../lib/logger.js';
 import { SERVER_ICONS } from './mcp-tool-metadata.js';
 import { sessionAccountFacts } from './member-checks/member-directory.js';
+import type { CallerPass } from './capabilities/context/caller.js';
 
 /** Who is calling the outside `/mcp` server, as its auth resolved them. */
 export interface ExternalMcpCaller {
@@ -20,6 +21,8 @@ export interface ExternalMcpCaller {
   readonly userId?: string;
   /** Whether an `X-DorkOS-Agent` header was there at all, resolved or not. */
   readonly agentIdentityPresented?: boolean;
+  /** Who is calling, minted from the `/mcp` gate's decision; the capability tools hand it on. */
+  readonly callerPass?: CallerPass;
 }
 
 /**
@@ -109,7 +112,7 @@ export function createExternalMcpServer(
   marketplaceDeps?: MarketplaceMcpDeps,
   registry?: CapabilityRegistry,
   identity?: AgentIdentity,
-  session?: Pick<ExternalMcpCaller, 'userId'>,
+  session?: Pick<ExternalMcpCaller, 'userId' | 'callerPass'>,
   agentIdentityPresented?: boolean,
   hiddenToolNames?: ReadonlySet<string>,
   seatScope?: SeatScope
@@ -144,8 +147,13 @@ export function createExternalMcpServer(
   // on this surface: an agent whose token resolves to nothing signs in as nobody,
   // so it produces neither of the other two facts, and without this one
   // `callerAuthor` would answer with the install owner. The seat scope rides too, so every
-  // chat read on this server meets the caller's seats (spec `send-to-an-agent` §8.7).
-  const caller = { ...facts, ...(seatScope ? { seatScope } : {}) };
+  // chat read on this server meets the caller's seats (spec `send-to-an-agent` §8.7), and
+  // the minted caller, which `registry.invoke` hands to the handler as `context.caller` (§6.2).
+  const caller = {
+    ...facts,
+    ...(seatScope ? { seatScope } : {}),
+    ...(session?.callerPass ? { callerPass: session.callerPass } : {}),
+  };
   registerCapabilitiesAsMcpTools(server, capabilityRegistry, 'external', caller, hiddenToolNames);
 
   // ── Read-only resources ──────────────────────────────────────────────────

@@ -218,7 +218,12 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     area: 'messages',
     input: RunIdInputSchema,
     output: RunReadSchema,
-    surfaces: { http: { method: 'get', path: '/api/runs/{runId}', stability: 'preview' } },
+    surfaces: {
+      http: { method: 'get', path: '/api/runs/{runId}', stability: 'preview' },
+      cli: { verb: 'run', subcommand: 'show' },
+      // Never in the tokenless read set: a reply is somebody's conversation (§12.3).
+      mcp: { toolName: 'runs_get', servers: ['external'] },
+    },
     invoke: async (deps, input, context) => readRun(sendDepsOf(deps), input, context),
   }),
   defineCapability({
@@ -237,7 +242,11 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     describeApprovalSubject: haltSubject,
     input: RunIdInputSchema,
     output: RunHaltAnswerSchema,
-    surfaces: { http: { method: 'post', path: '/api/runs/{runId}/halt', stability: 'preview' } },
+    surfaces: {
+      http: { method: 'post', path: '/api/runs/{runId}/halt', stability: 'preview' },
+      cli: { verb: 'run', subcommand: 'stop' },
+      mcp: { toolName: 'runs_halt', servers: ['external'] },
+    },
     invoke: async (deps, input, context) => haltRun(sendDepsOf(deps), input, context),
   }),
 ];

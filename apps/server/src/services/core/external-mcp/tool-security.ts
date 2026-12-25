@@ -147,6 +147,9 @@ export const GUARDED_READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set<string>
   // `relay_list_endpoints` and `binding_list` need the local token.
   'relay_list_endpoints',
   'binding_list',
+  // A run's reply is somebody's conversation, read only by the caller that
+  // started the run (spec `send-to-an-agent` §9.5, §12.3); a tokenless caller is nobody.
+  'runs_get',
 ]);
 
 /** The registry the carve-out reads, once boot has composed it. */

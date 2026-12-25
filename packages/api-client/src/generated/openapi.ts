@@ -6914,7 +6914,7 @@ export interface paths {
          * Send to an agent
          * @description **Preview.** This operation may change in any release.
          *
-         *     Send words to an agent, named by its id or `dork:agent:` reference. The server picks the chat: the same `conversationKey` from the same caller keeps one chat going; none starts a new one. Answers at once with the run; read its reply with `runs.get`. Send an `idempotencyKey` so a retry starts nothing new.
+         *     Send words to an agent, named by its id or `dork:agent:` reference. The server picks the chat: the same `conversationKey` from the same caller keeps one chat going; none starts a new one. Answers at once with the run; read its reply with `runs.get` (`runs_get`). Always send an `idempotencyKey` you make, so a retry starts nothing new. Set `waitSeconds` (30 is a good wait) to get the reply in the answer when the run ends in time; the work itself has no time limit.
          */
         post: operations["agent.send"];
         delete?: never;
@@ -20839,6 +20839,8 @@ export interface components {
             /** @description The run’s stream, where `run.ended` reports the outcome. */
             stream: string;
             reply?: components["schemas"]["RunReply"] & unknown;
+            /** @description Present only when `waitSeconds` was above 0 and the run had not ended in time: the work goes on, and `runs.get` reads its reply later. */
+            note?: string;
         };
         SendCaller: {
             /** @enum {string} */

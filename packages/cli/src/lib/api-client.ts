@@ -246,7 +246,17 @@ export function resolveApiKey(): string | null {
   // eslint-disable-next-line no-restricted-syntax -- read at call time so a command can set it before dispatch
   const fromEnv = process.env[API_KEY_ENV_VAR]?.trim();
   if (fromEnv) return fromEnv;
+  return readSavedApiKey();
+}
 
+/**
+ * The key saved in `<dork home>/api-key`, the command line's own key, whether
+ * or not `DORKOS_API_KEY` is set. The server runs that key at the lowest level
+ * whatever its program row says, so `dorkos ask` tells it apart from any other.
+ *
+ * @returns The trimmed saved key, or `null` when the file is missing or empty.
+ */
+export function readSavedApiKey(): string | null {
   try {
     const fromFile = fs.readFileSync(apiKeyFilePath(), 'utf-8').trim();
     if (fromFile) return fromFile;
@@ -356,13 +366,15 @@ export async function apiCall<T>(
  * @param apiPath - Path on the server (must start with `/`).
  * @param body - Optional request body to JSON-encode.
  * @param headers - Extra request headers, merged last.
+ * @param signal - Aborts the request and its body, e.g. on Ctrl-C while a stream is read.
  * @returns The successful response, body untouched.
  */
 export async function apiRequest(
   method: string,
   apiPath: string,
   body?: unknown,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  signal?: AbortSignal
 ): Promise<Response> {
   const baseUrl = getServerBaseUrl();
   const url = `${baseUrl}${apiPath}`;
@@ -384,6 +396,7 @@ export async function apiRequest(
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      ...(signal ? { signal } : {}),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
