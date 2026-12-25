@@ -27,7 +27,7 @@
 import { logger } from '../../lib/logger.js';
 import { computerConfigViewOf } from '@dorkos/shared/wire/pause-config';
 import { configReader } from '../../services/core/config-port.js';
-import { computerConnection, homeComputers } from '../../services/core/hub-relay/index.js';
+import { computerConnection } from '../../services/core/hub-relay/index.js';
 import { RemoteConfig } from '../../services/core/hub-relay/remote-face/remote-config.js';
 import { RemotePauses } from '../../services/core/hub-relay/remote-face/remote-pauses.js';
 import type {
@@ -63,6 +63,12 @@ export interface RemotePausesInput {
   readonly rules: Pick<HomeRules, 'views'>;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
+  /** Hear each status the home applied, by the computer's channel id. */
+  onReport(listener: (computerId: string) => void): void;
+  /** The boot the computer's latest status came from; `undefined` before one. */
+  bootOf(computerId: string): string | undefined;
+  /** The home's steady clock. */
+  steady(): number;
 }
 
 /** Computers that left a pause unacknowledged past its copy's end, by channel id. */
@@ -145,7 +151,9 @@ function stopAgentRunsOn(hostRef: string, agentId: string): void {
         outcome,
       });
     void record.port.stop(run.id, by).then(
-      () => row('ok'),
+      // Only a stop the runtime confirmed is `ok`; an unanswered one is not.
+      (receipt) =>
+        row(receipt?.outcome === 'acked' || receipt?.outcome === 'closed' ? 'ok' : 'failed'),
       (error: unknown) => {
         row('failed');
         logger.warn(
@@ -214,7 +222,7 @@ export function composeRemotePauses(input: RemotePausesInput): RemotePauses {
       });
       getRunRecord()?.effects.wakeAllStarts();
     },
-    steady: () => homeComputers.clock.steady(),
+    steady: () => input.steady(),
   });
   setRemotePauseHook((agentId, paused) => {
     // The copy and the pause go side by side: neither waits on the other's answer.
@@ -241,8 +249,13 @@ export function composeRemotePauses(input: RemotePausesInput): RemotePauses {
       });
     });
   });
-  homeComputers.onReport((computerId) => {
-    const sent = Promise.all([pauses.statusApplied(computerId), config.statusApplied(computerId)]);
+  input.onReport((computerId) => {
+    const bootId = input.bootOf(computerId);
+    if (bootId === undefined) return;
+    const sent = Promise.all([
+      pauses.statusApplied(computerId, bootId),
+      config.statusApplied(computerId, bootId),
+    ]);
     void sent
       .then(() => {
         if (confirmed.has(computerId) || !pauses.settled(computerId)) return;

@@ -336,6 +336,9 @@ function remoteHandOver(
     placements: new PlacementSync(db),
     rules: rules.home,
     channel: liveChannel,
+    onReport: (listener) => homeComputers.onReport(listener),
+    bootOf: (computerId) => homeComputers.reports.latest(computerId)?.bootId,
+    steady: () => homeComputers.clock.steady(),
   });
   const placementOf = (agentId: string) => {
     const placed = computers.placedOn(agentId);

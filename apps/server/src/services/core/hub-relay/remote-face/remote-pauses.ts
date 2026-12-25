@@ -73,6 +73,12 @@ export class RemotePauses {
   private readonly owed = new Map<string, AgentPauseRequest>();
   private readonly acked = new Map<string, AgentPauseRequest['op']>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>[]>();
+  /** When each owed pause marks its computer unhealthy, fixed at its first send: no resend moves it. */
+  private readonly markAt = new Map<string, number>();
+  /** The latest send of each owed request, so an older one's failure stops no newer clock. */
+  private readonly sends = new Map<string, symbol>();
+  /** The boot each computer's acknowledgements came from: its pause set lives in memory. */
+  private readonly boots = new Map<string, string>();
 
   /**
    * Build over the home's connections, placements and pauses.
@@ -96,11 +102,18 @@ export class RemotePauses {
   /**
    * A status from the computer was applied: send each request still owed
    * there, then each placed agent whose state this process has not heard
-   * acknowledged.
+   * acknowledged. A new boot of the computer holds no pause, so nothing its
+   * earlier boot acknowledged counts.
    *
    * @param computerId - The computer's channel id.
+   * @param bootId - The boot the status came from.
    */
-  async statusApplied(computerId: string): Promise<void> {
+  async statusApplied(computerId: string, bootId: string): Promise<void> {
+    if (this.boots.get(computerId) !== bootId) {
+      this.boots.set(computerId, bootId);
+      const prefix = keyOf(computerId, '');
+      for (const key of [...this.acked.keys()]) if (key.startsWith(prefix)) this.acked.delete(key);
+    }
     if (this.deps.channel(computerId) === null) return;
     const sends: Promise<void>[] = [];
     for (const agentId of this.deps.placedOn(computerId)) {
@@ -145,11 +158,17 @@ export class RemotePauses {
   /** Send one request and wait for its answer, keeping it owed until then. */
   private async send(computerId: string, request: AgentPauseRequest): Promise<void> {
     const key = keyOf(computerId, request.agentId);
-    this.owed.set(key, request);
-    this.disarm(key);
+    if (this.owed.get(key) !== request) {
+      this.owed.set(key, request);
+      this.disarm(key);
+      this.markAt.delete(key);
+    }
     const channel = this.deps.channel(computerId);
     if (channel === null) return;
-    if (request.op === 'agent.pause') this.arm(computerId, request);
+    const attempt = Symbol(request.orderId);
+    this.sends.set(key, attempt);
+    // A resend on a live channel keeps the clocks already running.
+    if (request.op === 'agent.pause' && !this.timers.has(key)) this.arm(computerId, request);
     const answer = await channel.sendControl(
       ['agent.pause'],
       (id) => encodePauseConfigFrame(id, request),
@@ -159,12 +178,14 @@ export class RemotePauses {
     if (answer.ok) {
       this.owed.delete(key);
       this.disarm(key);
+      this.markAt.delete(key);
+      this.sends.delete(key);
       this.acked.set(key, request.op);
       this.deps.answered(computerId);
       return;
     }
     // Nothing reached the computer: it stops nothing, and is sent again on return.
-    if (notCarried(answer.error)) this.disarm(key);
+    if (notCarried(answer.error) && this.sends.get(key) === attempt) this.disarm(key);
     logger.warn('[HubRelay] a computer has not answered a pause or resume', {
       op: request.op,
       code: answer.error.code,
@@ -176,8 +197,14 @@ export class RemotePauses {
     const key = keyOf(computerId, request.agentId);
     const steady = this.deps.steady ?? (() => performance.now());
     const now = steady();
-    const end = this.deps.copyEnds(computerId, request.agentId) ?? now + COPY_VIEW_MAX_MS;
-    const still = () => this.owed.get(key) === request;
+    const end =
+      this.markAt.get(key) ??
+      this.deps.copyEnds(computerId, request.agentId) ??
+      now + COPY_VIEW_MAX_MS;
+    this.markAt.set(key, end);
+    // An agent moved off the computer since owes it no acknowledgement.
+    const still = () =>
+      this.owed.get(key) === request && this.deps.computerOf(request.agentId) === computerId;
     const stop = setTimeout(() => {
       if (still()) this.deps.unacknowledged(computerId, request.agentId);
     }, STRICTER_ACK_MS);

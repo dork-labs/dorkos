@@ -44,7 +44,9 @@ export class RemoteConfig {
   readonly homeBootId = ulid();
   private current: ConfigChangedRequest | null = null;
   private lastVersion = 0;
+  /** The version each computer answered, and the boot that answered it. */
   private readonly answered = new Map<string, number>();
+  private readonly boots = new Map<string, string>();
 
   /**
    * Build over the home's connections and config.
@@ -61,16 +63,26 @@ export class RemoteConfig {
     const view = this.deps.view();
     if (view !== null && JSON.stringify(view) === JSON.stringify(this.current?.view)) return;
     this.current = null;
-    await Promise.all(this.deps.computers().map((computerId) => this.statusApplied(computerId)));
+    await Promise.all(this.deps.computers().map((computerId) => this.send(computerId)));
   }
 
   /**
    * A status from the computer was applied: send it the newest view unless it
-   * answered that one already.
+   * answered that one already in this boot.
    *
    * @param computerId - The computer's channel id.
+   * @param bootId - The boot the status came from.
    */
-  async statusApplied(computerId: string): Promise<void> {
+  async statusApplied(computerId: string, bootId: string): Promise<void> {
+    if (this.boots.get(computerId) !== bootId) {
+      this.boots.set(computerId, bootId);
+      this.answered.delete(computerId);
+    }
+    await this.send(computerId);
+  }
+
+  /** Send the newest view to one computer, unless it answered it. */
+  private async send(computerId: string): Promise<void> {
     if (!this.deps.agreed(computerId).includes('config.changed')) return;
     const channel = this.deps.channel(computerId);
     const request = this.newest();

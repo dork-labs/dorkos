@@ -19,6 +19,8 @@ import { RemotePauses, type RemotePausesDeps } from '../remote-pauses.js';
 
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const OTHER = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
+const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
+const NEXT_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB02';
 const DROPPED: RelayError = { status: 503, code: 'internal', message: 'Not connected.' };
 const REFUSED: RelayError = { status: 501, code: 'needs_update', message: 'Not understood.' };
 
@@ -90,6 +92,24 @@ describe('a pause the computer does not acknowledge (G7)', () => {
     expect(deps.unhealthy).toHaveBeenCalledWith('computer-1', AGENT);
   });
 
+  it('marks a computer that keeps sending statuses, at the first copy’s end, and stops once', async () => {
+    const { channel } = computerEnd(() => 'silent');
+    let now = 0;
+    // Each status renews the copy: its end moves on, the pause's deadline does not.
+    const { deps, pauses } = pausesOver(channel, {
+      steady: () => now,
+      copyEnds: () => now + 60_000,
+    });
+    void pauses.changed(AGENT, true);
+    for (let status = 0; status < 3; status += 1) {
+      await vi.advanceTimersByTimeAsync(20_000);
+      now += 20_000;
+      void pauses.statusApplied('computer-1', BOOT);
+    }
+    expect(deps.unhealthy).toHaveBeenCalledTimes(1);
+    expect(deps.unacknowledged).toHaveBeenCalledTimes(1);
+  });
+
   it('stops nothing and marks nothing once the computer answers', async () => {
     const { channel } = computerEnd(() => 'answer');
     const { deps, pauses } = pausesOver(channel);
@@ -121,11 +141,11 @@ describe('a drop after the pause is sent (D11)', () => {
     const { pauses } = pausesOver(channel);
     await pauses.changed(AGENT, true);
     reply = 'answer';
-    await pauses.statusApplied('computer-1');
+    await pauses.statusApplied('computer-1', BOOT);
     expect(got).toHaveLength(2);
     expect(got[1]).toEqual(got[0]);
     expect(pauses.settled('computer-1')).toBe(true);
-    await pauses.statusApplied('computer-1');
+    await pauses.statusApplied('computer-1', BOOT);
     expect(got).toHaveLength(2);
   });
 
@@ -138,9 +158,34 @@ describe('a drop after the pause is sent (D11)', () => {
     paused = false;
     await pauses.changed(AGENT, false);
     reply = 'answer';
-    await pauses.statusApplied('computer-1');
+    await pauses.statusApplied('computer-1', BOOT);
     expect(got.map((r) => r.op)).toEqual(['agent.pause', 'agent.resume', 'agent.resume']);
     expect((got[2]!.orderId as string) > (got[0]!.orderId as string)).toBe(true);
+  });
+});
+
+describe('a computer that restarted', () => {
+  it('is sent the pause again: its earlier boot’s answer no longer counts', async () => {
+    const { channel, got } = computerEnd(() => 'answer');
+    const { pauses } = pausesOver(channel);
+    await pauses.statusApplied('computer-1', BOOT);
+    await pauses.statusApplied('computer-1', BOOT);
+    expect(got).toHaveLength(1);
+    await pauses.statusApplied('computer-1', NEXT_BOOT);
+    expect(got.map((r) => r.op)).toEqual(['agent.pause', 'agent.pause']);
+  });
+
+  it('is sent the config again', async () => {
+    const { channel, got } = computerEnd(() => 'answer');
+    const config = new RemoteConfig({
+      channel: () => channel,
+      agreed: () => ['config.changed'],
+      computers: () => ['computer-1'],
+      view: () => VIEW,
+    });
+    await config.statusApplied('computer-1', BOOT);
+    await config.statusApplied('computer-1', NEXT_BOOT);
+    expect(got).toHaveLength(2);
   });
 });
 
@@ -153,7 +198,7 @@ describe('a home that just started', () => {
       isPaused: (agentId) => agentId === AGENT,
     });
     expect(pauses.settled('computer-1')).toBe(false);
-    void pauses.statusApplied('computer-1');
+    void pauses.statusApplied('computer-1', BOOT);
     await vi.advanceTimersByTimeAsync(0);
     expect(got.map((r) => [r.op, r.agentId])).toEqual([
       ['agent.pause', AGENT],
@@ -161,14 +206,14 @@ describe('a home that just started', () => {
     ]);
     expect(pauses.settled('computer-1')).toBe(false);
     reply = 'answer';
-    await pauses.statusApplied('computer-1');
+    await pauses.statusApplied('computer-1', BOOT);
     expect(pauses.settled('computer-1')).toBe(true);
   });
 
   it('runs the 5-second stop on the pause it sends after a restart', async () => {
     const { channel } = computerEnd(() => 'silent');
     const { deps, pauses } = pausesOver(channel);
-    void pauses.statusApplied('computer-1');
+    void pauses.statusApplied('computer-1', BOOT);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(deps.unacknowledged).toHaveBeenCalledWith('computer-1', AGENT);
   });
@@ -176,7 +221,7 @@ describe('a home that just started', () => {
   it('sends neither way for an agent whose state it cannot read', async () => {
     const { channel, got } = computerEnd(() => 'answer');
     const { pauses } = pausesOver(channel, { isPaused: () => undefined });
-    await pauses.statusApplied('computer-1');
+    await pauses.statusApplied('computer-1', BOOT);
     expect(got).toEqual([]);
     expect(pauses.settled('computer-1')).toBe(false);
   });
@@ -213,13 +258,13 @@ describe('the config notice', () => {
     let reply: Reply = 'drop';
     const { channel, got } = computerEnd(() => reply);
     const config = configOver(channel);
-    await config.statusApplied('computer-1');
+    await config.statusApplied('computer-1', BOOT);
     reply = 'answer';
-    await config.statusApplied('computer-1');
+    await config.statusApplied('computer-1', BOOT);
     expect(got).toHaveLength(2);
     expect(got[1]).toEqual(got[0]);
     expect(config.settled('computer-1')).toBe(true);
-    await config.statusApplied('computer-1');
+    await config.statusApplied('computer-1', BOOT);
     expect(got).toHaveLength(2);
   });
 
@@ -227,7 +272,7 @@ describe('the config notice', () => {
     const { channel, got } = computerEnd(() => 'answer');
     let view = VIEW;
     const config = configOver(channel, () => view);
-    await config.statusApplied('computer-1');
+    await config.statusApplied('computer-1', BOOT);
     await config.changed();
     expect(got).toHaveLength(1);
     view = { ...VIEW, runtimes: { ...VIEW.runtimes, maxAgentChats: 4 } };
@@ -244,7 +289,7 @@ describe('the config notice', () => {
       computers: () => ['computer-1'],
       view: () => VIEW,
     });
-    await config.statusApplied('computer-1');
+    await config.statusApplied('computer-1', BOOT);
     expect(got).toEqual([]);
     expect(config.settled('computer-1')).toBe(true);
   });
