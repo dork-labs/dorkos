@@ -135,14 +135,16 @@ function turnServerOrigin(): string | null {
 }
 
 /**
- * The port in `DORKOS_PORT`, when it is set to a number, else `null`. An operator
- * verb runs before `cli.ts` fills in a default, so here it is only ever a port the
- * caller chose.
+ * The port in `DORKOS_PORT`, when it is set to a real port number, else `null`.
+ * An operator verb runs before `cli.ts` fills in a default, so here it is only
+ * ever a port the caller chose.
  */
 function chosenPort(): string | null {
   // eslint-disable-next-line no-restricted-syntax -- DORKOS_PORT is the caller's own choice of server for this command
   const envPort = process.env.DORKOS_PORT?.trim();
-  return envPort && /^\d+$/.test(envPort) ? envPort : null;
+  if (!envPort || !/^\d+$/.test(envPort)) return null;
+  const port = Number(envPort);
+  return port >= 1 && port <= 65535 ? String(port) : null;
 }
 
 /**
@@ -155,16 +157,17 @@ function chosenPort(): string | null {
  * server on purpose (a test server, say) must reach that one, not be sent
  * silently back to the server that started its turn. A DorkOS turn never sets
  * `DORKOS_PORT` to anything but its own server's port, so turns that name no
- * port still reach their own server.
+ * port still reach their own server. A chosen port that IS the turn server's
+ * dials the turn's exact address, not `localhost`, which may resolve to another
+ * listener on the same port.
  *
  * @returns The base URL with no trailing slash (e.g. `http://localhost:4242`).
  */
 export function getServerBaseUrl(): string {
   const port = chosenPort();
-  if (port) return `http://localhost:${port}`;
-
   const turnServer = turnServerOrigin();
-  if (turnServer) return turnServer;
+  if (turnServer && (port === null || new URL(turnServer).port === port)) return turnServer;
+  if (port) return `http://localhost:${port}`;
 
   const configPort = readConfigPort();
   return `http://localhost:${configPort ?? DEFAULT_PORT}`;
@@ -177,7 +180,7 @@ export function getServerBaseUrl(): string {
  */
 function reachesTurnServer(baseUrl: string): boolean {
   const turnServer = turnServerOrigin();
-  return turnServer === null || new URL(turnServer).port === new URL(baseUrl).port;
+  return turnServer === null || baseUrl === turnServer;
 }
 
 /**

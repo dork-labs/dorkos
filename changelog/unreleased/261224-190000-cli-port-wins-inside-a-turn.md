@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(cli): a chosen DORKOS_PORT wins inside an agent turn'
+  - "fix(cli): a chosen port that is the turn's dials the turn's exact address, and only real ports count"
 ---
 
 ### Fixed

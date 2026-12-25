@@ -121,6 +121,9 @@ describe('getServerBaseUrl', () => {
     vi.stubEnv('DORKOS_API_URL', 'http://localhost:6941');
     vi.stubEnv('DORKOS_PORT', '4999');
     expect(getServerBaseUrl()).toBe('http://localhost:4999');
+    // The turn's own port dials the turn's exact address.
+    vi.stubEnv('DORKOS_API_URL', 'http://127.0.0.1:4999');
+    expect(getServerBaseUrl()).toBe('http://127.0.0.1:4999');
   });
 
   it('never dials a DORKOS_API_URL that is not a bare http loopback origin', () => {
