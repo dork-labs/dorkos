@@ -16,15 +16,33 @@ import type { RunStore } from '../run-store.js';
 /** The run store's query facet that keeps a run's marks. */
 type RunMarks = Pick<RunStore, 'frozen'>;
 
+/** What raising a run's mark reads: its chat's runs beside its marks. */
+type ChatRunMarks = RunMarks & Pick<RunStore, 'get' | 'listForChat'>;
+
 /**
  * Add the outsider mark to a run's marks, through the run store. A run already
  * marked, or one that does not exist, is left as it is.
  *
+ * Every turn a runtime opened by itself later in the same chat is raised too,
+ * live or over (W17): such a turn took its marks from one before it, straight or
+ * through another, so a mark that comes after has to follow. Which one it
+ * followed is not stored, so all of them are raised: never too few.
+ *
  * @param store - The run store.
  * @param runId - The run.
+ * @returns The runs that carried no such mark before.
  */
-export function addOutsiderMark(store: RunMarks, runId: string): void {
-  if (store.frozen.addOutsiderMark(runId)) tell(runId);
+export function addOutsiderMark(store: ChatRunMarks, runId: string): string[] {
+  const run = store.get(runId);
+  if (!run) return [];
+  const later = store
+    .listForChat(run.sessionId)
+    .filter((one) => one.openedBy === 'runtime' && one.chatSeq > run.chatSeq);
+  return [run, ...later].flatMap(({ id }) => {
+    const marked = runCarriesOutsiderMark(store, id);
+    if (store.frozen.addOutsiderMark(id)) tell(id);
+    return marked ? [] : [id];
+  });
 }
 
 let raised: ((runId: string) => void) | null = null;

@@ -40,6 +40,7 @@ import type { RunStore } from '../../../services/runs/run-store.js';
 import {
   createRecordWriters,
   resetRecordPorts,
+  type RecordPorts,
   setRecordPorts,
 } from '../../../services/runs/records/index.js';
 import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
@@ -72,6 +73,7 @@ let store: RunStore;
 let approvals: ApprovalService;
 let ran: string[];
 let hostId: string;
+let late: ReturnType<typeof vi.fn<NonNullable<RecordPorts['lateMark']>>>;
 let chatId: string;
 
 const mcpAdd = defineCapability({
@@ -231,9 +233,12 @@ beforeEach(async () => {
   setComputerOwner(computerOwnerOver(() => OWNER));
   await initAgentIdentityService(db).mint({ agentPath: AGENT_PATH, displayName: 'Prober' });
   linkAndBind();
+  late = vi.fn<NonNullable<RecordPorts['lateMark']>>();
+  setRecordPorts({ lateMark: late });
 });
 
 afterEach(() => {
+  resetRecordPorts();
   resetCapabilityTierGate();
   resetPermissionGate();
   setBackgroundCalls(undefined);
@@ -303,6 +308,74 @@ describe('a runtime-opened turn after a marked one (C1)', () => {
 });
 
 describe('a mark the computer reports as a record (C1)', () => {
+  it.each(['outsider', 'outside_text', 'room_words'])(
+    'raised as %s after its run ended, holds the next runtime-opened turn',
+    async (mark) => {
+      const lost = cleanRun('ended');
+      const before = store.get(lost);
+      report(markRaised(lost, mark));
+      expect(store.get(lost)).toEqual(before);
+      report(markRaised(lost, mark));
+      expect(late.mock.calls.map(([run, from]) => [run.id, from])).toEqual([[lost, hostId]]);
+      expect(await heldForACard(runtimeOpens())).toBe(true);
+      expect(ran).toEqual([]);
+    }
+  );
+
+  it('is not needed after lost contact: the next runtime-opened turn is held anyway', async () => {
+    cleanRun('ended', 'lost_contact');
+    expect(await heldForACard(runtimeOpens())).toBe(true);
+  });
+
+  it('reaches a runtime-opened turn already running after its run, and every one after that', async () => {
+    const first = cleanRun('ended');
+    const second = runtimeOpens();
+    db.update(turnRuns).set({ status: 'settled' }).where(eq(turnRuns.id, second)).run();
+    const third = runtimeOpens();
+    expect(runCarriesOutsiderMark(store, third)).toBe(false);
+    report(markRaised(first));
+    expect(runCarriesOutsiderMark(store, second)).toBe(true);
+    expect(await heldForACard(third)).toBe(true);
+  });
+
+  it('leaves a turn that ran before its run as it was', () => {
+    const before = cleanRun('ended');
+    db.update(turnRuns)
+      .set({ openedBy: 'runtime', startedAt: '2026-01-01T00:00:00.000Z' })
+      .where(eq(turnRuns.id, before))
+      .run();
+    report(markRaised(cleanRun('ended')));
+    expect(runCarriesOutsiderMark(store, before)).toBe(false);
+  });
+
+  it.each<[string, () => [string, string]]>([
+    ['another boot', () => [hostId, '01HZY8X3K7Q4M2N6P9R5T1V0WM']],
+    ['another computer', () => ['dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WJ', BOOT]],
+  ])('is refused from %s', async (_case, from) => {
+    const lost = cleanRun('ended');
+    report(markRaised(lost), ...from());
+    expect(await heldForACard(runtimeOpens())).toBe(false);
+  });
+
+  it.each([
+    { mark: 'alias_level', fromChatId: 'chat-a', toChatId: 'chat-b' },
+    { mark: 'teammate_meter', costUsd: 1 },
+  ])('refuses a late $mark, which is not a mark of outside words', async (raised) => {
+    const ended = cleanRun('ended');
+    const body = markRaised(ended);
+    report({ ...body, record: { ...body.record, raised } });
+    expect(late).not.toHaveBeenCalled();
+    expect(await heldForACard(runtimeOpens())).toBe(false);
+  });
+
+  it('is refused for an ended run when its actor is not the run’s', async () => {
+    const lost = cleanRun('ended');
+    const raised = markRaised(lost);
+    raised.record.actor.agentId = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
+    report(raised);
+    expect(await heldForACard(runtimeOpens())).toBe(false);
+  });
+
   it('raised by a runtime’s own web read, holds the turn that follows', async () => {
     setRecordPorts({ agentOf: () => ({ name: 'Prober', path: AGENT_PATH }), outsider: () => {} });
     const run = cleanRun('running');

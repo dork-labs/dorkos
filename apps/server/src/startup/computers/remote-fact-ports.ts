@@ -20,6 +20,7 @@ import type {
   RemoteFactPorts,
   RemoteRunOpened,
 } from '../../services/runs/remote-runs/remote-facts.js';
+import type { TurnRun } from '../../services/runs/run-store.js';
 import { remoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { computerRecordOfRef } from '../space-computers.js';
 import { remoteTurnEnded } from './remote-turn-end.js';
@@ -66,6 +67,34 @@ export function recordRemoteRunOpened(event: RemoteRunOpened): void {
       opened ? `agent ${event.agentId ?? 'not synced'}` : `refused: ${event.why}`,
     ].join('; '),
     // Read by whoever linked the computer, and by admins when nobody did.
+    ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
+  });
+}
+
+/**
+ * One audit row for a mark that came after its run was over, and raised it or
+ * a turn that followed it.
+ *
+ * @param run - The run the computer named.
+ * @param hostRef - The computer's record, as a `dork:host:` reference.
+ */
+export function recordLateMark(run: Pick<TurnRun, 'id' | 'sessionId'>, hostRef: string): void {
+  const system = auditTrail()?.accounts.system();
+  const { record, visibility } = readersOf(hostRef);
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    source: { surface: 'relay' },
+    action: 'hub.relay.run.marked_late',
+    operation: 'modify',
+    outcome: 'ok',
+    summary: 'A computer said, after a turn ended, that it had read words from outside',
+    target: {
+      type: 'run',
+      id: run.id,
+      containerId: hostRef,
+      ...(record ? { name: record.name } : {}),
+    },
+    reason: `chat ${run.sessionId}; came late`,
     ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
   });
 }

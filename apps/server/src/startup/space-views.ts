@@ -54,7 +54,11 @@ import {
   setWireReportSink,
 } from '../services/core/hub-relay/records-receiver/index.js';
 import { RequiredRoomLaunchStore } from '../services/rooms/reseat/required-launch-store.js';
-import { recordReportsAhead, remoteFactPorts } from './computers/remote-fact-ports.js';
+import {
+  recordLateMark,
+  recordReportsAhead,
+  remoteFactPorts,
+} from './computers/remote-fact-ports.js';
 import { wireComputerReads } from './space-computers.js';
 import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
 import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
@@ -123,6 +127,7 @@ export function wireSpaceRecords(db: Db): void {
   const record = getRunRecord();
   if (!record) throw new Error('The run record must be wired before another computer’s reports.');
   const ports = remoteFactPorts(db, wireComputerReads(db).channelOf);
+  setRecordPorts({ lateMark: recordLateMark });
   const receiver = createRunWireReceiver(db, record, ports, recordReportsAhead);
   setWireReportSink(receiver);
   // Another computer's asks are answered unwired until its consent is kept apart (W19),

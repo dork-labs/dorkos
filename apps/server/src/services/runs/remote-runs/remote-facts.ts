@@ -279,8 +279,8 @@ function warningsOf(fact: Extract<RunFact, { kind: 'started' }>): { warningsJson
  * it started, with every mark raised since. A message that only waits in line
  * lends none. When a newer run may have reached the computer with its start
  * unseen, the home cannot tell which turn this one follows, so it carries the
- * outsider mark and that run's marks too. A chat with no run the home saw
- * start gets the outsider mark: never none.
+ * outsider mark and that run's marks too. So it does when the run it follows
+ * ended for lost contact, and in a chat with no run the home saw start.
  */
 function chatMarks(store: RunStore, sessionId: string): StoredMarks {
   const runs = store.listForChat(sessionId);
@@ -297,7 +297,9 @@ function chatMarks(store: RunStore, sessionId: string): StoredMarks {
       (seen === null || run.endedAt === null || run.endedAt >= seen.startedAt!) &&
       maybeSent(store, run)
   );
-  const base: StoredMarks = seen === null || unseen.length > 0 ? { outsider: true } : {};
+  // After lost contact a mark may still be on its way, or come from a later boot, which is refused.
+  const unsure = seen === null || seen.ending === 'lost_contact' || unseen.length > 0;
+  const base: StoredMarks = unsure ? { outsider: true } : {};
   return [...(seen ? [seen] : []), ...unseen].reduce(
     (marks, run) => unionMarks(marks, marksOfRun(store, run)),
     base

@@ -152,6 +152,8 @@ export interface RecordPorts {
   ) => void;
   /** `markRunningTurnOutsider`: the chat's running turn read outside text. */
   outsider?: (chatId: string, agentPath?: string, source?: ReadMarkSource) => void;
+  /** A mark from another computer came after its run was over: one audit row (W17). */
+  lateMark?: (run: TurnRun, hostId: string) => void;
   /** `noteRoomTurnWords(chatId, true)`: a room turn answered words from outside. */
   roomWords?: (chatId: string) => void;
   /**

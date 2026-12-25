@@ -11,7 +11,7 @@ import { AccountIds } from '../../../services/record/audit/account-ids.js';
 import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import { installSpaceComputerStore } from '../../../services/space-computers/index.js';
-import { recordRemoteRunOpened, recordReportsAhead } from '../remote-fact-ports.js';
+import { recordLateMark, recordRemoteRunOpened, recordReportsAhead } from '../remote-fact-ports.js';
 
 const LINKER = 'acct_made_up_linker';
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
@@ -82,6 +82,21 @@ describe('a run a computer opened, or tried to (C4)', () => {
       action: 'hub.relay.run.refused',
       outcome: 'refused',
       visibility: 'participants',
+    });
+  });
+});
+
+describe('a mark that came after its run was over', () => {
+  it('writes one audit row naming the run and the computer, for whoever linked it', () => {
+    recordLateMark({ id: RUN, sessionId: 'chat-1' }, hostId);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({
+      action: 'hub.relay.run.marked_late',
+      outcome: 'ok',
+      target_id: RUN,
+      container_id: hostId,
+      visibility: 'participants',
+      reason: 'chat chat-1; came late',
     });
   });
 });

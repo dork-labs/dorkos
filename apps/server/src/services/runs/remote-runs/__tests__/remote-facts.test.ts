@@ -10,7 +10,7 @@ import { eq, turnRuns, wireReceipts, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { WireRunFactSchema } from '@dorkos/shared/wire/turns';
 import type { RunStatus } from '@dorkos/shared/turn-port';
-import { createRecordWriters } from '../../records/index.js';
+import { createRecordWriters, resetRecordPorts, setRecordPorts } from '../../records/index.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore, type TurnRun } from '../../run-store.js';
 import { createTurnUsageStore } from '../../turn-usage/turn-usage-store.js';
@@ -457,6 +457,26 @@ describe('a fact for a run already ended (O13, D15; C8)', () => {
     expect(late).toHaveLength(9);
     expect(late!.at(-1)).toEqual({ kind: 'ended', ending: 'completed' });
     expect(lateDropped).toBe(3);
+    // A mark comes as a record, so the full list never costs one.
+    setRecordPorts({ lateMark: () => {} });
+    receiver.receive(
+      {
+        op: 'records.put',
+        id: ulid(NOW + 13),
+        bootId: BOOT,
+        record: {
+          kind: 'mark_raised',
+          actor: { kind: 'agent', agentId: AGENT },
+          at: NOW,
+          runId: run.id,
+          raised: { mark: 'outsider' },
+        },
+      },
+      { hostId: HOST }
+    );
+    resetRecordPorts();
+    expect(JSON.parse(store.frozen.of(run.id)!.startMarks!)).toEqual({ outsider: true });
+    expect(store.get(run.id)!.endingDetail).toMatchObject({ late, lateDropped });
     const other = runOf(chat(), 'ended', remoteRunOwner(OTHER_HOST, BOOT));
     send({ kind: 'delivered', runId: other.id }, BOOT, ulid(NOW + 20));
     expect(store.get(other.id)!.endingDetail.late).toBeUndefined();

@@ -11,7 +11,9 @@
  * - it came from a source built here, and it parses;
  * - when it names a run: the run is this computer's, live (or `starting`, for
  *   the one notice a launch raises), and its actor is the run row's agent or
- *   runtime (and the run is the named chat's, if it names one);
+ *   runtime (and the run is the named chat's, if it names one). Another
+ *   computer's outside-words mark is also taken once its run is over, and then
+ *   only raises run marks (W17);
  * - when it names a chat and no run: the chat is placed on this computer, and
  *   its actor is that chat's agent, or, for an account notice, its runtime
  *   when the chat's own session record names no agent, or cannot say and the
@@ -63,6 +65,7 @@ import { runlessToolUse } from './runless.js';
 import { addOutsiderMark } from '../turn-levels/run-marks.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
+  portOf,
   recordPorts,
   RecordWriterNotReadyError,
   type RecordContext,
@@ -213,6 +216,9 @@ function raisesOutside(record: ComputerRecordOf<CheckedKind>): boolean {
   return mark === 'outsider' || mark === 'outside_text' || mark === 'room_words';
 }
 
+/** Whether a run is over, its turn having begun. */
+const isOver = (run: TurnRun): boolean => run.status === 'ended' || run.status === 'settled';
+
 /** Why the payload names something the actor is not, or `undefined` when it does not. */
 function payloadRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
   if (
@@ -309,7 +315,8 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       // A live run another process or another computer holds is not this source's to report on.
       if (!run || !ownsRun(run, from)) return 'no such run on this computer';
       const live = run.status === 'started' || run.status === 'running';
-      if (!live && !(run.status === 'starting' && reportsAtLaunch(record))) {
+      const lateMark = from.kind === 'computer' && isOver(run) && raisesOutside(record);
+      if (!live && !lateMark && !(run.status === 'starting' && reportsAtLaunch(record))) {
         return 'a run that is not live';
       }
       if (!actsFor(record, run)) return 'an actor that is not the run’s';
@@ -388,7 +395,12 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     try {
       // Kept on the row as well as in this process: a turn that follows reads it there.
       const marked = markedRun(record, from, checked.run);
-      if (marked) addOutsiderMark(store, marked.id);
+      const newly = marked ? addOutsiderMark(store, marked.id) : [];
+      if (marked && isOver(marked) && from.kind === 'computer') {
+        // Late, it raises run marks and nothing else: this process's notes are of the turn now.
+        if (newly.length > 0) portOf(recordPorts(), 'lateMark', record.kind)(marked, from.hostId);
+        return true;
+      }
       const written = writer(record, recordPorts(), {
         ...checked,
         local,
