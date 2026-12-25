@@ -28,7 +28,7 @@ import {
 import { Kbd, Button, Input, CompactResultRow } from '@/layers/shared/ui';
 import { AskCard, WARN_AT_S, URGENT_AT_S } from './AskCard';
 import { AlwaysAllowChoice } from './AlwaysAllowChoice';
-import { ASK_PARKED_LABEL } from '../lib/format-time-left';
+import { ASK_PARKED_LABEL, formatCountdown } from '../lib/format-time-left';
 import { alwaysAllowScopeLabel } from '../lib/always-allow-scope-label';
 import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
 
@@ -45,13 +45,6 @@ const confirmTransition = { duration: 0.12, ease: 'easeOut' as const } as const;
 
 /** Reduced motion gets the end state with no travel and no time. */
 const instantTransition = { duration: 0 } as const;
-
-/** Format seconds as m:ss or Ns for the visible countdown. */
-function formatCountdown(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
-}
 
 interface ApprovalPromptProps {
   sessionId: string;
