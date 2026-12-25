@@ -12,6 +12,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
 import { SESSIONS } from '../../../../../config/constants.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
@@ -38,7 +39,7 @@ let levels: Map<string, TurnPermissionLevel | null | 'unreadable'>;
 /** Every rules.put the computer received, as the copy it carried. */
 let puts: RulesCopy[];
 /** The tools the home lists for a run now; `undefined` is no list, `'unreadable'` a failed read. */
-let tools: RemoteRunInputs['tools'] | 'unreadable';
+let tools: Omit<TurnRulesTools, 'held'> | undefined | 'unreadable';
 let channel: RulesChannel;
 let home: HomeRules;
 let kept: RemoteRunRules;

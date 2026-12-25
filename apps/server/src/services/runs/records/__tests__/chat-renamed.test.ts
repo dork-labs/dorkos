@@ -22,7 +22,7 @@ import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
 import { mintLocalRecordFrom } from '../from.js';
 import { createRecordWriters, resetRecordPorts, setRecordPorts } from '../index.js';
-import { moveRunsOfChat } from '../renamed.js';
+import { moveRunsOfChat } from '../../run-facts-sink.js';
 
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const EPOCH = '01BOOTEPOCH000000000000000';
