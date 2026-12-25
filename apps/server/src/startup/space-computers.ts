@@ -139,6 +139,16 @@ export function wireComputerReads(db: Db) {
       const record = id === null ? undefined : spaceComputerStore()?.get(id);
       return record && record.unlinkedAt === null ? record.channelComputerId : null;
     },
+    /**
+     * The record id of the computer on a channel, or `null` when the home has no linked record
+     * of it: what its native cards are keyed by (W16).
+     */
+    hostOfChannel(computerId: string): string | null {
+      const linked = spaceComputerStore()
+        ?.all()
+        .find((one) => one.channelComputerId === computerId && one.unlinkedAt === null);
+      return linked?.id ?? null;
+    },
     /** The computer an agent is placed on, as a host reference, or `undefined`. */
     placementHostOf(agentId: string): string | undefined {
       const placed = placements.placement(agentId);
@@ -303,8 +313,9 @@ export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> 
  *
  * @param recordId - The computer's record, by the join rule; `null` when none.
  * @param computerId - The computer's channel id.
+ * @internal Exported for testing.
  */
-function reconcileRemoteRuns(recordId: string | null, computerId: string): void {
+export function reconcileRemoteRuns(recordId: string | null, computerId: string): void {
   const record = getRunRecord();
   const report = homeComputers.reports.latest(computerId);
   if (!record || !report || recordId === null) return;
@@ -368,7 +379,8 @@ function endRemoteRunsOutOfContact(): void {
   const record = getRunRecord();
   if (!record) return;
   try {
-    const ended = endLostContact({ runs: record.store, leases: remoteRunLeases });
+    const release = (runId: string) => computerFaces()?.releaseRun(runId);
+    const ended = endLostContact({ runs: record.store, leases: remoteRunLeases, release });
     if (ended.length > 0) logger.info('[SpaceComputers] lost contact with remote runs', { ended });
   } catch (error) {
     logger.warn('[SpaceComputers] could not end remote runs out of contact', {

@@ -322,6 +322,7 @@
       "verification",
       "wakeFires",
       "wakeRegistrations",
+      "wirePendingAnswers",
       "wireReceipts",
       "workClaims",
       "workLinks",

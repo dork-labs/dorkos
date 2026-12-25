@@ -10,7 +10,7 @@
 import type { RelayComputerFrame, RelayError } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import type { RulesRequestFrame, SignedRulesCopy } from '@dorkos/shared/wire/rules';
-import type { TurnStartFrame, TurnStartRun } from '@dorkos/shared/wire/turns';
+import type { TurnControlRequest, TurnRequestFrame, TurnStartRun } from '@dorkos/shared/wire/turns';
 
 /** A control request's outcome over the channel. */
 export type WireControlAnswer = { ok: true; body: unknown } | { ok: false; error: RelayError };
@@ -67,6 +67,8 @@ export interface WireRulesHome {
   send(channel: WireRulesChannel, forge: WireRulesForge): Promise<WireRulesResult>;
   /** Send a run's whole `turn.start` (W15), as the home builds it. */
   start(channel: WireRulesChannel, runId: string): Promise<WireTurnStart>;
+  /** Send a `turn.stop`, `turn.answer` or `sessions.end` (W16), as the home encodes it. */
+  control(channel: WireRulesChannel, request: TurnControlRequest): Promise<WireControlAnswer>;
 }
 
 /**
@@ -76,7 +78,7 @@ export interface WireRulesHome {
 export interface WireRulesComputer {
   features(): readonly string[];
   handle(
-    frame: RulesRequestFrame | TurnStartFrame,
+    frame: RulesRequestFrame | TurnRequestFrame,
     emit: (frame: RelayComputerFrame) => void
   ): void;
   /** Every start it accepted, as it got them. */
@@ -104,6 +106,8 @@ export interface WireRulesView {
   start(runId: string): Promise<WireTurnStart>;
   /** Every start the current computer process accepted, as it got them. */
   started(): readonly TurnStartRun[];
+  /** The home sends a `turn.stop`, `turn.answer` or `sessions.end` on the live connection (W16). */
+  control(request: TurnControlRequest): Promise<WireControlAnswer>;
 }
 
 /** The connection ended before or while a request was open. */
@@ -216,5 +220,6 @@ export function rulesView(
     bind: (runId) => copies().bind(runId),
     start: (runId) => home.start(live(), runId),
     started: () => copies().started(),
+    control: (request) => home.control(live(), request),
   };
 }

@@ -24,6 +24,10 @@ import { HubFeatureLink } from '../../../services/core/session-relay/wire-client
 import { remoteHandOverStep } from '../../../services/runs/remote-runs/remote-outcome.js';
 import { agentFacts } from '../../agent-facts.js';
 import { remoteTaskStart, taskOfStart } from '../remote-hand-over.js';
+import {
+  NO_CARDS,
+  ackedRules,
+} from '../../../services/core/hub-relay/remote-face/__tests__/face-deps.js';
 
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
@@ -126,7 +130,8 @@ const faceOver = (channel: RulesChannel) =>
   new RemoteComputerFace({
     channel: () => channel,
     latest: () => null,
-    rules: { putRules: async () => ({ ok: true, version: 1 }) },
+    rules: ackedRules(),
+    ...NO_CARDS,
   });
 
 /** What the computer's own reader takes from one `turn.start` frame. */
@@ -137,7 +142,9 @@ function decodedOnComputer(text: string): TurnStartRun {
   );
   link.read(JSON.stringify({ type: 'features', features: ['turn.start', 'turn.start.run'] }));
   const read = link.read(text);
-  if (read.kind !== 'turn') throw new Error(`The computer read ${read.kind}, not a turn start`);
+  if (read.kind !== 'turn' || read.frame.request.op !== 'turn.start') {
+    throw new Error(`The computer read ${read.kind}, not a turn start`);
+  }
   return read.frame.request;
 }
 

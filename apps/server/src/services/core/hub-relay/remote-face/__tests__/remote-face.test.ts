@@ -12,6 +12,7 @@ import { HomeRules, type RulesChannel } from '../../rules-copy/home-rules.js';
 import { AGENT, RULES } from '../../../session-relay/rules-copy/__tests__/rules-fixture.js';
 import { ComputerFaces } from '../computer-faces.js';
 import { RemoteComputerFace, type RemoteStart } from '../remote-face.js';
+import { NO_CARDS, ackedRules } from './face-deps.js';
 
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
@@ -62,7 +63,12 @@ function faceOver(channel: RulesChannel | null, latest: ComputerReportRuns | nul
     versions: { next: () => 1 },
     sign: (data) => sign(null, data, privateKey),
   });
-  return new RemoteComputerFace({ channel: () => channel, latest: () => latest, rules });
+  return new RemoteComputerFace({
+    channel: () => channel,
+    latest: () => latest,
+    rules: Object.assign(rules, { resendUnacknowledged: async () => {} }),
+    ...NO_CARDS,
+  });
 }
 
 /** A status of this boot. */
@@ -143,7 +149,8 @@ describe('RemoteComputerFace.isLive', () => {
     const face = new RemoteComputerFace({
       channel: () => channel,
       latest: () => latest,
-      rules: { putRules: async () => ({ ok: true, version: 1 }) },
+      rules: ackedRules(),
+      ...NO_CARDS,
     });
     await face.start(START);
     latest = status({ bootId: '01KJXYKJYW4N8QGQ5W4GB6YB02' });
@@ -160,7 +167,8 @@ describe('ComputerFaces', () => {
       () => ({
         channel: () => null,
         latest: () => null,
-        rules: { putRules: async () => ({ ok: true }) },
+        rules: ackedRules(),
+        ...NO_CARDS,
       })
     );
     expect(faces.for(null)).toEqual({ kind: 'mac', face: mac });

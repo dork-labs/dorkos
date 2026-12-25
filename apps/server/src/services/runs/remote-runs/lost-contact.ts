@@ -9,7 +9,9 @@
  * - a `started` run ends by 11, a `running` run by 12.
  *
  * Its `recovery_decided_at` is stamped in the same write, so recovery never
- * continues it, and nothing is replayed.
+ * continues it, and nothing is replayed. Once that write commits, its lease
+ * is dropped and its sent start let go on its computer's face, so the face no
+ * longer holds it.
  *
  * **Which leases.** Every live run a computer owns (`host:`), whichever
  * computer and boot. A run this process holds no lease for (the home
@@ -29,6 +31,11 @@ import type { RemoteLeases } from './remote-lease.js';
 export interface LostContactDeps {
   readonly runs: Pick<RunStore, 'liveRuns' | 'transaction' | 'get' | 'move' | 'stamp'>;
   readonly leases: RemoteLeases;
+  /**
+   * Let go of the run's sent start on its computer's face, its prompt blocks
+   * with it, once its end has committed: the face no longer holds it.
+   */
+  release(runId: string): void;
   /** When this process started, on the leases' steady clock; its origin by default. */
   readonly bootAt?: number;
 }
@@ -69,8 +76,10 @@ export function endLostContact(deps: LostContactDeps): string[] {
       });
       return true;
     });
+    // Held in memory, so let go only once the end has committed, as every other path does.
     if (done) {
       deps.leases.drop(live.id);
+      deps.release(live.id);
       ended.push(live.id);
     }
   }

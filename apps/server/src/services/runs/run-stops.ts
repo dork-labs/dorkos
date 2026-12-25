@@ -37,6 +37,8 @@ import {
 import type { RunEndingDetail, RunStopRequest, RunStore, TurnRun } from './run-store.js';
 import type { SpaceTurnPortDeps } from './turn-port.js';
 import { RUN_ENDS } from './run-turn-stream.js';
+import type { RemoteQueueSources } from './remote-runs/remote-queue-rows.js';
+import { isRemoteRunOwner } from './wire-receipts/remote-owner.js';
 
 /** The source's first withdrawal decision, including the Stop caller when known. */
 export interface StartWithdrawal {
@@ -253,6 +255,31 @@ export function writeStopReceipt(
   });
 }
 
+/** The receipt for the stop of a run on another computer that nothing confirmed. */
+const UNCONFIRMED: InterruptReceipt = { outcome: 'unconfirmed', runtime: 'unknown' };
+
+/**
+ * Stop a run another computer owns, through the port a home's startup supplies
+ * (`RemoteQueueSources.stopRun`, spec `space-computer-contract` §5.2, W16). The
+ * run's owner decides, not the port: with no port the stop reads
+ * `unconfirmed`, and the caller never asks this Mac's face.
+ *
+ * @param runs - The run record.
+ * @param remote - The home's way to other computers, when startup supplied one.
+ * @param runId - The run.
+ * @param backgroundWorkId - One item the run registered, for a task stop.
+ * @returns The receipt, or `undefined` for a run of this Mac.
+ */
+export async function stopRunElsewhere(
+  runs: Pick<RunStore, 'get'>,
+  remote: Pick<RemoteQueueSources, 'stopRun'> | undefined,
+  runId: string,
+  backgroundWorkId?: string
+): Promise<InterruptReceipt | undefined> {
+  if (!isRemoteRunOwner(runs.get(runId)?.ownerEpoch ?? null)) return undefined;
+  return (await remote?.stopRun(runs, runId, backgroundWorkId)) ?? UNCONFIRMED;
+}
+
 /**
  * The space face's `stop` (§3.1), leaving the chat's queue and other runs
  * alone. A run not begun is taken back and cancelled (`stopped`). A running
@@ -282,7 +309,10 @@ export async function stopOneRun(
 ): Promise<InterruptReceipt | undefined> {
   const run = deps.runs.get(runId);
   if (!run) return undefined;
-  if (backgroundWorkId !== undefined) return deps.computer?.()?.stop(runId, backgroundWorkId);
+  if (backgroundWorkId !== undefined) {
+    const remote = await stopRunElsewhere(deps.runs, deps.remote, runId, backgroundWorkId);
+    return remote ?? deps.computer?.()?.stop(runId, backgroundWorkId);
+  }
   if (RUN_ENDS.has(run.status)) return undefined;
   if (withdrawExtensionStart(deps.runs, run, { why: 'stopped', by }) !== undefined) return;
   if (run.status === 'queued' && withdrawRun(deps, runId, 'stopped')) return undefined;
@@ -291,8 +321,10 @@ export async function stopOneRun(
     ...(by !== undefined ? { by } : {}),
   });
   const computer = deps.computer?.();
-  if (request?.runId !== runId || !computer || run.status === 'starting') return undefined;
-  const receipt = await computer.stop(runId);
+  if (request?.runId !== runId || run.status === 'starting') return undefined;
+  // A run another computer owns is stopped there, never at this Mac (W16).
+  const receipt =
+    (await stopRunElsewhere(deps.runs, deps.remote, runId)) ?? (await computer?.stop(runId));
   if (receipt) writeStopReceipt(deps.runs, request, receipt);
   return receipt;
 }

@@ -19,7 +19,7 @@ import type { ComputerReportSource } from '../wire-clients/status-reporter.js';
 import type { AgentComputerReadServer } from '../agent-computer-server.js';
 import type { AgentSyncServer } from '../agent-sync/agent-sync-server.js';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
-import type { TurnStartFrame } from '@dorkos/shared/wire/turns';
+import type { TurnRequestFrame } from '@dorkos/shared/wire/turns';
 import type { KitServer } from '../wire-clients/kit-server.js';
 
 /** The few things the dialer needs from a WebSocket, so tests can stand in for one. */
@@ -88,12 +88,13 @@ export interface RelayDialerDeps {
   rules?: Pick<ComputerRules, 'features' | 'handle' | 'renew'>;
   /**
    * Takes the whole start of a turn (`turn.start` under `turn.start.run`, step
-   * W15), after its rules copy. Composed by the computer entry (W20); none,
-   * the dialer names no turn feature and every start is refused by name.
+   * W15), after its rules copy, and its stop, answers and chats' end (W16).
+   * Composed by the computer entry (W20); none, the dialer names no turn
+   * feature and every such request is refused by name.
    */
   turns?: {
     features(): readonly string[];
-    handle(frame: TurnStartFrame, emit: (frame: RelayComputerFrame) => void): void;
+    handle(frame: TurnRequestFrame, emit: (frame: RelayComputerFrame) => void): void;
   };
   /**
    * Runs the home's kit calls on an agent-computer pin (step W13); named in

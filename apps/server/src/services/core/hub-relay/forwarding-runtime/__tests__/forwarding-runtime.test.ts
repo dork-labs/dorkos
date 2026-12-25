@@ -35,7 +35,7 @@ describe('a forwarding runtime whose computer is away', () => {
     await expect(forwarding.getMessageHistory(COMPUTER_FOLDER, CHAT)).rejects.toMatchObject({
       code: 'REMOTE_COMPUTER_AWAY',
     });
-    expect(await forwarding.endSessionsWhere()).toEqual([]);
+    expect(await forwarding.endSessionsWhere(() => true)).toEqual([]);
     expect(channel().sent).toEqual([]);
   });
 });
