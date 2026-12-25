@@ -133,6 +133,9 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *   sentence whatever the reason.
  * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
  *   owner in person, `operator_only` in two sentences of its own.
+ * - `adding a package source`, `removing a package source`: `/api/marketplace/sources`: an agent
+ *   or an approval token `operator_only`, then the person's session (`person_only`), then this
+ *   computer. No front-door check: it keeps the hand route's own, looser on a bearer with no owner.
  */
 export const FRONT_DOOR_SUBJECTS = [
   'remote access',
@@ -145,6 +148,8 @@ export const FRONT_DOOR_SUBJECTS = [
   'model settings',
   'a reset of DorkOS',
   'chatting from the web',
+  'adding a package source',
+  'removing a package source',
 ] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */

@@ -10,6 +10,7 @@ import type { FrontDoorSubject } from '@dorkos/shared/capabilities';
 import { createAdminRoutes } from '../admin.js';
 import cloudRoutes from '../cloud.js';
 import { createExtensionsRoutes } from '../extensions.js';
+import { createMarketplaceRoutes } from '../marketplace.js';
 import { createOwnerFactorRoutes } from '../owner-factors.js';
 import { createRuntimesRoutes } from '../runtimes.js';
 import { createSessionRelayRoutes } from '../session-relay.js';
@@ -23,6 +24,8 @@ import {
 } from './bar-parity-harness.js';
 
 const extensions = () => createExtensionsRoutes({} as never);
+const marketplace = () =>
+  createMarketplaceRoutes({ dorkHome: '/nowhere', heldBackCards: {} } as never);
 
 /** Each subject with a hand route that runs it, and what that route tells an agent. */
 const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>> = {
@@ -82,6 +85,22 @@ const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>>
     routes: () =>
       createSessionRelayRoutes({ isHub: () => false, enabled: () => true, passkeys: {} } as never),
     agent: 'Only you can change this, in the app on this computer.',
+  },
+  'adding a package source': {
+    method: 'POST',
+    at: '/api/marketplace',
+    url: '/sources',
+    routes: marketplace,
+    agent:
+      "DorkOS added nothing. Package sources are the person's to choose. Ask them; retrying won't help.",
+  },
+  'removing a package source': {
+    method: 'DELETE',
+    at: '/api/marketplace',
+    url: '/sources',
+    routes: marketplace,
+    agent:
+      "DorkOS removed nothing. Package sources are the person's to choose. Ask them; retrying won't help.",
   },
 };
 

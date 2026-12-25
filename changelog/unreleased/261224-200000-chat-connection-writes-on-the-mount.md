@@ -5,6 +5,7 @@ covers:
   - 'feat(server): name five more things a confirm hold may guard'
   - 'refactor(server): list the owner sentences for unlinking and model setup'
   - 'refactor(server): let the front-door bar guard eight more things'
+  - 'refactor(server): let the front-door bar guard adding and removing a package source'
 ---
 
 ### Changed
