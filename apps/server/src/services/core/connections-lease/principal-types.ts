@@ -3,8 +3,10 @@
  * server boundary into connector authorization.
  *
  * Only the types, and the runtime id list one of them is drawn from, live
- * here. Minting a principal and checking that one is
- * authentic stay with the space side (`services/connectors/principal/server-principal.ts`).
+ * here, with the resolved agent identity a principal answers to: plain data
+ * both sides read, resolved only by `core/agent-identity`. Minting a principal
+ * and checking that one is authentic stay with the space side
+ * (`services/connectors/principal/server-principal.ts`).
  *
  * @module services/core/connections-lease/principal-types
  */
@@ -66,4 +68,49 @@ export type ServerPrincipalClaims =
 export interface ServerPrincipalProof {
   /** Claims resolved by the verified caller boundary. */
   readonly claims: ServerPrincipalClaims;
+}
+
+/**
+ * A resolved agent identity — who is acting, and the highest tier they may
+ * reach. Carries no token material.
+ */
+export interface AgentIdentity {
+  /** Absolute path to the agent's project directory — the stable agent identity. */
+  agentPath: string;
+  /** Human-readable agent name, for Activity attribution labels. */
+  displayName: string;
+  /** When the presented token was minted. ISO 8601 UTC. */
+  createdAt: string;
+  /**
+   * Why this identity names a known agent that is no longer acting as itself,
+   * or absent when it is live (DOR-486 review).
+   *
+   * Resolution used to answer `undefined` for a revoked or expired token, which
+   * made a shut-off agent indistinguishable from a caller that never identified
+   * itself — and an unidentified caller is decided on the install's DEFAULTS, so
+   * turning an agent off would have handed it whatever everyone else may do.
+   * Naming the state is what lets every consumer fail closed on it:
+   *
+   * | Consumer                  | What an inactive identity gets                    |
+   * | ------------------------- | ------------------------------------------------- |
+   * | `resolveCallPermission`   | every action with an area is Blocked, both states |
+   * | `enforceCapabilityTier`   | `revoked` → refused every non-read action with no area; `expired` → the tier alone |
+   * | `routes/room-caller.ts`   | `AGENT_IDENTITY_UNVERIFIED`, both states          |
+   * | Activity attribution      | named as itself — knowing WHO tried is the point  |
+   *
+   * `expired` is not refused the no-area actions a revoked one is, and the
+   * asymmetry is deliberate: revocation is a person saying stop, while expiry is
+   * a clock, and hard-blocking on a clock would stop a long-running agent that
+   * had done nothing wrong. Either way the caller never reaches more than it
+   * would by going anonymous — dropping or ageing a credential must never widen
+   * anything.
+   */
+  inactive?: 'revoked' | 'expired';
+  /**
+   * The chat a live process holding the presented token runs (DOR-5264),
+   * from this server's memory (`token-chats.ts`). Set only by `AgentIdentityService.resolve` (`core/agent-identity`),
+   * only for a live token, and only while its entry lasts. Absent means the
+   * token names no chat; it never names another one.
+   */
+  chatId?: string;
 }

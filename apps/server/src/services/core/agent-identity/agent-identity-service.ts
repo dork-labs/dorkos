@@ -55,7 +55,10 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, isNull, agentIdentityTokens, type Db } from '@dorkos/db';
+import type { AgentIdentity } from '../connections-lease/index.js';
 import { TokenChats } from './token-chats.js';
+
+export type { AgentIdentity } from '../connections-lease/index.js';
 
 /** Bytes of CSPRNG randomness behind a minted token (128 bits, per spec §3.1). */
 const TOKEN_BYTES = 16;
@@ -82,51 +85,6 @@ export const TOKEN_ABSOLUTE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  * nothing and a busy agent writes once per interval instead of once per call.
  */
 const LAST_USED_WRITE_INTERVAL_MS = 5 * 60 * 1000;
-
-/**
- * A resolved agent identity — who is acting, and the highest tier they may
- * reach. Carries no token material.
- */
-export interface AgentIdentity {
-  /** Absolute path to the agent's project directory — the stable agent identity. */
-  agentPath: string;
-  /** Human-readable agent name, for Activity attribution labels. */
-  displayName: string;
-  /** When the presented token was minted. ISO 8601 UTC. */
-  createdAt: string;
-  /**
-   * Why this identity names a known agent that is no longer acting as itself,
-   * or absent when it is live (DOR-486 review).
-   *
-   * Resolution used to answer `undefined` for a revoked or expired token, which
-   * made a shut-off agent indistinguishable from a caller that never identified
-   * itself — and an unidentified caller is decided on the install's DEFAULTS, so
-   * turning an agent off would have handed it whatever everyone else may do.
-   * Naming the state is what lets every consumer fail closed on it:
-   *
-   * | Consumer                  | What an inactive identity gets                    |
-   * | ------------------------- | ------------------------------------------------- |
-   * | `resolveCallPermission`   | every action with an area is Blocked, both states |
-   * | `enforceCapabilityTier`   | `revoked` → refused every non-read action with no area; `expired` → the tier alone |
-   * | `routes/room-caller.ts`   | `AGENT_IDENTITY_UNVERIFIED`, both states          |
-   * | Activity attribution      | named as itself — knowing WHO tried is the point  |
-   *
-   * `expired` is not refused the no-area actions a revoked one is, and the
-   * asymmetry is deliberate: revocation is a person saying stop, while expiry is
-   * a clock, and hard-blocking on a clock would stop a long-running agent that
-   * had done nothing wrong. Either way the caller never reaches more than it
-   * would by going anonymous — dropping or ageing a credential must never widen
-   * anything.
-   */
-  inactive?: 'revoked' | 'expired';
-  /**
-   * The chat a live process holding the presented token runs (DOR-5264),
-   * from this server's memory (`token-chats.ts`). Set only by {@link AgentIdentityService.resolve},
-   * only for a live token, and only while its entry lasts. Absent means the
-   * token names no chat; it never names another one.
-   */
-  chatId?: string;
-}
 
 /** What {@link AgentIdentityService.mint} needs to describe a new identity. */
 export interface MintAgentTokenInput {

@@ -7,8 +7,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ZodObject, ZodType } from 'zod';
 import type { ToolsPort, ToolsPortContext, ToolsPortOutcome } from '@dorkos/shared/tools-port';
-import type { AgentIdentity } from '../../core/agent-identity/index.js';
-import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
+import type { AgentIdentity, ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import type { LoopbackCaller } from '../../tools-port/index.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 

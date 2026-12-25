@@ -1,6 +1,8 @@
 /** Live facts from settings actually handed to this Claude turn's query. */
-import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
-import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
+import type {
+  CapabilityHoldSession,
+  RuntimeToolTurnFacts,
+} from '../../../core/connections-lease/index.js';
 import type { AgentSession } from '../agent-types.js';
 import { neverAsks, runningPermissionMode } from '../turn-permission.js';
 import { chosenModeOfTurn } from '../../shared/policy/turn-chosen-mode.js';

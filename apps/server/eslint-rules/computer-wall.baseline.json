@@ -206,17 +206,7 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/tool-turn/live-tool-turn.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/tooling/mcp-auth-report.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/turn-bounds.ts": {
       "space": 1,
       "frontDoor": 0,
       "tables": 0
@@ -241,11 +231,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/runtimes/codex/tool-turn/tool-turn-context.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/codex/transport/acquire-codex-process.ts": {
       "space": 0,
       "frontDoor": 1,
@@ -266,13 +251,8 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/connector-mcp/agent-identity-snapshots.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/connector-mcp/agent-runtime-server.ts": {
-      "space": 2,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     },
@@ -319,11 +299,6 @@
     "src/services/runtimes/opencode/server-manager.ts": {
       "space": 0,
       "frontDoor": 2,
-      "tables": 0
-    },
-    "src/services/runtimes/opencode/tool-turn/context.ts": {
-      "space": 1,
-      "frontDoor": 0,
       "tables": 0
     },
     "src/services/runtimes/shared/accounts-access-context.ts": {
