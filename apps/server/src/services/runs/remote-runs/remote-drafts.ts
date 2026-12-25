@@ -10,11 +10,11 @@
  */
 import type { QueuedMessage } from '@dorkos/shared/schemas';
 import type { RunStore } from '../run-store.js';
+import { hostOfRemoteOwner } from '../wire-receipts/remote-owner.js';
+import type { LateFact } from './remote-facts.js';
 
 /** The run store's own column reads and writes (`RunStore.frozen`). */
 type FrozenRunQueries = RunStore['frozen'];
-import { hostOfRemoteOwner } from '../wire-receipts/remote-owner.js';
-import type { LateFact } from './remote-facts.js';
 
 /**
  * Each restored draft with its line's facts; every other row as it was.

@@ -80,10 +80,10 @@ import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
 import { installRemoteTurnEnd, recordBackgroundCopy, remoteTurnEnd } from './remote-turn-end.js';
+import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 
 /** How often a remote run's line is looked at again, so an absence shows. */
 const LIVENESS_CHECK_MS = 30_000;
-import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 
 /** A run the home still counts as live. */
 const LIVE = new Set(['starting', 'started', 'running']);

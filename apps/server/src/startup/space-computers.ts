@@ -424,6 +424,7 @@ export async function startSpaceComputers(input: {
   }
   const store = installSpaceComputerStore(input.db);
   homeComputers.setRecord(channelRecordPort(store, input.dorkHome));
+  installRunComputerNames(computerNameOfRef);
   const ports = agentSyncPorts(store, new PlacementSync(input.db), input.dorkHome);
   // What each computer says would run an agent there: a label, read by nothing yet.
   const launch = new LaunchReports({ ...ports, steady: () => homeComputers.clock.steady() });
@@ -435,7 +436,6 @@ export async function startSpaceComputers(input: {
   homeComputers.onReport((computerId) => {
     sync.reportApplied(computerId);
     reconcileRemoteRuns(ports.hostOf(computerId), computerId);
-    installRunComputerNames(computerNameOfRef);
     waker.noteState(computerId, remoteComputerStateOf(computerId));
   });
   setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();
