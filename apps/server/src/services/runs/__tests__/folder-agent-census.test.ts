@@ -34,6 +34,8 @@ function filesNaming(root: string, pattern: RegExp): string[] {
 it('only the run record’s plumbing and the display helper name folderAgentId', () => {
   expect(filesNaming(SERVER, /\bfolderAgentId\b/)).toEqual([
     'services/core/hub-relay/agent-sync/synced-agents.ts',
+    // Another computer's run facts (W17): it writes only what the claim check kept.
+    'services/runs/remote-runs/remote-facts.ts',
     'services/runs/run-facts-sink.ts',
     // The run store's own reads: the usage history groups a turn by its folder agent (DOR-5015).
     'services/runs/run-queries.ts',
@@ -41,6 +43,8 @@ it('only the run record’s plumbing and the display helper name folderAgentId',
     'services/runs/run-store.ts',
     'services/runs/run-types.ts',
     'services/session/turn-port/facts.ts',
+    // The home's claim check for those facts, wired: with no sync, every claim reads as nobody.
+    'startup/computers/remote-fact-ports.ts',
   ]);
   expect(filesNaming(SHARED, /\bfolderAgentId\b/)).toEqual(['run-schemas.ts', 'turn-port.ts']);
 });

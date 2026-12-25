@@ -163,6 +163,8 @@ export interface WireReceiver {
  * A report whose id is too far ahead of the home's clock: refused with no
  * receipt and never answered as taken, so the computer keeps it and sends it
  * again once the clocks agree.
+ *
+ * @internal Exported for testing.
  */
 export class WireReportAheadError extends Error {
   constructor() {

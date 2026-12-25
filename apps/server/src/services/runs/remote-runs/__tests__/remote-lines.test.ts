@@ -105,7 +105,9 @@ describe('a restored draft of a chat on another computer (O13, D15)', () => {
   it('says why its words came back, and names the computer', () => {
     const lost = remoteRun({ status: 'ended', ending: 'lost_contact' });
     const restarted = remoteRun({ status: 'ended', ending: 'process_died' });
-    expect(withDraftLines(db, [draft(lost), draft(restarted)], () => 'Studio box')).toEqual([
+    expect(
+      withDraftLines(store.frozen, [draft(lost), draft(restarted)], () => 'Studio box')
+    ).toEqual([
       { ...draft(lost), restoredFrom: { why: 'lost_contact', computerName: 'Studio box' } },
       {
         ...draft(restarted),
@@ -122,7 +124,7 @@ describe('a restored draft of a chat on another computer (O13, D15)', () => {
         late: [{ kind: 'started' }, { kind: 'ended', ending: 'completed' }],
       }),
     });
-    const [row] = withDraftLines(db, [draft(lost)], () => undefined);
+    const [row] = withDraftLines(store.frozen, [draft(lost)], () => undefined);
     expect(row).toMatchObject({
       restored: true,
       answeredLate: true,
@@ -137,6 +139,8 @@ describe('a restored draft of a chat on another computer (O13, D15)', () => {
       ending: 'lost_contact',
       endingDetail: JSON.stringify({ late: [{ kind: 'started' }] }),
     });
-    expect(withDraftLines(db, [draft(lost)], () => undefined)[0]!.answeredLate).toBeUndefined();
+    expect(
+      withDraftLines(store.frozen, [draft(lost)], () => undefined)[0]!.answeredLate
+    ).toBeUndefined();
   });
 });

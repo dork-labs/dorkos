@@ -338,7 +338,11 @@ function seatRemoteQueue(db: Db): void {
   setRemoteQueueSeat({
     owns: (sessionId) => bindings.get(sessionId) !== undefined,
     // A restored draft says why its words came back, naming the computer as the home does (W17).
-    list: (sessionId) => withDraftLines(db, queue.list(sessionId), computerNameOfRef),
+    list: (sessionId) => {
+      const rows = queue.list(sessionId);
+      const store = getRunRecord()?.store;
+      return store ? withDraftLines(store.frozen, rows, computerNameOfRef) : rows;
+    },
     edit: (sessionId, messageId, edit) => queue.edit(sessionId, messageId, edit),
     remove: (sessionId, messageId) => queue.remove(sessionId, messageId),
     clear: (sessionId) => queue.clear(sessionId),

@@ -9,9 +9,15 @@
  *
  * @module services/runs/remote-runs/run-bounds
  */
-import { and, eq, isNull, turnRuns, type Db } from '@dorkos/db';
 import type { TeammateOrigin, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
+import type { RunStore } from '../run-store.js';
+
+/** The run store's own column reads and writes (`RunStore.frozen`). */
+type FrozenRunQueries = RunStore['frozen'];
+
+/** The run store's own columns a remote run's bounds are kept in. */
+type BoundsColumns = Pick<FrozenRunQueries, 'remoteOf' | 'keepBounds' | 'setMarks'>;
 
 /** A turn's marks as a run stores them: the outsider mark, and the teammates it read. */
 export interface StoredMarks {
@@ -69,31 +75,22 @@ export function unionMarks(a: StoredMarks, b: StoredMarks): StoredMarks {
  * Keep what holds a run when it is first sent: its bounds once, and the marks
  * it carried added to its own.
  *
- * @param db - The machine store.
+ * @param columns - The run store's own columns.
  * @param runId - The run.
  * @param bounds - Its start's bound, and whether anyone can answer a card in it.
  * @param marks - The marks it carries beside its bound.
  */
-export function keepRunBounds(db: Db, runId: string, bounds: RunBounds, marks: StoredMarks): void {
-  db.transaction((tx) => {
-    tx.update(turnRuns)
-      .set({ permissionCeiling: JSON.stringify(bounds) })
-      .where(and(eq(turnRuns.id, runId), isNull(turnRuns.permissionCeiling)))
-      .run();
-    const row = tx
-      .select({ marks: turnRuns.marks })
-      .from(turnRuns)
-      .where(eq(turnRuns.id, runId))
-      .get();
-    if (!row) return;
-    const merged = unionMarks(storedMarks(row.marks), marks);
-    if (merged.outsider || merged.teammate) {
-      tx.update(turnRuns)
-        .set({ marks: JSON.stringify(merged) })
-        .where(eq(turnRuns.id, runId))
-        .run();
-    }
-  });
+export function keepRunBounds(
+  columns: BoundsColumns,
+  runId: string,
+  bounds: RunBounds,
+  marks: StoredMarks
+): void {
+  columns.keepBounds(runId, JSON.stringify(bounds));
+  const row = columns.remoteOf(runId);
+  if (!row) return;
+  const merged = unionMarks(storedMarks(row.marks), marks);
+  if (merged.outsider || merged.teammate) columns.setMarks(runId, JSON.stringify(merged));
 }
 
 /**
@@ -101,18 +98,14 @@ export function keepRunBounds(db: Db, runId: string, bounds: RunBounds, marks: S
  * whose bounds were never kept, or cannot be read, reads as `undefined`, so a
  * caller signs nothing from it.
  *
- * @param db - The machine store.
+ * @param columns - The run store's own columns.
  * @param runId - The run.
  */
 export function runBoundsOf(
-  db: Db,
+  columns: Pick<FrozenRunQueries, 'remoteOf'>,
   runId: string
 ): { bounds: RunBounds; marks: StoredMarks } | undefined {
-  const row = db
-    .select({ bounds: turnRuns.permissionCeiling, marks: turnRuns.marks })
-    .from(turnRuns)
-    .where(eq(turnRuns.id, runId))
-    .get();
+  const row = columns.remoteOf(runId);
   if (!row || row.bounds === null) return undefined;
   try {
     const bounds = JSON.parse(row.bounds) as RunBounds;
@@ -125,14 +118,13 @@ export function runBoundsOf(
 /**
  * The marks a run's row carries now, raises included, or `undefined` for no such run.
  *
- * @param db - The machine store.
+ * @param columns - The run store's own columns.
  * @param runId - The run.
  */
-export function runMarksOf(db: Db, runId: string): StoredMarks | undefined {
-  const row = db
-    .select({ marks: turnRuns.marks })
-    .from(turnRuns)
-    .where(eq(turnRuns.id, runId))
-    .get();
+export function runMarksOf(
+  columns: Pick<FrozenRunQueries, 'remoteOf'>,
+  runId: string
+): StoredMarks | undefined {
+  const row = columns.remoteOf(runId);
   return row ? storedMarks(row.marks) : undefined;
 }

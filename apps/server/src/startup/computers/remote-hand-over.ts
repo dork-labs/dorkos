@@ -348,7 +348,10 @@ function remoteHandOver(
     channel: liveChannel,
     latest: (computerId) => homeComputers.reports.latest(computerId)?.runs ?? null,
     hostOfChannel: (computerId) => computers.hostOfChannel(computerId),
-    boundsOf: (runId) => runBoundsOf(db, runId),
+    boundsOf: (runId) => {
+      const store = getRunRecord()?.store;
+      return store ? runBoundsOf(store.frozen, runId) : undefined;
+    },
   });
   homeComputers.onReport((computerId) => void restore.statusApplied(computerId));
   // A remote turn's end signs its background copy, or drops it (W17, G13).
@@ -369,7 +372,10 @@ function remoteHandOver(
         const store = getRunRecord()?.store;
         return store ? createRunBackgroundWork(db, store).itemsOf(runId) : [];
       },
-      marksOf: (runId) => runMarksOf(db, runId),
+      marksOf: (runId) => {
+        const store = getRunRecord()?.store;
+        return store ? runMarksOf(store.frozen, runId) : undefined;
+      },
     })
   );
   // A live run's line follows what the home hears of its computer (W17, `isLive`).
@@ -421,7 +427,7 @@ function remoteHandOver(
       rules.kept.keep(run.id, inputs);
       // Kept on the row, so a copy signed again after a restart is never looser (W17).
       keepRunBounds(
-        db,
+        getRunRecord()!.store.frozen,
         run.id,
         {
           ...(inputs.permissionCeiling ? { permissionCeiling: inputs.permissionCeiling } : {}),

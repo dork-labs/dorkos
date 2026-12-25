@@ -57,7 +57,7 @@ export interface KeptAnswer extends AnswerKey {
 }
 
 /** The home's kept answers (`wire_pending_answers`). */
-export interface KeptAnswers {
+interface KeptAnswers {
   /** Keep one before it is sent; throws when it cannot be written. */
   keep(answer: KeptAnswer): void;
   /** Every answer kept for one computer, oldest first. */

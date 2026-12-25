@@ -7,7 +7,8 @@
  *
  * @module startup/computers/remote-fact-ports
  */
-import { eq, turnRuns, type Db } from '@dorkos/db';
+import type { Db } from '@dorkos/db';
+import { getRunRecord } from '../../services/runs/index.js';
 import { logger } from '../../lib/logger.js';
 import { homeComputers } from '../../services/core/hub-relay/index.js';
 import { agentSync } from '../../services/core/hub-relay/agent-sync/agent-sync.js';
@@ -34,7 +35,12 @@ function readersOf(hostRef: string) {
   };
 }
 
-/** One audit row for a run a computer opened, or one it was refused. */
+/**
+ * One audit row for a run a computer opened, or one it was refused.
+ *
+ * @param event - The run, the computer and its boot, and the agent kept or why it was refused.
+ * @internal Exported for testing.
+ */
 export function recordRemoteRunOpened(event: RemoteRunOpened): void {
   const system = auditTrail()?.accounts.system();
   const { record, visibility } = readersOf(event.hostId);
@@ -103,15 +109,9 @@ export function remoteFactPorts(
     knownBoot: (hostId, bootId) => {
       const channel = channelOf(hostId);
       if (channel !== null && homeComputers.reports.latest(channel)?.bootId === bootId) return true;
-      const owner = remoteRunOwner(hostId, bootId);
-      return (
-        db
-          .select({ id: turnRuns.id })
-          .from(turnRuns)
-          .where(eq(turnRuns.ownerEpoch, owner))
-          .get() !== undefined
-      );
+      return getRunRecord()?.store.frozen.ownerSeen(remoteRunOwner(hostId, bootId)) ?? false;
     },
+    // No sync means no agent is synced to any computer: each claim reads as nobody.
     keepAgents: (hostId, claim) =>
       agentSync()?.claim(hostId, claim) ?? { agentId: null, folderAgentId: null },
     stopOn: (hostId, runId) => {

@@ -28,15 +28,14 @@
  */
 import type { RunFact } from '@dorkos/shared/turn-port';
 import type { RunEnding } from '@dorkos/shared/run-schemas';
-import type { TeammateOrigin } from '@dorkos/shared/agent-runtime';
-import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { LAUNCH_WARNING_WORDS } from '@dorkos/shared/schemas';
 import type { RunStore, TurnRun } from '../run-store.js';
 import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
 import type { RemoteLeases } from './remote-lease.js';
+import { storedMarks, unionMarks, type StoredMarks } from './run-bounds.js';
 
 /** Most late facts one run keeps. */
-export const MAX_LATE_FACTS = 8;
+const MAX_LATE_FACTS = 8;
 
 /** One fact that came after its run had ended: what kind, and for `ended`, how. */
 export interface LateFact {
@@ -261,12 +260,6 @@ function warningsOf(fact: Extract<RunFact, { kind: 'started' }>): { warningsJson
   return { warningsJson: JSON.stringify(warnings) };
 }
 
-/** A turn's marks as a run stores them: the outsider mark, and the teammates it read. */
-interface StoredMarks {
-  outsider?: true;
-  teammate?: readonly TeammateOrigin[];
-}
-
 /**
  * The marks a turn a computer opened by itself carries: its chat's latest
  * run's, as it ended and as it started, with every mark raised since. A chat
@@ -276,33 +269,8 @@ function chatMarks(store: RunStore, sessionId: string): StoredMarks {
   const latest = store.listForChat(sessionId).at(-1);
   if (!latest) return { outsider: true };
   const columns = store.frozen.of(latest.id);
-  const a = storedMarks(columns?.frozenMarks ?? null);
-  const b = storedMarks(columns?.startMarks ?? null);
-  const teammate = mergeTeammateOrigins(a.teammate, b.teammate);
-  return {
-    ...(a.outsider || b.outsider ? { outsider: true as const } : {}),
-    ...(teammate !== undefined ? { teammate } : {}),
-  };
-}
-
-/** Stored marks, read; unreadable ones carry the outsider mark, never none. */
-function storedMarks(json: string | null): StoredMarks {
-  if (json === null) return {};
-  try {
-    const value = JSON.parse(json) as { outsider?: unknown; teammate?: unknown };
-    const teammate = Array.isArray(value.teammate)
-      ? value.teammate
-          .filter(
-            (o): o is TeammateOrigin =>
-              typeof o?.roomId === 'string' && typeof o?.authorId === 'string'
-          )
-          .map((o) => ({ roomId: o.roomId, authorId: o.authorId }))
-      : undefined;
-    return {
-      ...(value.outsider === true ? { outsider: true as const } : {}),
-      ...(teammate !== undefined && teammate.length > 0 ? { teammate } : {}),
-    };
-  } catch {
-    return { outsider: true };
-  }
+  return unionMarks(
+    storedMarks(columns?.frozenMarks ?? null),
+    storedMarks(columns?.startMarks ?? null)
+  );
 }

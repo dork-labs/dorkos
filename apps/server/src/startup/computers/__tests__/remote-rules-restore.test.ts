@@ -90,7 +90,7 @@ function restoreOver(process: ReturnType<typeof homeProcess>, held: string[]) {
     channel: () => channel,
     latest: () => ({ bootId: BOOT, held: held.map((runId) => ({ runId, rulesVersion: 1 })) }),
     hostOfChannel: () => RECORD,
-    boundsOf: (runId) => runBoundsOf(db, runId),
+    boundsOf: (runId) => runBoundsOf(store.frozen, runId),
   });
 }
 
@@ -129,7 +129,7 @@ describe('after the home restarts (D12, D16)', () => {
       agentId: AGENT,
       permissionCeiling: EDITS,
     });
-    keepRunBounds(db, runId, { permissionCeiling: EDITS }, {});
+    keepRunBounds(store.frozen, runId, { permissionCeiling: EDITS }, {});
     await first.kept.readLevel(runId);
     await first.home.putRules(channel, {
       computerId: COMPUTER,
@@ -172,7 +172,7 @@ describe('after the home restarts (D12, D16)', () => {
 
   it('drops the copy of a run that ended here, and never signs a background copy again (C3)', async () => {
     const runId = runIn('ended');
-    keepRunBounds(db, runId, {}, {});
+    keepRunBounds(store.frozen, runId, {}, {});
     await restoreOver(homeProcess(), [runId]).statusApplied(COMPUTER);
     expect(sent).toEqual([{ op: 'rules.drop', runId }]);
   });
@@ -185,7 +185,7 @@ describe('after the home restarts (D12, D16)', () => {
 
   it('leaves a run of another boot alone', async () => {
     const runId = runIn('running');
-    keepRunBounds(db, runId, {}, {});
+    keepRunBounds(store.frozen, runId, {}, {});
     db.update(turnRuns)
       .set({ ownerEpoch: remoteRunOwner(HOST, '01KJXYKJYW4N8QGQ5W4GB6YB02') })
       .where(eq(turnRuns.id, runId))

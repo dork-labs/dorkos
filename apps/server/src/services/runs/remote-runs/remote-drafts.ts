@@ -8,35 +8,30 @@
  *
  * @module services/runs/remote-runs/remote-drafts
  */
-import { eq, turnRuns, type Db } from '@dorkos/db';
 import type { QueuedMessage } from '@dorkos/shared/schemas';
+import type { RunStore } from '../run-store.js';
+
+/** The run store's own column reads and writes (`RunStore.frozen`). */
+type FrozenRunQueries = RunStore['frozen'];
 import { hostOfRemoteOwner } from '../wire-receipts/remote-owner.js';
 import type { LateFact } from './remote-facts.js';
 
 /**
  * Each restored draft with its line's facts; every other row as it was.
  *
- * @param db - The machine store.
+ * @param columns - The run store's own columns.
  * @param rows - A remote chat's rows, as its queue lists them.
  * @param nameOf - The name the home gave a computer, by its `dork:host:` reference.
  */
 export function withDraftLines(
-  db: Db,
+  columns: Pick<FrozenRunQueries, 'remoteOf'>,
   rows: QueuedMessage[],
   nameOf: (hostRef: string) => string | undefined
 ): QueuedMessage[] {
   return rows.map((row) => {
     if (row.restored !== true) return row;
-    const run = db
-      .select({
-        owner: turnRuns.ownerEpoch,
-        ending: turnRuns.ending,
-        detail: turnRuns.endingDetail,
-      })
-      .from(turnRuns)
-      .where(eq(turnRuns.id, row.id))
-      .get();
-    const host = hostOfRemoteOwner(run?.owner ?? null);
+    const run = columns.remoteOf(row.id);
+    const host = hostOfRemoteOwner(run?.ownerEpoch ?? null);
     const why =
       run?.ending === 'lost_contact'
         ? 'lost_contact'
@@ -48,7 +43,7 @@ export function withDraftLines(
     return {
       ...row,
       restoredFrom: { why, ...(name !== undefined ? { computerName: name } : {}) },
-      ...(answeredLate(run.detail) ? { answeredLate: true as const } : {}),
+      ...(answeredLate(run.endingDetail) ? { answeredLate: true as const } : {}),
     };
   });
 }
