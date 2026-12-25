@@ -12,6 +12,11 @@
  * Everything else is `unknown`: an unnamed source, a set past its cap, no source at all, a
  * continuation, a restart, a record that can't be read, or a failure here.
  *
+ * So is a start marked for who sent it. The mark there means DorkOS couldn't prove the sender: every
+ * group message counts, the owner's own among them, and so does a linked chat with no approver
+ * list. No record a turn starts with proves the sender is outside the team, so nothing here gives
+ * `outside-start`; whatever does must have that proof.
+ *
  * ## Names
  *
  * An app is named by the connection store, by the connection the server verified. A host or a repo
@@ -34,9 +39,11 @@ import {
 import { TRUSTED_CODE_HOSTS } from '@dorkos/shared/permissions';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import { logger } from '../../../../lib/logger.js';
-import { firstIdOf, turnLetOutsideTextThrough } from '../chat-outside-words.js';
-import { bridgedSenderVouched } from '../continuation-hold.js';
-import { turnStartedOutside } from './mark-record.js';
+import {
+  chatReadSources as sourcesPassedOn,
+  firstIdOf,
+  turnLetOutsideTextThrough,
+} from '../chat-outside-words.js';
 import { trustedEntryNow } from './source-blocks.js';
 import { otherChatLetReadThrough } from './switch-reads.js';
 import { roomTurnReadOutsideWords } from '../outside-words.js';
@@ -154,10 +161,6 @@ function readsReason(sources: readonly ReadMarkSource[] | undefined): ApprovalMa
 /** Why a turn that holds outside words itself asks. */
 function ownHoldReason(chat: string, agentPath: string | undefined): ApprovalMarkReason {
   const start = turnStart(chat);
-  // A linked Telegram or Slack chat whose every sender was vouched for is the owner's own.
-  if (start === 'marked' && turnStartedOutside(chat) && !bridgedSenderVouched(chat)) {
-    return { kind: 'outside-start' };
-  }
   if (turnLetOutsideTextThrough(chat, agentPath)) return UNKNOWN;
   const carried = start === 'marked' ? chatStartSources(chat) : undefined;
   if (carried) {
@@ -207,13 +210,14 @@ export function markReasonOf(turn: MarkReasonTurn, teamWriteWhy?: unknown): Appr
 /**
  * Why a card asking to start a chat without its launcher's mark asks: where the launching chat's
  * words came from, as a read of them passes it on (`chatReadSources` in `chat-outside-words.ts`).
- * Never throws.
+ * A read its settings let through is not told apart there, so with one it is `unknown`. Never throws.
  *
- * @param sources - Reads the launching chat's sources.
+ * @param launcher - The launching chat.
  */
-export function carriedMarkReason(sources: () => readonly ReadMarkSource[]): ApprovalMarkReason {
+export function carriedMarkReason(launcher: string): ApprovalMarkReason {
   try {
-    return readsReason(sources());
+    if (turnLetOutsideTextThrough(launcher, undefined)) return UNKNOWN;
+    return readsReason(sourcesPassedOn(launcher));
   } catch (err) {
     logger.warn('[approvals] could not tell why a card asks; it says so', { err: String(err) });
     return UNKNOWN;

@@ -21,8 +21,6 @@ import { logger } from '../../../../lib/logger.js';
 import { turnSerialOf } from '../turn-serials.js';
 import type { MarkRecordSource, MarkStartKind } from './mark-source.js';
 import {
-  noteOutsideStart,
-  outsideStarted,
   resetBeatStartSources,
   resetSpinOffLaunches,
   START_WORDS,
@@ -440,7 +438,6 @@ export function recordTurnStartMarks(
 ): void {
   try {
     const agent: RowAgent = { place: placeOf(opts) };
-    noteOutsideStart(sessionId, turnIdOf(sessionId), opts, level.outsider === true);
     // Taken on every start, so a launch's note never outlives the turn it was made for.
     const spinOff = takeSpinOffLaunch(opts?.messageId);
     // A spin-off's start names its card, so the card's own row and this one link.
@@ -470,17 +467,6 @@ export function recordTurnStartMarks(
   } catch (err) {
     logger.debug('[mark-record] could not record a turn start', { err: String(err) });
   }
-}
-
-/**
- * Whether a session's current turn is known to have been started by somebody outside
- * (`start-kind.ts`), for the line on a card it raises.
- *
- * @param sessionId - The session, by any id the turn answers to here.
- */
-export function turnStartedOutside(sessionId: string): boolean {
-  const firstId = rowSessionOf(sessionId);
-  return outsideStarted(firstId, turnIdOf(firstId));
 }
 
 /** Where a turn stands and who it is dispatched as, read from its options. */

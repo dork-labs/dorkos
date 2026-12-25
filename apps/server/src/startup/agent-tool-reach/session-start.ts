@@ -85,7 +85,7 @@ export const startServices: StartServices = {
   aliasClearedSpinOff: (...args) => aliasClearedSpinOff(...args),
   recordSpinOffStart: (...args) => recordSpinOffStart(...args),
   launcherSourceNames: (chat) => [...new Set(chatReadSources(chat).map(sourceName))],
-  launcherMarkReason: (chat) => carriedMarkReason(() => chatReadSources(chat)),
+  launcherMarkReason: (...args) => carriedMarkReason(...args),
   launchInstructionsClean: (launcher, cwd, agentPath, claudeRoot) => {
     const since = launcherOutsideSince(launcher);
     return since !== undefined && !instructionFilesChangedSince(cwd, agentPath, since, claudeRoot);

@@ -210,6 +210,11 @@ describe('a card says when DorkOS can’t tell', () => {
       () => turn({ carriedMarks: { outsider: true } }, [TRACKER]),
     ],
     [
+      // The owner's own message in a group chat starts a turn the same way.
+      'a linked chat’s message from a sender nobody proved, never as the one app it then read',
+      () => turn({ turnStarter: 'telegram', carriedMarks: { outsider: true } }, [TRACKER]),
+    ],
+    [
       'a start DorkOS only couldn’t vouch for',
       () => turn({ permissionCeiling: 'runtime-default', turnStarter: 'person' }, [TRACKER]),
     ],
@@ -223,12 +228,6 @@ describe('a card says when DorkOS can’t tell', () => {
     expect(markReasonOf({ sessionIds: [undefined], agentPath })).toEqual(UNKNOWN);
     expect(markReasonOf({ sessionIds: [await turn()], agentPath })).toEqual(UNKNOWN);
   });
-});
-
-it('says somebody outside started it, never that it was the one app it then read', async () => {
-  const started = { turnStarter: 'telegram', carriedMarks: { outsider: true } } as const;
-  const chat = await turn(started, [TRACKER]);
-  expect(await reasonOnCard(chat)).toEqual({ kind: 'outside-start' });
 });
 
 describe('a read the agent’s settings let through', () => {

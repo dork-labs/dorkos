@@ -213,6 +213,7 @@ const OUTSIDE_WORDS_KEEP_CARD = Object.freeze({ keptCardBecause: 'outside-words'
 /**
  * Whether the turn's outside text is the one reason this call keeps its card: with the mark and
  * the outside-words note set aside, and nothing else, the call would have waited out the window.
+ * Only the card's words turn on it, so a check that fails says no and the card stands.
  */
 async function keptOnlyForOutsideWords(
   context: CapabilityInvocationContext,
@@ -229,7 +230,11 @@ async function keptOnlyForOutsideWords(
       return own;
     },
   };
-  return (await holdRequesterFor(context, preflight, unmarked)) !== undefined;
+  try {
+    return (await holdRequesterFor(context, preflight, unmarked)) !== undefined;
+  } catch {
+    return false;
+  }
 }
 
 /**

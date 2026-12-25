@@ -165,6 +165,10 @@ describe('the cancel window below Full while the network is plain http', () => {
       const kept = { ...marked, ...other };
       expect(await cancelWindowFor(holds, context, preflight, kept)).toBeUndefined();
     }
+    // A check that breaks keeps the card, with nothing to say.
+    const broken = { ...marked, describeAgent: async () => Promise.reject(new Error('no store')) };
+    const unnamed = { ...context, identity: undefined };
+    expect(await cancelWindowFor(holds, unnamed, preflight, broken)).toBeUndefined();
     expect(holds.start).not.toHaveBeenCalled();
   });
 
