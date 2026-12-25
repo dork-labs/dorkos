@@ -6,8 +6,9 @@
  * Behind the account-decision bar like the other connection doors, person-only with no MCP
  * surface, and with the codes and sentences the hand routes answered: a bad page link or field
  * reads 'Check the notification settings and try again.' with no `issues`; a notification
- * refusal, a refused DorkOS account call and anything else read as they did. No
- * connector-store precheck: these routes always stood in front of that gate.
+ * refusal, a refused DorkOS account call and anything else read as they did. Each answers the
+ * connector store's `503` first (`http.precheck: 'connector-store'`), as every other connection
+ * door on the mount does.
  *
  * Choosing an app's updates and saving a signing secret stay hand routes: one answers `201` or
  * `202` by the new subscription's state, and the other wipes the secret off the request before
@@ -75,12 +76,17 @@ const INPUT_REFUSAL = {
   detail: 'Check the notification settings and try again.',
 } as const satisfies HttpInputRefusal;
 
-/** The bar and the bad-input answer every door here declares. No connector-store precheck. */
+/**
+ * The bar, the bad-input answer and the connector-store precheck every door here declares. The
+ * hand routes answered before the groups holding the migration gate; on the mount each answers
+ * that gate's `503` first, so a door never reads a store whose migration failed.
+ */
 const EVENT_DOOR = {
   audience: OWNER_BAR.audience,
   callerBar: OWNER_BAR.callerBar,
   ownerOnly: OWNER_BAR.ownerOnly,
   inputRefusal: INPUT_REFUSAL,
+  precheck: 'connector-store',
 } as const satisfies Partial<HttpSurface>;
 
 /** A page cursor, as the hand routes took it. */

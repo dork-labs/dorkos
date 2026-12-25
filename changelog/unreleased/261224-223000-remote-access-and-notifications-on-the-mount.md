@@ -3,6 +3,7 @@ covers:
   - 'feat(api): remote access setup, mode, close and turning off your own tunnel move onto the capability mount (DOR-4978)'
   - "feat(api): remote access and a connection's event subscriptions move onto the capability mount (DOR-4978, DOR-5520)"
   - "fix(api): turning remote access off finds the tunnel first, and a connection's event source counts as outside text (DOR-4978)"
+  - "fix(api): a connection's notification doors answer the connector store's 503 first, like every other connection door (DOR-4978)"
 ---
 
 ### Changed
