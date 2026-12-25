@@ -24,12 +24,13 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../http/__tests__/hono-group-listener.js';
 import { createA2aRoutes } from '../routes/a2a.js';
 import { createCapabilityHttpRoutes } from '../routes/capability-http.js';
-import { composeRegistry } from '../services/core/capabilities/index.js';
+import { composeRegistry, type CapabilityDefinition } from '../services/core/capabilities/index.js';
 import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
 import { initConfigManager } from '../services/core/config-manager.js';
 import type { AgentIdentity } from '../services/core/agent-identity/index.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
 import { keyUser } from '../lib/program-reach/__tests__/program-fixture.js';
+import type { SeatScope } from '../lib/program-reach/program-reach.js';
 import { writeSendPolicy } from '../services/mesh/send-policy/send-policy-store.js';
 import { createRunFactsSink } from '../services/runs/run-facts-sink.js';
 import { runDoorCapabilities, setRunStreamDeps } from '../services/runs/sends/run-doors.js';
@@ -79,6 +80,8 @@ function manifest(id: string, name: string): AgentManifest {
 }
 
 let world: SendWorld;
+/** Each call that reached a handler: the action, and the caller key whose chats bound it. */
+let handled: [action: string, boundTo: string | undefined][];
 const as: { user?: RequestUser; identity?: AgentIdentity } = {};
 const site = swappableServer();
 const held: string[] = [];
@@ -91,7 +94,11 @@ beforeAll(() => {
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 beforeEach(() => {
-  world = sendWorld([{ id: 'key-a', row: { reach: 'all' } }]);
+  world = sendWorld([
+    { id: 'key-a', row: { reach: 'all' } },
+    { id: 'key-own', row: { reach: 'own' } },
+    { id: 'key-other', row: { reach: 'own' } },
+  ]);
   // The chat's history holds the agent's reply, as the runtime's own would.
   const reply = { id: 'reply-1', role: 'assistant', content: REPLY } as HistoryMessage;
   world.deps = { ...world.deps, chatHistory: async () => [reply] };
@@ -99,9 +106,24 @@ beforeEach(() => {
   as.user = keyUser('key-a') as RequestUser;
   delete as.identity;
   verified.peer = undefined;
-  const capabilities = [...agentSendDomain.capabilities, ...runDoorCapabilities];
+  handled = [];
+  const noted = (all: readonly CapabilityDefinition[]) =>
+    all.map((one): CapabilityDefinition => ({
+      ...one,
+      invoke: (deps, input, context) => {
+        const { seatScope } = context as { seatScope?: SeatScope };
+        handled.push([one.id, seatScope?.callerKey]);
+        return one.invoke(deps, input, context);
+      },
+    }));
+  const sendCapabilities = noted(agentSendDomain.capabilities);
+  const runCapabilities = noted(runDoorCapabilities);
+  const capabilities = [...sendCapabilities, ...runCapabilities];
   const registry = composeRegistry(
-    [agentSendDomain, { name: 'runs', capabilities: runDoorCapabilities }],
+    [
+      { name: agentSendDomain.name, capabilities: sendCapabilities },
+      { name: 'runs', capabilities: runCapabilities },
+    ],
     { logger: noopLogger, directSendDeps: world.deps }
   );
   const agents = [manifest(AGENT, 'Owl'), manifest(OTHER_AGENT, 'Fox')];
@@ -163,7 +185,9 @@ async function rpc(
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   });
-  return res.json();
+  // A streaming method answers a refusal as one event.
+  const body = await res.text();
+  return JSON.parse(/^data: (.*)$/m.exec(body)?.[1] ?? body);
 }
 
 /** A v0.3 message from a peer, with the fields a test sets. */
@@ -354,7 +378,76 @@ describe('what a peer cannot ask for', () => {
   );
 });
 
+describe('a caller that reaches only its own chats', () => {
+  it.each([
+    ['a key with its own chats’ reach', 'key-own', undefined, 'program:key-own'],
+    ['a peer', undefined, 'override-key', 'peer:override-key'],
+    ['a key that reaches all chats', 'key-a', undefined, undefined],
+  ] as const)('%s sends, reads and stops as itself', async (_who, key, peer, boundTo) => {
+    writeSendPolicy(
+      world.db,
+      AGENT,
+      { programs: { mode: 'all' }, agents: { mode: 'none' }, outsidePeers: true },
+      'owner-1'
+    );
+    const send = async (messageId: string) => {
+      const params = { message: message({ messageId }), configuration: { blocking: false } };
+      return (await rpc(`/a2a/agents/${AGENT}`, 'message/send', params)).result.id;
+    };
+    as.user = keyUser('key-other') as RequestUser;
+    const theirs = await send('msg-theirs');
+
+    if (key) as.user = keyUser(key) as RequestUser;
+    else delete as.user;
+    verified.peer = peer;
+    handled = [];
+    const mine = await send('msg-mine');
+    expect((await rpc('/a2a', 'tasks/get', { id: mine })).result.id).toBe(mine);
+    const read = await rpc('/a2a', 'tasks/get', { id: theirs });
+    if (boundTo) {
+      expect(read.error?.code).toBe(NOT_FOUND);
+      const followUp = message({ messageId: 'msg-follow', taskId: theirs });
+      for (const [method, params] of [
+        ['tasks/cancel', { id: theirs }],
+        ['tasks/resubscribe', { id: theirs }],
+        ['message/send', { message: followUp }],
+      ] as const) {
+        expect((await rpc('/a2a', method, params)).error?.code, method).toBe(NOT_FOUND);
+      }
+      expect(runRow(world.db, theirs).status).toBe('queued');
+    } else {
+      expect(read.result.id).toBe(theirs);
+    }
+    expect((await rpc('/a2a', 'tasks/cancel', { id: mine })).result.status.state).toBe('canceled');
+
+    expect(new Set(handled.map(([action]) => action))).toEqual(
+      new Set(['agent.send', 'runs.get', 'runs.halt'])
+    );
+    expect(new Set(handled.map(([, bound]) => bound))).toEqual(new Set([boundTo]));
+  });
+});
+
 describe('tasks are runs', () => {
+  it('stops a waiting run for a key with its own chats’ reach as runs.halt does, and no other key’s', async () => {
+    const start = async (user: string, messageId: string) => {
+      as.user = keyUser(user) as RequestUser;
+      const params = { message: message({ messageId }), configuration: { blocking: false } };
+      return (await rpc(`/a2a/agents/${AGENT}`, 'message/send', params)).result.id;
+    };
+    const halt = (id: string) => fetch(url(`/api/runs/${id}/halt`), { method: 'POST' });
+    const theirs = await start('key-a', 'msg-theirs');
+    const [byA2a, direct] = [await start('key-own', 'msg-1'), await start('key-own', 'msg-2')];
+
+    expect((await rpc('/a2a', 'tasks/cancel', { id: theirs })).error?.code).toBe(NOT_FOUND);
+    expect((await halt(theirs)).status).toBe(404);
+    expect(runRow(world.db, theirs).status).toBe('queued');
+
+    expect((await rpc('/a2a', 'tasks/cancel', { id: byA2a })).result.status.state).toBe('canceled');
+    expect((await halt(direct)).status).toBe(200);
+    expect(runRow(world.db, byA2a).status).toBe(runRow(world.db, direct).status);
+    expect(runRow(world.db, byA2a).status).toBe('cancelled');
+  });
+
   it('cancels the starter’s task as runs.halt; another caller and an old id get task not found (P32, P38)', async () => {
     const task = (
       await rpc(`/a2a/agents/${AGENT}`, 'message/send', {
