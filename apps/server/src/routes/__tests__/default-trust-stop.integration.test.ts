@@ -89,6 +89,7 @@ describe('a standing Full-autonomy default, end to end', () => {
     const { sessionReadsDomain } =
       await import('../../services/core/self-description/dorkos-registry.js');
     const { noopLogger } = await import('@dorkos/shared/logger');
+    const { configGroups } = await import('./config-doors.js');
     // The stored-settings read is a capability the mount serves (DOR-4978).
     const reads = composeRegistry([sessionReadsDomain], { logger: noopLogger });
     // Stands in for `sessionGate`'s resolved user — the cockpit's own posture,
@@ -104,7 +105,8 @@ describe('a standing Full-autonomy default, end to end', () => {
               capabilities: sessionReadsDomain.capabilities,
             }),
           },
-          { path: '/api/config', routes: configRouter },
+          // The settings write (`config.update`) and the config routes (DOR-4978).
+          ...(await configGroups(configRouter)),
           { path: '/api/sessions', routes: createSessionRoutes() },
         ],
         {

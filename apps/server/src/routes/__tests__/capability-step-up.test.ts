@@ -215,6 +215,36 @@ describe('http.stepUp composes only as the hand helpers can serve it (Security 8
       /closed list/,
     ],
     [
+      'a per-call subject off the closed list',
+      {
+        ...credential,
+        surfaces: {
+          http: {
+            ...http,
+            stepUp: { subject: 'remote access', subjects: ['made up'], kind: 'setting' },
+          },
+        },
+      },
+      /closed list/,
+    ],
+    [
+      'per-call subjects on a credential hold',
+      {
+        ...credential,
+        surfaces: {
+          http: {
+            ...http,
+            stepUp: {
+              subject: "a runtime's sign-in",
+              subjects: ['remote access'],
+              kind: 'credential',
+            },
+          },
+        },
+      },
+      /holds a setting/,
+    ],
+    [
       'an MCP surface',
       { ...credential, surfaces: { http, mcp: { toolName: 'made_up', servers: ['external'] } } },
       /no MCP surface/,

@@ -188,8 +188,9 @@ describe('the network reach baseline', () => {
   // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
   // bar (DOR-4978) are in the digest below, which Security signed at 152 rows. The three
   // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153, putting
-  // a reviewed canvas file back, which the central list still refuses (DOR-4978), awaits Security.
-  it('holds its rows: 153, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // a reviewed canvas file back, which the central list still refuses (DOR-4978), and row 154, the
+  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security.
+  it('holds its rows: 154, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -200,11 +201,11 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 153,
+      all: 154,
       list: 9,
       refused: 45,
       observe: 19,
-      handlerRules: 80,
+      handlerRules: 81,
       barred: 31,
       movesWith: 2,
     });

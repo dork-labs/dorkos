@@ -278,12 +278,20 @@ export interface PersonAtThisComputerCopy {
  * - `what agents may do`: a raise of the preset or the defaults, or an Undo
  *   (`permissions.set_preset`, `permissions.set_defaults`, `permissions.undo_change`, DOR-4978),
  *   as `routes/permissions.ts` held them.
+ * - `who can reach DorkOS`, `the accounts and keys DorkOS uses`, `which code DorkOS runs` and
+ *   `how DorkOS is set up`: an Owner-only front-door setting in a settings patch, by its stake
+ *   (`FRONT_DOOR_STAKES`, `front-door-settings.ts`), as `PATCH /api/config` held it. Its
+ *   statement names one per call (`StepUpStatement.subject`, from `subjects`).
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
   'remote access',
   'what a chat connection may do',
   'what agents may do',
+  'who can reach DorkOS',
+  'the accounts and keys DorkOS uses',
+  'which code DorkOS runs',
+  'how DorkOS is set up',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -313,8 +321,14 @@ export type HttpStepUp =
       readonly kind: 'credential' | 'setting';
       /** What the front-door bar names as the thing only the owner may change. */
       readonly subject: StepUpSubject;
+      /**
+       * For a `setting` hold whose subject depends on the call: the subjects its statement may
+       * name instead (`StepUpStatement.subject`), each on the closed list. A statement naming
+       * one off this list is refused before anything is held.
+       */
+      readonly subjects?: readonly StepUpSubject[];
     }
-  | { readonly kind: 'hold'; readonly subject?: undefined };
+  | { readonly kind: 'hold'; readonly subject?: undefined; readonly subjects?: undefined };
 
 /**
  * The sentences a capability's own bad-input refusal may say (`HttpSurface.inputRefusal`), one
@@ -339,6 +353,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Choose a sign-in from this list.',
   // Keeping DorkOS credits out of a chat's project (`runtimes.keep_credits_out_of_project`).
   'Send the chat as `sessionId`.',
+  // Saving settings with a body that is not an object (`config.update`, DOR-4978).
+  'Request body must be a JSON object',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

@@ -19,10 +19,14 @@
  *
  * @module services/core/operator/front-door-settings
  */
+import type { StepUpSubject } from '@dorkos/shared/capabilities';
 import { OPERATOR_ONLY_STAKES, type OperatorOnlyStake } from './operator-only-stakes.js';
 
-/** The stakes whose settings are front-door settings, and how a refusal names each. */
-export const FRONT_DOOR_STAKES: Readonly<Partial<Record<OperatorOnlyStake, string>>> = {
+/**
+ * The stakes whose settings are front-door settings, and how a refusal names each: each on the
+ * step-up subjects' closed list (`STEP_UP_SUBJECTS`), as the settings write's hold names it.
+ */
+export const FRONT_DOOR_STAKES: Readonly<Partial<Record<OperatorOnlyStake, StepUpSubject>>> = {
   reach: 'who can reach DorkOS',
   credentials: 'the accounts and keys DorkOS uses',
   // Which code runs here, and which outside tools it attaches: the package
@@ -83,7 +87,7 @@ export function frontDoorPathsOf(paths: readonly string[]): string[] {
  * @param path - A front-door path.
  * @returns The words for its kind, like "who can reach DorkOS".
  */
-export function frontDoorSubjectOf(path: string): string {
+export function frontDoorSubjectOf(path: string): StepUpSubject {
   const group = OPERATOR_ONLY_STAKES.find((g) => g.paths.includes(path));
   return (group && FRONT_DOOR_STAKES[group.stake]) ?? 'how DorkOS is set up';
 }

@@ -176,13 +176,18 @@ function holdStepUpCall(
       })
     );
   }
+  // A per-call subject only from the surface's own list (`http.stepUp.subjects`), never past it.
+  const subject = held.statement.subject ?? stepUp.subject;
+  if (subject !== stepUp.subject && !stepUp.subjects?.includes(subject)) {
+    throw new Error(`Capability "${call.id}" named a step-up subject it does not declare.`);
+  }
   return runFrontDoorWrite(c, {
     kind: held.action,
     target,
     input,
     reason,
     ...lines,
-    subject: stepUp.subject,
+    subject,
     run: commit,
     ...(admit ? { admit } : {}),
   });

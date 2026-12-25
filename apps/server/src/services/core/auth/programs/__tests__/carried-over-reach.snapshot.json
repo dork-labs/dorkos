@@ -30,6 +30,7 @@
   "cloud.usage GET /api/cloud/usage (observe)",
   "commands.list GET /api/commands (observe)",
   "config.set_default_agent PUT /api/config/agents/defaultAgent (act)",
+  "config.update PATCH /api/config (act)",
   "connectors.list_providers GET /api/connectors/providers (observe)",
   "debug.auto_mode_stops GET /api/debug/auto-mode-stops (observe)",
   "debug.chat_spine GET /api/debug/sessions/{sessionId} (observe)",

@@ -420,6 +420,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'documents.list_docs',
   'documents.find_doc',
   'config.set_default_agent',
+  'config.update',
   'config.list_backups',
   'templates.list',
   'templates.create',

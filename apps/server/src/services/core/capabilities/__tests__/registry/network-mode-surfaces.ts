@@ -67,6 +67,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/config/agents/defaultAgent',
     undefined,
   ],
+  ['config.update', 'handler-rules', 'patch', '/api/config', undefined],
   [
     'connectors.leave_agent_out',
     'lowers-power',

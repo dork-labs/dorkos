@@ -21,16 +21,22 @@ import {
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
 import { listBackupsCapability } from '../backups/backup-capabilities.js';
+import {
+  patchSettingsCapability,
+  type SettingsPatchDeps,
+} from '../settings-patch/settings-patch-capability.js';
 
-/** What the default agent's door writes with. */
+/** What the config doors write with: the default agent's writer, and the settings write's. */
 interface DefaultAgentDeps {
   /** Store `name` (trimmed, non-empty) as the default agent, with its audit line. */
   readonly write: (name: string) => void;
+  /** The settings write on `PATCH /api/config` (`config.update`); absent, it refuses. */
+  readonly settingsPatch?: SettingsPatchDeps;
 }
 
 declare module '../../capabilities/capability-definition.js' {
   interface CapabilityDeps {
-    /** The default agent's writer, on `/api/config/agents/defaultAgent` (DOR-4978). */
+    /** The config doors' writers, on `/api/config` (DOR-4978). */
     defaultAgentDeps?: DefaultAgentDeps;
   }
 }
@@ -83,12 +89,13 @@ const setDefaultAgentCapability = defineCapability({
 });
 
 /**
- * The default agent, on `/api/config/agents/defaultAgent` wherever boot hands its writer in, and
- * Settings → Backups' list on `/api/config/backups` (`../backups/backup-capabilities.ts`), which boot
- * composes with it.
+ * The default agent, on `/api/config/agents/defaultAgent` wherever boot hands its writer in,
+ * Settings → Backups' list on `/api/config/backups` (`../backups/backup-capabilities.ts`), and the
+ * settings write on `PATCH /api/config` (`../settings-patch/settings-patch-capability.ts`), which
+ * boot composes with it.
  */
 export const defaultAgentDomain: CapabilityDomain = {
   name: 'config',
   assertDeps: defaultAgentDepsOf,
-  capabilities: [setDefaultAgentCapability, listBackupsCapability],
+  capabilities: [setDefaultAgentCapability, listBackupsCapability, patchSettingsCapability],
 };

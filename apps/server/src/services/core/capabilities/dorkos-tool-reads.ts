@@ -562,6 +562,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
+  // The settings write answers with DorkOS's own settings, secrets withheld (DOR-4978).
+  'config.update': 'local',
   'config.list_backups': 'local',
   ping: 'local',
   get_server_info: 'local',
