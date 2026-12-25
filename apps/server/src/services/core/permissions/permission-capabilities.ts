@@ -355,9 +355,8 @@ async function requestAccess(
   if (target.id === REQUEST_ACCESS_ID) {
     refuse('UNKNOWN_ACTION', 'Name the action you want, not this tool.');
   }
-  // Checked here, before the gate, so a mismatch is named rather than thrown
-  // out of the gate as a bare schema error. The registry parses again on
-  // invoke, which is the value the approval binds to.
+  // Checked here, before the gate, so a mismatch is named rather than thrown out of the gate as
+  // a bare schema error. The registry parses again on invoke: the approval binds to that value.
   const parsed = target.input.safeParse(input.arguments);
   if (!parsed.success) {
     refuse(
@@ -373,6 +372,7 @@ async function requestAccess(
     ...(context.cwd ? { cwd: context.cwd } : {}),
     ...(context.serverPrincipal ? { serverPrincipal: context.serverPrincipal } : {}),
     ...(context.signal ? { signal: context.signal } : {}),
+    ...(context.wireComputer ? { wireComputer: context.wireComputer } : {}),
     ...(context.approvalToken ? { approvalToken: context.approvalToken } : {}),
     retryChannel: context.retryChannel ?? 'mcp-argument',
     blockedRequest: { reason: input.reason },

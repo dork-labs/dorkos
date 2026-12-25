@@ -42,7 +42,7 @@ describe('the wire table', () => {
     for (const home of homes) {
       for (const id of home) expect(HUB_OWNED_ACTIONS.has(id)).toBe(true);
     }
-    expect([WIRE_BUCKET_1.size, WIRE_BUCKET_2.size, WIRE_BUCKET_3.size]).toEqual([5, 10, 10]);
+    expect([WIRE_BUCKET_1.size, WIRE_BUCKET_2.size, WIRE_BUCKET_3.size]).toEqual([16, 10, 10]);
   });
 
   it.each([
@@ -61,7 +61,16 @@ describe('the wire table', () => {
     ['mesh_discover', 'act', 'refused', 'refused'],
     ['diff.revert', 'act', 'refused', 'refused'],
     ['mcp.add', 'act', 'as-local', 'refused'],
-    ['connectors.execute_write', 'act', 'as-local', 'always-card'],
+    ['connectors.execute_write', 'act', 'as-local', 'refused'],
+    ['agent.pause', 'act', 'as-local', 'refused'],
+    ['agent.resume', 'act', 'as-local', 'refused'],
+    ['page.publish', 'act', 'as-local', 'refused'],
+    ['page.share_link', 'act', 'as-local', 'refused'],
+    ['config.update', 'act', 'as-local', 'refused'],
+    ['connectors.narrow_agent_access', 'act', 'refused', 'refused'],
+    ['rooms.halt', 'act', 'refused', 'refused'],
+    ['rooms.halt_agent', 'act', 'refused', 'refused'],
+    ['workspaces.read_ports', 'observe', 'refused', 'refused'],
     ['cloud.usage', 'observe', 'as-local', 'refused'],
     ['cloud.assign_seat', 'act', 'refused', 'refused'],
     ['space-computers.list', 'observe', 'as-local', 'as-local'],
@@ -73,6 +82,18 @@ describe('the wire table', () => {
   ] as const)('%s: %s on an owner-linked computer, %s elsewhere', (id, tier, owner, other) => {
     expect(wireRuleOf(act(id, tier), OWNER).kind).toBe(owner);
     expect(wireRuleOf(act(id, tier), OTHER).kind).toBe(other);
+  });
+
+  it('stands a card for a call on the hold list that is not hub-owned', () => {
+    const held = 'made_up.held';
+    const holds = HELD_IN_A_MARKED_TURN as Set<string>;
+    holds.add(held);
+    try {
+      expect(wireRuleOf(act(held), OWNER).kind).toBe('as-local');
+      expect(wireRuleOf(act(held), OTHER).kind).toBe('always-card');
+    } finally {
+      holds.delete(held);
+    }
   });
 
   it('refuses a hub-owned id no bucket names, on both kinds of computer', () => {
