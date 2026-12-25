@@ -37,7 +37,7 @@ import {
 import {
   resolveToolVisibility,
   resolveToolVisibilityFor,
-} from '../../../runtimes/shared/permission-tool-filter.js';
+} from '../../capabilities/catalog/tool-visibility.js';
 import { z } from 'zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';

@@ -130,10 +130,6 @@ const pairs = [
     'apps/server/src/services/runtimes/claude-code/mcp-tools/helper-callsx.ts',
   ],
   [
-    'apps/server/src/services/runtimes/shared/permission-tool-filter.ts',
-    'apps/server/src/services/runtimes/shared/permission-tool-filterx.ts',
-  ],
-  [
     'apps/server/src/services/runtimes/shared/approval-verdict-block.ts',
     'apps/server/src/services/runtimes/shared/approval-verdict-blockx.ts',
   ],

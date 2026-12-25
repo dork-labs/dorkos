@@ -21,7 +21,9 @@ import {
   InstructionsRuntimeSchema,
   type InstructionsRuntime,
 } from '@dorkos/shared/agent-instructions-schemas';
+import type { HomeResolution } from '@dorkos/shared/agent-facts';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import { readCallerAuthority, requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
@@ -36,6 +38,8 @@ export interface AgentInstructionsRouterDeps {
   agentPath(agentId: string): string | undefined;
   /** The runtime an agent at a folder runs on. */
   runtimeType(agentPath: string): Promise<string>;
+  /** The list the space computes for an agent's turns; `undefined` when it could not. */
+  tools(home: HomeResolution): Promise<Omit<TurnRulesTools, 'held'> | undefined>;
   /** The agent registry, or `undefined` before boot finishes. */
   meshCore(): AgentRegistryPort | undefined;
 }
@@ -105,8 +109,9 @@ export function createAgentInstructionsRoutes(deps: AgentInstructionsRouterDeps)
     if (!query.success) return validationProblem(c, query.error);
     const id = c.req.param('id');
     const folder = deps.agentPath(id);
-    const home = folder ? homeOf(resolveAgentHome(folder)) : undefined;
-    if (!folder || !home) {
+    const anchor = folder ? resolveAgentHome(folder) : undefined;
+    const home = anchor && homeOf(anchor);
+    if (!folder || !anchor || !home) {
       return problem(c, 'not_found', { detail: 'No agent with that id.' });
     }
     const runtime = query.data.runtime ?? viewerRuntime(await deps.runtimeType(folder));
@@ -116,7 +121,7 @@ export function createAgentInstructionsRoutes(deps: AgentInstructionsRouterDeps)
         place: query.data.place,
         level: query.data.level,
         audience: 'person',
-        agent: { id, home, cwd: folder },
+        agent: { id, home, cwd: folder, tools: await deps.tools(anchor) },
         meshCore: deps.meshCore() ?? null,
       })
     );

@@ -159,7 +159,9 @@ export function registerInSessionTools(
 export function createDorkOsToolServer(reach: InSessionToolReach, launch: InSessionToolLaunch) {
   const tools = reach({
     ...launch,
-    hiddenToolNames: new Set([...launch.hiddenToolNames, HOME_SKILL_TOOL_NAME]),
+    hiddenToolNames: {
+      has: (name) => name === HOME_SKILL_TOOL_NAME || launch.hiddenToolNames.has(name),
+    },
     liveFacts: () => liveFactsOf(launch.session, launch.sessionId),
   });
   const server = createSdkMcpServer({

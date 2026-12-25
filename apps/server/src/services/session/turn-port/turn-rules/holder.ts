@@ -90,17 +90,17 @@ export function noteLateMark(sessionId: string): void {
 
 /**
  * Whether a chat's words are a marked turn's right now: any object it holds, else the last one it
- * let go. A chat this process never held one for is marked, since nobody can say it is not.
+ * let go. `undefined` for a chat this process never held one for: only the space can say then.
  *
  * @param sessionId - The chat, by any id it goes by.
  */
-export function chatIsMarked(sessionId: string): boolean {
+export function chatIsMarked(sessionId: string): boolean | undefined {
   const now = Date.now();
   const held = [...(runsOf(sessionId, false)?.values() ?? [])].filter(
     (run) => now < run.rules.notAfter && !spent(sessionId, run, now)
   );
   if (held.length > 0) return held.some((run) => run.rules.marks.outsider);
-  return endedMarked.get(heldId(sessionId)) ?? true;
+  return endedMarked.get(heldId(sessionId));
 }
 
 /** The id a chat's objects are held under, following one rename. */

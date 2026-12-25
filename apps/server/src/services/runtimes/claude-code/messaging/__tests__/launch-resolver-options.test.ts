@@ -27,9 +27,8 @@ import { SessionStore } from '../../sessions/session-store.js';
 import { TranscriptReader } from '../../sessions/transcript-reader.js';
 import { mapSdkMessage } from '../../sdk/sdk-event-mapper.js';
 import { RequiredSessionIdentityError } from '../../../../../lib/replay/required-session-identity-error.js';
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentSession, ToolState } from '../../agent-types.js';
-import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
+import { query, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { MessageOpts, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL } from '@dorkos/shared/permission-semantics';
 import { configManager } from '../../../../core/config-manager.js';
@@ -56,6 +55,7 @@ import {
   disposeProjector,
 } from '../../../../session/session-state-projector.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import { roomTurnMarksOf } from '../../../../rooms/limits/teammate-turn.js';
 import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
 import {
@@ -110,16 +110,16 @@ vi.mock('../../../../core/turn-power/turn-levels.js', async (importOriginal) => 
   };
 });
 
-/** A minimal cold session — enough for one launch to be planned. */
+/** A minimal cold session, under its turn's rules object: enough for one launch to be planned. */
 function makeSession(): AgentSession {
-  return {
+  return heldTestSession('s1', {
     sdkSessionId: 'sdk-1',
     lastActivity: Date.now(),
     permissionMode: 'default',
     hasStarted: false,
     pendingInteractions: new Map(),
     eventQueue: [],
-  };
+  });
 }
 
 /** Sender options with the one required field. */
@@ -666,11 +666,11 @@ describe('the launch options every Claude Code turn is given', () => {
       hookSpecificOutput: { permissionDecision: 'allow' },
     });
     // A room turn that answered someone from outside (DOR-4029): the chat read outside words.
-    noteRoomTurnWords('sdk-1', true);
+    noteRoomTurnWords('s1', true);
     try {
       expect(await hook(statusRead, 'tool-1', signal)).toEqual({});
     } finally {
-      noteRoomTurnWords('sdk-1', false);
+      noteRoomTurnWords('s1', false);
     }
   });
 
@@ -837,7 +837,7 @@ describe('the launch options every Claude Code turn is given', () => {
         expect(options.additionalDirectories).toBeUndefined();
         expect(settingsEnv(options)?.[CLAUDE_MD_VAR]).toBeUndefined();
       }
-      heldChats.add('sdk-1');
+      heldChats.add('s1');
       expect((await launch(project, ana)).additionalDirectories).toBeUndefined();
     });
 
@@ -1001,7 +1001,7 @@ describe('folder grants on the launch (spec `agent-home-desk` §4.2)', () => {
     expect(granted(await captureSdkOptions(grants as MessageOpts))).toContain(
       '/rooms/r1/worktrees/ana'
     );
-    heldChats.add('sdk-1');
+    heldChats.add('s1');
     try {
       expect(granted(await captureSdkOptions(grants as MessageOpts))).toEqual([]);
     } finally {

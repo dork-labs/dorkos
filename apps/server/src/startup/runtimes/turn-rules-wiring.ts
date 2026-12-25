@@ -14,14 +14,17 @@ import {
   type TurnRulesAttach,
 } from '../../services/core/runtime-seam/attach-turn-rules.js';
 import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
+import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import {
   followRunningTurn,
   setLateMarkListener,
 } from '../../services/core/turn-power/running-turn-marks.js';
+import { marksOf } from '../../services/core/turn-power/turn-levels.js';
 import { marksNow } from '../../services/core/turn-power/turn-rules/held-marks.js';
 import {
   buildTurnRules,
   TURN_RULES_LEASE_MS,
+  type TurnRulesInput,
 } from '../../services/core/turn-power/turn-rules/builder.js';
 import { setTurnRulesReader } from '../../services/runtimes/shared/policy/turn-chosen-mode.js';
 import { setTurnMarkReads } from '../../services/runtimes/shared/policy/turn-marks-held.js';
@@ -36,6 +39,7 @@ import {
   raiseTurnRules,
   turnRulesOf,
 } from '../../services/session/turn-port/turn-rules/holder.js';
+import { turnToolList } from './turn-tool-list.js';
 
 /**
  * Build one send's object, hold it, and follow the mark stores for it: a mark that lands while the
@@ -44,17 +48,32 @@ import {
  *
  * @param request - The send, as the registration seam hands it.
  */
-export const holdFollowedTurn: TurnRulesAttach = (request) => {
+export function holdFollowedTurn(
+  request: Parameters<TurnRulesAttach>[0] & Pick<TurnRulesInput, 'tools'>
+): ReturnType<typeof holdTurnRulesForRun> {
   const { sessionId, runId, cwd, forAgent } = request;
   const home = homeOf(resolveAgentHome(cwd, forAgent));
   const hold = holdTurnRulesForRun(
-    buildTurnRules({ ...request, ...(home !== undefined ? { home } : {}) }),
+    buildTurnRules({
+      ...request,
+      ...(home !== undefined ? { home } : {}),
+      heldTools: toolsHeldInAMarkedTurn(),
+    }),
     TURN_RULES_LEASE_MS
   );
-  followRunningTurn(sessionId, primaryOf(sessionId), (ids, landed) =>
-    raiseTurnRules(sessionId, runId, marksNow(ids, home, landed))
-  );
+  followRunningTurn(sessionId, primaryOf(sessionId), (ids, landed) => {
+    const now = marksNow(ids, home, landed);
+    const heldTools = now.marks.outsider ? toolsHeldInAMarkedTurn() : [];
+    return raiseTurnRules(sessionId, runId, { ...now, heldTools });
+  });
   return hold;
+}
+
+/** {@link holdFollowedTurn}, with the list of tools the turn is shown computed first. */
+const attachTurn: TurnRulesAttach = async (request) => {
+  const { sessionId, cwd, forAgent } = request;
+  const tools = await turnToolList(resolveAgentHome(cwd, forAgent), sessionId);
+  return holdFollowedTurn({ ...request, ...(tools ? { tools } : {}) });
 };
 
 let stopAliasing: (() => void) | undefined;
@@ -64,9 +83,13 @@ let stopAliasing: (() => void) | undefined;
  * Calling it again wires the same things once.
  */
 export function wireTurnRules(): void {
-  setTurnRulesAttach(holdFollowedTurn);
+  setTurnRulesAttach(attachTurn);
   setTurnRulesReader(turnRulesOf);
-  setTurnMarkReads({ watch: onTurnRulesMarked, chatMarked: chatIsMarked });
+  setTurnMarkReads({
+    watch: onTurnRulesMarked,
+    // A chat no turn of this process has run in yet (a new one, or after a restart) is the space's to say.
+    chatMarked: (chatId) => chatIsMarked(chatId) ?? marksOf(chatId, undefined).outsider === true,
+  });
   setLateMarkListener(noteLateMark);
   stopAliasing?.();
   stopAliasing = onDurableSessionRekey(aliasTurnRules);

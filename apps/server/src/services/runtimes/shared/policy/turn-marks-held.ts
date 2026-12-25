@@ -52,6 +52,18 @@ export function turnSetupHold(turn: MarkedTurn): 'mark' | 'note' | undefined {
   return rules.outsideText.letThrough ? 'mark' : undefined;
 }
 
+/**
+ * Whether a process launched now is launched as a marked turn's. A turn is read from its object
+ * ({@link turnIsMarked}). A process started only to stage a note has no run, so its chat answers
+ * ({@link chatIsMarkedNow}); the gates of the turn that runs in it later read that turn's own object.
+ *
+ * @param turn - The launch's turn.
+ * @param sessionId - The chat.
+ */
+export function launchIsMarked(turn: MarkedTurn, sessionId: string): boolean {
+  return turn.runId === undefined ? chatIsMarkedNow(sessionId) : turnIsMarked(turn);
+}
+
 /** What the turn port's holder answers about a chat, handed in at boot. */
 interface TurnMarkReads {
   /** Hears a chat's object take the outsider mark; answers how to stop. */

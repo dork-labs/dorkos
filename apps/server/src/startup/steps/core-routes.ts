@@ -5,6 +5,7 @@
  *
  * @module startup/steps/core-routes
  */
+import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { setInstructionsReader } from '../../services/runtimes/context-preview/instructions-capability.js';
 import { configManager } from '../../services/core/config-manager.js';
 import {
@@ -683,17 +684,18 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
 
   // What every agent is told, and what one agent will be told, for a person
   // (spec `context-viewer` phase 3). Read only.
+  const instructions = {
+    runtimeType: resolveAgentRuntimeType,
+    meshCore: () => refs.meshCore ?? undefined,
+    tools: turnToolList,
+  };
   deps.agentInstructions = {
     agentPath: (agentId) =>
       refs.meshCore?.listWithPaths().find((agent) => agent.id === agentId)?.projectPath,
-    runtimeType: resolveAgentRuntimeType,
-    meshCore: () => refs.meshCore ?? undefined,
+    ...instructions,
   };
   mountedRouters.push('agent-instructions');
-  setInstructionsReader({
-    meshCore: () => refs.meshCore ?? undefined,
-    runtimeType: resolveAgentRuntimeType,
-  });
+  setInstructionsReader(instructions);
   // "Confirm it's you" stays off while a loaded mini app is in an agent's
   // folder or changed since it was approved (DOR-3234). Read per request.
   // The ledger remembers a risk that cleared while a tab stayed open, across restarts.

@@ -44,6 +44,8 @@ interface TurnRulesRequest {
   sessionId: string;
   /** The bound the turn is sent with. */
   permissionCeiling?: TurnPermissionCeiling;
+  /** The bound is a continuation's hold, which marks nothing (`MessageOpts.continuationHold`). */
+  continuationHold?: true;
   /** Where the turn stands, for the home its agent-wide marks are read under. */
   cwd?: string;
   /** The agent the turn is dispatched as, when a server path names one. */
@@ -61,7 +63,9 @@ interface TurnRulesHandle {
 }
 
 /** Build one send's rules object and hold it for its (chat, run). */
-export type TurnRulesAttach = (request: TurnRulesRequest) => TurnRulesHandle;
+export type TurnRulesAttach = (
+  request: TurnRulesRequest
+) => TurnRulesHandle | Promise<TurnRulesHandle>;
 
 /** Thrown in place of a turn that has no rules object. */
 class TurnRulesRefusedError extends Error {
@@ -96,24 +100,25 @@ export function setTurnRulesAttach(next: TurnRulesAttach | null): void {
 }
 
 /** Hold one turn's object, or refuse the turn. */
-function holdOrRefuse(
+async function holdOrRefuse(
   runtime: AgentRuntime,
   sessionId: string,
   opts: MessageOpts | undefined
-): TurnRulesHandle {
+): Promise<TurnRulesHandle> {
   if (!attach) throw new TurnRulesRefusedError('not wired');
   const runId = opts?.runId;
   if (runId === undefined || runId.length === 0) throw new TurnRulesRefusedError('no run record');
   try {
     const cwd = opts?.cwd ?? opts?.roomTurn?.cwd ?? runtime.getSessionCwd?.(sessionId);
     const forAgent = turnAgentOf(opts);
-    return attach({
+    return await attach({
       computerId: COMPUTER_ID,
       runId,
       sessionId,
       ...(opts?.permissionCeiling !== undefined
         ? { permissionCeiling: opts.permissionCeiling }
         : {}),
+      ...(opts?.continuationHold === true ? { continuationHold: true as const } : {}),
       ...(cwd ? { cwd } : {}),
       ...(forAgent !== undefined ? { forAgent } : {}),
       unattended: opts?.unattended === true,
@@ -134,7 +139,7 @@ async function* underRules(
   opts: MessageOpts | undefined,
   start: () => AsyncGenerator<StreamEvent>
 ): AsyncGenerator<StreamEvent> {
-  const hold = holdOrRefuse(runtime, sessionId, opts);
+  const hold = await holdOrRefuse(runtime, sessionId, opts);
   try {
     for await (const event of start()) {
       hold.observe(event);

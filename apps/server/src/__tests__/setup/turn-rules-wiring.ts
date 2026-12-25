@@ -18,6 +18,7 @@ import type {
   MessageOpts,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
 import { attachTurnRules } from '../../services/core/runtime-seam/attach-turn-rules.js';
 import { holdFollowedTurn, wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
@@ -36,6 +37,9 @@ export function testRunOpts<T extends MessageOpts>(opts?: T): T {
   return { ...(opts ?? ({} as T)), runId: `test-run-${made}` };
 }
 
+/** A list the space computed that hides nothing: a test about tools names its own. */
+const NOTHING_HIDDEN = { built: true, hidden: [], blockedAreas: [], blockedNote: '' };
+
 /**
  * Hold a rules object for one test turn, as the registration seam does for a send, for a test
  * that drives a runtime directly rather than through the registry. Test wiring only.
@@ -49,8 +53,14 @@ export function holdTestTurnRules(turn: {
   permissionCeiling?: TurnPermissionCeiling;
   unattended?: boolean;
   cwd?: string;
+  tools?: Omit<TurnRulesTools, 'held'>;
 }): ReturnType<typeof holdFollowedTurn> {
-  return holdFollowedTurn({ computerId: 'local', unattended: false, ...turn });
+  return holdFollowedTurn({
+    computerId: 'local',
+    unattended: false,
+    tools: NOTHING_HIDDEN,
+    ...turn,
+  });
 }
 
 /**

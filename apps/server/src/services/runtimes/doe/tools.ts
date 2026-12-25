@@ -21,6 +21,7 @@ import { managedConfigHeld } from '../shared/policy/managed-config.js';
 import { turnProtectedRoots } from '../shared/policy/turn-protected-roots.js';
 import { assembleDoeMcp } from './mcp.js';
 import { assembleDoeResources } from './resources.js';
+import { turnShownTools } from '../shared/policy/turn-tools-held.js';
 import { buildDoeContextParts } from './context.js';
 import { AGENT_PROMPT_TOOL_NAMES } from '../shared/tools/agent-tool-guidance.js';
 import { DORKOS_MCP_SERVER_NAME } from '../../core/tool-names/tool-names.js';
@@ -91,6 +92,7 @@ export async function assembleDoeHost(options: DoeHostOptions) {
       opts: options.opts,
       plainTextRoomReply: options.plainTextRoomReply,
       hostConnected: mcp.hostConnected,
+      shown: turnShownTools({ ids: [options.sessionId], runId: options.opts?.runId }),
       agentToAgent,
       offeredAgentTools: new Set(
         AGENT_PROMPT_TOOL_NAMES.filter((name) => mcp.names.has(`${DORKOS_MCP_SERVER_NAME}:${name}`))

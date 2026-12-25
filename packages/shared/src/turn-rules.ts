@@ -57,6 +57,26 @@ const TurnRulesOutsideTextSchema = z.strictObject({
   chatRead: z.boolean(),
 });
 
+/**
+ * Which DorkOS tools the turn is shown, as the space computed it for this run. `built` says it did:
+ * an object with no list hides every gated tool, so a list that failed is never read as "hide none".
+ */
+const TurnRulesToolsSchema = z.strictObject({
+  /** Whether the space computed the list; everything below is empty when it did not. */
+  built: z.boolean(),
+  /** The tool names left out of the turn's list: what Blocked hides, and what its level refuses. */
+  hidden: z.array(z.string().min(1)).readonly(),
+  /** The tools a marked turn is held on, by action name; empty until the turn is marked. */
+  held: z.array(z.string().min(1)).readonly(),
+  /** The permission areas that are Blocked as a whole for the turn. */
+  blockedAreas: z.array(z.string().min(1)).readonly(),
+  /** What the turn is told about those areas, one line each, or `''`. */
+  blockedNote: z.string(),
+});
+
+/** Which DorkOS tools a turn is shown. */
+export type TurnRulesTools = z.infer<typeof TurnRulesToolsSchema>;
+
 /** One permission area's state, for the few native checks that read one. */
 const AreaStateSchema = z.enum(['blocked', 'ask', 'allowed']);
 
@@ -101,6 +121,8 @@ export const TurnRulesSchema = z.strictObject({
   marks: TurnRulesMarksSchema,
   /** What else the space keeps about outside words this turn may hold. */
   outsideText: TurnRulesOutsideTextSchema,
+  /** Which DorkOS tools the turn is shown, and which hold it. */
+  tools: TurnRulesToolsSchema,
   /** Whether a person set this chat to Full autonomy. */
   chosenFull: z.boolean(),
   /** Whether a card raised in this turn has nobody to answer it. */
@@ -141,7 +163,10 @@ export const TurnRulesSchema = z.strictObject({
 export type TurnRules = z.infer<typeof TurnRulesSchema>;
 
 /** What a raise adds to a held object: the marks and outside-words facts true now. */
-export type TurnRulesRaise = Pick<TurnRules, 'marks' | 'outsideText'>;
+export type TurnRulesRaise = Pick<TurnRules, 'marks' | 'outsideText'> & {
+  /** The tools that hold the turn now that it is marked. */
+  readonly heldTools: readonly string[];
+};
 
 /**
  * An object with a raise added, never taken away: the marks are a union, each
@@ -166,7 +191,9 @@ export function raisedRules(rules: TurnRules, raise: TurnRulesRaise): TurnRules 
     letThrough: had.letThrough || raise.outsideText.letThrough,
     chatRead: had.chatRead || raise.outsideText.chatRead,
   };
+  const held = [...new Set([...rules.tools.held, ...raise.heldTools])];
   if (
+    held.length === rules.tools.held.length &&
     outsider === rules.marks.outsider &&
     teammate.length === rules.marks.teammate.length &&
     outsideText.note === had.note &&
@@ -181,6 +208,7 @@ export function raisedRules(rules: TurnRules, raise: TurnRulesRaise): TurnRules 
     tier: teammate.length > 0 ? 'teammate' : rules.tier,
     marks: { outsider, teammate },
     outsideText,
+    tools: { ...rules.tools, held },
   });
 }
 

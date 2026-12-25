@@ -4,6 +4,7 @@ import { isolatedRequiredLaunchOwner } from './required-launch-fixture.js';
  * a teammate's turn too, and a launch after the agent changed its own hooks,
  * MCP servers file or agent file runs without the change (DOR-3068).
  */
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Computer-side code reads agent facts through the port, wired as boot does.
 import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
@@ -108,7 +109,7 @@ const launch = (extra: { teammate?: boolean; ceiling?: boolean } = {}) =>
   resolveLaunch({
     sessionId: 's1',
     content: 'hello',
-    session: makeSession(extra),
+    session: heldTestSession('s1', makeSession(extra)),
     opts: {
       cwd: home,
       requiredLaunches,

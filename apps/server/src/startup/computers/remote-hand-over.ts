@@ -37,6 +37,8 @@ import {
   installRemoteRunRules,
   type RemoteRunInputs,
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
+import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { hasMarks, marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
@@ -55,6 +57,7 @@ import { turnTrustOf } from '../../services/session/turn-port/intents/command-in
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
+import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
 
 /** A run the home still counts as live. */
@@ -230,10 +233,14 @@ function isLiveRun(runId: string): boolean {
 function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept: RemoteRunRules } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) => buildTurnRules({ ...input, heldTools: toolsHeldInAMarkedTurn() }),
     rules: () => home!,
     channel: liveChannel,
     levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
+    toolsOf: async (inputs) => {
+      const home = levels.agentPath(inputs.agentId);
+      return home ? turnToolList(resolveAgentHome(home), inputs.sessionId) : undefined;
+    },
   });
   home = new HomeRules({
     builder: { rules: (run) => kept.rulesOf(run) },

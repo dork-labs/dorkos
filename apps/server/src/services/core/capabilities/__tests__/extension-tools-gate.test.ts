@@ -25,7 +25,7 @@ import { ApprovalService, isAlwaysOffered } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
 import { permissionActions } from '../../permissions/index.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
-import { resolveToolVisibility } from '../../../runtimes/shared/permission-tool-filter.js';
+import { resolveToolVisibility } from '../catalog/tool-visibility.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
 
 /** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */

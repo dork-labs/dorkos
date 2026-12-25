@@ -64,7 +64,7 @@ import {
 import { ApprovalService } from '../../../../core/approvals/index.js';
 import { eventFanOut } from '../../../../core/event-fan-out.js';
 import { permissionActions } from '../../../../core/permissions/index.js';
-import { resolveToolVisibility } from '../../../shared/permission-tool-filter.js';
+import { resolveToolVisibility } from '../../../../core/capabilities/catalog/tool-visibility.js';
 import { agentToolsTestServer } from '../../../connector-mcp/__tests__/agent-tools-test-server.js';
 import {
   startConnectorRuntimeMcpListener,

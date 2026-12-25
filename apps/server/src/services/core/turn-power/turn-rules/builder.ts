@@ -18,12 +18,13 @@ import {
   deepFreeze,
   ownLevelBounds,
   type TurnRules,
+  type TurnRulesTools,
 } from '@dorkos/shared/turn-rules';
 import { choseFullAutonomy } from '../full-autonomy.js';
 import { marksAtBuild } from './held-marks.js';
 import {
   NO_MARKS,
-  marksOfCeiling,
+  marksForTurn,
   mergeMarks,
   teammateOrigins,
   type TurnMarks,
@@ -31,6 +32,14 @@ import {
 
 /** How long a Mac's rules object is good for before the run renews it. */
 export const TURN_RULES_LEASE_MS = 5 * 60_000;
+
+/** A turn the space computed no list for: its reader hides every gated tool. */
+const NO_TOOL_LIST: Omit<TurnRulesTools, 'held'> = {
+  built: false,
+  hidden: [],
+  blockedAreas: [],
+  blockedNote: '',
+};
 
 /** What the builder reads about one turn. */
 export interface TurnRulesInput {
@@ -46,12 +55,18 @@ export interface TurnRulesInput {
   home?: string;
   /** The bound the turn is sent with, after the agent-level bound and marks. */
   permissionCeiling?: TurnPermissionCeiling;
+  /** The bound is a continuation's hold, which holds the power and marks nothing (DOR-3203). */
+  continuationHold?: true;
   /**
    * Marks the turn carries beside its bound (`marksForTurn`: carried from the
    * work it continues, or from its origin). They add to the bound's own; none
    * is ever taken away.
    */
   marks?: TurnMarks;
+  /** Which DorkOS tools the turn is shown; none given means every gated tool is hidden. */
+  tools?: Omit<TurnRulesTools, 'held'>;
+  /** The tools that hold a marked turn; in the object once the turn is marked. */
+  heldTools?: readonly string[];
   /** Whether nobody can answer a card in this turn. */
   unattended?: boolean;
   /** The version; 1 for a new run. */
@@ -70,7 +85,10 @@ export function buildTurnRules(input: TurnRulesInput): TurnRules {
   // What the space's own stores say now; one that cannot be read throws, so the send is refused.
   const kept = marksAtBuild(input.sessionId, input.home);
   const marks = [
-    ceiling === undefined ? NO_MARKS : marksOfCeiling(ceiling),
+    marksForTurn({
+      ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
+      ...(input.continuationHold ? { continuationHold: true } : {}),
+    }),
     input.marks ?? NO_MARKS,
     kept.marks,
   ].reduce(mergeMarks, NO_MARKS);
@@ -90,6 +108,10 @@ export function buildTurnRules(input: TurnRulesInput): TurnRules {
     outsideText: {
       ...kept.outsideText,
       chatRead: kept.outsideText.chatRead || marks.outsider === true,
+    },
+    tools: {
+      ...structuredClone(input.tools ?? NO_TOOL_LIST),
+      held: marks.outsider === true ? [...(input.heldTools ?? [])] : [],
     },
     chosenFull,
     unattended: input.unattended === true,

@@ -374,7 +374,7 @@
     "runs -> record": 3,
     "runs -> session": 4,
     "runtimes -> core": 37,
-    "runtimes -> core/capabilities": 2,
+    "runtimes -> core/capabilities": 1,
     "runtimes -> core/child-bundle": 2,
     "runtimes -> core/cloud": 34,
     "runtimes -> core/codex-rollouts": 2,

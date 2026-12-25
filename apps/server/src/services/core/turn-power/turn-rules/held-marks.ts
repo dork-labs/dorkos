@@ -71,7 +71,7 @@ export function marksNow(
   ids: readonly string[],
   home: string | undefined,
   landed: LateMarks = { marks: NO_MARKS, letThrough: false }
-): TurnRulesRaise {
+): Omit<TurnRulesRaise, 'heldTools'> {
   try {
     const { marks, note, letThrough, chatRead } = readMarks(ids, home);
     return {

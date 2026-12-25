@@ -19,10 +19,6 @@ import { openCodeHomeSkillsBlock } from './skill-menu.js';
 import type { AgentHome } from '@dorkos/shared/agent-facts';
 import type { AgentContextSource } from '../../shared/source/agent-context-source.js';
 import { buildRoomToolsBlock } from '../../shared/room-tools-context.js';
-import {
-  renderBlockedAreaLines,
-  resolveBlockedAreasFor,
-} from '../../shared/permission-tool-filter.js';
 import { OPENCODE_DORKOS_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { renderAgentToolGuidance } from '../../shared/tools/agent-tool-guidance.js';
 import { joinFitted, type ContextPart } from '../../../session/context-window/context-fit.js';
@@ -79,6 +75,7 @@ export async function buildOpenCodeTurnContext(
  * @param source - Where the facts are read from; only the context viewer
  *   passes one (`shared/source/agent-context-source.ts`).
  * @param offeredAgentTools - The DorkOS tools listed by this turn's DorkOS entry.
+ * @param blockedNote - The Blocked-area lines from the turn's rules object, or `''`.
  */
 export async function buildOpenCodeTurnParts(
   cwd: string,
@@ -86,7 +83,8 @@ export async function buildOpenCodeTurnParts(
   agentPath: AgentHome | undefined,
   roomTurn = false,
   source?: AgentContextSource,
-  offeredAgentTools?: ReadonlySet<string>
+  offeredAgentTools?: ReadonlySet<string>,
+  blockedNote = ''
 ): Promise<ContextPart[]> {
   const append = await buildAgentContextAppend(agentPath, cwd, source, {
     homeSkills: openCodeHomeSkillsBlock,
@@ -104,7 +102,6 @@ export async function buildOpenCodeTurnParts(
   // runtime listener hides the same area's tools from this turn's list.
   // Read at the ANCHORED agent (DOR-2091): a room worktree reads as its agent,
   // and a refused turn as nobody — never the directory's own agent.
-  const blocked = renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath));
   const toolGuidance = renderAgentToolGuidance('opencode', offeredAgentTools);
   return [
     ...neutral,
@@ -113,6 +110,6 @@ export async function buildOpenCodeTurnParts(
       text: buildRoomToolsBlock(OPENCODE_DORKOS_TOOL_PREFIX),
     },
     ...(toolGuidance ? [{ block: null, text: toolGuidance }] : []),
-    ...(blocked ? [{ block: null, text: blocked }] : []),
+    ...(blockedNote ? [{ block: null, text: blockedNote }] : []),
   ];
 }

@@ -39,7 +39,7 @@ import { initConfigManager } from '../../../core/config-manager.js';
 import { initPermissionGate, resetPermissionGate } from '../../../core/capabilities/index.js';
 import { permissionActions } from '../../../core/permissions/index.js';
 import { TraceStore } from '../../../relay/trace-store.js';
-import { resolveToolVisibilityFor } from '../../shared/permission-tool-filter.js';
+import { resolveToolVisibilityFor } from '../../../core/capabilities/catalog/tool-visibility.js';
 import { agentRuntimeCallerFacts } from '../agent-runtime-server.js';
 import { composeDorkOsCapabilityRegistry } from '../../../core/self-description/dorkos-registry.js';
 import type {

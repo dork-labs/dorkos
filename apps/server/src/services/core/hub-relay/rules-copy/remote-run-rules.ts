@@ -30,7 +30,7 @@ import type {
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, stricterLevel } from '@dorkos/shared/permission-semantics';
-import type { TurnRules } from '@dorkos/shared/turn-rules';
+import type { TurnRules, TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RulesCopy } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../../lib/logger.js';
 import type { HomeRules, RulesChannel } from './home-rules.js';
@@ -55,7 +55,12 @@ export interface RemoteRunInputs {
 /** The fields step 6's builder takes for one run: its bound is every bound that holds it. */
 interface RemoteRulesBuild extends RemoteRunInputs {
   readonly runId: string;
+  /** Which DorkOS tools the run is shown; absent hides every gated tool. */
+  readonly tools?: ToolList;
 }
+
+/** The tool list the home computed for a run. */
+type ToolList = Omit<TurnRulesTools, 'held'>;
 
 /**
  * The agent's level for one run as the home reads it, or `null` when nothing
@@ -76,6 +81,8 @@ export interface RemoteRunRulesDeps {
   channel(computerId: string): RulesChannel | null;
   /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
   levelOf: RemoteLevelOf;
+  /** The tools the run is shown, as the home reads them now; none, or a throw, shows it none. */
+  toolsOf?(inputs: RemoteRunInputs): Promise<ToolList | undefined>;
 }
 
 /** One kept run: its inputs and the agent levels that hold it. */
@@ -85,6 +92,8 @@ interface Kept {
   readonly level: TurnPermissionLevel | undefined;
   /** Whether the agent's level was read for this run; unread holds it to the strictest level. */
   readonly read: boolean;
+  /** The tool list as last read with the level. */
+  readonly tools?: ToolList;
 }
 
 /** The rules of every remote run this home sent, by run. */
@@ -107,7 +116,12 @@ export class RemoteRunRules {
    */
   keep(runId: string, inputs: RemoteRunInputs): void {
     const before = this.kept.get(runId);
-    this.kept.set(runId, { inputs, level: before?.level, read: before?.read ?? false });
+    this.kept.set(runId, {
+      inputs,
+      level: before?.level,
+      read: before?.read ?? false,
+      ...(before?.tools ? { tools: before.tools } : {}),
+    });
   }
 
   /**
@@ -138,6 +152,7 @@ export class RemoteRunRules {
           ...inputs,
           runId: run.runId,
           ...(ceiling === undefined ? {} : { permissionCeiling: ceiling }),
+          ...(kept.tools ? { tools: kept.tools } : {}),
         })
       );
     } catch (error) {
@@ -197,16 +212,18 @@ export class RemoteRunRules {
     }
   }
 
-  /** Read the agent's level for a kept run, holding it at the strictest read so far. */
+  /** Read the agent's level and tool list for a kept run, holding the level at the strictest so far. */
   private async hold(runId: string): Promise<void> {
     const kept = this.kept.get(runId);
     if (!kept) return;
     // Fail closed: a read that throws holds the run to the strictest level.
     const read = await this.deps.levelOf(runId, kept.inputs).catch(() => READ_ONLY_LEVEL);
+    const tools = await this.deps.toolsOf?.(kept.inputs).catch(() => undefined);
     const now = this.kept.get(runId);
     if (!now) return;
     const level = read === null ? now.level : now.level ? stricterLevel(now.level, read) : read;
-    this.kept.set(runId, { ...now, read: true, level });
+    const { tools: _before, ...rest } = now;
+    this.kept.set(runId, { ...rest, read: true, level, ...(tools ? { tools } : {}) });
   }
 }
 

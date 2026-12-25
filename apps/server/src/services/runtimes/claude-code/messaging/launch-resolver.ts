@@ -45,7 +45,7 @@ import { logger } from '../../../../lib/logger.js';
 import { parseSessionId } from '../../../../lib/route-utils.js';
 import { resolveClaudeCredentialEnv } from '../../../core/credential-env.js';
 import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
-import { inSessionCallerFacts, inSessionIdentity, runtimeFacts } from '../../agent-facts.js';
+import { inSessionIdentity, runtimeFacts } from '../../agent-facts.js';
 import { resolveCreditsLaunchEnv } from '../../../core/cloud/credits-inference.js';
 import { decideCreditsLaunchModel } from '../../../core/cloud/credits-models.js';
 // The error event a refused credits launch ends its turn with, or `null` when
@@ -81,10 +81,8 @@ import { classifierContextMatcher, isClassifierContextEnabled } from './classifi
 import { buildSystemPromptAppend } from './context-builder.js';
 import { toolDocGates } from './tool-doc-gates.js';
 import { createCanUseTool, handleElicitation } from './interactive-handlers.js';
-import {
-  renderBlockedAreaLines,
-  resolveToolVisibilityFor,
-} from '../../shared/permission-tool-filter.js';
+import { launchIsMarked } from '../../shared/policy/turn-marks-held.js';
+import { turnShownTools } from '../../shared/policy/turn-tools-held.js';
 import { prepareClaudeLaunchPermission } from '../tool-turn/launch-permission.js';
 import { resolveThinkingOptions } from './thinking-config.js';
 import {
@@ -241,28 +239,21 @@ export async function resolveLaunch(args: {
   const toolIdentity = runtimeFacts().home(session.cwd ?? effectiveCwd, forAgent);
   const toolAgentPath = homeOf(toolIdentity);
   // What a Blocked permission hides from this agent (spec `agent-permissions`
-  // D15), resolved against the SAME cwd the tool server keys the session's
-  // identity on, for the reason the agent-to-agent flag above gives. The list
-  // and the one context line per Blocked area come from one resolution, so the
-  // prompt never names an area the tools disagree with.
-  // The anchored agent or nobody: a refused session must not be shown some
-  // OTHER agent's Blocked areas off the directory it happens to stand in.
-  // And what the session's level refuses (member-checks §7.4), for the facts the
-  // in-session tool server's calls carry: the anchored agent and the chat.
+  // D15) and what its level refuses (member-checks §7.4), as the space computed
+  // both for this run (`shared/policy/turn-tools-held.ts`). The list and the one
+  // context line per Blocked area come from one answer, so the prompt never names
+  // an area the tools disagree with. A launch with no run is shown no DorkOS tool.
   const resolveIdentity = inSessionIdentity(toolIdentity);
-  const toolVisibility = await resolveToolVisibilityFor(
-    toolAgentPath,
-    {},
-    inSessionCallerFacts(await resolveIdentity(), session, sessionId)
-  );
+  const heldTurn = { ids: [session.sdkSessionId, sessionId], runId: session.turnRunId };
+  const shown = turnShownTools(heldTurn);
   // The four switchable tool-doc blocks follow the same resolution: a Blocked
   // area's docs go with its tools.
-  const toolConfig = toolDocGates(toolVisibility.blockedAreas);
+  const toolConfig = toolDocGates(shown.blockedAreas);
   const baseAppend = await buildSystemPromptAppend(turnAgentPath, effectiveCwd, toolConfig, {
     agentSession: loadsAgentToAgentTools(
       !!(toolAgentPath && opts.meshCore?.getByPath(toolAgentPath))
     ),
-    blockedAreaLines: renderBlockedAreaLines(toolVisibility.blockedAreas),
+    blockedAreaLines: shown.blockedNote,
   });
   // Concatenate caller-supplied append (e.g. Tasks scheduler context) after the
   // base — onto BOTH halves, so the caller's own per-run instructions are
@@ -555,7 +546,7 @@ export async function resolveLaunch(args: {
   // This turn's folder grants, merged into the same settings object, and the CLAUDE.md variable
   // stripped from the env (spec `agent-home-desk` §4.2). Throws on an invalid set, before launch.
   const outsideChecks = turnOutsideChecks(session, sessionId);
-  const marked = outsideChecks[0]();
+  const marked = launchIsMarked(heldTurn, sessionId);
   const turnGrants = marked ? undefined : messageOpts?.additionalDirectories;
   // None for a marked turn (DOR-2956), whatever a caller passed: a grant widens what the turn may
   // touch, which a mark still holds back (Security, #3280); every later step takes `turnGrants`.
@@ -629,7 +620,7 @@ export async function resolveLaunch(args: {
   // "Already connected to a transport" errors from reused Protocol objects.
   if (opts.mcpServerFactory) {
     sdkOptions.mcpServers = opts.mcpServerFactory(session, sessionId, {
-      hiddenToolNames: toolVisibility.hiddenToolNames,
+      hiddenToolNames: shown.hidden,
       identity: toolIdentity,
       ...(opts.connectorTools !== undefined ? { connectorTools: opts.connectorTools } : {}),
       ...(agentFileHeld ? { withholdAgentServers: true } : {}),

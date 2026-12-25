@@ -8,14 +8,9 @@
  *
  * @module services/runtimes/codex/agent-context
  */
-import type { AgentHome } from '@dorkos/shared/agent-facts';
 import { buildRoomToolsBlock } from '../shared/room-tools-context.js';
 import type { DorkosMcpInjection } from '../shared/dorkos-mcp-injection.js';
 import { renderAgentToolGuidance } from '../shared/tools/agent-tool-guidance.js';
-import {
-  renderBlockedAreaLines,
-  resolveBlockedAreasFor,
-} from '../shared/permission-tool-filter.js';
 import { CODEX_DORKOS_TOOL_PREFIX } from '../../core/tool-names/tool-names.js';
 
 /**
@@ -72,12 +67,12 @@ If you need GitHub, use the GitHub tools DorkOS gives you when the person has co
  *   a plain string (the context viewer's template) counts as carrying it.
  * @param dorkosTools - The live DorkOS entry, or a boolean for a preview
  *   without turn-specific discovery.
- * @param agentPath - The agent's home, or `undefined`.
+ * @param blockedNote - The Blocked-area lines from the turn's rules object, or `''`.
  */
 export async function buildCodexAgentContext(
   selection: string | { text: string; carriesStable: boolean },
   dorkosTools: DorkosMcpInjection | boolean | null,
-  agentPath: AgentHome | undefined
+  blockedNote = ''
 ): Promise<string> {
   const { text: neutralText, carriesStable } =
     typeof selection === 'string' ? { text: selection, carriesStable: true } : selection;
@@ -92,7 +87,7 @@ export async function buildCodexAgentContext(
       'codex',
       typeof dorkosTools === 'object' ? await dorkosTools.offeredAgentTools?.() : undefined
     ),
-    renderBlockedAreaLines(await resolveBlockedAreasFor(agentPath)),
+    blockedNote,
   ]
     .filter(Boolean)
     .join('\n\n');

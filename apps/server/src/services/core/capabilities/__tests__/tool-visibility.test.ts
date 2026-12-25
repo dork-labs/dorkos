@@ -22,13 +22,13 @@ import {
   renderBlockedAreaLines,
   resolveToolVisibility,
   resolveToolVisibilityFor,
-} from '../permission-tool-filter.js';
-import { initPermissionGate, resetPermissionGate } from '../../../core/capabilities/index.js';
-import { permissionActions } from '../../../core/permissions/index.js';
-import { composeCapabilityRegistryForDocs } from '../../../core/self-description/dorkos-registry.js';
-import { registerCapabilitiesAsMcpTools } from '../../../core/external-mcp/capability-mcp-tools.js';
+} from '../catalog/tool-visibility.js';
+import { initPermissionGate, resetPermissionGate } from '../index.js';
+import { permissionActions } from '../../permissions/index.js';
+import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
+import { registerCapabilitiesAsMcpTools } from '../../external-mcp/capability-mcp-tools.js';
 import { composeDorkOsToolServer } from '../../../../startup/agent-tool-reach/in-session-tools.js';
-import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
 /** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
 const SEES_ALL = { kind: 'member', sees: () => true } as const;

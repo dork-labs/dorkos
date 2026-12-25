@@ -37,6 +37,8 @@ const FULL = level('bypassPermissions');
 let levels: Map<string, TurnPermissionLevel | null | 'unreadable'>;
 /** Every rules.put the computer received, as the copy it carried. */
 let puts: RulesCopy[];
+/** The tools the home lists for a run now; `undefined` is no list, `'unreadable'` a failed read. */
+let tools: RemoteRunInputs['tools'] | 'unreadable';
 let channel: RulesChannel;
 let home: HomeRules;
 let kept: RemoteRunRules;
@@ -50,6 +52,7 @@ beforeEach(() => {
     [OTHER, FULL],
   ]);
   puts = [];
+  tools = undefined;
   channel = {
     computerId: COMPUTER,
     async sendControl(_features, encode, parse) {
@@ -71,6 +74,10 @@ beforeEach(() => {
       const level = levels.get(inputs.agentId) ?? null;
       if (level === 'unreadable') throw new Error('The agent file could not be read.');
       return level;
+    },
+    toolsOf: async () => {
+      if (tools === 'unreadable') throw new Error('The permissions could not be read.');
+      return tools;
     },
   });
   home = new HomeRules(
@@ -110,6 +117,22 @@ describe('a remote run’s rules', () => {
     await startRun(1, AGENT, { permissionCeiling: EDITS });
     expect(putsFor(1)[0]?.rules.level).toEqual([EDITS, FULL]);
     expect(putsFor(1)[0]?.rules.tier).toBe('owner');
+  });
+
+  it('carry the list of tools the home computed, and none when it could not (C23b part 3, C)', async () => {
+    // Red when: the copy drops the list, or a failed read passes for a list that hides nothing.
+    tools = {
+      built: true,
+      hidden: ['relay_send'],
+      blockedAreas: ['relay'],
+      blockedNote: 'Blocked.',
+    };
+    await startRun(1);
+    expect(putsFor(1)[0]?.rules.tools).toEqual({ ...tools, held: [] });
+
+    tools = 'unreadable';
+    await startRun(2);
+    expect(putsFor(2)[0]?.rules.tools.built).toBe(false);
   });
 
   it('hold a copy signed before any level read to the strictest level', async () => {

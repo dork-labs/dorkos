@@ -7,6 +7,7 @@ import {
 } from '@dorkos/shared/agent-runtime';
 import type { SessionSettings } from '@dorkos/shared/types';
 import { homeOf } from '@dorkos/shared/agent-facts';
+import { turnShownTools } from '../../shared/policy/turn-tools-held.js';
 import { logger } from '../../../../lib/logger.js';
 import { runtimeFacts } from '../../agent-facts.js';
 import type { ConnectorRuntimeMcpInjection, ConnectorRuntimeTools } from '../../connector-tools.js';
@@ -109,7 +110,8 @@ export async function dispatchOpenCodePrompt(
     agentPath,
     !!opts?.roomTurn,
     undefined,
-    dorkosApplied ? await offeredAgentTools?.() : undefined
+    dorkosApplied ? await offeredAgentTools?.() : undefined,
+    turnShownTools({ ids: [sessionId], runId: opts?.runId }).blockedNote
   );
   // On credits the prompt always names the credits provider: the
   // session's model when it is a credits model, else the default one.

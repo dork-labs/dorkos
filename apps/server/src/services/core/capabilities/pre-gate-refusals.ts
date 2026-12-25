@@ -100,6 +100,11 @@ export function registerMarkedHoldByInput(
   holdsByInput.set(id, { area, decide });
 }
 
+/** The actions a marked turn may be held on by their arguments ({@link registerMarkedHoldByInput}). */
+export function actionsHeldByInput(): string[] {
+  return [...holdsByInput.keys()];
+}
+
 /**
  * The area a marked turn's call asks under by its arguments, or `undefined` when none holds it.
  * A check that throws holds the call: an error never lifts the mark.

@@ -1,3 +1,4 @@
+import { turnShownTools } from '../shared/policy/turn-tools-held.js';
 import { AccountsAccessContext } from '../shared/accounts-access-context.js';
 /**
  * Codex Runtime — implements the AgentRuntime interface for OpenAI Codex.
@@ -920,16 +921,13 @@ export class CodexRuntime implements AgentRuntime {
       // thread's persisted rollout, so re-sending this every turn leaves one copy
       // per turn IN the conversation. {@link CodexContextGate} decides which half
       // this turn owes: the whole append when the thread has not been told (or the
-      // agent was edited since), the memory block alone otherwise — memory is
-      // outside the gate because it changes while the thread runs.
-      const selection = this.contextGate.select(
-        sessionId,
-        await buildAgentContextAppend(agentPath, cwd)
-      );
+      // agent was edited since), else the memory block alone, which changes mid-thread.
+      const append = await buildAgentContextAppend(agentPath, cwd);
+      const selection = this.contextGate.select(sessionId, append);
 
-      // The room verbs and the Blocked-area lines ride outside the gate, per
-      // turn (`agent-context.ts`).
-      const agentContext = await buildCodexAgentContext(selection, dorkosTools, agentPath);
+      // The room verbs and the Blocked-area lines ride outside the gate, per turn.
+      const { blockedNote } = turnShownTools({ ids: [sessionId], runId: opts?.runId });
+      const agentContext = await buildCodexAgentContext(selection, dorkosTools, blockedNote);
 
       const accessContext =
         connectorTools && this.connectorRuntimeTools && meshAgent
