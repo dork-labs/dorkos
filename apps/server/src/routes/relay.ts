@@ -32,6 +32,7 @@ import {
   type RelayPublishDeps,
 } from './relay-delivery-receipts.js';
 import {
+  outsideAgentSendRefusal,
   personSenderRefusal,
   relayMessageSender,
   type AgentSubjectLookup,
@@ -147,6 +148,9 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     // DOR-5151: only the person sends from a person's address.
     const personOnly = personSenderRefusal(facts, result.data.from);
     if (personOnly) return problem(c, 'person_only', personOnly);
+    // A program's message to an agent goes through `agent.send`, not here (spec `send-to-an-agent` §12.2).
+    const agentSendRefused = outsideAgentSendRefusal(facts, result.data.subject);
+    if (agentSendRefused) return problem(c, 'forbidden', agentSendRefused);
     // DOR-5209: a new chat opens where the sessions route would open it, or is refused as there.
     const newChat = await relayNewChatPlace(facts, reach, sources);
     if ('refused' in newChat) return launchRefusalReply(c, newChat.refused);

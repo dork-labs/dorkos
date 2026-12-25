@@ -42,7 +42,7 @@ describe('the wire table', () => {
     for (const home of homes) {
       for (const id of home) expect(HUB_OWNED_ACTIONS.has(id)).toBe(true);
     }
-    expect([WIRE_BUCKET_1.size, WIRE_BUCKET_2.size, WIRE_BUCKET_3.size]).toEqual([5, 10, 10]);
+    expect([WIRE_BUCKET_1.size, WIRE_BUCKET_2.size, WIRE_BUCKET_3.size]).toEqual([7, 10, 10]);
   });
 
   it.each([
@@ -66,6 +66,8 @@ describe('the wire table', () => {
     ['cloud.assign_seat', 'act', 'refused', 'refused'],
     ['space-computers.list', 'observe', 'as-local', 'as-local'],
     ['agents.place_on', 'act', 'refused', 'refused'],
+    ['agent.send', 'act', 'as-local', 'refused'],
+    ['runs.halt', 'act', 'as-local', 'refused'],
     ['mcp.signin', 'destructive', 'as-local', 'refused'],
     ['tasks_delete', 'destructive', 'as-local', 'refused'],
     ['some.destructive_thing', 'destructive', 'always-card', 'always-card'],

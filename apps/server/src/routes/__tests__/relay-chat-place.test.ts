@@ -480,20 +480,18 @@ describe('which chat a message reaches', () => {
 });
 
 describe('a caller DorkOS cannot name', () => {
-  // Not asked by this rule: how far such a caller may reach is decided apart from it,
-  // so this records today's answer and keeps this change from moving it.
-  it('keeps the answer it had, sent from the outside address', async () => {
+  // The place rule is not asked of such a caller: it may not message an agent's address at all
+  // (spec `send-to-an-agent` §12.2): it is pointed to `agent.send` instead.
+  it('is refused with the pointer to agent.send, before the chat is looked at', async () => {
     const res = await send(
       `relay.agent.claude-code.${PERSON_CHAT}`,
       { ...asRio, [INACTIVE_HEADER]: '1' },
       'relay.external.my-script'
     );
-    expect(res.status).toBe(200);
-    expect(vi.mocked(relayCore.publish)).toHaveBeenCalledWith(
-      `relay.agent.claude-code.${PERSON_CHAT}`,
-      expect.anything(),
-      expect.objectContaining({ from: 'relay.external.http' })
-    );
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('forbidden');
+    expect(res.body.detail).toBe('Send to an agent with POST /api/messages.');
+    expect(vi.mocked(relayCore.publish)).not.toHaveBeenCalled();
   });
 });
 

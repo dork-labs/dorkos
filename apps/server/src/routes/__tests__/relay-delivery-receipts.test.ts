@@ -147,13 +147,20 @@ function mount(
     )
   );
 }
-function send(extra: Record<string, unknown> = {}) {
+/**
+ * Post as the person `as` names (`null`: as the request alone proves). An agent's address takes
+ * no program's or unidentified caller's message here (`send-to-an-agent` §12.2), so the person
+ * posts, through the gate seam the last ownership case uses; receipts are the subject, and every
+ * status read below still proves its caller for real.
+ */
+function send(extra: Record<string, unknown> = {}, as: string | null = 'install-owner') {
+  const person = { allowed: true, user: { userId: as, credential: 'cookie' } };
+  if (as !== null) vi.mocked(decideSessionGate).mockResolvedValueOnce(person as never);
   return request(target.server)
     .post('/api/relay/messages')
     .send({
       subject: SUBJECT,
-      // Not a person's address: with an owner and no session these callers are programs, which
-      // the route refuses one (DOR-5151, `relay-message-sender.test.ts`). Receipts are the subject.
+      // Not a person's address, which only the person sends from (DOR-5151).
       from: 'relay.external.receipt-fixture',
       payload: { secret: SECRET },
       ...extra,
@@ -438,7 +445,7 @@ it('real authentication precedes malformed IDs and POST validation', async () =>
     expect(response.status).toBe(401);
     expect(response.body.code).toBe('AUTH_REQUIRED');
   }
-  expect((await send({ from: 'relay.system.forged' })).status).toBe(401);
+  expect((await send({ from: 'relay.system.forged' }, null)).status).toBe(401);
   expect(rows()).toEqual([]);
   expect(registry.deliver).not.toHaveBeenCalled();
 });
@@ -453,7 +460,7 @@ it('verified ownership ignores forged body/from/replyTo and uniform404 hides oth
     ownerUserId: 'other-user',
     from: 'relay.agent.other-user',
     replyTo: 'relay.human.other-user',
-  }).set('Authorization', `Bearer ${ownerKey}`);
+  });
   expect(post.status).toBe(200);
   expect(rows()[0].owner_user_id).toBe('install-owner');
   expect(
@@ -482,10 +489,7 @@ it('lets a real authenticated noninstallowner publish and read only their own re
   configManager.set('auth', { enabled: true });
   expect(readOwnerAccount()?.id).toBe('install-owner');
   mount();
-  const post = await send({ ownerUserId: 'install-owner' }).set(
-    'Authorization',
-    `Bearer ${otherKey}`
-  );
+  const post = await send({ ownerUserId: 'install-owner' }, 'other-user');
   expect(post.status).toBe(200);
   expect(rows()).toMatchObject([
     { message_id: post.body.messageId, owner_user_id: 'other-user', state: 'accepted' },
@@ -540,7 +544,7 @@ it('no install owner grants no historic ownership, even with a controlled verifi
     .mockResolvedValueOnce(absentOwner as never)
     .mockResolvedValueOnce(absentOwner as never);
   mount();
-  const post = await send();
+  const post = await send({}, null);
   db.delete(user).run();
   configManager.set('auth', { enabled: true });
   expect((await request(target.server).get(post.body.statusUrl)).status).toBe(404);

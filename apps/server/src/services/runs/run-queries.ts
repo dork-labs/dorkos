@@ -16,6 +16,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  like,
   lt,
   ne,
   sessionStartedBy,
@@ -390,6 +391,12 @@ export interface FrozenRunQueries {
    * line cap.
    */
   addOutsiderMark(runId: string): boolean;
+  /**
+   * The ids of the runs not yet ended (`queued` to `running`) whose words wait at one source
+   * kind, a `source_ref` of `<kind>:<id>`: how a direct send counts a caller's open runs
+   * (`send-to-an-agent` §10.4). On this facet for the same line cap.
+   */
+  openRunIdsFromSource(kind: string): string[];
 }
 
 /**
@@ -446,5 +453,17 @@ export function frozenRunQueries(db: Db): FrozenRunQueries {
         })
         .where(byId(runId))
         .run().changes > 0,
+    openRunIdsFromSource: (kind) =>
+      db
+        .select({ id: turnRuns.id })
+        .from(turnRuns)
+        .where(
+          and(
+            inArray(turnRuns.status, ['queued', ...LIVE_TURN_RUN_STATUSES]),
+            like(turnRuns.sourceRef, `${kind}:%`)
+          )
+        )
+        .all()
+        .map((row) => row.id),
   };
 }

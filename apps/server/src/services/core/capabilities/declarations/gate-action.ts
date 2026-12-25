@@ -157,15 +157,19 @@ export function gateViewOf<C extends CapabilityDefinition>(
  * @param change - The described change, when there is one.
  * @param subject - What the action's own subject is bound by (its id and real
  *   folder, DOR-5626), when it names one; `undefined` leaves every other hash as it was.
+ * @param callerKey - Who may spend it, for a capability with `approvalBindsCaller`;
+ *   `undefined` for every other one, whose hash stays as it was.
  */
 export function approvalBindingInput(
   action: { readonly boundCapabilityId?: string },
   input: unknown,
   change: string | undefined,
-  subject?: unknown
+  subject?: unknown,
+  callerKey?: string
 ): unknown {
   const decided = change === undefined ? input : { input, change };
-  const base = subject === undefined ? decided : { decided, subject };
+  const about = subject === undefined ? decided : { decided, subject };
+  const base = callerKey === undefined ? about : { about, caller: callerKey };
   return action.boundCapabilityId === undefined
     ? base
     : { capability: action.boundCapabilityId, binding: base };

@@ -43,6 +43,8 @@ export interface RunRecordOptions extends RunBootOptions {
   takeSeed?: SpaceTurnPortDeps['takeSeed'];
   /** A cancelled first message's seed, put back (`SpaceTurnPortDeps.returnSeed`). */
   returnSeed?: SpaceTurnPortDeps['returnSeed'];
+  /** Whether a direct send's caller key no longer holds (`SpaceTurnPortDeps.callerRevoked`). */
+  callerRevoked?: SpaceTurnPortDeps['callerRevoked'];
   /** What recovery reads of runtimes, chats and rooms (§7.2, §7.3); startup passes the answers. */
   recovery?: RecoveryReads;
   /**

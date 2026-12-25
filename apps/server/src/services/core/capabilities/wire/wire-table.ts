@@ -59,8 +59,9 @@ import { HELD_IN_A_MARKED_TURN } from '../marked-turn-holds.js';
 
 /**
  * Bucket 1: run at the agent's level, as on a Mac. A schedule is the agent's
- * own work, decided by the same rules wherever the agent runs; the two requests
- * only ask a person.
+ * own work, decided by the same rules wherever the agent runs; so is sending to
+ * another agent and taking back that run (DOR-5319). The two requests only ask a
+ * person.
  *
  * @internal Exported for testing.
  */
@@ -68,6 +69,8 @@ export const WIRE_BUCKET_1: ReadonlySet<string> = new Set([
   'tasks_create',
   'tasks_update',
   'tasks_delete',
+  'agent.send',
+  'runs.halt',
   'permissions.request_access',
   'connectors.request_connection',
 ]);

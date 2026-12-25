@@ -75,6 +75,7 @@ import { programNamesOf } from '../auth/programs/program-store.js';
 import { workGraphDomain } from '../../work-graph/work-graph-capabilities.js';
 import { heartbeatDomain } from '../../heartbeats/heartbeat-capabilities.js';
 import { runsDomain } from '../../runs/run-capabilities.js';
+import { agentSendDomain } from '../../runs/sends/send-capability.js';
 import { wakesDomain } from '../../runs/wakes/wake-capabilities.js';
 import { runtimeMoveDomain } from '../runtime-doors/runtime-move-capabilities.js';
 import { spaceComputersDomain } from '../../space-computers/space-computer-capabilities.js';
@@ -405,6 +406,8 @@ export function composeDorkOsCapabilityRegistry(
   // The work graph's reads take their reader and roster from the audit deps (DOR-4970).
   if (deps.auditDeps) domains.push(auditDomain, workGraphReadDomain);
   if (deps.agentPauseDeps) domains.push(agentPauseDomain);
+  // Sending to an agent directly (spec `send-to-an-agent` §4, DOR-5319).
+  if (deps.directSendDeps) domains.push(agentSendDomain);
   if (deps.approvalWithdrawDeps) domains.push(approvalsDomain);
   if (deps.linkDeps) domains.push(linkDomain);
   if (deps.localBrowserDeps) domains.push(createLocalBrowserDomain(deps.localBrowserDeps));
@@ -608,6 +611,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     auditDomain,
     workGraphReadDomain,
     agentPauseDomain,
+    agentSendDomain,
     approvalsDomain,
     linkDomain,
     createLocalBrowserDomain({} as NonNullable<CapabilityDeps['localBrowserDeps']>),

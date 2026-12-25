@@ -44,7 +44,7 @@ import { callerBarContext } from './context/owner-authority.js';
 import { agentScope, surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
-import { principalTurnOf } from './marked-turn-holds.js';
+import { principalTurnOf, withOutsideWordsReason } from './marked-turn-holds.js';
 import { refuseSpend, spendPermission } from './spend-permission.js';
 import { agentComputerActionRefusal, memberGateRuns } from '../agent-computer/hub-owned.js';
 import {
@@ -60,10 +60,10 @@ import { preGateRefusal } from './pre-gate-refusals.js';
 import { assertSubjectDeclared, subjectOfCall } from '../approvals/approval-subject.js';
 import { cardSourceOf, escalateCall, wireRefusal } from './declarations/escalation.js';
 import { gateViewOf } from './declarations/gate-action.js';
+import { approvalBoundTo, boundCallerOf } from './context/bound-caller.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import { isCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
 import { CapabilityToolError } from './mcp-envelope.js';
-import { withOutsideWordsReason } from './marked-turn-holds.js';
 import {
   buildExtensionDefinitions,
   checkExtensionContribution,
@@ -599,6 +599,8 @@ export function composeRegistry(
             ...(supplied.identity ? { agentPath: supplied.identity.agentPath } : {}),
           });
       if (early) throw new CapabilityGateRefusal({ outcome: 'denied', payload: early });
+      // `approvalBindsCaller`: a call nobody is named for is refused before a card is raised.
+      const boundCaller = boundCallerOf(capability, supplied, deps);
 
       // Always a real object, so a handler can read `context.approval` without
       // guarding for an absent context on every call site. The adapter facts
@@ -707,8 +709,7 @@ export function composeRegistry(
               : escalated.action,
           input: parsed,
           permission,
-          ...(named.subject ? { subject: named.subject } : {}),
-          ...(named.binding !== undefined ? { subjectBinding: named.binding } : {}),
+          ...approvalBoundTo(named, boundCaller),
           ...(change !== undefined ? { change } : {}),
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),

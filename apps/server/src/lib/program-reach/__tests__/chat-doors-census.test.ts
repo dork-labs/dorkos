@@ -189,7 +189,7 @@ describe('chat doors census', () => {
       'work-claims.delete_program_claim',
       'work-claims.list_program_claims',
     ]);
-    expect(heldBy('handler')).toEqual([]);
+    expect(heldBy('handler')).toEqual(['agent.send', 'runs.get', 'runs.halt']);
     // A `program-bar` row carries that bar, and every door with the bar has a row.
     const barred = registry.capabilities
       .filter((c) => c.surfaces.http?.callerBar === 'program')
