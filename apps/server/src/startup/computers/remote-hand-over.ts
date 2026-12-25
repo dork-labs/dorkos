@@ -71,7 +71,6 @@ import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js'
 import { localExtensionSource } from './extension-starts.js';
 import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 import { composeRemotePauses } from './remote-pauses.js';
-import { PlacementSync } from '../../services/space-computers/index.js';
 
 /** A run the home still counts as live. */
 const LIVE = new Set(['starting', 'started', 'running']);
@@ -333,7 +332,6 @@ function remoteHandOver(
   composeRemoteRunControls(computers, faces, rules.home);
   composeRemotePauses({
     computers,
-    placements: new PlacementSync(db),
     rules: rules.home,
     channel: liveChannel,
     onReport: (listener) => homeComputers.onReport(listener),

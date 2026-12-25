@@ -21,6 +21,7 @@ import {
 
 const ID = 'c01KJXYKJYW4N8QGQ5W4GB6YT01';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+const HOME_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
 const ORDER = '01KJXYKJYW4N8QGQ5W4GB6YT09';
 
 const API_KEY = 'sk-ant-api03-SECRETSECRETSECRET';
@@ -187,8 +188,18 @@ describe('the config view (O16)', () => {
   });
 });
 
-const PAUSE: AgentPauseRequest = { op: 'agent.pause', agentId: AGENT, orderId: ORDER };
-const RESUME: AgentPauseRequest = { op: 'agent.resume', agentId: AGENT, orderId: ORDER };
+const PAUSE: AgentPauseRequest = {
+  op: 'agent.pause',
+  agentId: AGENT,
+  orderId: ORDER,
+  homeBootId: HOME_BOOT,
+};
+const RESUME: AgentPauseRequest = {
+  op: 'agent.resume',
+  agentId: AGENT,
+  orderId: ORDER,
+  homeBootId: HOME_BOOT,
+};
 const CONFIG: ConfigChangedRequest = {
   op: 'config.changed',
   version: 7,

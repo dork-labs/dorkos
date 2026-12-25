@@ -20,6 +20,7 @@ import { RemotePauses, type RemotePausesDeps } from '../remote-pauses.js';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const OTHER = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
+const HOME_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB09';
 const NEXT_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB02';
 const DROPPED: RelayError = { status: 503, code: 'internal', message: 'Not connected.' };
 const REFUSED: RelayError = { status: 501, code: 'needs_update', message: 'Not understood.' };
@@ -52,6 +53,7 @@ function computerEnd(reply: () => Reply) {
 
 function pausesOver(channel: RulesChannel | null, overrides: Partial<RemotePausesDeps> = {}) {
   const deps = {
+    homeBootId: HOME_BOOT,
     channel: vi.fn(() => channel),
     computerOf: vi.fn(() => 'computer-1'),
     placedOn: vi.fn(() => [AGENT]),
@@ -178,6 +180,7 @@ describe('a computer that restarted', () => {
   it('is sent the config again', async () => {
     const { channel, got } = computerEnd(() => 'answer');
     const config = new RemoteConfig({
+      homeBootId: HOME_BOOT,
       channel: () => channel,
       agreed: () => ['config.changed'],
       computers: () => ['computer-1'],
@@ -246,6 +249,7 @@ const VIEW: ComputerConfigView = {
 describe('the config notice', () => {
   function configOver(channel: RulesChannel, view: () => ComputerConfigView | null = () => VIEW) {
     return new RemoteConfig({
+      homeBootId: HOME_BOOT,
       channel: () => channel,
       agreed: () => ['config.changed'],
       computers: () => ['computer-1'],
@@ -284,6 +288,7 @@ describe('the config notice', () => {
   it('sends nothing to a computer that did not agree, and counts it settled', async () => {
     const { channel, got } = computerEnd(() => 'answer');
     const config = new RemoteConfig({
+      homeBootId: HOME_BOOT,
       channel: () => channel,
       agreed: () => [],
       computers: () => ['computer-1'],

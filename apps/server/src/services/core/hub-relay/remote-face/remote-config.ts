@@ -14,7 +14,6 @@
  *
  * @module services/core/hub-relay/remote-face/remote-config
  */
-import { ulid } from 'ulidx';
 import {
   encodePauseConfigFrame,
   parseConfigChangedAnswer,
@@ -26,6 +25,8 @@ import type { RulesChannel } from '../rules-copy/home-rules.js';
 
 /** What the notice reads and sends through. */
 export interface RemoteConfigDeps {
+  /** This home process's id, as the computer tells a restarted home apart. */
+  readonly homeBootId: string;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
   /** The features the computer's live connection agreed. */
@@ -40,8 +41,6 @@ export interface RemoteConfigDeps {
 
 /** The home's config notice to its computers. */
 export class RemoteConfig {
-  /** This process's boot, as the computer tells a restarted home apart. */
-  readonly homeBootId = ulid();
   private current: ConfigChangedRequest | null = null;
   private lastVersion = 0;
   /** The version each computer answered, and the boot that answered it. */
@@ -123,7 +122,7 @@ export class RemoteConfig {
     this.current = {
       op: 'config.changed',
       version: this.lastVersion,
-      homeBootId: this.homeBootId,
+      homeBootId: this.deps.homeBootId,
       view,
     };
     return this.current;

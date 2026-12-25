@@ -45,6 +45,8 @@ const notCarried = (error: RelayError) => error.status === 503;
 
 /** What the pauses read and act through. */
 export interface RemotePausesDeps {
+  /** This home process's id, the one its config notice carries too. */
+  readonly homeBootId: string;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
   /** The computer the agent is placed on, by channel id; `null` for this Mac or none. */
@@ -152,7 +154,12 @@ export class RemotePauses {
 
   /** A new request, with the next order. */
   private fresh(agentId: string, paused: boolean): AgentPauseRequest {
-    return { op: paused ? 'agent.pause' : 'agent.resume', agentId, orderId: this.nextOrder() };
+    return {
+      op: paused ? 'agent.pause' : 'agent.resume',
+      agentId,
+      orderId: this.nextOrder(),
+      homeBootId: this.deps.homeBootId,
+    };
   }
 
   /** Send one request and wait for its answer, keeping it owed until then. */

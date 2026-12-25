@@ -196,7 +196,13 @@ const NOT_APPLIED: RelayError = {
  */
 export class PauseConfigServed {
   /** Per agent, the last order applied and the state it left. */
-  private readonly applied = new Map<string, { orderId: string; paused: boolean }>();
+  private readonly applied = new Map<
+    string,
+    { homeBootId: string; orderId: string; paused: boolean }
+  >();
+  /** The home process heard last, and those it replaced: a late frame of one of these is old. */
+  private homeBoot: string | undefined;
+  private readonly retiredBoots = new Set<string>();
   /** The last view applied: its version and the home boot that sent it. */
   private config: { version: number; homeBootId: string } | undefined;
 
@@ -228,17 +234,28 @@ export class PauseConfigServed {
 
   private async serve(frame: PauseConfigFrame): Promise<unknown> {
     const request = frame.request;
+    const { homeBootId } = request;
+    const retired = this.retiredBoots.has(homeBootId);
+    if (!retired && homeBootId !== this.homeBoot) {
+      if (this.homeBoot !== undefined) this.retiredBoots.add(this.homeBoot);
+      this.homeBoot = homeBootId;
+    }
     if (request.op === 'config.changed') {
       const last = this.config;
-      if (!last || request.homeBootId !== last.homeBootId || request.version > last.version) {
+      const newer = homeBootId !== last?.homeBootId || request.version > last.version;
+      if (!retired && newer) {
         this.deps.applyConfig(request.view);
-        this.config = { version: request.version, homeBootId: request.homeBootId };
+        this.config = { version: request.version, homeBootId };
       }
       return { version: request.version };
     }
     const { agentId, orderId } = request;
     const last = this.applied.get(agentId);
-    if (last && orderId <= last.orderId) return answerOf(agentId, last.paused);
+    // Nothing heard yet of an agent an old home process names: it is not known paused here.
+    if (retired) return answerOf(agentId, last?.paused ?? false);
+    if (last?.homeBootId === homeBootId && orderId <= last.orderId) {
+      return answerOf(agentId, last.paused);
+    }
     const paused = request.op === 'agent.pause';
     if (paused) {
       const facts = this.deps.agent(agentId);
@@ -252,7 +269,7 @@ export class PauseConfigServed {
     } else {
       this.deps.resume(agentId);
     }
-    this.applied.set(agentId, { orderId, paused });
+    this.applied.set(agentId, { homeBootId, orderId, paused });
     return answerOf(agentId, paused);
   }
 }

@@ -35,7 +35,7 @@ import { RelayAgentIdSchema, RelayRequestIdSchema } from '../session-relay.js';
  * `agent.pause { agentId, orderId }` or `agent.resume { agentId, orderId }`.
  * `orderId` is a ULID the home mints from a monotonic factory for each new
  * pause or resume, and keeps when it sends the same one again after a drop.
- * The computer applies one only when its `orderId` is later than the last it
+ * Within one home process the computer applies one only when its `orderId` is later than the last it
  * applied for that agent, so a late or replayed resume never undoes a newer
  * pause (Security, W19 condition 8).
  */
@@ -43,6 +43,8 @@ export const AgentPauseRequestSchema = z.strictObject({
   op: z.enum(['agent.pause', 'agent.resume']),
   agentId: RelayAgentIdSchema,
   orderId: z.string().regex(AGENT_ID_PATTERN),
+  /** A ULID the home mints once per process: orders compare only within one. */
+  homeBootId: z.string().regex(AGENT_ID_PATTERN),
 });
 
 /** See {@link AgentPauseRequestSchema}. */

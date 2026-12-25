@@ -24,6 +24,7 @@
  *
  * @module startup/computers/remote-pauses
  */
+import { ulid } from 'ulidx';
 import { logger } from '../../lib/logger.js';
 import { computerConfigViewOf } from '@dorkos/shared/wire/pause-config';
 import { configReader } from '../../services/core/config-port.js';
@@ -40,7 +41,6 @@ import { setRemotePauseHook } from '../../services/mesh/pause/wire-agent-pause.j
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { isOwnedByHost } from '../../services/runs/wire-receipts/remote-owner.js';
-import { spaceComputerStore, type PlacementSync } from '../../services/space-computers/index.js';
 import { hostRefOf } from '@dorkos/shared/space-computers';
 
 /** What the pauses read of the home's computer records. */
@@ -51,14 +51,16 @@ interface ComputerRecords {
   hostOfChannel(computerId: string): string | null;
   /** The computer an agent is placed on, as a host reference, or `undefined`. */
   placementHostOf(agentId: string): string | undefined;
+  /** The agents placed on a computer, by its record id. */
+  agentsOn(hostId: string): readonly string[];
+  /** The channel id of every linked computer that has one. */
+  linkedChannels(): readonly string[];
 }
 
 /** What composing the pauses needs. */
 export interface RemotePausesInput {
   /** The home's computer records. */
   readonly computers: ComputerRecords;
-  /** The placements, by computer. */
-  readonly placements: Pick<PlacementSync, 'placedOn'>;
   /** The home's rules copies, for the end of an agent's copy on a computer. */
   readonly rules: Pick<HomeRules, 'views'>;
   /** The computer's live connection, or `null` while it is away. */
@@ -88,14 +90,6 @@ let composed = false;
  */
 export function computerUnhealthy(computerId: string): boolean {
   return unhealthy.has(computerId) || (composed && !confirmed.has(computerId));
-}
-
-/** Every computer this home has a live record and a channel for. */
-function linkedChannels(): string[] {
-  const records = spaceComputerStore()?.all() ?? [];
-  return records
-    .filter((record) => record.unlinkedAt === null && record.channelComputerId !== null)
-    .map((record) => record.channelComputerId as string);
 }
 
 /** The home's system actor, as a stop request's `dork:` reference. */
@@ -178,7 +172,10 @@ export function composeRemotePauses(input: RemotePausesInput): RemotePauses {
     const hostId = computers.hostOfChannel(computerId);
     return hostId === null ? null : hostRefOf(hostId);
   };
+  // One id for both: the computer retires a home process it hears replaced.
+  const homeBootId = ulid();
   const pauses = new RemotePauses({
+    homeBootId,
     channel: input.channel,
     computerOf: (agentId) => {
       const host = computers.placementHostOf(agentId);
@@ -186,7 +183,7 @@ export function composeRemotePauses(input: RemotePausesInput): RemotePauses {
     },
     placedOn: (computerId) => {
       const hostId = computers.hostOfChannel(computerId);
-      return hostId === null ? [] : input.placements.placedOn(hostId).map((one) => one.agentId);
+      return hostId === null ? [] : computers.agentsOn(hostId);
     },
     isPaused: (agentId) => {
       const service = agentPause();
@@ -237,9 +234,10 @@ export function composeRemotePauses(input: RemotePausesInput): RemotePauses {
     });
   });
   const config = new RemoteConfig({
+    homeBootId,
     channel: input.channel,
     agreed: (computerId) => computerConnection(computerId)?.agreedFeatures ?? [],
-    computers: linkedChannels,
+    computers: () => computers.linkedChannels(),
     view: () => computerConfigViewOf(configReader().getAll()),
   });
   configReader()?.onChange(() => {

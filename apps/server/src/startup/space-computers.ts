@@ -163,6 +163,13 @@ export function wireComputerReads(db: Db) {
       const placed = placements.placement(agentId);
       return placed ? { hostRef: hostRefOf(placed.hostId), homePath: placed.homePath } : null;
     },
+    /** The agents placed on a computer, by its record id (W19). */
+    agentsOn: (hostId: string): string[] => placements.placedOn(hostId).map((one) => one.agentId),
+    /** The channel id of every linked computer that has one (W19). */
+    linkedChannels: (): string[] =>
+      (spaceComputerStore()?.all() ?? []).flatMap((one) =>
+        one.unlinkedAt === null && one.channelComputerId !== null ? [one.channelComputerId] : []
+      ),
   };
 }
 

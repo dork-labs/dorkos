@@ -101,10 +101,9 @@ it('stops, marks and clears, each on the record, from a restarted home (G7)', as
       channelOf: () => COMPUTER,
       hostOfChannel: () => HOST_ID,
       placementHostOf: () => HOST,
+      agentsOn: () => [AGENT],
+      linkedChannels: () => [COMPUTER],
     },
-    placements: {
-      placedOn: () => [{ agentId: AGENT }],
-    } as unknown as RemotePausesInput['placements'],
     rules: {
       views: { onComputer: () => [{ run: { agentId: AGENT }, endsAt: 60_000 }] },
     } as unknown as RemotePausesInput['rules'],

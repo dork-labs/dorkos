@@ -43,8 +43,16 @@ const VIEW: ComputerConfigView = {
   },
 };
 
-const pause = (orderId: string, op: 'agent.pause' | 'agent.resume' = 'agent.pause') =>
-  ({ type: 'request', id: `c${orderId}`, request: { op, agentId: AGENT, orderId } }) as const;
+const pause = (
+  orderId: string,
+  op: 'agent.pause' | 'agent.resume' = 'agent.pause',
+  homeBootId = BOOT_1
+) =>
+  ({
+    type: 'request',
+    id: `c${orderId}`,
+    request: { op, agentId: AGENT, orderId, homeBootId },
+  }) as const;
 const config = (version: number, view: unknown = VIEW, homeBootId = BOOT_1) =>
   ({
     type: 'request',
@@ -103,6 +111,16 @@ describe('pause and resume on the computer', () => {
     expect(deps.resume).toHaveBeenCalledWith(AGENT);
   });
 
+  it('applies a restarted home’s pause though its clock went back, and nothing late from before', async () => {
+    const { deps, send, answers } = computer();
+    await send(pause(ORDER_2, 'agent.resume', BOOT_1));
+    await send(pause(ORDER_1, 'agent.pause', BOOT_2));
+    expect(deps.pause).toHaveBeenCalledTimes(1);
+    await send(pause('01KJXYKJYW4N8QGQ5W4GB6YT09', 'agent.resume', BOOT_1));
+    expect(deps.resume).toHaveBeenCalledTimes(1);
+    expect((answers[2] as { body: unknown }).body).toEqual({ agentId: AGENT, paused: true });
+  });
+
   it('pauses an agent it has no facts for, with no home, so its turns are held', async () => {
     const { deps, send, answers } = computer({ agent: vi.fn(() => undefined) });
     await send(pause(ORDER_1));
@@ -148,6 +166,9 @@ describe('the config notice on the computer', () => {
     const { deps, send } = computer();
     await send(config(9, VIEW, BOOT_1));
     await send(config(5, VIEW, BOOT_2));
+    expect(deps.applyConfig).toHaveBeenCalledTimes(2);
+    // A late view of the home process before it is not a new one.
+    await send(config(10, VIEW, BOOT_1));
     expect(deps.applyConfig).toHaveBeenCalledTimes(2);
   });
 
