@@ -84,6 +84,13 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'ALL /api/extensions/:id/rooms', answer: 'person' },
   { door: 'ALL /api/extensions/:id/rooms/*', answer: 'person' },
   { door: 'GET /api/team/:memberId/rooms', answer: 'person' },
+  // The person's Inbox of mini app decisions, a mini app's saved data, and what an agent is told.
+  { door: 'ALL /api/extension-decisions', answer: 'person' },
+  { door: 'ALL /api/extension-decisions/*', answer: 'person' },
+  { door: 'ALL /api/extensions/:id/data', answer: 'person' },
+  { door: 'ALL /api/extensions/:id/prefs', answer: 'person' },
+  { door: 'ALL /api/agent-instructions', answer: 'person' },
+  { door: 'ALL /api/agents/:id/instructions', answer: 'person' },
   // Traces of every chat, and the history of what was allowed in them.
   { door: 'ALL /api/debug/*', answer: 'person' },
   { door: 'ALL /api/permissions/history', answer: 'person' },
