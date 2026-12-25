@@ -7,9 +7,10 @@
  * @module services/extensions/http-capabilities/__tests__/extension-doors-fixture
  */
 import { noopLogger } from '@dorkos/shared/logger';
-import type { Hono } from 'hono';
+import { Hono } from 'hono';
 
 import type { ApiEnv } from '../../../../http/api-chain.js';
+import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
 import { composeRegistry } from '../../../core/capabilities/index.js';
 import { projectRegistry } from '../../../projects/project-registry.js';
@@ -21,7 +22,8 @@ import {
 import { extensionListDomain } from '../extension-list-capabilities.js';
 
 /**
- * The doors' routes, at `/api/extensions/{id}/…`, and the lists' (DOR-4978).
+ * The doors' routes, at `/api/extensions/{id}/…`, and the lists' (DOR-4978), and the same
+ * capabilities by id at `/api/capabilities/{id}/invoke`.
  *
  * @param manager - The manager the doors act on (a narrow fake is fine).
  * @param extra - The broadcast, the Activity feed, the waiting list's request code and the
@@ -42,8 +44,11 @@ export function extensionDoorRoutes(
       ...(extra.dorkHome ? { dorkHome: extra.dorkHome } : {}),
     },
   });
-  return createCapabilityHttpRoutes({
+  const rest = createCapabilityHttpRoutes({
     registry: () => registry,
     capabilities: [...extensionPersonDomain.capabilities, ...extensionListDomain.capabilities],
   });
+  return new Hono<ApiEnv>()
+    .route('/api/capabilities', createCapabilitiesInvokeRoutes(registry))
+    .route('/', rest);
 }
