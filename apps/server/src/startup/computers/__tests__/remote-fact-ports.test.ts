@@ -4,14 +4,37 @@
  * whoever linked the computer, and one event on the computer's record.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Db } from '@dorkos/db';
+import { ulid } from 'ulidx';
+import { eq, turnRuns, wireReceipts, type Db } from '@dorkos/db';
 import { hostRefOf } from '@dorkos/shared/space-computers';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { AccountIds } from '../../../services/record/audit/account-ids.js';
 import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
-import { installSpaceComputerStore } from '../../../services/space-computers/index.js';
-import { recordLateMark, recordRemoteRunOpened, recordReportsAhead } from '../remote-fact-ports.js';
+import {
+  AgentSync,
+  installAgentSync,
+} from '../../../services/core/hub-relay/agent-sync/agent-sync.js';
+import {
+  getRunRecord,
+  installRunRecord,
+  uninstallRunRecord,
+} from '../../../services/runs/index.js';
+import { resetRecordPorts, setRecordPorts } from '../../../services/runs/records/index.js';
+import { ChatComputerBindings } from '../../../services/runs/remote-runs/chat-bindings.js';
+import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
+import { createRunWireReceiver } from '../../../services/runs/wire-receipts/index.js';
+import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
+import {
+  PlacementSync,
+  installSpaceComputerStore,
+} from '../../../services/space-computers/index.js';
+import {
+  recordLateMark,
+  recordRemoteRunOpened,
+  recordReportsAhead,
+  remoteFactPorts,
+} from '../remote-fact-ports.js';
 
 const LINKER = 'acct_made_up_linker';
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
@@ -107,5 +130,125 @@ describe('a computer’s reports ahead of the home’s clock (R8)', () => {
     expect(rows()[0]).toMatchObject({ action: 'hub.relay.reports.ahead', outcome: 'refused' });
     const events = installSpaceComputerStore(db).get(recordId)!.events;
     expect(events.filter((event) => event.code === 'clock-ahead')).toHaveLength(1);
+  });
+});
+
+describe('the agent of a run a computer opened by itself', () => {
+  const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
+  const CHAT = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a01';
+
+  /** The home placed the agent there; `synced` when that computer answered its facts too. */
+  function place(synced: boolean): void {
+    const placements = new PlacementSync(db);
+    placements.place(AGENT, recordId);
+    if (synced) {
+      placements.beginSync(recordId, AGENT, 1);
+      placements.synced(recordId, AGENT, 1, { homePath: '/agents/a', deskPath: '/desks/a' });
+    }
+    installAgentSync(
+      new AgentSync({
+        placements,
+        hostOf: () => recordId,
+        channelOf: () => null,
+        channel: () => null,
+        reported: () => null,
+        facts: async () => null,
+      })
+    );
+  }
+
+  /** Hand the home one report through its own ports; what its receipt says came of it. */
+  function report(body: object): string | null | undefined {
+    const id = ulid();
+    const ports = remoteFactPorts(db, () => null);
+    createRunWireReceiver(db, getRunRecord()!, ports, () => {}).receive(
+      { id, bootId: BOOT, ...body } as never,
+      { hostId }
+    );
+    return db.select().from(wireReceipts).where(eq(wireReceipts.callId, id)).get()?.outcome;
+  }
+
+  const opens = () =>
+    report({
+      op: 'run.fact',
+      fact: {
+        kind: 'started',
+        runId: RUN,
+        sessionId: CHAT,
+        runtime: 'codex',
+        runtimeTurnRef: 1,
+        openedBy: 'runtime',
+        agentId: AGENT,
+      },
+    });
+
+  const byAgent = { actor: { kind: 'agent', agentId: AGENT }, at: Date.now(), runId: RUN };
+
+  beforeEach(() => {
+    installRunRecord(db, { epoch: 'home-boot', ownerHolds: () => true });
+    const { store } = getRunRecord()!;
+    setRecordPorts({ outsider: () => {} });
+    new ChatComputerBindings(db).bind({
+      sessionId: CHAT,
+      hostId,
+      agentId: AGENT,
+      runtimeType: 'codex',
+      boundAt: new Date().toISOString(),
+    });
+    // A clean turn of the chat that boot ran before, so the home has heard it.
+    const run = store.create({
+      chatKey: CHAT,
+      status: 'queued',
+      openedBy: 'caller',
+      origin: null,
+    });
+    const at = new Date().toISOString();
+    db.update(turnRuns)
+      .set({
+        status: 'settled',
+        agentId: AGENT,
+        ownerEpoch: remoteRunOwner(hostId, BOOT),
+        startedAt: at,
+        endedAt: at,
+      })
+      .where(eq(turnRuns.id, run.id))
+      .run();
+  });
+  afterEach(() => {
+    installAgentSync(null);
+    resetRecordPorts();
+    uninstallRunRecord();
+  });
+
+  it('is kept when it is synced to that computer, and its own records of the run are taken', () => {
+    place(true);
+    expect(opens()).toBe('applied');
+    const { store } = getRunRecord()!;
+    expect(store.get(RUN)!.agentId).toBe(AGENT);
+    expect(runCarriesOutsiderMark(store, RUN)).toBe(false);
+    const raised = { kind: 'mark_raised', ...byAgent, raised: { mark: 'outsider' } };
+    expect(report({ op: 'records.put', record: raised })).toBe('applied');
+    expect(runCarriesOutsiderMark(store, RUN)).toBe(true);
+    const work = {
+      kind: 'background_work_registered',
+      ...byAgent,
+      backgroundWorkId: 'bash-1',
+      workKind: 'bash',
+      label: 'Build',
+      startedAt: Date.now(),
+    };
+    expect(report({ op: 'records.put', record: work })).toBe('applied');
+  });
+
+  it('is nobody when that computer has not answered its facts', () => {
+    place(false);
+    expect(opens()).toBe('applied');
+    expect(getRunRecord()!.store.get(RUN)!.agentId).toBeNull();
+  });
+
+  it('is nobody when the computer is not named by a reference', () => {
+    place(true);
+    const kept = remoteFactPorts(db, () => null).keepAgents(recordId, { agentId: AGENT });
+    expect(kept).toEqual({ agentId: null, folderAgentId: null });
   });
 });
