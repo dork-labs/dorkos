@@ -2,9 +2,9 @@
  * The `front-door` caller bar (`http.callerBar: 'front-door'`, DOR-4978): the owner-only front
  * door, for one declared subject (`http.frontDoorSubject`).
  *
- * Each subject is the one refusal function its hand routes run, kept here so the bar and the
- * routes that stay by hand call the same code: the same order, status, code and sentence for
- * every caller, ending in `refuseFrontDoorChange` (`lib/caller-authority.ts`), but for a package
+ * Each subject is one refusal function: its hand routes' order, status, code and sentence for
+ * every caller. A hand route that has not moved yet keeps its own copy of that order, and
+ * `routes/__tests__/front-door-subjects.test.ts` holds the two together. Every function ends in `refuseFrontDoorChange` (`lib/caller-authority.ts`), but for a package
  * source, whose hand route asks for this computer in its place. Nothing is chosen
  * from the request or the input; a subject not on the closed list (`FRONT_DOOR_SUBJECTS`) does
  * not compose.
@@ -196,7 +196,7 @@ function refusePackageSourceWrite(
   return refuseElsewhere(facts, 'Change where packages come from on the computer DorkOS runs on.');
 }
 
-/** Each subject's one refusal function, shared with the hand routes that stay. */
+/** Each subject's one refusal function. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
   'MCP servers for every agent': (facts) =>

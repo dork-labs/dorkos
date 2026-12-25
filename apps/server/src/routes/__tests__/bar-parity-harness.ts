@@ -1,8 +1,8 @@
 /**
  * Shared by the caller-bar parity tests: a made-up capability behind a bar, beside the real hand
  * route whose person check that bar carries, asked by every kind of caller. Real auth over a test
- * database, nothing of ours mocked: an owner is a row in it. No chain runs in front, so the bars
- * answer, and a hand route is asked with input it refuses or for nothing lasting past its bar.
+ * database, nothing of ours mocked: an owner is a row in it. No gate runs in front, so the bars
+ * answer (the chain's one step after them, the ask for the person's session, does run), and a hand route is asked with input it refuses or for nothing lasting past its bar.
  *
  * @module routes/__tests__/bar-parity-harness
  */
@@ -16,10 +16,12 @@ import { z } from 'zod';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { user as userTable } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
+import { PERSON_SESSION_REQUIRED_CODE } from '@dorkos/shared/person-session';
 import type { HttpMethod, HttpSurface } from '@dorkos/shared/capabilities';
 
 import { env } from '../../env.js';
 import type { ApiEnv } from '../../http/api-chain.js';
+import { personSessionRefusal } from '../../http/person-session-refusal.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
@@ -40,6 +42,7 @@ export interface Caller {
   readonly login?: true;
   readonly owner?: true;
   readonly hub?: true;
+  readonly agentComputer?: true;
   readonly user?: RequestUser;
   readonly headers?: Record<string, string>;
   readonly peer?: string;
@@ -91,6 +94,17 @@ export const CALLERS: Readonly<Record<string, Caller>> = {
   'the owner over their own tunnel': { ...on, user: OWNER, ingress: 'own-tunnel' },
   'the owner over managed remote access': { ...on, user: OWNER, ingress: 'managed' },
   'a key over their own tunnel': { ...on, user: KEY, headers: BEARER, ingress: 'own-tunnel' },
+  'the app’s window with no session, login off': {
+    owner: true,
+    headers: { 'X-Client-Id': 'window-1' },
+  },
+  'the app’s window with no session, login on': { ...on, headers: { 'X-Client-Id': 'window-1' } },
+  'an unread X-Api-Key, first run': { headers: { 'X-Api-Key': 'made-up' } },
+  'an unread bearer beside the owner’s cookie': { ...on, user: OWNER, headers: BEARER },
+  'an agent computer, nobody signed in': { agentComputer: true },
+  'an agent computer, an agent': { agentComputer: true, headers: AGENT },
+  'an agent computer, a cookie': { ...on, agentComputer: true, user: OWNER },
+  'an agent computer, a key': { ...on, agentComputer: true, user: KEY, headers: BEARER },
   'a hub, the owner’s cookie': { ...on, hub: true, user: OWNER },
   'a hub, a member’s cookie': { ...on, hub: true, user: MEMBER },
   'a hub, an agent': { ...on, hub: true, user: OWNER, headers: AGENT },
@@ -111,7 +125,13 @@ export interface HandRoute {
 export type Answer = 'past the bar' | { status: number; code: unknown; detail: unknown };
 
 /** The codes a person check refuses with; any other answer came from past it. */
-const BAR_CODES = new Set(['person_only', 'operator_only', 'owner_only', 'unauthenticated']);
+const BAR_CODES = new Set([
+  'person_only',
+  'operator_only',
+  'owner_only',
+  'unauthenticated',
+  PERSON_SESSION_REQUIRED_CODE,
+]);
 
 /**
  * The callers a read's `/invoke` refuses where its `GET` may not: `/invoke` is a `POST`, so once
@@ -120,6 +140,7 @@ const BAR_CODES = new Set(['person_only', 'operator_only', 'owner_only', 'unauth
 const A_READ_ON_INVOKE_REFUSES: ReadonlySet<Caller> = new Set([
   CALLERS['a caller with no session, login off']!,
   CALLERS['a verified key, login off']!,
+  CALLERS['the app’s window with no session, login off']!,
 ]);
 
 /**
@@ -209,6 +230,8 @@ export function barParityHarness(capabilities: ReturnType<typeof barredCapabilit
       c.set('body', {});
       await next();
     });
+    // The chain's own step after a refusal, so a bar that stops noting a missing session shows.
+    router.use(personSessionRefusal());
     router.route('/', app);
     const headers = { 'content-type': 'application/json', ...who.headers };
     const incoming = {
@@ -223,7 +246,7 @@ export function barParityHarness(capabilities: ReturnType<typeof barredCapabilit
     const res = await router.request(
       url,
       { method, headers, ...(method === 'GET' ? {} : { body: '{}' }) },
-      { incoming }
+      { incoming, outgoing: { headersSent: false } }
     );
     const body = (await res.json().catch(() => ({}))) as { code?: unknown; detail?: unknown };
     if (!BAR_CODES.has(String(body.code))) return 'past the bar';
@@ -243,6 +266,7 @@ export function barParityHarness(capabilities: ReturnType<typeof barredCapabilit
       const mutable = env as { DORKOS_SERVER_ROLE?: string };
       const before = mutable.DORKOS_SERVER_ROLE;
       if (who.hub) mutable.DORKOS_SERVER_ROLE = 'hub';
+      if (who.agentComputer) mutable.DORKOS_SERVER_ROLE = 'agent-computer';
       configManager.set('auth', { enabled: who.login === true });
       db.delete(userTable).run();
       if (who.owner) {
