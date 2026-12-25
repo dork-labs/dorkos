@@ -45,10 +45,12 @@ export type TeamWriteWhy = (typeof TEAM_WRITE_WHY)[number];
 export const ApprovalMarkReadSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('app'),
-    /** The app's name, from the connection store. */
+    /** The app's name, from the connection store: one line, nothing hidden in it. */
     app: z
       .string()
-      .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]{1,80}$/u)
+      .min(1)
+      .max(80)
+      .refine((name) => !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name))
       .optional(),
   }),
   z.strictObject({
