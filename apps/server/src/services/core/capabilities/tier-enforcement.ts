@@ -137,7 +137,6 @@ import type { AgentIdentity } from '../agent-identity/agent-identity-service.js'
 import {
   hashApprovalInput,
   readApprovalInputPath,
-  renderRequesterLabel,
   type ApprovalConsumeResult,
   type ApprovalConnectorAuthority,
   type ApprovalRequestingSession,
@@ -161,8 +160,8 @@ import {
   REVOKED_ACCESS_MESSAGE,
 } from './approval-wording.js';
 import type { SpendAsk } from './spend-permission.js';
-import { describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
-import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
+import { askerOf, describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
+import { approvalBindingInput, gateViewOf, type BoundCaller } from './declarations/gate-action.js';
 
 export { describeGatedAttempt };
 
@@ -565,6 +564,8 @@ export interface TierEnforcementRequest {
    * folder, so a yes for one agent does not fit a call that reaches another.
    */
   subjectBinding?: SubjectBinding;
+  /** Who the approval is bound to, for a capability with `approvalBindsCaller`. */
+  boundCaller?: BoundCaller;
   /**
    * What a connected-app action would do — its app, account, action and
    * arguments in words (DOR-2504). Built by the connector preflight from the
@@ -682,12 +683,6 @@ function detailFor(action: GatedAction, input: unknown): string | undefined {
   return typeof value === 'string' ? value : action.approvalViewDetail?.(input) || undefined;
 }
 
-/** The label an approval records for who asked, or its absence for an anonymous one. */
-function requesterLabel(identity?: AgentIdentity): string | undefined {
-  if (!identity) return undefined;
-  return renderRequesterLabel(identity.displayName || identity.agentPath);
-}
-
 /** The refusal reason each rate limit maps to. */
 const BLOCKED_LIMIT_REASON: Record<BlockedRequestLimit['limit'], TierDeniedReason> = {
   pending: 'request_pending',
@@ -749,6 +744,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     blockedRequest,
     subject,
     subjectBinding,
+    boundCaller,
     serviceAction,
     origin,
     requestingSession,
@@ -861,7 +857,9 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       capabilityId: action.id,
       // A described change is part of what is approved: the same input against
       // different state is a different change, and must not spend this token.
-      inputHash: hashApprovalInput(approvalBindingInput(action, input, change, subjectBinding)),
+      inputHash: hashApprovalInput(
+        approvalBindingInput(action, input, change, subjectBinding, boundCaller?.key)
+      ),
       ...(connectorAuthority ? { authorityBindingDigest: connectorAuthority.digest } : {}),
     };
   } catch (err) {
@@ -876,7 +874,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     );
   }
 
-  const requestedBy = requesterLabel(identity);
+  const { who, requestedBy } = askerOf(identity, boundCaller);
 
   /**
    * Audit a destructive attempt the approval store itself could not process.
@@ -949,7 +947,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       ticket = gate!.approvals.request({
         ...binding,
         summary: withOutsideWordsNote(
-          describeGatedAttempt(action, input, identity, subject, serviceAction, markTurn.sessionId),
+          describeGatedAttempt(action, input, who, subject, serviceAction, markTurn.sessionId),
           cardNotesOutsideWords(action.id) &&
             turnReadOutsideWords(requestingSession?.sessionId, identity?.agentPath)
         ),

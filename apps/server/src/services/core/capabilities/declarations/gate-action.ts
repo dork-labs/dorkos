@@ -28,8 +28,15 @@
  * @module services/core/capabilities/declarations/gate-action
  */
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
-import type { CapabilityDefinition } from '../capability-definition.js';
-import type { CapabilityRegistry } from '../registry.js';
+import type { ApprovalSubject } from '@dorkos/shared/approval-schemas';
+import type { SubjectBinding } from '../../approvals/index.js';
+import { callerContext, callerKeyOf } from '../context/caller.js';
+import {
+  CapabilityToolError,
+  type CapabilityDefinition,
+  type CapabilityDeps,
+} from '../capability-definition.js';
+import type { CapabilityInvocationContext, CapabilityRegistry } from '../registry.js';
 
 /**
  * The hand tools' names a converted capability may be gated by. Frozen: each C9b group adds its own.
@@ -157,18 +164,77 @@ export function gateViewOf<C extends CapabilityDefinition>(
  * @param change - The described change, when there is one.
  * @param subject - What the action's own subject is bound by (its id and real
  *   folder, DOR-5626), when it names one; `undefined` leaves every other hash as it was.
+ * @param callerKey - Who may spend it, for a capability with `approvalBindsCaller`;
+ *   `undefined` for every other one, whose hash stays as it was.
  */
 export function approvalBindingInput(
   action: { readonly boundCapabilityId?: string },
   input: unknown,
   change: string | undefined,
-  subject?: unknown
+  subject?: unknown,
+  callerKey?: string
 ): unknown {
   const decided = change === undefined ? input : { input, change };
-  const base = subject === undefined ? decided : { decided, subject };
+  const about = subject === undefined ? decided : { decided, subject };
+  const base = callerKey === undefined ? about : { about, caller: callerKey };
   return action.boundCapabilityId === undefined
     ? base
     : { capability: action.boundCapabilityId, binding: base };
+}
+
+/** Who an approval is bound to, for a capability with `approvalBindsCaller`. */
+export interface BoundCaller {
+  /** The caller key: a yes for one caller does not fit another's retry. */
+  readonly key: string;
+  /** What the card calls a caller that is not an agent; read only when a card is raised. */
+  readonly name: () => string | undefined;
+}
+
+/**
+ * Who this call's approval is bound to, or `undefined` for a capability that
+ * binds none.
+ *
+ * @param capability - The capability being called.
+ * @param supplied - What the door handed over; only its minted caller is read.
+ * @param deps - The capability deps, for the caller's name.
+ * @throws {CapabilityToolError} `CALLER_UNIDENTIFIED` when it binds its caller and none is named.
+ */
+export function boundCallerOf(
+  capability: CapabilityDefinition,
+  supplied: CapabilityInvocationContext,
+  deps: CapabilityDeps
+): BoundCaller | undefined {
+  if (!capability.approvalBindsCaller) return undefined;
+  const { caller } = callerContext(supplied);
+  if (caller) {
+    return {
+      key: callerKeyOf(caller),
+      name: () =>
+        caller.kind === 'agent' ? undefined : capability.approvalRequester?.(deps, caller),
+    };
+  }
+  if (supplied.trusted) return undefined;
+  throw new CapabilityToolError({
+    code: 'CALLER_UNIDENTIFIED',
+    error: 'DorkOS couldn’t tell who sent this.',
+  });
+}
+
+/**
+ * What one call's approval is bound to beside its input, as the gate takes it.
+ *
+ * @param named - The subject its card names, and what that is bound by.
+ * @param boundCaller - Who it is bound to, if anyone.
+ */
+export function approvalBoundTo(
+  named: { readonly subject: ApprovalSubject | undefined; readonly binding?: SubjectBinding },
+  boundCaller: BoundCaller | undefined
+): { subject?: ApprovalSubject; subjectBinding?: SubjectBinding; boundCaller?: BoundCaller } {
+  return {
+    ...(named.subject ? { subject: named.subject } : {}),
+    ...(named.binding !== undefined ? { subjectBinding: named.binding } : {}),
+    ...(boundCaller ? { boundCaller } : {}),
+  };
 }
 
 /**

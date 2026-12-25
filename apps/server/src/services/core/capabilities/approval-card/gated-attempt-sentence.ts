@@ -21,6 +21,27 @@ import {
 } from '../../approvals/index.js';
 // Type-only: the gate imports this module, never the reverse at runtime.
 import type { GatedAction } from '../tier-enforcement.js';
+import type { BoundCaller } from '../declarations/gate-action.js';
+
+/** Who a card says asked: an agent, or a program or peer by its name. */
+type Asker = Pick<AgentIdentity, 'displayName' | 'agentPath'>;
+
+/**
+ * Who a card says asked, and the label its approval records; neither for a
+ * caller nothing names.
+ *
+ * @param identity - The calling agent, when it identified itself.
+ * @param boundCaller - The caller its approval is bound to, for one that is not an agent.
+ */
+export function askerOf(
+  identity: AgentIdentity | undefined,
+  boundCaller: BoundCaller | undefined
+): { who?: Asker; requestedBy?: string } {
+  const name = identity ? undefined : boundCaller?.name();
+  const who = identity ?? (name ? { displayName: name, agentPath: '' } : undefined);
+  if (!who) return {};
+  return { who, requestedBy: renderRequesterLabel(who.displayName || who.agentPath) };
+}
 
 /**
  * The plain sentence a person reads on the approval card.
@@ -80,7 +101,7 @@ import type { GatedAction } from '../tier-enforcement.js';
  *
  * @param action - The capability or tool being requested.
  * @param input - The parsed input the approval is bound to.
- * @param identity - The agent asking, when it identified itself.
+ * @param identity - The agent asking, when it identified itself, or a named program's label.
  * @param subject - The named target, when the caller could resolve one.
  * @param serviceAction - The connected-app action in words, when this is one.
  * @param sessionId - The calling chat, for an action whose card names what that chat found.
@@ -89,7 +110,7 @@ import type { GatedAction } from '../tier-enforcement.js';
 export function describeGatedAttempt(
   action: GatedAction,
   input: unknown,
-  identity?: AgentIdentity,
+  identity?: Asker,
   subject?: ApprovalSubject,
   serviceAction?: ApprovalServiceAction,
   sessionId?: string

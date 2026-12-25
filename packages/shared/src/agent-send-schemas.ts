@@ -124,6 +124,11 @@ export const RunReplySchema = z
       .describe(
         'True when the agent wrote more than one message in the run. The chat has the rest.'
       ),
+    outsideWords: z
+      .boolean()
+      .describe(
+        'Whether the run’s chat ever held words from outside your team, so the reply may carry them.'
+      ),
     truncated: z
       .literal(true)
       .optional()

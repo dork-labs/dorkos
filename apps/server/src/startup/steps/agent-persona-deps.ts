@@ -24,10 +24,22 @@ import {
 import { liveProgramIds, programNamesOf } from '../../services/core/auth/programs/program-store.js';
 import { markCallerTurnWithSources } from '../../services/core/capabilities/mark-caller-turn.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import { chatReadSources } from '../../services/core/turn-power/chat-outside-words.js';
+import {
+  chatHoldsOutsideText,
+  chatReadSources,
+  sendingChatHolds,
+} from '../../services/core/turn-power/chat-outside-words.js';
 import { renderChatMessage } from '../../services/conversations/chat-messages/chat-message-fence.js';
 import { chatHistoryOf } from '../../services/conversations/chat-messages/chat-message-wiring.js';
-import { carriedHoldOf, markedBoundOf } from '../../services/core/turn-power/turn-levels.js';
+import {
+  carriedHoldOf,
+  lastTurnLevelOf,
+  markedBoundOf,
+} from '../../services/core/turn-power/turn-levels.js';
+import {
+  callerChatOf,
+  type ChatTurnPorts,
+} from '../../services/core/capabilities/context/caller-chat.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import {
   readSendPolicy,
@@ -85,10 +97,12 @@ export function agentDoorDeps(
  *
  * @param db - The machine store, which holds the seats, the sends and the runs.
  * @param mesh - The agent registry, once it has started.
+ * @param chatTurn - What names the chat a call comes from (`chatTurnDeps`).
  */
 export function directSendDepsFor(
   db: Db,
-  mesh: () => Pick<MeshCore, 'get'> | undefined
+  mesh: () => Pick<MeshCore, 'get'> | undefined,
+  chatTurn: ChatTurnPorts
 ): { directSendDeps: DirectSendDeps } {
   const store = new AgentSendStore(db);
   let attached: SpaceTurnPort | undefined;
@@ -128,11 +142,23 @@ export function directSendDepsFor(
       pausedAgent: (agentId) => agentPause()?.pausedAgent(agentId)?.name,
       programName: (keyId) => programNamesOf(db, [keyId]).get(keyId) ?? 'Program',
       agentName: (agentId) => mesh()?.get(agentId)?.name ?? 'an agent',
-      agentTurnHold: (agentPath) => {
-        const ceiling = markedBoundOf(undefined, agentPath);
+      callingChat: async ({ identity, sessionId, serverPrincipal }) => {
+        const chat = await callerChatOf(chatTurn, {
+          ...(identity ? { identity } : {}),
+          ...(sessionId ? { sessionId } : {}),
+          ...(serverPrincipal ? { serverPrincipal } : {}),
+        });
+        return chat.ok ? { chatId: chat.chatId, agentPath: chat.agentPath } : undefined;
+      },
+      agentTurnHold: (agentPath, chat) => {
+        const ceiling = chat
+          ? markedBoundOf(chat.chatId, undefined)
+          : markedBoundOf(undefined, agentPath);
         return {
           ...(ceiling !== undefined ? { ceiling } : {}),
-          marked: carriedHoldOf(undefined, agentPath).carriedMarks !== undefined,
+          marked: chat
+            ? sendingChatHolds(chat.chatId, lastTurnLevelOf(chat.chatId) !== undefined, agentPath)
+            : carriedHoldOf(undefined, agentPath).carriedMarks !== undefined,
         };
       },
       describeChat: async (sessionId) => {
@@ -155,8 +181,13 @@ export function directSendDepsFor(
           'report',
           text
         ).text,
-      markChatRead: (context, chatId) =>
-        markCallerTurnWithSources(context, chatReadSources(chatId), 'runs.get'),
+      holdsOutsideWords: chatHoldsOutsideText,
+      markChatRead: (reader, chatId) =>
+        markCallerTurnWithSources(
+          { sessionId: reader.chatId, identity: { agentPath: reader.agentPath } },
+          chatReadSources(chatId),
+          'runs.get'
+        ),
     },
   };
 }

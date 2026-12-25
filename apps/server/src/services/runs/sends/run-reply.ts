@@ -126,9 +126,9 @@ function runMessages(facts: RunReplyFacts): HistoryMessage[] {
  * The reply of an ended run, from its chat's history.
  *
  * @param facts - The run, its chat's runs and history, and the ids messages are sent under.
- * @returns `text: null` when the run wrote nothing that can be told apart as its own.
+ * @returns The reply, without what its chat held (`replyFor` adds that); `text: null` when the run wrote nothing that can be told apart as its own.
  */
-export function runReplyOf(facts: RunReplyFacts): RunReply {
+export function runReplyOf(facts: RunReplyFacts): Omit<RunReply, 'outsideWords'> {
   const messages = runMessages(facts);
   const last = messages.at(-1);
   const at = last?.timestamp ?? facts.run.endedAt;

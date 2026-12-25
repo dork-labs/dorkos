@@ -13,7 +13,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { agents, agentSends, eq, sessionMetadata, type Db } from '@dorkos/db';
 import { MeshCore } from '@dorkos/mesh';
 import { noopLogger } from '@dorkos/shared/logger';
-import type { MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
+import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import type { HistoryMessage, StreamEvent } from '@dorkos/shared/types';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { installPrograms } from '../../lib/program-reach/__tests__/program-fixture.js';
@@ -23,6 +24,15 @@ import {
   registerTestHomes,
 } from '../../services/core/agent-identity/__tests__/agent-home-fixture.js';
 import type { CapabilityHandlerContext } from '../../services/core/capabilities/registry.js';
+import { configManager, initConfigManager } from '../../services/core/config-manager.js';
+import {
+  markRunningTurnOutsider,
+  marksOf,
+  recordTurnLevels,
+} from '../../services/core/turn-power/turn-levels.js';
+import { marksHold } from '../../services/core/turn-power/turn-marks.js';
+import { writeSendPolicy } from '../../services/mesh/send-policy/send-policy-store.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../services/runtimes/claude-code/runtime-constants.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { ensureDorkBot } from '../../services/mesh/ensure-dorkbot.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
@@ -41,6 +51,8 @@ import { directSendCallerRevoked, directSendDepsFor } from '../steps/agent-perso
 const AGENT = '01JZAGENTAAA0000000000000A';
 const KEY = 'key-build-bot';
 const caller = { kind: 'program', accountId: 'owner-1', keyId: KEY } as const;
+/** The agent that sends and reads, in the agent cases. */
+const READER = { id: '01JZAGENTBBB0000000000000B', home: '/agents/fox' } as const;
 
 let db: Db;
 let home: string;
@@ -114,7 +126,13 @@ function serve(registry: {
     computer: () => computer,
     callerRevoked: directSendCallerRevoked(db),
   });
-  deps = directSendDepsFor(db, () => registry as never).directSendDeps;
+  deps = directSendDepsFor(db, () => registry as never, {
+    agentIdForPath: (path) => (path === READER.home ? READER.id : undefined),
+    resolveChat: (id) => id,
+    liveRun: () => ({ agentId: READER.id }),
+    projectorBusy: () => false,
+    chatAgentPath: async () => READER.home,
+  }).directSendDeps;
 }
 
 afterEach(() => {
@@ -288,5 +306,92 @@ it('runs a send on a server whose only agent is DorkBot (P20)', async () => {
     expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
   } finally {
     mesh.close();
+  }
+});
+
+/** Run one turn of the reading chat, so there is a turn to mark. */
+async function readerTurn(chat: string): Promise<void> {
+  const reading = recordTurnLevels(
+    {
+      type: 'claude-code',
+      getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
+      sendMessage: turn,
+    } as unknown as AgentRuntime,
+    () => 'bypassPermissions'
+  );
+  for await (const _event of reading.sendMessage(chat, 'hi')) {
+    // drain
+  }
+}
+
+it.each([
+  ['read a web page', true],
+  ['read nothing from outside', false],
+])('marks the chat that waited for a reply only when the run %s', async (_name, outside) => {
+  const agents = { mode: 'listed' as const, ids: [READER.id] };
+  writeSendPolicy(db, AGENT, { programs: { mode: 'all' }, agents, outsidePeers: false }, 'owner-1');
+  const chat = crypto.randomUUID();
+  await readerTurn(chat);
+  runtime.sendMessage.mockImplementationOnce(async function* (sessionId: string) {
+    if (outside) markRunningTurnOutsider(sessionId, home, { kind: 'web', tool: 'WebFetch' });
+    yield* turn();
+  } as never);
+  runtime.getMessageHistory.mockImplementation(async () => [
+    { id: 'm1', role: 'assistant', content: 'Drafted.', timestamp: new Date().toISOString() },
+  ]);
+  // As HTTP hands it over: the token's chat on the identity, and no `sessionId`.
+  const waiting = sendToAgent(
+    { logger: noopLogger, directSendDeps: deps },
+    { to: AGENT, words: 'Draft the notes.', waitSeconds: 20 },
+    {
+      caller: { kind: 'agent', agentId: READER.id },
+      identity: { agentPath: READER.home, displayName: 'Fox', createdAt: '', chatId: chat },
+    } as CapabilityHandlerContext
+  );
+  await saves(1);
+  await getRunRecord()!.worker.runOnce();
+  const { reply } = await waiting;
+  expect(reply).toMatchObject({ outsideWords: outside });
+  expect(reply!.text).toContain('A message from a teammate agent');
+  expect(marksHold(marksOf(chat, READER.home))).toBe(outside);
+});
+
+it('holds a send to the agent’s level when a person raised its kept chat', async () => {
+  const settings = mkdtempSync(join(tmpdir(), 'direct-send-config-'));
+  initConfigManager(settings);
+  try {
+    configManager.set('runtimes', {
+      ...configManager.get('runtimes'),
+      defaultTrustStop: 'ask',
+    });
+    runtime.getCapabilities.mockReturnValue({
+      ...CLAUDE_CODE_CAPABILITIES,
+      type: runtime.type,
+    } as never);
+    const asPerson = () =>
+      sendToAgent(
+        { logger: noopLogger, directSendDeps: deps },
+        { to: AGENT, words: 'Draft the notes.', conversationKey: 'launch' },
+        { caller: { kind: 'person', accountId: 'owner-1' } } as CapabilityHandlerContext
+      );
+    const first = await asPerson();
+    await ended(first.runId);
+    db.update(sessionMetadata)
+      .set({ permissionMode: 'bypassPermissions' })
+      .where(eq(sessionMetadata.sessionId, chatId(first.chat)))
+      .run();
+    const second = await asPerson();
+    expect(second.chat).toBe(first.chat);
+    await ended(second.runId);
+    const { permissionCeiling } = runtime.sendMessage.mock.calls[1]![2]!;
+    expect(
+      clampModeToCeiling(
+        CLAUDE_CODE_CAPABILITIES.permissionModes,
+        'bypassPermissions',
+        permissionCeiling!
+      )
+    ).toBe('default');
+  } finally {
+    rmSync(settings, { recursive: true, force: true });
   }
 });

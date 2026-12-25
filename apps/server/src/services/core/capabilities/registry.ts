@@ -59,7 +59,7 @@ import { viewOfCatalog, type MemberListFilter } from './context/member-list-filt
 import { preGateRefusal } from './pre-gate-refusals.js';
 import { assertSubjectDeclared, subjectOfCall } from '../approvals/approval-subject.js';
 import { cardSourceOf, escalateCall, wireRefusal } from './declarations/escalation.js';
-import { gateViewOf } from './declarations/gate-action.js';
+import { approvalBoundTo, boundCallerOf, gateViewOf } from './declarations/gate-action.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import { isCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
 import { CapabilityToolError } from './mcp-envelope.js';
@@ -599,6 +599,9 @@ export function composeRegistry(
             ...(supplied.identity ? { agentPath: supplied.identity.agentPath } : {}),
           });
       if (early) throw new CapabilityGateRefusal({ outcome: 'denied', payload: early });
+      // Its approval is bound to who is calling, so a call nobody is named for is refused here:
+      // a card for it could only be answered in vain (`approvalBindsCaller`).
+      const boundCaller = boundCallerOf(capability, supplied, deps);
 
       // Always a real object, so a handler can read `context.approval` without
       // guarding for an absent context on every call site. The adapter facts
@@ -707,8 +710,7 @@ export function composeRegistry(
               : escalated.action,
           input: parsed,
           permission,
-          ...(named.subject ? { subject: named.subject } : {}),
-          ...(named.binding !== undefined ? { subjectBinding: named.binding } : {}),
+          ...approvalBoundTo(named, boundCaller),
           ...(change !== undefined ? { change } : {}),
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),

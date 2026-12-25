@@ -24,14 +24,20 @@ import {
   initCapabilityTierGate,
   resetCapabilityTierGate,
   resetPermissionGate,
-  type CapabilityHandlerContext,
   type CapabilityInvocationContext,
   type CapabilityRegistry,
 } from '../../../core/capabilities/index.js';
 import { initPermissionGate } from '../../../core/capabilities/permission-enforcement.js';
+import {
+  callerChatOf,
+  type ChatTurnPorts,
+} from '../../../core/capabilities/context/caller-chat.js';
 import { buildCaller } from '../../../core/capabilities/context/caller.js';
 import { markCallerTurnWithSources } from '../../../core/capabilities/mark-caller-turn.js';
-import { chatReadSources } from '../../../core/turn-power/chat-outside-words.js';
+import {
+  chatHoldsOutsideText,
+  chatReadSources,
+} from '../../../core/turn-power/chat-outside-words.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import { resetChosenTurns } from '../../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
@@ -68,6 +74,15 @@ const NO_RUN = { code: 'RUN_NOT_FOUND', error: 'No run you can read has that id.
 const HASH = 'a'.repeat(64);
 
 let record: RunRecord;
+/** Whether the reading chat's turn is still live. */
+let midTurn: boolean;
+const chatTurn: ChatTurnPorts = {
+  agentIdForPath: (home) => (home === READER_PATH ? READER_ID : undefined),
+  resolveChat: (id) => id,
+  liveRun: () => (midTurn ? { agentId: READER_ID } : undefined),
+  projectorBusy: () => false,
+  chatAgentPath: async () => READER_PATH,
+};
 let store: AgentSendStore;
 let registry: CapabilityRegistry;
 let report: (fact: RunFact) => void;
@@ -78,11 +93,13 @@ let counter = 0;
 const fresh = (name: string) => `run-doors-${name}-${(counter += 1)}`;
 
 /** A caller as the HTTP dispatcher mints one, from the request's facts. */
-function as(who: 'person' | `key:${string}` | 'agent') {
+function as(who: 'person' | `key:${string}` | 'agent', chatId?: string) {
   const agentIdentity = {
     agentPath: READER_PATH,
     displayName: 'Ana',
     createdAt: '2026-12-01T12:00:00.000Z',
+    // The chat its token names, as the identity step resolves it. HTTP names no `sessionId`.
+    ...(chatId ? { chatId } : {}),
   };
   const facts =
     who === 'person'
@@ -182,6 +199,7 @@ async function ranAtFull(sessionId: string) {
 }
 
 beforeEach(() => {
+  midTurn = true;
   resetChosenTurns();
   resetLiveOutsiderTurns();
   holds = createTestDb();
@@ -210,8 +228,19 @@ beforeEach(() => {
     // As boot wires them (`startup/steps/agent-persona-deps.ts`).
     fenceReply: (from: { agentId: string | null; chatId: string }, text: string) =>
       renderChatMessage({ agentName: 'Wren', chatTitle: null, ...from }, 'report', text).text,
-    markChatRead: (context: CapabilityHandlerContext, chatId: string) =>
-      markCallerTurnWithSources(context, chatReadSources(chatId), 'runs.get'),
+    programName: (keyId: string) => keyId,
+    agentName: () => 'Wren',
+    holdsOutsideWords: chatHoldsOutsideText,
+    callingChat: async (context) => {
+      const chat = await callerChatOf(chatTurn, context);
+      return chat.ok ? chat : undefined;
+    },
+    markChatRead: (chat, chatId) =>
+      markCallerTurnWithSources(
+        { sessionId: chat.chatId, identity: { agentPath: chat.agentPath } },
+        chatReadSources(chatId),
+        'runs.get'
+      ),
   } as Partial<DirectSendDeps> as DirectSendDeps;
   registry = composeRegistry([{ name: 'runs', capabilities: runDoorCapabilities }], {
     logger: noopLogger,
@@ -327,10 +356,25 @@ describe('an agent reading a reply (P43, P50)', () => {
     const runId = ended(chat, ['Three things shipped.'], `agent:${READER_ID}`);
     const reader = fresh('reader');
     await ranAtFull(reader);
-    const { answer } = await call('runs.get', runId, { ...as('agent'), sessionId: reader });
-    const text = (answer?.reply as { text: string }).text;
+    const { answer } = await call('runs.get', runId, as('agent', reader));
+    const { text, outsideWords } = answer?.reply as { text: string; outsideWords: boolean };
+    expect(outsideWords).toBe(outside);
     expect(text).toContain('Three things shipped.');
     expect(text).toContain('A message from a teammate agent');
     expect(markedAfter(reader)).toBe(outside);
+  });
+
+  it('answers a token whose chat is not mid-turn, fenced, and marks no chat', async () => {
+    const chat = fresh('agent-late');
+    await ranAtFull(chat);
+    markRunningTurnOutsider(chat, AGENT_PATH, { kind: 'web', tool: 'WebFetch' });
+    const runId = ended(chat, ['Three things shipped.'], `agent:${READER_ID}`);
+    const other = fresh('reader-late');
+    await ranAtFull(other);
+    midTurn = false;
+    const { answer } = await call('runs.get', runId, as('agent', other));
+    expect(answer?.reply).toMatchObject({ outsideWords: true });
+    expect((answer?.reply as { text: string }).text).toContain('A message from a teammate agent');
+    expect(markedAfter(other)).toBe(false);
   });
 });

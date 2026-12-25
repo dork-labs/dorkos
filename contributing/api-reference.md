@@ -1133,7 +1133,7 @@ The run stream, `GET /api/runs/{runId}/events`, comes with D9; the `202` already
 
 There is no chat, folder, level, runtime or model field: the server decides them.
 
-**The level and the mark** are decided once, at acceptance, and recorded on the run (origin `direct-send`, its `marks` column). The turn never runs looser than its chat's own level, and a new chat starts at the agent's.
+**The level and the mark** are decided once, at acceptance, and recorded on the run (origin `direct-send`, its `marks` column). The turn never runs looser than the agent's current level, whatever its chat was raised to: every turn is held to it when it starts.
 
 | Caller                       | Bound on the turn                                 | Marked as outside words            |
 | ---------------------------- | ------------------------------------------------- | ---------------------------------- |
@@ -1157,13 +1157,15 @@ A program's and a peer's words reach the agent inside the nonce fence; a trusted
 
 ### GET /api/runs/{runId}
 
-Read a run: `{ run, runId, chat, agent, status, waiting?, ending?, reply? }`. `runId` is the bare id or a `dork:turn:` reference. Once the run has ended, `reply` is `{ text, at, moreInChat, truncated? }`: the last assistant message the run wrote, read from the chat's history at read time, capped at 200,000 characters; `text` is `null` when the run wrote none. Read class `self`: an agent reads the reply inside the fence for another agent's words, and its turn takes the outside mark when the run's chat ever held words from outside. That mark needs a door that names the calling turn; an HTTP call with an agent's token names none yet, so there only the fence applies.
+Read a run: `{ run, runId, chat, agent, status, waiting?, ending?, reply? }`. `runId` is the bare id or a `dork:turn:` reference. Once the run has ended, `reply` is `{ text, at, moreInChat, outsideWords, truncated? }`: the last assistant message the run wrote, read from the chat's history at read time, capped at 200,000 characters; `text` is `null` when the run wrote none; `outsideWords` says whether the chat ever held words from outside. Read class `self`: an agent reads the reply inside the fence for another agent's words, and its turn takes the outside mark when the run's chat ever held words from outside. The calling chat is read from the agent's token (`callerChatOf`); a token whose chat is not mid-turn is still answered, fenced, and marks no chat.
 
 Only the caller that started the run, the person, and a program whose key has all-chats reach may read it. Anyone else, and an id no run has, gets the same `404 not_found`, "No run you can read has that id." A run another door started is read by the person and an all-chats key. 120 reads a minute for each caller key.
 
 ### POST /api/runs/{runId}/halt
 
 Whoever may read a run may stop it. A run not yet started is cancelled by the space side from the run record: its waiting row leaves the chat's queue, the chat's other waiting rows stay, and its ending detail says `stopped_by_caller` (not yet which caller). Answers `{ run, status, stopped: true }`. A run that has started answers `stopped: false` with the note "This run is running and can't be stopped from here yet. Stop it in the app." and goes on; stopping one run of a busy chat comes with D8. An ended run answers its status and nothing changes.
+
+**When the owner asks to be asked.** With the `messages` area at Ask, `agent.send` and `runs.halt` answer `202 approval_required`; retry the same call with `X-DorkOS-Approval`. Both declare `approvalBindsCaller`: the yes fits only the caller that asked, the retry is named by its own credential, and the level, marks, policy and limits are worked out at the retry. A call with no caller is refused before a card is raised. Declare it only for a handler that acts as whoever is calling, with Security's yes; `caller-in-call.test.ts` pins the list.
 
 **A send's run is never folded** into another run's turn: a drain join and Send now stop at a `direct-send` queue row (its `origin_kind`), so each send gets a turn of its own, its own reply and its own limits. A program's runs not yet started are cancelled `caller_revoked` when its key is revoked, disabled or expired, at admission and when the run's queue row drains.
 

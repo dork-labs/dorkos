@@ -16,8 +16,9 @@
  * | an agent        | what its own running turns carry                  | no            | when its turn was marked |
  * | a peer          | the lowest level                                  | no            | yes                     |
  *
- * The agent's own level always holds too: a turn never runs looser than its
- * chat's level, which a chat of the agent starts at.
+ * The target agent's own level always holds too, and needs no bound here: every
+ * turn is held to its agent's current level when it starts, whatever its chat
+ * was raised to (`core/turn-power/agent-level-bound.ts`).
  *
  * @module services/runs/sends/send-caller
  */
@@ -29,7 +30,7 @@ import type {
 import type { DirectSendCaller } from '@dorkos/shared/turn-port';
 import { LOWEST_LEVEL, programTurnOf } from '../../../lib/program-reach/program-reach.js';
 import type { CallerIdentity } from '../../core/capabilities/context/caller.js';
-import { callerKeyOf, type DirectSendDeps } from './send-deps.js';
+import { callerKeyOf, type AgentTurnHold, type DirectSendDeps } from './send-deps.js';
 
 /** The bound a turn the network hold holds is kept to (`NETWORK_TURN_CEILING`). */
 const NETWORK_BOUND: TurnPermissionBound = 'runtime-default';
@@ -64,8 +65,23 @@ export interface SendCallerFacts {
 export interface SendCallerRequest {
   /** Whether the network hold holds a turn this request starts (`networkTurnHeld`). */
   readonly networkTurnHeld: boolean;
-  /** The calling agent's home, from its verified identity, for an agent caller. */
-  readonly agentPath?: string;
+  /** What an agent caller's own work carries (`agentTurnHold`). */
+  readonly agentHold?: AgentTurnHold;
+}
+
+/**
+ * What an approval card calls a caller that is not an agent: a program by its
+ * name, a peer by its credential. The owner's own card needs no name.
+ *
+ * @param caller - Who is calling, as the server set it.
+ * @param deps - The programs' names.
+ */
+export function cardNameOf(
+  caller: CallerIdentity,
+  deps: Pick<DirectSendDeps, 'programName'> | undefined
+): string | undefined {
+  if (caller.kind === 'peer') return PEER_NAMES[caller.credential];
+  return caller.kind === 'program' ? deps?.programName(caller.keyId) : undefined;
 }
 
 /** A list of bounds as the start input's ceiling: one alone, or the list. */
@@ -84,13 +100,13 @@ function boundsOf(ceiling: TurnPermissionCeiling | undefined): readonly TurnPerm
  * Decide everything about a send's caller once, at acceptance.
  *
  * @param identity - `context.caller`.
- * @param request - What the request says about the network hold and the agent's home.
- * @param deps - The names and an agent's running turns, from boot.
+ * @param request - What the request says about the network hold, and what an agent's work carries.
+ * @param deps - The callers' names, from boot.
  */
 export function sendCallerOf(
   identity: CallerIdentity,
   request: SendCallerRequest,
-  deps: Pick<DirectSendDeps, 'programName' | 'agentName' | 'agentTurnHold'>
+  deps: Pick<DirectSendDeps, 'programName' | 'agentName'>
 ): SendCallerFacts {
   const key = callerKeyOf(identity);
   switch (identity.kind) {
@@ -122,7 +138,7 @@ export function sendCallerOf(
       };
     }
     case 'agent': {
-      const hold = request.agentPath ? deps.agentTurnHold(request.agentPath) : { marked: false };
+      const hold = request.agentHold ?? { marked: false };
       const bounds = [
         ...(request.networkTurnHeld ? [NETWORK_BOUND] : []),
         ...boundsOf(hold.ceiling),

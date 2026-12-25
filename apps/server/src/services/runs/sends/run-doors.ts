@@ -41,6 +41,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import type { TurnRun } from '../run-types.js';
 import type { DirectSendDeps } from './send-deps.js';
+import { cardNameOf } from './send-caller.js';
 import { readableRun, visibleRun } from './run-reader.js';
 import { runReplyOf } from './run-reply.js';
 
@@ -77,10 +78,14 @@ export async function replyFor(
     chatRuns: deps.port()?.list(run.sessionId) ?? [],
     sentIdOf: deps.sentIdOf,
   });
-  if (reply.text === null || context.caller?.kind !== 'agent') return reply;
-  deps.markChatRead(context, run.sessionId);
+  const answer = { ...reply, outsideWords: deps.holdsOutsideWords(run.sessionId) };
+  if (reply.text === null || context.caller?.kind !== 'agent') return answer;
+  // With no chat mid-turn there is no turn to mark: it is still answered, fenced, and
+  // `outsideWords` says so. Never another chat of the same agent.
+  const reader = await deps.callingChat(context);
+  if (reader) deps.markChatRead(reader, run.sessionId);
   const from = { agentId: run.agentId, chatId: run.sessionId };
-  return { ...reply, text: deps.fenceReply(from, reply.text) };
+  return { ...answer, text: deps.fenceReply(from, reply.text) };
 }
 
 /**
@@ -184,6 +189,8 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
       'Whoever may read a run may stop it.',
     tier: 'act',
     area: 'messages',
+    approvalBindsCaller: true,
+    approvalRequester: (deps, caller) => cardNameOf(caller, deps.directSendDeps),
     approvalDisplayFields: ['runId'],
     approvalSubject: { field: 'runId', kind: 'chat' },
     describeApprovalSubject: haltSubject,

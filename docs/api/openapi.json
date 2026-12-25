@@ -23705,6 +23705,10 @@
             "type": "boolean",
             "description": "True when the agent wrote more than one message in the run. The chat has the rest."
           },
+          "outsideWords": {
+            "type": "boolean",
+            "description": "Whether the run’s chat ever held words from outside your team, so the reply may carry them."
+          },
           "truncated": {
             "type": "boolean",
             "enum": [
@@ -23716,7 +23720,8 @@
         "required": [
           "text",
           "at",
-          "moreInChat"
+          "moreInChat",
+          "outsideWords"
         ],
         "description": "Present only when `waitSeconds` was above 0 and the run ended in time."
       },

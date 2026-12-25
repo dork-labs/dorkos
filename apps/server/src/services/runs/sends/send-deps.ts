@@ -8,7 +8,6 @@
  */
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { HistoryMessage } from '@dorkos/shared/types';
-import type { CallerIdentity } from '../../core/capabilities/context/caller.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import type { DirectSender } from '../../mesh/send-policy/send-policy-store.js';
 import type { RunStore } from '../run-store.js';
@@ -16,6 +15,24 @@ import type { SpaceTurnPort } from '../turn-port.js';
 import type { AgentSendStore } from './send-store.js';
 import type { SendLimits } from './send-limits.js';
 import type { SendClaims } from './send-claims.js';
+
+/** The chat a call comes from, mid-turn, and its agent's home. */
+export interface CallingChat {
+  readonly chatId: string;
+  readonly agentPath: string;
+}
+
+/** What a calling agent's work carries onto what it starts. */
+export interface AgentTurnHold {
+  readonly ceiling?: TurnPermissionCeiling;
+  readonly marked: boolean;
+}
+
+/** What a call's surface verified about its chat, as `callerChatOf` reads it. */
+export type CallerChatFacts = Pick<
+  CapabilityHandlerContext,
+  'identity' | 'sessionId' | 'serverPrincipal'
+>;
 
 /** What the doors read. */
 export interface DirectSendDeps {
@@ -44,11 +61,18 @@ export interface DirectSendDeps {
   readonly programName: (keyId: string) => string;
   /** An agent's name. */
   readonly agentName: (agentId: string) => string;
-  /** What an agent's own running turns carry: their bounds and whether one was marked (§7.6). */
-  readonly agentTurnHold: (agentPath: string) => {
-    readonly ceiling?: TurnPermissionCeiling;
-    readonly marked: boolean;
-  };
+  /**
+   * The chat a call comes from, by its verified agent token (`callerChatOf`), or
+   * `undefined` when the token names no chat that is mid-turn: a script that
+   * outlived its turn, a restart, a runtime whose tokens name no chat.
+   */
+  readonly callingChat: (context: CallerChatFacts) => Promise<CallingChat | undefined>;
+  /**
+   * What a calling agent's work carries (§7.6): its bounds, and whether it holds
+   * outside words. Asked of the calling chat alone, as a `chat_send` is; with no
+   * chat, of the agent's running turns.
+   */
+  readonly agentTurnHold: (agentPath: string, chat: CallingChat | undefined) => AgentTurnHold;
   /**
    * The computer side's facts for a kept chat (§6.3): whether it is bound, and
    * to which agent home. A chat that is gone answers unbound.
@@ -64,12 +88,14 @@ export interface DirectSendDeps {
    * words (`renderChatMessage`), from the run's agent and chat (§9.1).
    */
   readonly fenceReply: (from: { agentId: string | null; chatId: string }, text: string) => string;
+  /** Whether a chat ever held words from outside (`chatHoldsOutsideText`). */
+  readonly holdsOutsideWords: (chatId: string) => boolean;
   /**
-   * Mark the calling turn with where a chat's words came from, as `chat.read`
-   * does (`chatReadSources`, `markCallerTurnWithSources`): nothing for a chat
-   * that only ever held the team's words (§9.1, read class `self`).
+   * Mark the calling chat's turn with where another chat's words came from, as
+   * `chat.read` does (`chatReadSources`, `markCallerTurnWithSources`): nothing for
+   * a chat that only ever held the team's words (§9.1, read class `self`).
    */
-  readonly markChatRead: (context: CapabilityHandlerContext, chatId: string) => void;
+  readonly markChatRead: (reader: CallingChat, chatId: string) => void;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -79,21 +105,5 @@ declare module '../../core/capabilities/capability-definition.js' {
   }
 }
 
-/**
- * The caller key a caller's seats, sends and limits are kept under (§6.2):
- * `<kind>:<id>`, from the credential only, never from the door.
- *
- * @param caller - Who is calling, as the server set it.
- */
-export function callerKeyOf(caller: CallerIdentity): string {
-  switch (caller.kind) {
-    case 'person':
-      return `person:${caller.accountId ?? 'this-computer'}`;
-    case 'program':
-      return `program:${caller.keyId}`;
-    case 'agent':
-      return `agent:${caller.agentId}`;
-    case 'peer':
-      return `peer:${caller.credential}`;
-  }
-}
+// The one caller key, shared with the approval gate (`approvalBindsCaller`).
+export { callerKeyOf } from '../../core/capabilities/capability-definition.js';

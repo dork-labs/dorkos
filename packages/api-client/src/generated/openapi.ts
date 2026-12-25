@@ -20749,6 +20749,8 @@ export interface components {
             at: string;
             /** @description True when the agent wrote more than one message in the run. The chat has the rest. */
             moreInChat: boolean;
+            /** @description Whether the run’s chat ever held words from outside your team, so the reply may carry them. */
+            outsideWords: boolean;
             /**
              * @description Present when the message was longer than 200,000 characters and was cut.
              * @enum {boolean}

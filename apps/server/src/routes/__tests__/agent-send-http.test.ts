@@ -28,6 +28,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
 import { writeSendPolicy } from '../../services/mesh/send-policy/send-policy-store.js';
+import { runDoorCapabilities } from '../../services/runs/sends/run-doors.js';
 import { agentSendDomain } from '../../services/runs/sends/send-capability.js';
 import {
   AGENT,
@@ -64,6 +65,10 @@ beforeEach(() => {
     honoGroupListener(
       [
         capabilityGroup(agentSendDomain, { directSendDeps: world.deps }),
+        capabilityGroup(
+          { name: 'runs', capabilities: runDoorCapabilities },
+          { directSendDeps: world.deps }
+        ),
         {
           path: '/api/capabilities',
           routes: createCapabilitiesInvokeRoutes(
@@ -237,5 +242,40 @@ describe.each([['no owner yet'], ['an owner']])('each credential, with %s (P42)'
     });
     expect(res.status).toBe(403);
     expect(sends()).toEqual([]);
+  });
+});
+
+describe('a key that reaches its own chats only', () => {
+  const asKey = (keyId: string) =>
+    (as.user = { userId: 'owner-1', credential: 'api-key', credentialId: keyId } as RequestUser);
+
+  it.each([
+    ['runs.get', 'get', ''],
+    ['runs.halt', 'post', '/halt'],
+  ] as const)(
+    'reads another key’s run on %s exactly as one that does not exist',
+    async (_id, method, tail) => {
+      asKey(OTHER_KEY);
+      const theirs = (await request(site.server).post('/api/messages').send(body)).body.runId;
+      asKey(KEY);
+      const ask = (runId: string) => request(site.server)[method](`/api/runs/${runId}${tail}`);
+      const [refused, missing] = [await ask(theirs), await ask('01JZRVNNEVERMADE0000000000')];
+      expect(refused.status).toBe(404);
+      expect([refused.status, refused.body]).toEqual([missing.status, missing.body]);
+      expect(runRow(world.db, theirs).status).toBe('queued');
+    }
+  );
+
+  it('sends into no chat it holds no seat in, by its id or by the other key’s conversation', async () => {
+    asKey(OTHER_KEY);
+    const input = { ...body, conversationKey: 'launch' };
+    const theirs = (await request(site.server).post('/api/messages').send(input)).body.chat;
+    asKey(KEY);
+    const named = await request(site.server)
+      .post('/api/messages')
+      .send({ ...input, to: theirs });
+    expect([named.status, named.body.code]).toEqual([400, 'invalid_request']);
+    const mine = await request(site.server).post('/api/messages').send(input);
+    expect(mine.body.chat).not.toBe(theirs);
   });
 });

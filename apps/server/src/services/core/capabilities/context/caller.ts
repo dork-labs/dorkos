@@ -18,7 +18,11 @@
  *    makes no caller at all: it never falls through to a key the same request
  *    carries, and a handler that needs a caller answers `caller_unidentified`.
  * 2. **An approval token** (a retry of a held call): no caller. The approval
- *    binds to the call, not to who carries it.
+ *    binds to the call, not to who carries it. The one exception is a
+ *    capability that declares `approvalBindsCaller`: its approval is bound to
+ *    the caller key too, so its retry is named by its own verified credential,
+ *    in the order below ({@link CallerOptions.approvalBindsCaller}). Nothing is
+ *    ever read out of the approval.
  * 3. **A verified per-user key:** a program, `{ accountId, keyId }`.
  * 4. **The person,** by the unchanged person rule (`isPersonTurn`), with the
  *    owner's account when one exists.
@@ -113,19 +117,47 @@ export interface CallerBuilderPorts<F extends CallerFacts = RequestFacts> {
   readonly agentIdAt: (agentPath: string) => string | undefined;
 }
 
+/** What the capability being called says about naming its caller. */
+export interface CallerOptions {
+  /** Its approvals are bound to the caller key, so an approved retry keeps its caller. */
+  readonly approvalBindsCaller?: boolean;
+}
+
+/**
+ * The key a caller's own things are kept under, and an approval that binds its
+ * caller is bound to (spec `send-to-an-agent` §6.2): `<kind>:<id>`, from the
+ * credential only, never from the door.
+ *
+ * @param caller - Who is calling, as the server set it.
+ */
+export function callerKeyOf(caller: CallerIdentity): string {
+  switch (caller.kind) {
+    case 'person':
+      return `person:${caller.accountId ?? 'this-computer'}`;
+    case 'program':
+      return `program:${caller.keyId}`;
+    case 'agent':
+      return `agent:${caller.agentId}`;
+    case 'peer':
+      return `peer:${caller.credential}`;
+  }
+}
+
 /**
  * Work out who is calling, in the order the module doc gives.
  *
  * @param facts - The request's facts, after the session gate and the agent
  *   identity step ran.
  * @param ports - See {@link CallerBuilderPorts}.
+ * @param options - What the capability being called declares.
  * @returns The minted caller, or `undefined` when there is none to name.
  */
 export function buildCaller(
   facts: RequestFacts,
-  ports: CallerBuilderPorts
+  ports: CallerBuilderPorts,
+  options: CallerOptions = {}
 ): CallerPass | undefined {
-  const identity = identifyCaller(facts, ports);
+  const identity = identifyCaller(facts, ports, options);
   return identity ? new CallerPassMarker(identity) : undefined;
 }
 
@@ -137,11 +169,13 @@ export function buildCaller(
  *
  * @param facts - The request's headers and what the chain resolved.
  * @param ports - See {@link CallerBuilderPorts}; the person rule gets the same facts.
+ * @param options - What the capability being called declares.
  * @returns Who is calling, or `undefined` when there is none to name.
  */
 export function identifyCaller<F extends CallerFacts>(
   facts: F,
-  ports: CallerBuilderPorts<F>
+  ports: CallerBuilderPorts<F>,
+  options: CallerOptions = {}
 ): CallerIdentity | undefined {
   const agent = facts.agentIdentity;
   if (agent !== undefined || facts.headers[AGENT_IDENTITY_HEADER] !== undefined) {
@@ -149,7 +183,9 @@ export function identifyCaller<F extends CallerFacts>(
     const agentId = ports.agentIdAt(agent.agentPath);
     return agentId ? { kind: 'agent', agentId } : undefined;
   }
-  if (facts.headers[APPROVAL_TOKEN_HEADER] !== undefined) return undefined;
+  if (facts.headers[APPROVAL_TOKEN_HEADER] !== undefined && !options.approvalBindsCaller) {
+    return undefined;
+  }
   const user = facts.user;
   if (user?.credential === 'api-key') {
     return user.credentialId

@@ -39,7 +39,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import type { DirectSender } from '../../mesh/send-policy/send-policy-store.js';
-import { sendCallerOf, type SendCallerFacts } from './send-caller.js';
+import { cardNameOf, sendCallerOf, type SendCallerFacts } from './send-caller.js';
 import type { DirectSendDeps } from './send-deps.js';
 import { AGENT_SEND_SOURCE, sendRequestHash, sendSourceRef, sendStartKey } from './send-keys.js';
 import { SEND_SENTENCES, sendRefusal } from './send-refusals.js';
@@ -280,15 +280,14 @@ export async function sendToAgent(
   const identity = context.caller;
   if (!identity) throw sendRefusal('SEND_CALLER_UNIDENTIFIED');
   const send = depsOf(deps);
-  const agentPath =
-    identity.kind === 'agent' && context.identity && !context.identity.inactive
-      ? context.identity.agentPath
-      : undefined;
+  const agent =
+    identity.kind === 'agent' && !context.identity?.inactive ? context.identity : undefined;
+  const agentHold = agent && send.agentTurnHold(agent.agentPath, await send.callingChat(context));
   const caller = sendCallerOf(
     identity,
     {
       networkTurnHeld: context.request?.networkTurnHeld ?? false,
-      ...(agentPath ? { agentPath } : {}),
+      ...(agentHold ? { agentHold } : {}),
     },
     send
   );
@@ -366,6 +365,8 @@ const agentSendCapability = defineCapability({
     '`idempotencyKey` so a retry starts nothing new.',
   tier: 'act',
   area: 'messages',
+  approvalBindsCaller: true,
+  approvalRequester: (deps, caller) => cardNameOf(caller, deps.directSendDeps),
   approvalDisplayFields: ['to', 'words', 'conversationKey'],
   input: AgentSendInputSchema,
   output: AgentSendAnswerSchema,

@@ -42,6 +42,8 @@ export interface SendToolRefusal {
 
 /** The send's and the run reads' entries in the refusal table, keyed by tool code. */
 export const SEND_TOOL_REFUSALS: Readonly<Record<string, SendToolRefusal>> = {
+  // The registry's own refusal, before the gate (`approvalBindsCaller`).
+  CALLER_UNIDENTIFIED: { code: 'caller_unidentified', detail: SEND_SENTENCES.unidentified },
   SEND_CALLER_UNIDENTIFIED: { code: 'caller_unidentified', detail: SEND_SENTENCES.unidentified },
   SEND_AGENT_NOT_FOUND: { code: 'not_found', detail: SEND_SENTENCES.noAgent },
   SEND_INVALID_TARGET: {
