@@ -28,6 +28,7 @@ import {
 } from '@dorkos/db';
 import { initBoundary } from '../../lib/boundary.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import { SessionBirthWriteError } from '../../services/core/runtime-seam/session-birth-write.js';
 import {
   createChatRiseFacts,
@@ -79,7 +80,7 @@ const harness = frontDoorStepUpHarness(() => {
   });
   runtimeRegistry.setDb(db);
   runtime.setSessionSettings(runtimeRegistry);
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   runtimeRegistry.setDefault('opencode');
   setChatRiseFacts(createChatRiseFacts(db));
   setMessageQueueStore(new MessageQueueStore(db));
@@ -318,7 +319,7 @@ it('preserves a mounted draft through a source change during first send and clai
     },
   ]);
   scripted.getInternalSessionId.mockReturnValue(undefined);
-  runtimeRegistry.register(scripted);
+  registerWithTestRunIds(runtimeRegistry, scripted);
   dispatchedIds.add(id);
   const send = () =>
     harness.call('post', '/api/sessions/' + id + '/messages').send({
@@ -388,7 +389,7 @@ it('uses registered Claude for the cold write even when the picker supplies an O
   // Claude settings store and post-write HTTP reply path in the fixture.
   const find = vi.spyOn(claude, 'findSession').mockResolvedValue(null);
   vi.spyOn(claude, 'getSession').mockResolvedValue(null);
-  runtimeRegistry.register(claude);
+  registerWithTestRunIds(runtimeRegistry, claude);
 
   const legacyId = randomUUID();
   const control = await patch(legacyId);

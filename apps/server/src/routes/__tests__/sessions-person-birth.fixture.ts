@@ -17,6 +17,7 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { initBoundary } from '../../lib/boundary.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import {
   createChatRiseFacts,
   setChatRiseFacts,
@@ -75,7 +76,7 @@ export const harness = frontDoorStepUpHarness(() => {
   runtime.withScenarios([reply, reply, reply, reply]);
   runtime.getInternalSessionId.mockReturnValue(undefined);
   runtimeRegistry.setDb(db);
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   runtimeRegistry.setDefault('opencode');
   setChatRiseFacts(createChatRiseFacts(db));
   setMessageQueueStore(new MessageQueueStore(db));

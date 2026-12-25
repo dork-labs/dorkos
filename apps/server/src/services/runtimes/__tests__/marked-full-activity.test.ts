@@ -34,6 +34,7 @@ import {
   textPart,
 } from '../opencode/__tests__/opencode-sse-fixtures.js';
 import { toolTurnFixture as openCodeFixture } from '../opencode/__tests__/tool-turn/fixture.js';
+import { withTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 
 type Fixture = Awaited<ReturnType<typeof codexFixture | typeof openCodeFixture>>;
 const ADAPTERS = [
@@ -66,11 +67,15 @@ function start(fixture: Fixture, permissionCeiling?: MessageOpts['permissionCeil
     });
   }
   const events: StreamEvent[] = [];
-  const stream = fixture.sessions.get(fixture.runtime.type).sendMessage(CHAT, 'Draft fixture', {
-    cwd: fixture.desk,
-    forAgent: fixture.home,
-    ...(permissionCeiling ? { permissionCeiling } : {}),
-  });
+  const stream = withTestRunIds(fixture.sessions.get(fixture.runtime.type)).sendMessage(
+    CHAT,
+    'Draft fixture',
+    {
+      cwd: fixture.desk,
+      forAgent: fixture.home,
+      ...(permissionCeiling ? { permissionCeiling } : {}),
+    }
+  );
   const finished = (async () => {
     for await (const event of stream) events.push(event);
   })();

@@ -26,6 +26,7 @@ import {
 } from '@dorkos/relay';
 import { TASK_SCHEDULER_PRINCIPAL, type RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { withTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { getRunRecord } from '../../runs/index.js';
 import { createAdapter } from '../adapter-factory.js';
@@ -161,7 +162,8 @@ async function portAdapter(handed: RelayHeldRuntime): Promise<RelayAdapter> {
 
 /** The adapter as the server built it before T13: the relay drove the registry's runtime itself. */
 async function directAdapter(): Promise<RelayAdapter> {
-  const driven = runtimeRegistry.get('claude-code') as unknown as AgentRuntimeLike;
+  // The old path named no run; a made-up one stands in, as only the power the send carries is compared.
+  const driven = withTestRunIds(runtimeRegistry.get('claude-code')) as unknown as AgentRuntimeLike;
   const adapter = new ClaudeCodeAdapter(
     'claude-code-direct',
     {},

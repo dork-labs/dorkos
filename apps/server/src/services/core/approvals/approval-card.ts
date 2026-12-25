@@ -18,7 +18,7 @@ import { isAlwaysOffered } from './always-offered.js';
 import { withMarketplaceSummary, withServiceAction } from './approval-storable.js';
 import { extensionSourcePhrase } from './approval-summary.js';
 import { approvalStepUpHash } from './model/approval-step-up-binding.js';
-import { requestCodeForHash } from '../auth/step-up/request-code.js';
+import { requestCodeForHash } from '../request-code/request-code.js';
 
 /** A stored approval row, as Drizzle infers it. */
 export type ApprovalRow = typeof approvals.$inferSelect;

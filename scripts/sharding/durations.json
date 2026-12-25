@@ -3271,7 +3271,7 @@
     "apps/server/src/services/core/auth/sessions/__tests__/session-route-lan.test.ts": 13,
     "apps/server/src/services/core/auth/step-up/__tests__/discard.test.ts": 29,
     "apps/server/src/services/core/auth/step-up/__tests__/remote-password-failures.test.ts": 2,
-    "apps/server/src/services/core/auth/step-up/__tests__/request-code.test.ts": 10,
+    "apps/server/src/services/core/request-code/__tests__/request-code.test.ts": 10,
     "apps/server/src/services/core/auth/step-up/__tests__/step-up-holds.test.ts": 36,
     "apps/server/src/services/core/browser-registry/__tests__/grant-policy.test.ts": 16,
     "apps/server/src/services/core/browser-registry/__tests__/registry-store.test.ts": 6994,

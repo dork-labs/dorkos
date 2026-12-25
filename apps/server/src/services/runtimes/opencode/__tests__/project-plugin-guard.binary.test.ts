@@ -41,6 +41,7 @@ import {
   runPinnedOpenCode,
   guardedOpenCodeSpawn,
 } from './pinned-opencode.js';
+import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 // Keep the real OS process, while observing manager launches as well as CLI launches.
 vi.mock('node:child_process', async (importOriginal) => {
@@ -269,7 +270,9 @@ describe.skipIf(BINARY === null)('a project plugin on the real OpenCode (DOR-439
     const before = calls.length;
 
     const events: StreamEvent[] = [];
-    for await (const event of runtime.sendMessage('guarded', 'hello', { cwd: project })) {
+    for await (const event of throughTestSeam(runtime).sendMessage('guarded', 'hello', {
+      cwd: project,
+    })) {
       events.push(event);
     }
 
@@ -287,7 +290,9 @@ describe.skipIf(BINARY === null)('a project plugin on the real OpenCode (DOR-439
     const clean = path.join(root, 'clean-project');
     fs.mkdirSync(path.join(clean, '.git'), { recursive: true });
     runtime.ensureSession('clean', { permissionMode: 'default', cwd: clean });
-    for await (const _event of runtime.sendMessage('clean', 'hello', { cwd: clean })) {
+    for await (const _event of throughTestSeam(runtime).sendMessage('clean', 'hello', {
+      cwd: clean,
+    })) {
       // Drained.
     }
     expect(calls.length).toBeGreaterThan(before);

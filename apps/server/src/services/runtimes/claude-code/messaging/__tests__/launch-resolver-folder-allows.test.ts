@@ -32,6 +32,7 @@ import {
   recordFolderAllowApproval,
 } from '../../../../core/approvals/computer-asks/index.js';
 import { wireTestAsks } from '../../../../core/approvals/computer-asks/__tests__/wire-test-asks.js';
+import { heldTestTurn } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 
 const requiredLaunches = isolatedRequiredLaunchOwner();
 
@@ -77,7 +78,7 @@ let home: string;
 let asked: unknown[];
 
 function makeSession(permissionMode: AgentSession['permissionMode'] = 'dontAsk'): AgentSession {
-  return {
+  const session: AgentSession = {
     sdkSessionId: 'sdk-1',
     lastActivity: Date.now(),
     permissionMode,
@@ -85,6 +86,9 @@ function makeSession(permissionMode: AgentSession['permissionMode'] = 'dontAsk')
     pendingInteractions: new Map(),
     eventQueue: [],
   };
+  // Its turn, sent as `s1`, holds its rules object, as every sent turn does (C16).
+  heldTestTurn(session, 's1');
+  return session;
 }
 
 function makeOpts(cwd: string): MessageSenderOpts {

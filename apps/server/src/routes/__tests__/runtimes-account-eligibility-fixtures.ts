@@ -15,9 +15,9 @@ import type { ActivityService } from '../../services/record/activity/activity-se
 import type { AccountUsageStore } from '../../services/core/usage/account-usage-store.js';
 
 /**
- * The routes under test: the read and keeping credits out on the capability
- * mount (`runtimes.account_eligibility`, `runtimes.keep_credits_out_of_project`,
- * DOR-4978), on REST and `/invoke`, and the other writes by hand.
+ * The routes under test: the read and every account-rule write on the capability
+ * mount (`runtimes.account_eligibility`, `runtimes.set_project_accounts` and its
+ * siblings, `runtimes.keep_credits_out_of_project`, DOR-4978), on REST and `/invoke`.
  *
  * @param emit - Where the writes record their Activity entries.
  */

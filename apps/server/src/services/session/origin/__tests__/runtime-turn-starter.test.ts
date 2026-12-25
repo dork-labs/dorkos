@@ -6,6 +6,7 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { activeTurnStarterOf, recordTurnStarters } from '../active-turn-starter.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 it.each(['claude-code', 'codex', 'opencode', 'doe', 'sample-future-runtime'])(
   'the registration seam tracks %s sends',
@@ -18,7 +19,7 @@ it.each(['claude-code', 'codex', 'opencode', 'doe', 'sample-future-runtime'])(
     });
     const registry = new RuntimeRegistry();
     registry.setDb(createTestDb());
-    registry.register(runtime);
+    registerWithTestRunIds(registry, runtime);
     const registered = registry.get(type);
     for await (const _ of registered.sendMessage('sample', 'Read the sample list.', {
       turnStarter: 'telegram',

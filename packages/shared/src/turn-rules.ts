@@ -18,7 +18,11 @@
  * @module shared/turn-rules
  */
 import { z } from 'zod';
-import type { TurnPermissionCeiling } from './agent-runtime.js';
+import type {
+  TurnPermissionBound,
+  TurnPermissionCeiling,
+  TurnPermissionLevel,
+} from './agent-runtime.js';
 import { clampModeToCeiling, type DeclaredModes } from './permission-semantics.js';
 import { TeammateOriginSchema, TurnPermissionCeilingSchema } from './turn-port.js';
 
@@ -63,8 +67,9 @@ export const TurnRulesSchema = z.strictObject({
   /** The agent the turn runs as, by its home folder; `null` for a chat with no agent. */
   agentId: z.string().min(1).nullable(),
   /**
-   * The run record's id. Absent when the send had no run record; a reader then
-   * refuses the object and falls back to its old reader.
+   * The run record's id. A Mac never holds an object without one: a send with
+   * no run record is refused. Optional in the schema so a reader can refuse an
+   * object that lacks it rather than fail to parse it.
    */
   runId: z.string().min(1).optional(),
   /** The chat the turn runs in. */
@@ -134,9 +139,63 @@ export function deepFreeze<T>(value: T): T {
 }
 
 /**
+ * The bounds of a ceiling that set what a chat is allowed to be, with every
+ * mark and stranger's hold set aside: what "set to" means for asking
+ * (DOR-3394).
+ *
+ * The agent's own level travels as a plain level bound in the turn's ceiling
+ * (DOR-3175), and so does another of the owner's agents' unmarked level. Both
+ * are kept: an agent a person set to Ask is never Full here, whatever its chat
+ * or schedule stores. Dropped: the `runtime-default` bound (a stranger, a
+ * sender nobody can vouch for, a continuation's hold), an empty list, and any
+ * level that carries the outsider or a teammate mark. `undefined` when nothing
+ * is left.
+ *
+ * Kept here, beside the rules object, because both sides read it and it is
+ * pure: no I/O and no state, only the ceiling it is handed. The space side
+ * fills `ownBounds` with it; the computer side holds background work to it
+ * ({@link chosenModeWithinCarriedBound}).
+ *
+ * @param ceiling - The ceiling a turn, or its background work, carries.
+ */
+export function ownLevelBounds(
+  ceiling: TurnPermissionCeiling | undefined
+): TurnPermissionCeiling | undefined {
+  if (ceiling === undefined) return undefined;
+  const bounds = (Array.isArray(ceiling) ? ceiling : [ceiling]) as readonly TurnPermissionBound[];
+  const kept = bounds.filter((bound): bound is TurnPermissionLevel => {
+    if (typeof bound !== 'object' || bound === null) return false;
+    const level = bound as TurnPermissionLevel;
+    return level.outsider !== true && level.teammate === undefined;
+  });
+  if (kept.length === 0) return undefined;
+  return kept.length === 1 ? kept[0]! : (kept as TurnPermissionCeiling);
+}
+
+/**
+ * The background bound (spec `computer-side-starts-alone` §5.2, Security's
+ * condition C1): a mode already read from the turn's rules object, held
+ * further to the own bounds of the ceiling that background work an earlier
+ * turn left running still carries. The rules object is the turn's; this
+ * bound is the warm process's, so it is applied on the computer side, after
+ * the object answers. Clamping never raises a mode.
+ *
+ * @param declared - The runtime's own mode descriptors.
+ * @param mode - The mode the rules object answered.
+ * @param carried - The ceiling background work carries, if any.
+ */
+export function chosenModeWithinCarriedBound(
+  declared: DeclaredModes,
+  mode: string | undefined,
+  carried: TurnPermissionCeiling | undefined
+): string | undefined {
+  return chosenModeWithinRules(declared, mode, { ownBounds: ownLevelBounds(carried) ?? null });
+}
+
+/**
  * The active mode within the bounds a person or the agent's level set, before
- * marks and stranger holds: the answer `chosenModeWithinOwnBounds` gives, read
- * from a rules object. An unknown mode stays unknown.
+ * marks and stranger holds, read from a rules object. An unknown mode stays
+ * unknown.
  *
  * @param declared - The runtime's own mode descriptors.
  * @param mode - The mode the turn runs in, before any bound.

@@ -27,6 +27,7 @@ import {
 } from '../continuation-hold.js';
 import { noteRoomTurnWords, roomTurnReadOutsideWords } from '../outside-words.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
+import { ownLevelBounds } from '@dorkos/shared/turn-rules';
 import { boundTurnOpts } from '../agent-level-bound.js';
 import { chosenFullAutonomy } from '../../../runtimes/claude-code/turn-permission.js';
 import {
@@ -37,7 +38,6 @@ import {
   choseFullAutonomy,
   isFullLevel,
   nobodyToAskMessage,
-  ownLevelBounds,
   resetChosenTurns,
   setMarkedFullActivity,
   turnHasNobodyToAsk,

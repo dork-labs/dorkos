@@ -85,6 +85,8 @@ export interface RoomAuthorInstall {
   asUnregisteredAgent(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
   /** A request with no session, login on and an owner present. */
   asNoSessionLoginOn(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
+  /** A request with the owner's real API key, login off and an owner present. */
+  asProgramKeyLoginOff(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string): Test;
   /** A request with no session over the network or a tunnel, login off. */
   asUnsignedFrom(
     via: 'lan' | 'own-tunnel',
@@ -220,6 +222,11 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     asNoSessionLoginOn: (method, url) => {
       const req = as('person, login off', method, url);
       configManager.set('auth', { enabled: true });
+      return req;
+    },
+    asProgramKeyLoginOff: (method, url) => {
+      const req = as('program key', method, url);
+      configManager.set('auth', { enabled: false });
       return req;
     },
     asUnsignedFrom: (via, method, url) => as('person, login off', method, url).set(INGRESS, via),

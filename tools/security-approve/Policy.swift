@@ -30,6 +30,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/connect/(credentials|doe-credentials|persist-provider-credential)\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules)\.ts$
+^apps/server/src/startup/runtimes/turn-rules-wiring\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
 ^packages/shared/src/turn-start-(hooks|carries)\.ts$
@@ -41,7 +42,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/opencode/events/session-event-mapper\.ts$
 ^apps/server/src/services/runtimes/opencode/(messaging/(project-plugin-(guard|recheck)|keep-asks)|server-manager|sidecar-custody|tool-turn/prompt)\.ts$
 ^packages/shared/src/(git-hardening|directory-grants)\.ts$
-^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names)/
+^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names|request-code|sign-in-notices)/
 ^packages/shared/src/(chat-client-id|heartbeat-schemas|room-attachment-paths|connections-lease|computer-asks|approval-text|consent-entries|folder-allows-card|agent-facts|session-relay|session-relay-agent-computer)\.ts$
 ^packages/shared/src/session-relay-link\.ts$
 ^packages/shared/src/space-computers\.ts$
@@ -97,6 +98,11 @@ let gatePathEntries = #"""
 ^apps/server/src/services/communities/remote/
 ^apps/server/src/env\.ts$
 ^apps/server/src/index\.ts$
+^apps/server/src/computer-entry\.ts$
+^apps/server/src/__tests__/computer-entry(-imports\.test\.ts|-imports-baseline\.json|-graph\.ts|\.test\.ts)$
+^apps/server/src/__tests__/fixtures/computer-entry-graph/
+^apps/server/eslint-rules/(sides\.json|computer-wall\.js)$
+^scripts/lib/code-only\.mjs$
 ^apps/server/src/lib/process/
 ^apps/server/src/(http|routes|middleware)/
 ^apps/server/src/services/(connectors|relay|extensions|mesh|browser|session/local-browser|core/browser-registry|session/chat-rows)/

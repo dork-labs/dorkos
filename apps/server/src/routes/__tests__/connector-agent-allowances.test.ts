@@ -16,7 +16,7 @@ import {
   resetHeldStepUpsForTests,
   stepUpActionHash,
 } from '../../services/core/auth/step-up/step-up-holds.js';
-import { requestCodeForHash } from '../../services/core/auth/step-up/request-code.js';
+import { requestCodeForHash } from '../../services/core/request-code/request-code.js';
 import { ConnectorAgentAllowanceError } from '../../services/connectors/access/agent-allowances.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;

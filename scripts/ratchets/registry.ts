@@ -168,6 +168,17 @@ export const RATCHETS: readonly Ratchet[] = [
     prePush: true,
   },
   {
+    name: 'computer-entry-imports',
+    script: 'scripts/computer-entry-imports/check-computer-entry-imports.ts',
+    baselines: ['apps/server/src/__tests__/computer-entry-imports-baseline.json'],
+    // The computer entry's space-side and front-door allow list (spec
+    // computer-side-starts-alone §7.4, Security condition C11): it may only lose
+    // entries, and its space section empties at C23b.
+    owner: 'architecture',
+    takenDownBy: 'DOR-5158',
+    prePush: true,
+  },
+  {
     name: 'in-session-direct',
     script: 'scripts/in-session-direct/check-in-session-direct.ts',
     baselines: ['scripts/in-session-direct/baseline.json'],

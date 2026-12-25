@@ -52,11 +52,11 @@ describe('start-up wires the turn port before its callers can run', () => {
     expect(bodyOf('startup/steps/session-services.ts', 'wireSessionServices')).toContain(
       'wireChatMessaging('
     );
-    expect(bodyOf('startup/compose/computer.ts', 'startSessionServices')).toContain(
+    expect(bodyOf('startup/compose/session-step.ts', 'startSessionServices')).toContain(
       'return wireSessionServices('
     );
     expect(at(boot, 'await wireCoreStores(')).toBeLessThan(
-      at(boot, 'computer.startSessionServices(')
+      at(boot, 'session.startSessionServices(')
     );
   });
 

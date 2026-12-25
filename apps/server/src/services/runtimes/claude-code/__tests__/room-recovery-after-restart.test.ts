@@ -62,6 +62,8 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
   vi.resetModules();
   // What the server's startup registers (DOR-4928), in this fresh module graph.
   (await import('../../../../startup/register-claude-code-facts.js')).registerClaudeCodeFacts();
+  // The fresh module graph's test wiring: boot's rules object and test run ids (C16).
+  const wiring = await import('../../../../__tests__/setup/turn-rules-wiring.js');
   const { query } = await import('@anthropic-ai/claude-agent-sdk');
   const { sdkSimpleText, wrapSdkQuery } = await import('./sdk-scenarios.js');
   const db = await import('@dorkos/db');
@@ -150,10 +152,9 @@ async function boot(p: Paths, ids: Ids, options: BootOptions = {}) {
     .run();
   const identities = initAgentIdentityService(database);
   if (!ids.roomId) await identities.mint({ agentPath: p.home, displayName: 'Fixture' });
-  const events = new SessionEventStore(database);
-  setSessionEventStore(events);
+  setSessionEventStore(new SessionEventStore(database));
   const runtime: ClaudeCodeRuntime = new ClaudeCodeRuntime(p.dorkHome, p.home);
-  runtimeRegistry.register(runtime);
+  wiring.registerWithTestRunIds(runtimeRegistry, runtime);
   runtime.setSessionSettings(runtimeRegistry);
   // The production runner, starting its turns through the turn port's room launch (T10a).
   const productionRunner = directRoomRunner({ waitMs: () => 10000, ceilingMs: () => 15000 });

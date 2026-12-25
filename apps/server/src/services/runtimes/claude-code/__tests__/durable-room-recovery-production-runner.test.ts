@@ -189,6 +189,8 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     const { claudeTranscriptPath } = await import('../sessions/project-slug.js');
     // What the server's startup registers (DOR-4928), in this fresh module graph.
     (await import('../../../../startup/register-claude-code-facts.js')).registerClaudeCodeFacts();
+    // The fresh module graph's test wiring: boot's rules object and test run ids (C16).
+    const wiring = await import('../../../../__tests__/setup/turn-rules-wiring.js');
     const { HandoffTerminalSource } =
       await import('../../../rooms/handoff/handoff-terminal-source.js');
     const { HandoffTerminalNotices } =
@@ -276,7 +278,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     setSessionEventStore(events);
     runtime = new ClaudeCodeRuntime(dorkHome, home);
     ownedRuntimes.push(runtime);
-    runtimeRegistry.register(runtime);
+    wiring.registerWithTestRunIds(runtimeRegistry, runtime);
     runtime.setSessionSettings(runtimeRegistry);
     // The production runner, starting its turns through the turn port's room launch (T10a).
     const productionRunner = directRoomRunner({
@@ -698,7 +700,7 @@ it.each(['eligible', 'paused', 'rejoined', 'independent-reseat'] as const)(
     expect(await runtimeRegistry.getSessionSettings(fresh)).toEqual(oldSettings);
     runtime = new ClaudeCodeRuntime(dorkHome, home);
     ownedRuntimes.push(runtime);
-    runtimeRegistry.register(runtime);
+    wiring.registerWithTestRunIds(runtimeRegistry, runtime);
     runtime.setSessionSettings(runtimeRegistry);
     // Actual final configuration reads this owned account file; no SDK/provider call is allowed.
     await writeFile(

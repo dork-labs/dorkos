@@ -217,7 +217,10 @@ describe('a hand-off from a chat started with only its folder (DOR-5035)', () =>
             runtime.sendMessage.mock.calls.find((call) => call[0] === sessionId)?.[2] as
               { cwd?: string } | undefined
           )?.cwd;
-    runtimeRegistry.register(runtime);
+    // After the module reset: the fresh seam is wired, and the dispatcher's run stands in.
+    const { registerWithTestRunIds } =
+      await import('../../../__tests__/setup/turn-rules-wiring.js');
+    registerWithTestRunIds(runtimeRegistry, runtime);
     runtimeRegistry.setDefault('fake-live');
     const { setSessionAgentSources } = await import('../../core/agent-identity/session-agent.js');
     const { liveRuntimeCwd } = await import('../../core/runtime-seam/live-runtime-cwd.js');

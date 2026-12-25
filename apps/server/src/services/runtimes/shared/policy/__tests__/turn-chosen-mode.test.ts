@@ -1,22 +1,29 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+/**
+ * Every runtime reads a turn's chosen mode from its rules object, and refuses the call when none
+ * matches (spec `computer-side-starts-alone` §5.2, Security's conditions C1, C2 and Q1). There is
+ * no old-bounds fallback: `fallback-census.test.ts` keeps it gone.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { chosenModeWithinCarriedBound, ownLevelBounds } from '@dorkos/shared/turn-rules';
 import { chosenModeOfTurn, setTurnRulesReader } from '../turn-chosen-mode.js';
 import {
   buildTurnRules,
   TURN_RULES_LEASE_MS,
 } from '../../../../core/turn-power/turn-rules/builder.js';
 import {
-  chosenModeWithinOwnBounds,
-  ownLevelBounds,
-} from '../../../../core/turn-power/full-autonomy.js';
-import {
   holdTurnRulesForRun,
   resetTurnRules,
   turnRulesOf,
 } from '../../../../session/turn-port/turn-rules/holder.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../claude-code/runtime-constants.js';
-import { chosenFullAutonomy, clampClaudeMode } from '../../../claude-code/turn-permission.js';
+import {
+  chosenFullAutonomy,
+  clampClaudeMode,
+  gatePermissionMode,
+} from '../../../claude-code/turn-permission.js';
 import { readClaudeToolTurn } from '../../../claude-code/tool-turn/live-tool-turn.js';
+import { carryCeiling } from '../../../claude-code/warm-ceiling.js';
 import { CODEX_CAPABILITIES } from '../../../codex/runtime-constants.js';
 import { CodexSessionRegistry } from '../../../codex/session-registry.js';
 import { prepareCodexTurnSettings } from '../../../codex/tool-turn/prepared-turn-settings.js';
@@ -45,39 +52,36 @@ const hold = (ceiling: TurnPermissionCeiling | undefined, runId = 'run-a') =>
     TURN_RULES_LEASE_MS
   );
 
-// Startup hands the holder's reader in; do the same here.
-beforeAll(() => setTurnRulesReader(turnRulesOf));
-afterAll(() => setTurnRulesReader(null));
+/** The mode within the own bounds of each ceiling in turn: what the object must answer. */
+const ownAnswer = (
+  modes: Parameters<typeof chosenModeWithinCarriedBound>[0],
+  mode: string | undefined,
+  ...bounds: (TurnPermissionCeiling | undefined)[]
+) => bounds.reduce((m, c) => chosenModeWithinCarriedBound(modes, m, c), mode);
+
 afterEach(() => resetTurnRules());
 
-describe("a runtime's chosen mode reads the rules object, or falls back", () => {
-  it('Doe: the object path and the fallback both give the old answer', () => {
+describe("a runtime's chosen mode reads the rules object, or refuses", () => {
+  it('Doe: the object gives the own-bounds answer; no object, or another id, refuses', () => {
     const modes = DOE_CAPABILITIES.permissionModes;
     for (const ceiling of ceilings) {
       for (const mode of [...modes.values.map((entry) => entry.id), undefined]) {
-        const today = chosenModeWithinOwnBounds(modes, mode, ceiling);
-        const turn = {
-          sessionId: 'chat-a',
-          runId: 'run-a',
-          ceiling,
-          fallback: chosenModeWithinOwnBounds,
-        };
-        // No object held: the fallback answers.
-        expect(chosenModeOfTurn(modes, mode, turn)).toBe(today);
+        const turn = { sessionId: 'chat-a', runId: 'run-a', ceiling };
+        expect(chosenModeOfTurn(modes, mode, turn)).toBeUndefined();
         hold(ceiling);
-        expect(chosenModeOfTurn(modes, mode, turn)).toBe(today);
-        // A re-keyed chat id finds no object and falls back.
-        expect(chosenModeOfTurn(modes, mode, { ...turn, sessionId: 'chat-b' })).toBe(today);
+        expect(chosenModeOfTurn(modes, mode, turn)).toEqual({
+          chosenMode: ownAnswer(modes, mode, ceiling),
+        });
+        expect(chosenModeOfTurn(modes, mode, { ...turn, sessionId: 'chat-b' })).toBeUndefined();
         resetTurnRules();
       }
     }
   });
 
-  it('OpenCode: the turn context gives the old answer with and without an object', () => {
+  it('OpenCode: the turn context reads the object, and gives no facts without one', () => {
     const modes = OPENCODE_CAPABILITIES.permissionModes;
     for (const ceiling of ceilings) {
       for (const mode of modes.values.map((entry) => entry.id)) {
-        const today = chosenModeWithinOwnBounds(modes, mode, ceiling);
         const context = (sessionId?: string) => {
           const turn = new OpenCodeToolTurnContext(
             () => true,
@@ -87,22 +91,21 @@ describe("a runtime's chosen mode reads the rules object, or falls back", () => 
             sessionId
           );
           turn.attach(() => undefined);
-          return turn.read()!.chosenMode;
+          return turn.read();
         };
-        expect(context('chat-a')).toBe(today);
+        expect(context('chat-a')).toBeUndefined();
         hold(ceiling);
-        expect(context('chat-a')).toBe(today);
-        expect(context()).toBe(today);
+        expect(context('chat-a')?.chosenMode).toBe(ownAnswer(modes, mode, ceiling));
+        expect(context()).toBeUndefined();
         resetTurnRules();
       }
     }
   });
 
-  it('Codex: the prepared turn gives the old answer with and without an object', async () => {
+  it('Codex: the prepared turn reads the object, and holds no answer without one', async () => {
     const modes = CODEX_CAPABILITIES.permissionModes;
     for (const ceiling of ceilings) {
       for (const mode of modes.values.map((entry) => entry.id)) {
-        const today = chosenModeWithinOwnBounds(modes, mode, ceiling);
         const prepared = async () =>
           (
             await prepareCodexTurnSettings(new CodexSessionRegistry(), undefined, modes, 'chat-a', {
@@ -110,18 +113,17 @@ describe("a runtime's chosen mode reads the rules object, or falls back", () => 
               permissionMode: mode,
               ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
             })
-          ).chosenMode;
-        expect(await prepared()).toBe(today);
+          ).chosen;
+        expect(await prepared()).toBeUndefined();
         hold(ceiling);
-        expect(await prepared()).toBe(today);
+        expect(await prepared()).toEqual({ chosenMode: ownAnswer(modes, mode, ceiling) });
         resetTurnRules();
       }
     }
   });
 
-  it('Claude Code: chosen mode and chosen Full give the old answer with and without an object', () => {
+  it('Claude Code: chosen mode and Full read the object; without one, no facts, never Full', () => {
     const modes = CLAUDE_CODE_CAPABILITIES.permissionModes;
-    // The old chosen-Full read, written out: Full, and still Full under each ceiling's own bounds.
     const oldFull = (mode: string, ...bounds: (TurnPermissionCeiling | undefined)[]) =>
       mode === 'bypassPermissions' &&
       bounds.every((c) => {
@@ -131,8 +133,6 @@ describe("a runtime's chosen mode reads the rules object, or falls back", () => 
     for (const ceiling of ceilings) {
       for (const background of [undefined, { asks: 'always', reach: 'read' } as const]) {
         for (const mode of modes.values.map((entry) => entry.id)) {
-          const today = chosenModeWithinOwnBounds(modes, mode, ceiling, background);
-          const full = oldFull(mode, ceiling, background);
           const session = {
             permissionMode: mode,
             turnPermissionCeiling: ceiling,
@@ -147,88 +147,109 @@ describe("a runtime's chosen mode reads the rules object, or falls back", () => 
               new AbortController().signal,
               () => true,
               sessionId
-            )!.chosenMode,
+            )?.chosenMode,
             full: chosenFullAutonomy(session, sessionId),
           });
-          expect(read('chat-a')).toEqual({ chosen: today, full });
+          expect(read('chat-a')).toEqual({ chosen: undefined, full: false });
           hold(ceiling);
-          expect(read('chat-a')).toEqual({ chosen: today, full });
-          expect(read()).toEqual({ chosen: today, full });
+          expect(read('chat-a')).toEqual({
+            chosen: ownAnswer(modes, mode, ceiling, background),
+            full: oldFull(mode, ceiling, background),
+          });
+          expect(read()).toEqual({ chosen: undefined, full: false });
           resetTurnRules();
         }
       }
     }
   });
-
-  it('reads the object at its own bound and falls back at another', () => {
-    const modes = OPENCODE_CAPABILITIES.permissionModes;
-    const turn = {
-      sessionId: 'chat-a',
-      runId: 'run-a',
-      ceiling: EDIT,
-      fallback: () => 'from-fallback',
-    };
-    hold(EDIT);
-    expect(chosenModeOfTurn(modes, 'bypassPermissions', turn)).not.toBe('from-fallback');
-    hold(undefined);
-    expect(chosenModeOfTurn(modes, 'bypassPermissions', turn)).toBe('from-fallback');
-  });
 });
 
-describe('a held object answers only for its own chat, run and time', () => {
+describe('a held object answers only for its own chat, run, bound and time (C2)', () => {
   const modes = OPENCODE_CAPABILITIES.permissionModes;
-  const turn = {
-    sessionId: 'chat-a',
-    runId: 'run-a',
-    ceiling: EDIT,
-    fallback: () => 'from-fallback',
-  };
-  const fromObject = (t: typeof turn & { runId?: string }, now?: number) =>
-    chosenModeOfTurn(modes, 'bypassPermissions', t, now) !== 'from-fallback';
+  const turn = { sessionId: 'chat-a', runId: 'run-a', ceiling: EDIT };
+  const answers = (
+    t: { sessionId: string; runId?: string; ceiling: typeof EDIT | undefined },
+    now?: number
+  ) => chosenModeOfTurn(modes, 'bypassPermissions', t, now) !== undefined;
 
   it('refuses an object past its notAfter, in the reader and in the holder', () => {
     hold(EDIT);
-    const { notAfter } = turnRulesOf('chat-a')!;
-    expect(fromObject(turn, notAfter - 1)).toBe(true);
-    expect(fromObject(turn, notAfter)).toBe(false);
-    expect(turnRulesOf('chat-a', notAfter)).toBeUndefined();
-    // The holder dropped it, so even an earlier clock finds nothing now.
-    expect(turnRulesOf('chat-a', notAfter - 1)).toBeUndefined();
+    const { notAfter } = turnRulesOf('chat-a', 'run-a')!;
+    expect(answers(turn, notAfter - 1)).toBe(true);
+    expect(answers(turn, notAfter)).toBe(false);
+    expect(turnRulesOf('chat-a', 'run-a', notAfter)).toBeUndefined();
+    expect(turnRulesOf('chat-a', 'run-a', notAfter - 1)).toBeUndefined();
   });
 
-  it('refuses an object for another run', () => {
+  it('refuses at another run, another bound, or with no run id', () => {
     hold(EDIT);
-    expect(fromObject(turn)).toBe(true);
-    expect(fromObject({ ...turn, runId: 'run-b' })).toBe(false);
+    expect(answers(turn)).toBe(true);
+    expect(answers({ ...turn, runId: 'run-b' })).toBe(false);
+    expect(answers({ ...turn, ceiling: undefined })).toBe(false);
+    expect(answers({ sessionId: 'chat-a', ceiling: EDIT })).toBe(false);
   });
 
-  it('falls back to the old reader for a send with no run id, or an object with none', () => {
+  it('refuses an object a reader returns for another chat or run', () => {
     hold(EDIT);
-    const { runId: _omit, ...noRun } = turn;
-    expect(fromObject(noRun as typeof turn)).toBe(false);
-    holdTurnRulesForRun(
-      buildTurnRules({ computerId: 'computer-a', sessionId: 'chat-a', permissionCeiling: EDIT }),
-      TURN_RULES_LEASE_MS
-    );
-    expect(turnRulesOf('chat-a')).not.toHaveProperty('runId');
-    expect(fromObject(turn)).toBe(false);
-    expect(fromObject(noRun as typeof turn)).toBe(false);
-  });
-
-  it('refuses an object a reader returns for another chat', () => {
-    hold(EDIT);
-    setTurnRulesReader(() => turnRulesOf('chat-a'));
-    expect(fromObject({ ...turn, sessionId: 'chat-b' })).toBe(false);
+    setTurnRulesReader(() => turnRulesOf('chat-a', 'run-a'));
+    expect(answers({ ...turn, sessionId: 'chat-b' })).toBe(false);
+    expect(answers({ ...turn, runId: 'run-b' })).toBe(false);
     setTurnRulesReader(turnRulesOf);
   });
 
-  it("lets go of a run's object only for that run", () => {
-    const releaseA = hold(EDIT);
-    const releaseB = hold(EDIT, 'run-b');
-    releaseA();
-    expect(turnRulesOf('chat-a')?.runId).toBe('run-b');
-    releaseB();
-    expect(turnRulesOf('chat-a')).toBeUndefined();
-    expect(fromObject(turn)).toBe(false);
+  it('with no reader wired, every read refuses', () => {
+    hold(EDIT);
+    setTurnRulesReader(null);
+    expect(answers(turn)).toBe(false);
+    setTurnRulesReader(turnRulesOf);
+  });
+});
+
+describe('background work keeps the bound of the turn that started it (C1)', () => {
+  it("a stranger's helper, still running into the owner's Full turn, is still clamped", () => {
+    const agentAsk = { asks: 'always', reach: 'read' } as const;
+    // A stranger's turn, at the agent's Ask level and a stranger's hold, starts a helper.
+    const strangerCeiling: TurnPermissionCeiling = [agentAsk, 'runtime-default'];
+    const session: {
+      permissionMode: string;
+      turnPermissionCeiling?: TurnPermissionCeiling;
+      backgroundPermissionCeiling?: TurnPermissionCeiling;
+      turnRunId: string;
+      eventQueue: unknown[];
+    } = {
+      permissionMode: 'bypassPermissions',
+      turnPermissionCeiling: strangerCeiling,
+      turnRunId: 'run-stranger',
+      eventQueue: [],
+    };
+    // The stranger's turn is dispatched on a fresh process, and starts its helper.
+    session.backgroundPermissionCeiling = carryCeiling(session, {
+      quietness: () => ({ quiet: true }),
+    });
+    // The owner's Full turn begins on the same warm process while the helper still works.
+    session.turnPermissionCeiling = undefined;
+    session.backgroundPermissionCeiling = carryCeiling(session, {
+      quietness: () => ({ quiet: false }),
+    });
+    session.turnRunId = 'run-owner';
+    hold(undefined, 'run-owner');
+    expect(session.backgroundPermissionCeiling).toEqual(strangerCeiling);
+
+    // The helper's tool call: the owner's object answers for the owner's turn, but the bound the
+    // helper carries still holds the gate, the running mode and the chosen mode.
+    const clamped = clampClaudeMode('bypassPermissions', strangerCeiling);
+    expect(clamped).not.toBe('bypassPermissions');
+    expect(gatePermissionMode(session)).toBe(clamped);
+    const facts = readClaudeToolTurn(
+      session as never,
+      { permissionMode: 'bypassPermissions', sdkPermissionMode: 'bypassPermissions' },
+      new AbortController().signal,
+      () => true,
+      'chat-a'
+    )!;
+    expect(facts.effectiveMode).toBe(clamped);
+    expect(facts.chosenMode).toBe(clampClaudeMode('bypassPermissions', agentAsk));
+    expect(facts.chosenMode).not.toBe('bypassPermissions');
+    expect(chosenFullAutonomy(session, 'chat-a')).toBe(false);
   });
 });

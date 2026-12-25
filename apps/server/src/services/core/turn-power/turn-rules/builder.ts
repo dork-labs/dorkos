@@ -13,8 +13,13 @@
  * @module services/core/turn-power/turn-rules/builder
  */
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { TURN_RULES_LABEL, deepFreeze, type TurnRules } from '@dorkos/shared/turn-rules';
-import { choseFullAutonomy, ownLevelBounds } from '../full-autonomy.js';
+import {
+  TURN_RULES_LABEL,
+  deepFreeze,
+  ownLevelBounds,
+  type TurnRules,
+} from '@dorkos/shared/turn-rules';
+import { choseFullAutonomy } from '../full-autonomy.js';
 import {
   NO_MARKS,
   marksOfCeiling,

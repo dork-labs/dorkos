@@ -234,6 +234,22 @@ describe('rooms.update_canvas_diff answers as its hand route did', () => {
   );
 });
 
+// Security on #6210: with login off and an owner present, a real API key is a program, not the
+// person, so it never puts a reviewed file back, on either door.
+it('refuses a real API key with login off, on both doors', async () => {
+  const documentId = notADiff[roomA]!;
+  const rest = await install
+    .asProgramKeyLoginOff('put', `/api/rooms/${roomA}/canvas/documents/${documentId}/diff`)
+    .send(GOOD);
+  const invoke = await install
+    .asProgramKeyLoginOff('post', '/api/capabilities/rooms.update_canvas_diff/invoke')
+    .send({ roomId: roomA, documentId, ...GOOD });
+  // The room caller asks a program for the person's session before anything else.
+  for (const res of [rest, invoke]) {
+    expect([res.status, res.body.code]).toEqual([401, 'person_session_required']);
+  }
+});
+
 describe('the audit rows', () => {
   // Ana is not in the test mesh, so the log names her by her folder's digest.
   const ANA_ACCOUNT = `unregistered:${createHash('sha256').update(ANA_PATH, 'utf8').digest('hex').slice(0, 16)}`;
