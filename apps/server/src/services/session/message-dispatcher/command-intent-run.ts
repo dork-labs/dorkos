@@ -19,7 +19,7 @@ import type { SessionStateProjector } from '../session-state-projector.js';
 import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
 import { failureLine } from '../turn-port/failure-line.js';
 import { watchPersonWaits } from './person-wait.js';
-import { acceptRun, reportRun } from './run-feed.js';
+import { acceptRun, reportRun, reportStart, startNotSaved } from './run-feed.js';
 
 /** What a command intent's run hears from its dispatch. */
 export interface CommandIntentRun {
@@ -54,16 +54,21 @@ export function commandIntentRun(
   return {
     runId,
     onTurnStart: (seq) => {
+      try {
+        reportStart({
+          kind: 'started',
+          runId,
+          sessionId: queueKeyOf(sessionId),
+          openedBy: 'caller',
+          runtime: runtimeType,
+          runtimeTurnRef: seq,
+          ...folderAgentField(projector.cwd),
+        });
+      } catch (err) {
+        startNotSaved(runId);
+        throw err;
+      }
       opened = true;
-      reportRun({
-        kind: 'started',
-        runId,
-        sessionId: queueKeyOf(sessionId),
-        openedBy: 'caller',
-        runtime: runtimeType,
-        runtimeTurnRef: seq,
-        ...folderAgentField(projector.cwd),
-      });
       stopWaits = watchPersonWaits(runId, projector.sessionId);
     },
     settled: () => {

@@ -31,6 +31,7 @@ import {
   emitQueueUpdate,
   listQueuedMessages,
 } from './message-dispatcher.js';
+import { stopStartingTurns } from './message-dispatcher/starting-turns.js';
 
 /**
  * Whether `messageId` is waiting on `sessionId` right now.
@@ -180,6 +181,8 @@ export function clearQueuedMessages(sessionId: string): QueuedMessage[] {
     if (removed.length > 0) emitQueueUpdate(sessionId);
     return removed;
   }
+  // A turn still starting has nothing in its runtime to interrupt yet.
+  stopStartingTurns(sessionId);
   const store = getMessageQueueStore();
   if (!store) return [];
   const queueKey = queueKeyOf(sessionId);

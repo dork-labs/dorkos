@@ -33,6 +33,7 @@ import {
   sweptWhileLaunching,
   buildTurnDeps,
 } from './state.js';
+import { watchStart } from './starting-turns.js';
 import { endStoppedLaunch, holdInQueue, reparkBehindLiveRun, returnToQueue } from './park.js';
 import { rearmLockWaiters, schedulePump } from './pump.js';
 import {
@@ -220,6 +221,7 @@ export function launchDispatch(
   // id behind, and each of them hands the message back to `pending` (or to
   // nobody, if it ran) in the same synchronous beat.
   launching.add(messageId);
+  const start = watchStart(messageId, sessionKey);
   joinWaitingChatRows(sessionKey, messageId);
   const clearIfOurs = (opts?: { keepHold?: true }): void => {
     // A launch that started no turn: its words go back in line (transition 8),
@@ -229,6 +231,7 @@ export function launchDispatch(
     if (plan.runId !== undefined && plan.turn.protectedTurn) forgetLine(plan.runId);
     if (plan.runId !== undefined && opts?.keepHold !== true) releaseRun(plan.runId);
     launching.delete(messageId);
+    start.done();
     if (inFlight.get(sessionKey)?.token === token) inFlight.delete(sessionKey);
     schedulePump(sessionKey);
   };
@@ -273,6 +276,7 @@ export function launchDispatch(
     started = triggerTurn({
       sessionId: plan.sessionId,
       ...checkRunSend(plan, !getMessageQueueStore()?.get(messageId)),
+      startWatch: start,
       ...(turn.turnStarter !== undefined ? { turnStarter: turn.turnStarter } : {}),
       ...(turn.wordsFrom !== undefined ? { wordsFrom: turn.wordsFrom } : {}),
       clientId,

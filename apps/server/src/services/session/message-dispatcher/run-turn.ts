@@ -23,7 +23,7 @@ import { runAgentOf } from '../turn-port/index.js';
 import { restoreDraftRow } from '../turn-port/restart-rows.js';
 import { folderAgentField } from '../turn-port/facts.js';
 import { failureLine } from '../turn-port/failure-line.js';
-import { feedRun, reportRun } from './run-feed.js';
+import { feedRun, reportRun, reportStart, startNotSaved } from './run-feed.js';
 import type { DispatchPlan } from './types.js';
 
 /**
@@ -37,14 +37,28 @@ function together(fn: () => void): void {
   else fn();
 }
 
+/** Turns whose start could not be saved: they never ran, so their run is cancelled at settle. */
+const neverStarted = new WeakSet<DispatchPlan>();
+
 /**
  * `turn_start`: the run is `started` (7, or 4 and 7 for a run still
  * `queued`) and its row is kept out of line, in one transaction.
  *
  * @param plan - The message whose turn started
  * @param seq - The `seq` of the turn's `turn_start`
+ * @throws When the start could not be saved, so the turn must not run.
  */
 export function recordTurnStart(plan: DispatchPlan, seq: number): void {
+  try {
+    saveTurnStart(plan, seq);
+  } catch (err) {
+    neverStarted.add(plan);
+    throw err;
+  }
+}
+
+/** The one transaction of {@link recordTurnStart}. */
+function saveTurnStart(plan: DispatchPlan, seq: number): void {
   together(() => {
     if (plan.runId !== undefined) {
       // The same folder the turn's DorkOS tools are bound to (`tools.agentPath`), so the run's
@@ -55,7 +69,7 @@ export function recordTurnStart(plan: DispatchPlan, seq: number): void {
       if (plan.turn.forAgent !== undefined && agentId === undefined) {
         logger.warn('[runs] a dispatched run could not record its agent', { runId: plan.runId });
       }
-      reportRun({
+      reportStart({
         kind: 'started',
         runId: plan.runId,
         sessionId: queueKeyOf(plan.sessionId),
@@ -123,6 +137,12 @@ export function recordTurnSettled(
   reason: string | undefined,
   restoreCommand = false
 ): void {
+  if (neverStarted.has(plan)) {
+    // The chat already said so. Its row goes too, or it would run later unasked.
+    if (plan.runId !== undefined) startNotSaved(plan.runId);
+    getMessageQueueStore()?.remove(plan.messageId);
+    return;
+  }
   const refused = reason !== undefined && reason !== TURN_NO_ANSWER && reason.length > 0;
   const ending = refused ? 'refused' : outcome === 'ok' ? 'completed' : 'failed';
   // A failed turn's line, from the error its projector last held (§3.4.1).

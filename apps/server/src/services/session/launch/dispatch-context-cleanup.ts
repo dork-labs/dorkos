@@ -70,6 +70,24 @@ export class DispatchContextCleanup {
   }
 
   /**
+   * Put every taken note back for the next turn, by {@link cleanup}'s rule. On its own, for a
+   * turn that is shown but never sent: it still holds the chat until it ends.
+   */
+  restoreNotes(): void {
+    const { sessionId, turnKey } = this.owner;
+    if (!this.runtimeAttempted) {
+      for (const entry of this.staged.splice(0))
+        holdStagedContext(sessionId, entry.data.text, randomUUID());
+    }
+    if (this.owedWarning !== null) restoreContextWarning(turnKey(), this.owedWarning);
+    if (this.owedCutoff !== null) restoreTurnCutoff(turnKey(), this.owedCutoff);
+    if (this.owedTimers !== null) restoreTimersStopped(turnKey(), this.owedTimers);
+    if (this.owedBackground !== null) restoreBackgroundStopped(turnKey(), this.owedBackground);
+    this.settleNewSince();
+    this.settleNewSince = () => {};
+  }
+
+  /**
    * Finish an attempt that did not become a turn. A person's staged notes go back only when the
    * runtime was never invoked: an ambiguous invocation may have read them, and a repeat is worse
    * than a loss. DorkOS's own notes (the context warning, the cutoff, the stopped timers, what is
@@ -79,17 +97,9 @@ export class DispatchContextCleanup {
   cleanup(): void {
     if (this.cleaned) return;
     this.cleaned = true;
-    const { sessionId, turnKey, release, endSpan } = this.owner;
+    const { turnKey, release, endSpan } = this.owner;
     try {
-      if (!this.runtimeAttempted) {
-        for (const entry of this.staged)
-          holdStagedContext(sessionId, entry.data.text, randomUUID());
-      }
-      if (this.owedWarning !== null) restoreContextWarning(turnKey(), this.owedWarning);
-      if (this.owedCutoff !== null) restoreTurnCutoff(turnKey(), this.owedCutoff);
-      if (this.owedTimers !== null) restoreTimersStopped(turnKey(), this.owedTimers);
-      if (this.owedBackground !== null) restoreBackgroundStopped(turnKey(), this.owedBackground);
-      this.settleNewSince();
+      this.restoreNotes();
     } finally {
       uiTurnFacts.endTurn(turnKey());
       release();

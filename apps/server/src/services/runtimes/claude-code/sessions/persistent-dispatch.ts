@@ -152,7 +152,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import { enrichDeliveredContent } from '../enrich-content.js';
 import { SESSIONS } from '../../../../config/constants.js';
-import { turnNotStarted } from '../../../session/launch/turn-not-started.js';
+import { stoppedBeforeStart, turnNotStarted } from '../../../session/launch/turn-not-started.js';
 import { explainRefusedDispatch, openWindowWaitingForSlot } from './slot-wait/open-turn-window.js';
 import { waitsBehindReclaimGrace, warmPoolOptions } from './slot-wait/warm-pool-options.js';
 import { logger } from '../../../../lib/logger.js';
@@ -208,7 +208,7 @@ import type { SessionBundle, PersistentDispatchArgs } from './dispatch/state.js'
 export type { PersistentDispatchArgs } from './dispatch/state.js';
 import { drainUnprojected } from './dispatch/unprojected-window.js';
 import { openTurnsForAsks } from './dispatch/asks-between-turns.js';
-import { resetPerTurnState } from './dispatch/per-turn-state.js';
+import { beginTurnOf } from './dispatch/per-turn-state.js';
 import { endSessionTimers, reportWorkEnded } from './dispatch/session-timers.js';
 
 /**
@@ -527,14 +527,10 @@ export class PersistentDispatch {
     const { sessionId, content, session, opts, messageOpts } = args;
     const key = this.sessionKeyOf(sessionId);
     session.lastActivity = Date.now();
-    // The per-turn resets wait for the handshake's answer: an attempt held for
-    // background work is no turn, and must not wipe the state of the one that
-    // ran before it (`beginTurn`).
+    // The per-turn resets wait for the handshake's answer: an attempt held is no turn, and
+    // must not wipe the state of the one before it (`beginTurn`).
     const handshake = messageOpts?.dispatchHold;
-    const beginTurn = (): void => {
-      resetPerTurnState(session);
-      handshake?.proceed();
-    };
+    const beginTurn = () => beginTurnOf(session, handshake);
 
     // The ONE cwd resolution, handed to the gate below AND to the launcher
     // through the plan — the identity `dispatch-boundary.ts` requires, and the
@@ -718,7 +714,7 @@ export class PersistentDispatch {
       bundle.holdOutstanding = false;
       bundle.switchRequested = false;
     }
-    beginTurn();
+    const begun = beginTurn();
     if (reuse.action === 'replace') {
       logger.info('[persistent-dispatch] replacing a warm process', {
         session: sessionId,
@@ -772,6 +768,9 @@ export class PersistentDispatch {
     yield* deliverStatusEvents(plan);
 
     let window: TurnWindow;
+    // No words before the start is recorded (D20); waited past every use of `reuse`, so none is stale.
+    await begun;
+    if (handshake?.stopAsked?.()) return yield* stoppedBeforeStart(sessionId);
     // One id across a retry, so the windower correlates the same message.
     const messageId = messageOpts?.messageId ?? randomUUID();
     try {
@@ -792,10 +791,9 @@ export class PersistentDispatch {
         // Cleared once the window is open or the dispatch is refused, in both
         // cases through the `finally`.
         bundle.booting = true;
-        // Whatever ended the LAST process is this turn's business only if it
-        // happens again to this one. Cleared here rather than at the top of
-        // `dispatch` because `bundle` is not resolved until `acquire` above,
-        // and a `replaceProcess` can hand back a different one.
+        // Whatever ended the LAST process is this turn's business only if it happens again to
+        // this one. Cleared here, not at the top of `dispatch`: `bundle` is only resolved by
+        // `acquire` above, and a `replaceProcess` can hand back a different one.
         bundle.closedByStop = false;
         bundle.slotWait = { notify: onWaiting, personTurn: !waitsBehindReclaimGrace(messageOpts) };
         // A launch already waiting (a stage warmed this session) was told

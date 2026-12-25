@@ -1430,11 +1430,17 @@ export interface MessageOpts extends SessionSettings {
 }
 
 /**
- * The two answers a runtime gives {@link MessageOpts.dispatchHold}.
+ * The two answers a runtime gives {@link MessageOpts.dispatchHold}, and the
+ * last question it asks before it sends the words.
  */
 export interface DispatchHoldHandshake {
-  /** The turn may start: nothing running would be ended by it. */
-  proceed(): void;
+  /** The turn may start. Await it before sending the words: it settles once the turn is recorded (D20). */
+  proceed(): void | Promise<void>;
+  /**
+   * Ask once, last, just before the words go out. True: a person stopped the
+   * turn while it was starting, so send nothing and end it as stopped.
+   */
+  stopAsked?(): boolean;
   /**
    * Starting the turn now would end background work: keep the message queued.
    *

@@ -138,14 +138,20 @@ export class FakeAgentRuntime implements AgentRuntime {
       return;
     }
     this.holdsOutstanding.delete(sessionId);
-    opts?.dispatchHold?.proceed();
     const scenario = this._scenarios[this._scenarioIndex];
-    if (!scenario) return;
+    if (!scenario) return void (await opts?.dispatchHold?.proceed());
     this._scenarioIndex++;
     // Counted for `isTurnOpen`, as a real runtime counts its own turns: one
     // opened by a caller that bypassed the dispatcher is still open here.
     this.openTurns.set(sessionId, (this.openTurns.get(sessionId) ?? 0) + 1);
     try {
+      await opts?.dispatchHold?.proceed();
+      if (opts?.dispatchHold?.stopAsked?.()) {
+        const ended = { terminalReason: 'stopped_before_start', stopWasRequested: true };
+        yield { type: 'session_status', data: { sessionId, ...ended } };
+        yield { type: 'done', data: { sessionId } };
+        return;
+      }
       yield* scenario(content);
     } finally {
       const open = (this.openTurns.get(sessionId) ?? 1) - 1;

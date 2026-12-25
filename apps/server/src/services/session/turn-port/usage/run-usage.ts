@@ -203,7 +203,7 @@ export function noteHolds(opts: MessageOpts, meter: RunUsageMeter): MessageOpts 
   return {
     ...opts,
     dispatchHold: {
-      proceed: () => handshake.proceed(),
+      ...handshake,
       hold: (waitingOn) => {
         const isHeld = handshake.hold(waitingOn);
         if (isHeld) meter.noteHeld();

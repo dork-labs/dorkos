@@ -43,6 +43,7 @@ import {
 } from '@dorkos/shared/session-stream';
 import { EVENT_LOG_MAX_EVENTS } from './replay/event-log.js';
 import { parsePayload } from './replay/session-event-row.js';
+import { readUnsentTurnRows } from './replay/unsent-turn-rows.js';
 import {
   readUnresolvedInteractions,
   type UnresolvedInteractionRow,
@@ -494,6 +495,11 @@ export class SessionEventStore {
         });
     }
     return starts;
+  }
+
+  /** The turns whose words never reached the agent: see `replay/unsent-turn-rows.ts`. */
+  readUnsentTurns(sessionId: string): SessionEvent[] {
+    return readUnsentTurnRows(this.db, sessionId);
   }
 
   /**

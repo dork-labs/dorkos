@@ -58,6 +58,7 @@ import { recordPhantomCancellation } from '../../../telemetry/phantom-cancellati
 // rather than restated so the loop's idea of "a window is open" cannot drift
 // from the normalizer's (DOR-1244).
 import { TURN_REOPENING_STREAM_EVENT_TYPES } from '../../../session/session-event-normalizer.js';
+import { stoppedBeforeStart } from '../../../session/launch/turn-not-started.js';
 import { describeAuthError, detectAuthError } from '@dorkos/shared/runtime-error-classification';
 import { CLAUDE_CODE_RUNTIME_TYPE } from '../sdk/sdk-error-mapping.js';
 import { isTurnActivity } from '../sessions/records/turn-activity.js';
@@ -181,6 +182,8 @@ export async function* executeSdkQuery(
   // The swap a credits launch made is saved only once its notice has gone out
   // (`deliverStatusEvents`), so a turn that never gets this far saves nothing.
   yield* deliverStatusEvents(resolved);
+  if (retryDepth === 0 && messageOpts?.dispatchHold?.stopAsked?.())
+    return yield* stoppedBeforeStart(sessionId);
 
   // Hold the input stream open so the subprocess survives past the result message
   // and can answer getContextUsage() (closed below once the turn completes).
