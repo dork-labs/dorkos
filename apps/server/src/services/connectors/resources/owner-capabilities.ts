@@ -66,6 +66,7 @@ import type { AllowanceTeamReadDeps } from '../access/allowance-teams.js';
 import { ConnectorGrantExclusionError } from '../access/grant-exclusions.js';
 import { ConnectorAgentRequestError } from '../agent-request-service.js';
 import { ConnectorSubscriptionError } from '../events/subscription-store.js';
+import type { ConnectionEventDoorDeps } from '../events/owner-event-capabilities.js';
 import { ConnectorManagementReviewError } from '../management-review-service.js';
 import { ConnectorReconciliationError } from '../reconciliation/reconciliation-error.js';
 
@@ -96,6 +97,8 @@ export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
   readonly cloudRefusalCode: (error: unknown) => string | undefined;
   /** What the person's team picker reads an agent's teams through; absent, none are listed. */
   readonly teamReads?: AllowanceTeamReadDeps;
+  /** A connection's notifications (`events/owner-event-capabilities.ts`); absent, a fault. */
+  readonly events?: ConnectionEventDoorDeps;
 }
 
 /** The services the composition root holds, under the names it holds them by. */

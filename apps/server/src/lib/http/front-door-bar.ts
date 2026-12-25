@@ -37,7 +37,7 @@ import { isAtThisComputer, isOnEncryptedConnection } from '../../services/core/a
  * @param facts - The real inbound request's facts.
  * @returns The refusal's problem, or `undefined` when the caller may go on.
  */
-export function refuseRemoteAccessChange(facts: RequestFacts): Problem | undefined {
+function refuseRemoteAccessChange(facts: RequestFacts): Problem | undefined {
   const cookieRefusal = requireOperatorCookieUnderLogin(facts, 'remote access');
   if (cookieRefusal) {
     return problemBody('person_only', {

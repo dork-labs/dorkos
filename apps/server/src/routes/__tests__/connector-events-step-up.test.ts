@@ -10,6 +10,7 @@ import {
   type ConnectorEventsRouterDeps,
 } from '../connector-events.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { withOwnerDoors } from './connector-owner-doors.js';
 import { peekHeldStepUp } from '../../services/core/auth/step-up/step-up-holds.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
@@ -68,28 +69,26 @@ describe('notification confirmation', () => {
     })),
   };
   const subscriptions = { discover: vi.fn(), remove: vi.fn(async () => undefined) };
-  const owner = frontDoorStepUpHarness(() => [
-    {
-      path: '/api/connectors',
-      routes: createConnectorEventsRoutes({
-        store,
-        subscriptions,
-        grants,
-        settings,
-        managed: { reconcile: vi.fn(async () => false) },
-        miniApps: {
-          mayReceive: () => true,
-          dorkBotId: () => 'agent-dorkbot',
-          nameOf: (id: string) => ({ 'pr-lookout': 'PR Lookout' })[id],
-          receiversFor: () => [],
-          holdsReadGrant: () => true,
-        },
-        resolveOwner: () => OWNER,
-        loginEnabled: () => true,
-        trustedOrigins: () => [ORIGIN],
-      } as unknown as ConnectorEventsRouterDeps),
-    },
-  ]);
+  // The hand routes, with the notification doors the mount serves beside them (DOR-4978).
+  const owner = frontDoorStepUpHarness(() =>
+    withOwnerDoors(createConnectorEventsRoutes, {
+      store,
+      subscriptions,
+      grants,
+      settings,
+      managed: { reconcile: vi.fn(async () => false) },
+      miniApps: {
+        mayReceive: () => true,
+        dorkBotId: () => 'agent-dorkbot',
+        nameOf: (id: string) => ({ 'pr-lookout': 'PR Lookout' })[id],
+        receiversFor: () => [],
+        holdsReadGrant: () => true,
+      },
+      resolveOwner: () => OWNER,
+      loginEnabled: () => true,
+      trustedOrigins: () => [ORIGIN],
+    } as unknown as ConnectorEventsRouterDeps)
+  );
   beforeEach(() => {
     vi.clearAllMocks();
   });

@@ -31,6 +31,11 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.get_connection': 'account-decision',
   'connectors.disconnect_connection': 'account-decision',
   'connectors.pause_connection': 'account-decision',
+  // A connection's notifications (DOR-5520).
+  'connectors.list_event_definitions': 'account-decision',
+  'connectors.list_event_subscriptions': 'account-decision',
+  'connectors.get_event_source': 'account-decision',
+  'connectors.remove_event_subscription': 'account-decision',
   // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
   'connectors.list_agent_allowances': 'account-decision',
   'connectors.list_allowance_teams': 'account-decision',
@@ -125,6 +130,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'relay.remove_dead_letters': 'account-owner',
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
   'remote-access.withdraw': 'front-door',
+  'remote-access.start_setup': 'front-door',
+  'remote-access.select_mode': 'front-door',
   'mcp.set_global_server_access': 'front-door',
   'permissions.set_preset': 'decision-authority',
   'permissions.set_defaults': 'decision-authority',

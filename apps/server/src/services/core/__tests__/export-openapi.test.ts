@@ -106,7 +106,8 @@ describe('export-openapi', () => {
       '204'
     );
     const source = paths[`${prefix}/source`];
-    expect(Object.keys(source ?? {})).toEqual(['get', 'put']);
+    // The read is on the mount and the write a hand route, so which comes first is not the point.
+    expect(Object.keys(source ?? {}).sort()).toEqual(['get', 'put']);
     expect(source?.put?.description).toContain('byo_webhook');
     expect(JSON.stringify(source?.get?.responses)).toContain('setupMode');
     expect(JSON.stringify(source?.get?.responses)).not.toContain('webhookSecret');

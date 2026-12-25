@@ -20,6 +20,7 @@ import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { connectionAccountDomain } from '../../services/connectors/owner-accounts/owner-account-capabilities.js';
 import { connectionManagementDomain } from '../../services/connectors/resources/owner-management-capabilities.js';
 import { connectionAllowanceDomain } from '../../services/connectors/owner-access/agent-allowance-capabilities.js';
+import { connectionEventDomain } from '../../services/connectors/events/owner-event-capabilities.js';
 import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
 import { NOT_FROM_THIS_DEVICE } from '../../services/connectors/resources/owner-refusals.js';
 import { NETWORK_RAISE_REFUSAL } from '../../services/core/auth/sessions/network-raise-guard.js';
@@ -120,19 +121,26 @@ const deps = {
 
 const owner = frontDoorStepUpHarness(() => {
   const registry = composeRegistry(
-    [connectionAccountDomain, connectionManagementDomain, connectionAllowanceDomain],
+    [
+      connectionAccountDomain,
+      connectionManagementDomain,
+      connectionAllowanceDomain,
+      connectionEventDomain,
+    ],
     {
       logger: noopLogger,
       connectionOwnerDeps: {
         cloudRefusalCode: managedCloudRefusalCode,
         ...deps,
+        events,
       } as unknown as ConnectionOwnerDeps,
     }
   );
   return [
     ...withOwnerDoors(
       createConnectorWritesBackRoutes,
-      deps as unknown as ConnectorWritesBackRouterDeps
+      deps as unknown as ConnectorWritesBackRouterDeps,
+      { events } as unknown as Partial<ConnectionOwnerDeps>
     ),
     {
       path: '/api/connectors',
@@ -259,6 +267,28 @@ describe('the owner-lowers rule on the moved pause', () => {
       detail: NETWORK_OWNER_LOWERS_REFUSAL,
     });
     expect(lifecycle.pause).not.toHaveBeenCalled();
+  });
+
+  it('refuses removing an app’s updates from a held device on the REST path', async () => {
+    const res = await owner.call('delete', `${C}/events/subscriptions/subscription-a`, 'lan', true);
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({
+      code: 'not_from_network',
+      detail: NETWORK_OWNER_LOWERS_REFUSAL,
+    });
+    expect(events.subscriptions.remove).not.toHaveBeenCalled();
+  });
+
+  it('refuses removing an app’s updates from a held device on /invoke', async () => {
+    const res = await owner
+      .call('post', '/api/capabilities/connectors.remove_event_subscription/invoke', 'lan', true)
+      .send({ connectionId: 'connection-a', subscriptionId: 'subscription-a' });
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({
+      code: 'not_from_network',
+      detail: NETWORK_OWNER_LOWERS_REFUSAL,
+    });
+    expect(events.subscriptions.remove).not.toHaveBeenCalled();
   });
 
   it('keeps the mount’s lowers-power check on /invoke too', async () => {

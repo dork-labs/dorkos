@@ -7,7 +7,7 @@
  */
 import path from 'node:path';
 import type { Db } from '@dorkos/db';
-import type { ConnectorEventMiniApps } from '../../../routes/connector-events.js';
+import type { ConnectorEventMiniApps } from '../../../services/connectors/events/event-receivers.js';
 import type { AppEventDelivery } from '../../../services/connectors/events/app-delivery.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import {

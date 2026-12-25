@@ -113,7 +113,6 @@ import { withRelayPrechecks } from '../routes/relay-prechecks.js';
 import roomRoutes from '../routes/rooms.js';
 import { setHandleRenameActivity } from '../services/rooms/handles/rename-author-handle.js';
 import { createDirectChatRoutes } from '../routes/direct-chats.js';
-import { createRemoteAccessRoutes } from '../routes/remote-access.js';
 import { createSessionRelayRoutes } from '../routes/session-relay.js';
 import { createPersonSessionRoutes } from '../routes/person-session.js';
 import { askForPersonBeforeTaskWrite } from './person-session-refusal.js';
@@ -416,7 +415,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
   // Owner-only front doors (tunnel, remote access, DorkOS account), behind the same chain.
   app.route('/api/tunnel', tunnelRoutes);
-  app.route('/api/remote-access', createRemoteAccessRoutes());
   app.route('/api/lan-access', createLanAccessRoutes());
   app.route('/api/cloud', cloudRoutes);
   // Settings → Backups: its own group, beside config (DOR-4253).

@@ -118,10 +118,10 @@ const MAX_POLL_BACKOFF_MS = 60_000;
 const POLL_JITTER_MS = 1_000;
 
 /** What Cloud knows after a withdrawal. */
-export type CloudCleanup = 'done' | 'may_remain';
+type CloudCleanup = 'done' | 'may_remain';
 
 /** What the coordinator touches, injectable for tests. */
-export interface ManagedRemoteCoordinatorDeps {
+interface ManagedRemoteCoordinatorDeps {
   availability: Pick<ManagedAvailability, 'enabled' | 'read' | 'markAbsent' | 'invalidate'>;
   captureContext: () => CloudV1Context | null;
   resolveIdentity: (context: CloudV1Context) => Promise<CloudIdentity>;
@@ -157,7 +157,11 @@ interface Setup {
   controller: AbortController;
 }
 
-/** A person's managed remote access on this computer. See the module doc. */
+/**
+ * A person's managed remote access on this computer. See the module doc.
+ *
+ * @internal Exported for testing.
+ */
 export class ManagedRemoteCoordinator {
   /** Bumped by every new setup and every withdrawal; older work keeps nothing. */
   private epoch = 0;

@@ -82,6 +82,13 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     'person',
   ],
   [
+    'connectors.remove_event_subscription',
+    'handler-rules',
+    'delete',
+    '/api/connectors/connections/{connectionId}/events/subscriptions/{subscriptionId}',
+    'person',
+  ],
+  [
     'connectors.revoke_mini_app_access',
     'handler-rules',
     'delete',

@@ -289,3 +289,20 @@ export const AGENT_CONTEXT_BLOCK_TAGS: readonly string[] = [
   'user_profile',
   'env',
 ];
+
+/** The longest mini app name a response, a card or a refusal shows; the schemas allow 512. */
+const MINI_APP_NAME_MAX = 80;
+
+/**
+ * A mini app's manifest name, cleaned and capped, for the words a person or
+ * an agent reads. Its id stands in when the name is gone or cleans to
+ * nothing. Pass the name from DorkOS's own record of the copy, never one the
+ * extension sends on a call. Here, beside {@link sanitizeIdentity}, so the
+ * extensions and the connection notifications name a mini app the same way.
+ *
+ * @param name - The manifest name, from the copy's record.
+ * @param extensionId - The mini app's id.
+ */
+export function miniAppDisplayName(name: string | undefined, extensionId: string): string {
+  return sanitizeIdentity(name ?? '', MINI_APP_NAME_MAX) ?? extensionId;
+}
