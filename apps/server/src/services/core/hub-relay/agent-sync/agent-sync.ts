@@ -29,9 +29,14 @@
  * from that moment no run from the computer counts as that agent's and no
  * answer to an earlier put records them again, then sends the remove; a put
  * still queued for the agent is never sent. An agent unregistered on the home
- * is removed the same way ({@link AgentSync.agentRemoved}). A remove forgets the
- * copy and its folders' names; it does not stop runs or delete folders (W16,
- * W20).
+ * is removed the same way ({@link AgentSync.agentRemoved}), and one registered
+ * again is synced again ({@link AgentSync.agentRegistered}). An agent taken off
+ * its computer while that computer was away is removed at the next status that
+ * names it, after a home restart too: the home's record says it is leaving
+ * ({@link AgentSyncPorts.leaving}). A remove forgets the copy and its folders'
+ * names; it does not stop runs or delete folders (W16, W20). With
+ * `runner.lease` agreed its answer says whether the computer gave up the
+ * agent's lease, and for which boot (W18).
  *
  * **Limits.** At most {@link AGENTS_SYNC_MAX_IN_FLIGHT} syncs in flight per
  * computer and one per agent; the rest wait in order.
@@ -90,6 +95,8 @@ interface AgentSyncPlacements {
 export interface AgentSyncChannel {
   /** What the two agreed on this connection. */
   readonly agreedFeatures: readonly string[];
+  /** The boot this connection's first status named; `null` before one. */
+  readonly bootId: string | null;
   /** Send one put or remove and wait for its checked answer. Never rejects. */
   syncAgent(
     request: AgentsSyncRequest
@@ -129,6 +136,11 @@ export interface AgentSyncPorts {
     bootId?: string;
     runtimes?: readonly { type: string }[];
   } | null;
+  /**
+   * Whether an agent placed on a computer is being taken off it: an open move
+   * is, or it is no longer registered on this home.
+   */
+  leaving(agentId: string, hostId: string): boolean;
   /** The agent's facts, or `null` when they cannot be read. */
   facts(agentId: string): Promise<AgentSyncFacts | null>;
   /** What each computer said would run an agent there (`launch-facts.ts`); none, nothing is kept. */
@@ -139,8 +151,12 @@ export interface AgentSyncPorts {
 export type AgentSyncOutcome =
   /** The computer holds these facts at these folders. */
   | { kind: 'synced'; homePath: string; deskPath: string }
-  /** The computer forgot the agent's copy. */
-  | { kind: 'removed' }
+  /**
+   * The computer forgot the agent's copy. `releasedBy` is the boot that also
+   * gave up the agent's runner lease, only when it said so on the connection
+   * that is still its live one (W18).
+   */
+  | { kind: 'removed'; releasedBy?: string }
   /** Nothing was sent, and why. */
   | { kind: 'skipped'; reason: AgentsSyncSkipReason }
   /** The agent is not placed on that computer (any more). */
@@ -319,7 +335,7 @@ export class AgentSync {
     const hostId = this.ports.hostOf(computerId);
     if (hostId === null) return;
     for (const placed of this.ports.placements.placedOn(hostId)) {
-      if (!this.withdrawn.has(keyOf(hostId, placed.agentId))) {
+      if (!this.off(hostId, placed.agentId)) {
         void this.lane(hostId).enqueue(placed.agentId, 'sync', () =>
           this.runSync(hostId, placed.agentId, true)
         );
@@ -327,7 +343,7 @@ export class AgentSync {
     }
     for (const { agentId } of this.ports.reported(computerId)?.facts ?? []) {
       const placed = this.ports.placements.placement(agentId);
-      if (placed?.hostId === hostId) continue;
+      if (placed?.hostId === hostId && !this.off(hostId, agentId)) continue;
       void this.lane(hostId).enqueue(agentId, 'remove', () => this.runRemove(hostId, agentId));
     }
   }
@@ -339,10 +355,22 @@ export class AgentSync {
    */
   agentChanged(agentId: string): void {
     const placed = this.ports.placements.placement(agentId);
-    if (!placed || this.withdrawn.has(keyOf(placed.hostId, agentId))) return;
+    if (!placed || this.off(placed.hostId, agentId)) return;
     void this.lane(placed.hostId).enqueue(agentId, 'sync', () =>
       this.runSync(placed.hostId, agentId)
     );
+  }
+
+  /**
+   * An agent was registered on this home, for the first time or again: its
+   * placement stands, so its computer is sent it as if just placed there.
+   *
+   * @param agentId - The agent.
+   */
+  agentRegistered(agentId: string): void {
+    const placed = this.ports.placements.placement(agentId);
+    if (placed) this.withdrawn.delete(keyOf(placed.hostId, agentId));
+    this.agentChanged(agentId);
   }
 
   /**
@@ -398,6 +426,11 @@ export class AgentSync {
     return this.claims.claim(hostId, claim);
   }
 
+  /** Whether a computer is to hold nothing of an agent, though it may be placed there still. */
+  private off(hostId: string, agentId: string): boolean {
+    return this.withdrawn.has(keyOf(hostId, agentId)) || this.ports.leaving(agentId, hostId);
+  }
+
   private lane(hostId: string): HostLane {
     let lane = this.lanes.get(hostId);
     if (!lane) {
@@ -428,7 +461,7 @@ export class AgentSync {
   ): Promise<AgentSyncOutcome> {
     const key = keyOf(hostId, agentId);
     // A remove since this put was asked for wins: it is never sent.
-    if (this.withdrawn.has(key)) return { kind: 'not_placed' };
+    if (this.off(hostId, agentId)) return { kind: 'not_placed' };
     const placed = this.ports.placements.placement(agentId);
     if (!placed || placed.hostId !== hostId) return { kind: 'not_placed' };
     if (!AGENT_ID_PATTERN.test(agentId)) return { kind: 'skipped', reason: 'agent_id_not_minted' };
@@ -466,7 +499,7 @@ export class AgentSync {
     const answer = await channel.syncAgent(put);
     if (!answer.ok) return { kind: 'failed', error: answer.error };
     const { homePath, deskPath, launch } = answer.body as AgentsSyncFactsAnswer;
-    if (this.withdrawn.has(key)) return { kind: 'not_placed' };
+    if (this.off(hostId, agentId)) return { kind: 'not_placed' };
     if (!this.ports.placements.synced(hostId, agentId, version, { homePath, deskPath })) {
       return { kind: 'not_placed' };
     }
@@ -475,15 +508,18 @@ export class AgentSync {
   }
 
   private async runRemove(hostId: string, agentId: string): Promise<AgentSyncOutcome> {
-    const key = keyOf(hostId, agentId);
     // A reconciling remove for an agent placed there since is no longer wanted.
     const placed = this.ports.placements.placement(agentId);
-    if (placed?.hostId === hostId && !this.withdrawn.has(key)) return { kind: 'not_placed' };
+    if (placed?.hostId === hostId && !this.off(hostId, agentId)) return { kind: 'not_placed' };
     if (!AGENT_ID_PATTERN.test(agentId)) return { kind: 'skipped', reason: 'agent_id_not_minted' };
     const channel = this.ready(hostId);
     if (typeof channel === 'string') return { kind: 'skipped', reason: channel };
     const answer = await channel.syncAgent({ op: 'agents.sync', agentId, remove: true });
-    return answer.ok ? { kind: 'removed' } : { kind: 'failed', error: answer.error };
+    if (!answer.ok) return { kind: 'failed', error: answer.error };
+    const released = (answer.body as AgentsSyncRemoveAnswer).released === true;
+    // Its word counts only on the connection that is still the computer's live one.
+    const boot = this.ready(hostId) === channel ? channel.bootId : null;
+    return released && boot !== null ? { kind: 'removed', releasedBy: boot } : { kind: 'removed' };
   }
 }
 

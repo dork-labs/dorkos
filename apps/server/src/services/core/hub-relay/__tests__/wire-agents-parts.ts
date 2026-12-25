@@ -88,6 +88,7 @@ export function agentsHome(
     hostOf: (computerId: string) => (computerId === WIRE_COMPUTER_ID ? host : null),
     channelOf: (hostId: string) => (hostId === host ? WIRE_COMPUTER_ID : null),
     channel: () => channel() as AgentSyncChannel | null,
+    leaving: () => false,
     reported: (computerId: string) => home.reports.latest(computerId)?.runs ?? null,
   };
   // The home's launch facts, on the case's steady clock (W11 PR2).

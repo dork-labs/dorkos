@@ -116,6 +116,7 @@ describe('a paused agent that moves folder stays held', () => {
     const listeners: Array<(change: AgentIdentityChange) => void> = [];
     const mesh = {
       onAgentsChanged: (cb: (change: AgentIdentityChange) => void) => void listeners.push(cb),
+      get: () => undefined,
     };
     watchAgentChanges(mesh, () => holdPausesHere(pauseEntries(db)));
     db.update(agents).set({ projectPath: MOVED }).where(eq(agents.id, SCOUT)).run();

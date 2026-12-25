@@ -197,7 +197,7 @@ export function wireTurnHeld(): void {
  * @param refillPauses - Hands the computer the space's pauses in force.
  */
 export function watchAgentChanges(
-  mesh: Pick<MeshCore, 'onAgentsChanged'> | undefined,
+  mesh: Pick<MeshCore, 'onAgentsChanged' | 'get'> | undefined,
   refillPauses: () => void
 ): void {
   watchPlacedAgentChanges(mesh);

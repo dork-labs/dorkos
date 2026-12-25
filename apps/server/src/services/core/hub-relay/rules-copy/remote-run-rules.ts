@@ -75,7 +75,7 @@ export interface RemoteRunRulesDeps {
   /** Step 6's builder: the turn's rules object, as a Mac's turn gets it. */
   build(input: RemoteRulesBuild): TurnRules;
   /** The home's rules copies; read at call time, since they are built over these rules. */
-  rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'views'>;
+  rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'dropAgent' | 'views'>;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
   /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
@@ -199,6 +199,17 @@ export class RemoteRunRules {
       if (put.ok) pushed.push(runId);
     }
     return pushed;
+  }
+
+  /**
+   * An agent is leaving a computer (W18): drop every copy of its runs there,
+   * its background work's included (`HomeRules.dropAgent`).
+   *
+   * @param computerId - The computer's channel id.
+   * @param agentId - The agent.
+   */
+  async agentLeaves(computerId: string, agentId: string): Promise<void> {
+    await this.deps.rules().dropAgent(computerId, agentId, this.deps.channel(computerId));
   }
 
   /**

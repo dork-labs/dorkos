@@ -189,6 +189,17 @@ describe('RunnerLeases', () => {
     ]);
   });
 
+  it('grants nothing for a status sent before the lease was given up, and grants for one sent after', () => {
+    const m = machine(true);
+    const before = m.leases.now();
+    m.pass(10);
+    m.leases.release(AGENT);
+    expect(m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], before)).toBe(false);
+    expect(m.leases.holds(AGENT)).toBe(false);
+    m.pass(1);
+    expect(m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], m.leases.now())).toBe(true);
+  });
+
   it('ends every lease when the pin names another home, or none (C12)', () => {
     const m = machine(true);
     const grant = () => m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], m.leases.now());

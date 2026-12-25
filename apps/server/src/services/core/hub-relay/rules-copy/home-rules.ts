@@ -136,7 +136,7 @@ export type BackgroundCopyEvent =
       readonly kind: 'dropped';
       readonly computerId: string;
       readonly runId: string;
-      readonly why: 'no_items' | 'deadline' | 'items_stopped';
+      readonly why: 'no_items' | 'deadline' | 'items_stopped' | 'moved';
     };
 
 /** What a put or a drop came to. */
@@ -262,9 +262,7 @@ export class HomeRules {
    * @param runId - The run.
    */
   async dropRules(channel: RulesChannel, runId: string): Promise<RulesSendResult> {
-    this.views.drop(runId);
-    this.turnEnds.delete(runId);
-    this.unacked.delete(runId);
+    this.forget(runId);
     const request: RulesDrop = { op: 'rules.drop', runId };
     const answer = await channel.sendControl(
       RULES_FEATURES,
@@ -357,6 +355,40 @@ export class HomeRules {
       this.told({ kind: 'dropped', computerId, runId, why: 'deadline' });
       await this.dropRules(channel, runId);
     }
+  }
+
+  /**
+   * An agent is leaving a computer (W18): the home forgets every copy of its
+   * runs there now, so none is renewed or sent again, and tells the computer
+   * to drop each. While the computer is away nothing is sent, and each copy
+   * ends there with its life, inside the agent's runner lease.
+   *
+   * @param computerId - The computer's channel id.
+   * @param agentId - The agent.
+   * @param channel - The computer's live connection, or `null` while it is away.
+   */
+  async dropAgent(
+    computerId: string,
+    agentId: string,
+    channel: RulesChannel | null
+  ): Promise<void> {
+    const copies = this.views.onComputer(computerId).filter((view) => view.run.agentId === agentId);
+    await Promise.all(
+      copies.map(async ({ run }) => {
+        if (run.phase === 'background') {
+          this.told({ kind: 'dropped', computerId, runId: run.runId, why: 'moved' });
+        }
+        if (channel) await this.dropRules(channel, run.runId);
+        else this.forget(run.runId);
+      })
+    );
+  }
+
+  /** Forget a run's copy on the home: its view, its turn's end, and a put not acknowledged. */
+  private forget(runId: string): void {
+    this.views.drop(runId);
+    this.turnEnds.delete(runId);
+    this.unacked.delete(runId);
   }
 
   /**

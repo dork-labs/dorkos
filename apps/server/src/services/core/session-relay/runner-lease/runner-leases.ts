@@ -15,7 +15,8 @@
  *   {@link RunnerLeases.onLapse} is told in the same tick: the computer drops
  *   every copy of that agent and ends its runs.
  * - **Given up on a remove** ({@link RunnerLeases.release}) only when this
- *   computer holds no copy of the agent; a remove never stops a run.
+ *   computer holds no copy of the agent; a remove never stops a run. A status
+ *   sent before that grants the agent nothing, however late its answer comes.
  *
  * In memory only: a restarted computer holds no lease until its home grants one.
  *
@@ -24,6 +25,7 @@
 import {
   RUNNER_LEASE_FEATURE,
   RUNNER_LEASE_MAX_AGENTS,
+  RUNNER_LEASE_MAX_LIFE_MS,
   type ComputerStatusLeases,
   type RunnerLeaseGrant,
 } from '@dorkos/shared/wire/status';
@@ -56,6 +58,8 @@ export class RunnerLeases {
   private readonly clock: LeaseClock;
   private readonly schedule: (fn: () => void, ms: number) => () => void;
   private cancelTimer: (() => void) | null = null;
+  /** When each agent's lease was last given up; kept as long as a grant can last. */
+  private readonly releasedAt = new Map<string, number>();
   /** When a sleep was last seen: a status sent before it grants nothing. */
   private sleptAt = Number.NEGATIVE_INFINITY;
   /** The home last read; `undefined` before the first read. */
@@ -106,6 +110,8 @@ export class RunnerLeases {
     for (const { agentId, lifeMs } of grants) {
       const endsAt = sentAt + lifeMs;
       if (endsAt <= now) continue;
+      const released = this.releasedAt.get(agentId);
+      if (released !== undefined && sentAt <= released) continue;
       const held = this.ends.get(agentId);
       if (held === undefined) {
         if (this.ends.size >= RUNNER_LEASE_MAX_AGENTS) continue;
@@ -139,6 +145,7 @@ export class RunnerLeases {
    * @param agentId - The agent.
    */
   release(agentId: string): void {
+    this.releasedAt.set(agentId, this.now());
     if (this.ends.delete(agentId)) this.told(agentId, 'released');
   }
 
@@ -182,6 +189,9 @@ export class RunnerLeases {
       if (endsAt > now) continue;
       this.ends.delete(agentId);
       this.told(agentId, 'lapsed');
+    }
+    for (const [agentId, at] of [...this.releasedAt]) {
+      if (now - at > RUNNER_LEASE_MAX_LIFE_MS) this.releasedAt.delete(agentId);
     }
   }
 

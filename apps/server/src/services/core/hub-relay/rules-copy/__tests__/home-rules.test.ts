@@ -178,6 +178,39 @@ describe('the home’s view of a copy', () => {
   });
 });
 
+describe('an agent leaving a computer (W18)', () => {
+  const other = { ...run(3), agentId: '01KJXYKJYW4N8QGQ5W4GB6YA02' };
+  const work = {
+    ...run(2),
+    phase: 'background' as const,
+    deadlineMs: 1,
+    backgroundWorkIds: ['w1'],
+  };
+
+  it.each([true, false])(
+    'drops its turns’ and background copies alone (connected: %s)',
+    async (connected) => {
+      const home = new HomeRules(ports(), () => 0);
+      const ack = channel((request) => ({
+        runId: (request as { runId: string }).runId,
+        version: 1,
+      }));
+      for (const one of [run(1), work, other]) await home.putRules(ack.end, one);
+      const told: unknown[] = [];
+      home.onBackground((event) => told.push(event));
+      ack.sent.length = 0;
+      await home.dropAgent(COMPUTER, run(1).agentId, connected ? ack.end : null);
+      expect(ack.sent.map(({ frame }) => frame.request)).toEqual(
+        connected ? [1, 2].map((n) => ({ op: 'rules.drop', runId: runId(n) })) : []
+      );
+      expect(home.views.onComputer(COMPUTER).map((view) => view.run.runId)).toEqual([runId(3)]);
+      expect(told).toEqual([
+        { kind: 'dropped', computerId: COMPUTER, runId: runId(2), why: 'moved' },
+      ]);
+    }
+  );
+});
+
 describe('renewals', () => {
   it('cap at 24 per answer, soonest to end first, and the rest go in the next', async () => {
     let now = 0;

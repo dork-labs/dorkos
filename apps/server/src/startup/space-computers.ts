@@ -285,11 +285,13 @@ export function channelRecordPort(store: SpaceComputerStore, dorkHome: string): 
  *
  * @param store - The records.
  * @param placements - The placements' sync columns.
+ * @param moves - The agents' moves.
  * @param dorkHome - The data folder, whose linked computers' file the join reads.
  */
 function agentSyncPorts(
   store: SpaceComputerStore,
   placements: PlacementSync,
+  moves: MoveStore,
   dorkHome: string
 ): AgentSyncPorts {
   const hostOf = (computerId: string): string | null => {
@@ -306,6 +308,7 @@ function agentSyncPorts(
     channel: (computerId) =>
       homeComputers.present(computerId) ? computerConnection(computerId) : null,
     reported: (computerId) => homeComputers.reports.latest(computerId)?.runs ?? null,
+    leaving: (agentId, hostId) => leavingComputer(moves, agentId, hostId),
     facts: async (agentId) => {
       const facts = await agentIdentityFacts.get(agentId);
       if (!facts) return null;
@@ -319,6 +322,20 @@ function agentSyncPorts(
   };
 }
 
+/** Whether Mesh knows an agent; every agent counts as known until Mesh runs. */
+let registered: (agentId: string) => boolean = () => true;
+
+/**
+ * Whether an agent placed on a computer is being taken off it (W18): it is no
+ * longer registered here, or a move of it still waits on that computer. It is
+ * then neither synced there nor granted a runner lease.
+ */
+function leavingComputer(moves: MoveStore, agentId: string, hostId: string): boolean {
+  if (!registered(agentId)) return true;
+  const move = moves.open(agentId);
+  return move?.phase === 'draining' && move.fromHostId === hostId;
+}
+
 /**
  * Grant each computer the runner leases of the agents placed on it (W18): in
  * the answer to each status its live connection sends. A lease that was out
@@ -326,12 +343,12 @@ function agentSyncPorts(
  *
  * @param store - The records.
  * @param placements - The placements.
- * @param hostOf - The linked record a channel names, or `null`.
+ * @param ports - Which record a channel names, and which agents are leaving one.
  */
 function grantRunnerLeases(
   store: SpaceComputerStore,
   placements: PlacementSync,
-  hostOf: (computerId: string) => string | null
+  { hostOf, leaving }: Pick<AgentSyncPorts, 'hostOf' | 'leaving'>
 ): void {
   for (const { hostId, agentId, bootId } of placements.leasesBeforeRestart()) {
     homeRunnerLeases.ensureAfterBoot(hostId, agentId, bootId);
@@ -341,7 +358,7 @@ function grantRunnerLeases(
     leases: homeRunnerLeases,
     enabled: remoteComputersOn,
     hostOf,
-    leaving: () => false,
+    leaving,
     overCap: (hostId, count) => store.noRunnerLease(hostId, count),
   });
   homeComputers.setLeases((computerId, bootId) => grants.grantsFor(computerId, bootId));
@@ -350,15 +367,21 @@ function grantRunnerLeases(
 /**
  * Send a placed agent's new facts to its computer whenever Mesh reports a
  * change to it, and take an unregistered one off its computer at once, so no
- * run from there counts as its; a change also reaches the agent's live remote
- * runs as a new rules copy where their rules changed. Called once, after Mesh
- * starts; nothing on an agent computer.
+ * run from there counts as its; one registered again goes back to it. A change
+ * also reaches the agent's live remote runs as a new rules copy where their
+ * rules changed. From here on an agent Mesh does not know is on its way off
+ * its computer. Called once, after Mesh starts; nothing on an agent computer.
  *
  * @param mesh - Mesh, when it is running.
  */
-export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> | undefined): void {
-  mesh?.onAgentsChanged((change) => {
+export function watchPlacedAgentChanges(
+  mesh: Pick<MeshCore, 'onAgentsChanged' | 'get'> | undefined
+): void {
+  if (!mesh) return;
+  registered = (agentId) => mesh.get(agentId) !== undefined;
+  mesh.onAgentsChanged((change) => {
     if (change.kind === 'removed') agentSync()?.agentRemoved(change.agentId);
+    else if (change.kind === 'registered') agentSync()?.agentRegistered(change.agentId);
     else agentSync()?.agentChanged(change.agentId);
     // A lowered level reaches the agent's live remote runs at once, as a new copy (G9).
     void remoteRunRules()
@@ -533,8 +556,9 @@ export async function startSpaceComputers(input: {
   const store = installSpaceComputerStore(input.db);
   homeComputers.setRecord(channelRecordPort(store, input.dorkHome));
   const placements = new PlacementSync(input.db);
-  const ports = agentSyncPorts(store, placements, input.dorkHome);
-  grantRunnerLeases(store, placements, ports.hostOf);
+  registered = () => true;
+  const ports = agentSyncPorts(store, placements, new MoveStore(input.db), input.dorkHome);
+  grantRunnerLeases(store, placements, ports);
   // What each computer says would run an agent there: a label, read by nothing yet.
   const launch = new LaunchReports({ ...ports, steady: () => homeComputers.clock.steady() });
   installLaunchFacts(launch);

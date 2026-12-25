@@ -34,10 +34,14 @@ let answer: (request: AgentsSyncRequest) => Promise<unknown>;
 let report: { facts: { agentId: string; version: number }[]; factsMore: boolean } | null;
 /** What the faked computer holds, as each request reaches it. */
 let holds: Set<string>;
+/** The agents the home counts as leaving `h1`, and whether that computer is away. */
+let leaving: Set<string>;
+let away: boolean;
 
 /** The computer's connection, faked at the wire: it answers each request with `answer`. */
 const channel: AgentSyncChannel = {
   agreedFeatures: ['agents.sync', 'agents.sync.facts'],
+  bootId: 'boot-1',
   syncAgent: async (request) => {
     sent.push(request);
     if ('remove' in request) holds.delete(request.agentId);
@@ -61,8 +65,9 @@ const ports = (): AgentSyncPorts => ({
   placements,
   hostOf: (computerId) => (computerId === COMPUTER ? h1 : null),
   channelOf: (hostId) => (hostId === h1 ? COMPUTER : null),
-  channel: () => channel,
+  channel: () => (away ? null : channel),
   reported: () => report,
+  leaving: (agentId, hostId) => hostId === h1 && leaving.has(agentId),
   facts: async (agentId) => ({
     manifest: { id: agentId, name: 'scout', runtime: 'claude-code' },
     files: [],
@@ -97,6 +102,8 @@ beforeEach(() => {
   placements = new PlacementSync(db);
   sent = [];
   holds = new Set();
+  leaving = new Set();
+  away = false;
   answer = async (request) =>
     'remove' in request ? { agentId: request.agentId } : folders(request.agentId);
   report = null;
@@ -319,6 +326,72 @@ describe('AgentSync', () => {
     expect(await outcome).toEqual({ kind: 'not_placed' });
     expect(placements.placement(A)).toMatchObject({ hostId: h2, homePath: null });
     expect(sync.claim(h1, { agentId: A }).agentId).toBeNull();
+  });
+
+  it.each(['the same home', 'a restarted home'])(
+    'removes an agent unregistered while its computer was away at its next status, on %s, and never puts it back',
+    async (which) => {
+      place(A, h1);
+      const first = new AgentSync(ports());
+      await first.sync(h1, A);
+      away = true;
+      leaving.add(A);
+      first.agentRemoved(A);
+      await drain();
+      away = false;
+      sent = [];
+      report = { facts: [{ agentId: A, version: 1 }], factsMore: false };
+      const sync = which === 'the same home' ? first : new AgentSync(ports());
+      sync.reportApplied(COMPUTER);
+      sync.agentChanged(A);
+      await drain();
+      expect(sent).toEqual([{ op: 'agents.sync', agentId: A, remove: true }]);
+      expect(holds.has(A)).toBe(false);
+    }
+  );
+
+  it('sends an agent registered again to its computer, at a new version', async () => {
+    place(A, h1);
+    const sync = new AgentSync(ports());
+    await sync.sync(h1, A);
+    leaving.add(A);
+    sync.agentRemoved(A);
+    await drain();
+    leaving.delete(A);
+    sent = [];
+    sync.agentRegistered(A);
+    await drain();
+    expect(sent).toEqual([expect.objectContaining({ agentId: A, manifest: expect.anything() })]);
+    expect((sent[0] as AgentsSyncFactsPut).factsVersion).toBeGreaterThan(1);
+    expect(sync.claim(h1, { agentId: A }).agentId).toBe(A);
+  });
+
+  it('records nothing from a put in flight when the agent starts to leave (W18)', async () => {
+    place(A, h1);
+    let deliver!: () => void;
+    answer = (request) =>
+      new Promise((resolve) => (deliver = () => resolve(folders(request.agentId))));
+    const sync = new AgentSync(ports());
+    const putting = sync.sync(h1, A);
+    await drain();
+    leaving.add(A);
+    deliver();
+    expect(await putting).toEqual({ kind: 'not_placed' });
+    expect(placements.placement(A)?.homePath).toBeNull();
+  });
+
+  it('names the boot that gave up the lease only on the connection that is still live (W18)', async () => {
+    place(A, h1);
+    answer = async (request) => ({ agentId: request.agentId, released: true });
+    const sync = new AgentSync(ports());
+    expect(await sync.remove(h1, A)).toEqual({ kind: 'removed', releasedBy: 'boot-1' });
+    answer = async (request) => ({ agentId: request.agentId, released: false });
+    expect(await sync.remove(h1, A)).toEqual({ kind: 'removed' });
+    answer = async (request) => {
+      away = true;
+      return { agentId: request.agentId, released: true };
+    };
+    expect(await sync.remove(h1, A)).toEqual({ kind: 'removed' });
   });
 
   it('never sends a put without facts or with fields the allow list does not name', async () => {

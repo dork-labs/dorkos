@@ -12,6 +12,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
+import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import { CapabilityToolError } from '../../services/core/capabilities/capability-definition.js';
 import { composeRegistry, type CapabilityDeps } from '../../services/core/capabilities/index.js';
 import { INSTANCE_ID_FILENAME } from '../../lib/instance-id.js';
@@ -113,7 +114,12 @@ describe('an agent unregistered on the home', () => {
     placements.synced(hostId, agentId, 1, { homePath: '/c/home', deskPath: '/c/desk' });
     expect(agentSync()!.claim(hostId, { agentId }).agentId).toBe(agentId);
     let tell: (change: { kind: 'removed'; agentId: string }) => void = () => undefined;
-    watchPlacedAgentChanges({ onAgentsChanged: (callback) => void (tell = callback) });
+    const known = new Set([agentId]);
+    watchPlacedAgentChanges({
+      onAgentsChanged: (callback) => void (tell = callback),
+      get: (id) => (known.has(id) ? ({ id } as AgentManifest) : undefined),
+    });
+    known.delete(agentId);
     tell({ kind: 'removed', agentId });
     expect(placements.placement(agentId)?.homePath).toBeNull();
     expect(agentSync()!.claim(hostId, { agentId }).agentId).toBeNull();
