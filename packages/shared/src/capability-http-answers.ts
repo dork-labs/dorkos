@@ -101,4 +101,9 @@ export interface HttpAnswerSurface {
   answerHeaders?: HttpAnswerHeaders;
   /** The handler may say how long to wait beside a refusal (`context.httpAnswer.retryAfter(ms)`). */
   retryAfter?: true;
+  /**
+   * Ask for a sign-in first: where the session gate asks for a credential, a caller that signed
+   * in as nobody gets the gate's own `401`, before any bar and before the input is read.
+   */
+  signInFirst?: true;
 }

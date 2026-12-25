@@ -7,6 +7,7 @@ covers:
   - 'refactor(api): a capability may pick its success status per call'
   - 'refactor(api): a capability may declare what its answer varies on'
   - "refactor(api): a capability's refusal may say how long to wait"
+  - 'refactor(api): a capability may ask for a sign-in first'
 ---
 
 ### Changed
