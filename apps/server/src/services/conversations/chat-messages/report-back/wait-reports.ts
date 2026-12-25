@@ -27,7 +27,11 @@ import type { DurableReportBack } from './durable-report-back.js';
 import { lastTurnText } from './report-text.js';
 import { WaitAsks } from './wait-asks.js';
 
-/** How long a card that opens after an answered one sits unanswered before it reports. */
+/**
+ * How long a card that opens after an answered one sits unanswered before it reports.
+ *
+ * @internal Exported for testing.
+ */
 export const LATER_WAIT_MS = 2 * 60_000;
 
 /** One wait on the person. */
