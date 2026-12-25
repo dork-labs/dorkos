@@ -186,6 +186,25 @@ describe('a remote run’s answer', () => {
     expect(asked).toEqual([{ op: 'answer', runId: run.id, requests: 0 }]);
   });
 
+  it.each<[string, (runId: string) => void]>([
+    ['was sent again', (runId) => void leases.lease(runId)],
+    [
+      'changed owner',
+      (runId) =>
+        void store.annotate(runId, {
+          ownerEpoch: remoteRunOwner(HOST, '01KJXYKJYW4N8QGQ5W4GB6YB09'),
+        }),
+    ],
+  ])('is not taken as applied when the run %s before its computer said so', async (_why, move) => {
+    remoteRun();
+    controls!.answer = async (runId) => {
+      move(runId);
+      return true;
+    };
+    const yes = { kind: 'tool', approved: true } as const;
+    await expect(answerChatTurn(CHAT, 'toolu_1', yes, forwarding)).resolves.toBe(false);
+  });
+
   it('is refused when its computer cannot be reached', async () => {
     remoteRun();
     controls = null;
