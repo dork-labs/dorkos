@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-23",
- "computed_at": "2026-12-24T21:48:59.144Z",
+ "computed_at": "2026-12-25T02:54:07.471Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [

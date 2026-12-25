@@ -3,7 +3,7 @@
  "id": "261221-191443",
  "verdict": "pending",
  "reason": "The after-window runs to 2027-01-04T20:01:46Z; the verdict is computed on 2027-01-05.",
- "computed_at": "2026-12-24T21:48:59.144Z",
+ "computed_at": "2026-12-25T02:54:07.471Z",
  "hypothesis_hash": "c977d339ca7a13db",
  "metric": "tracked.release-hand-dispatches",
  "anchor": "2026-12-21T20:01:46Z",

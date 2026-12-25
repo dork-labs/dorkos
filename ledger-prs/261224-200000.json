@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261224-200000",
+ "file": "ci/ledger/261224-200000-fragment-check-old-heads.md",
+ "pr": 6234,
+ "merged_at": "2026-12-24T23:54:34Z",
+ "sha": "7d226b124e4846e3f7f169cdc4295b43a42da934",
+ "resolved_at": "2026-12-25T02:54:07.471Z"
+}
