@@ -118,7 +118,33 @@ describe('pause and resume on the computer', () => {
     expect(deps.pause).toHaveBeenCalledTimes(1);
     await send(pause('01KJXYKJYW4N8QGQ5W4GB6YT09', 'agent.resume', BOOT_1));
     expect(deps.resume).toHaveBeenCalledTimes(1);
-    expect((answers[2] as { body: unknown }).body).toEqual({ agentId: AGENT, paused: true });
+    // Never an acknowledgement.
+    expect(answers[2]).toMatchObject({ type: 'error', ok: false });
+  });
+
+  it('applies one at a time: a late resume waits for the pause being applied, then changes nothing', async () => {
+    let finish = () => {};
+    const { deps, send, answers } = computer({
+      pause: vi.fn(() => new Promise<void>((resolve) => (finish = resolve))),
+    });
+    const pausing = send(pause(ORDER_2));
+    const late = send(pause(ORDER_1, 'agent.resume'));
+    await vi.waitFor(() => expect(deps.pause).toHaveBeenCalled());
+    finish();
+    await Promise.all([pausing, late]);
+    expect(deps.resume).not.toHaveBeenCalled();
+    expect(answers.map((a) => (a as { body: unknown }).body)).toEqual([
+      { agentId: AGENT, paused: true },
+      { agentId: AGENT, paused: true },
+    ]);
+  });
+
+  it('applies the next one after a pause that failed', async () => {
+    const face = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue(undefined);
+    const { send, answers } = computer({ pause: face });
+    await Promise.all([send(pause(ORDER_1)), send(pause(ORDER_1))]);
+    expect(face).toHaveBeenCalledTimes(2);
+    expect(answers.map((a) => a.type)).toEqual(['error', 'result']);
   });
 
   it('pauses an agent it has no facts for, with no home, so its turns are held', async () => {

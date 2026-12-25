@@ -21,6 +21,7 @@ import { wireFeatureRefusal, type AgentComputerFeature } from '@dorkos/shared/wi
 import {
   PauseConfigFrameSchema,
   type AgentPauseAnswer,
+  type AgentPauseRequest,
   type ComputerConfigView,
   type PauseConfigFrame,
 } from '@dorkos/shared/wire/pause-config';
@@ -203,6 +204,8 @@ export class PauseConfigServed {
   /** The home process heard last, and those it replaced: a late frame of one of these is old. */
   private homeBoot: string | undefined;
   private readonly retiredBoots = new Set<string>();
+  /** Each agent's last pause or resume still being applied: the next waits for it. */
+  private readonly turns = new Map<string, Promise<unknown>>();
   /** The last view applied: its version and the home boot that sent it. */
   private config: { version: number; homeBootId: string } | undefined;
 
@@ -235,24 +238,44 @@ export class PauseConfigServed {
   private async serve(frame: PauseConfigFrame): Promise<unknown> {
     const request = frame.request;
     const { homeBootId } = request;
-    const retired = this.retiredBoots.has(homeBootId);
-    if (!retired && homeBootId !== this.homeBoot) {
+    this.refuseRetired(homeBootId);
+    if (homeBootId !== this.homeBoot) {
       if (this.homeBoot !== undefined) this.retiredBoots.add(this.homeBoot);
       this.homeBoot = homeBootId;
     }
     if (request.op === 'config.changed') {
       const last = this.config;
       const newer = homeBootId !== last?.homeBootId || request.version > last.version;
-      if (!retired && newer) {
+      if (newer) {
         this.deps.applyConfig(request.view);
         this.config = { version: request.version, homeBootId };
       }
       return { version: request.version };
     }
-    const { agentId, orderId } = request;
+    // One at a time per agent, so none is judged while an earlier one is half applied.
+    const { agentId } = request;
+    const turn = (this.turns.get(agentId) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => this.pauseOrResume(request));
+    this.turns.set(agentId, turn);
+    try {
+      return await turn;
+    } finally {
+      if (this.turns.get(agentId) === turn) this.turns.delete(agentId);
+    }
+  }
+
+  /** A frame of a home process a newer one replaced applies nothing and acknowledges nothing. */
+  private refuseRetired(homeBootId: string): void {
+    if (this.retiredBoots.has(homeBootId)) throw new Error('A frame of an earlier home process.');
+  }
+
+  /** Apply one pause or resume, unless a later one was applied already. */
+  private async pauseOrResume(request: AgentPauseRequest): Promise<AgentPauseAnswer> {
+    const { agentId, orderId, homeBootId } = request;
+    // Again: the home may have restarted while this one waited its turn.
+    this.refuseRetired(homeBootId);
     const last = this.applied.get(agentId);
-    // Nothing heard yet of an agent an old home process names: it is not known paused here.
-    if (retired) return answerOf(agentId, last?.paused ?? false);
     if (last?.homeBootId === homeBootId && orderId <= last.orderId) {
       return answerOf(agentId, last.paused);
     }

@@ -61,7 +61,7 @@ export interface RemotePausesDeps {
   unacknowledged(computerId: string, agentId: string): void;
   /** A pause went unanswered past the copy's end: the computer is unhealthy, recorded. */
   unhealthy(computerId: string, agentId: string): void;
-  /** The computer answered a pause or resume: it is healthy again, recorded when it was not. */
+  /** No pause on the computer is overdue: it is healthy again, recorded when it was not. */
   answered(computerId: string): void;
   /** The steady clock; `performance.now` by default. */
   steady?: () => number;
@@ -77,6 +77,8 @@ export class RemotePauses {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>[]>();
   /** When each owed pause marks its computer unhealthy, fixed at its first send: no resend moves it. */
   private readonly markAt = new Map<string, number>();
+  /** The agents whose pause passed its deadline unanswered, until one of theirs is answered. */
+  private readonly overdue = new Map<string, { computerId: string; agentId: string }>();
   /** The latest send of each owed request, so an older one's failure stops no newer clock. */
   private readonly sends = new Map<string, symbol>();
   /** The boot each computer's acknowledgements came from: its pause set lives in memory. */
@@ -98,7 +100,10 @@ export class RemotePauses {
   async changed(agentId: string, paused: boolean): Promise<void> {
     const computerId = this.deps.computerOf(agentId);
     if (computerId === null) return;
-    await this.send(computerId, this.fresh(agentId, paused));
+    // The same change again while it is still owed is a resend: its deadline stands.
+    const owed = this.owed.get(keyOf(computerId, agentId));
+    const same = owed?.op === (paused ? 'agent.pause' : 'agent.resume');
+    await this.send(computerId, same ? owed : this.fresh(agentId, paused));
   }
 
   /**
@@ -117,6 +122,7 @@ export class RemotePauses {
       for (const key of [...this.acked.keys()]) if (key.startsWith(prefix)) this.acked.delete(key);
     }
     if (this.deps.channel(computerId) === null) return;
+    this.settleMoved(computerId);
     const sends: Promise<void>[] = [];
     for (const agentId of this.deps.placedOn(computerId)) {
       const key = keyOf(computerId, agentId);
@@ -150,6 +156,22 @@ export class RemotePauses {
       if (paused === undefined || this.owed.has(key)) return false;
       return this.acked.get(key) === (paused ? 'agent.pause' : 'agent.resume');
     });
+  }
+
+  /** Whether a pause on the computer passed its deadline and has no answer yet. */
+  private owesOverdue(computerId: string): boolean {
+    return [...this.overdue.values()].some((one) => one.computerId === computerId);
+  }
+
+  /** An agent moved off the computer owes it nothing: its overdue pause no longer marks it. */
+  private settleMoved(computerId: string): void {
+    if (!this.owesOverdue(computerId)) return;
+    for (const [key, one] of [...this.overdue]) {
+      if (one.computerId === computerId && this.deps.computerOf(one.agentId) !== computerId) {
+        this.overdue.delete(key);
+      }
+    }
+    if (!this.owesOverdue(computerId)) this.deps.answered(computerId);
   }
 
   /** A new request, with the next order. */
@@ -188,7 +210,9 @@ export class RemotePauses {
       this.markAt.delete(key);
       this.sends.delete(key);
       this.acked.set(key, request.op);
-      this.deps.answered(computerId);
+      this.overdue.delete(key);
+      // Another agent's unanswered pause keeps the mark.
+      if (!this.owesOverdue(computerId)) this.deps.answered(computerId);
       return;
     }
     // Nothing reached the computer: it stops nothing, and is sent again on return.
@@ -217,7 +241,9 @@ export class RemotePauses {
     }, STRICTER_ACK_MS);
     const mark = setTimeout(
       () => {
-        if (still()) this.deps.unhealthy(computerId, request.agentId);
+        if (!still()) return;
+        this.overdue.set(key, { computerId, agentId: request.agentId });
+        this.deps.unhealthy(computerId, request.agentId);
       },
       Math.max(STRICTER_ACK_MS, end - now)
     );

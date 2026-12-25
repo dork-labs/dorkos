@@ -63,7 +63,8 @@ export function wireAgentPause(
       // The stop requests are written first, then this computer is told, then the agent's own (W19).
       pauseOnComputer: async (pause) => {
         const result = await pauseOnComputer(pause);
-        remotePauseHook?.(pause.agentId, true);
+        // A resume that came meanwhile has told the other computer already.
+        if (pauses.isPaused(pause.agentId)) remotePauseHook?.(pause.agentId, true);
         return result;
       },
       resumeOnComputer: (agentId) => {

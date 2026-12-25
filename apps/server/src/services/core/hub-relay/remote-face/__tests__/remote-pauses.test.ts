@@ -166,6 +166,60 @@ describe('a drop after the pause is sent (D11)', () => {
   });
 });
 
+describe('an unhealthy mark', () => {
+  it('outlives another agent’s answer, and goes with its own', async () => {
+    let refuses = true;
+    const { channel: answering } = computerEnd(() => 'answer');
+    const { channel: refusing } = computerEnd(() => 'refuse');
+    const channel: RulesChannel = {
+      computerId: 'computer-1',
+      sendControl: (features, encode, parse) => {
+        const mine = JSON.parse(encode('c1')!).request.agentId === AGENT;
+        return (mine && refuses ? refusing : answering).sendControl(features, encode, parse);
+      },
+    };
+    const { deps, pauses } = pausesOver(channel);
+    await pauses.changed(AGENT, true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(deps.unhealthy).toHaveBeenCalledTimes(1);
+    await pauses.changed(OTHER, false);
+    expect(deps.answered).not.toHaveBeenCalled();
+    refuses = false;
+    await pauses.statusApplied('computer-1', BOOT);
+    expect(deps.answered).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes when its agent moved off the computer', async () => {
+    const { channel } = computerEnd(() => 'refuse');
+    let home = 'computer-1';
+    const { deps, pauses } = pausesOver(channel, {
+      computerOf: () => home,
+      placedOn: () => (home === 'computer-1' ? [AGENT] : []),
+    });
+    await pauses.changed(AGENT, true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    home = 'computer-2';
+    await pauses.statusApplied('computer-1', BOOT);
+    expect(deps.answered).toHaveBeenCalledWith('computer-1');
+  });
+
+  it('comes at the first pause’s deadline, though the agent is paused again', async () => {
+    const { channel, got } = computerEnd(() => 'silent');
+    let now = 0;
+    const { deps, pauses } = pausesOver(channel, {
+      steady: () => now,
+      copyEnds: () => now + 60_000,
+    });
+    void pauses.changed(AGENT, true);
+    now = 40_000;
+    await vi.advanceTimersByTimeAsync(40_000);
+    void pauses.changed(AGENT, true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(deps.unhealthy).toHaveBeenCalledTimes(1);
+    expect(got[1]).toEqual(got[0]);
+  });
+});
+
 describe('a computer that restarted', () => {
   it('is sent the pause again: its earlier boot’s answer no longer counts', async () => {
     const { channel, got } = computerEnd(() => 'answer');

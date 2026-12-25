@@ -214,7 +214,7 @@ export function composeRemotePauses(input: RemotePausesInput): RemotePauses {
       if (!unhealthy.delete(computerId)) return;
       recordPauseRow(hostRefOfChannel(computerId) ?? computerId, {
         action: 'hub.relay.computer.healthy',
-        summary: 'A computer acknowledged a pause again: its runs may start',
+        summary: 'No pause on this computer is overdue any more: its runs may start',
         outcome: 'ok',
       });
       getRunRecord()?.effects.wakeAllStarts();
