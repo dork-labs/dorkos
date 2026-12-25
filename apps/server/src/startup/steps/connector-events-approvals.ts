@@ -26,7 +26,11 @@ import {
 import { env } from '../../env.js';
 import { wakeChat } from '../../services/runs/index.js';
 import { createAlwaysSuggestion } from '../../services/core/permissions/index.js';
-import { setMarkedFullActivity } from '../../services/core/turn-power/full-autonomy.js';
+import {
+  saveFullAction,
+  setMarkedFullActivity,
+} from '../../services/core/turn-power/full-autonomy.js';
+import { setOwnFolderWriter } from '../../services/runtimes/claude-code/folder-settings/own-folder-watch.js';
 import { setShouldAskActivity } from '../../services/core/prompts/should-ask.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import {
@@ -249,6 +253,8 @@ export async function wireConnectorEventsAndApprovals(
   // The one line a marked turn in a chat set to Full writes when it runs a send or a standing
   // change with no card (DOR-3394).
   setMarkedFullActivity(activityService);
+  // An agent's change to its own folder, on every run; the watch looks again when it isn't saved.
+  setOwnFolderWriter((line) => saveFullAction(activityService, line));
   // And the line a prompt kind writes when it lets an agent act with no card (DOR-4794).
   setShouldAskActivity(activityService);
   // The cards computer-side code asks for through the asks port: a package's

@@ -565,6 +565,7 @@ export async function resolveLaunch(args: {
     session,
     sessionId,
     accountRoot,
+    agentName: agentDisplayName,
     grants: turnGrants,
   });
   // Every turn: the permission floor and the relay pins are a person's.
