@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(a2a): A2A runs on agent.send, with no Relay and no task table (DOR-5324)'
+  - 'feat(a2a): a key that reaches only its own chats can use A2A, and sees only its own tasks (DOR-5324)'
 ---
 
 ### Changed
@@ -13,5 +14,5 @@ covers:
 ### Note for people upgrading
 
 - **If you already use A2A, check your outside agents after this update.** Any that sign in with the shared key (`MCP_API_KEY`) or the local token can no longer reach your agents. To let them back in, open each agent's **Permissions** page and find **Who can message this agent directly**. Then turn on **Outside peers**. You set this for each agent.
-- Outside agents that use one of your own keys that reaches all chats, made in Settings under Login & security → Programs, still reach every agent, unless you limited that. Their messages run at that key's level, which is Read only until you raise it. A key for each outside agent is the better choice: you can see and stop each one alone.
+- Outside agents that use one of your own keys, made in Settings under Login & security → Programs, still reach every agent, unless you limited that. That includes keys that only reach their own chats: each one sees only its own tasks. Their messages run at that key's level, which is Read only until you raise it. A key for each outside agent is the better choice: you can see and stop each one alone.
 - An A2A task from before the upgrade is gone: asking for it answers `TaskNotFoundError`. A peer that sends an old `contextId` starts a new chat.

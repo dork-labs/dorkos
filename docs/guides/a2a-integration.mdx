@@ -31,7 +31,7 @@ This is developer reference: it assumes you're wiring up an external A2A client 
   shared `MCP_API_KEY` or the local token can no longer reach your agents. To let them back in, open
   each agent's **Permissions** page and find **Who can message this agent directly**. Then turn on
   **Outside peers**. You set this for each agent. Outside agents that use one of your own program
-  keys still reach every agent, if that key reaches all chats.
+  keys still reach every agent.
 </Callout>
 
 ## Enabling the gateway
@@ -85,7 +85,7 @@ A message from an A2A client is a direct message to an agent, the same as one se
 
 **Outside peers are not let in by default.** A client that signs in with the shared `MCP_API_KEY` or the local token is an outside peer. To let it message an agent, open that agent's **Permissions** page and find **Who can message this agent directly**. Then turn on **Outside peers**. You set this for each agent. Outside peers always run at the lowest level.
 
-**A better way is to give each peer its own program key**, made in **Settings → Login & security → Programs**. A program key that reaches all chats can message every agent, unless you limit that on the agent's **Permissions** page. Its messages run at the key's own level, which is Read only until you raise it. You can also see what each peer did, and turn one off without touching the others.
+**A better way is to give each peer its own program key**, made in **Settings → Login & security → Programs**. A program key can message every agent, unless you limit that on the agent's **Permissions** page. Its messages run at the key's own level, which is Read only until you raise it. You can also see what each peer did, and turn one off without touching the others.
 
 Cards follow the same rule. A card lists only the agents the caller may message, and another agent's card answers `404`, the same as an agent that does not exist. The answer says that the owner of this DorkOS chooses who can send, so a peer knows whom to ask.
 

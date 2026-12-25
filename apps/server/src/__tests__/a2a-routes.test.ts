@@ -91,7 +91,10 @@ beforeAll(() => {
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 beforeEach(() => {
-  world = sendWorld([{ id: 'key-a', row: { reach: 'all' } }]);
+  world = sendWorld([
+    { id: 'key-a', row: { reach: 'all' } },
+    { id: 'key-own', row: { reach: 'own' } },
+  ]);
   // The chat's history holds the agent's reply, as the runtime's own would.
   const reply = { id: 'reply-1', role: 'assistant', content: REPLY } as HistoryMessage;
   world.deps = { ...world.deps, chatHistory: async () => [reply] };
@@ -355,6 +358,26 @@ describe('what a peer cannot ask for', () => {
 });
 
 describe('tasks are runs', () => {
+  it('stops a waiting run for a key with its own chats’ reach as runs.halt does, and no other key’s', async () => {
+    const start = async (user: string, messageId: string) => {
+      as.user = keyUser(user) as RequestUser;
+      const params = { message: message({ messageId }), configuration: { blocking: false } };
+      return (await rpc(`/a2a/agents/${AGENT}`, 'message/send', params)).result.id;
+    };
+    const halt = (id: string) => fetch(url(`/api/runs/${id}/halt`), { method: 'POST' });
+    const theirs = await start('key-a', 'msg-theirs');
+    const [byA2a, direct] = [await start('key-own', 'msg-1'), await start('key-own', 'msg-2')];
+
+    expect((await rpc('/a2a', 'tasks/cancel', { id: theirs })).error?.code).toBe(NOT_FOUND);
+    expect((await halt(theirs)).status).toBe(404);
+    expect(runRow(world.db, theirs).status).toBe('queued');
+
+    expect((await rpc('/a2a', 'tasks/cancel', { id: byA2a })).result.status.state).toBe('canceled');
+    expect((await halt(direct)).status).toBe(200);
+    expect(runRow(world.db, byA2a).status).toBe(runRow(world.db, direct).status);
+    expect(runRow(world.db, byA2a).status).toBe('cancelled');
+  });
+
   it('cancels the starter’s task as runs.halt; another caller and an old id get task not found (P32, P38)', async () => {
     const task = (
       await rpc(`/a2a/agents/${AGENT}`, 'message/send', {
