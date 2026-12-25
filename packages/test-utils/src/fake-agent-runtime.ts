@@ -1,3 +1,4 @@
+import { stoppedBeforeStart } from '@dorkos/shared/dispatch-hold';
 import { vi } from 'vitest';
 import type {
   AgentRuntime,
@@ -146,12 +147,7 @@ export class FakeAgentRuntime implements AgentRuntime {
     this.openTurns.set(sessionId, (this.openTurns.get(sessionId) ?? 0) + 1);
     try {
       await opts?.dispatchHold?.proceed();
-      if (opts?.dispatchHold?.stopAsked?.()) {
-        const ended = { terminalReason: 'stopped_before_start', stopWasRequested: true };
-        yield { type: 'session_status', data: { sessionId, ...ended } };
-        yield { type: 'done', data: { sessionId } };
-        return;
-      }
+      if (opts?.dispatchHold?.stopAsked?.()) return yield* stoppedBeforeStart(sessionId);
       yield* scenario(content);
     } finally {
       const open = (this.openTurns.get(sessionId) ?? 1) - 1;

@@ -32,8 +32,9 @@ import {
   steering,
   sweptWhileLaunching,
   buildTurnDeps,
+  forgetStartingTurns,
+  watchStart,
 } from './state.js';
-import { watchStart } from './starting-turns.js';
 import { endStoppedLaunch, holdInQueue, reparkBehindLiveRun, returnToQueue } from './park.js';
 import { rearmLockWaiters, schedulePump } from './pump.js';
 import {
@@ -85,6 +86,7 @@ export function forgetLaunchMemory(): void {
   forgetRecordedHolds();
   forgetHeldRuns();
   steering.clear();
+  forgetStartingTurns();
 }
 
 /**

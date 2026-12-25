@@ -34,6 +34,23 @@ const pairs = [
     'apps/server/src/startup/runtimes/turn-rules-wiringx.ts',
   ],
   [
+    'apps/server/src/services/runtimes/claude-code/sessions/dispatch/per-turn-state.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/dispatch/per-turn-statex.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/__tests__/words-wait-for-start.test.ts',
+    'apps/server/src/services/runtimes/claude-code/__tests__/words-wait-for-startx.test.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/__tests__/words-after-start.test.ts',
+    'apps/server/src/services/runtimes/__tests__/words-after-startx.test.ts',
+  ],
+  [
+    'apps/server/src/services/session/__tests__/turn-start-gate.test.ts',
+    'apps/server/src/services/session/__tests__/turn-start-gatex.test.ts',
+  ],
+  ['packages/shared/src/dispatch-hold.ts', 'packages/shared/src/dispatch-holdx.ts'],
+  [
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
   ],

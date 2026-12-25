@@ -132,7 +132,10 @@ describe.each([
     let stopped: unknown;
     const { record, turn } = await send(persistent, {
       then: (sessionId) => {
-        steered = runtime.deliverIntoTurn(sessionId, 'and low tide?', { mode: 'steer' });
+        steered = runtime.deliverIntoTurn(sessionId, 'and low tide?', {
+          mode: 'steer',
+          messageId: randomUUID(),
+        });
         stopped = runtime.interruptQuery(sessionId);
       },
     });

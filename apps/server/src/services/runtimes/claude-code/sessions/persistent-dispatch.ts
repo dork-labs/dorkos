@@ -152,7 +152,8 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import { enrichDeliveredContent } from '../enrich-content.js';
 import { SESSIONS } from '../../../../config/constants.js';
-import { stoppedBeforeStart, turnNotStarted } from '../../../session/launch/turn-not-started.js';
+import { stoppedBeforeStart } from '@dorkos/shared/dispatch-hold';
+import { turnNotStarted } from '../../../session/launch/turn-not-started.js';
 import { explainRefusedDispatch, openWindowWaitingForSlot } from './slot-wait/open-turn-window.js';
 import { waitsBehindReclaimGrace, warmPoolOptions } from './slot-wait/warm-pool-options.js';
 import { logger } from '../../../../lib/logger.js';

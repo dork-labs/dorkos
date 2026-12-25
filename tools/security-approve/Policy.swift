@@ -252,7 +252,10 @@ let gatePathEntries = #"""
 ^apps/server/src/services/publishing-copy/
 ^apps/server/src/startup/publishing/publishing-copy\.ts$
 ^packages/shared/src/config-schema/publishing\.ts$
-^apps/server/src/services/runtimes/claude-code/(warm-ceiling|sessions/persistent-dispatch|sessions/dispatch/asks-between-turns|sessions/session-turn-windows)\.ts$
+^apps/server/src/services/runtimes/claude-code/(warm-ceiling|sessions/persistent-dispatch|sessions/dispatch/asks-between-turns|sessions/dispatch/per-turn-state|sessions/session-turn-windows)\.ts$
+^apps/server/src/services/runtimes/(__tests__/words-after-start|claude-code/__tests__/words-wait-for-start)\.test\.ts$
+^apps/server/src/services/session/__tests__/turn-start-gate\.test\.ts$
+^packages/shared/src/dispatch-hold\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/classifier-context\.ts$
 ^apps/server/src/services/runtimes/claude-code/sessions/frames/
 ^apps/server/src/services/session/runtime-turns/

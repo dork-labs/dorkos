@@ -154,7 +154,7 @@ export {
   editQueuedMessage,
 } from './queued-message-edits.js';
 export type { QueuedMessageEdit } from './queued-message-edits.js';
-export { stoppedAStartingTurn } from './message-dispatcher/starting-turns.js';
+export { stoppedAStartingTurn } from './message-dispatcher/state.js';
 export {
   MessageQueueStore,
   QUEUE_POSITION_STEP,

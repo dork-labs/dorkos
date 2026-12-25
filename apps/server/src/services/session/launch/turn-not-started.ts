@@ -62,20 +62,6 @@ export function* turnNotStarted(
 }
 
 /**
- * The end of a turn a person stopped before its words went out: stopped, with
- * no error, because nothing went wrong (DOR-5295).
- *
- * @param sessionId - The session whose turn was stopped.
- */
-export async function* stoppedBeforeStart(sessionId: string): AsyncGenerator<StreamEvent> {
-  yield {
-    type: 'session_status',
-    data: { sessionId, terminalReason: STOPPED_BEFORE_START, stopWasRequested: true },
-  };
-  yield { type: 'done', data: { sessionId } };
-}
-
-/**
  * Why the turn never reached the agent when `event` says so, else `undefined`.
  *
  * @param event - One event from a turn's stream.

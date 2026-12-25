@@ -1,3 +1,4 @@
+import { stoppedBeforeStart } from '@dorkos/shared/dispatch-hold';
 import { credentialInitDeadline } from '../sessions/diagnostics/credential-init-guard.js';
 import { CredentialsUnreadableError } from '../tooling/credential-read-health.js';
 /**
@@ -58,7 +59,6 @@ import { recordPhantomCancellation } from '../../../telemetry/phantom-cancellati
 // rather than restated so the loop's idea of "a window is open" cannot drift
 // from the normalizer's (DOR-1244).
 import { TURN_REOPENING_STREAM_EVENT_TYPES } from '../../../session/session-event-normalizer.js';
-import { stoppedBeforeStart } from '../../../session/launch/turn-not-started.js';
 import { describeAuthError, detectAuthError } from '@dorkos/shared/runtime-error-classification';
 import { CLAUDE_CODE_RUNTIME_TYPE } from '../sdk/sdk-error-mapping.js';
 import { isTurnActivity } from '../sessions/records/turn-activity.js';

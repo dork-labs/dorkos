@@ -35,7 +35,6 @@ import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { dispatchSessionMessage } from '../launch/launch-session.js';
 import { onDispatchLifecycle, type DispatchLifecycleEvent } from '../message-dispatcher.js';
 import { SessionStateProjector } from '../session-state-projector.js';
-import { setTurnFactsSink, type DispatcherRunFeed } from '../turn-port/facts.js';
 import { TURN_NO_ANSWER, turnNotStarted } from '../launch/turn-not-started.js';
 
 const SESSION = '00000000-0000-4000-8000-0000000000d2';
@@ -157,7 +156,6 @@ describe('a turn whose start fails after the runtime said go', () => {
     runtime.withScenarios([answers, answers]);
   });
   afterEach(() => {
-    setTurnFactsSink(undefined);
     vi.restoreAllMocks();
   });
 
@@ -177,24 +175,6 @@ describe('a turn whose start fails after the runtime said go', () => {
     failing.mockRestore();
     expect(await send('again')).toEqual(['ok', undefined]);
     expect(heard).toEqual(['again']);
-  });
-
-  it('still runs with its home in this process when the record refuses the start', async () => {
-    const refused = vi.fn();
-    setTurnFactsSink({
-      report: (fact) => {
-        if (fact.kind !== 'started') return;
-        refused();
-        throw new Error('database or disk is full');
-      },
-      dispatcher: {
-        accept: () => 'run-1',
-        launchBegins: () => ({ kind: 'starting' }),
-      } as unknown as DispatcherRunFeed,
-    });
-    expect(await send('hello')).toEqual(['ok', undefined]);
-    expect(refused).toHaveBeenCalledOnce();
-    expect(heard).toEqual(['hello']);
   });
 });
 

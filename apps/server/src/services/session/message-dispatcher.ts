@@ -186,7 +186,6 @@ import {
   sweptWhileLaunching,
   withDispatchMutex,
 } from './message-dispatcher/state.js';
-import { forgetStartingTurns } from './message-dispatcher/starting-turns.js';
 import {
   announceSteerable,
   hasOpenTurn,
@@ -1022,7 +1021,6 @@ export function resetMessageDispatcher(): void {
   dispatchMutex.clear();
   orphanedSessions.clear();
   sweptWhileLaunching.clear();
-  forgetStartingTurns();
   forgetLaunchMemory();
 }
 

@@ -193,6 +193,10 @@
       "types": "./src/session-link.ts",
       "default": "./dist/session-link.js"
     },
+    "./dispatch-hold": {
+      "types": "./src/dispatch-hold.ts",
+      "default": "./dist/dispatch-hold.js"
+    },
     "./running-chats": {
       "types": "./src/running-chats.ts",
       "default": "./dist/running-chats.js"

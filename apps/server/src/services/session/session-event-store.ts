@@ -43,7 +43,6 @@ import {
 } from '@dorkos/shared/session-stream';
 import { EVENT_LOG_MAX_EVENTS } from './replay/event-log.js';
 import { parsePayload } from './replay/session-event-row.js';
-import { readUnsentTurnRows } from './replay/unsent-turn-rows.js';
 import {
   readUnresolvedInteractions,
   type UnresolvedInteractionRow,
@@ -497,9 +496,46 @@ export class SessionEventStore {
     return starts;
   }
 
-  /** The turns whose words never reached the agent: see `replay/unsent-turn-rows.ts`. */
+  /**
+   * The turns whose words never reached the agent (DOR-5295), as `turn_start`,
+   * ending, `turn_start`, ending. Runs on every history read, so SQLite finds
+   * the endings; nearly every session has none and stops there.
+   *
+   * @param sessionId - DorkOS session identifier
+   */
   readUnsentTurns(sessionId: string): SessionEvent[] {
-    return readUnsentTurnRows(this.db, sessionId);
+    const ofSession = eq(sessionEvents.sessionId, sessionId);
+    const endings = this.db
+      .select()
+      .from(sessionEvents)
+      .where(
+        and(
+          ofSession,
+          or(
+            sql`${sessionEvents.payload} LIKE '%"terminalReason":"stopped_before_start"%'`,
+            sql`${sessionEvents.payload} LIKE '%"reason":"start-not-recorded"%'`
+          )
+        )
+      )
+      .orderBy(sessionEvents.seq)
+      .all();
+    return endings.flatMap((ending) => {
+      const start = this.db
+        .select()
+        .from(sessionEvents)
+        .where(
+          and(
+            ofSession,
+            lt(sessionEvents.seq, ending.seq),
+            sql`${sessionEvents.payload} LIKE '%"type":"turn_start"%'`
+          )
+        )
+        .orderBy(desc(sessionEvents.seq))
+        .limit(1)
+        .get();
+      const rows = start ? [parsePayload(start), parsePayload(ending)] : [];
+      return rows.filter((event) => event !== null);
+    });
   }
 
   /**

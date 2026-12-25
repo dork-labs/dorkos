@@ -31,7 +31,7 @@ import {
   emitQueueUpdate,
   listQueuedMessages,
 } from './message-dispatcher.js';
-import { stopStartingTurns } from './message-dispatcher/starting-turns.js';
+import { stopStartingTurns } from './message-dispatcher/state.js';
 
 /**
  * Whether `messageId` is waiting on `sessionId` right now.

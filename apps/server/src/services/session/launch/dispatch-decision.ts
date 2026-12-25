@@ -13,7 +13,7 @@
 import type { DispatchHoldHandshake } from '@dorkos/shared/agent-runtime';
 import type { QueuedWaitingOn, StreamEvent } from '@dorkos/shared/types';
 import { logError, logger } from '../../../lib/logger.js';
-import type { StartWatch } from '../message-dispatcher/starting-turns.js';
+import type { StartWatch } from '../message-dispatcher/state.js';
 import { turnNotStarted } from './turn-not-started.js';
 
 /**
