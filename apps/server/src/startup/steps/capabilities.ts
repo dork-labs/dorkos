@@ -293,12 +293,14 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // `program.revoke` and `wirePrograms`: `conversations/claims/__tests__/program-claim-doors.test.ts`.
       ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
       // The owner's doors (DOR-4978) on the hand routes' services; teams read as allowances do.
-      connectionOwnerDeps: connectionOwnerDepsFor(
-        built,
-        refs.connectorAgentRequests,
-        managedCloudRefusalCode,
-        { authorization: connectorAuthorization, broker: connectorBroker, db }
-      ),
+      connectionOwnerDeps: {
+        ...connectionOwnerDepsFor(built, refs.connectorAgentRequests, managedCloudRefusalCode, {
+          authorization: connectorAuthorization,
+          broker: connectorBroker,
+          db,
+        }),
+        events: connectorRoutes.events, // a connection's notifications (DOR-5520)
+      },
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
       providerKeyDeps: connectorRoutes.providers,

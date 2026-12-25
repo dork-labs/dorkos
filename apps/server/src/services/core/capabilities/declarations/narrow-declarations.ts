@@ -86,6 +86,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.set_chat_connection', 'handler-rules'],
   // Pausing a connected account (DOR-4977): its handler keeps the `owner-lowers` rule.
   ['connectors.pause_connection', 'handler-rules'],
+  // Removing an app's updates (DOR-5520): its handler keeps the `owner-lowers` rule.
+  ['connectors.remove_event_subscription', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
   // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.

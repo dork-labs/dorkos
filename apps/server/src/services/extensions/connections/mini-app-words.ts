@@ -6,23 +6,8 @@
  *
  * @module services/extensions/connections/mini-app-words
  */
-import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
-
-/** The longest mini app name a response, a card or a refusal shows; the schemas allow 512. */
-const MINI_APP_NAME_MAX = 80;
-
-/**
- * A mini app's manifest name, cleaned and capped, for the words a person or
- * an agent reads. Its id stands in when the name is gone or cleans to
- * nothing. Pass the name from DorkOS's own record of the copy, never one the
- * extension sends on a call.
- *
- * @param name - The manifest name, from the copy's record.
- * @param extensionId - The mini app's id.
- */
-export function miniAppDisplayName(name: string | undefined, extensionId: string): string {
-  return sanitizeIdentity(name ?? '', MINI_APP_NAME_MAX) ?? extensionId;
-}
+// The name's cleaner lives in shared, so the connection notifications use the same one.
+export { miniAppDisplayName } from '@dorkos/shared/untrusted-text';
 
 /** What a card for an agent-built copy says: a yes covers this build only. */
 export const PER_BUILD_LINE = 'Approve this version. A rebuilt version asks again.';

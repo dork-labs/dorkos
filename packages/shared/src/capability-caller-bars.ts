@@ -342,6 +342,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Choose an account from this computer.',
   'Choose a folder from this list.',
   'Choose a sign-in from this list.',
+  // Choosing a remote access mode (`remote-access.select_mode`), with the failure's `issues`.
+  'Choose off, byo or managed.',
+  // A connection's notifications (`connectors.*_event_*`, DOR-4978), never with `issues`.
+  'Check the notification settings and try again.',
   // Which Claude accounts work in which projects (`runtimes.set_project_accounts` and siblings).
   'Send the project folder as `project` and the account ids as `allow` (or null).',
   'Send the project folders as `projects` (or null for any project).',
