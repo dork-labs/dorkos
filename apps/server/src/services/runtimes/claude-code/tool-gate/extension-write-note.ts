@@ -22,7 +22,6 @@ import {
   noteWriteStarting,
   type ExpectedAfter,
 } from '../../../extensions/pin/path-trust-writers.js';
-import type { heldToACeiling } from '../turn-permission.js';
 import { turnHoldsFolders } from '../folder-settings/dev-link-deny.js';
 
 /** The file tools whose writes are noted. */
@@ -114,12 +113,11 @@ function createExtensionWriteNote(turn: {
  * @param turn - The launching session's id, the folder it stands in and its agent's home.
  */
 export function noteWritesBefore(
-  session: Parameters<typeof heldToACeiling>[0] & { sdkSessionId?: string },
+  session: Parameters<typeof turnHoldsFolders>[0],
   turn: { sessionId: string; cwd: string; agentHome: string | null | undefined }
 ): HookCallbackMatcher {
   const agentHome = turn.agentHome ?? undefined;
-  const heldNow = () =>
-    turnHoldsFolders(session, session.sdkSessionId || turn.sessionId, agentHome);
+  const heldNow = () => turnHoldsFolders(session, turn.sessionId);
   let latched = false;
   /** Held now, or ever before in this launch; a hold that cannot be read counts as held. */
   const held = (): boolean => {

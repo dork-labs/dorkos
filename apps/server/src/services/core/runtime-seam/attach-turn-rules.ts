@@ -32,6 +32,7 @@ import type {
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { turnAgentOf } from '@dorkos/shared/agent-facts';
 
 /** What the seam hands the builder about one send. */
 interface TurnRulesRequest {
@@ -43,6 +44,10 @@ interface TurnRulesRequest {
   sessionId: string;
   /** The bound the turn is sent with. */
   permissionCeiling?: TurnPermissionCeiling;
+  /** Where the turn stands, for the home its agent-wide marks are read under. */
+  cwd?: string;
+  /** The agent the turn is dispatched as, when a server path names one. */
+  forAgent?: string;
   /** Whether nobody can answer a card in this turn. */
   unattended: boolean;
 }
@@ -91,11 +96,17 @@ export function setTurnRulesAttach(next: TurnRulesAttach | null): void {
 }
 
 /** Hold one turn's object, or refuse the turn. */
-function holdOrRefuse(sessionId: string, opts: MessageOpts | undefined): TurnRulesHandle {
+function holdOrRefuse(
+  runtime: AgentRuntime,
+  sessionId: string,
+  opts: MessageOpts | undefined
+): TurnRulesHandle {
   if (!attach) throw new TurnRulesRefusedError('not wired');
   const runId = opts?.runId;
   if (runId === undefined || runId.length === 0) throw new TurnRulesRefusedError('no run record');
   try {
+    const cwd = opts?.cwd ?? opts?.roomTurn?.cwd ?? runtime.getSessionCwd?.(sessionId);
+    const forAgent = turnAgentOf(opts);
     return attach({
       computerId: COMPUTER_ID,
       runId,
@@ -103,6 +114,8 @@ function holdOrRefuse(sessionId: string, opts: MessageOpts | undefined): TurnRul
       ...(opts?.permissionCeiling !== undefined
         ? { permissionCeiling: opts.permissionCeiling }
         : {}),
+      ...(cwd ? { cwd } : {}),
+      ...(forAgent !== undefined ? { forAgent } : {}),
       unattended: opts?.unattended === true,
     });
   } catch {
@@ -121,7 +134,7 @@ async function* underRules(
   opts: MessageOpts | undefined,
   start: () => AsyncGenerator<StreamEvent>
 ): AsyncGenerator<StreamEvent> {
-  const hold = holdOrRefuse(sessionId, opts);
+  const hold = holdOrRefuse(runtime, sessionId, opts);
   try {
     for await (const event of start()) {
       hold.observe(event);

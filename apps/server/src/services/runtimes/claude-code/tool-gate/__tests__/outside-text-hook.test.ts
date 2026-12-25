@@ -5,6 +5,7 @@
  *
  * @vitest-environment node
  */
+import { wireTestMarks } from '../../../../core/record-producer/__tests__/wire-test-marks.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -24,6 +25,7 @@ const AGENT = '/agents/wren';
 let counter = 0;
 const fresh = () => `outside-text-hook-${(counter += 1)}`;
 
+wireTestMarks(AGENT);
 /**
  * The CLI's matcher rule, transcribed as `classifier-context.test.ts` transcribes it: a matcher of
  * word characters alone is a list of exact names; anything else is a regular expression.

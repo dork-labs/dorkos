@@ -13,19 +13,19 @@
  * stays, which is the safer side. A mark that cannot be placed refuses the call instead, since a
  * hook that throws would let the tool run unmarked.
  *
- * A read of a room's posted file stands for its post's sources (spec `fewer-asks` §8.2.1), judged
- * before the tool runs. The file could change between that check and the read, so
- * {@link OUTSIDE_TEXT_AFTER} checks it again when the call ends, and marks the read as a room
- * attachment's if it changed. A call with no id to find it by again is never tied.
+ * Each mark is a record on the chat's run (`shared/policy/mark-report.ts`); the space places it. A read
+ * of a room's posted file stands for its post's sources there (spec `fewer-asks` §8.2.1). The file
+ * could change between that check and the read, so {@link OUTSIDE_TEXT_AFTER} says when the call
+ * ended and the space checks it again (`mark-record/tied-reads.ts`).
  *
  * @module services/runtimes/claude-code/tool-gate/outside-text-hook
  */
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
-import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import {
-  markRunningTurnOutsider,
-  roomFileReadSources,
-} from '../../../core/turn-power/turn-levels.js';
+  reportClearedRead,
+  reportOutsideRead,
+  reportReadEnded,
+} from '../../shared/policy/mark-report.js';
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   clearedReadSources,
@@ -42,46 +42,24 @@ import { outsideTextSourceOf } from '../../shared/tools/outside-text-source.js';
 export const UNMARKED_REFUSAL =
   'DorkOS could not record that this turn reads outside text, so this tool did not run.';
 
-/** A tied read of a room's file, waiting for its call to end so the file can be checked again. */
-interface TiedRead {
-  sessionId: string;
-  agentPath: string | undefined;
-  /** The read itself, marked if the file changed. */
-  source: ReadMarkSource;
-  unchanged: () => boolean;
-}
+/** A bound on calls that never ended, far above one turn's calls. */
+const MAX_OPEN_READS = 1_000;
 
-/** A bound on reads left waiting by calls that never ended, far above one turn's calls. */
-const MAX_TIED_READS = 1_000;
+/** Calls that read a room's file, by id, with their chat: the space hears when each ends. */
+const roomFileReads = new Map<string, string>();
 
-/** Tied reads by tool call id, until the call ends. */
-const tiedReads = new Map<string, TiedRead>();
-
-/** Mark the turn for one read, keeping a tied room file's read to check when its call ends. */
-function markRead(
-  sessionId: string,
-  agentPath: string | undefined,
-  read: ReadMarkSource,
-  callId?: string
-) {
-  const tie = roomFileReadSources(read);
-  // Without the call's id the file can't be checked again after the read, so the read is not tied.
-  const sources = tie.unchanged && !callId ? [read] : tie.sources;
-  for (const source of sources) markRunningTurnOutsider(sessionId, agentPath, source);
-  if (!tie.unchanged || !callId) return;
-  tiedReads.delete(callId);
-  tiedReads.set(callId, { sessionId, agentPath, source: read, unchanged: tie.unchanged });
-  while (tiedReads.size > MAX_TIED_READS) {
-    // The oldest waited longest: mark it now rather than forget it.
-    const [oldest, tied] = tiedReads.entries().next().value!;
-    tiedReads.delete(oldest);
-    markRunningTurnOutsider(tied.sessionId, tied.agentPath, tied.source);
+/** Keep a call whose end the space needs, dropping the oldest past the bound. */
+function keepRoomFileRead(callId: string, sessionId: string): void {
+  roomFileReads.delete(callId);
+  roomFileReads.set(callId, sessionId);
+  if (roomFileReads.size > MAX_OPEN_READS) {
+    roomFileReads.delete(roomFileReads.keys().next().value!);
   }
 }
 
 /**
  * The `PostToolUse` and `PostToolUseFailure` entry: a room file read tied before the call is
- * checked again now it has run, and marked as a room attachment's read if the file changed.
+ * checked again now it has run, and marked by the space if the file changed.
  */
 export const OUTSIDE_TEXT_AFTER: HookCallbackMatcher = {
   matcher: CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
@@ -93,16 +71,15 @@ export const OUTSIDE_TEXT_AFTER: HookCallbackMatcher = {
       ) {
         return {};
       }
-      const tied = tiedReads.get(hookInput.tool_use_id);
-      if (!tied) return {};
-      tiedReads.delete(hookInput.tool_use_id);
-      let same = false;
+      const sessionId = roomFileReads.get(hookInput.tool_use_id);
+      if (sessionId === undefined) return {};
+      roomFileReads.delete(hookInput.tool_use_id);
       try {
-        same = tied.unchanged();
+        reportReadEnded(sessionId, hookInput.tool_use_id);
       } catch {
-        // A check that cannot run counts as a changed file.
+        // The file could not be checked again: mark the read as nobody's.
+        reportOutsideRead(sessionId, { kind: 'unknown' });
       }
-      if (!same) markRunningTurnOutsider(tied.sessionId, tied.agentPath, tied.source);
       return {};
     },
   ],
@@ -146,9 +123,13 @@ export function outsideTextHookMatcher(
               id,
               outsideTextSourceOf('claude-code', hookInput.tool_name, input, place.cwd)
             );
-            markRead(id, agentPath ?? undefined, source, hookInput.tool_use_id);
+            const callId = hookInput.tool_use_id || undefined;
+            reportOutsideRead(id, source, callId);
+            if (callId && source.kind === 'file-place' && source.place === 'room-attachments') {
+              keepRoomFileRead(callId, id);
+            }
           }
-          for (const source of owed) markRunningTurnOutsider(id, agentPath ?? undefined, source);
+          if (owed.length > 0) reportClearedRead(id);
           return {};
         } catch {
           return {

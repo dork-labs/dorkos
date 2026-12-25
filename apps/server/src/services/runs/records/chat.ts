@@ -52,13 +52,48 @@ export function writeMark(
     const given = raised.source;
     const source = (given?.kind === 'tool' ? { ...given, kind: 'unknown' } : given) as
       ReadMarkSource | undefined;
-    outsider(chatId, agentOfRecord(record, ports)?.path, source);
+    const agentPath = agentOfRecord(record, ports)?.path;
+    // What makes a read trusted, or ties it to a room's post, is only this Mac's own to say.
+    outsider(chatId, agentPath, ctx.local ? source : claimless(source), raised.callId);
+    return true;
+  }
+  if (raised.mark === 'read_ended') {
+    const readEnded = portOf(ports, 'readEnded', kind);
+    if (chatId === undefined) return false;
+    readEnded(chatId, raised.callId);
+    return true;
+  }
+  if (raised.mark === 'cleared_read') {
+    const clearedRead = portOf(ports, 'clearedRead', kind);
+    if (chatId === undefined) return false;
+    clearedRead(chatId, agentOfRecord(record, ports)?.path);
     return true;
   }
   const roomWords = portOf(ports, 'roomWords', kind);
   if (chatId === undefined) return false;
   roomWords(chatId);
   return true;
+}
+
+/** A source without what the trusted-source check reads: another computer's read always marks. */
+function claimless(source: ReadMarkSource | undefined): ReadMarkSource | undefined {
+  if (source === undefined) return undefined;
+  const { kind, tool } = source;
+  switch (kind) {
+    // Connected-app reads run on the space side; a computer's word for one names no connection.
+    case 'connector':
+      return { kind: 'unknown', tool };
+    case 'shell-network':
+      return { kind, tool, verb: source.verb, host: source.host, repo: source.repo };
+    case 'web':
+      return { kind, tool, host: source.host };
+    case 'mcp':
+      return { kind, tool, server: source.server };
+    case 'file-place':
+      return { kind, tool, place: source.place };
+    default:
+      return source;
+  }
 }
 
 /**

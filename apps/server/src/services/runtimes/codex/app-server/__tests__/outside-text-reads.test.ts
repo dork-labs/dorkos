@@ -5,6 +5,7 @@
  *
  * @vitest-environment node
  */
+import { wireTestMarks } from '../../../../core/record-producer/__tests__/wire-test-marks.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { marksOf } from '../../../../core/turn-power/turn-levels.js';
 import {
@@ -15,7 +16,6 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
-import { outsideTextMarker } from '../../../../record/audit/outside-text-stream.js';
 import { markFinishedCommand } from '../../tool-turn/outside-text-reads.js';
 import { createCodexEventContext } from '../../event-mapper.js';
 import { CodexBackgroundWork, WAKE_COALESCE_MS, type BackgroundTask } from '../background-work.js';
@@ -60,6 +60,7 @@ function tracker() {
   });
 }
 
+wireTestMarks('/agents/wren');
 beforeEach(() => {
   vi.stubEnv('DORK_HOME', '/made-up/dork-home');
 });
@@ -155,51 +156,11 @@ describe('the agent the marked turn acts as', () => {
     registerTestHomes([AGENT]);
   });
 
-  it('typing into a running command marks the agent, for callers that name only the agent', () => {
-    const sessionId = fresh();
-    outsideTextMarker('codex', sessionId, { cwd: AGENT });
-    new AppServerTurnMapper(createCodexEventContext(sessionId)).map({
+  it('typing into a running command marks the agent the run names', () => {
+    new AppServerTurnMapper(createCodexEventContext(fresh())).map({
       method: 'item/commandExecution/terminalInteraction',
       params: { threadId: 'th', turnId: 'tu', itemId: 'c1', processId: '7', stdin: 'gh pr list\n' },
     });
-    expect(agentMarked()).toBe(true);
-  });
-
-  it('a turn that ended no longer names the agent, and a running one is kept', () => {
-    const ended = fresh();
-    outsideTextMarker('codex', ended, { cwd: AGENT }).end();
-    const running = fresh();
-    outsideTextMarker('codex', running, { cwd: AGENT });
-    for (let at = 0; at < 1_500; at += 1) outsideTextMarker('codex', fresh(), { cwd: AGENT });
-    const type = (sessionId: string) =>
-      new AppServerTurnMapper(createCodexEventContext(sessionId)).map({
-        method: 'item/commandExecution/terminalInteraction',
-        params: {
-          threadId: 'th',
-          turnId: 'tu',
-          itemId: 'c1',
-          processId: '7',
-          stdin: 'gh pr list\n',
-        },
-      });
-    type(ended);
-    expect(marked(ended)).toBe(true);
-    expect(agentMarked()).toBe(false);
-    type(running);
-    expect(agentMarked()).toBe(true);
-  });
-
-  it('a mark with no agent takes the agent a later mark in the turn names', () => {
-    const sessionId = fresh();
-    new AppServerTurnMapper(createCodexEventContext(sessionId)).map({
-      method: 'item/commandExecution/terminalInteraction',
-      params: { threadId: 'th', turnId: 'tu', itemId: 'c1', processId: '7', stdin: 'gh pr list\n' },
-    });
-    expect(marked(sessionId)).toBe(true);
-    outsideTextMarker('codex', sessionId, { cwd: AGENT })({
-      type: 'tool_call_start',
-      data: { toolCallId: 'w1', toolName: 'WebSearch', input: '{}' },
-    } as never);
     expect(agentMarked()).toBe(true);
   });
 

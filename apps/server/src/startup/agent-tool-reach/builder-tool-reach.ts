@@ -19,7 +19,7 @@ import { keptGateHolds } from '../../services/core/turn-power/outsider-turn.js';
 export function createBuilderToolReach(): BuilderToolReach {
   return {
     ownExtensionsDeniable: (home) => extensionsDeny.ownExtensionsDeniable(home),
-    ownExtensionsHeldByMark: (...args) => extensionsDeny.ownExtensionsHeldByMark(...args),
+    ownExtensionsHeldByMark: (sessionId, ownHome) => keptGateHolds(sessionId, ownHome),
     ownExtensionsReadOnlyMessage: (...args) => extensionsDeny.ownExtensionsReadOnlyMessage(...args),
     resolveProposerName: (...args) => taskProvenance.resolveProposerName(...args),
     // A mini app approving itself: the extensions folder, a gate the switch never lifts (D9).

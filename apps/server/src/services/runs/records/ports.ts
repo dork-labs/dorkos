@@ -152,8 +152,15 @@ export interface RecordPorts {
     before: unknown,
     after: unknown
   ) => void;
-  /** `markRunningTurnOutsider`: the chat's running turn read outside text. */
-  outsider?: (chatId: string, agentPath?: string, source?: ReadMarkSource) => void;
+  /**
+   * `markRunningTurnOutsider`: the chat's running turn read outside text. With a call's id, a room's
+   * file may be tied to its post until {@link readEnded}.
+   */
+  outsider?: (chatId: string, agentPath?: string, source?: ReadMarkSource, callId?: string) => void;
+  /** `endRuntimeRead`: a call that read a room's file is over. */
+  readEnded?: (chatId: string, callId: string) => void;
+  /** Marks a cleared chat's turn with its launcher's sources, from the space's own record. */
+  clearedRead?: (chatId: string, agentPath?: string) => void;
   /** `noteRoomTurnWords(chatId, true)`: a room turn answered words from outside. */
   roomWords?: (chatId: string) => void;
   /**

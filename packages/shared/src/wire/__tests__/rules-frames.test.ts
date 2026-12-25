@@ -38,6 +38,7 @@ const RULES: RulesCopyRules = {
   ownBounds: null,
   tier: 'owner',
   marks: { outsider: false, teammate: [] },
+  outsideText: { note: false, letThrough: false, chatRead: false },
   chosenFull: false,
   unattended: false,
   areas: {},
@@ -177,6 +178,7 @@ describe('the copy', () => {
         outsider: true,
         teammate: [{ roomId: '01KJXYKJYW4N8QGQ5W4GB6RM01', authorId: 'user-jordan-lee' }],
       },
+      outsideText: { note: true, letThrough: false, chatRead: true },
       chosenFull: false,
       unattended: true,
       areas: {

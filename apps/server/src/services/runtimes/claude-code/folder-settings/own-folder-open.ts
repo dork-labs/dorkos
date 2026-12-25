@@ -15,7 +15,7 @@
  *   opens on one. A mode a
  *   `session_start` caller or a chat picked for one session never counts;
  * - this turn also runs at Full, its ceiling applied;
- * - it carries no mark that holds (`marksHold`) and no ceiling: a turn that read
+ * - it carries no mark that holds (`ownExtensionsWritable`) and no ceiling: a turn that read
  *   outside words keeps today's denies. A mark no longer lowers a turn's level
  *   (DOR-3440), but opening the agent's own setup is a raise, which a mark still
  *   holds back (Security, #3280).
@@ -46,8 +46,6 @@ import path from 'node:path';
 import type { DirectoryGrant, RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
-import { marksOf } from '../../../core/turn-power/turn-levels.js';
-import { marksHold } from '../../../core/turn-power/turn-marks.js';
 import {
   agentInheritsLevel,
   readAgentExecutionDefaults,
@@ -91,9 +89,8 @@ export async function resolveOwnFolderOpen(turn: OwnFolderTurn): Promise<boolean
     home: turn.home,
     turnMode: turn.turnMode,
     fullMode: FULL_MODE,
-    held: (home) =>
-      ownExtensionsWritable(turn.session, turn.sessionId, home) === undefined ||
-      marksHold(marksOf(turn.sessionId, home)),
+    // Its marks from the turn's rules object: the mark, the note, or a read the switch let through.
+    held: (home) => ownExtensionsWritable(turn.session, turn.sessionId, home) === undefined,
     readDefaults: readAgentExecutionDefaults,
     agentMode: (filesAndCommands) =>
       resolveUnattendedPermissionMode({

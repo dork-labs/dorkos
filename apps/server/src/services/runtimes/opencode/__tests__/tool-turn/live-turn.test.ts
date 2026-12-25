@@ -193,7 +193,7 @@ describe('OpenCode current tool turn', () => {
     const f = await fixture();
     f.runtime.ensureSession('s1', { cwd: f.desk, permissionMode: 'default' });
     const run = await f.start({ permissionMode: 'bypassPermissions' });
-    expect(managed.mock.calls.at(-1)![4]).toBe(true);
+    expect(managed.mock.calls.at(-1)![4]).toEqual({ full: true, sessionId: 's1' });
     expect((await f.caller()).read()).toMatchObject({
       effectiveMode: 'default',
       chosenMode: 'default',

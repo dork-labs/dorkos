@@ -23,7 +23,7 @@
 import path from 'node:path';
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import type { FileRefusalRecorder } from '../audit-tool-hooks.js';
-import { folderHoldOfTurn, heldTurnIds, openHomePath } from '../folder-settings/dev-link-deny.js';
+import { folderHold, openHomePath } from '../folder-settings/dev-link-deny.js';
 import { editToolFilePath, isEditFamilyTool } from '@dorkos/shared/diff-tools';
 import {
   isInOwnExtensions,
@@ -33,7 +33,7 @@ import {
 } from '../folder-settings/agent-extensions-deny.js';
 
 /** The session's ceilings and its runtime id once known, as `ownExtensionsWritable` reads them. */
-type HookSession = Parameters<typeof ownExtensionsWritable>[0] & { sdkSessionId?: string };
+type HookSession = Parameters<typeof ownExtensionsWritable>[0];
 
 /**
  * The hook body. Refuses a file-tool write into the agent's own mini apps folder while the
@@ -53,22 +53,18 @@ export function createOwnExtensionsHook(
   const home = turn.agentHome && ownExtensionsDeniable(turn.agentHome) ? turn.agentHome : undefined;
   const heldNow = (): boolean => {
     if (!home) return false;
-    // Held under either id the turn is known by: the one it launched with, or the runtime's. Each
-    // id is read on its own, so one that can't be read never hides the other's answer.
-    return heldTurnIds(session, turn.sessionId).some((id) => {
-      try {
-        return ownExtensionsWritable(session, id, home) === undefined;
-      } catch {
-        // Unreadable: the deny rule decides, as it would without this hook.
-        return false;
-      }
-    });
+    try {
+      return ownExtensionsWritable(session, turn.sessionId, home) === undefined;
+    } catch {
+      // Unreadable: the deny rule decides, as it would without this hook.
+      return false;
+    }
   };
   const heldAtLaunch = heldNow();
   /** What holds the turn now, or held it at launch, for the audit line (DOR-5023). */
   const holdNow = () => {
     try {
-      return folderHoldOfTurn(session, turn.sessionId, home);
+      return folderHold(session, turn.sessionId);
     } catch {
       return undefined;
     }

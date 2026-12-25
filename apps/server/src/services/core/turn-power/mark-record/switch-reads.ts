@@ -18,6 +18,7 @@ import path from 'node:path';
 import { eq, isNull, or, sessionSwitchReads, type Db } from '@dorkos/db';
 import type { OutsideTextStop } from '@dorkos/shared/permissions';
 import { logger } from '../../../../lib/logger.js';
+import { chatMarkRose } from '../running-turn-marks.js';
 
 /** A stop that lets a read through. */
 type LettingStop = Exclude<OutsideTextStop, 'ask'>;
@@ -86,7 +87,14 @@ export function noteSwitchRead(
   const entry: SwitchRead = { stop, agent: had?.agent ?? agentKey(agentPath) };
   reads.set(sessionId, entry);
   noRow.delete(sessionId);
+  saveEntry(sessionId, entry);
+  chatMarkRose(sessionId, { letThrough: true });
+}
+
+/** Save a chat's entry. A failed save is kept in memory. */
+function saveEntry(sessionId: string, entry: SwitchRead): void {
   if (!db) return;
+  const { stop } = entry;
   try {
     db.insert(sessionSwitchReads)
       .values({
@@ -131,22 +139,22 @@ function entryOf(sessionId: string): SwitchRead | undefined | 'unreadable' {
  * Whether the switch let a read through in this chat's current read record, or in any of the
  * agent's chats, named or not (a row no agent was resolved for counts for every agent). Agent-wide
  * on purpose: a hand-off's seat turn carries nothing from a read let through at Don’t ask, so the
- * seat's own post is held only because its agent's drafting chat read it. `true` when the record
- * cannot be read.
+ * seat's own post is held only because its agent's drafting chat read it. `'unreadable'` when the
+ * record that decides it cannot be read: a turn's rules object is never built on one (C2).
  *
  * @param sessionId - The chat, by its first id, when known.
  * @param agentPath - The agent's home, from its verified identity.
  */
-export function switchLetReadThrough(
+export function readSwitchLetThrough(
   sessionId: string | undefined,
   agentPath: string | undefined
-): boolean {
-  if (sessionId !== undefined && entryOf(sessionId) !== undefined) return true;
-  if (agentPath === undefined) return false;
-  return agentHasSwitchRead(path.resolve(agentPath));
+): boolean | 'unreadable' {
+  const entry = sessionId === undefined ? undefined : entryOf(sessionId);
+  if (entry !== undefined) return entry === 'unreadable' ? entry : true;
+  return agentPath === undefined ? false : agentHasSwitchRead(path.resolve(agentPath));
 }
 
-function agentHasSwitchRead(key: string): boolean {
+function agentHasSwitchRead(key: string): boolean | 'unreadable' {
   for (const entry of reads.values()) {
     if (entry.agent === key || entry.agent === null) return true;
   }
@@ -160,7 +168,7 @@ function agentHasSwitchRead(key: string): boolean {
     return row !== undefined;
   } catch (err) {
     warn('could not read whether an agent has a read the switch let through', key, err);
-    return true;
+    return 'unreadable';
   }
 }
 

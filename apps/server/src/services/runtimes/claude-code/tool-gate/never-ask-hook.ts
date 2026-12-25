@@ -49,9 +49,6 @@ import type {
   PreToolUseHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
 import { CHAT_SEND_TOOL } from '@dorkos/shared/chat-messages';
-import { chatReadOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
-import { marksHold } from '../../../core/turn-power/turn-marks.js';
-import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { NEVER_ASK_MODE_ID } from '../runtime-constants.js';
 import { IN_SESSION_TOOL_PREFIX, inSessionToolName } from '../../../core/tool-names/tool-names.js';
 import { failClosed } from './mcp-tool-guards.js';
@@ -65,6 +62,7 @@ import {
 import { OWN_CONNECTION_READS_QUALIFIED } from './own-connection-reads.js';
 import { approvedReadFor, type ApprovedReadSession } from './approved-connector-reads.js';
 import { reportMarkRefused } from '../../shared/policy/mark-refusal-report.js';
+import { turnChatReadOutsideWords, turnIsMarked } from '../../shared/policy/turn-marks-held.js';
 import { recordApprovedConnectorRead, type AuditToolHookOptions } from '../audit-tool-hooks.js';
 import type { ToolApprovalContext, ToolGateLogger } from '../messaging/interactive-handlers.js';
 
@@ -168,21 +166,18 @@ function ownGrantsRefusedForTheMark(
 
 /**
  * The two outside-words checks a launch hands {@link createNeverAskHook}, each read at call time
- * so a first-turn rekey never strands it on the request id: the turn's marks, and the wider
- * DOR-4029 test memory and `chat_send` use (`chatReadOutsideWords`, DOR-3971).
+ * from the turn's rules object, so a mark that lands mid-turn counts from the next call: the turn's
+ * marks, and the wider DOR-4029 test memory and `chat_send` use (DOR-3971).
  *
- * @param session - The live session; its canonical id is read per call.
+ * @param session - The live session; its canonical id and its turn's run are read per call.
  * @param sessionId - The id the turn was sent under, until the canonical one is known.
- * @param agentPath - The turn's agent home, when it has one.
  */
 export function turnOutsideChecks(
-  session: { sdkSessionId?: string },
-  sessionId: string,
-  agentPath: string | null | undefined
+  session: { sdkSessionId?: string; turnRunId?: string },
+  sessionId: string
 ): [isMarked: () => boolean, readOutsideWords: () => boolean] {
-  const id = () => session.sdkSessionId ?? sessionId;
-  const home = agentPath ?? undefined;
-  return [() => marksHold(marksOf(id(), home)), () => chatReadOutsideWords(id(), home)];
+  const turn = () => ({ ids: [session.sdkSessionId, sessionId], runId: session.turnRunId });
+  return [() => turnIsMarked(turn()), () => turnChatReadOutsideWords(turn())];
 }
 
 /**
@@ -196,9 +191,9 @@ export function turnOutsideChecks(
  * @param resolveIdentity - The memoized session-identity resolver.
  * @param log - Where a failed lookup is reported.
  * @param isMarked - Whether the running turn read words DorkOS can't vouch for
- *   (its marks, `marksOf`), which a room turn can be without any ceiling.
+ *   (its marks), which a room turn can be without any ceiling.
  * @param readOutsideWords - Whether the chat read words from outside the team by the wider
- *   DOR-4029 test (`chatReadOutsideWords`): its marks, a room turn's note, or a launch from a chat
+ *   DOR-4029 test: its marks, a room turn's note, or a launch from a chat
  *   binding, an outside sender or a connector event. Read at call time; a throw counts as yes.
  *   Absent, it counts as yes too, so a caller that forgets it gets no status read (Security S3).
  */

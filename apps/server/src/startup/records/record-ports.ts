@@ -33,6 +33,10 @@ import {
   setTurnMarkedSink,
   setTurnStartedSink,
 } from '../../services/core/turn-power/mark-record/mark-record.js';
+import {
+  endRuntimeRead,
+  markRuntimeRead,
+} from '../../services/core/turn-power/mark-record/tied-reads.js';
 import { writeTurnMemoryContext } from './memory-context-port.js';
 import {
   chatHoldsOutsideText,
@@ -293,7 +297,17 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     advisor: accountAdvisorOwner,
     // A carried chat's line names each account by the space's own label (C6).
     accountLabel: (accountId, runtime) => accountLabelOf(accountId, null, runtime),
-    outsider: markRunningTurnOutsider,
+    outsider: (chatId, agentPath, source, callId) =>
+      // A read that names no source always marks: no trusted entry or switch can cover it.
+      source === undefined
+        ? markRunningTurnOutsider(chatId, agentPath, source)
+        : markRuntimeRead(markRunningTurnOutsider, chatId, agentPath, source, callId),
+    readEnded: (chatId, callId) => endRuntimeRead(markRunningTurnOutsider, chatId, callId),
+    // The launcher's sources are the space's own to name; with none on record, an unknown one.
+    clearedRead: (chatId, agentPath) => {
+      const owed = clearedReadOwed(chatId)?.sources ?? [{ kind: 'unknown' as const }];
+      for (const source of owed) markRunningTurnOutsider(chatId, agentPath, source);
+    },
     // The record names no source: the computer's stream saw a read it did not name.
     outsideText: (chatId) => markChatTurnOutsideText(chatId, { kind: 'unknown' }),
     // It can land mid-turn, after the start was read (Fewer asks §8.2): an unknown source too.

@@ -7,6 +7,7 @@
  * a new copy at a higher version (G9). A renewal is not a change. A level the
  * home cannot read fails closed, to the strictest level.
  */
+import { setSwitchReadDrafts } from '../../../turn-power/chat-outside-words.js';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
@@ -177,6 +178,21 @@ describe('G9: two live turns of one agent, then a lowered level', () => {
     if (!renewed.ok) throw new Error(renewed.reason);
     expect(renewed.copy.rules.level).toEqual(FULL);
     expect(renewed.copy.version).toBeGreaterThan(putsFor(1)[0]!.version);
+  });
+});
+
+describe('a run whose marks the home cannot read', () => {
+  it('gets no copy signed', async () => {
+    await startRun(1);
+    expect(home.renewalsFor(COMPUTER)).toHaveLength(1);
+    setSwitchReadDrafts(() => {
+      throw new Error('disk I/O error');
+    });
+    try {
+      expect(home.renewalsFor(COMPUTER)).toEqual([]);
+    } finally {
+      setSwitchReadDrafts(undefined);
+    }
   });
 });
 

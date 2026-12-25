@@ -28,7 +28,8 @@
  * An unknown run or chat, or a lookup that fails, refuses: nothing falls back
  * to a chat's live run, a folder's agent or a default. Recording never fails
  * a turn: a refusal or a writer that throws is logged, never raised. The one
- * exception is a required re-key, whose refusal must roll the re-key back.
+ * exceptions are a required re-key, whose refusal must roll the re-key back, and
+ * a required mark, whose refusal must keep the text from the turn.
  *
  * @module services/runs/records
  */
@@ -214,6 +215,17 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
   );
 }
 
+/**
+ * Whether a record is a read's mark, which its run takes in any state: it only adds, the tool it guards
+ * must not run without it, and work a turn left running may read after its stream is over.
+ */
+function isRead(record: ComputerRecordOf<CheckedKind>): boolean {
+  return record.kind === 'mark_raised' && READ_MARKS.has(record.raised.mark);
+}
+
+/** The marks a read raises. */
+const READ_MARKS: ReadonlySet<string> = new Set(['outsider', 'read_ended', 'cleared_read']);
+
 /** Why the payload names something the actor is not, or `undefined` when it does not. */
 function payloadRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
   if (
@@ -318,7 +330,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       // A live run another process or another computer holds is not this source's to report on.
       if (!run || !ownsRun(run, from)) return 'no such run on this computer';
       const live = run.status === 'started' || run.status === 'running';
-      if (!live && !(run.status === 'starting' && reportsAtLaunch(record))) {
+      if (!live && !(run.status === 'starting' && reportsAtLaunch(record)) && !isRead(record)) {
         return 'a run that is not live';
       }
       if (!actsFor(record, run)) return 'an actor that is not the run’s';
@@ -354,12 +366,15 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       return false;
     }
     const kind = typeof raw?.kind === 'string' ? raw.kind.slice(0, 64) : undefined;
-    // Read before the parse, so a required re-key that does not parse is refused loudly too.
-    const required = raw?.kind === 'chat_rekeyed' && raw.required === true;
+    // Read before the parse, so a required record that does not parse is refused loudly too.
+    const required =
+      (raw?.kind === 'chat_rekeyed' || raw?.kind === 'mark_raised') && raw.required === true;
+    const named = raw?.kind === 'mark_raised' ? 'mark' : 're-key';
     const parsed = ComputerRecordSchema.safeParse(raw);
     if (!parsed.success) {
       logger.warn('[runs] a record was refused', { kind, why: 'a record that does not parse' });
-      if (required) throw new Error('A required re-key was refused: a record that does not parse.');
+      if (required)
+        throw new Error(`A required ${named} was refused: a record that does not parse.`);
       return false;
     }
     const record = parsed.data as ComputerRecordOf<CheckedKind>;
@@ -374,7 +389,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     if (typeof checked === 'string') {
       const why = checked;
       logger.warn('[runs] a record was refused', { kind, runId: record.runId, why });
-      if (required) throw new Error(`A required re-key was refused: ${why}.`);
+      if (required) throw new Error(`A required ${named} was refused: ${why}.`);
       return false;
     }
     const writer = WRITERS[record.kind] as Writer<CheckedKind>;
@@ -387,7 +402,9 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
         ...(reportedBy ? { reportedBy } : {}),
       });
       if (!written) {
-        logger.warn('[runs] a record was refused', { kind, why: 'its agent or chat is not known' });
+        const why = 'its agent or chat is not known';
+        logger.warn('[runs] a record was refused', { kind, why });
+        if (required && named === 'mark') throw new Error(`A required mark was refused: ${why}.`);
       }
       return written;
     } catch (error) {

@@ -31,6 +31,7 @@ function rules(over: Partial<TurnRules> = {}): TurnRules {
     ownBounds: null,
     tier: 'owner',
     marks: { outsider: false, teammate: [] },
+    outsideText: { note: false, letThrough: false, chatRead: false },
     chosenFull: false,
     unattended: false,
     areas: {},

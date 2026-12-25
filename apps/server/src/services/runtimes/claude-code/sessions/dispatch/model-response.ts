@@ -1,7 +1,7 @@
 import type { SDKMessage, SDKMessageOrigin } from '@anthropic-ai/claude-agent-sdk';
 import type { DeliverIntoTurnOpts } from '@dorkos/shared/agent-runtime';
 import { messageOriginOf } from '../../messaging/launch/message-origin.js';
-import { turnOutsideChecks } from '../../tool-gate/never-ask-hook.js';
+import { chatIsMarkedNow } from '../../../shared/policy/turn-marks-held.js';
 import {
   beforeClaudePrompt,
   observeClaudeFirstResponse,
@@ -57,8 +57,7 @@ export function joinedOrigin(
   opts: DeliverIntoTurnOpts,
   sessionKey: string
 ): SDKMessageOrigin | undefined {
-  const [isMarked] = turnOutsideChecks({}, sessionKey, undefined);
-  const marked = bundle.plan?.origin !== undefined || isMarked();
+  const marked = bundle.plan?.origin !== undefined || chatIsMarkedNow(sessionKey);
   return messageOriginOf(marked, opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {});
 }
 

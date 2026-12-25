@@ -122,7 +122,8 @@ export class RemoteRunRules {
 
   /**
    * The rules a run's copy carries now (the signer's builder port), or `null`
-   * for a run this home never kept.
+   * for a run this home never kept or whose marks it cannot read now: no copy
+   * is signed without them (Security's ruling A on C23b part 3).
    *
    * @param run - What the copy is for.
    */
@@ -131,13 +132,20 @@ export class RemoteRunRules {
     if (!kept) return null;
     const ceiling = ceilingOf(kept);
     const { permissionCeiling: _own, ...inputs } = kept.inputs;
-    return toCopyRules(
-      this.deps.build({
-        ...inputs,
-        runId: run.runId,
-        ...(ceiling === undefined ? {} : { permissionCeiling: ceiling }),
-      })
-    );
+    try {
+      return toCopyRules(
+        this.deps.build({
+          ...inputs,
+          runId: run.runId,
+          ...(ceiling === undefined ? {} : { permissionCeiling: ceiling }),
+        })
+      );
+    } catch (error) {
+      logger.warn('[HubRelay] A run’s rules could not be built, so no copy is signed', {
+        error: (error as Error).name,
+      });
+      return null;
+    }
   }
 
   /**

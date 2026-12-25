@@ -14,8 +14,7 @@ import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, turnAgentOf } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../../agent-facts.js';
-import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js';
-import { markChatTurnOutsideText } from '../../../record/audit/outside-text-stream.js';
+import { reportOutsideRead } from '../../shared/policy/mark-report.js';
 import { scriptTextFetches } from '../../shared/tools/shell-network-commands.js';
 import { commandReadsOutsideText } from '../../shared/tools/shell-outside-text.js';
 import { shellOutsideSource } from '../../shared/tools/outside-text-source.js';
@@ -31,20 +30,17 @@ export interface FinishedCommand {
   readonly context?: unknown;
 }
 
-/** Where the command ran, and the agent it ran as, from its turn's options. */
-function placeOf(context: unknown): { place: CallPlace; agentHome?: string } {
+/** Where the command ran, its agent's home included, from its turn's options. */
+function placeOf(context: unknown): CallPlace {
   const opts = (context as { opts?: MessageOpts } | undefined)?.opts;
   let agentHome: string | undefined;
   try {
     agentHome = homeOf(runtimeFacts().home(opts?.cwd, turnAgentOf(opts)));
   } catch {
-    // No agent to name: the chat's own turn is marked all the same.
+    // No home to measure from: the command is judged by its text alone.
   }
   return {
-    place: {
-      ...(opts?.cwd ? { cwd: opts.cwd } : {}),
-      ...(agentHome ? { agentHome } : {}),
-    },
+    ...(opts?.cwd ? { cwd: opts.cwd } : {}),
     ...(agentHome ? { agentHome } : {}),
   };
 }
@@ -67,11 +63,9 @@ function reads(command: string, place: CallPlace): boolean {
  */
 export function markFinishedCommand(sessionId: string, finished: FinishedCommand): void {
   if (finished.kind !== 'bash') return;
-  const { place, agentHome } = placeOf(finished.context);
+  const place = placeOf(finished.context);
   if (!reads(finished.label, place)) return;
-  const source = shellOutsideSource(finished.label, 'Shell', place.cwd);
-  if (agentHome) markRunningTurnOutsider(sessionId, agentHome, source);
-  else markChatTurnOutsideText(sessionId, source);
+  reportOutsideRead(sessionId, shellOutsideSource(finished.label, 'Shell', place.cwd));
 }
 
 /**
@@ -83,7 +77,7 @@ export function markFinishedCommand(sessionId: string, finished: FinishedCommand
  */
 function markTerminalInput(sessionId: string, stdin: string): void {
   if (reads(stdin, {}) || scriptTextFetches(stdin)) {
-    markChatTurnOutsideText(sessionId, shellOutsideSource(stdin, 'terminal-input'));
+    reportOutsideRead(sessionId, shellOutsideSource(stdin, 'terminal-input'));
   }
 }
 

@@ -43,6 +43,20 @@ export const TurnRulesMarksSchema = z.strictObject({
 /** The marks a turn carries. */
 export type TurnRulesMarks = z.infer<typeof TurnRulesMarksSchema>;
 
+/**
+ * What the space keeps beside the outsider mark about outside words this turn
+ * may hold, each read by a different computer-side check. Like the marks,
+ * these only ever rise within one run.
+ */
+const TurnRulesOutsideTextSchema = z.strictObject({
+  /** The outside-words note: a room turn answered them, or a chat handed them on. */
+  note: z.boolean(),
+  /** A read the "Outside text" switch let through, which setup folders still count. */
+  letThrough: z.boolean(),
+  /** The wider test the status reads use: a mark, the note, or a stranger's launch. */
+  chatRead: z.boolean(),
+});
+
 /** One permission area's state, for the few native checks that read one. */
 const AreaStateSchema = z.enum(['blocked', 'ask', 'allowed']);
 
@@ -83,8 +97,10 @@ export const TurnRulesSchema = z.strictObject({
   ownBounds: TurnPermissionCeilingSchema.nullable(),
   /** `teammate` when a teammate's words started the chain, `owner` otherwise. */
   tier: z.enum(['owner', 'teammate']),
-  /** The marks the turn carries. */
+  /** The marks the turn carries; a mark raised while it runs is a new object. */
   marks: TurnRulesMarksSchema,
+  /** What else the space keeps about outside words this turn may hold. */
+  outsideText: TurnRulesOutsideTextSchema,
   /** Whether a person set this chat to Full autonomy. */
   chosenFull: z.boolean(),
   /** Whether a card raised in this turn has nobody to answer it. */
@@ -123,6 +139,50 @@ export const TurnRulesSchema = z.strictObject({
 
 /** The rules object for one running turn. */
 export type TurnRules = z.infer<typeof TurnRulesSchema>;
+
+/** What a raise adds to a held object: the marks and outside-words facts true now. */
+export type TurnRulesRaise = Pick<TurnRules, 'marks' | 'outsideText'>;
+
+/**
+ * An object with a raise added, never taken away: the marks are a union, each
+ * outside-words fact stays true once it was, and the level is left as it is (a
+ * mark lowers no level). A raise that adds nothing gives the same object back;
+ * any other gives a new frozen one, one version up.
+ *
+ * @param rules - The held object.
+ * @param raise - What is true now.
+ */
+export function raisedRules(rules: TurnRules, raise: TurnRulesRaise): TurnRules {
+  const teammate = [...rules.marks.teammate];
+  for (const origin of raise.marks.teammate) {
+    if (!teammate.some((o) => o.roomId === origin.roomId && o.authorId === origin.authorId)) {
+      teammate.push({ ...origin });
+    }
+  }
+  const outsider = rules.marks.outsider || raise.marks.outsider;
+  const had = rules.outsideText;
+  const outsideText = {
+    note: had.note || raise.outsideText.note,
+    letThrough: had.letThrough || raise.outsideText.letThrough,
+    chatRead: had.chatRead || raise.outsideText.chatRead,
+  };
+  if (
+    outsider === rules.marks.outsider &&
+    teammate.length === rules.marks.teammate.length &&
+    outsideText.note === had.note &&
+    outsideText.letThrough === had.letThrough &&
+    outsideText.chatRead === had.chatRead
+  ) {
+    return rules;
+  }
+  return deepFreeze({
+    ...structuredClone(rules),
+    version: rules.version + 1,
+    tier: teammate.length > 0 ? 'teammate' : rules.tier,
+    marks: { outsider, teammate },
+    outsideText,
+  });
+}
 
 /**
  * Freeze a value and everything inside it, so runtime code holding it can

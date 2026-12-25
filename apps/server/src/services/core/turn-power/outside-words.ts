@@ -14,6 +14,7 @@
  */
 import { eq, sessionOutsideWords, type Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
+import { marksRose } from './running-turn-marks.js';
 import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
 import { noteOwnRoomPost, ownRoomSource, setOwnRoomDb } from './mark-record/own-room-words.js';
 
@@ -93,6 +94,7 @@ function save(sessionId: string, noted: boolean): void {
 export function noteRoomTurnWords(sessionId: string, outside: boolean): void {
   if (chats.get(sessionId) !== outside || unsaved.has(sessionId)) save(sessionId, outside);
   remember(sessionId, outside);
+  if (outside) marksRose();
 }
 
 /**

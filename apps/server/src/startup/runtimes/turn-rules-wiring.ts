@@ -9,18 +9,53 @@
  *
  * @module startup/runtimes/turn-rules-wiring
  */
-import { setTurnRulesAttach } from '../../services/core/runtime-seam/attach-turn-rules.js';
+import {
+  setTurnRulesAttach,
+  type TurnRulesAttach,
+} from '../../services/core/runtime-seam/attach-turn-rules.js';
+import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
+import {
+  followRunningTurn,
+  setLateMarkListener,
+} from '../../services/core/turn-power/running-turn-marks.js';
+import { marksNow } from '../../services/core/turn-power/turn-rules/held-marks.js';
 import {
   buildTurnRules,
   TURN_RULES_LEASE_MS,
 } from '../../services/core/turn-power/turn-rules/builder.js';
 import { setTurnRulesReader } from '../../services/runtimes/shared/policy/turn-chosen-mode.js';
+import { setTurnMarkReads } from '../../services/runtimes/shared/policy/turn-marks-held.js';
+import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { onDurableSessionRekey } from '../../services/session/turn-identity/durable-rekey.js';
 import {
   aliasTurnRules,
+  chatIsMarked,
   holdTurnRulesForRun,
+  noteLateMark,
+  onTurnRulesMarked,
+  raiseTurnRules,
   turnRulesOf,
 } from '../../services/session/turn-port/turn-rules/holder.js';
+
+/**
+ * Build one send's object, hold it, and follow the mark stores for it: a mark that lands while the
+ * run, or its background work, holds the object is added to it (C23b part 3, ruling A). A home or a
+ * store that cannot be read throws, so the send is refused (C2).
+ *
+ * @param request - The send, as the registration seam hands it.
+ */
+export const holdFollowedTurn: TurnRulesAttach = (request) => {
+  const { sessionId, runId, cwd, forAgent } = request;
+  const home = homeOf(resolveAgentHome(cwd, forAgent));
+  const hold = holdTurnRulesForRun(
+    buildTurnRules({ ...request, ...(home !== undefined ? { home } : {}) }),
+    TURN_RULES_LEASE_MS
+  );
+  followRunningTurn(sessionId, primaryOf(sessionId), (ids, landed) =>
+    raiseTurnRules(sessionId, runId, marksNow(ids, home, landed))
+  );
+  return hold;
+};
 
 let stopAliasing: (() => void) | undefined;
 
@@ -29,10 +64,10 @@ let stopAliasing: (() => void) | undefined;
  * Calling it again wires the same things once.
  */
 export function wireTurnRules(): void {
-  setTurnRulesAttach((request) =>
-    holdTurnRulesForRun(buildTurnRules(request), TURN_RULES_LEASE_MS)
-  );
+  setTurnRulesAttach(holdFollowedTurn);
   setTurnRulesReader(turnRulesOf);
+  setTurnMarkReads({ watch: onTurnRulesMarked, chatMarked: chatIsMarked });
+  setLateMarkListener(noteLateMark);
   stopAliasing?.();
   stopAliasing = onDurableSessionRekey(aliasTurnRules);
 }

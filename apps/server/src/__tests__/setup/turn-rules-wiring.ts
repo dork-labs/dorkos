@@ -20,15 +20,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
 import { attachTurnRules } from '../../services/core/runtime-seam/attach-turn-rules.js';
-import {
-  buildTurnRules,
-  TURN_RULES_LEASE_MS,
-} from '../../services/core/turn-power/turn-rules/builder.js';
-import {
-  holdTurnRulesForRun,
-  type TurnRulesHold,
-} from '../../services/session/turn-port/turn-rules/holder.js';
-import { wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
+import { holdFollowedTurn, wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
 
 let made = 0;
 
@@ -56,8 +48,9 @@ export function holdTestTurnRules(turn: {
   runId: string;
   permissionCeiling?: TurnPermissionCeiling;
   unattended?: boolean;
-}): TurnRulesHold {
-  return holdTurnRulesForRun(buildTurnRules({ computerId: 'local', ...turn }), TURN_RULES_LEASE_MS);
+  cwd?: string;
+}): ReturnType<typeof holdFollowedTurn> {
+  return holdFollowedTurn({ computerId: 'local', unattended: false, ...turn });
 }
 
 /**
@@ -133,6 +126,20 @@ export function heldTestTurn(
       : {}),
   });
   return sessionId;
+}
+
+/**
+ * {@link heldTestTurn} for a session made in place: the session, holding an object. Test wiring only.
+ *
+ * @param sessionId - The id the turn was sent under.
+ * @param session - The live session's fields; its `turnRunId` is set.
+ */
+export function heldTestSession<S extends object>(
+  sessionId: string,
+  session: S = {} as S
+): S & { turnRunId: string } {
+  heldTestTurn(session, sessionId);
+  return session as S & { turnRunId: string };
 }
 
 wireTurnRules();

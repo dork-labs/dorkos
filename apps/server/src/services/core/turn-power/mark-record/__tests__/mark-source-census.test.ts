@@ -14,7 +14,7 @@ const SRC = path.resolve(import.meta.dirname, '../../../../..');
 
 /** The calls that mark a turn as one that read outside text. */
 const MARKING_CALL =
-  /\b(markCallerTurnOutsider|markRunningTurnOutsider|noteReadMark|markChatTurnOutsideText|markCallerTurnWithSources)\(/g;
+  /\b(markCallerTurnOutsider|markRunningTurnOutsider|noteReadMark|markChatTurnOutsideText|markCallerTurnWithSources|markRuntimeRead|reportOutsideRead)\(/g;
 
 /**
  * A DorkOS read that passes on the sources of what it returned (spec `fewer-asks` §8.2.1) names
@@ -43,12 +43,15 @@ const FORWARDERS: Record<string, string> = {
   'services/runtimes/claude-code/tool-gate/outside-text-hook.ts': 'source',
   'services/runtimes/codex/tool-turn/outside-text-reads.ts': 'source',
   'services/runs/records/chat.ts': 'source',
+  'startup/records/record-ports.ts': 'source',
 };
 
 /** Readers that cannot name a source, and why. */
 const UNKNOWN_ALLOWED: Record<string, string> = {
   'services/core/turn-power/turn-levels.ts':
     'a renamed chat with no recorded level: its mark follows it, and no read of the new id names one',
+  'services/runtimes/claude-code/tool-gate/outside-text-hook.ts':
+    'a room file that could not be checked again once its call ended',
   'startup/wire-tools/wire-tools-server.ts': 'another computer reports a mark with no source',
   'startup/records/record-ports.ts': "a computer's stream record names no source",
 };

@@ -103,8 +103,6 @@ import { turnReadRoots } from '../tool-gate/held-turn-reads.js';
 import { shellGuardMatcher } from '../shell-guard/shell-guard-launch.js';
 import { neverAskMatcher, turnOutsideChecks } from '../tool-gate/never-ask-hook.js';
 import { NOTE_WRITES_AFTER, noteWritesBefore } from '../tool-gate/extension-write-note.js';
-import { marksForTurn, marksHold } from '../../../core/turn-power/turn-marks.js';
-import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { messageOriginOf } from './launch/message-origin.js';
 import { applyFolderAllowsToLaunch } from '../folder-settings/launch-folder-allows.js';
 import {
@@ -552,9 +550,12 @@ export async function resolveLaunch(args: {
       fastMode: true,
     };
   }
+  // The turn's marks, read per call by canUseTool and the hooks too: the status reads' outsider
+  // bound (DOR-3971, DOR-4601). Its object holds the marks the turn was sent with.
   // This turn's folder grants, merged into the same settings object, and the CLAUDE.md variable
   // stripped from the env (spec `agent-home-desk` §4.2). Throws on an invalid set, before launch.
-  const marked = marksHold(marksOf(session.sdkSessionId ?? sessionId, turnAgentPath ?? undefined));
+  const outsideChecks = turnOutsideChecks(session, sessionId);
+  const marked = outsideChecks[0]();
   const turnGrants = marked ? undefined : messageOpts?.additionalDirectories;
   // None for a marked turn (DOR-2956), whatever a caller passed: a grant widens what the turn may
   // touch, which a mark still holds back (Security, #3280); every later step takes `turnGrants`.
@@ -653,8 +654,6 @@ export async function resolveLaunch(args: {
   // tool then runs as somebody else (DOR-2091).
   const turnGrantPaths = (turnGrants ?? []).map((grant) => grant.path);
   const heldReadFolders = { cwd: effectiveCwd, roots: [effectiveCwd, ...turnGrantPaths] };
-  // The status reads' outsider bound (DOR-3971, DOR-4601), shared by canUseTool and the hook.
-  const outsideChecks = turnOutsideChecks(session, sessionId, turnAgentPath);
   const readRoots = turnReadRoots({
     cwd: effectiveCwd,
     agentHome: turnAgentPath,
@@ -835,7 +834,7 @@ export async function resolveLaunch(args: {
     toolTurnSettings,
     sdkOptions,
     enrichedContent,
-    origin: messageOriginOf(marked || marksHold(marksForTurn(messageOpts)), messageOpts),
+    origin: messageOriginOf(marked, messageOpts),
     meshAgentId,
     statusEvents,
     ...(commitSubstitution ? { substitution: commitSubstitution } : {}),

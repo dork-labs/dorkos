@@ -383,7 +383,8 @@ export async function executeDoeTurn(
           opts?.unattended === true || opts?.unattendedApprovals === true,
           host.trustedHostToolNames,
           host.protectedRoots,
-          opts?.permissionCeiling
+          opts?.permissionCeiling,
+          opts?.runId
         ),
         onEvent: mapper.receive,
         extensions,

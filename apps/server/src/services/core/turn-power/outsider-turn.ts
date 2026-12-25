@@ -23,7 +23,6 @@ import { marksOf } from './turn-levels.js';
 import { turnLetOutsideTextThrough } from './chat-outside-words.js';
 import type { TurnMarks } from './turn-marks.js';
 
-export { onRunningTurnOutsider } from './running-turn-marks.js';
 // What a mark cost, on the record (spec `fewer-asks` §5.2–§5.3): every gate that reads the mark
 // here writes its refusal or card through these.
 export { recordMarkCard, recordMarkRefused } from './mark-record/mark-outcomes.js';

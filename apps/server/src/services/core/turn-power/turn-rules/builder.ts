@@ -20,6 +20,7 @@ import {
   type TurnRules,
 } from '@dorkos/shared/turn-rules';
 import { choseFullAutonomy } from '../full-autonomy.js';
+import { marksAtBuild } from './held-marks.js';
 import {
   NO_MARKS,
   marksOfCeiling,
@@ -41,6 +42,8 @@ export interface TurnRulesInput {
   sessionId: string;
   /** The agent, by its home folder, when the chat has one. */
   agentId?: string | null;
+  /** The home the turn's agent-wide marks are read under, when it runs as an agent. */
+  home?: string;
   /** The bound the turn is sent with, after the agent-level bound and marks. */
   permissionCeiling?: TurnPermissionCeiling;
   /**
@@ -64,10 +67,13 @@ export interface TurnRulesInput {
  */
 export function buildTurnRules(input: TurnRulesInput): TurnRules {
   const ceiling = input.permissionCeiling;
-  const marks = mergeMarks(
+  // What the space's own stores say now; one that cannot be read throws, so the send is refused.
+  const kept = marksAtBuild(input.sessionId, input.home);
+  const marks = [
     ceiling === undefined ? NO_MARKS : marksOfCeiling(ceiling),
-    input.marks ?? NO_MARKS
-  );
+    input.marks ?? NO_MARKS,
+    kept.marks,
+  ].reduce(mergeMarks, NO_MARKS);
   const teammate = teammateOrigins(marks).map((origin) => ({ ...origin }));
   const chosenFull = choseFullAutonomy(input.sessionId);
   const rules: TurnRules = {
@@ -81,6 +87,10 @@ export function buildTurnRules(input: TurnRulesInput): TurnRules {
     ownBounds: structuredClone(ownLevelBounds(ceiling)) ?? null,
     tier: teammate.length > 0 ? 'teammate' : 'owner',
     marks: { outsider: marks.outsider === true, teammate },
+    outsideText: {
+      ...kept.outsideText,
+      chatRead: kept.outsideText.chatRead || marks.outsider === true,
+    },
     chosenFull,
     unattended: input.unattended === true,
     areas: {},

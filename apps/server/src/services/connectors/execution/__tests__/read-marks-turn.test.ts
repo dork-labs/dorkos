@@ -16,6 +16,7 @@
  */
 import os from 'node:os';
 import path from 'node:path';
+import { wireTestMarks } from '../../../core/record-producer/__tests__/wire-test-marks.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   connectionOperationGrants,
@@ -98,6 +99,7 @@ const SCHEMA = {
   },
 };
 
+wireTestMarks(AGENT.agentPath);
 let counter = 0;
 const fresh = () => `read-marks-${(counter += 1)}`;
 

@@ -25,7 +25,7 @@
  *
  * @module services/core/turn-power/turn-levels
  */
-import { tellRunningTurnOutsider } from './running-turn-marks.js';
+import { chatMarkRose, followTurnRename, lateMarksOf, marksRose } from './running-turn-marks.js';
 import type {
   AgentRuntime,
   MessageOpts,
@@ -38,6 +38,7 @@ import {
   agentMarksRunning,
   applyTurnMarks,
   ceilingCarrying,
+  hasMarks,
   marksForTurn,
   marksHold,
   marksOfLevel,
@@ -77,7 +78,7 @@ export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.
 export { noteRoomTurnWords } from './outside-words.js';
 export { turnSerialOf } from './turn-serials.js';
 export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
-export { noteRoomOwnWords, roomFileReadSources } from './mark-record/own-room-words.js';
+export { noteRoomOwnWords } from './mark-record/own-room-words.js';
 import { ownLevelBounds } from '@dorkos/shared/turn-rules';
 import { aliasChosenTurn, noteChosenTurn } from './full-autonomy.js';
 import {
@@ -369,6 +370,7 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
   if (handOff !== undefined) remember(handOffLevels, sessionId, withMarks(handOff, marks));
   // On the chat's row too, so a wake after a restart keeps this limit (DOR-5752).
   noteChatTeammates(sessionId, turnLevels.get(sessionId)?.level.teammate ?? marks.teammate);
+  chatMarkRose(primaryOf(sessionId), { marks }, mergeMarks);
 }
 
 /**
@@ -428,7 +430,7 @@ export function markRunningTurnOutsider(
   // Not the bridged-sender latch: that says a stranger spoke on a Telegram or Slack bridge, and
   // one inbox read in the owner's own linked chat must not make it a stranger's for good.
   noteTurnHold(sessionId, true);
-  tellRunningTurnOutsider([...new Set([sessionId, primaryOf(sessionId)])], primaryOf);
+  chatMarkRose(primaryOf(sessionId), { marks }, mergeMarks);
 }
 
 /**
@@ -558,6 +560,8 @@ export function aliasTurnLevel(from: string, to: string): void {
   if (record !== undefined) aliasChosenTurn(from, to);
   // The room turn's outside words go with it, or every check reading the new id sees none (DOR-4023).
   aliasRoomTurnWords(from, to);
+  followTurnRename(from, to);
+  marksRose();
 }
 
 /**
@@ -591,6 +595,7 @@ export function carryTurnLevel(from: string, to: string): void {
     remember(handOffLevels, to, ours === undefined ? theirs : stricterLevel(ours, theirs));
   }
   if (strangerHeld.has(from)) strangerHeld.add(to);
+  marksRose();
 }
 
 /**
@@ -800,12 +805,44 @@ function markHeldChats(runtime: AgentRuntime): AgentRuntime {
           ) => AsyncGenerator<StreamEvent>
         ).bind(target);
         return (sessionId: string, input: unknown, opts?: MessageOpts) =>
-          start(sessionId, input, withHeldChatMark(sessionId, opts));
+          start(sessionId, input, withLateMarks(sessionId, withHeldChatMark(sessionId, opts)));
       }
       const value = Reflect.get(target, prop, target);
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+}
+
+/**
+ * The options a turn is started with once a mark landed on its chat after the last turn let go of
+ * its rules object: this turn carries it, whoever sent it, so the late mark is never lost
+ * (Security's ruling A). A new options object, so it is not the owner's clean turn either.
+ */
+function withLateMarks(sessionId: string, opts: MessageOpts | undefined): MessageOpts | undefined {
+  const late = lateMarksOf(primaryOf(sessionId))?.marks;
+  if (late === undefined || !hasMarks(late)) return opts;
+  const teammate = ceilingCarrying(late);
+  return {
+    ...opts,
+    ...(late.outsider === true
+      ? { carriedMarks: { ...opts?.carriedMarks, outsider: true as const } }
+      : {}),
+    // A record that lowers nothing, joined to whatever bound the turn was sent with.
+    ...(teammate !== undefined
+      ? { permissionCeiling: bothBounds(opts?.permissionCeiling, teammate) }
+      : {}),
+  };
+}
+
+/** Two ceilings as one list, every bound of which holds. */
+function bothBounds(
+  a: TurnPermissionCeiling | undefined,
+  b: TurnPermissionCeiling
+): TurnPermissionCeiling {
+  if (a === undefined) return b;
+  const list = (c: TurnPermissionCeiling) =>
+    (Array.isArray(c) ? c : [c]) as readonly TurnPermissionBound[];
+  return [...list(a), ...list(b)] as TurnPermissionCeiling;
 }
 
 /** The level record alone, which {@link recordTurnLevels} wraps in the marks. */

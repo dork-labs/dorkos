@@ -34,21 +34,13 @@ vi.mock('../../../../session/resolution/resolve-session-defaults.js', () => ({
 }));
 const dork = vi.hoisted(() => ({ home: '' }));
 vi.mock('../../../../../lib/dork-home.js', () => ({ resolveDorkHome: () => dork.home }));
-// The two ways a turn is kept out: a ceiling (`ownExtensionsWritable`) and a mark that
-// holds (`marksOf`, read through the real `marksHold`). A mark lowers nothing since
-// DOR-3440, but opening the agent's own setup is a raise it still holds back (#3280).
-const marks = vi.hoisted(() => ({ ceiling: false, outsider: false }));
-vi.mock('../agent-extensions-deny.js', () => ({
-  ownExtensionsWritable: (_session: unknown, _id: string, home: string) =>
-    marks.ceiling ? undefined : home,
-}));
-vi.mock('../../../../core/turn-power/turn-levels.js', () => ({
-  marksOf: () => (marks.outsider ? { outsider: true } : {}),
-}));
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
+import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
+import { markRunningTurnOutsider } from '../../../../core/turn-power/turn-levels.js';
 import {
   appendOwnFolderBlock,
   OWN_FOLDER_BLOCK,
@@ -57,14 +49,25 @@ import {
   type OwnFolderTurn,
 } from '../own-folder-open.js';
 
+// The two ways a turn is kept out: a ceiling, and a mark in the rules object it holds. A mark lowers
+// nothing since DOR-3440, but opening the agent's own setup is a raise it still holds back (#3280).
+const marks = { ceiling: false, outsider: false };
+const EDITS = { asks: 'always', reach: 'edit' } as const;
+
 const turn = (over: Partial<OwnFolderTurn> = {}): OwnFolderTurn => ({
   home: '/agents/media',
   turnMode: 'bypassPermissions',
-  session: {},
+  session: heldTestSession('chat-1', marks.ceiling ? { turnPermissionCeiling: EDITS } : {}),
   sessionId: 'chat-1',
   capabilities: undefined,
   ...over,
 });
+
+/** Mark the running turn of the chat a built turn names. */
+const landMark = (made: OwnFolderTurn) => {
+  if (marks.outsider) markRunningTurnOutsider(made.sessionId);
+  return made;
+};
 
 beforeEach(() => {
   level.own = 'autonomy';
@@ -74,47 +77,48 @@ beforeEach(() => {
   level.fail = false;
   marks.ceiling = false;
   marks.outsider = false;
+  resetLiveOutsiderTurns();
 });
 
 describe('resolveOwnFolderOpen', () => {
   it('opens for an agent a person set to Full, on an unmarked Full turn', async () => {
-    expect(await resolveOwnFolderOpen(turn())).toBe(true);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(true);
   });
 
   it('stays closed when the person set the agent below Full, whatever the session mode', async () => {
     level.own = 'act';
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 
   it('opens for Full the agent inherits from a preset or the global default (DOR-5746)', async () => {
     level.own = undefined;
     level.inherited = 'autonomy';
-    expect(await resolveOwnFolderOpen(turn())).toBe(true);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(true);
   });
 
   it('stays closed when the level it inherits is below Full', async () => {
     level.own = undefined;
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 
   it('stays closed when its own level is below an inherited Full', async () => {
     level.own = 'act';
     level.inherited = 'autonomy';
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 
   it('stays closed for an unscreened arrival on an inherited Full', async () => {
     level.own = undefined;
     level.inherited = 'autonomy';
     level.arrival = true;
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 
   it('stays closed on an inherited Full when its own level could not be read', async () => {
     level.own = undefined;
     level.inherited = 'autonomy';
     level.unreadable = true;
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 
   it.each([
@@ -124,30 +128,30 @@ describe('resolveOwnFolderOpen', () => {
     level.own = undefined;
     level.inherited = 'autonomy';
     mark();
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 
   it('stays closed when the turn runs below Full', async () => {
-    expect(await resolveOwnFolderOpen(turn({ turnMode: 'acceptEdits' }))).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn({ turnMode: 'acceptEdits' })))).toBe(false);
   });
 
   it('stays closed on a turn that read outside words', async () => {
     marks.outsider = true;
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 
   it('stays closed on a turn held to a ceiling', async () => {
     marks.ceiling = true;
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 
   it('stays closed with no agent home', async () => {
-    expect(await resolveOwnFolderOpen(turn({ home: undefined }))).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn({ home: undefined })))).toBe(false);
   });
 
   it('stays closed when the level cannot be read', async () => {
     level.fail = true;
-    expect(await resolveOwnFolderOpen(turn())).toBe(false);
+    expect(await resolveOwnFolderOpen(landMark(turn()))).toBe(false);
   });
 });
 
@@ -202,7 +206,7 @@ describe('prepareOwnFolder (Security M1 and M2 on #3319)', () => {
       systemPrompt: { type: 'preset', preset: 'claude_code', append: 'base' },
     };
     const result = await prepareOwnFolder(options, {
-      ...turn({ home }),
+      ...landMark(turn({ home })),
       accountRoot: account,
       grants,
     });

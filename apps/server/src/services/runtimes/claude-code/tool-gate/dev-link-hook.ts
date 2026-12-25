@@ -27,7 +27,7 @@ import { isInsideAnyFolder } from '../folder-settings/agent-extensions-deny.js';
 import {
   devLinkFolderNames,
   devLinkReadOnlyMessage,
-  folderHoldOfTurn,
+  folderHold,
   type FolderHold,
   openHomePath,
   type turnHoldsFolders,
@@ -36,7 +36,7 @@ import { failClosed } from './mcp-tool-guards.js';
 import { ownExtensionsMatcher } from './own-extensions-hook.js';
 
 /** The session's ceilings and its runtime id once known, as `turnHoldsFolders` reads them. */
-type HookSession = Parameters<typeof turnHoldsFolders>[0] & { sdkSessionId?: string };
+type HookSession = Parameters<typeof turnHoldsFolders>[0];
 
 /** What the hook knows about the launching turn. */
 export interface DevLinkHookTurn {
@@ -67,7 +67,7 @@ export function createDevLinkHook(
   /** What holds the turn now, under either id it is known by, or `'unreadable'`. */
   const readHold = (): FolderHold | 'unreadable' | undefined => {
     try {
-      return folderHoldOfTurn(session, turn.sessionId, home);
+      return folderHold(session, turn.sessionId);
     } catch {
       return 'unreadable';
     }
