@@ -30,4 +30,22 @@ describe('escalationFor', () => {
 
     expect(escalationFor(decision, TOOL_ACTION, outer)!.permission?.state).toBe('ask');
   });
+
+  it('says the turn’s mark asked only when nothing else would have', () => {
+    const cardFor = (asks: string[]) =>
+      escalationFor(
+        {
+          kind: 'decided',
+          state: 'ask',
+          permission: { area: 'tasks', state: 'allowed', source: 'preset', layer: 'default' },
+          primary: 'tasks.set_mode',
+          actions: ['tasks.set_mode'],
+          asks,
+        } as unknown as AgentModeDecision,
+        TOOL_ACTION,
+        null
+      )!.permission;
+    expect(cardFor(['marked-turn'])).toMatchObject({ state: 'ask', forOutsideWords: true });
+    expect(cardFor(['marked-turn', 'other-agent'])).not.toHaveProperty('forOutsideWords');
+  });
 });

@@ -157,6 +157,7 @@ export function createUninstallHandler(deps: MarketplaceMcpDeps) {
       ...(args.projectPath !== undefined && { projectPath: args.projectPath }),
       ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
       ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
+      ...(context?.markReason ? { markReason: context.markReason } : {}),
     };
     // `uninstall` is a destructive capability, so the tier gate in front of this
     // handler may already have spent an approval a person granted for these exact
