@@ -1,5 +1,7 @@
 ---
 covers:
+  - 'feat(runs): the seat rule and the send store for a direct send (DOR-5318)'
+  - "feat(runs): the seat and send tables' migration, as space data on the side map (DOR-5318)"
   - "feat(sessions): a program's key holds its level and reach on every chat door (DOR-5325)"
   - 'feat(sessions): a key holds its own level and reach on every chat door (DOR-5325)'
   - "fix(sessions): hardening for a key's reach (DOR-5325)"
