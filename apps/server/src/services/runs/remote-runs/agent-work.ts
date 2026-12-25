@@ -14,14 +14,14 @@
  *
  * @module services/runs/remote-runs/agent-work
  */
-import { eq, turnRuns, type Db } from '@dorkos/db';
 import type { TurnRun } from '../run-types.js';
 
 /** What the reads ask. */
 interface AgentWorkSources {
-  readonly db: Db;
   /** Every live run, on any computer. */
   liveRuns(): readonly Pick<TurnRun, 'sessionId' | 'agentId'>[];
+  /** Every run that waits to start, in any chat. */
+  waitingRuns(): readonly Pick<TurnRun, 'id' | 'sessionId' | 'agentId' | 'queueMessageId'>[];
   /** The agent a chat runs as. */
   agentOfChat(sessionId: string): string | undefined;
   /** Whether a row of this Mac's own line still holds a run's words. */
@@ -56,21 +56,12 @@ export class AgentWork {
    * @param agentId - The agent.
    */
   worksHere(agentId: string): boolean {
-    const { db, agentOfChat, rowExists, holds, backgroundChats } = this.sources;
+    const { waitingRuns, agentOfChat, rowExists, holds, backgroundChats } = this.sources;
     if (backgroundChats().some((sessionId) => agentOfChat(sessionId) === agentId)) return true;
-    const waiting = db
-      .select({
-        id: turnRuns.id,
-        sessionId: turnRuns.sessionId,
-        agentId: turnRuns.agentId,
-        rowId: turnRuns.queueMessageId,
-      })
-      .from(turnRuns)
-      .where(eq(turnRuns.status, 'queued'))
-      .all();
-    return waiting.some(
+    return waitingRuns().some(
       (run) =>
-        (holds(run.id) || (run.rowId !== null && rowExists(run.rowId))) && this.isOf(agentId, run)
+        (holds(run.id) || (run.queueMessageId !== null && rowExists(run.queueMessageId))) &&
+        this.isOf(agentId, run)
     );
   }
 

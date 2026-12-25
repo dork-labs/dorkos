@@ -13,7 +13,9 @@
  *    `starting` (transition 4), owned by the computer's boot
  *    (`host:<hostId>:<bootId>`), and the home leases it on its steady clock.
  *    The same transaction asks again where the run goes and whether that boot
- *    holds the agent's runner lease, so a move that began meanwhile sends nothing.
+ *    holds the agent's runner lease, so a move that began meanwhile sends nothing;
+ *    and whether a person changed the message since it was read, so the words
+ *    that go are the ones its queue row holds. From then on the row is refused changes.
  * 3. **The remote face** sends the copy, then the whole start.
  * 4. **Its answer** (`remote-outcome.ts`): wait for `started`; back in line
  *    (transition 8) with a wait; one more start after `rules_missing`; or
@@ -42,7 +44,7 @@ import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/r
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
 import { remoteTargetOf } from '../../remote-runs/remote-target.js';
-import type { RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
+import { changedSinceRead, type RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import type { TurnEffect } from '../effect-store.js';
@@ -144,11 +146,14 @@ export async function remoteHandTo(
   };
   const { additionalDirectories: _homeFolders, ...rest } = request;
   const sent: TurnStartRequest = { ...rest, cwd, ...(agentId ? { agentId } : {}) };
-  const written = deps.runs.transaction((): TurnRun | { waits: WaitReason } | null => {
+  const written = deps.runs.transaction((): TurnRun | { waits: WaitReason } | 'changed' | null => {
     const now = deps.runs.get(request.runId);
     if (now?.status !== 'queued') return null;
     const waits = goesNow();
     if (waits !== null) return { waits };
+    if (now.queueMessageId !== null && changedSinceRead(remote, deps.starts, request)) {
+      return 'changed';
+    }
     const moved = deps.runs.move(now, 'starting', {
       ownerEpoch: remoteRunOwner(placement.hostId, bootId),
       leaseUntil: null,
@@ -171,6 +176,10 @@ export async function remoteHandTo(
     return moved;
   });
   if (written === null) return { kind: 'await' };
+  // Read again from the start, with what the person changed.
+  if (written === 'changed') {
+    return { kind: 'wait', retryAt: ctx.now(), outcome: { failures: failuresOf(effect) } };
+  }
   if ('waits' in written) return waitFor(written.waits);
   const run = written;
   const send = remote.leases.lease(run.id);

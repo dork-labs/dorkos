@@ -10,7 +10,7 @@ import type { RemoteStartDeps } from '../../effects/handlers/start-remote.js';
 import { createRunRecord, type RunRecord } from '../../index.js';
 import { RemoteChatQueue } from '../remote-chat-queue.js';
 import { bringRowHere, remoteRowTurn } from '../remote-queue-rows.js';
-import { clearRemoteRows, removeRemoteRow } from '../remote-row-removal.js';
+import { clearRemoteRows, removeRemoteRow } from '../remote-row-changes.js';
 import { MessageQueueStore, setMessageQueueStore } from '../../../session/message-queue-store.js';
 
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
@@ -98,7 +98,7 @@ describe('a remote chat’s words on the home (O3)', () => {
 describe('words that wait for an agent that moved (W18)', () => {
   it('cancels the run of a removed row in the same write, and leaves one already sent alone', () => {
     const waiting = say('first').runId;
-    expect(removeRemoteRow(record, queue, CHAT, waiting)?.content).toBe('first');
+    expect(removeRemoteRow(record, queue, CHAT, waiting)).toMatchObject({ content: 'first' });
     expect(record.store.get(waiting)).toMatchObject({
       status: 'cancelled',
       endingDetail: expect.objectContaining({ cancelledBecause: 'removed' }),
@@ -106,8 +106,9 @@ describe('words that wait for an agent that moved (W18)', () => {
 
     const sent = say('second').runId;
     record.store.move(record.store.get(sent)!, 'starting');
-    removeRemoteRow(record, queue, CHAT, sent);
+    expect(removeRemoteRow(record, queue, CHAT, sent)).toBe('launching');
     expect(record.store.get(sent)?.status).toBe('starting');
+    expect(queue.get(sent)?.content).toBe('second');
   });
 
   it('cancels every waiting run when a person empties the line', () => {
@@ -121,7 +122,7 @@ describe('words that wait for an agent that moved (W18)', () => {
     const run = record.store.get(say('Deploy the fix.').runId)!;
     placed = false;
     expect(remoteRowTurn(remote, run)).toBe('comes_here');
-    const here = bringRowHere(remote, record.store, run);
+    const here = bringRowHere(remote, { runs: record.store, starts: record.starts }, run);
     expect(here).toMatchObject({ status: 'queued', queueMessageId: null });
     expect(queue.get(run.id)).toBeUndefined();
     expect(record.port.wordsOf(here)).toBe('Deploy the fix.');

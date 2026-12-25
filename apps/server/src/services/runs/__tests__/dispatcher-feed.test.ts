@@ -871,7 +871,7 @@ describe('every queue-row deletion cancels its run in the same transaction (§4.
     for (const words of ['one', 'two', 'three']) await send('person-window', words);
     const [one, two, three] = listQueuedMessages(sessionId).map((row) => row.id);
 
-    expect(cancelQueuedMessage(sessionId, one!)?.id).toBe(one);
+    expect(cancelQueuedMessage(sessionId, one!)).toMatchObject({ id: one });
     expect(runOfRow(one!)).toMatchObject({
       status: 'cancelled',
       endingDetail: { cancelledBecause: 'removed' },

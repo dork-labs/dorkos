@@ -18,9 +18,9 @@ export interface RemoteQueueSeat {
   edit(
     sessionId: string,
     messageId: string,
-    edit: { content?: string; move?: MoveTarget }
-  ): QueuedMessage | undefined;
-  remove(sessionId: string, messageId: string): QueuedMessage | undefined;
+    edit: { content?: string; move?: MoveTarget; holdToDefault?: boolean }
+  ): QueuedMessage | 'launching' | 'not-yours' | 'package-command' | undefined;
+  remove(sessionId: string, messageId: string): QueuedMessage | 'launching' | undefined;
   clear(sessionId: string): QueuedMessage[];
 }
 

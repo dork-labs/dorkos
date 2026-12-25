@@ -96,8 +96,9 @@ import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
 import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
 import {
   clearRemoteRows,
+  editRemoteRow,
   removeRemoteRow,
-} from '../services/runs/remote-runs/remote-row-removal.js';
+} from '../services/runs/remote-runs/remote-row-changes.js';
 import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
 import { withDraftLines } from '../services/runs/remote-runs/remote-drafts.js';
 import { installRunComputerNames } from '../services/runs/run-view.js';
@@ -520,7 +521,7 @@ function seatRemoteQueue(db: Db): void {
     owns: (sessionId) => bindings.get(sessionId) !== undefined || queue.list(sessionId).length > 0,
     // A restored draft says why its words came back, naming the computer as the home does (W17).
     list: (sessionId) => withDraftLines(db, queue.list(sessionId), computerNameOfRef),
-    edit: (sessionId, messageId, edit) => queue.edit(sessionId, messageId, edit),
+    edit: (chat, rowId, edit) => editRemoteRow(getRunRecord(), queue, chat, rowId, edit),
     remove: (sessionId, messageId) => removeRemoteRow(getRunRecord(), queue, sessionId, messageId),
     clear: (sessionId) => clearRemoteRows(getRunRecord(), queue, sessionId),
   });

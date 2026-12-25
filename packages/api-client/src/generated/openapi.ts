@@ -31901,7 +31901,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The message is being sent into the running turn right now */
+            /** @description The message is already being sent */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31955,7 +31955,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The edit tried to reword a message another chat sent */
+            /** @description Another chat sent the message, or it is already being sent */
             409: {
                 headers: {
                     [name: string]: unknown;

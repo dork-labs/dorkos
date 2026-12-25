@@ -969,7 +969,7 @@ registry.registerPath({
     },
     400: problemResponse('Invalid ids, or a body that asks for no change'),
     404: problemResponse('No such message on this queue (dispatched, removed, or never here)'),
-    409: problemResponse('The edit tried to reword a message another chat sent'),
+    409: problemResponse('Another chat sent the message, or it is already being sent'),
   },
 });
 
@@ -990,7 +990,7 @@ registry.registerPath({
     },
     400: problemResponse('Invalid ids'),
     404: problemResponse('No such message on this queue'),
-    409: problemResponse('The message is being sent into the running turn right now'),
+    409: problemResponse('The message is already being sent'),
   },
 });
 

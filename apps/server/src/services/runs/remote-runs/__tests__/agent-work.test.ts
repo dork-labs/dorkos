@@ -26,8 +26,8 @@ beforeEach(() => {
   held = new Set();
   background = [];
   work = new AgentWork({
-    db,
     liveRuns: () => record.store.liveRuns(),
+    waitingRuns: () => record.store.waitingRuns(),
     agentOfChat: (sessionId) => (sessionId.startsWith('scout') ? AGENT : OTHER),
     rowExists: (id) => rows.has(id),
     holds: (id) => held.has(id),

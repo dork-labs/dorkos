@@ -36,10 +36,11 @@ import type { RunStore, TurnRun } from '../run-store.js';
 import type { RunEndingDetail } from '../run-types.js';
 import type { SpaceTurnPort } from '../turn-port.js';
 import type { EffectStore, TurnEffect } from './effect-store.js';
+import { StartPayloadSchema, type StartPayload } from './start-payload.js';
 import { retryDelayMs } from './worker.js';
 import { workNotStartedNotice } from './work-not-started.js';
 import { lostStartCase, restartNotice } from './restart-notices.js';
-import { cutAtRunEnd, cutWordsAtRow } from './composer-words.js';
+import { cutAtRunEnd, cutWordsAtRow, keepWordsAgain } from './composer-words.js';
 import { noteAgentChatCapWait, RUN_ENDS } from '../run-turn-stream.js';
 import { continueRunInChat, followRunToChat, type ContinuedRun } from './move-waiting-run.js';
 import { RUNS } from '../../../config/constants.js';
@@ -267,6 +268,42 @@ export class StartTurns implements HandedStarts {
   rowTaken(run: TurnRun): void {
     cutWordsAtRow(this.effects, run.id);
     this.port()?.moved(run);
+  }
+
+  /**
+   * A run's queue row goes while the run still waits: its saved start keeps
+   * the row's words from now (W18).
+   *
+   * @param runId - The run.
+   * @param content - The row's words.
+   */
+  keepWords(runId: string, content: string): void {
+    keepWordsAgain(this.effects, runId, content);
+  }
+
+  /**
+   * The turn options a run's open start keeps, or `undefined` when it has none.
+   *
+   * @param runId - The run.
+   */
+  savedStart(runId: string): StartPayload | undefined {
+    return StartPayloadSchema.safeParse(this.effects.openStartOf(runId)?.payload).data;
+  }
+
+  /**
+   * Hold a waiting run to its runtime's default level at most, whatever else
+   * bounds it: its words now come from somewhere DorkOS cannot vouch for. A
+   * hold is never lifted (DOR-3037).
+   *
+   * @param runId - The run.
+   */
+  holdToDefault(runId: string): void {
+    const payload = this.effects.openStartOf(runId)?.payload;
+    if (payload === undefined) return;
+    const bounds = [this.savedStart(runId)?.permissionCeiling ?? []].flat();
+    if (bounds.includes('runtime-default')) return;
+    const permissionCeiling = bounds.length ? [...bounds, 'runtime-default'] : 'runtime-default';
+    this.effects.rewriteStartOf(runId, { ...(payload as object), permissionCeiling });
   }
 
   /**

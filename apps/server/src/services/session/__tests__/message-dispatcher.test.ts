@@ -609,9 +609,9 @@ describe('editing and removing what is waiting', () => {
     runtime.withScenarios([heldTurn(first.wait), quickTurn()]);
 
     await send('long turn');
-    const queued = await send('never mind');
+    const { messageId } = (await send('never mind')).outcome;
 
-    expect(cancelQueuedMessage(session, queued.outcome.messageId)?.content).toBe('never mind');
+    expect(cancelQueuedMessage(session, messageId)).toMatchObject({ content: 'never mind' });
     expect(listQueuedMessages(session)).toEqual([]);
 
     first.open();

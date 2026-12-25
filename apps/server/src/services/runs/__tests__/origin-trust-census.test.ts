@@ -98,6 +98,8 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/intents/start-door.ts': 1, // the room-only check, moved from turn-port.ts
   'server/services/runs/recovery/decide-restart.ts': 2,
   'server/services/runs/recovery/run-recovery.ts': 4,
+  // Another chat's words are never a person's to reword, as on this Mac (W18).
+  'server/services/runs/remote-runs/remote-row-changes.ts': 1,
   'server/services/runs/room-line.ts': 1,
   'server/services/runs/run-queries.ts': 1,
   'server/services/runs/schedule-cap.ts': 1,

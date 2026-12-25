@@ -82,7 +82,7 @@ import {
 import { HEARTBEAT_CLIENT_PREFIX } from '../launch/dispatch-options.js';
 import type { AgentRunBirth } from '../../core/runtime-seam/run-birth-source.js';
 import { cancelPendingDispatch } from '../message-dispatcher/queue-upkeep.js';
-import { cancelQueuedMessage } from '../queued-message-edits.js';
+import { cancelQueuedMessage, tookOff } from '../queued-message-edits.js';
 import { launching, pending } from '../message-dispatcher/state.js';
 import { isOriginalChat, queueKeyOf } from '../resolution/session-key-registry.js';
 import { isRunHeld, turnFacts } from './facts.js';
@@ -456,7 +456,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
       if (pending.has(runId)) cancelPendingDispatch(runId);
       return true;
     },
-    removeQueued: (sessionId, runId) => cancelQueuedMessage(sessionId, runId) !== undefined,
+    removeQueued: (sessionId, runId) => tookOff(cancelQueuedMessage(sessionId, runId)),
     // Only this run's own turn, or one item of it: the queue and any other run are left alone.
     stop: async (runId, backgroundWorkId) =>
       backgroundWorkId === undefined ? stopRunTurn(runId) : stopTask(runId, backgroundWorkId),

@@ -83,6 +83,7 @@ import { RUN_ENDS, runTurnEvents, stopRun, type RunTurnReading } from './run-tur
 import { remoteStartRefusal } from './refusals/start-refusal.js';
 import {
   queueRemoteWords,
+  remoteWordsOf,
   remoteRunMoved,
   type RemoteQueueSources,
 } from './remote-runs/remote-queue-rows.js';
@@ -462,10 +463,12 @@ export class SpaceTurnPort {
         ...(opts.handOverAt !== undefined ? { availableAt: opts.handOverAt } : {}),
       });
       // A remote chat's composer words wait on the home's remote queue (W15, §6.4).
-      return [queueRemoteWords(this.deps.remote, runs, start, created), false];
+      return [queueRemoteWords(this.deps.remote, this.deps, start, created), false];
     });
     const said = start.content ?? start.commandIntent;
-    if (!again && !start.protectedWords && said) this.words.set(run.id, said);
+    // Words in a queue row have no other copy (W18).
+    const inRow = run.queueMessageId !== null;
+    if (!again && !inRow && !start.protectedWords && said) this.words.set(run.id, said);
     if (start.room) this.roomContexts.set(run.id, start.room.context);
     return { runId: run.id, status: run.status, queuePosition: this.queuePositionOf(run) };
   }
@@ -729,24 +732,24 @@ export class SpaceTurnPort {
    */
   canReadWords(run: Pick<TurnRun, 'id' | 'sourceRef'>): boolean {
     if (this.words.has(run.id) || run.sourceRef === null) return true;
-    return this.sources.has(run.sourceRef.slice(0, run.sourceRef.indexOf(':')));
+    if (this.sourceOf(run) !== undefined) return true;
+    return remoteWordsOf(this.deps.remote, run.id) !== undefined;
   }
 
   /**
-   * A run's words: this process's copy, else its source, else what its open
-   * start keeps (§3.7). `undefined` once none has them (a restart took this
+   * A run's words: its remote queue row, which a person may have changed (W18);
+   * else this process's copy, what its open start keeps (§3.7), or its source. `undefined` once none has them (a restart took this
    * process's copy, the source let them go, or there never was another).
    *
    * @param run - The run.
    */
   wordsOf(run: Pick<TurnRun, 'id' | 'sourceRef' | 'sessionId'>): string | undefined {
-    const held = this.words.get(run.id);
+    const held = remoteWordsOf(this.deps.remote, run.id) ?? this.words.get(run.id);
     if (typeof held === 'string') return held;
-    if (run.sourceRef === null) return composerWordsOf(this.deps.effects, run.id);
-    const colon = run.sourceRef.indexOf(':');
-    return this.sources
-      .get(run.sourceRef.slice(0, colon))
-      ?.read(run.sourceRef.slice(colon + 1), run);
+    const kept = composerWordsOf(this.deps.effects, run.id);
+    if (kept !== undefined) return kept;
+    const found = this.sourceOf(run);
+    return found?.source.read(found.id, run);
   }
 
   /**
@@ -800,11 +803,8 @@ export class SpaceTurnPort {
   appOf(
     run: Pick<TurnRun, 'sourceRef' | 'sessionId'>
   ): { extensionId: string; name: string } | undefined {
-    if (run.sourceRef === null) return undefined;
-    const colon = run.sourceRef.indexOf(':');
-    return this.sources
-      .get(run.sourceRef.slice(0, colon))
-      ?.app?.(run.sourceRef.slice(colon + 1), run);
+    const found = this.sourceOf(run);
+    return found?.source.app?.(found.id, run);
   }
 
   /**

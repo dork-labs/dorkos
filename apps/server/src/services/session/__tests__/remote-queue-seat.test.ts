@@ -54,7 +54,7 @@ describe('the queue API for a chat bound to another computer (O3)', () => {
     });
     editQueuedMessage(REMOTE, 'm3', { move: { before: 'm1' } });
     expect(ids(REMOTE)).toEqual(['m3', 'm1', 'm2']);
-    expect(cancelQueuedMessage(REMOTE, 'm1')?.id).toBe('m1');
+    expect(cancelQueuedMessage(REMOTE, 'm1')).toMatchObject({ id: 'm1' });
     expect(ids(REMOTE)).toEqual(['m3', 'm2']);
     expect(editQueuedMessage(REMOTE, 'nope', { content: 'x' })).toBeUndefined();
   });

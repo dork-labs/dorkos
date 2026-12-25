@@ -44,7 +44,7 @@ const invalidMessageId = (c: Context) =>
   problem(c, 'invalid_request', { detail: 'That message id isn’t valid.' });
 /** An id this queue does not have. */
 const notQueued = (c: Context) => problem(c, 'queued_message_not_found');
-/** A message already on its way into the running turn. */
+/** A message already on its way: into the running turn, or to another computer. */
 const alreadyStarting = (c: Context) => problem(c, 'queued_message_launching');
 /** A refusal of the place rule (DOR-3644 S1), by its sentence. */
 const placeRefused = (c: Context, detail: string) =>
@@ -102,6 +102,8 @@ function sessionQueueUpdateHandler(meshCore: MeshCore | undefined) {
         detail: 'Another chat sent this message. It can be moved or removed, not reworded.',
       });
     }
+    // Sent to another computer as it was: the edit came too late (W18).
+    if (message === 'launching') return alreadyStarting(c);
     // Covers both "no such message on this queue" and "the move named an anchor
     // that is not on it" — from the caller's side those are one thing: an id
     // this queue does not have.
@@ -135,7 +137,9 @@ function sessionQueueRemoveHandler(meshCore: MeshCore | undefined) {
     // Another chat's message: read before it goes, so its sender can be told
     // by name who took it off (DOR-3060).
     const fromChats = queuedChatRecordsOf(sessionId, messageId);
-    if (!cancelQueuedMessage(sessionId, messageId)) return notQueued(c);
+    const removed = cancelQueuedMessage(sessionId, messageId);
+    if (removed === 'launching') return alreadyStarting(c);
+    if (!removed) return notQueued(c);
     noteRemovedByPerson(fromChats);
     return c.json({ queue: listQueuedMessages(sessionId) });
   };

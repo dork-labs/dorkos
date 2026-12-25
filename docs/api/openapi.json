@@ -44528,7 +44528,7 @@
             }
           },
           "409": {
-            "description": "The edit tried to reword a message another chat sent",
+            "description": "Another chat sent the message, or it is already being sent",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -44598,7 +44598,7 @@
             }
           },
           "409": {
-            "description": "The message is being sent into the running turn right now",
+            "description": "The message is already being sent",
             "content": {
               "application/problem+json": {
                 "schema": {

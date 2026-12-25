@@ -54,6 +54,17 @@ export function selectRunsForChat(db: Db, chatKey: string): TurnRun[] {
     .map(toRun);
 }
 
+/** Every run that waits to start (`queued`), oldest first. */
+export function selectWaitingRuns(db: Db): TurnRun[] {
+  return db
+    .select()
+    .from(turnRuns)
+    .where(eq(turnRuns.status, 'queued'))
+    .orderBy(turnRuns.createdAt)
+    .all()
+    .map(toRun);
+}
+
 /** Read the owned original start and title by the scope/chat index. */
 export function selectOpeningStart(db: Db, spaceId: string, sessionId: string) {
   return db

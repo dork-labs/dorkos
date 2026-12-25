@@ -10,14 +10,26 @@
  * (the run reaches `running`), a restored draft when the run ends
  * `lost_contact` before its words were delivered, and gone with a run
  * cancelled before its turn. When its agent moves here before the run started,
- * the row goes and the run starts here with its own words ({@link bringRowHere}).
+ * the row goes and the run starts here with the row's words ({@link bringRowHere}).
+ *
+ * **The row is the one copy of the words** (W18). `start()` keeps no other, the
+ * send reads the row in the write that sends it, and what a person changed
+ * since is what goes ({@link remoteWordsOf}, {@link changedSinceRead}).
  *
  * Which chats: the one target rule (`remote-target.ts`), so a new chat's first
  * message lands here by its agent's placement, before the chat is bound.
  *
  * @module services/runs/remote-runs/remote-queue-rows
  */
-import { wordsWaitInComposer, type StartTurnInput } from '@dorkos/shared/turn-port';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  wordsWaitInComposer,
+  type StartTurnInput,
+  type TurnStartRequest,
+} from '@dorkos/shared/turn-port';
+import { cutWordsAtRow } from '../effects/composer-words.js';
+import type { EffectStore } from '../effects/effect-store.js';
+import type { StartTurns } from '../effects/start-turns.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 import type { RemoteChatQueue } from './remote-chat-queue.js';
 import type { RemoteLeases } from './remote-lease.js';
@@ -40,13 +52,16 @@ export interface RemoteQueueSources extends RemoteTargetSources {
  * here, is left as it came.
  *
  * @param remote - The remote queue and the target rule, when composed.
- * @param runs - The run record.
+ * @param record - The run record and the outbox.
  * @param start - The parsed start.
  * @param run - The run just saved.
  */
 export function queueRemoteWords(
   remote: RemoteQueueSources | undefined,
-  runs: Pick<RunStore, 'annotate' | 'get'>,
+  {
+    runs,
+    effects,
+  }: { runs: Pick<RunStore, 'annotate' | 'get'>; effects: Pick<EffectStore, 'cutStartField'> },
   start: StartTurnInput,
   run: TurnRun
 ): TurnRun {
@@ -61,7 +76,41 @@ export function queueRemoteWords(
     ...(start.chatBox ? { clientMessageId: start.chatBox.window } : {}),
   });
   runs.annotate(run.id, { queueMessageId: run.id });
+  cutWordsAtRow(effects, run.id);
   return runs.get(run.id) ?? run;
+}
+
+/**
+ * The words of a run whose words wait in a remote row, as the row reads now;
+ * `undefined` for any other run. The row takes its run's id.
+ *
+ * @param remote - The remote queue, when composed.
+ * @param runId - The run.
+ */
+export function remoteWordsOf(
+  remote: Pick<RemoteQueueSources, 'queue'> | undefined,
+  runId: string
+): string | undefined {
+  return remote?.queue.get(runId)?.content;
+}
+
+/**
+ * Whether a person changed a remote run's words, or lowered how loosely they
+ * run, after its start was read. Asked in the write that sends it.
+ *
+ * @param remote - The remote queue.
+ * @param starts - The saved starts.
+ * @param start - The start, as it was read.
+ */
+export function changedSinceRead(
+  remote: Pick<RemoteQueueSources, 'queue'>,
+  starts: Pick<StartTurns, 'savedStart'>,
+  start: TurnStartRequest
+): boolean {
+  const words = remoteWordsOf(remote, start.runId);
+  if (words === undefined) return false;
+  const ceiling = starts.savedStart(start.runId)?.permissionCeiling;
+  return words !== start.content || !isDeepStrictEqual(ceiling, start.permissionCeiling);
 }
 
 /**
@@ -91,19 +140,21 @@ export function remoteRowTurn(
 /**
  * A run that waited for another computer runs here now: its agent moved here
  * before it started (W18). Its row goes, in one write, and it waits as any
- * start here does, its words still in its own saved start.
+ * start here does, the row's words kept in its own saved start again.
  *
  * @param remote - The remote queue.
- * @param runs - The run record.
+ * @param record - The run record and the saved starts.
  * @param run - The run, `queued`, whose row is a remote one.
  * @returns The run as it stands now.
  */
 export function bringRowHere(
   remote: Pick<RemoteQueueSources, 'queue'>,
-  runs: Pick<RunStore, 'annotate' | 'get' | 'transaction'>,
+  { runs, starts }: { runs: RunStore; starts: Pick<StartTurns, 'keepWords'> },
   run: TurnRun
 ): TurnRun {
   return runs.transaction(() => {
+    const words = remoteWordsOf(remote, run.id);
+    if (words !== undefined) starts.keepWords(run.id, words);
     if (run.queueMessageId !== null) remote.queue.delivered(run.queueMessageId);
     runs.annotate(run.id, { queueMessageId: null });
     return runs.get(run.id) ?? run;

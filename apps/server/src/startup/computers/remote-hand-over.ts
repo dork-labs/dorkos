@@ -409,8 +409,8 @@ function remoteHandOver(
   // What a move of an agent waits for (W18).
   setAgentWork(
     new AgentWork({
-      db,
       liveRuns: () => getRunRecord()?.store.liveRuns() ?? [],
+      waitingRuns: () => getRunRecord()?.store.waitingRuns() ?? [],
       agentOfChat,
       rowExists: queueRowExists,
       holds: (runId) => getComputerTurnPort()?.holds(runId) ?? false,
