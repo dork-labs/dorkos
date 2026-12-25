@@ -4,6 +4,7 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
 import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
 import { endToolsOnLeaseLoss } from '../../connectors/open-connector-turn.js';
+import type { ChosenModeRead } from '../../shared/policy/turn-chosen-mode.js';
 
 /** Batch delivery into the transport's existing single-consumer event queue. */
 export type CodexToolEventDelivery = (events: StreamEvent[]) => void;
@@ -25,10 +26,8 @@ export class CodexToolTurnContext {
   /** Bind facts to this exact prepared turn and its cancellation lifetime. */
   constructor(
     private readonly isCurrent: () => boolean,
-    private readonly modes: () => Pick<
-      RuntimeToolTurnFacts,
-      'effectiveMode' | 'chosenMode' | 'unattended'
-    >,
+    private readonly modes: () =>
+      Pick<RuntimeToolTurnFacts, 'effectiveMode' | 'chosenMode' | 'unattended'> | undefined,
     signal: AbortSignal
   ) {
     this.signal = AbortSignal.any([signal, this.toolLifetime.signal]);
@@ -46,8 +45,11 @@ export class CodexToolTurnContext {
   /** Read applied facts; a prepared or retired turn without a live sink cannot hold a card. */
   read(): RuntimeToolTurnFacts | undefined {
     if (this.closed || !this.delivery || !this.isCurrent() || this.signal.aborted) return undefined;
+    // No rules object for the turn: every call is refused.
+    const modes = this.modes();
+    if (!modes) return undefined;
     return {
-      ...this.modes(),
+      ...modes,
       // Codex has no person-only Never ask selector. Its native inability to ask is distinct.
       neverAsks: false,
       session: this.session,
@@ -90,18 +92,21 @@ export class CodexToolTurnContext {
  * ask in it (`unattendedApprovals` or `unattended`: a scheduled run or an event's turn),
  * so a held DorkOS tool answers at once (C10-5b).
  *
+ * `undefined` when the turn had no rules object, so every call is refused.
+ *
  * @param effectiveMode - The mode the turn actually runs at.
- * @param chosenMode - The mode chosen within the agent's own bounds.
+ * @param chosen - The mode chosen within the agent's own bounds, read from the rules object.
  * @param opts - The send's options.
  */
 export function codexToolTurnModes(
   effectiveMode: string | undefined,
-  chosenMode: string | undefined,
+  chosen: ChosenModeRead,
   opts: Pick<MessageOpts, 'unattended' | 'unattendedApprovals'> | undefined
-): Pick<RuntimeToolTurnFacts, 'effectiveMode' | 'chosenMode' | 'unattended'> {
+): Pick<RuntimeToolTurnFacts, 'effectiveMode' | 'chosenMode' | 'unattended'> | undefined {
+  if (chosen === undefined) return undefined;
   return {
     effectiveMode,
-    chosenMode,
+    chosenMode: chosen.chosenMode,
     unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
   };
 }

@@ -51,6 +51,11 @@ const SCOPE = 'apps/server/src';
  */
 const ALLOWED = new Map<string, string>([
   [
+    'apps/server/src/__tests__/setup/turn-rules-wiring.ts',
+    'Test wiring, never shipped: it forwards a test’s own send with a made-up run id, ' +
+      'outside the registration seam, as the dispatcher’s run record would give it.',
+  ],
+  [
     'apps/server/src/services/session/message-dispatcher.ts',
     'The single ingress itself — this is the one place the calls belong.',
   ],

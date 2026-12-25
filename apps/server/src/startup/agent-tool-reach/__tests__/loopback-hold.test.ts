@@ -18,6 +18,7 @@ import { CONNECTOR_RUNTIME_TOOL_TIMEOUT_MS } from '../../../services/runtimes/co
 import { CodexToolTurnContext } from '../../../services/runtimes/codex/tool-turn/tool-turn-context.js';
 import { OpenCodeToolTurnContext } from '../../../services/runtimes/opencode/tool-turn/context.js';
 import { DoeToolTurnContext } from '../../../services/runtimes/doe/tool-turn/context.js';
+import { holdTestTurnRules } from '../../../__tests__/setup/turn-rules-wiring.js';
 import type { LoopbackCaller } from '../../../services/tools-port/index.js';
 import { loopbackHold } from '../loopback-hold.js';
 
@@ -52,11 +53,14 @@ function liveTurn(runtime: 'codex' | 'opencode' | 'doe') {
     return { read: () => turn.read()!, end: () => turn.close(), lost: turn.leaseLost, delivered };
   }
   if (runtime === 'opencode') {
+    // The turn holds its rules object, as every sent turn does (C16).
+    holdTestTurnRules({ sessionId: 'chat-loopback', runId: 'run-loopback' });
     const turn = new OpenCodeToolTurnContext(
       () => true,
       () => 'default',
-      { unattended: false },
-      controller.signal
+      { unattended: false, runId: 'run-loopback' },
+      controller.signal,
+      'chat-loopback'
     );
     turn.attach((event) => delivered.push(event as { type: string }));
     return {

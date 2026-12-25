@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createCanUseTool, type ToolApprovalContext } from '../../interactive-handlers.js';
 import type { PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
 import { makeSession, makeContext, noopLog } from './interactive-handlers.fixtures.js';
+import { heldTestTurn } from '../../../../../../__tests__/setup/turn-rules-wiring.js';
 
 describe('createCanUseTool — approval gate', () => {
   const NON_SAFE_TOOL = 'Bash';
@@ -126,7 +127,18 @@ describe('createCanUseTool — approval gate', () => {
       ...makeSession('bypassPermissions'),
       turnPermissionCeiling: 'runtime-default' as const,
     };
-    const canUseTool = createCanUseTool(session, noopLog);
+    // Its turn holds its rules object, as every sent turn does (C16).
+    const sent = heldTestTurn(session);
+    const canUseTool = createCanUseTool(
+      session,
+      noopLog,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sent
+    );
 
     expect(
       await canUseTool(NON_SAFE_TOOL, { command: 'rm -rf build' }, makeContext('tool-ceiling'))

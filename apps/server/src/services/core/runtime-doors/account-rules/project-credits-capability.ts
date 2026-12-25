@@ -15,7 +15,6 @@
  *
  * @module services/core/runtime-doors/account-rules/project-credits-capability
  */
-import type { PersonBarCopy } from '@dorkos/shared/capabilities';
 import {
   AccountEligibilityResponseSchema,
   ProjectWithoutCreditsRequestSchema,
@@ -24,15 +23,7 @@ import {
 
 import { CapabilityToolError, defineCapability } from '../../capabilities/capability-definition.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from '../runtime-read-refusals.js';
-
-/** What the person bar says when anything but a person tries to change an account rule. */
-export const ACCOUNT_RULES_BAR: PersonBarCopy = {
-  code: 'person_only',
-  subject: 'where each Claude account may be used',
-  agent:
-    'DorkOS changed nothing. Which projects a Claude account may work in is a decision ' +
-    'only a person makes. Ask them to change it in Settings → Runtimes.',
-};
+import { ACCOUNT_RULES_BAR } from './account-rule-words.js';
 
 /** What one keep-credits-out write came to, as the computer side reports it. */
 export type KeepCreditsOutcome =

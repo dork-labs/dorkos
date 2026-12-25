@@ -81,7 +81,7 @@ export function reportRun(fact: RunFact): void {
  * @param startKey - The key its source made it under, when it has one.
  */
 export function acceptRun(
-  plan: Pick<DispatchPlan, 'sessionId' | 'turn'>,
+  plan: Pick<DispatchPlan, 'sessionId'> & { turn: Pick<DispatchPlan['turn'], 'origin'> },
   queueMessageId: string | undefined,
   startKey?: string
 ): string | undefined {

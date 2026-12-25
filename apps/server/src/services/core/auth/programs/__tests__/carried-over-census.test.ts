@@ -96,8 +96,12 @@ import {
 } from '../../../../mesh/send-policy/send-policy-capabilities.js';
 import { keepCreditsOutOfProjectCapability } from '../../../runtime-doors/account-rules/project-credits-capability.js';
 
+import { accountRuleCapabilities } from '../../../runtime-doors/account-rules/account-rule-capabilities.js';
+
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
+  // Which Claude accounts work in which projects (DOR-4978): the person bar refuses a key.
+  { name: 'runtimes', capabilities: [...accountRuleCapabilities] },
   programDomain,
   extensionPersonDomain,
   directoryDomain,

@@ -7,8 +7,7 @@ import type {
 import type { SessionSettings } from '@dorkos/shared/types';
 import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import type { CodexSessionRegistry } from '../session-registry.js';
-import { chosenModeWithinOwnBounds } from '../../../core/turn-power/full-autonomy.js';
-import { chosenModeOfTurn } from '../../shared/policy/turn-chosen-mode.js';
+import { chosenModeOfTurn, type ChosenModeRead } from '../../shared/policy/turn-chosen-mode.js';
 
 /** Resolve once for the actual turn, never by rereading next-turn registry settings. */
 export async function prepareCodexTurnSettings(
@@ -17,7 +16,7 @@ export async function prepareCodexTurnSettings(
   modes: RuntimeCapabilities['permissionModes'],
   sessionId: string,
   opts?: MessageOpts
-): Promise<{ settings: SessionSettings; chosenMode: string | undefined }> {
+): Promise<{ settings: SessionSettings; chosen: ChosenModeRead }> {
   if (!registry.has(sessionId)) {
     const persisted = await settingsPort?.getSessionSettings(sessionId);
     registry.register(sessionId, {
@@ -36,12 +35,11 @@ export async function prepareCodexTurnSettings(
   // (DOR-3175); the tracked mode is left as it was.
   const chosen = opts?.levelPermissionMode ?? opts?.permissionMode ?? tracked.permissionMode;
   return {
-    // Read from the turn's rules object when it matches, else the old reader (C16).
-    chosenMode: chosenModeOfTurn(modes, chosen, {
+    // Read from the turn's rules object; none means the turn's tool calls are refused.
+    chosen: chosenModeOfTurn(modes, chosen, {
       sessionId,
       runId: opts?.runId,
       ceiling: opts?.permissionCeiling,
-      fallback: chosenModeWithinOwnBounds,
     }),
     settings: {
       // Apply an explicit per-turn ceiling without rewriting the session's chosen mode.

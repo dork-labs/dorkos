@@ -68,8 +68,9 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 282 -> 279: the preset, the defaults and an Undo of a permission change moved onto the mount, behind the decision-authority bar (DOR-4978).
 // 279 -> 278: putting a reviewed file back moved onto the mount, beside the review's read (DOR-4978).
 // 278 -> 276: turning a chat connection back on (front-door step-up) and keeping credits out of a chat's project (person bar) moved onto the mount (DOR-4978).
-// 276 -> 275: saving settings (`PATCH /api/config`) moved onto the mount (DOR-4978).
-const PENDING_CEILING = 275;
+// 276 -> 272: which Claude accounts work in which projects (four person-bar writes, a widening held behind "Confirm it's you") moved onto the mount (DOR-4978).
+// 272 -> 271: saving settings (`PATCH /api/config`) moved onto the mount (DOR-4978).
+const PENDING_CEILING = 271;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

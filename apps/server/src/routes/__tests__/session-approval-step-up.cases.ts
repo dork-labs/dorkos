@@ -13,7 +13,7 @@ import {
 } from '../../services/session/session-state-projector.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { createSessionAnswerRoutes } from '../session-answers.js';
-import { requestCodeForHash } from '../../services/core/auth/step-up/request-code.js';
+import { requestCodeForHash } from '../../services/core/request-code/request-code.js';
 import { pendingToolApprovalHash } from '../tool-approval-step-up.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';

@@ -1,11 +1,22 @@
 ---
 title: Changelog archive
-description: Older DorkOS releases (v0.1.0 – v0.153.1), aged out of the main changelog.
+description: Older DorkOS releases (v0.1.0 – v0.153.2), aged out of the main changelog.
 ---
 
 Older DorkOS releases, following [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For recent releases see the [Changelog](/changelog).
 
 Backup names below describe those releases. Newer backups start with `dork-auto-` instead of `dork-`; both forms work with the restore steps. See [database snapshots](/docs/self-hosting/docker#database-snapshots) for both filename forms and how to restore them.
+
+## [0.153.2] - 2026-12-13
+
+### Changed
+
+- Published pages is now on by default. You can turn it off in the Control Center.
+- The Marketplace install dialog and the `dorkos install` preview now say, for each npm library a package downloads, whether the package pins its exact version or npm picks one in the range at install, in the same words as the approval card. When DorkOS can't tell, they say nothing either way (DOR-2394)
+
+### Security
+
+- In a chat that read words from someone other than you, an agent on the DorkOS runtime can no longer change a folder you linked for development, or your mini apps folder, with its file editing tools or its shell. Each block shows in Activity.
 
 ## [0.153.1] - 2026-12-13
 

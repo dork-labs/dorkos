@@ -31,15 +31,18 @@ function text(value) {
 function quote(argument) {
   const value = text(argument);
   if (value.length > 0 && !/[\s"]/u.test(value)) return value;
-  // Double backslashes before a quote or the terminating quote.
-  return (
-    '"' +
-    value.replace(
-      /(\\*)("|$)/g,
-      (_, backslashes, delimiter) => backslashes.repeat(2) + (delimiter === '"' ? '\\"' : '')
-    ) +
-    '"'
-  );
+  // Double backslashes before a quote or the terminating quote, in one pass (CodeQL alert #387).
+  let quoted = '"';
+  let backslashes = 0;
+  for (const char of value) {
+    if (char === '\\') {
+      backslashes += 1;
+      continue;
+    }
+    quoted += char === '"' ? '\\'.repeat(backslashes * 2) + '\\"' : '\\'.repeat(backslashes) + char;
+    backslashes = 0;
+  }
+  return quoted + '\\'.repeat(backslashes * 2) + '"';
 }
 
 function explicitEnvironment(env) {

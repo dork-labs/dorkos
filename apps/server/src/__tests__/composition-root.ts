@@ -4,7 +4,7 @@
  *
  * `start()` in `index.ts` runs startup as a sequence of steps in `startup/steps/`
  * (`claimDataDirectory`, `wireRooms`, …), each called as `step(refs, …)`, and
- * of compose functions in `startup/compose/` (`computer.startSessionServices`,
+ * of compose functions in `startup/compose/` (`session.startSessionServices`,
  * `space.foldAgentIds`, …), which the harness composes too and which call
  * steps of their own. A guard that asks "is X wired before Y" cares about the
  * order the code runs in, not which file holds it, so this returns `index.ts`

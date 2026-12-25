@@ -13,6 +13,7 @@ import {
 } from '../../runtime-seam/runtime-defaults.js';
 import { logger } from '../../../../lib/logger.js';
 import { createMockRuntime } from './runtime-registry.fixtures.js';
+import { testRunOpts } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 describe('RuntimeRegistry registration', () => {
   let registry: RuntimeRegistry;
@@ -54,7 +55,9 @@ describe('RuntimeRegistry registration', () => {
             };
           },
         } as AgentRuntime);
-        for await (const _event of registry.get('claude-code').sendMessage('s1', 'go', {})) {
+        for await (const _event of registry
+          .get('claude-code')
+          .sendMessage('s1', 'go', testRunOpts())) {
           // drain
         }
         expect(

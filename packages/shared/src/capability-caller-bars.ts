@@ -278,6 +278,10 @@ export interface PersonAtThisComputerCopy {
  * - `what agents may do`: a raise of the preset or the defaults, or an Undo
  *   (`permissions.set_preset`, `permissions.set_defaults`, `permissions.undo_change`, DOR-4978),
  *   as `routes/permissions.ts` held them.
+ * - `where each Claude account may be used`: a widening of which Claude accounts work in which
+ *   projects, whether agents move to one on their own, or whether agents may pick one
+ *   (`runtimes.set_project_accounts` and its three siblings, DOR-4978), as their hand routes
+ *   held them.
  * - `who can reach DorkOS`, `the accounts and keys DorkOS uses`, `which code DorkOS runs` and
  *   `how DorkOS is set up`: an Owner-only front-door setting in a settings patch, by its stake
  *   (`FRONT_DOOR_STAKES`, `front-door-settings.ts`), as `PATCH /api/config` held it. Its
@@ -288,6 +292,7 @@ export const STEP_UP_SUBJECTS = [
   'remote access',
   'what a chat connection may do',
   'what agents may do',
+  'where each Claude account may be used',
   'who can reach DorkOS',
   'the accounts and keys DorkOS uses',
   'which code DorkOS runs',
@@ -351,6 +356,11 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Choose an account from this computer.',
   'Choose a folder from this list.',
   'Choose a sign-in from this list.',
+  // Which Claude accounts work in which projects (`runtimes.set_project_accounts` and siblings).
+  'Send the project folder as `project` and the account ids as `allow` (or null).',
+  'Send the project folders as `projects` (or null for any project).',
+  'Send `noAutoMove` as true or false.',
+  'Send `agentsMayPick` as true or false.',
   // Keeping DorkOS credits out of a chat's project (`runtimes.keep_credits_out_of_project`).
   'Send the chat as `sessionId`.',
   // Saving settings with a body that is not an object (`config.update`, DOR-4978).

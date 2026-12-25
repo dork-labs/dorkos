@@ -38,6 +38,7 @@ import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import type { NotificationDTO, StandingResolvedEvent } from '@dorkos/shared/notification-schemas';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 import type { RelayHeldRuntime } from '../../relay/relay-turns/port-runtime.js';
 import { NotificationStore } from '../notification-store.js';
 import {
@@ -146,7 +147,7 @@ async function runTurn(
 ): Promise<StreamEvent[]> {
   const runtime = new FakeAgentRuntime(runtimeType);
   runtime.withScenarios([scenario]);
-  registry.register(runtime);
+  registerWithTestRunIds(registry, runtime);
 
   const seen: StreamEvent[] = [];
   for await (const event of registry.get(runtimeType).sendMessage('sess-1', 'hi', {})) {
@@ -164,7 +165,7 @@ function registryRunning(
   const registry = new RuntimeRegistry();
   const runtime = new FakeAgentRuntime(runtimeType);
   runtime.withScenarios(scenarios);
-  registry.register(runtime);
+  registerWithTestRunIds(registry, runtime);
   return registry;
 }
 
@@ -194,7 +195,7 @@ function registryWithAccounts(
     typeof accounts === 'function'
       ? accounts
       : (sessionId: string): string | undefined => accounts[sessionId];
-  registry.register(runtime);
+  registerWithTestRunIds(registry, runtime);
   return registry;
 }
 
@@ -673,7 +674,7 @@ describe('a relay-delivered turn on an expired claude-code sign-in', () => {
     const registry = new RuntimeRegistry();
     const raw = new FakeAgentRuntime('claude-code');
     raw.withScenarios([authErrorTurn]);
-    registry.register(raw);
+    registerWithTestRunIds(registry, raw);
     return { registry, raw };
   }
 

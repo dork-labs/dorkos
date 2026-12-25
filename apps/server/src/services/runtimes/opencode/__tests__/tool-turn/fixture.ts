@@ -26,6 +26,7 @@ import { OpenCodeRuntime } from '../../opencode-runtime.js';
 import { OpenCodeSessionMap } from '../../sessions/session-map.js';
 import { sessionIdle } from '../opencode-sse-fixtures.js';
 import { scriptedSidecar } from './sidecar.js';
+import { throughTestSeam } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 
 interface TurnRun {
   events: StreamEvent[];
@@ -99,7 +100,11 @@ export async function toolTurnFixture(
   const streams: AsyncGenerator<StreamEvent>[] = [];
   const runs: Promise<unknown>[] = [];
   const makeStream = (opts?: MessageOpts) => {
-    const stream = runtime.sendMessage('s1', 'owned turn', { cwd: desk, forAgent: home, ...opts });
+    const stream = throughTestSeam(runtime).sendMessage('s1', 'owned turn', {
+      cwd: desk,
+      forAgent: home,
+      ...opts,
+    });
     streams.push(stream);
     return stream;
   };

@@ -78,7 +78,8 @@ export { noteRoomTurnWords } from './outside-words.js';
 export { turnSerialOf } from './turn-serials.js';
 export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
 export { noteRoomOwnWords, roomFileReadSources } from './mark-record/own-room-words.js';
-import { aliasChosenTurn, noteChosenTurn, ownLevelBounds } from './full-autonomy.js';
+import { ownLevelBounds } from '@dorkos/shared/turn-rules';
+import { aliasChosenTurn, noteChosenTurn } from './full-autonomy.js';
 import {
   ceilingHoldsForOutsider,
   levelOfMode,

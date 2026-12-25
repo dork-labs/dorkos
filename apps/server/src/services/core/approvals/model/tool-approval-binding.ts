@@ -1,7 +1,7 @@
 /** Stable identity for one runtime approval, independent of its countdown. */
 import type { PendingInteractionDTO } from '@dorkos/shared/schemas';
 import { hashApprovalInput } from '../approval-input-hash.js';
-import { requestCodeForHash } from '../../auth/step-up/request-code.js';
+import { requestCodeForHash } from '../../request-code/request-code.js';
 
 /** The complete tool request a person may approve. */
 export type PendingToolApproval = Extract<PendingInteractionDTO, { type: 'approval' }>;
