@@ -161,11 +161,6 @@
       "frontDoor": 0,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/folder-settings/own-folder-watch.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/launch-account-check.ts": {
       "space": 0,
       "frontDoor": 1,

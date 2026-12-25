@@ -204,7 +204,6 @@ describe('prepareOwnFolder (Security M1 and M2 on #3319)', () => {
     const result = await prepareOwnFolder(options, {
       ...turn({ home }),
       accountRoot: account,
-      agentName: 'Mailroom',
       grants,
     });
     return { options, result, deny: denyOf(options) };

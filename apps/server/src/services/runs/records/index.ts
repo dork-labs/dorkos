@@ -170,14 +170,15 @@ function carryOf(record: ComputerRecordOf<CheckedKind>): { from: string; to: str
 
 /**
  * Whether a record may be reported on a run that is still `starting`: a notice about the agent's
- * own folder rules, which the launch raises before the turn starts, or another computer's project
- * config line, raised at thread start. The run must still be the reporting boot's own, and its
+ * own folder rules, which the launch raises before the turn starts, another computer's project
+ * config line, raised at thread start, or a Full launch's line, which the launch writes as it
+ * loads what a launch below Full holds. The run must still be the reporting boot's own, and its
  * actor is still checked against the run row's own agent, or its runtime when the row has none.
  */
 function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
   // Codex's project config line fires at thread start, often while its run is still
   // `starting` (W14-6, Security's OK). The run must still be the reporting boot's own.
-  if (record.kind === 'project_config_seen') return true;
+  if (record.kind === 'project_config_seen' || record.kind === 'full_action') return true;
   return (
     record.kind === 'notice' && record.notice.notificationKind === 'agent.folder_rules_too_long'
   );
