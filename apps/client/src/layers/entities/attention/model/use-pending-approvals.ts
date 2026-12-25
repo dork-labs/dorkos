@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
+  ApprovalMarkReasonSchema,
   PendingApprovalSchema,
   type PendingApproval,
   type PendingApprovalsResponse,
@@ -20,11 +21,14 @@ import { useEventSubscription, useTransport } from '@/layers/shared/model';
 /** Query key for the pending-approval list. */
 export const PENDING_APPROVALS_QUERY_KEY = ['approvals', 'pending'] as const;
 
-/** Broadcasts carry requests; only HTTP can classify the answering browser. */
+/**
+ * Broadcasts carry requests; only HTTP can classify the answering browser. A reason this window is
+ * too old to read says so rather than costing the card.
+ */
 const StreamPendingApprovalSchema = PendingApprovalSchema.omit({
   answerNeedsStepUp: true,
   answeringFrom: true,
-});
+}).extend({ markReason: ApprovalMarkReasonSchema.catch({ kind: 'unknown' }).optional() });
 
 /**
  * Grace added to an expiry timer so it fires strictly after the deadline.

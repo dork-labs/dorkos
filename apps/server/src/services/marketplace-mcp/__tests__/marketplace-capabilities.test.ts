@@ -258,6 +258,22 @@ describe('a turn that read words from outside the team (DOR-4851)', () => {
     expect(result).toEqual({ asked: true, ran: false });
   });
 
+  it('says why on the card only when the turn is what raised it', async () => {
+    const sessionId = await markedChat();
+    const { deps, askedForConfirmation } = buildDeps();
+    const ask = (approval?: CapabilityHandlerContext['approval']) =>
+      uninstall.invoke(deps, uninstall.input.parse(INPUT), {
+        identity: AGENT,
+        sessionId,
+        ...(approval ? { approval } : {}),
+      });
+    await ask({ via: 'permission', source: 'agent-action' });
+    await ask();
+    const [raised, wouldAskAnyway] = askedForConfirmation.mock.calls.map(([req]) => req);
+    expect(raised.markReason).toEqual({ kind: 'unknown' });
+    expect(wouldAskAnyway).not.toHaveProperty('markReason');
+  });
+
   it('asks, though the area is Allowed under Trusted', async () => {
     initPermissionGate({
       readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),

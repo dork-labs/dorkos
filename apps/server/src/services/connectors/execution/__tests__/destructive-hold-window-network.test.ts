@@ -99,8 +99,10 @@ describe('the cancel window at Full while the network is plain http', () => {
     for (const networkOpen of [false, true]) {
       const marked = { ...sources(networkOpen, true), strangerTurn: () => true };
       expect(await holdRequesterFor(context, preflight, marked)).toBeUndefined();
-      // No window, and no network reason on the card: the words are the reason.
-      expect(await cancelWindowFor(holds, context, preflight, marked)).toBeUndefined();
+      // No window, and no network reason on the card: the words are the reason, and it says so.
+      expect(await cancelWindowFor(holds, context, preflight, marked)).toEqual({
+        keptCardBecause: 'outside-words',
+      });
     }
     expect(holds.start).not.toHaveBeenCalled();
   });
@@ -141,6 +143,29 @@ describe('the cancel window below Full while the network is plain http', () => {
     expect(typeof (await cancelWindowFor(holds, context, preflight, sources(false)))).toBe(
       'function'
     );
+  });
+
+  it('says the turn’s outside text sent it to a card, only when nothing else would have', async () => {
+    const holds = { start: vi.fn() } as unknown as DestructiveHoldService;
+    // Marked on the turn's record and on its level, as a turn that started marked is.
+    const marked = {
+      ...sources(false),
+      strangerTurn: () => true,
+      turnLevel: () => ({ ...FULL, outsider: true as const }),
+    };
+    expect(await cancelWindowFor(holds, context, preflight, marked)).toEqual({
+      keptCardBecause: 'outside-words',
+    });
+    const others: Partial<HoldEligibilitySources>[] = [
+      { trusted: () => false },
+      { plainNetworkOpen: () => true },
+      { turnLevel: () => ({ asks: 'always', reach: 'everything' }) },
+    ];
+    for (const other of others) {
+      const kept = { ...marked, ...other };
+      expect(await cancelWindowFor(holds, context, preflight, kept)).toBeUndefined();
+    }
+    expect(holds.start).not.toHaveBeenCalled();
   });
 
   it('is re-read when the 60 seconds are up, so network access opening mid-wait stops the run', async () => {

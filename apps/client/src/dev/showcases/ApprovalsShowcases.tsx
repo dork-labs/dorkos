@@ -1,6 +1,7 @@
 import { PackageReviewCards, LargePackageReviewCard } from './PackageReviewCards';
 import { RemoteApprovalSection } from './RemoteApprovalShowcase';
 import { ComputerApprovalCards } from './ComputerApprovalCards';
+import { MarkReasonCards } from './MarkReasonCards';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import { PlaygroundSection } from '../PlaygroundSection';
 import { ShowcaseLabel } from '../ShowcaseLabel';
@@ -174,6 +175,7 @@ export function ApprovalCardShowcase() {
 
       <RemoteApprovalSection />
       <ComputerApprovalCards sample={sample} />
+      <MarkReasonCards sample={sample} />
 
       <ShowcaseLabel>The three answers, and the floor line</ShowcaseLabel>
       <ShowcaseDemo responsive>
@@ -421,6 +423,15 @@ export function ApprovalCardShowcase() {
             // words from outside the team (DOR-3969).
             ...(['network-open', 'outside-words'] as const).map((reason, index) =>
               sample({
+                ...(reason === 'outside-words'
+                  ? {
+                      markReason: {
+                        kind: 'reads',
+                        reads: [{ kind: 'app', app: 'Linear' }],
+                        more: 0,
+                      },
+                    }
+                  : {}),
                 approvalId: `01JZ000000000000000000006${3 + index}`,
                 capabilityId: 'connectors.execute_destructive',
                 capabilityTitle: 'Take a high-risk action in a connected app',

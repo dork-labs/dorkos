@@ -131,6 +131,7 @@ describe('a spin-off from a marked chat', () => {
     expect(card.detail).toContain('read words from:\n- news.example.com');
     // Names and hosts only: the launcher's read itself never reaches the card.
     expect(card.detail).not.toContain('https://');
+    expect(card.markReason).toEqual({ kind: 'reads', reads: [{ kind: 'website' }], more: 0 });
   });
 
   it('starts unmarked on a person’s yes, writes a cleared start row, and links the card to it', async () => {

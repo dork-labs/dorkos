@@ -710,10 +710,9 @@ export const PendingApprovalSchema = z
     /**
      * Why it asks, when the turn's outside text is what made it ask (spec `fewer-asks` §8.4).
      * Absent on a card nothing outside caused. Names in it reach only a caller who may read the
-     * person's notifications; everyone else gets the kinds alone. A reason this build can't read
-     * is `unknown`, so it never costs the card.
+     * person's notifications; everyone else gets the kinds alone.
      */
-    markReason: ApprovalMarkReasonSchema.catch({ kind: 'unknown' }).optional(),
+    markReason: ApprovalMarkReasonSchema.optional(),
     /** When the request was made. ISO 8601 UTC. */
     requestedAt: z.string(),
     /** When the request stops being honored. ISO 8601 UTC. */
