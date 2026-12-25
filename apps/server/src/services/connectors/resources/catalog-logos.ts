@@ -28,6 +28,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import path from 'node:path';
 import { CONNECTOR_LOGO_SERVICE_ID } from '@dorkos/shared/connector-resource-schemas';
 import { logError, logger } from '../../../lib/logger.js';
+import { errorClass } from '../unknown-failure.js';
 
 /** The image types a logo may be, and the file suffix each is kept under. */
 const EXTENSIONS = {
@@ -203,10 +204,9 @@ export class CatalogLogoService {
       this.failures.delete(serviceSlug);
       return logo;
     } catch (error) {
-      logger.warn(
-        `[CatalogLogoService] could not fetch the logo for ${serviceSlug}`,
-        logError(error)
-      );
+      logger.warn(`[CatalogLogoService] could not fetch the logo for ${serviceSlug}`, {
+        error: errorClass(error),
+      });
       return this.fail(serviceSlug);
     }
   }

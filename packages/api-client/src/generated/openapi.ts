@@ -2284,7 +2284,7 @@ export interface paths {
         get?: never;
         /**
          * Store a provider vendor key and register the provider live
-         * @description Stores the key in the encrypted credential store and reloads the provider — no restart. The secret is never echoed; the response is the fresh provider status.
+         * @description Stores the key in the encrypted credential store and reloads the provider — no restart. Spaces and line breaks around the key are removed. The secret is never echoed; the response is the fresh provider status.
          */
         put: operations["connectors.updateProvidersCredential"];
         post?: never;
@@ -36230,7 +36230,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Unknown provider or empty secret */
+            /** @description Unknown provider, or a secret that is empty or has a control character inside it */
             400: {
                 headers: {
                     [name: string]: unknown;

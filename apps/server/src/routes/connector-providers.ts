@@ -72,8 +72,19 @@ function keyChangeRefusal(c: Context<ApiEnv>): Response | undefined {
   return problem(c, code, { detail });
 }
 
-/** Body for `PUT /:provider/credential`. */
-const CredentialBodySchema = z.object({ secret: z.string().min(1) });
+/**
+ * Body for `PUT /:provider/credential`. Whitespace around the key is dropped; a control
+ * character left inside it is refused.
+ */
+const CredentialBodySchema = z.object({
+  secret: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((key) => !/\p{Cc}/u.test(key), {
+      message: 'A key can’t hold a line break or other control character',
+    }),
+});
 
 /**
  * Create the connector-providers routes.

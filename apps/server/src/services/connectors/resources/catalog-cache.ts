@@ -59,6 +59,7 @@ import { COMPOSIO_PROVIDER_TYPE } from '../providers/composio.js';
 import { MANAGED_CLOUD_PROVIDER_TYPE } from '../providers/managed/managed-cloud.js';
 import { NANGO_PROVIDER_TYPE } from '../providers/nango.js';
 import { RAW_MCP_PROVIDER_TYPE } from '../providers/raw-mcp.js';
+import { errorClass } from '../unknown-failure.js';
 
 /**
  * THE SHAPE OF ONE KEPT ENTRY. BUMP THIS WHENEVER `ConnectorToolkitSchema`
@@ -446,10 +447,9 @@ export class ConnectorCatalogCache {
       (error: unknown) => {
         if (this.#refreshes.get(instanceId) === record) this.#failedAt.set(instanceId, this.#now());
         this.#settle(instanceId, record);
-        logger.warn(
-          `[Connectors] Could not refresh the ${provider.type} app list`,
-          logError(error)
-        );
+        logger.warn(`[Connectors] Could not refresh the ${provider.type} app list`, {
+          error: errorClass(error),
+        });
       }
     );
     return promise;

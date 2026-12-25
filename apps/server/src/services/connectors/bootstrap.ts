@@ -101,6 +101,7 @@ import {
   type RawMcpPendingConnectResolver,
 } from './providers/raw-mcp.js';
 import { TEST_CONNECTOR_PROVIDER_TYPE } from './connection-store.js';
+import { errorClass } from './unknown-failure.js';
 
 /**
  * The test-mode provider type the credential route accepts under
@@ -276,13 +277,13 @@ function isLinkRefusal(err: unknown): boolean {
 }
 
 /**
- * The category and status a managed-cloud refusal carries, as a log suffix, so
- * a failed check names what refused instead of only its generic message.
+ * The kind of error a failed check logs: its class, and for a managed-cloud
+ * refusal the category and status it carries.
  */
-function managedCloudDetail(err: unknown): string {
+function failureKind(err: unknown): string {
   return err instanceof ManagedConnectorCloudError
-    ? ` (code=${err.code}, status=${err.status ?? 'n/a'})`
-    : '';
+    ? `${errorClass(err)} (code=${err.code}, status=${err.status ?? 'n/a'})`
+    : errorClass(err);
 }
 
 /** Strip a `file:` prefix down to the credential-store name. */
@@ -530,9 +531,7 @@ export class ConnectorProviderBootstrapper {
       logger.info('[Connectors] DorkOS managed provider recovered');
     } catch (error) {
       logger.error(
-        `[Connectors] DorkOS managed provider recovery check failed: ${
-          error instanceof Error ? error.message : String(error)
-        }${managedCloudDetail(error)}`
+        `[Connectors] DorkOS managed provider recovery check failed: ${failureKind(error)}`
       );
       this._managedWayFailed(error);
     }
@@ -553,9 +552,7 @@ export class ConnectorProviderBootstrapper {
       logger.info('[Connectors] DorkOS managed provider registered');
     } catch (error) {
       logger.error(
-        `[Connectors] DorkOS managed provider failed its connection check: ${
-          error instanceof Error ? error.message : String(error)
-        }${managedCloudDetail(error)}`
+        `[Connectors] DorkOS managed provider failed its connection check: ${failureKind(error)}`
       );
       this._managedWayFailed(error);
     }
@@ -671,13 +668,10 @@ export class ConnectorProviderBootstrapper {
     } catch (err) {
       // Replaced while the check ran: the newer registration speaks for itself.
       if (this._registry.resolveProviderInstance(instanceId) !== live) return;
-      const message = err instanceof Error ? err.message : String(err);
       this._registry.unregisterProviderInstance(instanceId);
       this._instanceBySpecType.delete(spec.type);
       this._lastError.set(spec.type, keyCheckFailure(spec, err));
-      logger.error(
-        `[Connectors] ${spec.logLabel} stopped answering: ${message}${managedCloudDetail(err)}`
-      );
+      logger.error(`[Connectors] ${spec.logLabel} stopped answering: ${failureKind(err)}`);
       this._ownKeyWayFailed(spec, err);
     }
   }
@@ -692,11 +686,7 @@ export class ConnectorProviderBootstrapper {
     } catch (error) {
       if (this._registry.resolveProviderInstance(managed.instanceId) !== live) return;
       this._registry.unregisterProviderInstance(managed.instanceId);
-      logger.error(
-        `[Connectors] DorkOS managed provider stopped answering: ${
-          error instanceof Error ? error.message : String(error)
-        }${managedCloudDetail(error)}`
-      );
+      logger.error(`[Connectors] DorkOS managed provider stopped answering: ${failureKind(error)}`);
       this._managedWayFailed(error);
     }
   }
@@ -751,7 +741,7 @@ export class ConnectorProviderBootstrapper {
     const timer = setTimeout(() => {
       this._rechecks.delete(key);
       void recheck().catch((err: unknown) =>
-        logger.warn('[Connectors] Automatic way check failed', { key, err: String(err) })
+        logger.warn('[Connectors] Automatic way check failed', { key, error: errorClass(err) })
       );
     }, delay);
     timer.unref();
@@ -946,7 +936,9 @@ export class ConnectorProviderBootstrapper {
       try {
         this._onRelinked?.(provider.instanceId);
       } catch (error) {
-        logger.warn('[Connectors] Could not send changes again after linking again', { error });
+        logger.warn('[Connectors] Could not send changes again after linking again', {
+          error: errorClass(error),
+        });
       }
     }
     // The connection check listed the accounts: what it says about each
@@ -978,7 +970,9 @@ export class ConnectorProviderBootstrapper {
     try {
       this._onClosedByNewLink?.(closed);
     } catch (error) {
-      logger.warn('[Connectors] Could not record connections closed by a new link', { error });
+      logger.warn('[Connectors] Could not record connections closed by a new link', {
+        error: errorClass(error),
+      });
     }
   }
 
@@ -1034,17 +1028,16 @@ export class ConnectorProviderBootstrapper {
       this._lastError.delete(spec.type);
       this._clearRecheck(spec.type);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
       this._lastError.set(spec.type, keyCheckFailure(spec, err));
       if (spec.isRefusal(err)) {
-        logger.error(`[Connectors] ${spec.logLabel} refused: ${message}${managedCloudDetail(err)}`);
+        logger.error(`[Connectors] ${spec.logLabel} refused: ${failureKind(err)}`);
         this._clearRecheck(spec.type);
       } else {
         // The connection check failed (or the factory hit a transport error).
         // Record it and leave the provider unregistered; the server keeps
         // booting either way.
         logger.error(
-          `[Connectors] ${spec.logLabel} failed its connection check: ${message}${managedCloudDetail(err)}`
+          `[Connectors] ${spec.logLabel} failed its connection check: ${failureKind(err)}`
         );
         this._ownKeyWayFailed(spec, err);
       }
@@ -1069,9 +1062,7 @@ export class ConnectorProviderBootstrapper {
       this._registry.renameServices(provider, await provider.serviceRenames());
     } catch (err) {
       logger.error(
-        `[Connectors] ${logLabel} could not move saved accounts to their apps: ${
-          err instanceof Error ? err.message : String(err)
-        }`
+        `[Connectors] ${logLabel} could not move saved accounts to their apps: ${errorClass(err)}`
       );
     }
   }

@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { inspect } from 'node:util';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 
 /**
  * Whether login is on, read by the key-change owner bar (DOR-2678), and the
@@ -35,6 +36,7 @@ import type {
   CredentialResolution,
   CredentialStore,
 } from '../../services/core/credential-provider.js';
+import { logger } from '../../lib/logger.js';
 import { ConnectorRegistry } from '../../services/connectors/registry.js';
 import {
   ConnectorProviderBootstrapper,
@@ -390,6 +392,82 @@ describe('connector-providers router', () => {
       type: TEST_CONNECTOR_PROVIDER_TYPE,
       configured: true,
     });
+  });
+
+  describe('the shape of a saved key', () => {
+    const PATH = '/api/connectors/providers/composio/credential';
+    const NAMES = ['error', 'fatal', 'warn', 'log', 'info', 'success', 'debug', 'trace'] as const;
+    let levels: { mock: { calls: unknown[][] } }[];
+    beforeEach(() => {
+      levels = NAMES.map((name) => vi.spyOn(logger, name));
+    });
+    afterEach(() => {
+      const logged = levels.map((level) => level.mock.calls);
+      vi.restoreAllMocks();
+      expect(inspect(logged, { depth: null })).not.toContain('example-key');
+    });
+    const save = (secret: string) =>
+      request(fixtureTarget.mount(buildApp())).put(PATH).send({ secret });
+
+    it.each(['example-key-a\n', 'example-key-a\r\n', ' \t\nexample-key-a\t '])(
+      'saves %j without the space around it',
+      async (secret) => {
+        const res = await save(secret);
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ configured: true, registered: true });
+        expect(await store.get('composio-api-key')).toBe('example-key-a');
+        expect(res.text).not.toContain('example-key');
+      }
+    );
+
+    it.each(['\n', '\r', '\t', '\0', '\x07', '\x1b'])(
+      'refuses a key with %j inside it, and saves nothing',
+      async (character) => {
+        const res = await save(`example-key-a${character}example-key-b`);
+        expect(res.status).toBe(400);
+        expect(res.body).toMatchObject({
+          code: 'invalid_request',
+          detail: '`secret`: A key can’t hold a line break or other control character.',
+        });
+        expect(res.text).not.toContain('example-key');
+        expect(await store.get('composio-api-key')).toBeNull();
+      }
+    );
+
+    it('answers a key of only spaces and line breaks as an empty one', async () => {
+      const empty = await save('');
+      const blank = await save(' \r\n\t');
+      expect(blank.status).toBe(400);
+      expect(blank.body).toEqual(empty.body);
+      expect(await store.get('composio-api-key')).toBeNull();
+    });
+
+    it.each(['answers', 'fails'])(
+      'loads a stored key as it is when its check %s',
+      async (check) => {
+        const stored = 'example-key-a\nexample-key-b\n';
+        await store.put('composio-api-key', stored);
+        const client = hermeticClients.makeComposioClient();
+        const makeComposioClient = vi.fn((_: { apiKey: string }) => ({
+          ...client,
+          listConnectedAccounts: () =>
+            check === 'answers' ? Promise.resolve([]) : Promise.reject(new TypeError(stored)),
+        }));
+        const bootstrapper = new ConnectorProviderBootstrapper({
+          rawMcpPendingConnect: () => undefined,
+          registry,
+          credentials,
+          nangoEnv: () => ({}),
+          rawMcpServers: () => [],
+          ...hermeticClients,
+          makeComposioClient,
+        });
+        await bootstrapper.registerBootProviders();
+        bootstrapper.stop();
+        expect(makeComposioClient.mock.calls[0]![0].apiKey).toBe(stored);
+        expect(registry.resolveProvider('composio') !== undefined).toBe(check === 'answers');
+      }
+    );
   });
 
   it('never echoes the secret in any response', async () => {

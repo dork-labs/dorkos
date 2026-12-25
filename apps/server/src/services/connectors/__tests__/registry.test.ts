@@ -240,7 +240,7 @@ describe('ConnectorRegistry', () => {
         {
           providerInstanceId: broken.instanceId,
           provider: 'broken',
-          message: 'provider unreachable',
+          error: 'Error',
         },
       ]);
       // An outage is not a sign-in that ended: the unreachable account keeps
