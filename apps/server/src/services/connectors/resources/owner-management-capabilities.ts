@@ -77,7 +77,7 @@ const reviewCapability = defineCapability({
     try {
       return connectionOwnerDepsOf(deps).reviews.get(ownerOf(context), reviewRequestId);
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.get_review', error);
     }
   },
 });
@@ -112,7 +112,7 @@ const agentRequestSignInCapability = defineCapability({
     try {
       return await requests.pollAuthentication(ownerOf(context), requestId, flowId);
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.get_agent_request_sign_in', error);
     }
   },
 });
@@ -146,7 +146,7 @@ const stopEveryAgentShareCapability = defineCapability({
         connectionId
       );
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.stop_every_agent_share', error);
     }
     return heldTo(ConnectorEveryAgentRevokeResponseSchema, answer);
   },
@@ -185,7 +185,7 @@ const leaveAgentOutCapability = defineCapability({
         agentId
       );
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.leave_agent_out', error);
     }
     return heldTo(ConnectorGrantExclusionChangeSchema, answer);
   },
@@ -280,7 +280,7 @@ const letAgentBackInCapability = defineCapability({
         agentId
       );
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.let_agent_back_in', error);
     }
     return heldTo(ConnectorGrantExclusionChangeSchema, answer);
   },
@@ -357,7 +357,7 @@ const answerAgentRequestCapability = defineCapability({
         context.signal ?? new AbortController().signal
       );
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.answer_agent_request', error);
     }
   },
 });
@@ -398,7 +398,7 @@ const startAgentRequestSignInCapability = defineCapability({
     try {
       return await requests.startAuthentication(ownerOf(context), requestId, input);
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.start_agent_request_sign_in', error);
     }
   },
 });

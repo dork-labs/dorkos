@@ -140,7 +140,7 @@ const listAgentRequestsCapability = defineCapability({
     try {
       all = requests.listForOwner(owner, state, sessionId);
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.list_agent_requests', error);
     }
     const page = keysetPage(
       `agent-requests:${state ?? 'all'}:${sessionId ?? ''}`,
@@ -178,7 +178,7 @@ const getAgentRequestCapability = defineCapability({
     try {
       return withApproval(deps, requests.getForOwner(owner, requestId));
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.get_agent_request', error);
     }
   },
 });
@@ -213,7 +213,7 @@ const previewReconciliationCapability = defineCapability({
         context.signal ?? new AbortController().signal
       );
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.preview_reconciliation', error);
     }
   },
 });

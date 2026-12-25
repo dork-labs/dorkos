@@ -193,7 +193,7 @@ const reviewsCapability = defineCapability({
     try {
       all = connectionOwnerDepsOf(deps).reviews.list(owner, state);
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.list_reviews', error);
     }
     const page = keysetPage(
       `reviews:${state ?? 'all'}`,
@@ -231,7 +231,7 @@ const exclusionsCapability = defineCapability({
     try {
       all = connectionOwnerDepsOf(deps).exclusions.list(owner, connectionId);
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.list_exclusions', error);
     }
     const page = keysetPage(
       `exclusions:${connectionId}`,

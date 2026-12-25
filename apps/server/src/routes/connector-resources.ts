@@ -12,6 +12,7 @@
  * agents do (`services/connectors/owner-requests/owner-request-capabilities.ts`).
  */
 import { Hono, type Context } from 'hono';
+import { routePath } from 'hono/route';
 import { z, ZodError } from 'zod';
 import {
   CONNECTOR_AUTH_SETUP_HEADER,
@@ -45,7 +46,7 @@ import {
 import type { CatalogLogoService } from '../services/connectors/resources/catalog-logos.js';
 import { resolveConnectReturnTo } from '../services/connectors/resources/connect-return-to.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
-import { logError, logger } from '../lib/logger.js';
+import { logger } from '../lib/logger.js';
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import {
   AUTHENTICATION_FLOW_PROBLEM,
@@ -84,7 +85,9 @@ export interface ConnectorResourcesRouterDeps extends ConnectorOwnerBoundaryDeps
 
 /**
  * The answer for an error a resource route caught. Anything it does not know
- * is logged and answered with a generic 500, never thrown on.
+ * is answered with a generic 500, never thrown on, and logs only the route's
+ * pattern and the error's class: a connected service's error can hold other
+ * people's words, and the real path names an account.
  */
 function resourceErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
   if (error instanceof ZodError) {
@@ -102,7 +105,11 @@ function resourceErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
   }
   const managed = managedCloudErrorResponse(c, error);
   if (managed) return managed;
-  logger.error('[Connectors] Connection request failed', logError(error));
+  logger.error('[Connectors] Connection request failed', {
+    method: c.req.method,
+    route: routePath(c),
+    error: error instanceof Error ? error.constructor.name : typeof error,
+  });
   return problem(c, 'internal_error', {
     detail: 'DorkOS couldn’t finish that for this app. Try again.',
   });

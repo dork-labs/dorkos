@@ -77,7 +77,7 @@ export const applyReconciliationCapability = defineCapability({
       if (!context.personConfirmedIt && error instanceof ReconciliationNeedsConfirmationError) {
         throw new HoldForConfirmation();
       }
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.apply_reconciliation', error);
     }
     return heldTo(ConnectorReconciliationApplyResponseSchema, answer);
   },

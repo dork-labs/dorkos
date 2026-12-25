@@ -211,6 +211,14 @@ export function knownConnectionRefusal(
   return cloud === undefined ? undefined : refusal('CLOUD', cloud);
 }
 
+/** Log a failure of no known kind: the door and the error's class only. */
+function logUnknownFailure(id: string, error: unknown): void {
+  logger.error('[Connectors] Connection request failed', {
+    id,
+    error: error instanceof Error ? error.constructor.name : typeof error,
+  });
+}
+
 /**
  * A service refusal as a tool refusal with the hand routes' code and sentence.
  * Only the code is logged; anything unknown is answered as a generic failure,
@@ -237,10 +245,7 @@ export function connectionRefusal(deps: CapabilityDeps, id: string, error: unkno
     [ConnectorAuthenticationFlowError, 'SIGN_IN'],
   ]);
   if (known) throw known;
-  logger.error('[Connectors] Connection request failed', {
-    id,
-    error: error instanceof Error ? error.constructor.name : typeof error,
-  });
+  logUnknownFailure(id, error);
   throw new CapabilityToolError({ code: 'CONNECTION_REQUEST_FAILED', error: 'failed' });
 }
 
@@ -375,25 +380,30 @@ export const connectionOwnerDomain: CapabilityDomain = {
 };
 
 /**
- * A management refusal as the hand routes answered it; anything else is
- * thrown on, as they threw it on to the error handler. A service's own schema
- * error stays a fault (a 500), never a 400 naming its internal fields, as the
- * hand routes' error handler answered it.
+ * A management refusal as the hand routes answered it; anything else is a
+ * fault (a 500). The mount logs a fault whole, and a connected service's error
+ * can hold other people's words, so a fault leaves here as a fixed sentence,
+ * with only the door and the error's class logged. A service's own schema
+ * error is a fault too, never a 400 naming its internal fields.
  *
  * @param deps - The registry's deps.
+ * @param id - The door's capability id, for the log.
  * @param error - What the service threw.
  */
-export function managementRefusal(deps: CapabilityDeps, error: unknown): never {
+export function managementRefusal(deps: CapabilityDeps, id: string, error: unknown): never {
   if (error instanceof z.ZodError) throw new Error('A connection service failed a schema check.');
-  throw (
-    knownConnectionRefusal(deps, error, [
-      [ConnectorAgentRequestError, 'AGENT_REQUEST'],
-      [ConnectorSubscriptionError, 'SUBSCRIPTION'],
-      [ConnectorManagementReviewError, 'REVIEW'],
-      [ConnectorGrantExclusionError, 'EXCLUSION'],
-      [ConnectorReconciliationError, 'RECONCILIATION'],
-    ]) ?? error
-  );
+  // Already a refusal: a door reads its owner inside the same `try` (`ownerOf`).
+  if (error instanceof CapabilityToolError) throw error;
+  const known = knownConnectionRefusal(deps, error, [
+    [ConnectorAgentRequestError, 'AGENT_REQUEST'],
+    [ConnectorSubscriptionError, 'SUBSCRIPTION'],
+    [ConnectorManagementReviewError, 'REVIEW'],
+    [ConnectorGrantExclusionError, 'EXCLUSION'],
+    [ConnectorReconciliationError, 'RECONCILIATION'],
+  ]);
+  if (known) throw known;
+  logUnknownFailure(id, error);
+  throw new Error('A connection service failed.');
 }
 
 /**
