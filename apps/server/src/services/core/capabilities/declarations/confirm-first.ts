@@ -24,7 +24,13 @@ import { hashApprovalInput } from '../../approvals/approval-input-hash.js';
 import { sealHeldState } from './held-state.js';
 import type { CapabilityDeps } from '../capability-definition.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
-import { StepUpRequired, type CapabilityStepUpHold } from './step-up-hold.js';
+import {
+  holdCallOf,
+  StepUpRequired,
+  type CapabilityStepUpHold,
+  type HoldCall,
+  type HoldDecision,
+} from './step-up-hold.js';
 import type { CapabilityHandlerContext } from '../registry.js';
 
 declare module '../registry.js' {
@@ -103,15 +109,9 @@ export interface ConfirmFirstSheet {
 }
 
 /** What every confirm-first declaration carries. */
-interface ConfirmFirstCommon<Input> {
+interface ConfirmFirstCommon<Input> extends HoldDecision<Input> {
   /** The step-up kind the sheet and the record name. */
   readonly kind: StepUpActionKind;
-  /**
-   * Whether this call is held; absent, every call is. A call it doesn't hold
-   * runs at once. It may read the server's own state through `deps` (a stored
-   * record the call would change), never the request.
-   */
-  readonly when?: (input: Input, deps: CapabilityDeps) => boolean;
   /**
    * A call `when` lets through tries its write first, and the handler holds it when the write
    * refuses for want of a confirm (`try-first.ts`). Requires `when`.
@@ -157,10 +157,17 @@ export interface FrontDoorConfirmFirst<Input = unknown> extends ConfirmFirstComm
   readonly subject: string;
   /**
    * Build the sheet for one held call, from its parsed input and what the
-   * server holds now. Throw a `CapabilityToolError` to refuse before anything
-   * is held: whatever a password could not change.
+   * server holds now. Its third argument is the call's {@link HoldCall}
+   * (`request`, `identity`, `approval`), as `when` gets it, and it may return a
+   * promise; `when`'s rules (`readsRequest`, the re-run on confirm) are on
+   * {@link HoldDecision}. Throw a `CapabilityToolError` to refuse before
+   * anything is held: whatever a password could not change.
    */
-  readonly sheet: (deps: CapabilityDeps, input: Input) => ConfirmFirstSheet;
+  readonly sheet: (
+    deps: CapabilityDeps,
+    input: Input,
+    call: HoldCall
+  ) => ConfirmFirstSheet | Promise<ConfirmFirstSheet>;
 }
 
 /**
@@ -237,16 +244,22 @@ export class ConfirmFirstRequired extends CapabilityToolError {
  * compose never lets one capability declare both of. Spends the confirmation,
  * so it can never run a second call.
  *
+ * A confirming call meets the hold's own `when` first, with the confirming request's facts: a
+ * refusal there spends nothing. A hold that reads the request (`readsRequest`) and has none (MCP,
+ * in-process) holds the call without asking `when`, and takes no confirmation. A call that ended
+ * while the hold waited (its `context.signal`) runs nothing.
+ *
  * @param capability - The capability being invoked.
  * @param parsed - Its parsed input, the value that will run.
  * @param confirmed - The confirmation the call carries, if any.
  * @param deps - The registry's deps, for a `front-door` hold's sheet.
- * @param context - The handler's context: a confirmed call's `heldState` is set on it.
+ * @param context - The handler's context: a confirmed call's `heldState` is set on it, and the
+ *   hold reads its {@link HoldCall}.
  * @throws ConfirmFirstRequired (or StepUpRequired, for a step-up hold) when the
  *   call is held and carries no unspent confirmation for this capability and
- *   this input; or the sheet's or statement's own refusal, before anything is held.
+ *   this input; or `when`'s, the sheet's or the statement's own refusal, before anything is held.
  */
-export function requireConfirmation(
+export async function requireConfirmation(
   capability: {
     readonly id: string;
     readonly confirmFirst?: CapabilityConfirmFirst;
@@ -256,24 +269,36 @@ export function requireConfirmation(
   confirmed: unknown,
   deps: CapabilityDeps,
   context: CapabilityHandlerContext
-): void {
+): Promise<void> {
   const hold = capability.confirmFirst ?? capability.stepUpHold;
   if (!hold) return;
-  // A confirmation for exactly this call is spent first, even when the call no longer needs
-  // one (the state moved while the sheet was up): the handler still learns it was confirmed.
+  const call = holdCallOf(context);
+  // A hold that decides on the request cannot decide without one: held, `when` never asked.
+  const blind = hold.readsRequest === true && call.request === undefined;
+  // A confirmation for exactly this call is spent, even when the call no longer needs one (the
+  // state moved while the sheet was up): the handler still learns it was confirmed. The
+  // confirming request meets `when` first, so its refusal (from the network) spends nothing.
   if (
+    !blind &&
     confirmed instanceof PersonConfirmation &&
     !confirmed.used &&
     confirmed.capabilityId === capability.id &&
     confirmed.inputHash === hashApprovalInput(parsed)
   ) {
+    if (hold.when) await hold.when(parsed, deps, call);
+    // A call that ended while the hold looked something up spends nothing and runs nothing.
+    context.signal?.throwIfAborted();
+    // Checked again after the wait: one confirmation, one call, whatever ran meanwhile.
+    if (confirmed.used) throw await heldRefusal(hold, parsed, deps, call);
     confirmed.used = true;
     context.personConfirmedIt = true;
     if (confirmed.heldState !== undefined) context.heldState = confirmed.heldState;
     return;
   }
-  if (hold.when && !hold.when(parsed, deps)) return;
-  throw heldRefusal(hold, parsed, deps);
+  const runs = !blind && hold.when !== undefined && !(await hold.when(parsed, deps, call));
+  context.signal?.throwIfAborted();
+  if (runs) return;
+  throw await heldRefusal(hold, parsed, deps, call);
 }
 
 /**
@@ -284,17 +309,19 @@ export function requireConfirmation(
  * @param hold - The capability's confirm-first or step-up declaration.
  * @param parsed - The call's parsed input.
  * @param deps - The registry's deps, for the sheet or the statement.
+ * @param call - What the sheet or the statement may see of the call besides its input.
  * @returns The refusal to throw.
  * @throws The sheet's or statement's own refusal, before anything is held.
  */
-export function heldRefusal(
+export async function heldRefusal(
   hold: CapabilityConfirmFirst | CapabilityStepUpHold,
   parsed: unknown,
-  deps: CapabilityDeps
-): ConfirmFirstRequired | StepUpRequired {
+  deps: CapabilityDeps,
+  call: HoldCall
+): Promise<ConfirmFirstRequired | StepUpRequired> {
   if (!('bar' in hold)) {
     // The state read stays on the server, sealed; the refusal carries only what the sheet shows.
-    const { heldState, ...shown } = hold.statement(deps, parsed);
+    const { heldState, ...shown } = await hold.statement(deps, parsed, call);
     return new StepUpRequired(
       hashApprovalInput(parsed),
       shown,
@@ -302,7 +329,7 @@ export function heldRefusal(
       heldState === undefined ? undefined : sealHeldState(heldState)
     );
   }
-  const sheet = hold.bar === 'front-door' ? hold.sheet(deps, parsed) : undefined;
+  const sheet = hold.bar === 'front-door' ? await hold.sheet(deps, parsed, call) : undefined;
   return new ConfirmFirstRequired(
     parsed,
     hold,

@@ -115,42 +115,49 @@ export function createAccountMethods(baseUrl: string) {
       project: string,
       allow: string[] | null
     ): Promise<AccountEligibilityResponse> {
-      return await api.call('runtimes.updateClaudeCodeProjectAccounts', {
+      const answer = await api.call('runtimes.set_project_accounts', {
         body: { project, allow },
       });
+      // The document also lists the capability mount's 202 approval answer; the cast keeps today's type.
+      return answer as AccountEligibilityResponse;
     },
 
     async keepCreditsOutOfProject(sessionId: string): Promise<AccountEligibilityResponse> {
-      return await api.call('runtimes.createClaudeCodeProjectAccountsWithoutCredits', {
+      const answer = await api.call('runtimes.keep_credits_out_of_project', {
         body: { sessionId },
       });
+      // The document also lists the capability mount's 202 approval answer; the cast keeps today's type.
+      return answer as AccountEligibilityResponse;
     },
 
     async setAccountOnlyProjects(
       accountId: string,
       projects: string[] | null
     ): Promise<OnlyProjectsResponse> {
-      return await api.call('runtimes.updateClaudeCodeAccountsOnlyProjects', {
+      const answer = await api.call('runtimes.set_account_only_projects', {
         path: { id: accountId },
         body: { projects },
       });
+      return answer as OnlyProjectsResponse;
     },
 
     async setAccountNoAutoMove(accountId: string, noAutoMove: boolean): Promise<NoAutoMove> {
-      return await api.call('runtimes.updateClaudeCodeAccountsNoAutoMove', {
+      const answer = await api.call('runtimes.set_account_no_auto_move', {
         path: { id: accountId },
         body: { noAutoMove },
       });
+      return answer as NoAutoMove;
     },
 
     async setAccountAgentsMayPick(
       accountId: string,
       agentsMayPick: boolean
     ): Promise<AgentsMayPick> {
-      return await api.call('runtimes.updateClaudeCodeAccountsAgentsMayPick', {
+      const answer = await api.call('runtimes.set_account_agents_may_pick', {
         path: { id: accountId },
         body: { agentsMayPick },
       });
+      return answer as AgentsMayPick;
     },
 
     // The generated result type is wider than the shared contract, which is what callers read.

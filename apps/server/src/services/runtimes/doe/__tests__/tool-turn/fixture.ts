@@ -38,6 +38,7 @@ import { DoeRuntime } from '../../doe-runtime.js';
 import { assembleDoeHost } from '../../tools.js';
 import { model, inference } from '../runtime-fixture.js';
 import { scriptedEngine } from './engine.js';
+import { throughTestSeam } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 
 interface FixtureOptions {
   /** Pause the first resource read, then continue through the actual loader. */
@@ -192,7 +193,7 @@ export async function toolTurnFixture(options: FixtureOptions = {}): Promise<Too
       isConnectorCapabilityId: isConnectorRuntimeCapabilityId,
     });
     const makeStream = (opts?: MessageOpts) => {
-      const stream = runtime.sendMessage('s1', 'Owned turn', {
+      const stream = throughTestSeam(runtime).sendMessage('s1', 'Owned turn', {
         cwd: desk,
         forAgent: home,
         ...opts,

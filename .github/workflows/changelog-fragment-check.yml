@@ -178,6 +178,37 @@ jobs:
         with:
           node-version: '24'
 
+      # RELEASE FORMAT. The step above reads `covers:` for coverage; the daily
+      # release reads the whole fragment with its own parser
+      # (scripts/release/fragments.ts) and stops at the first file it can't
+      # place. On 2026-12-24 a `# comment` inside a `covers:` list passed the
+      # step above and stopped the release. This runs the release's own parser,
+      # never a second copy of its rule, on the fragments this PR added or
+      # changed (same blast radius as `--changed-only`), with no
+      # `skip-changelog` bypass. On `merge_group` the base is the queue's base,
+      # so it re-checks the real commit. No `if:`: with no fragment touched it
+      # passes. Node 24 strips the types; no install is needed.
+      # A pull request head from before #6218 has no copy of the checker (the
+      # checkout is the head, not a merge with main), so there it skips with a
+      # notice rather than failing every older PR until it merges main. The
+      # merge queue's tree always has it; there a missing checker fails.
+      - name: Check the fragments this PR touched as the release commit reads them
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ ! -f scripts/release/check-fragments.ts ]; then
+            if [ "$EVENT" = merge_group ]; then
+              echo "::error title=Release-format check missing::scripts/release/check-fragments.ts is not in the merge queue's tree."
+              exit 1
+            fi
+            echo "::notice title=Release-format check skipped::This head predates scripts/release/check-fragments.ts (#6218). The merge queue runs it on the combined tree."
+            exit 0
+          fi
+          mapfile -t touched < <(git diff --name-only --diff-filter=AMR "$BASE_SHA..HEAD" -- changelog/unreleased/)
+          node scripts/release/check-fragments.ts "${touched[@]}"
+
       # RELEASE BRANCHES (DOR-4639). A pull request into `release/v<X.Y.Z>` may
       # carry only cherry-picks of main commits and the release commit, which
       # is `chore(` and owes no fragment. Every cherry-picked commit already

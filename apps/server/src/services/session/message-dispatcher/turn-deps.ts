@@ -142,11 +142,12 @@ async function* metered(
 /**
  * A command intent's turn (a `/compact`), metered as a message's is (DOR-5696):
  * one nameless `agent_turn_completed` through the same consent and allowance.
- * When the turn port started it (W9), the meter names the port's run, so the
- * turn usage ledger gets that run's row, as a message's run does.
+ * The meter names the intent's run (the port's, W9, or the one the dispatcher
+ * accepted for it), so the turn usage ledger gets that run's row, as a
+ * message's run does.
  *
  * @param runtime - The runtime that runs the intent.
- * @param runId - The port's run, when the turn port started the intent.
+ * @param runId - The intent's run, when it has one.
  */
 export function commandIntentTurns(
   runtime: AgentRuntime,
@@ -162,7 +163,12 @@ export function commandIntentTurns(
         costIsRunningTotal: () => runtime.getCapabilities().costUsdIsRunningTotal === true,
       });
       // Called now, so a runtime that refuses at once still refuses the request, not the stream.
-      const events = runtime.executeCommandIntent(sid, intent, opts);
+      // The run's id rides the send, as a message's does, so the turn holds its rules object.
+      const events = runtime.executeCommandIntent(
+        sid,
+        intent,
+        runId !== undefined ? { ...opts, runId } : opts
+      );
       meters.set(sid, meter);
       return (async function* () {
         try {

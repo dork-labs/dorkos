@@ -13,6 +13,7 @@ import {
   TURN_IDLE_CEILING_MS,
 } from '../keep-awake-service.js';
 import { RuntimeRegistry } from '../../runtime-registry.js';
+import { testRunOpts } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 const EVENT: StreamEvent = { type: 'text_delta', data: { text: 'hi' } } as StreamEvent;
 
@@ -279,7 +280,9 @@ describe('the registry seam', () => {
     registry.register(runtimeWith(() => events(2), 'fake-registry-keep-awake'));
     const before = working(keepAwakeService).chats;
 
-    const stream = registry.get('fake-registry-keep-awake').sendMessage('s-reg', 'hello');
+    const stream = registry
+      .get('fake-registry-keep-awake')
+      .sendMessage('s-reg', 'hello', testRunOpts());
     await stream.next();
     expect(working(keepAwakeService).chats).toBe(before + 1);
 

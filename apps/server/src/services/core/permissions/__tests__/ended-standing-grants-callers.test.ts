@@ -31,6 +31,8 @@ const EXEMPT: Record<string, string> = {
   'packages/test-utils/src/db.ts': 'an in-memory test database, created empty',
   'apps/server/src/harness-boot.ts':
     'the in-process test server, over a fresh sandbox data directory every run',
+  'apps/server/src/computer-entry.ts':
+    'the computer entry (spec computer-side-starts-alone §1.5 step 3, §6): the standing-grant licence and approval_grants are space side, the computer reads no space table, and nothing starts this entry until C23c',
   'packages/evals/src/suite/operate.ts': 'an eval sandbox, created empty for each run',
   'packages/relay/src/lib/relay-database.ts':
     "relay's own legacy index.db, a separate file no standing permission was ever written to",

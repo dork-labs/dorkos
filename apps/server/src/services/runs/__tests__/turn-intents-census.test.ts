@@ -73,6 +73,9 @@ const COMPUTER_SIDE: Record<string, number> = {
   // does not wrap a forwarding runtime (W9 part 2): the empty-turn report noting
   // a stop on its way in.
   'services/core/runtime-seam/report-empty-turns.ts': 1,
+  // A third decorator at that seam: a command intent's turn holds its run's rules object first,
+  // or is refused (Security's C2 and C3). It forwards the intent it was handed.
+  'services/core/runtime-seam/attach-turn-rules.ts': 1,
   // The computer's pause hold, behind the computer face since C17: the live turns it
   // tracks, and a turn the agent opened on its own, stopped on this computer.
   'services/session/turn-port/pause/hold-paused-turns.ts': 4,

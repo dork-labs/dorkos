@@ -9,7 +9,9 @@
  * - **resend:** a `starting` run neither held nor owed never reached the
  *   computer, so it goes back in line (transition 8) with no wait, which
  *   reopens its `start_turn`; that sends `rules.put` and `turn.start` again,
- *   and the computer's `already_held` rule makes a repeat safe;
+ *   and the computer's `already_held` rule makes a repeat safe. It is a new
+ *   attempt: its sent start is let go, so the next one renders its prompt
+ *   blocks fresh;
  * - **owed, not live, unknown:** nothing is written.
  *
  * **Only runs this home sent** (Security's condition for W15): a run the
@@ -36,12 +38,18 @@ export interface RemoteStatusDeps {
     'liveRuns' | 'transaction' | 'get' | 'move' | 'endTurn' | 'annotate' | 'stamp'
   >;
   readonly leases: RemoteLeases;
+  /**
+   * Let go of a run's sent start on its computer's face, its prompt blocks
+   * with it, once the run is back in line or decided: its next start, if any,
+   * is a new attempt and renders fresh.
+   */
+  release(runId: string): void;
 }
 
 /**
  * Apply one status from a computer to the runs this home sent it.
  *
- * @param deps - The run record and the remote leases.
+ * @param deps - The run record, the remote leases and the faces' release.
  * @param hostId - The computer's record id, `dork:host:` and a ULID.
  * @param status - The status's runs, as the home applied it.
  * @param arrivedAt - When the status arrived, on the home's steady clock; now by default.
@@ -68,13 +76,19 @@ export function applyRemoteStatus(
   deps.leases.renew(renewed, arrivedAt);
   for (const decision of result.decisions) {
     if (decision.kind !== 'resend') continue;
-    deps.runs.transaction(() => {
+    const requeued = deps.runs.transaction(() => {
       const run = deps.runs.get(decision.runId);
       // Read again in the write: only a run still `starting` for this very boot.
-      if (run?.status !== 'starting' || !isOwnedBy(run.ownerEpoch, hostId, status.bootId)) return;
+      if (run?.status !== 'starting' || !isOwnedBy(run.ownerEpoch, hostId, status.bootId)) {
+        return false;
+      }
       deps.runs.move(run, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: null });
-      deps.leases.drop(run.id);
+      return true;
     });
+    // Held in memory, so let go only once the requeue has committed.
+    if (!requeued) continue;
+    deps.leases.drop(decision.runId);
+    deps.release(decision.runId);
   }
   return result;
 }
@@ -87,7 +101,7 @@ export function applyRemoteStatus(
  * not owed, `decideLeftoverRun` decides it. A run the earlier boot opened by
  * itself is never taken here, and ends with its lease.
  *
- * @param deps - The run record and the remote leases.
+ * @param deps - The run record, the remote leases and the faces' release.
  * @param hostId - The computer's record id.
  * @param status - The new boot's status.
  * @param arrivedAt - When the status arrived, on the home's steady clock; now by default.
@@ -111,6 +125,7 @@ export function decideEarlierBoots(
     const decision = decideLeftoverRun(deps.runs, run.id, run.ownerEpoch!);
     if (decision === 'none') continue;
     deps.leases.drop(run.id);
+    deps.release(run.id);
     decided.push({ runId: run.id, decision });
   }
   return decided;

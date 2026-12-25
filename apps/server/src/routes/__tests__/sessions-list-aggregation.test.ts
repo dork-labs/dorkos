@@ -107,9 +107,9 @@ import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { sessionMetadata, eq } from '@dorkos/db';
-import type { Db } from '@dorkos/db';
+import { sessionMetadata, eq, type Db } from '@dorkos/db';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import { CodexRuntime } from '../../services/runtimes/codex/codex-runtime.js';
 // Only the shared test transport crosses this boundary; scenario fixtures remain local.
 import { ScriptedCodexTransport } from '../../services/runtimes/codex/__tests__/fixtures/scripted-transport.js';
@@ -369,10 +369,10 @@ describe('GET /api/sessions — multi-runtime aggregation (real registry + real 
     opencodeSidecar = makeOpenCodeSidecar();
     opencode = makeOpenCodeRuntime(opencodeSidecar);
     runtimeRegistry.setDb(db);
-    runtimeRegistry.register(runtimeA);
-    runtimeRegistry.register(runtimeB);
-    runtimeRegistry.register(codex);
-    runtimeRegistry.register(opencode);
+    registerWithTestRunIds(runtimeRegistry, runtimeA);
+    registerWithTestRunIds(runtimeRegistry, runtimeB);
+    registerWithTestRunIds(runtimeRegistry, codex);
+    registerWithTestRunIds(runtimeRegistry, opencode);
     runtimeRegistry.setDefault('fake-a');
   });
 
@@ -718,7 +718,7 @@ describe('GET /api/sessions — multi-runtime aggregation (real registry + real 
       cold.provider.peekClient.mockReturnValue(null);
       cold.provider.getClient.mockRejectedValue(new Error('listing must never boot the sidecar'));
       const coldRuntime = makeOpenCodeRuntime(cold);
-      runtimeRegistry.register(coldRuntime); // replaces the warm registration
+      registerWithTestRunIds(runtimeRegistry, coldRuntime); // replaces the warm registration
       coldRuntime.ensureSession(OPENCODE_SESSION, { permissionMode: 'default', cwd: DEFAULT_CWD });
       // ensureSession's eager fire-and-forget bind legitimately touches
       // getClient (and fails, non-fatally). The invariant under test is that

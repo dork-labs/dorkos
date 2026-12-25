@@ -16,6 +16,7 @@ import { RuntimeRegistry } from '../../runtime-registry.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { TestModeRuntime } from '../../../runtimes/test-mode/test-mode-runtime.js';
 import { scenarioStore } from '../../../runtimes/test-mode/scenario-store.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 /** The words Claude Code has always shown for an empty turn. */
 const NO_RESPONSE = 'The agent did not respond. The service may be temporarily unavailable.';
@@ -226,14 +227,14 @@ describe('every registered runtime reports an empty turn', () => {
     'late-extension',
   ])('%s', async (type) => {
     const registry = new RuntimeRegistry();
-    registry.register(fake([completed, done], { type }).runtime);
+    registerWithTestRunIds(registry, fake([completed, done], { type }).runtime);
     const events = await collect(registry.get(type).sendMessage(`${type}-empty`, 'hi'));
     expect(errorsIn(events)).toEqual([{ message: NO_RESPONSE, category: 'execution_error' }]);
   });
 
   it('a real runtime: test-mode’s turn that compacts instead of answering says so', async () => {
     const registry = new RuntimeRegistry();
-    registry.register(new TestModeRuntime());
+    registerWithTestRunIds(registry, new TestModeRuntime());
     scenarioStore.setForSession('compacts', 'compacting');
     scenarioStore.setForSession('echoes', 'simple-text');
     try {

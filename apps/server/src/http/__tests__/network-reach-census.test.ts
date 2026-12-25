@@ -13,7 +13,8 @@
  *
  * A moved `refused` row declares no caller bar and no front-door confirm-first
  * hold, but for the `this-computer` bar (or, on the Agent browser's rows, the `local-browser`
- * bar) on a row whose handler refused every other caller itself. Every rule a moved `handler-rules` handler keeps names a runnable test
+ * bar) on a row whose handler refused every other caller itself, and the `decision-authority`
+ * bar on a refused row that names it, which the mount runs after the network line. Every rule a moved `handler-rules` handler keeps names a runnable test
  * on the REST path and one on `/invoke` (`network-reach-proofs.ts`), and no
  * `handler-rules` capability has an MCP surface.
  *
@@ -48,7 +49,8 @@ type Reach = 'list' | 'refused' | 'observe' | 'handler-rules';
 interface Row {
   readonly reach: Reach;
   readonly rules?: readonly (NetworkHandlerRule | 'none')[];
-  readonly bar?: 'person' | 'account-decision' | 'account-owner' | 'room-caller';
+  readonly bar?:
+    'person' | 'account-decision' | 'account-owner' | 'room-caller' | 'decision-authority';
   readonly movesWith?: string;
   readonly reason: string;
 }
@@ -184,8 +186,10 @@ const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 describe('the network reach baseline', () => {
   // The 8 new agent computer rows, the 6 DorkOS account rows whose bar is now `account-owner`, the
   // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
-  // bar (DOR-4978) are in the digest below, which Security signed at 152 rows.
-  it('holds its rows: 152, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // bar (DOR-4978) are in the digest below, which Security signed at 152 rows. The three
+  // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153, putting
+  // a reviewed canvas file back, which the central list still refuses (DOR-4978), awaits Security.
+  it('holds its rows: 153, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -196,12 +200,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 152,
-      list: 8,
+      all: 153,
+      list: 9,
       refused: 45,
       observe: 19,
       handlerRules: 80,
-      barred: 28,
+      barred: 31,
       movesWith: 2,
     });
   });
@@ -229,7 +233,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '007dde08e18230325ec76a876352c69a805099bfea1539c1d4fd22a4bdced04d'
+      '70a0ad1047a6002a3aa28cbf5957e23787a14109928c6160bc5d7841c4da3d0f'
     );
   });
 
@@ -239,7 +243,9 @@ describe('the network reach baseline', () => {
     // its row with it.
     expect(pending.has(entry) || movedTo(entry) !== undefined || heldByHand.has(entry)).toBe(true);
     if (row.reach !== 'handler-rules') {
-      expect([row.rules, row.bar, row.movesWith]).toEqual([undefined, undefined, undefined]);
+      // A refused row may name only the bar that answers after the network line (DOR-4978).
+      const bar = row.reach === 'refused' && row.bar === 'decision-authority' ? undefined : row.bar;
+      expect([row.rules, bar, row.movesWith]).toEqual([undefined, undefined, undefined]);
       return;
     }
     const rules = row.rules ?? [];
@@ -287,7 +293,11 @@ describe('a moved route keeps its network reach', () => {
         LOCAL_BROWSER_ROWS.has(entry) &&
         row.reason.startsWith('This computer only: the handler refuses');
       const bar = capability.surfaces.http?.callerBar;
-      const allowed = (exempt && bar === 'this-computer') || (browser && bar === 'local-browser');
+      // The permission writes' bar runs after the network line, so every network caller of a
+      // refused row it names still hears `not_from_network` first (`capability-dispatch.ts`).
+      const afterNetwork = row.bar === 'decision-authority' && bar === 'decision-authority';
+      const allowed =
+        (exempt && bar === 'this-computer') || (browser && bar === 'local-browser') || afterNetwork;
       expect(allowed ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
     }

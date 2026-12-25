@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { codexVendoredRg } from '../policy/deep-glob-rg.js';
 import { prepareProjectFolders } from '../policy/prepare-project-folders.js';
 import type { CodexFilePolicy } from '../policy/protected-profile.js';
 import { prepareCodexFilePolicy } from '../transport/prepare-file-policy.js';
@@ -80,6 +81,8 @@ it('refuses a filesystem root before mkdir', () => {
 it.each(['acceptEdits', 'bypassPermissions'])(
   'prepares a fresh project at %s when the remaining targets already exist',
   async (permissionMode) => {
+    // Find this host's `rg` first: the Linux one is looked for once Linux is faked.
+    codexVendoredRg();
     vi.stubGlobal(
       'process',
       new Proxy(process, {
@@ -104,14 +107,7 @@ it.each(['acceptEdits', 'bypassPermissions'])(
           },
         })
       );
-      // Full also requires every folder above a hidden path to be held in
-      // place, and these temporary ones are not.
-      if (permissionMode === 'bypassPermissions')
-        await expect(prepared).rejects.toMatchObject({
-          name: 'CodexHiddenPathsUnheldError',
-          folders: expect.arrayContaining([policy.roots.home]),
-        });
-      else await prepared;
+      await prepared;
       expect(fs.readdirSync(policy.roots.cwd).sort()).toEqual(['.claude', '.dork']);
       for (const name of ['.claude', '.dork'])
         expect(fs.readdirSync(path.join(policy.roots.cwd, name))).toEqual([]);

@@ -30,6 +30,10 @@ const pairs = [
     'apps/server/src/services/core/runtime-seam/attach-turn-rulesx.ts',
   ],
   [
+    'apps/server/src/startup/runtimes/turn-rules-wiring.ts',
+    'apps/server/src/startup/runtimes/turn-rules-wiringx.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
   ],
@@ -172,6 +176,7 @@ const pairs = [
   ['packages/shared/src/agent-runtime.ts', 'packages/shared/src/agent-runtimex.ts'],
   ['packages/shared/src/untrusted-text.ts', 'packages/shared/src/untrusted-textx.ts'],
   ['packages/shared/src/approval-schemas.ts', 'packages/shared/src/approval-schemasx.ts'],
+  ['packages/shared/src/ui-state-schema.ts', 'packages/shared/src/ui-state-schemax.ts'],
   [
     'packages/shared/src/extension-approval-schemas.ts',
     'packages/shared/src/extension-approval-schemasx.ts',
@@ -213,6 +218,38 @@ const pairs = [
   ],
   ['apps/server/src/env.ts', 'apps/server/src/envx.ts'],
   ['apps/server/src/index.ts', 'apps/server/src/indexer.ts'],
+  ['apps/server/src/computer-entry.ts', 'apps/server/src/computer-entryx.ts'],
+  [
+    'apps/server/src/__tests__/computer-entry-imports.test.ts',
+    'apps/server/src/__tests__/computer-entry-importsx.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/computer-entry-imports-baseline.json',
+    'apps/server/src/__tests__/computer-entry-importsx-baseline.json',
+  ],
+  [
+    'apps/server/src/__tests__/computer-entry.test.ts',
+    'apps/server/src/__tests__/computer-entryx.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/computer-entry-graph.ts',
+    'apps/server/src/__tests__/computer-entry-graphx.ts',
+  ],
+  [
+    'apps/server/src/__tests__/fixtures/computer-entry-graph/with-auth-import.ts',
+    'apps/server/src/__tests__/fixtures/computer-entry-graphx/with-auth-import.ts',
+  ],
+  ['apps/server/eslint-rules/sides.json', 'apps/server/eslint-rules/sidesx.json'],
+  ['apps/server/eslint-rules/computer-wall.js', 'apps/server/eslint-rules/computer-wallx.js'],
+  ['scripts/lib/code-only.mjs', 'scripts/lib/code-onlyx.mjs'],
+  [
+    'apps/server/src/services/core/request-code/request-code.ts',
+    'apps/server/src/services/core/request-codex/request-code.ts',
+  ],
+  [
+    'apps/server/src/services/core/sign-in-notices/sign-in-check-notifications.ts',
+    'apps/server/src/services/core/sign-in-noticesx/sign-in-check-notifications.ts',
+  ],
   ['apps/server/src/lib/process/network-fault.ts', 'apps/server/src/lib/processx/x.ts'],
   [
     'apps/server/src/services/extensions/settings/extension-settings.ts',
@@ -242,6 +279,13 @@ const pairs = [
     'apps/server/src/services/runsx/seat/run-seat.ts',
   ],
   ['apps/server/src/services/runs/run-types.ts', 'apps/server/src/services/runsx/run-types.ts'],
+  // The pause folders, pinned beside their parents (DOR-5158). The parents are
+  // listed whole, so the miss sits beside the parent, not beside the folder.
+  [
+    'apps/server/src/services/session/turn-port/pause/pause-set.ts',
+    'apps/server/src/services/session/turn-portx/pause/pause-set.ts',
+  ],
+  ['apps/server/src/services/runs/pause/x.ts', 'apps/server/src/services/runsx/pause/x.ts'],
   ['tools/security-approve/main.swift', 'tools/security-approver/x'],
 ];
 for (const [match, miss] of pairs)

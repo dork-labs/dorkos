@@ -495,6 +495,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'permissions.view_trusted_sources': 'local',
   // The MCP servers that can be trusted, with their endpoints in words. A person's read only.
   'permissions.view_mcp_trust_candidates': 'local',
+  // A person's preset, defaults and Undo answer with DorkOS's own settings (DOR-4978).
+  'permissions.set_preset': 'local',
+  'permissions.set_defaults': 'local',
+  'permissions.undo_change': 'local',
   'heartbeat.end_beat': 'local',
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
@@ -597,6 +601,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.key_status': 'local',
   'runtimes.opencode_key_setup': 'local',
   'runtimes.doe_model_setup': 'local',
+  // Keeping credits out of a chat's project (DOR-4978): the project's account rules.
+  'runtimes.keep_credits_out_of_project': 'local',
   ...COMPUTER_READS,
   ...SYSTEM_READS,
   ...ACCOUNT_READS,

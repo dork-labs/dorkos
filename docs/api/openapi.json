@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DorkOS API",
-    "version": "0.161.0",
+    "version": "0.162.0",
     "description": "The DorkOS server's HTTP and SSE API: sessions, agents, rooms, connections and the rest of the app, served on this computer. From this computer, an operation that takes the sign-in cookie or a personal API key needs neither while \"Ask for a password on this computer too\" is off, which is how DorkOS installs (`dorkos auth enable` turns it on). A request from another device always needs one. A call that another computer relays here is refused, and on a hub the owner signs in with their DorkOS account."
   },
   "servers": [
@@ -612,156 +612,6 @@
             "type": "boolean"
           }
         }
-      },
-      "AccountEligibilityResponse": {
-        "type": "object",
-        "properties": {
-          "project": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProjectRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "allow": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "accounts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AccountEligibilityRow"
-            }
-          },
-          "launch": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "ok": {
-                    "type": "boolean",
-                    "enum": [
-                      true
-                    ]
-                  },
-                  "accountId": {
-                    "type": "string"
-                  },
-                  "root": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "ok",
-                  "accountId",
-                  "root"
-                ]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "ok": {
-                    "type": "boolean",
-                    "enum": [
-                      false
-                    ]
-                  },
-                  "message": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "ok",
-                  "message"
-                ]
-              }
-            ]
-          }
-        },
-        "required": [
-          "project",
-          "allow",
-          "accounts"
-        ]
-      },
-      "AccountEligibilityRow": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "color": {
-            "type": "string"
-          },
-          "implicit": {
-            "type": "boolean"
-          },
-          "onlyProjects": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/ProjectRef"
-            }
-          },
-          "allowedByAccount": {
-            "type": "boolean"
-          },
-          "allowedByProject": {
-            "type": "boolean"
-          },
-          "eligible": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "color",
-          "implicit",
-          "onlyProjects",
-          "allowedByAccount",
-          "allowedByProject",
-          "eligible"
-        ]
-      },
-      "ProjectAccountsRequest": {
-        "type": "object",
-        "properties": {
-          "project": {
-            "type": "string",
-            "minLength": 1
-          },
-          "allow": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        },
-        "required": [
-          "project",
-          "allow"
-        ]
       },
       "FileDocumentSaveReceipt": {
         "type": "object",
@@ -14847,6 +14697,208 @@
           "agentId"
         ]
       },
+      "HeartbeatTemplateId": {
+        "type": "string",
+        "enum": [
+          "lead",
+          "doer",
+          "coder"
+        ]
+      },
+      "AgentPermissionsResponse": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "agentName": {
+            "type": "string"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/AgentPermissions"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PermissionAreaEntry"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "inherited": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "$ref": "#/components/schemas/PermissionState"
+                        },
+                        "source": {
+                          "$ref": "#/components/schemas/PermissionSource"
+                        },
+                        "layer": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "default",
+                            "floor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "source",
+                        "layer"
+                      ]
+                    },
+                    "changedOutsideAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "inherited",
+                    "changedOutsideAt"
+                  ]
+                }
+              ]
+            }
+          },
+          "filesAndCommands": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResolvedFilesAndCommands"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "inherited": {
+                    "$ref": "#/components/schemas/ResolvedFilesAndCommands"
+                  }
+                },
+                "required": [
+                  "inherited"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "agentId",
+          "agentName",
+          "overrides",
+          "areas",
+          "filesAndCommands"
+        ]
+      },
+      "PermissionActionEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "observe",
+              "act",
+              "destructive"
+            ]
+          },
+          "alwaysAsks": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "resolved": {
+            "$ref": "#/components/schemas/ResolvedPermission"
+          },
+          "lastChange": {
+            "$ref": "#/components/schemas/PermissionLastChange"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "extension"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "tier",
+          "resolved"
+        ]
+      },
+      "ResolvedPermission": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/PermissionAreaId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PermissionState"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PermissionSource"
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "default",
+              "floor"
+            ]
+          },
+          "destructiveAsk": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "area",
+          "state",
+          "source",
+          "layer"
+        ]
+      },
+      "PermissionSource": {
+        "type": "string",
+        "enum": [
+          "agent-action",
+          "agent-area",
+          "default-action",
+          "default-area",
+          "preset",
+          "floor",
+          "inactive",
+          "always-asks"
+        ]
+      },
       "PermissionLastChange": {
         "type": "object",
         "properties": {
@@ -14965,208 +15017,6 @@
           "kind",
           "actions",
           "resolved"
-        ]
-      },
-      "PermissionActionEntry": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "tier": {
-            "type": "string",
-            "enum": [
-              "observe",
-              "act",
-              "destructive"
-            ]
-          },
-          "alwaysAsks": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "resolved": {
-            "$ref": "#/components/schemas/ResolvedPermission"
-          },
-          "lastChange": {
-            "$ref": "#/components/schemas/PermissionLastChange"
-          },
-          "source": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "extension"
-                ]
-              },
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "kind",
-              "id",
-              "name"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "tier",
-          "resolved"
-        ]
-      },
-      "ResolvedPermission": {
-        "type": "object",
-        "properties": {
-          "area": {
-            "$ref": "#/components/schemas/PermissionAreaId"
-          },
-          "state": {
-            "$ref": "#/components/schemas/PermissionState"
-          },
-          "source": {
-            "$ref": "#/components/schemas/PermissionSource"
-          },
-          "layer": {
-            "type": "string",
-            "enum": [
-              "agent",
-              "default",
-              "floor"
-            ]
-          },
-          "destructiveAsk": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "required": [
-          "area",
-          "state",
-          "source",
-          "layer"
-        ]
-      },
-      "PermissionSource": {
-        "type": "string",
-        "enum": [
-          "agent-action",
-          "agent-area",
-          "default-action",
-          "default-area",
-          "preset",
-          "floor",
-          "inactive",
-          "always-asks"
-        ]
-      },
-      "HeartbeatTemplateId": {
-        "type": "string",
-        "enum": [
-          "lead",
-          "doer",
-          "coder"
-        ]
-      },
-      "AgentPermissionsResponse": {
-        "type": "object",
-        "properties": {
-          "agentId": {
-            "type": "string"
-          },
-          "agentName": {
-            "type": "string"
-          },
-          "overrides": {
-            "$ref": "#/components/schemas/AgentPermissions"
-          },
-          "areas": {
-            "type": "array",
-            "items": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/PermissionAreaEntry"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "inherited": {
-                      "type": "object",
-                      "properties": {
-                        "state": {
-                          "$ref": "#/components/schemas/PermissionState"
-                        },
-                        "source": {
-                          "$ref": "#/components/schemas/PermissionSource"
-                        },
-                        "layer": {
-                          "type": "string",
-                          "enum": [
-                            "agent",
-                            "default",
-                            "floor"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "state",
-                        "source",
-                        "layer"
-                      ]
-                    },
-                    "changedOutsideAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "inherited",
-                    "changedOutsideAt"
-                  ]
-                }
-              ]
-            }
-          },
-          "filesAndCommands": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ResolvedFilesAndCommands"
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "inherited": {
-                    "$ref": "#/components/schemas/ResolvedFilesAndCommands"
-                  }
-                },
-                "required": [
-                  "inherited"
-                ]
-              }
-            ]
-          }
-        },
-        "required": [
-          "agentId",
-          "agentName",
-          "overrides",
-          "areas",
-          "filesAndCommands"
         ]
       },
       "FilesAndCommandsSource": {
@@ -25202,6 +25052,156 @@
           "settings"
         ]
       },
+      "AccountEligibilityResponse": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allow": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountEligibilityRow"
+            }
+          },
+          "launch": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "accountId": {
+                    "type": "string"
+                  },
+                  "root": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ok",
+                  "accountId",
+                  "root"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean",
+                    "enum": [
+                      false
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ok",
+                  "message"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "allow",
+          "accounts"
+        ]
+      },
+      "AccountEligibilityRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "implicit": {
+            "type": "boolean"
+          },
+          "onlyProjects": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProjectRef"
+            }
+          },
+          "allowedByAccount": {
+            "type": "boolean"
+          },
+          "allowedByProject": {
+            "type": "boolean"
+          },
+          "eligible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "color",
+          "implicit",
+          "onlyProjects",
+          "allowedByAccount",
+          "allowedByProject",
+          "eligible"
+        ]
+      },
+      "ProjectAccountsRequest": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allow": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "project",
+          "allow"
+        ]
+      },
       "ModelOption": {
         "type": "object",
         "properties": {
@@ -30972,99 +30972,6 @@
         },
         "operationId": "sessions.createWait",
         "x-stability": "stable"
-      }
-    },
-    "/api/runtimes/claude-code/project-accounts": {
-      "put": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Choose which Claude accounts a project may use",
-        "description": "**Preview.** This operation may change in any release.\n\nSets the project’s allow list, or removes it with `allow: null` (every account again). Answers with the project's new eligibility. Only a person may call it: a request from another site, a caller that names itself an agent (`X-DorkOS-Agent`), and, with Require login on, a caller without a signed-in session are refused with `403`. With Require login off, a local caller that sends no agent header is trusted, and an approved extension's own browser code shares the app's page, so it passes in either posture. Each change is recorded in Activity.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProjectAccountsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The project and every account, after the change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountEligibilityResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body is not valid, or it names an account that does not exist",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not a person, or the folder is outside the directory boundary",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The folder is not in a project (a git repository)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The change could not be saved",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.updateClaudeCodeProjectAccounts",
-        "x-stability": "preview"
       }
     },
     "/api/computers/control": {
@@ -82913,170 +82820,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/rooms/{id}/canvas/{documentId}/diff": {
-      "put": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Put a reviewed file back in the member’s working copy",
-        "description": "**Preview.** This operation may change in any release.\n\nHow turning a hunk down lands: the whole file, conditional on the hash the diff was computed against. A file the agent changed in between answers `ok: false` carrying what it holds now — a conflict is control flow, and the screen recomputes rather than clobbering work that carried on. **People only** (403 `person_only`), on the same instrument `PUT /:id/files/content` uses: this writes into a colleague’s checkout, and an agent doing that leaves that colleague dirty — the state their own merge then refuses. Membership is asked first, so a non-member still gets 404. Any member who is a person may send a hunk back; only the owner may merge. Archived rooms refuse it 409, like every other canvas write.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "documentId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "content": {
-                    "type": "string"
-                  },
-                  "expectedHash": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "content",
-                  "expectedHash"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "What was written, or what the file holds now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "ok": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        },
-                        "hash": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "ok",
-                        "hash"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "ok": {
-                          "type": "boolean",
-                          "enum": [
-                            false
-                          ]
-                        },
-                        "conflict": {
-                          "type": "object",
-                          "properties": {
-                            "currentHash": {
-                              "type": "string"
-                            },
-                            "currentContent": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "currentHash",
-                            "currentContent"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "ok",
-                        "conflict"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body is not a valid request, or the document is not a review of a working copy this room keeps (`invalid_request`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is an agent; only people review somebody else’s working copy (`person_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both — no such document on this room’s canvas (`not_found`), or the file is not in that working copy any more (`room_file_not_found`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The room is archived (`room_archived`), or it has no files of its own (`conflict`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.updateCanvasDiff",
-        "x-stability": "preview"
-      }
-    },
     "/api/sessions/{sessionId}/canvas": {
       "get": {
         "tags": [
@@ -118639,43 +118382,108 @@
         "x-stability": "preview"
       },
       "put": {
-        "operationId": "relay.enable_adapter",
+        "operationId": "relay.turn_on_connection",
         "tags": [
-          "Access"
+          "Relay"
         ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "summary": "Turn a chat connection back on",
+        "description": "**Preview.** This operation may change in any release.\n\nStarts a saved connection again, so its people can reach your agents. It waits until the owner confirms it’s them; no agent turns one on here. One that is on already answers at once and changes nothing. `404` when no connection has that id.",
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "The connection’s id."
             },
             "required": true,
+            "description": "The connection’s id.",
             "name": "id",
             "in": "path"
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "The action completed",
+            "description": "Turn a chat connection back on result",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
           "403": {
-            "description": "This caller cannot change access here",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no connection with that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -118701,6 +118509,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the connection could not be turned on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -120337,7 +120175,7 @@
           "Rooms"
         ],
         "summary": "Read the two copies of the file behind a worktree diff",
-        "description": "**Preview.** This operation may change in any release.\n\nThe room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a working copy lives under the DorkOS data directory, which the raw file surfaces are confined out of, so this names a room and a document, and the tree and the path both come off that row. `base` is the empty string for a file this work adds. **People only, unlike every other room read**: a member agent is refused 403 `person_only`. Membership is asked first, so a caller who is not on the roster gets the same 404 an unknown room gets. Any member who is a person may read it; putting a reviewed file back is `PUT /api/rooms/{id}/canvas/{documentId}/diff`, and merging what they see is `POST /api/rooms/{id}/repo/merge`, the owner’s alone.",
+        "description": "**Preview.** This operation may change in any release.\n\nThe room’s own copy of the file and the member’s working copy, so the review can be drawn side by side. **Not the ordinary file API**: a working copy lives under the DorkOS data directory, which the raw file surfaces are confined out of, so this names a room and a document, and the tree and the path both come off that row. `base` is the empty string for a file this work adds. **People only, unlike every other room read**: a member agent is refused 403 `person_only`. Membership is asked first, so a caller who is not on the roster gets the same 404 an unknown room gets. Any member who is a person may read it; putting a reviewed file back is `PUT` on this same path, and merging what they see is `POST /api/rooms/{id}/repo/merge`, the owner’s alone.",
         "parameters": [
           {
             "schema": {
@@ -120448,6 +120286,221 @@
           },
           "409": {
             "description": "This room has no files of its own (`conflict`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "rooms.update_canvas_diff",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Put a reviewed file back in the member’s working copy",
+        "description": "**Preview.** This operation may change in any release.\n\nHow turning a hunk down lands: the whole file, conditional on the hash the diff was computed against. A file the agent changed in between answers `ok: false` carrying what it holds now — a conflict is control flow, and the screen recomputes rather than clobbering work that carried on. **People only** (403 `person_only`), on the same instrument `PUT /:id/files/content` uses: this writes into a colleague’s checkout, and an agent doing that leaves that colleague dirty — the state their own merge then refuses. Membership is asked first, so a non-member still gets 404. Any member who is a person may send a hunk back; only the owner may merge. Archived rooms refuse it 409, like every other canvas write. Reading the two copies is `GET` on this same path.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The review on that room’s canvas, by its id."
+            },
+            "required": true,
+            "description": "The review on that room’s canvas, by its id.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  },
+                  "expectedHash": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "content",
+                  "expectedHash"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Put a reviewed file back in the member’s working copy result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "hash": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "hash"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        },
+                        "conflict": {
+                          "type": "object",
+                          "properties": {
+                            "currentHash": {
+                              "type": "string"
+                            },
+                            "currentContent": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "currentHash",
+                            "currentContent"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "conflict"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a valid request, or the document is not a review of a working copy this room keeps (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is an agent; only people review somebody else’s working copy (`person_only`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such room, or the caller is not a member of it (`room_not_found`); no such document on this room’s canvas (`not_found`); or the file is not in that working copy any more (`room_file_not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The room is archived (`room_archived`), or it has no files of its own (`conflict`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -133865,6 +133918,159 @@
           },
           "500": {
             "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/runtimes/claude-code/project-accounts": {
+      "put": {
+        "operationId": "runtimes.set_project_accounts",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Choose which Claude accounts a project may use",
+        "description": "**Preview.** This operation may change in any release.\n\nSets the project’s allow list, or removes it with `allow: null` (every account again), and answers with the project’s new eligibility. Letting a project use more accounts waits for the owner to confirm it’s them (`428`); narrowing it answers at once. An unknown account id is refused `400` with the ids in `unknown`. Recorded in Activity. A person’s only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectAccountsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Choose which Claude accounts a project may use result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountEligibilityResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body, or an unknown account (ids in `unknown`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent, or with login on, a caller not signed in. `outside_boundary`: the folder is outside.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the folder is in no project (a git repository).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the rule changed so this would widen it now; try again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the change could not be saved.",
             "content": {
               "application/problem+json": {
                 "schema": {

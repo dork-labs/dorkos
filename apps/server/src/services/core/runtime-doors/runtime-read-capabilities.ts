@@ -54,6 +54,8 @@ import {
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 import { signinCapabilities } from './signin-capabilities.js';
+import { accountRuleCapabilities } from './account-rules/account-rule-capabilities.js';
+import { keepCreditsOutOfProjectCapability } from './account-rules/project-credits-capability.js';
 
 /**
  * What the reads ask the computer that runs the runtimes. Each one answers
@@ -293,8 +295,10 @@ const doeModelSetupCapability = defineCapability({
 });
 
 /**
- * The app's runtime setup reads, and the person's Claude sign-in list
- * (`signin-capabilities.ts`); on every server.
+ * The app's runtime setup reads, the person's Claude sign-in list
+ * (`signin-capabilities.ts`), keeping credits out of a chat's project
+ * (`account-rules/project-credits-capability.ts`), and which Claude accounts work in which
+ * projects (`account-rules/account-rule-capabilities.ts`); on every server.
  */
 export const runtimeReadsDomain: CapabilityDomain = {
   name: 'runtimes',
@@ -306,5 +310,7 @@ export const runtimeReadsDomain: CapabilityDomain = {
     openCodeKeySetupCapability,
     doeModelSetupCapability,
     ...signinCapabilities,
+    ...accountRuleCapabilities,
+    keepCreditsOutOfProjectCapability,
   ],
 };

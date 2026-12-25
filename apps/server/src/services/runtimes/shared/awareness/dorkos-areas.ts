@@ -222,6 +222,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.get_delivery_metrics',
       'relay.reload_connections',
       'relay.turn_off_connection',
+      // Turning one back on (DOR-4978) is held behind "Confirm it's you"; agents use relay_enable_adapter.
+      'relay.turn_on_connection',
       'relay_list_adapters',
       'relay_enable_adapter',
       'relay_disable_adapter',
@@ -377,6 +379,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.account_usage',
       'runtimes.found_accounts',
       'runtimes.account_eligibility',
+      // Keeping credits out of a chat's project (DOR-4978): person-only, and it only narrows.
+      'runtimes.keep_credits_out_of_project',
       'runtimes.key_status',
       'runtimes.opencode_key_setup',
       'runtimes.doe_model_setup',
@@ -387,6 +391,12 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.add_never_use_folder',
       'runtimes.remove_never_use_folder',
       'runtimes.confirm_signin',
+      // Which Claude accounts work in which projects (DOR-4978): person-only, and a widening waits
+      // for "Confirm it's you".
+      'runtimes.set_project_accounts',
+      'runtimes.set_account_only_projects',
+      'runtimes.set_account_no_auto_move',
+      'runtimes.set_account_agents_may_pick',
       // An OpenRouter sign-in's status (DOR-4978) rides here too, with no words of its own. It is
       // not person-only: any caller at this computer without a program key may read it.
       'runtimes.openrouter_sign_in_status',

@@ -1,15 +1,14 @@
 /**
- * Census: the places that still read a turn's mode from the old bounds
- * (`chosenModeWithinOwnBounds`) instead of the turn's rules object.
+ * Census: the old-bounds reader (`chosenModeWithinOwnBounds`) is gone, and no
+ * file brings it back (spec `computer-side-starts-alone` step C23, Security's
+ * condition Q1). Every turn is refused without its rules object, so a runtime
+ * reads its mode from that object (`chosenModeOfTurn`) and refuses the call
+ * when none matches. The background bound a warm process carries is the pure
+ * kernel `chosenModeWithinCarriedBound` in `@dorkos/shared/turn-rules` (C1).
  *
- * Until spec `computer-side-starts-alone` step C23, a send with no valid rules
- * object falls back to the old bounds, which are never looser. This pins every
- * use outside the reader (`turn-chosen-mode.ts`) and the function's own file
- * (`full-autonomy.ts`), so the list only falls. C23 is done when it is empty.
- *
- * A use is `fallback` when the function is handed to `chosenModeOfTurn` as its
- * fallback, and `direct` when it is called outright. Comments are blanked
- * first, so a comment can neither add a use nor hide one.
+ * A use is `fallback` when the name is handed over as a fallback, and `direct`
+ * when it is called outright. Comments are blanked first, so a comment can
+ * neither add a use nor hide one.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,36 +16,6 @@ import { describe, expect, it } from 'vitest';
 import { lexWithoutComments } from '../../../../../../../../scripts/lib/code-only.mjs';
 
 const SRC = path.resolve(__dirname, '../../../../..');
-
-/** The files the function may appear in without counting. */
-const EXEMPT = new Set([
-  'services/core/turn-power/full-autonomy.ts',
-  'services/runtimes/shared/policy/turn-chosen-mode.ts',
-]);
-
-/** Every use left, by file relative to `apps/server/src`, with why it stays for now. */
-const BASELINE: Record<string, { uses: string[]; why: string }> = {
-  'services/runtimes/claude-code/tool-turn/live-tool-turn.ts': {
-    uses: ['direct', 'fallback'],
-    why: 'Claude Code tool turns: the background bound read directly, then the fallback',
-  },
-  'services/runtimes/claude-code/turn-permission.ts': {
-    uses: ['direct', 'fallback'],
-    why: 'Claude Code permission mode: the fallback, then the background bound read directly',
-  },
-  'services/runtimes/codex/tool-turn/prepared-turn-settings.ts': {
-    uses: ['fallback'],
-    why: 'Codex turn settings fall back to the old bounds',
-  },
-  'services/runtimes/doe/execute-turn.ts': {
-    uses: ['fallback'],
-    why: 'Doe turns fall back to the old bounds',
-  },
-  'services/runtimes/opencode/tool-turn/context.ts': {
-    uses: ['fallback'],
-    why: 'OpenCode tool turns fall back to the old bounds',
-  },
-};
 
 /** Every non-test source file under `dir`, relative to `SRC`. */
 function sourceFiles(dir: string): string[] {
@@ -74,23 +43,12 @@ describe('the old-bounds fallback census', () => {
   const found = Object.fromEntries(
     sourceFiles('.')
       .map((file) => file.replace(/^\.\//, ''))
-      .filter((file) => !EXEMPT.has(file))
       .map((file) => [file, usesIn(fs.readFileSync(path.join(SRC, file), 'utf8'))] as const)
       .filter(([, uses]) => uses.length > 0)
   );
 
-  it('lets no new file read the old bounds', () => {
-    const added = Object.keys(found).filter((file) => !(file in BASELINE));
-    expect(added, 'read the turn rules object (chosenModeOfTurn) instead').toEqual([]);
-  });
-
-  it('only ever falls: a use gone means lower the baseline', () => {
-    for (const [file, { uses }] of Object.entries(BASELINE)) {
-      expect(
-        found[file] ?? [],
-        `${file} changed its uses; if one went away, lower BASELINE in this test`
-      ).toEqual(uses);
-    }
+  it('no source file reads the old bounds, the function itself included', () => {
+    expect(found, 'read the turn rules object (chosenModeOfTurn) instead').toEqual({});
   });
 
   it.each([

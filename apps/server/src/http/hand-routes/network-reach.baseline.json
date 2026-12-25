@@ -460,15 +460,18 @@
     "PATCH /api/permissions/defaults": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
+      "bar": "decision-authority",
       "reason": "Only narrows from the network: the handler refuses a raise."
     },
     "POST /api/permissions/history/:eventId/reversal": {
       "reach": "refused",
-      "reason": "From the network the handler refuses every Undo; the mount answers not_from_network."
+      "bar": "decision-authority",
+      "reason": "From the network the mount refuses every Undo, before the person bar: not_from_network."
     },
     "PUT /api/permissions/preset": {
       "reach": "handler-rules",
       "rules": ["no-raise"],
+      "bar": "decision-authority",
       "reason": "Only narrows from the network: the handler refuses a raise."
     },
     "PATCH /api/profile": {
@@ -712,6 +715,10 @@
       "rules": ["none"],
       "bar": "room-caller",
       "reason": "A person's own room control: the room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it."
+    },
+    "PUT /api/rooms/:id/canvas/documents/:documentId/diff": {
+      "reach": "list",
+      "reason": "The central network list refuses it before routing (file-writes), as it refused the old path PUT /api/rooms/:id/canvas/:documentId/diff."
     },
     "DELETE /api/relay/dead-letters": {
       "reach": "handler-rules",

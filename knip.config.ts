@@ -224,6 +224,9 @@ const config: KnipConfig = {
         // packages/cli/scripts/build-server-children.ts and apps/desktop/scripts/build-guard-child.ts.
         'src/services/runtimes/claude-code/shell-guard/guard-child.ts!',
         'src/services/runtimes/opencode/sidecar-owner/anchor-entry.ts!',
+        // The computer entry's bundle (spec computer-side-starts-alone §7.3), built beside the
+        // server's by packages/cli/scripts/build.ts; the CLI selects it by role from C23c.
+        'src/computer-entry.ts!',
       ],
       ignoreDependencies: [
         '@openai/codex', // check-dependencies.ts resolves the CLI's package.json and native binary.

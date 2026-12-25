@@ -20,11 +20,8 @@
 import path from 'node:path';
 import { and, authors, eq, isNull, type Db } from '@dorkos/db';
 import { canonicalDir, type AgentFactsPort } from '@dorkos/shared/agent-facts';
-import { resolveAgentsDirectory } from '../lib/agents-home.js';
 import { logger } from '../lib/logger.js';
-import { configManager } from '../services/core/config-manager.js';
 import { setAgentHomeRegistry } from '../services/core/agent-identity/agent-home.js';
-import { setGitGuardRoots } from '../services/core/agent-identity/may-run-git.js';
 import {
   agentIdentityFacts,
   setAgentFactSources,
@@ -49,16 +46,9 @@ import { isRelayEnabled } from '../services/relay/relay-state.js';
 import { buildTaskAppend } from '../services/tasks/task-append.js';
 import { unmarkedTurnClause } from '../services/core/turn-power/marked-turn-copy.js';
 import { isTasksEnabled } from '../services/tasks/task-state.js';
-import { setBrowserFacts } from '../services/browser/agent-facts.js';
-import { setGitGuard } from '../services/core/git-status.js';
-import { setDiffFacts } from '../services/diff/agent-facts.js';
-import { setRuntimeFacts } from '../services/runtimes/agent-facts.js';
-import { setSessionAgentFacts } from '../services/session/turn-port/agent-facts.js';
-import { setWorkspaceFacts } from '../services/workspace/agent-facts.js';
-import { setHarnessPackageFacts } from '../services/harness/agent-facts.js';
 import { packageFacts } from '../services/marketplace/package-facts.js';
-import { resolveWorkspaceRoot } from '../services/workspace/index.js';
 import type { ServerRefs } from './server-refs.js';
+import { fillAgentFacts } from './compose/computer.js';
 
 /**
  * The agent facts port, over this server's own space side.
@@ -97,19 +87,14 @@ export const agentFacts: AgentFactsPort = {
 };
 
 /**
- * Fill every computer-side agent facts slot with one port, and hand the
- * harness its package reads.
+ * Fill every computer-side agent facts slot with one port
+ * (`compose/computer.ts` `fillAgentFacts`, which the computer entry calls with
+ * the space side's port).
  *
  * @param facts - The port; this server's own by default.
  */
 export function wireAgentFacts(facts: AgentFactsPort = agentFacts): void {
-  setRuntimeFacts(facts);
-  setSessionAgentFacts(facts);
-  setWorkspaceFacts(facts);
-  setDiffFacts(facts);
-  setGitGuard((dir) => facts.mayRunGit(dir));
-  setBrowserFacts(facts);
-  setHarnessPackageFacts(facts);
+  fillAgentFacts(facts);
 }
 
 /**
@@ -181,18 +166,4 @@ export async function registeredAgents(): Promise<{ id: string; projectPath: str
 /** Every registered agent's home, from its facts: the repos the boot-time baselines pin. */
 export async function agentHomes(): Promise<string[]> {
   return (await agentFacts.list()).map((facts) => facts.home);
-}
-
-/**
- * Tell the git kill switch the folders it must never run git in besides the
- * data directory (DOR-3343). Config can move the agents and workspace
- * directories out of the data dir, so they are read per call.
- *
- * @param dorkHome - The DorkOS data directory.
- */
-export function wireGitGuardRoots(dorkHome: string): void {
-  setGitGuardRoots(() => [
-    resolveWorkspaceRoot({ dorkHome, config: configManager.get('workspace') }),
-    resolveAgentsDirectory(configManager.get('agents').defaultDirectory),
-  ]);
 }

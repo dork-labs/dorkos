@@ -24,6 +24,7 @@ import {
   setUpScopedAuditTrail,
   toolRows,
 } from '../../../record/audit/__tests__/tool-use-harness.js';
+import { withTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 /**
  * A git linked worktree on disk, of a repo that is no agent's home, whose registry fails when it is
@@ -119,7 +120,9 @@ describe('a turn a runtime starts on its own', () => {
       const db = setUpScopedAuditTrail();
       const sessionId = `wake-${type}`;
       const { runtime, startOwnTurn } = fake(type);
-      const registered = decorateRuntime(runtime, { storedPermissionModeOf: () => undefined });
+      const registered = withTestRunIds(
+        decorateRuntime(runtime, { storedPermissionModeOf: () => undefined })
+      );
       // The chat's last sent turn stood in the agent's home and read nothing from outside.
       for await (const _event of registered.sendMessage(sessionId, 'hi', { cwd: SCOUT.home })) {
         // drain
@@ -147,7 +150,9 @@ describe('a turn a runtime starts on its own', () => {
     const db = setUpScopedAuditTrail();
     const sessionId = 'wake-after-restart';
     const { runtime, startOwnTurn, unsubscribed } = fake('codex', () => SCOUT.home);
-    const registered = decorateRuntime(runtime, { storedPermissionModeOf: () => undefined });
+    const registered = withTestRunIds(
+      decorateRuntime(runtime, { storedPermissionModeOf: () => undefined })
+    );
 
     const { unsubscribe } = await drainOwnTurn(registered, () =>
       startOwnTurn(sessionId, readsOutside('WebSearch'))
@@ -165,7 +170,9 @@ describe('a turn a runtime starts on its own', () => {
     const { runtime, startOwnTurn } = fake('codex', () => {
       throw new Error('no such session');
     });
-    const registered = decorateRuntime(runtime, { storedPermissionModeOf: () => undefined });
+    const registered = withTestRunIds(
+      decorateRuntime(runtime, { storedPermissionModeOf: () => undefined })
+    );
 
     await drainOwnTurn(registered, () => startOwnTurn(sessionId, readsOutside('WebSearch')));
 
@@ -179,10 +186,12 @@ describe('a turn a runtime starts on its own', () => {
     onTestFinished(resetLiveOutsiderTurns);
     const sessionId = 'wake-recorded-agent';
     const { runtime, startOwnTurn } = fake('codex', () => '/projects/elsewhere');
-    const registered = decorateRuntime(runtime, {
-      storedPermissionModeOf: () => undefined,
-      getSessionAgentPath: async () => SCOUT.home,
-    });
+    const registered = withTestRunIds(
+      decorateRuntime(runtime, {
+        storedPermissionModeOf: () => undefined,
+        getSessionAgentPath: async () => SCOUT.home,
+      })
+    );
 
     await drainOwnTurn(registered, () => startOwnTurn(sessionId, readsOutside('WebSearch')));
 
@@ -194,10 +203,12 @@ describe('a turn a runtime starts on its own', () => {
   it('keeps the agent whose home the session stands in over a different recorded one', async () => {
     const db = setUpScopedAuditTrail();
     const { runtime, startOwnTurn } = fake('codex', () => SCOUT.home);
-    const registered = decorateRuntime(runtime, {
-      storedPermissionModeOf: () => undefined,
-      getSessionAgentPath: async () => '/projects/someone-else',
-    });
+    const registered = withTestRunIds(
+      decorateRuntime(runtime, {
+        storedPermissionModeOf: () => undefined,
+        getSessionAgentPath: async () => '/projects/someone-else',
+      })
+    );
 
     await drainOwnTurn(registered, () => startOwnTurn('wake-home-wins', readsOutside('WebSearch')));
 
@@ -210,10 +221,12 @@ describe('a turn a runtime starts on its own', () => {
     onTestFinished(resetLiveOutsiderTurns);
     const sessionId = 'wake-remembered-folder';
     const { runtime, startOwnTurn } = fake('codex');
-    const registered = decorateRuntime(runtime, {
-      storedPermissionModeOf: () => undefined,
-      getSessionAgentPath: async () => SCOUT.home,
-    });
+    const registered = withTestRunIds(
+      decorateRuntime(runtime, {
+        storedPermissionModeOf: () => undefined,
+        getSessionAgentPath: async () => SCOUT.home,
+      })
+    );
     // The chat's last sent turn named a folder that is no agent's home, and no agent.
     for await (const _event of registered.sendMessage(sessionId, 'hi', {
       cwd: '/projects/elsewhere',
@@ -234,10 +247,12 @@ describe('a turn a runtime starts on its own', () => {
     const sessionId = 'wake-unreadable-folder';
     const worktree = worktreeWhoseLookupFails('once');
     const { runtime, startOwnTurn } = fake('codex', () => worktree);
-    const registered = decorateRuntime(runtime, {
-      storedPermissionModeOf: () => undefined,
-      getSessionAgentPath: async () => SCOUT.home,
-    });
+    const registered = withTestRunIds(
+      decorateRuntime(runtime, {
+        storedPermissionModeOf: () => undefined,
+        getSessionAgentPath: async () => SCOUT.home,
+      })
+    );
 
     const { seen } = await drainOwnTurn(registered, () =>
       startOwnTurn(sessionId, readsOutside('WebSearch'))
@@ -255,10 +270,12 @@ describe('a turn a runtime starts on its own', () => {
     const sessionId = 'wake-folder-never-readable';
     const worktree = worktreeWhoseLookupFails('always');
     const { runtime, startOwnTurn } = fake('codex', () => worktree);
-    const registered = decorateRuntime(runtime, {
-      storedPermissionModeOf: () => undefined,
-      getSessionAgentPath: async () => SCOUT.home,
-    });
+    const registered = withTestRunIds(
+      decorateRuntime(runtime, {
+        storedPermissionModeOf: () => undefined,
+        getSessionAgentPath: async () => SCOUT.home,
+      })
+    );
 
     const { seen } = await drainOwnTurn(registered, () =>
       startOwnTurn(sessionId, readsOutside('WebSearch'))
@@ -288,10 +305,12 @@ describe('a turn a runtime starts on its own', () => {
       const sessionId = 'wake-trusted-resolved';
       const worktree = worktreeWhoseLookupFails('once');
       const { runtime, startOwnTurn } = fake('codex', () => worktree);
-      const registered = decorateRuntime(runtime, {
-        storedPermissionModeOf: () => undefined,
-        getSessionAgentPath: async () => SCOUT.home,
-      });
+      const registered = withTestRunIds(
+        decorateRuntime(runtime, {
+          storedPermissionModeOf: () => undefined,
+          getSessionAgentPath: async () => SCOUT.home,
+        })
+      );
 
       await drainOwnTurn(registered, () => startOwnTurn(sessionId, readsOutside('WebFetch')));
 
@@ -306,10 +325,12 @@ describe('a turn a runtime starts on its own', () => {
       const sessionId = 'wake-trusted-never-readable';
       const worktree = worktreeWhoseLookupFails('always');
       const { runtime, startOwnTurn } = fake('codex', () => worktree);
-      const registered = decorateRuntime(runtime, {
-        storedPermissionModeOf: () => undefined,
-        getSessionAgentPath: async () => SCOUT.home,
-      });
+      const registered = withTestRunIds(
+        decorateRuntime(runtime, {
+          storedPermissionModeOf: () => undefined,
+          getSessionAgentPath: async () => SCOUT.home,
+        })
+      );
 
       await drainOwnTurn(registered, () => startOwnTurn(sessionId, readsOutside('WebFetch')));
 

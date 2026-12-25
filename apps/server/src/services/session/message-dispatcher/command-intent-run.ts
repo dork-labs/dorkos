@@ -6,8 +6,11 @@
  * Like every start of a turn that has a run, it watches the turn's waits on
  * a person from `turn_start` until it settles (`person-wait.ts`).
  *
- * With no run id (a summary the agent asked for, scheduled by the dispatcher
- * itself) every call here does nothing.
+ * A summary the agent asked for, scheduled by the dispatcher itself, comes with
+ * no run id: it gets its own run here, accepted as a message's is, because no
+ * turn runs without a run record and its rules object (Security's condition
+ * C3). When the record refuses one, every call here does nothing, and the
+ * registration seam refuses the turn.
  *
  * @module services/session/message-dispatcher/command-intent-run
  */
@@ -16,10 +19,12 @@ import type { SessionStateProjector } from '../session-state-projector.js';
 import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
 import { failureLine } from '../turn-port/failure-line.js';
 import { watchPersonWaits } from './person-wait.js';
-import { reportRun } from './run-feed.js';
+import { acceptRun, reportRun } from './run-feed.js';
 
 /** What a command intent's run hears from its dispatch. */
 export interface CommandIntentRun {
+  /** The run the intent's turn belongs to, which its send carries. Absent when there is none. */
+  runId?: string;
   /** The turn opened: the run is `started`. Absent when there is no run. */
   onTurnStart?: (seq: number) => void;
   /** The run settled, however it settled: an opened turn is `ended`. */
@@ -29,23 +34,25 @@ export interface CommandIntentRun {
 /**
  * The run a command intent dispatch writes, held by this process until it settles.
  *
- * @param runId - The port's run, when the port started the intent.
+ * @param portRunId - The port's run, when the port started the intent; otherwise one is accepted.
  * @param sessionId - The chat.
  * @param runtimeType - The runtime the intent runs on.
  * @param projector - The chat's projector, which says how the turn ended.
  */
 export function commandIntentRun(
-  runId: string | undefined,
+  portRunId: string | undefined,
   sessionId: string,
   runtimeType: string,
   projector: SessionStateProjector
 ): CommandIntentRun {
+  const runId = portRunId ?? acceptRun({ sessionId, turn: {} }, undefined);
   if (runId === undefined) return { settled: () => {} };
   holdRun(runId);
   let opened = false;
   // Tells the run while its turn waits on a person (DOR-5602); stopped before the run ends.
   let stopWaits: (() => void) | undefined;
   return {
+    runId,
     onTurnStart: (seq) => {
       opened = true;
       reportRun({

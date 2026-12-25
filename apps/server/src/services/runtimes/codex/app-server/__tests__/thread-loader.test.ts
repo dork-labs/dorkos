@@ -13,7 +13,7 @@ import type { CodexTurnTools } from '../../transport/codex-transport.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { settleBackgroundScans } from '../../policy/expand-deep-globs.js';
+import { settleBackgroundScans } from '../../policy/deep-glob-scan.js';
 
 const HOME = '/fake/home';
 const FILE_POLICY: CodexTurnTools['filePolicy'] = {

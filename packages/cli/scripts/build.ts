@@ -1,5 +1,12 @@
 import { buildServerChildren } from './build-server-children.js';
-import { build, formatMessages, type BuildResult, type Message, type Plugin } from 'esbuild';
+import {
+  build,
+  formatMessages,
+  type BuildOptions,
+  type BuildResult,
+  type Message,
+  type Plugin,
+} from 'esbuild';
 import { execSync } from 'child_process';
 import { createHash } from 'node:crypto';
 import { builtinModules } from 'node:module';
@@ -397,13 +404,13 @@ async function buildCLI() {
   // ships to npm consumers; an external Conf would load the unpatched registry copy.
   // 2. Bundle server (esbuild) — inlines @dorkos/shared, externalizes native dependencies.
   console.log('[2/3] Bundling server...');
-  const serverBundle = await build({
-    entryPoints: [path.join(ROOT, 'apps/server/src/index.ts')],
+  // One set of options for both server-side entries: the full server and the
+  // computer entry (spec computer-side-starts-alone §7.3) share every external.
+  const serverOptions = {
     bundle: true,
     platform: 'node',
     target: 'node22.22',
     format: 'esm',
-    outfile: path.join(OUT, 'server/index.js'),
     external: [
       // Runtime SDKs — each ships a native/vendored binary that can't be
       // inlined, so keep them external (resolved at runtime from the CLI's
@@ -450,6 +457,19 @@ async function buildCLI() {
     banner: {
       js: "import { createRequire as __cjsRequire } from 'module'; import { fileURLToPath as __fup } from 'url'; const require = __cjsRequire(import.meta.url); const __filename = __fup(import.meta.url);",
     },
+  } satisfies BuildOptions;
+  const serverBundle = await build({
+    ...serverOptions,
+    entryPoints: [path.join(ROOT, 'apps/server/src/index.ts')],
+    outfile: path.join(OUT, 'server/index.js'),
+  });
+  // The computer entry's bundle, beside the server's and exporting the same
+  // shape (`serverListening`, `tunnelManager`). Nothing loads it yet: the CLI
+  // selects it by role from C23c of spec computer-side-starts-alone.
+  const computerBundle = await build({
+    ...serverOptions,
+    entryPoints: [path.join(ROOT, 'apps/server/src/computer-entry.ts')],
+    outfile: path.join(OUT, 'server/computer-entry.js'),
   });
 
   // 2.1: The extension child (DOR-2686). DorkOS forks this file, not the
@@ -528,6 +548,7 @@ async function buildCLI() {
   // bundle can get wrong in a way that only shows up at a user's install
   // arrives as a warning, so read them (DOR-536).
   await assertNoUnexpectedWarnings('server', serverBundle.warnings);
+  await assertNoUnexpectedWarnings('computer entry', computerBundle.warnings);
 
   console.log('[3/3] Compiling CLI...');
   const cliBundle = await build({

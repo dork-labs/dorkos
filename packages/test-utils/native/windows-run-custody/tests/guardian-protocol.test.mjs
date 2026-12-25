@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import { performance } from 'node:perf_hooks';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import {
@@ -73,6 +74,25 @@ test('bootstrap rejects an unqualified drive path and malformed request values',
   assert.throws(() =>
     encodeGuardianRequest({ ...request, argv: ['x'.repeat(32_767)] }, binding, 5)
   );
+});
+
+test('a long run of backslashes quotes in linear time (CodeQL alert #387)', () => {
+  const run = '\\'.repeat(10_000);
+  const frame = encodeGuardianRequest({ ...request, argv: [run + ' x', 'x ' + run] }, binding, 5);
+  assert.ok(frame.toString('utf16le', 124).includes(`"${run} x" "x ${run}${run}"\0`));
+  const edges = encodeGuardianRequest(
+    { ...request, argv: ['a\\\\"b c', '\\', '"', 'a \\ b\\'] },
+    binding,
+    5
+  );
+  assert.ok(
+    edges.toString('utf16le', 124).includes(String.raw`"a\\\\\"b c" \ "\"" "a \ b\\"` + '\0')
+  );
+  const started = performance.now();
+  assert.throws(() =>
+    encodeGuardianRequest({ ...request, argv: ['\\'.repeat(200_000) + ' x'] }, binding, 5)
+  );
+  assert.ok(performance.now() - started < 1_000);
 });
 
 test('fragmented native reports preserve observed identity and independently observed closure', async () => {

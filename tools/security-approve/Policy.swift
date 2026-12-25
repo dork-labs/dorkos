@@ -30,6 +30,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/connect/(credentials|doe-credentials|persist-provider-credential)\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules)\.ts$
+^apps/server/src/startup/runtimes/turn-rules-wiring\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
 ^apps/server/src/services/runtimes/(codex/tool-turn/tool-turn-context|(doe|opencode)/tool-turn/context|doe/execute-turn)\.ts$
@@ -43,7 +44,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/opencode/events/session-event-mapper\.ts$
 ^apps/server/src/services/runtimes/opencode/(messaging/(project-plugin-(guard|recheck)|keep-asks)|server-manager|sidecar-custody|tool-turn/prompt)\.ts$
 ^packages/shared/src/(git-hardening|directory-grants)\.ts$
-^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names)/
+^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names|request-code|sign-in-notices)/
 ^packages/shared/src/(chat-client-id|heartbeat-schemas|room-attachment-paths|connections-lease|computer-asks|approval-text|consent-entries|folder-allows-card|agent-facts|session-relay|session-relay-agent-computer)\.ts$
 ^packages/shared/src/session-relay-link\.ts$
 ^packages/shared/src/space-computers\.ts$
@@ -64,6 +65,8 @@ let gatePathEntries = #"""
 ^packages/shared/src/computer-records/
 ^apps/server/src/services/runs/records/
 ^apps/server/src/services/runs/wire-receipts/
+^apps/server/src/services/session/turn-port/pause/
+^apps/server/src/services/runs/pause/
 ^apps/server/src/startup/wire-tools/
 ^apps/server/src/services/conversations/chat-origin/chat-rekey\.ts$
 ^apps/server/src/services/session/recovery/rekey-metadata\.ts$
@@ -99,6 +102,11 @@ let gatePathEntries = #"""
 ^apps/server/src/services/communities/remote/
 ^apps/server/src/env\.ts$
 ^apps/server/src/index\.ts$
+^apps/server/src/computer-entry\.ts$
+^apps/server/src/__tests__/computer-entry(-imports\.test\.ts|-imports-baseline\.json|-graph\.ts|\.test\.ts)$
+^apps/server/src/__tests__/fixtures/computer-entry-graph/
+^apps/server/eslint-rules/(sides\.json|computer-wall\.js)$
+^scripts/lib/code-only\.mjs$
 ^apps/server/src/lib/process/
 ^apps/server/src/(http|routes|middleware)/
 ^apps/server/src/services/(connectors|relay|extensions|mesh|browser|session/local-browser|core/browser-registry|session/chat-rows)/
@@ -108,6 +116,7 @@ let gatePathEntries = #"""
 ^drizzle/
 (^|/)drizzle/
 ^packages/shared/src/schemas\.ts$
+^packages/shared/src/ui-state-schema\.ts$
 ^packages/shared/src/(signed-in-devices|canvas-doc-routes)\.ts$
 ^packages/cli/src/lib/agent-browser/
 ^packages/cli/src/(consent-config-store|harness-consent|harness-[a-z-]+)\.ts$
@@ -197,6 +206,10 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/person-gate\.ts$
 ^apps/server/src/startup/programs\.ts$
 ^apps/server/src/startup/space-computers\.ts$
+^apps/server/src/startup/computers/remote-hand-over\.ts$
+^apps/server/src/startup/hub/key-audit\.ts$
+^apps/server/src/startup/steps/after-listen\.ts$
+^apps/server/src/config/background-deadline\.ts$
 ^apps/server/src/services/core/mac-home/
 ^apps/server/src/startup/mac-home/
 ^apps/server/src/lib/(request-classifier|server-role)\.ts$

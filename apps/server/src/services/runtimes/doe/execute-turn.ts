@@ -24,7 +24,6 @@ import { recordRuntimeToolCall, toolActorOf } from '../../record/audit/record-to
 import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../agent-facts.js';
 import { agentRunsOnCredits } from '../../core/cloud/credits-model-gate.js';
-import { chosenModeWithinOwnBounds } from '../../core/turn-power/full-autonomy.js';
 import { chosenModeOfTurn } from '../shared/policy/turn-chosen-mode.js';
 import { creditsRefusalEvent } from '../../core/cloud/credits-protocols.js';
 import { childEnvironment } from '../shared/runtime-environment-config.js';
@@ -404,17 +403,23 @@ export async function executeDoeTurn(
       });
     }
     if (binding) {
-      toolTurn = new DoeToolTurnContext(queue, controller.signal, isCurrent, {
-        effectiveMode: mode,
-        chosenMode: chosenModeOfTurn(DOE_CAPABILITIES.permissionModes, modeChoice, {
-          sessionId: id,
-          runId: opts?.runId,
-          ceiling: opts?.permissionCeiling,
-          fallback: chosenModeWithinOwnBounds,
-        }),
-        // Nobody to answer: the same two options Doe's own asks read (C10-5b).
-        unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
+      // From the turn's rules object; with none, every tool call of the turn is refused.
+      const chosen = chosenModeOfTurn(DOE_CAPABILITIES.permissionModes, modeChoice, {
+        sessionId: id,
+        runId: opts?.runId,
+        ceiling: opts?.permissionCeiling,
       });
+      toolTurn = new DoeToolTurnContext(
+        queue,
+        controller.signal,
+        isCurrent,
+        chosen && {
+          effectiveMode: mode,
+          chosenMode: chosen.chosenMode,
+          // Nobody to answer: the same two options Doe's own asks read (C10-5b).
+          unattended: opts?.unattended === true || opts?.unattendedApprovals === true,
+        }
+      );
     }
     if (firstChoice) {
       // Keep the catalog open through host and resource preparation. A frozen

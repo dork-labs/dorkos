@@ -49,7 +49,10 @@ export interface RelayBusDeps {
 /** What the connection doors read: the chat-connection manager, and the traces when kept. */
 export interface RelayConnectionDoorDeps {
   /** The chat-connection manager the hand routes held. */
-  readonly adapterManager: Pick<AdapterManager, 'reload' | 'disable'>;
+  readonly adapterManager: Pick<
+    AdapterManager,
+    'reload' | 'disable' | 'enable' | 'getAdapter' | 'resolveAdapterName'
+  >;
   /** Delivery traces, when this server keeps them. */
   readonly traceStore?: RelayTraces;
 }

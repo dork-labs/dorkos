@@ -53,4 +53,9 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.add_never_use_folder': 'local',
   'runtimes.remove_never_use_folder': 'local',
   'runtimes.confirm_signin': 'local',
+  // Which Claude accounts work in which projects (DOR-4978): account names and project folders.
+  'runtimes.set_project_accounts': 'local',
+  'runtimes.set_account_only_projects': 'local',
+  'runtimes.set_account_no_auto_move': 'local',
+  'runtimes.set_account_agents_may_pick': 'local',
 };

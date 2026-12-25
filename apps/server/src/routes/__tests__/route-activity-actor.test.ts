@@ -88,16 +88,19 @@ const FACTS_PARAMETERS: Record<string, string> = {
   'task-file-approve.ts': 'confirming',
   'task-connector-reads.ts': 'confirming',
   'task-mode-undo.ts': 'who',
-  // The agents-may-pick switch runs as `run(who)`: the request's own facts, or
-  // the confirming request's once opening an account waits for "Confirm it's
-  // you" (`holdAccountWidening`, DOR-5033).
-  'runtimes-account-agents-may-pick.ts': 'who',
   // The limit and price routes hand the request's facts to one `record`, or the
   // confirming request's after "Confirm it's you" (DOR-4204 PR 2).
 };
 
 /** The `routes/` directory this guard walks. */
 const ROUTES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Why the account-rule writes name the person, not the caller (DOR-4978). */
+const ACCOUNT_RULE_WRITES =
+  'The account-rule writes run from `runtimes.set_project_accounts` and its siblings, ' +
+  "behind the mount's person bar (DOR-4978), which refused every agent and program before " +
+  'it ran. So they record `personActivityActor()`, the reader every person-only capability ' +
+  'uses: the same answer `readActivityActor` gave a caller with no agent header.';
 
 /**
  * The emit call sites that legitimately do NOT follow the HTTP caller, each
@@ -108,6 +111,21 @@ const ROUTES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
  * files is not covered by its neighbour's exemption.
  */
 const EXEMPT_SITES: Record<string, Array<{ contains: string; reason: string }>> = {
+  'runtimes-account-rule-writes.ts': [
+    { contains: 'may use every account again', reason: ACCOUNT_RULE_WRITES },
+    { contains: 'may work in any project again', reason: ACCOUNT_RULE_WRITES },
+    { contains: 'Agents may now pick', reason: ACCOUNT_RULE_WRITES },
+  ],
+  'runtimes-account-eligibility.ts': [
+    {
+      contains: 'no longer uses DorkOS credits',
+      reason:
+        'Keeping credits out of a project runs from `runtimes.keep_credits_out_of_project`, ' +
+        "behind the mount's person bar (DOR-4978), which refused every agent and program before " +
+        'it ran. So it records `personActivityActor()`, the reader every person-only capability ' +
+        'uses: the same answer `readActivityActor` gave a caller with no agent header.',
+    },
+  ],
   'mesh.ts': [
     {
       contains: "'agent.status_changed'",

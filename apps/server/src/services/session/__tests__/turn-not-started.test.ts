@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 
 vi.mock('../../../lib/boundary.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/boundary.js')>()),
@@ -47,7 +48,7 @@ beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'turn-not-started-'));
   runtime = new FakeAgentRuntime('fake-refusal');
   runtimeRegistry.setDb(createTestDb());
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   runtimeRegistry.setDefault('fake-refusal');
   settled = [];
   unsubscribe = onDispatchLifecycle((event) => {

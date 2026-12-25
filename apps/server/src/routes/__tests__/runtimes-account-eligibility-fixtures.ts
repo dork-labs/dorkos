@@ -6,21 +6,33 @@ import type { RequestListener } from 'node:http';
 import { createRuntimesRoutes } from '../runtimes.js';
 import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
 import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
-import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import type { AccountUsageStore } from '../../services/core/usage/account-usage-store.js';
 
 /**
- * The routes under test: the read on the capability mount
- * (`runtimes.account_eligibility`, DOR-4978) and the writes by hand.
+ * The routes under test: the read and every account-rule write on the capability
+ * mount (`runtimes.account_eligibility`, `runtimes.set_project_accounts` and its
+ * siblings, `runtimes.keep_credits_out_of_project`, DOR-4978), on REST and `/invoke`.
  *
  * @param emit - Where the writes record their Activity entries.
  */
 export function accountRulesListener(emit: ActivityService['emit']): RequestListener {
   wireRuntimeSettingsDoors();
+  const registry = composeRegistry([runtimeReadsDomain], { logger: noopLogger });
   return honoGroupListener([
-    capabilityGroup(runtimeReadsDomain),
+    {
+      path: '/',
+      routes: createCapabilityHttpRoutes({
+        registry: () => registry,
+        capabilities: runtimeReadsDomain.capabilities,
+      }),
+    },
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
     {
       path: '/api/runtimes',
       routes: createRuntimesRoutes({ activity: { emit } as unknown as ActivityService }),
