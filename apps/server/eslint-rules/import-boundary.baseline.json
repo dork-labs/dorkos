@@ -122,7 +122,6 @@
     "core/config -> core": 4,
     "core/config -> core/openapi": 1,
     "core/config -> session": 1,
-    "core/directory -> core/capabilities": 1,
     "core/external-mcp -> core/capabilities": 3,
     "core/hub -> core/auth": 2,
     "core/hub -> core/cloud": 2,
@@ -202,7 +201,6 @@
     "core/session-relay -> core/hub-relay": 1,
     "core/session-relay -> core/openapi": 1,
     "core/session-relay -> harness": 1,
-    "core/session-relay -> record": 2,
     "core/session-relay -> runtimes": 3,
     "core/session-relay -> session": 7,
     "core/streams -> canvas": 1,
@@ -230,7 +228,6 @@
     "decisions -> core": 1,
     "decisions -> core/cloud": 3,
     "decisions -> record": 1,
-    "diff -> core/directory": 1,
     "extensions -> connectors": 2,
     "extensions -> conversations": 1,
     "extensions -> core": 20,
@@ -389,7 +386,7 @@
     "runtimes -> core/room-worktree-name": 1,
     "runtimes -> core/runtime-seam": 8,
     "runtimes -> core/skills-ledger": 1,
-    "runtimes -> core/turn-power": 17,
+    "runtimes -> core/turn-power": 15,
     "runtimes -> core/usage": 16,
     "runtimes -> diff": 2,
     "runtimes -> extensions": 1,
@@ -417,7 +414,6 @@
     "session -> core/turn-power": 13,
     "session -> core/usage": 15,
     "session -> heartbeats": 1,
-    "session -> record": 1,
     "session -> rooms": 1,
     "session -> telemetry": 4,
     "session -> workbench-serve": 1,
@@ -470,10 +466,8 @@
     "work-queue -> record": 1,
     "workbench-serve -> core/doc-frame-shim": 1,
     "workspace -> core": 1,
-    "workspace -> core/agent-templates": 1,
     "workspace -> core/project-root": 1,
     "workspace -> core/turn-power": 2,
-    "workspace -> harness": 2,
-    "workspace -> marketplace": 1
+    "workspace -> harness": 2
   }
 }

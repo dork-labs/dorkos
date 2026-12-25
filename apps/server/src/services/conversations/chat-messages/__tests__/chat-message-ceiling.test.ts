@@ -28,7 +28,8 @@ import {
 } from '../chat-message-ceiling.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { permissionSeedForOrigin } from '../../../session/origin/turn-origin.js';
-import { ceilingOnlyRecords, marksOfCeiling } from '../../../core/turn-power/turn-marks.js';
+import { ceilingOnlyRecords } from '@dorkos/shared/permission-semantics';
+import { marksOfCeiling } from '../../../core/turn-power/turn-marks.js';
 
 const LEVEL = { asks: 'never', reach: 'everything' } as const;
 const CHAIN = { ...LEVEL, teammate: [{ roomId: 'r', authorId: 'a' }] };

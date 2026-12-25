@@ -23,6 +23,8 @@ import { setPersonGate } from '../../person-gate/person-gate.js';
 import { createSessionRelayDialer, wireSessionRelay } from '../index.js';
 import { writeRelayPin, type RelayPin } from '../pin-store.js';
 import { pinAs } from './keep-up-rig.js';
+import { setRelayAuditWriter } from '../relay-audit.js';
+import { relayAuditWriterOnTrail } from '../../../../startup/records/relay-audit-writer.js';
 
 /** A date far enough ahead that a `viewer_open` never expires in a test. */
 const LATER = '2099-01-01T00:00:00.000Z';
@@ -74,6 +76,8 @@ export async function auditAfterRefusal(): Promise<{
       log: new AuditLog(db),
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
     });
+    // As this Mac's boot does (C6): the relay writes its own rows through the space's trail.
+    setRelayAuditWriter(relayAuditWriterOnTrail);
     try {
       const dialer = createSessionRelayDialer(() => {
         const wire = new Wire();
@@ -93,6 +97,7 @@ export async function auditAfterRefusal(): Promise<{
         refusalsKept: fs.existsSync(path.join(home, 'session-relay', 'home-refusals.json')),
       };
     } finally {
+      setRelayAuditWriter(undefined);
       resetAuditTrail();
     }
   });

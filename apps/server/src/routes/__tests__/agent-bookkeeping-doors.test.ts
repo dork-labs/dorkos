@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
-import { writeDefaultAgent } from '../config.js';
+import { configDoorDeps } from '../config.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
@@ -46,7 +46,7 @@ const server = listeningServer(
           heldBackCards: { approvals: {}, onGranted: vi.fn() },
         } as unknown as MarketplaceMcpDeps,
       }),
-      capabilityGroup(defaultAgentDomain, { defaultAgentDeps: { write: writeDefaultAgent } }),
+      capabilityGroup(defaultAgentDomain, { defaultAgentDeps: configDoorDeps }),
     ],
     {
       before: async (c, next) => {

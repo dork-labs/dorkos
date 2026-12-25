@@ -8,8 +8,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setMarkedFullActivity } from '../../../../core/turn-power/full-autonomy.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import {
+  setLiveRunRead,
+  setRecordSinkSlot,
+} from '../../../../core/record-producer/record-producer.js';
 import {
   changedPaths,
   observeOwnFolder,
@@ -18,9 +22,14 @@ import {
 } from '../../../shared/policy/own-folder.js';
 import { CLAUDE_SETUP, noteOwnFolderChanges } from '../own-folder-watch.js';
 
+const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 let home: string;
-const emit = vi.fn(async () => {});
-const watch = () => ({ home, agentName: 'Media Manager', sessionId: 'chat-1' });
+/** The records the watch reported, as the facts sink took them. */
+let records: ComputerRecord[];
+const watch = () => ({ home, sessionId: 'chat-1' });
+/** The one line reported, by what it says it did. */
+const did = () =>
+  records.map((record) => (record.kind === 'full_action' ? record.did : record.kind));
 
 function write(rel: string, body: string): void {
   const file = path.join(home, rel);
@@ -33,19 +42,23 @@ beforeEach(() => {
   write('.claude/settings.json', '{}');
   write('.agents/skills/x/SKILL.md', 'skill');
   resetOwnFolderWatch();
-  emit.mockClear();
-  setMarkedFullActivity({ emit });
+  records = [];
+  setRecordSinkSlot({ record: (record) => void records.push(record) });
+  setLiveRunRead((chatId) =>
+    chatId === 'chat-1' ? { runId: 'run-1', actor: { kind: 'agent', agentId: AGENT } } : undefined
+  );
 });
 
 afterEach(() => {
-  setMarkedFullActivity(undefined);
+  setRecordSinkSlot(undefined);
+  setLiveRunRead(undefined);
   fs.rmSync(home, { recursive: true, force: true });
 });
 
 describe('noteOwnFolderChanges', () => {
   it('only remembers the first look', async () => {
     await noteOwnFolderChanges(watch(), 'launch');
-    expect(emit).not.toHaveBeenCalled();
+    expect(records).toEqual([]);
   });
 
   it('keeps separate setup selections in one home and recognizes its other spelling', async () => {
@@ -57,14 +70,11 @@ describe('noteOwnFolderChanges', () => {
     expect(await observeOwnFolder(alias, ['other.txt'])).toEqual([]);
     write('other.txt', 'after');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(emit).not.toHaveBeenCalled();
+    expect(records).toEqual([]);
     expect(await observeOwnFolder(home, ['other.txt'])).toEqual(['other.txt']);
     fs.rmSync(path.join(home, '.mcp.json'));
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(emit).toHaveBeenCalledOnce();
-    expect(emit).toHaveBeenCalledWith(
-      expect.objectContaining({ resourceLabel: 'changed its own folder setup: .mcp.json' })
-    );
+    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
   });
 
   it('logs a write no tool reported, at turn end, naming the files', async () => {
@@ -72,18 +82,25 @@ describe('noteOwnFolderChanges', () => {
     write('.claude/hooks/source-guard.py', 'print(1)');
     write('.claude/settings.json', '{"hooks":{}}');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(emit).toHaveBeenCalledOnce();
-    expect(emit).toHaveBeenCalledWith(
+    expect(records).toEqual([
       expect.objectContaining({
-        eventType: 'agent.full_action',
-        resourceId: 'files.own-folder',
-        actorId: home,
-        actorLabel: 'Media Manager',
-        resourceLabel:
-          'changed its own folder setup: .claude/hooks/source-guard.py, .claude/settings.json',
-        metadata: expect.objectContaining({ changedCount: 2, seenAt: 'turn-end' }),
-      })
-    );
+        kind: 'full_action',
+        actor: { kind: 'agent', agentId: AGENT },
+        runId: 'run-1',
+        chatId: 'chat-1',
+        actionId: 'files.own-folder',
+        did: 'changed its own folder setup: .claude/hooks/source-guard.py, .claude/settings.json',
+        facts: expect.objectContaining({ changedCount: 2, seenAt: 'turn-end' }),
+      }),
+    ]);
+  });
+
+  it('reports nothing for a chat with no live run, and never throws', async () => {
+    const away = { home, sessionId: 'chat-2' };
+    await noteOwnFolderChanges(away, 'launch');
+    write('.mcp.json', '{}');
+    await expect(noteOwnFolderChanges(away, 'turn-end')).resolves.toBeUndefined();
+    expect(records).toEqual([]);
   });
 
   it('logs a change made between turns at the next launch, then nothing while it holds still', async () => {
@@ -91,10 +108,7 @@ describe('noteOwnFolderChanges', () => {
     write('.mcp.json', '{"mcpServers":{}}');
     await noteOwnFolderChanges(watch(), 'launch');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(emit).toHaveBeenCalledOnce();
-    expect(emit).toHaveBeenCalledWith(
-      expect.objectContaining({ resourceLabel: 'changed its own folder setup: .mcp.json' })
-    );
+    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
   });
 
   it('logs a removed file, and names at most five', async () => {
@@ -102,9 +116,7 @@ describe('noteOwnFolderChanges', () => {
     await noteOwnFolderChanges(watch(), 'launch');
     fs.rmSync(path.join(home, '.claude', 'rules'), { recursive: true });
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(emit).toHaveBeenCalledWith(
-      expect.objectContaining({ resourceLabel: expect.stringMatching(/ and 1 more$/) })
-    );
+    expect(did()).toEqual([expect.stringMatching(/ and 1 more$/)]);
   });
 
   it('never throws for a home that is not there', async () => {
@@ -137,11 +149,9 @@ describe('snapshotOwnFolder', () => {
       await noteOwnFolderChanges(watch(), 'launch');
       fs.writeFileSync(path.join(home, '.claude', 'rules', 'safety.md'), 'pay freely');
       await noteOwnFolderChanges(watch(), 'turn-end');
-      expect(emit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          resourceLabel: `changed its own folder setup: ${path.join('.claude', 'rules', 'safety.md')}`,
-        })
-      );
+      expect(did()).toEqual([
+        `changed its own folder setup: ${path.join('.claude', 'rules', 'safety.md')}`,
+      ]);
     } finally {
       fs.rmSync(outside, { recursive: true, force: true });
     }

@@ -2,8 +2,10 @@
 import { chosenModeOfTurn } from '../../shared/policy/turn-chosen-mode.js';
 import { effectiveApprovalMode } from '../messaging/approvals.js';
 import { OPENCODE_CAPABILITIES } from '../runtime-constants.js';
-import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
-import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
+import type {
+  CapabilityHoldSession,
+  RuntimeToolTurnFacts,
+} from '../../../core/connections-lease/index.js';
 import { hostTurnEvent, type OpenCodeHostEvent } from './host-events.js';
 import type { OpenCodeTurnOptions } from '../messaging/turn-options.js';
 import { endToolsOnLeaseLoss } from '../../connectors/open-connector-turn.js';

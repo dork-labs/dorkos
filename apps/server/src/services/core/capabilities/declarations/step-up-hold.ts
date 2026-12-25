@@ -17,7 +17,11 @@
  * @module services/core/capabilities/declarations/step-up-hold
  */
 import type { StepUpActionKind } from '@dorkos/shared/step-up';
-import { INPUT_REFUSAL_SENTENCES, STEP_UP_SUBJECTS } from '@dorkos/shared/capabilities';
+import {
+  INPUT_REFUSAL_SENTENCES,
+  STEP_UP_SUBJECTS,
+  type StepUpSubject,
+} from '@dorkos/shared/capabilities';
 
 import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
@@ -94,6 +98,11 @@ export interface StepUpStatement {
   /** The notes to look at twice. Each one is in `notes` too. */
   readonly warnings?: readonly string[];
   /**
+   * What the front-door bar names for this call, when it depends on the input: one of the
+   * surface's `http.stepUp.subjects`. Absent, the surface's `subject`.
+   */
+  readonly subject?: StepUpSubject;
+  /**
    * Server state read as the statement was built (a stored record's fingerprint). The registry
    * seals it and hands it back to the handler on confirm as `context.heldState`, so the write
    * refuses a change made while the sheet was up. Never in the hold's input, the `428` or the sheet.
@@ -153,7 +162,8 @@ export class StepUpRequired extends CapabilityToolError {
 /**
  * Refuse an `http.stepUp` declaration the mount could not serve as the hand routes did
  * (Security conditions 8 and 9, DOR-4978): with a confirm-first hold ("not both"), with an MCP
- * surface, a `credential` or `setting` hold whose subject is off the closed list, a `credential`
+ * surface, a `credential` or `setting` hold whose subject (or a per-call one, `subjects`, which
+ * only a `setting` hold may name) is off the closed list, a `credential`
  * hold naming any subject but a runtime's sign-in or naming a step-up kind, a `setting` or `hold`
  * hold naming none, a `hold` naming a subject or standing behind no caller bar, or the server
  * half without the surface's half or the other way round. Also refuses an `http.inputRefusal`
@@ -193,8 +203,12 @@ export function assertStepUpHold(
     if (hold!.action === undefined) fail('holds a change, so it names its step-up kind');
     return;
   }
-  if (!STEP_UP_SUBJECTS.some((subject) => subject === stepUp.subject)) {
+  const subjects = [stepUp.subject, ...(stepUp.subjects ?? [])];
+  if (!subjects.every((named) => STEP_UP_SUBJECTS.some((subject) => subject === named))) {
     fail('declares http.stepUp, so it names its subject from the closed list');
+  }
+  if (stepUp.subjects !== undefined && stepUp.kind !== 'setting') {
+    fail('names a subject per call, so it holds a setting');
   }
   if (stepUp.kind === 'credential') {
     if (stepUp.subject !== "a runtime's sign-in") {

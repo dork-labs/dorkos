@@ -149,14 +149,12 @@ export interface OwnFolderLaunch {
  * and tell the agent what it may edit ({@link appendOwnFolderBlock}).
  *
  * @param sdkOptions - The launch options, mutated when the folder is open.
- * @param turn - The turn, its Claude Code account folder, what to call its agent in the log, and
- *   its folder grants.
+ * @param turn - The turn, its Claude Code account folder and its folder grants.
  */
 export async function prepareOwnFolder(
   sdkOptions: Options,
   turn: OwnFolderTurn & {
     accountRoot: string;
-    agentName?: string | null | undefined;
     /** Required, so a launch that leaves its grants out fails to build (DOR-5640). */
     grants: readonly DirectoryGrant[] | undefined;
   }
@@ -185,11 +183,7 @@ export async function prepareOwnFolder(
   mergeDeny(sdkOptions, deny);
   const open = true;
   const chat = { sessionId: turn.sessionId, agentPath: turn.home, ownFolderOpen: open };
-  const watch = {
-    home: turn.home,
-    sessionId: turn.sessionId,
-    ...(turn.agentName ? { agentName: turn.agentName } : {}),
-  };
+  const watch = { home: turn.home, sessionId: turn.sessionId };
   await noteOwnFolderChanges(watch, 'launch');
   appendOwnFolderBlock(sdkOptions);
   return { open, chat, atTurnEnd: () => noteOwnFolderChanges(watch, 'turn-end') };

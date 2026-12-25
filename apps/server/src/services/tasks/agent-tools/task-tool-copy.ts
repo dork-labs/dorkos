@@ -5,7 +5,10 @@
  *
  * @module services/tasks/agent-tools/task-tool-copy
  */
-import { markedTurnClause, unmarkedTurnClause } from '../../core/turn-power/marked-turn-copy.js';
+import {
+  markedTurnClause,
+  unmarkedTurnClause,
+} from '../../core/untrusted-text/marked-turn-copy.js';
 
 /**
  * What `tasks_create` tells an agent once the schedule is parked.

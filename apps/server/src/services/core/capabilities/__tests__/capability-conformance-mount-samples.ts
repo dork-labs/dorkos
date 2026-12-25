@@ -87,5 +87,7 @@ export function conformanceMountMoveSamples(
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
     },
+    // The settings write: below the mount (no request) it refuses, structured.
+    'config.update': { ui: { theme: 'dark' } },
   };
 }

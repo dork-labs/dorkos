@@ -95,7 +95,6 @@
     "GET /api/sign-in-landings/:id",
     "GET /api/step-up/:heldActionId",
     "GET /api/tunnel/status",
-    "PATCH /api/config",
     "PATCH /api/config/backups/:name",
     "PATCH /api/mesh/agents/:id",
     "PATCH /api/relay/adapters/:id/config",

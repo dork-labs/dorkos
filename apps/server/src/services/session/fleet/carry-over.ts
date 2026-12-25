@@ -21,10 +21,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { MeshCore } from '@dorkos/mesh';
-import { sessionPath } from '@dorkos/shared/session-link';
 import { LEDGER_RUNTIMES, type LedgerRuntime } from '@dorkos/shared/account-usage';
 import { logger } from '../../../lib/logger.js';
-import type { ActivityService } from '../../record/activity/activity-service.js';
+import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import { recordProducer } from '../../core/record-producer/record-producer.js';
+import { chatNoticeActor } from './notices/chat-notice-actor.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
 import { reportChatCarried } from '../turn-port/chat-carried.js';
@@ -92,12 +93,18 @@ export interface CarryOverRequest {
     /** The turn port the new chat starts through (T6e); absent on a bare server. */
     turns?: CarryOverTurns;
   };
-  /** The Activity feed writer, when the server has one. */
-  activity: ActivityService | undefined;
+  /** The space's id for a person's request (C6): what lets the space name them. */
+  requestId?: string;
 }
 
-/** What an account is called, for the summary and the Activity entry. */
-function accountLabelOf(
+/**
+ * What an account is called, for the summary and the Activity entry.
+ *
+ * @param accountId - The account, when registered.
+ * @param accountPath - Its folder, when it has no id.
+ * @param runtime - Its runtime; Claude Code when not given.
+ */
+export function accountLabelOf(
   accountId: string | null,
   accountPath: string | null,
   runtime: string = SOURCE_RUNTIME
@@ -167,56 +174,58 @@ async function verifiedAgent(
   return agent ? { id: agent.id, path: agentPath } : undefined;
 }
 
+/** Carried chats, declared as this module loads so boot's check sees them (R4). */
+const reportCarried = carriedProducer();
+
+/** The carry-over producer: its report, warning instead of throwing. */
+function carriedProducer(): (record: ComputerRecordOf<'chat_carried_over'>) => void {
+  const report = recordProducer('carry-over', ['chat_carried_over']);
+  return (record) => {
+    try {
+      report(record);
+    } catch (error) {
+      logger.warn('[carry-over] a carried chat could not be recorded', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+}
+
 /**
- * Record a carry-over in the Activity feed: who moved it, from which account
- * to which, and both session ids. Never throws.
+ * Report a carry-over for the space's Activity feed (Security's C6 ruling):
+ * which chat went from which account to which, and how it was asked for. A
+ * person's move names only the space's request id; the space decides who
+ * asked. Never throws.
  *
- * @param activity - The Activity feed writer, when the server has one.
  * @param entry - The move.
  */
-export function recordCarryOverActivity(
-  activity: ActivityService | undefined,
-  entry: {
-    by: CarryOverActor;
-    /** The advisor's extension id, when the advisor moved it. */
-    advisorId?: string;
-    sourceSessionId: string;
-    fromAccountId: string | null;
-    toAccountId: string;
-    /** The runtime the new session runs on, when not the source's. */
-    toRuntime?: string;
-    newSessionId: string;
-  }
-): void {
-  if (!activity) return;
-  const from = accountLabelOf(entry.fromAccountId, null);
-  const to = accountLabelOf(entry.toAccountId, null, entry.toRuntime);
-  void activity
-    .emit({
-      actorType: entry.by === 'person' ? 'user' : 'system',
-      actorLabel:
-        entry.by === 'person'
-          ? 'You'
-          : entry.by === 'dorkos'
-            ? 'DorkOS'
-            : (entry.advisorId ?? 'Account advisor'),
-      category: 'agent',
-      eventType: 'session.continued',
-      resourceType: 'session',
-      resourceId: entry.newSessionId,
-      summary: `Moved a chat from ${from} to ${to} because ${from} ran out of usage`,
-      linkPath: sessionPath({ session: entry.newSessionId }),
-      metadata: {
-        by: entry.by,
-        advisorId: entry.advisorId ?? null,
-        sourceSessionId: entry.sourceSessionId,
-        newSessionId: entry.newSessionId,
-        fromAccountId: entry.fromAccountId,
-        toAccountId: entry.toAccountId,
-        toRuntime: entry.toRuntime ?? SOURCE_RUNTIME,
-      },
-    })
-    .catch(() => undefined);
+export async function recordCarryOverActivity(entry: {
+  by: CarryOverActor;
+  /** The space's id for a person's request, when the door gave one. */
+  requestId?: string;
+  /** The advisor's extension id, when the advisor moved it. */
+  advisorId?: string;
+  sourceSessionId: string;
+  fromAccountId: string | null;
+  toAccountId: string;
+  /** The runtime the new session runs on, when not the source's. */
+  toRuntime?: string;
+  newSessionId: string;
+}): Promise<void> {
+  const by = entry.by === 'person' ? 'request' : entry.by;
+  reportCarried({
+    kind: 'chat_carried_over',
+    actor: await chatNoticeActor(entry.sourceSessionId),
+    at: Date.now(),
+    chatId: entry.sourceSessionId,
+    toChatId: entry.newSessionId,
+    fromAccountId: entry.fromAccountId,
+    toAccountId: entry.toAccountId,
+    ...(entry.toRuntime !== undefined ? { toRuntime: entry.toRuntime } : {}),
+    by,
+    ...(by === 'request' && entry.requestId !== undefined ? { requestId: entry.requestId } : {}),
+    ...(by === 'advisor' && entry.advisorId !== undefined ? { advisorId: entry.advisorId } : {}),
+  });
 }
 
 /** How long to wait before each retry of a pointer write that failed. */
@@ -487,8 +496,9 @@ async function launchCarriedSession(
     unpointed.set(episodeKey(source), newSessionId);
     retryPointer(source, newSessionId, targetAccountId);
   }
-  recordCarryOverActivity(request.activity, {
+  void recordCarryOverActivity({
     by,
+    ...(request.requestId !== undefined ? { requestId: request.requestId } : {}),
     sourceSessionId: source.sessionId,
     fromAccountId: source.limit.accountId,
     toAccountId: targetAccountId,

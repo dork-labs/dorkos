@@ -44,7 +44,7 @@ import {
 } from '../services/mesh/agent-browser-preset.js';
 import { isRelayEnabled } from '../services/relay/relay-state.js';
 import { buildTaskAppend } from '../services/tasks/task-append.js';
-import { unmarkedTurnClause } from '../services/core/turn-power/marked-turn-copy.js';
+import { unmarkedTurnClause } from '../services/core/untrusted-text/marked-turn-copy.js';
 import { isTasksEnabled } from '../services/tasks/task-state.js';
 import { packageFacts } from '../services/marketplace/package-facts.js';
 import type { ServerRefs } from './server-refs.js';

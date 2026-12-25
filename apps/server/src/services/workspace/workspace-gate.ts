@@ -20,7 +20,7 @@
  * A clone is made ONCE, into a staging folder under the workspace root
  * (`.staging/`, which no scan lists), and {@link inspectWorkspace} reads it
  * there with the same readers the template gate uses
- * (`readTreeDisclosures`): harness configuration, each settings file written
+ * (`readTreeDisclosures`, through `tree-reader.ts`): harness configuration, each settings file written
  * out, and what its skills run. It also lists every link in the tree, since a
  * checkout keeps its links and a harness follows them, and the hooks the
  * source's `workspace.json` would run. Only after a {@link WorkspaceGate} lets
@@ -46,13 +46,15 @@ import { lstat, readdir, readlink, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { disclosesAnything } from '@dorkos/shared/marketplace-schemas';
 import type { WorkspaceProviderType } from '@dorkos/shared/workspace';
-import type { TreeDisclosures } from '../core/agent-templates/template-gate.js';
+import type { TreeDisclosures } from '@dorkos/shared/tree-disclosures';
 import type {
   ConfirmationProvider,
   ConfirmationRequest,
 } from '../marketplace-mcp/confirmation-provider.js';
 import { WORKSPACE_HOOKS_ENTRY_MARKER } from '../harness/hook-consent.js';
 import type { WorkspaceHookConfig } from './hooks.js';
+import { hashTree } from './package-hash.js';
+import { readTree } from './tree-reader.js';
 
 /** The hooks a workspace runs from the server, as they were shown. */
 export interface WorkspaceHooksShown {
@@ -116,24 +118,9 @@ async function listLinks(root: string): Promise<WorkspaceLink[]> {
   return links;
 }
 
-/**
- * Read a staged clone: its hash (`.git` left out), what it brings, and its links.
- *
- * The readers are loaded only when a clone is read. They pull the marketplace
- * package's built code, and everything that imports the workspace module
- * (session routing, the rooms and communities services) would otherwise need
- * that package built just to load (DOR-2335).
- */
+/** Read a staged clone: its hash (`.git` left out), what it brings, and its links. */
 async function readClone(staged: string): Promise<[string, TreeDisclosures, WorkspaceLink[]]> {
-  const [{ hashTree }, { readTreeDisclosures }] = await Promise.all([
-    import('../marketplace/lib/content-hash.js'),
-    import('../core/agent-templates/template-gate.js'),
-  ]);
-  return Promise.all([
-    hashTree(staged, skipGitDir),
-    readTreeDisclosures(staged),
-    listLinks(staged),
-  ]);
+  return Promise.all([hashTree(staged, skipGitDir), readTree(staged), listLinks(staged)]);
 }
 
 /** The hooks a `workspace.json` runs from the server; none when there is none. */

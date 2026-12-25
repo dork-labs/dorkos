@@ -123,6 +123,8 @@ export interface ContinueLaunchDeps extends CarryOverLaunchDeps {
     model: string,
     options?: { onCredits?: boolean }
   ) => Promise<string | null>;
+  /** The space's id for this person's request, bound at the door that knows them (C6). */
+  requestId?: string;
 }
 
 let activity: ActivityService | undefined;
@@ -410,7 +412,7 @@ export async function continueSession(
             permissionCeiling: deps.permissionCeiling,
           }),
         },
-        activity,
+        ...(deps.requestId !== undefined ? { requestId: deps.requestId } : {}),
       });
       return { sessionId };
     })()
@@ -627,7 +629,7 @@ async function markContinuedOnce(
     });
     return;
   }
-  recordCarryOverActivity(activity, {
+  void recordCarryOverActivity({
     by: 'advisor',
     advisorId: ownerId,
     sourceSessionId: stored.sessionId,
@@ -661,7 +663,6 @@ export function installContinueService(opts: {
   activity = opts.activity;
   setContinuationRecorder(recordMarkContinued);
   const uninstallAuto = installAutoHandoff({
-    activity: () => activity,
     launchDeps: opts.launchDeps ?? (() => ({ meshCore: undefined, roomSessionPlace: undefined })),
   });
   return () => {

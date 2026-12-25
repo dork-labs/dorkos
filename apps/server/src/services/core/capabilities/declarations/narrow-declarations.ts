@@ -110,6 +110,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['marketplace.review_held_back', 'handler-rules'],
   ['marketplace.check_files', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
+  ['config.update', 'handler-rules'],
   // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
   ['onboarding.post_welcome', 'handler-rules'],
   // The agent computer's writes (DOR-4978): each row keeps only the account-owner bar, no rule.
@@ -327,7 +328,9 @@ function assertCallerBar(
     fail('names a local-browser person sentence but not the local-browser bar');
   }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
-  if (http?.requestFacts?.length && bar === undefined) {
+  // `configWrite` is the settings write's own per-setting bar, so it stands alone there only.
+  const barless = capability.id === 'config.update' ? ['configWrite'] : [];
+  if (http?.requestFacts?.some((fact) => !barless.includes(fact)) && bar === undefined) {
     fail('reads a request fact, so it declares a caller bar');
   }
   if (bar === undefined) return;

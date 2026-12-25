@@ -12,7 +12,8 @@ import { logger } from '../../../lib/logger.js';
 import { reportBackgroundWork } from '../../session/turn-port/background-work.js';
 import { requireRecordSink, setTurnFactsSink } from '../../session/turn-port/index.js';
 import { createRunBackgroundWork } from '../run-background-work.js';
-import { linkingFactsSink } from '../run-bindings.js';
+import { openLocalRecords } from '../records/local-records.js';
+import { linkingFactsSink, setLocalRecords } from '../run-bindings.js';
 import { RunStore, type TurnRun } from '../run-store.js';
 
 const CHAT = 'chat-demo-1';
@@ -41,6 +42,9 @@ const started = (taskId: string, over: Record<string, unknown> = {}): StreamEven
 
 const registered = (run: TurnRun, taskId: string) =>
   createRunBackgroundWork(db, store).registered(run.id, taskId);
+
+// As this Mac's boot does (`wireRecordPorts`).
+setLocalRecords(openLocalRecords);
 
 beforeEach(() => {
   db = createTestDb();
