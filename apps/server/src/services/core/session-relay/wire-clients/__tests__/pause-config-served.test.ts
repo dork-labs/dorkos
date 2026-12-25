@@ -18,7 +18,7 @@ import {
   applyComputerConfigView,
   PauseConfigServed,
   type PauseConfigServedDeps,
-} from '../pause-config-served.js';
+} from '../hub-served.js';
 
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';

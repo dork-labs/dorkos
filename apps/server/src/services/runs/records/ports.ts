@@ -147,7 +147,7 @@ export interface RecordPorts {
 }
 
 /** A held trigger another computer reported, without any agent: the writer stamps that. */
-export interface ComputerTurnHeldRow {
+interface ComputerTurnHeldRow {
   readonly via: ComputerRecordOf<'turn_held'>['via'];
   readonly sessionId: string;
   readonly runId?: string;

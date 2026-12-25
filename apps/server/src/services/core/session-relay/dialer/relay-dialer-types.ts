@@ -91,7 +91,7 @@ export interface RelayDialerDeps {
    * Takes the whole start of a turn (`turn.start` under `turn.start.run`, step
    * W15), after its rules copy, and its stop, answers and chats' end (W16);
    * and an agent's pause and resume and the config notice, for the computer
-   * face (W19, `wire-clients/pause-config-served.ts`).
+   * face (W19, `PauseConfigServed` in `wire-clients/hub-served.ts`).
    * Composed by the computer entry (W20); none, the dialer names no turn
    * feature and every such request is refused by name.
    */
