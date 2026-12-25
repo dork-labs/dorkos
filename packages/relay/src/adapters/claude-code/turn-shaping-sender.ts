@@ -127,8 +127,7 @@ function boundsOf(ceiling: TurnPermissionCeiling | undefined): TurnPermissionBou
  * **The ceiling.** A binding's permission mode only reaches a conversation that
  * is NEW: a runtime resolves a turn as per-send → stored → its own default, and
  * a warm or stored conversation keeps the level it already has. So a sender
- * that may not shape the turn (another agent, the A2A gateway, an external MCP
- * or HTTP caller) also bounds THIS turn at the runtime's default, whatever the
+ * that may not shape the turn (another agent, an external MCP or HTTP caller) also bounds THIS turn at the runtime's default, whatever the
  * conversation is set to. Power flows downstream, never up (spec
  * `trusted-by-default-flip` §4).
  *

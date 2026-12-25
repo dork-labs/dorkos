@@ -64,10 +64,10 @@ function classifyChatFailure(
  * Whether this delivery may be held for a busy runtime, rather than refused.
  *
  * **Only a message a person is waiting on in a bridged chat**, and the tempting
- * wrong rule here is "anything detached". `relay_send_and_wait` and the A2A
- * executor also publish to `relay.agent.*` — the pipeline detaches them all —
- * but each then BLOCKS on a reply inbox with its own, much shorter deadline
- * (60 s and 120 s, against a hold that can last five minutes). Holding one of
+ * wrong rule here is "anything detached". `relay_send_and_wait` also publishes
+ * to `relay.agent.*` — the pipeline detaches it — but then BLOCKS on a reply
+ * inbox with its own, much shorter deadline (60 s, against a hold that can last
+ * five minutes). Holding one of
  * those does not delay a reply, it destroys it: the caller times out saying
  * "timed out" where the truth was capacity, tears down its inbox, and the turn
  * still runs minutes later into a reply nobody is reading. A retry then runs
@@ -97,8 +97,8 @@ function mayHold(envelope: RelayEnvelope): boolean {
 
 /**
  * Callback that publishes a terminal failure notice to a dead-lettered
- * envelope's reply inbox, so a waiting caller (e.g. `relay_send_and_wait`, the
- * A2A executor) settles immediately instead of blocking to its full timeout.
+ * envelope's reply inbox, so a waiting caller (e.g. `relay_send_and_wait`)
+ * settles immediately instead of blocking to its full timeout.
  *
  * Wired by RelayCore after construction. Implementations MUST publish only to
  * reply inboxes (never re-enter the `relay.agent.*` detached path) and swallow
@@ -216,7 +216,7 @@ export class AdapterDelivery {
    *
    * Distinct from {@link setReplyFailureNotifier} on purpose. That one settles
    * a *caller* waiting on a reply inbox and is deliberately restricted to
-   * `relay.inbox.*` / `relay.a2a.reply.*`; widening it to chat subjects would
+   * `relay.inbox.*`; widening it to chat subjects would
    * feed the notice back to the agent as a new prompt, because a chat subject
    * has a live subscriber (the binding router) that a reply inbox does not.
    *

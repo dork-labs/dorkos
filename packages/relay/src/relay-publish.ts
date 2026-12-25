@@ -233,7 +233,7 @@ export class RelayPublishPipeline {
    * inventing a fourth: the warning log, a dead letter under the target subject
    * (which is what fires the host's `onDeadLetter` — the app's Pulse badge
    * and the dead-letters inbox), and the reply-failure notifier that settles a
-   * caller blocked in `relay_send_and_wait` or the A2A executor instead of
+   * caller blocked in `relay_send_and_wait` instead of
    * leaving it to time out saying "timed out" when the truth was a ceiling.
    *
    * It does NOT delete the Maildir copies already delivered above. The turn is
@@ -296,7 +296,7 @@ export class RelayPublishPipeline {
    * Register the callback used to notify a reply inbox when the authoritative
    * budget gate rejects a message. Wired by RelayCore with the same notifier
    * instance that {@link AdapterDelivery} uses, so a budget rejection settles a
-   * waiting caller (`relay_send_and_wait`, the A2A executor) exactly like a
+   * waiting caller (`relay_send_and_wait`) exactly like a
    * failed detached delivery does.
    *
    * @param notifier - The reply-failure notifier.
@@ -943,7 +943,7 @@ export class RelayPublishPipeline {
     );
     observation.assertOutsideTransaction();
 
-    // Settle a waiting caller (relay_send_and_wait, the A2A executor) now
+    // Settle a waiting caller (relay_send_and_wait) now
     // instead of leaving it to block until its own timeout.
     if (envelope.replyTo && this.replyFailureNotifier) {
       try {

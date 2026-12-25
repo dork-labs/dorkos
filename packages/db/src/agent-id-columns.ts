@@ -55,7 +55,6 @@ const id = (column: string, when?: string): AgentIdColumn => ({
 /** The columns moved to an agent's folded id. */
 export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'agents', columns: [id('id'), id('reports_to'), id('created_by')] },
-  { table: 'a2a_tasks', columns: [id('agent_id')] },
   {
     table: 'activity_events',
     columns: [

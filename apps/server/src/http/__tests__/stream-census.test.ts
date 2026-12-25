@@ -114,6 +114,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
     why: 'treats a request for a stream as one that must come from the hub page',
   },
   'services/core/openapi-registry.ts': { markers: 2, why: API_DOCUMENT },
+  'services/core/openapi/a2a-openapi.ts': { markers: 1, why: API_DOCUMENT },
   'services/core/openapi/discovery-scan-openapi.ts': { markers: 1, why: API_DOCUMENT },
   'services/core/openapi/events-openapi.ts': { markers: 2, why: API_DOCUMENT },
   'services/core/openapi/served-streams-openapi.ts': { markers: 1, why: API_DOCUMENT },
@@ -258,7 +259,7 @@ describe('stream census', () => {
     expect(undescribed).toEqual([]);
   });
 
-  it('documents no event stream that is not a served /api stream', () => {
+  it('documents no event stream that is not a served /api or A2A stream', () => {
     const documented = Object.entries(doc.paths ?? {}).flatMap(([routePath, item]) =>
       Object.entries(item as Record<string, unknown>).flatMap(([method, operation]) =>
         JSON.stringify(
@@ -268,7 +269,9 @@ describe('stream census', () => {
           : []
       )
     );
-    expect(documented.sort()).toEqual(DOCUMENTED_STREAMS.map(documentKey).sort());
+    // A2A joins the document (spec `send-to-an-agent` §11.1); `/mcp` does not.
+    const a2a = Object.keys(OTHER_PROTOCOL_STREAMS).filter((route) => route.includes(' /a2a'));
+    expect(documented.sort()).toEqual([...DOCUMENTED_STREAMS, ...a2a].map(documentKey).sort());
   });
 
   it('keeps internal only the streams no public docs page sends readers to', () => {
