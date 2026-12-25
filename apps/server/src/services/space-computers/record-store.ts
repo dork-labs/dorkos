@@ -446,16 +446,38 @@ export class SpaceComputerStore {
    * @param run - How many refusals, and when the first was (ISO 8601).
    */
   homeRefused(id: string, run: { count: number; since: string }): void {
-    // At most one such event per record: a computer that reports often must
-    // never push its record's other events out. The counts add up, capped,
-    // and the earliest time stays.
-    this.appendEvent(id, { code: 'home-refused', at: run.since, count: run.count }, (events) => {
-      const kept = events.find((event) => event.code === 'home-refused');
+    this.countEvent(id, 'home-refused', run);
+  }
+
+  /**
+   * Record that agents placed on the computer had no runner lease there with
+   * no move under way (W18): a disagreement between the two, folded like
+   * {@link homeRefused}.
+   *
+   * @param id - The record's ULID.
+   * @param count - How many times.
+   */
+  noRunnerLease(id: string, count = 1): void {
+    this.countEvent(id, 'no-runner-lease', { count, since: this.now().toISOString() });
+  }
+
+  /**
+   * At most one event of a counted code per record: a computer that reports
+   * often must never push its record's other events out. The counts add up,
+   * capped, and the earliest time stays.
+   */
+  private countEvent(
+    id: string,
+    code: 'home-refused' | 'no-runner-lease',
+    run: { count: number; since: string }
+  ): void {
+    this.appendEvent(id, { code, at: run.since, count: run.count }, (events) => {
+      const kept = events.find((event) => event.code === code);
       if (!kept) return { events, event: null };
       return {
         events: events.filter((event) => event !== kept),
         event: {
-          code: 'home-refused',
+          code,
           at: kept.at < run.since ? kept.at : run.since,
           count: Math.min((kept.count ?? 0) + run.count, SPACE_COMPUTER_MAX_REFUSAL_COUNT),
         },

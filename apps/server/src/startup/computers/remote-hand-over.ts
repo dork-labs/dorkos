@@ -43,6 +43,7 @@ import {
   HomeRules,
   type RulesChannel,
 } from '../../services/core/hub-relay/rules-copy/home-rules.js';
+import { homeRunnerLeases } from '../../services/core/hub-relay/runner-lease/home-runner-leases.js';
 import {
   RemoteRunRules,
   installRemoteRunRules,
@@ -277,8 +278,13 @@ function isLiveRun(runId: string): boolean {
  *
  * @param db - The machine store.
  * @param levels - Where the agent's level is read from.
+ * @param hostOfChannel - The linked record a channel names, whose runner lease bounds each copy.
  */
-function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept: RemoteRunRules } {
+function composeRules(
+  db: Db,
+  levels: HomeLevelSources,
+  hostOfChannel: (computerId: string) => string | null
+): { home: HomeRules; kept: RemoteRunRules } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
     build: (input) => buildTurnRules(input),
@@ -289,6 +295,12 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
   home = new HomeRules({
     builder: { rules: (run) => kept.rulesOf(run) },
     versions: createRunRulesVersion(db),
+    lease: {
+      leftMs: ({ computerId, agentId }) => {
+        const hostId = hostOfChannel(computerId);
+        return hostId === null ? 0 : homeRunnerLeases.leftMs(hostId, agentId);
+      },
+    },
   });
   const rules = home;
   // A status answer renews only copies of runs still live, or in their background phase
@@ -318,13 +330,14 @@ function remoteHandOver(
   const computers = wireComputerReads(db);
   const bindings = new ChatComputerBindings(db);
   const keptAnswers = new PendingAnswers(db);
-  const rules = composeRules(db, {
+  const levels: HomeLevelSources = {
     agentPath: (agentId) => refs.meshCore?.getProjectPath(agentId),
     runtimeOf: agentRuntimeOf(
       (sessionId) => bindings.get(sessionId),
       (agentId) => refs.meshCore?.get(agentId)?.runtime
     ),
-  });
+  };
+  const rules = composeRules(db, levels, (computerId) => computers.hostOfChannel(computerId));
   const faces = new ComputerFaces(
     getComputerTurnPort,
     () => null,

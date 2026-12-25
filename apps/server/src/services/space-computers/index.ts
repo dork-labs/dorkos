@@ -17,6 +17,7 @@ import { SpaceComputerStore } from './record-store.js';
 import type { ComputerPresenceReader } from './views.js';
 
 export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
+export { LeaseGrants } from './lease-grants.js';
 export { PlacementSync } from './placement-sync.js';
 export type { ComputerPresenceReader } from './views.js';
 export { writesComputerRecord } from './record-writes.js';

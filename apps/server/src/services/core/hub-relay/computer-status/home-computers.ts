@@ -24,9 +24,11 @@ import type { RelayError } from '@dorkos/shared/session-relay';
 import { wireFeatureRefusal } from '@dorkos/shared/wire/features';
 import {
   COMPUTER_STATUS_MAX_RENEWALS,
+  RUNNER_LEASE_FEATURE,
   type ComputerStatusAnswer,
   type ComputerStatusCall,
   type ComputerStatusRefusals,
+  type RunnerLeaseGrant,
 } from '@dorkos/shared/wire/status';
 import type { SignedRulesCopy } from '@dorkos/shared/wire/rules';
 import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
@@ -102,6 +104,7 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
   readonly reports: ComputerReports;
   private record: ComputerRecordPort | null = null;
   private renewals: ((computerId: string) => SignedRulesCopy[]) | null = null;
+  private leases: ((computerId: string, bootId: string) => RunnerLeaseGrant[]) | null = null;
   private readonly reportListeners = new Set<(computerId: string) => void>();
 
   /**
@@ -146,6 +149,17 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
   }
 
   /**
+   * Give the home its runner leases (W18: `LeaseGrants.grantsFor`). Each
+   * status of a live connection that agreed `runner.lease` asks it, and the
+   * answer carries what it grants. `null` withdraws it.
+   *
+   * @param source - The leases for one computer's boot.
+   */
+  setLeases(source: ((computerId: string, bootId: string) => RunnerLeaseGrant[]) | null): void {
+    this.leases = source;
+  }
+
+  /**
    * Be told each time a computer's report is applied (step W8: the forwarding
    * runtimes are made from the runtimes it names). A throw is logged.
    *
@@ -186,6 +200,9 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     if (call.refusals && !link.reportsRefusals) {
       return { kind: 'protocol', error: wireFeatureRefusal('computer.status.refusals') };
     }
+    if (call.leases && !link.agreed.includes(RUNNER_LEASE_FEATURE)) {
+      return { kind: 'protocol', error: wireFeatureRefusal(RUNNER_LEASE_FEATURE) };
+    }
     if (!link.reportsRuns) {
       return call.runs
         ? { kind: 'protocol', error: wireFeatureRefusal('computer.status.runs') }
@@ -209,10 +226,12 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
     if (!this.registry.isLive(end)) return { kind: 'refused' };
     link.statusAt = this.clock.steady();
     this.presence.renew(computerId);
-    const applied = this.reports.apply(computerId, statusId, report);
+    const applied = this.reports.apply(computerId, statusId, report, call.leases);
     // Once per status: a repeat after a drop writes no second event.
     const refusals = call.refusals;
     if (applied && refusals) this.toRecord((port) => port.refused(computerId, refusals));
+    // The leases first: a copy signed for this status, here or by a listener, is bound by them.
+    const leases = this.leasesFor(computerId, runs.bootId, link);
     if (applied) this.toListeners(computerId);
     const renewals = this.renewalsFor(computerId, link);
     return {
@@ -221,15 +240,29 @@ export class HomeComputers<C extends ChannelEnd = ChannelEnd> {
         ok: true,
         earlierCalls: this.calls.earlier(computerId, end),
         ...(renewals.length > 0 ? { renewals } : {}),
+        ...(leases.length > 0 ? { leases } : {}),
       },
     };
   }
 
   /**
+   * The runner leases a status answer grants: only under `runner.lease`. Only
+   * a live connection's status gets here. A failure grants nothing.
+   */
+  private leasesFor(computerId: string, bootId: string, link: StatusLink): RunnerLeaseGrant[] {
+    if (!this.leases || !link.agreed.includes(RUNNER_LEASE_FEATURE)) return [];
+    try {
+      return this.leases(computerId, bootId);
+    } catch (error) {
+      logger.warn('[HubRelay] Could not grant runner leases', { error: (error as Error).name });
+      return [];
+    }
+  }
+
+  /**
    * The renewals a status answer carries: only under `rules.copy`. Only a live
-   * connection's status gets here, and it has just renewed the presence
-   * lease, so the computer is present by construction: that, not a second
-   * check here, is what bounds renewals until W18's runner lease.
+   * connection's status gets here, and each copy lives no longer than its
+   * agent's runner lease there (`rules-signer.ts`).
    */
   private renewalsFor(computerId: string, link: StatusLink): SignedRulesCopy[] {
     if (!this.renewals || !link.agreed.includes('rules.copy')) return [];

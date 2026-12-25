@@ -148,23 +148,28 @@ export const SPACE_COMPUTER_EVENT_CODES = [
   'home-refused',
   // Its reports came ahead of the home's clock, so the home kept them waiting: once per run (W17).
   'clock-ahead',
+  // An agent placed there had no runner lease with no move under way, `count` times since `at` (W18).
+  'no-runner-lease',
 ] as const;
+
+/** The events that fold into one with a count. */
+const COUNTED_EVENT_CODES: readonly string[] = ['home-refused', 'no-runner-lease'];
 
 /** Most events one record keeps; the oldest go first. */
 export const SPACE_COMPUTER_MAX_EVENTS = 50;
 
-/** Most refusals one `home-refused` event counts; a longer run reads as this many. */
+/** Most times one counted event counts; a longer run reads as this many. */
 export const SPACE_COMPUTER_MAX_REFUSAL_COUNT = 1_000_000;
 
-/** One notable event: a fixed code and when, and for `home-refused` how many. No text from anywhere. */
+/** One notable event: a fixed code and when, and for a counted code how many. No text from anywhere. */
 export const SpaceComputerEventSchema = z
   .strictObject({
     code: z.enum(SPACE_COMPUTER_EVENT_CODES),
     at: z.string().datetime(),
     count: z.number().int().min(1).max(SPACE_COMPUTER_MAX_REFUSAL_COUNT).optional(),
   })
-  .refine((event) => (event.count !== undefined) === (event.code === 'home-refused'), {
-    message: 'only a home-refused event counts, and it always does',
+  .refine((event) => (event.count !== undefined) === COUNTED_EVENT_CODES.includes(event.code), {
+    message: 'only a counted event counts, and it always does',
     path: ['count'],
   });
 

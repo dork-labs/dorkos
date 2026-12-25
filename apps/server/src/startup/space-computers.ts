@@ -52,12 +52,15 @@ import {
   installAgentSync,
   type AgentSyncPorts,
 } from '../services/core/hub-relay/agent-sync/agent-sync.js';
+import { remoteComputersOn } from './mac-home/mac-home.js';
+import { homeRunnerLeases } from '../services/core/hub-relay/runner-lease/home-runner-leases.js';
 import {
   LaunchReports,
   installLaunchFacts,
 } from '../services/core/hub-relay/agent-sync/launch-facts.js';
 import { agentIdentityFacts } from '../services/core/agent-identity/facts/index.js';
 import {
+  LeaseGrants,
   PlacementSync,
   inRecordQueue,
   installSpaceComputerStore,
@@ -306,6 +309,34 @@ function agentSyncPorts(
 }
 
 /**
+ * Grant each computer the runner leases of the agents placed on it (W18): in
+ * the answer to each status its live connection sends. A lease that was out
+ * when this home stopped is counted one full length from its start first.
+ *
+ * @param store - The records.
+ * @param placements - The placements.
+ * @param hostOf - The linked record a channel names, or `null`.
+ */
+function grantRunnerLeases(
+  store: SpaceComputerStore,
+  placements: PlacementSync,
+  hostOf: (computerId: string) => string | null
+): void {
+  for (const { hostId, agentId, bootId } of placements.leasesBeforeRestart()) {
+    homeRunnerLeases.ensureAfterBoot(hostId, agentId, bootId);
+  }
+  const grants = new LeaseGrants({
+    placements,
+    leases: homeRunnerLeases,
+    enabled: remoteComputersOn,
+    hostOf,
+    leaving: () => false,
+    overCap: (hostId, count) => store.noRunnerLease(hostId, count),
+  });
+  homeComputers.setLeases((computerId, bootId) => grants.grantsFor(computerId, bootId));
+}
+
+/**
  * Send a placed agent's new facts to its computer whenever Mesh reports a
  * change to it, and take an unregistered one off its computer at once, so no
  * run from there counts as its; a change also reaches the agent's live remote
@@ -456,7 +487,9 @@ export async function startSpaceComputers(input: {
   }
   const store = installSpaceComputerStore(input.db);
   homeComputers.setRecord(channelRecordPort(store, input.dorkHome));
-  const ports = agentSyncPorts(store, new PlacementSync(input.db), input.dorkHome);
+  const placements = new PlacementSync(input.db);
+  const ports = agentSyncPorts(store, placements, input.dorkHome);
+  grantRunnerLeases(store, placements, ports.hostOf);
   // What each computer says would run an agent there: a label, read by nothing yet.
   const launch = new LaunchReports({ ...ports, steady: () => homeComputers.clock.steady() });
   installLaunchFacts(launch);

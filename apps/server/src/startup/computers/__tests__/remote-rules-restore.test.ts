@@ -64,6 +64,7 @@ function homeProcess(level: TurnPermissionLevel = FULL) {
           return version;
         },
       },
+      lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, homeKey.privateKey),
     },
     () => 0

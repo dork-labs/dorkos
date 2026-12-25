@@ -12,8 +12,8 @@
  *   still has out on that computer, soonest to end first, at most
  *   {@link COMPUTER_STATUS_MAX_RENEWALS} per answer; the rest are renewed at
  *   the next status. Each takes a higher version and a fresh life counted
- *   from the status's arrival. The status handler asks only while the
- *   computer is present (until W18's runner lease bounds it instead).
+ *   from the status's arrival, never past its agent's runner lease there
+ *   (W18, `rules-signer.ts`).
  * - **The turn's end** ({@link HomeRules.endTurn}): with registered background
  *   work still running, the copy is signed again in the `background` phase,
  *   naming those items and the time left until the deadline; with none, it is
@@ -419,6 +419,8 @@ export class HomeRules {
       const renewal = this.renewalOf(view.run);
       if (renewal === null) continue;
       const signed = signRulesCopy(renewal.run, this.ports, renewal.lifeMs);
+      // An agent leaving that computer has no lease left: its copy ends by itself.
+      if (!signed.ok && signed.reason === 'no_runner_lease') continue;
       if (!signed.ok) {
         logger.warn('[HubRelay] A rules copy could not be renewed', {
           runId: view.run.runId,

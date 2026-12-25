@@ -172,6 +172,7 @@ function signer(levels: HomeLevelSources) {
     {
       builder: { rules: (copy) => kept.rulesOf(copy) },
       versions: { next: () => ++version },
+      lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, key.privateKey),
     },
     () => 0

@@ -79,6 +79,7 @@ beforeEach(async () => {
     {
       builder: { rules: (run) => kept.rulesOf(run) },
       versions: { next: () => (version += 1) },
+      lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, homeKey.privateKey),
     },
     () => now
