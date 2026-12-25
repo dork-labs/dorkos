@@ -225,7 +225,8 @@ describe('prepareOwnFolder (Security M1 and M2 on #3319)', () => {
           signal: new AbortController().signal,
         });
       await end();
-      expect(lines).toEqual([]);
+      expect(lines.map((line) => line.did)).toEqual(['started watching folder setup']);
+      lines.length = 0;
       fs.writeFileSync(path.join(home, '.mcp.json'), '{}');
       await end();
       expect(lines).toEqual([
