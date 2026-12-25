@@ -19,7 +19,6 @@ import type {
   SessionSettings,
   SessionListWarning,
   MessageDisposition,
-  QueuedWaitingOn,
 } from './types.js';
 import type { AdditionalContext, ContextKind } from './additional-context.js';
 import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-stream.js';

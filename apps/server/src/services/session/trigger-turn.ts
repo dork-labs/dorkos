@@ -108,10 +108,6 @@ import { feedProjector } from './session-event-normalizer.js';
 import { settleOpenTurnBefore } from './settle-open-turn.js';
 import { createCanonicalRekey } from './turn-identity/canonical-rekey.js';
 import { assembleAdditionalContext } from './context-assembler.js';
-import { takeContextWarningForTurn } from './agent-compaction/context-warning-for-turn.js';
-import { takeTurnCutoff } from './turn-cutoff/turn-cutoff.js';
-import { agentPathOfTurn } from './agent-compaction/compaction-permission.js';
-import { turnAgentOf } from '@dorkos/shared/agent-facts';
 import { uiTurnFacts } from './browser-seat/ui-turn-facts.js';
 import { withStallGuard } from './stall-guard.js';
 import {
