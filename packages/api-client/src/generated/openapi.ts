@@ -16299,6 +16299,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -18491,6 +18492,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22685,6 +22687,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -22730,6 +22733,7 @@ export interface components {
                 kind: "mcp-server";
                 server: string;
                 endpoint?: string;
+                endpointLabel?: string;
                 id: string;
                 /** Format: date-time */
                 addedAt: string;
@@ -22741,6 +22745,7 @@ export interface components {
                 /** Format: date-time */
                 addedAt: string;
             })[];
+            eventId: string | null;
         };
         AddTrustedSourceBody: {
             entry: {
@@ -22841,6 +22846,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -23185,6 +23191,7 @@ export interface components {
                             kind: "mcp-server";
                             server: string;
                             endpoint?: string;
+                            endpointLabel?: string;
                             id: string;
                             /** Format: date-time */
                             addedAt: string;
@@ -23254,6 +23261,7 @@ export interface components {
                 kind: "mcp-server";
                 server: string;
                 endpoint?: string;
+                endpointLabel?: string;
                 id: string;
                 /** Format: date-time */
                 addedAt: string;
@@ -23378,6 +23386,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;
@@ -23471,6 +23480,7 @@ export interface components {
                         kind: "mcp-server";
                         server: string;
                         endpoint?: string;
+                        endpointLabel?: string;
                         id: string;
                         /** Format: date-time */
                         addedAt: string;

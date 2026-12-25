@@ -47789,6 +47789,10 @@
                                   "type": "string",
                                   "pattern": "^[0-9a-f]{64}$"
                                 },
+                                "endpointLabel": {
+                                  "type": "string",
+                                  "pattern": "^[^\\p{Cc}\\p{Cf}]{1,200}$/u"
+                                },
                                 "id": {
                                   "type": "string",
                                   "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -48002,6 +48006,10 @@
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$"
                     },
+                    "endpointLabel": {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}\\p{Cf}]{1,200}$/u"
+                    },
                     "id": {
                       "type": "string",
                       "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -48053,11 +48061,18 @@
                 }
               ]
             }
+          },
+          "eventId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "changes",
-          "trustedSources"
+          "trustedSources",
+          "eventId"
         ]
       },
       "AddTrustedSourceBody": {
@@ -48502,6 +48517,10 @@
                                 "endpoint": {
                                   "type": "string",
                                   "pattern": "^[0-9a-f]{64}$"
+                                },
+                                "endpointLabel": {
+                                  "type": "string",
+                                  "pattern": "^[^\\p{Cc}\\p{Cf}]{1,200}$/u"
                                 },
                                 "id": {
                                   "type": "string",
@@ -50004,6 +50023,10 @@
                                       "type": "string",
                                       "pattern": "^[0-9a-f]{64}$"
                                     },
+                                    "endpointLabel": {
+                                      "type": "string",
+                                      "pattern": "^[^\\p{Cc}\\p{Cf}]{1,200}$/u"
+                                    },
                                     "id": {
                                       "type": "string",
                                       "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -50324,6 +50347,10 @@
                     "endpoint": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "endpointLabel": {
+                      "type": "string",
+                      "pattern": "^[^\\p{Cc}\\p{Cf}]{1,200}$/u"
                     },
                     "id": {
                       "type": "string",
@@ -50882,6 +50909,10 @@
                                   "type": "string",
                                   "pattern": "^[0-9a-f]{64}$"
                                 },
+                                "endpointLabel": {
+                                  "type": "string",
+                                  "pattern": "^[^\\p{Cc}\\p{Cf}]{1,200}$/u"
+                                },
                                 "id": {
                                   "type": "string",
                                   "pattern": "^ts_[a-z0-9]{8,40}$"
@@ -51299,6 +51330,10 @@
                               "endpoint": {
                                 "type": "string",
                                 "pattern": "^[0-9a-f]{64}$"
+                              },
+                              "endpointLabel": {
+                                "type": "string",
+                                "pattern": "^[^\\p{Cc}\\p{Cf}]{1,200}$/u"
                               },
                               "id": {
                                 "type": "string",
