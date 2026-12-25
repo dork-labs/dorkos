@@ -251,7 +251,7 @@ export function createRoomMethods(baseUrl: string) {
      * keep-mine choice needs lives.
      */
     async saveRoomFile(id: string, req: RoomFileSaveRequest): Promise<RoomFileSaveResponse> {
-      return (await api.call('rooms.updateFilesContent', {
+      return (await api.call('rooms.save_file', {
         path: { id },
         body: req,
       })) as RoomFileSaveResponse;
@@ -308,7 +308,7 @@ export function createRoomMethods(baseUrl: string) {
       id: string,
       req: RoomFileFromAttachmentRequest
     ): Promise<RoomFileChangeResponse> {
-      return (await api.call('rooms.createFilesFromAttachment', {
+      return (await api.call('rooms.create_file_from_attachment', {
         path: { id },
         body: req,
       })) as RoomFileChangeResponse;
@@ -321,7 +321,7 @@ export function createRoomMethods(baseUrl: string) {
      * files, and the server refuses any name it is not reporting right now.
      */
     async repairRoomMain(id: string, req: RoomMainRepairRequest): Promise<RoomMainRepairResult> {
-      return (await api.call('rooms.createRepoMainRepair', {
+      return (await api.call('rooms.repair_files', {
         path: { id },
         body: req,
       })) as RoomMainRepairResult;
