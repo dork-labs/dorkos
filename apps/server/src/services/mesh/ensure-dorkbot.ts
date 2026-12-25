@@ -15,7 +15,7 @@ import {
 } from '@dorkos/shared/convention-files-io';
 import { defaultMemoryTemplate } from '@dorkos/memory';
 import { renderTraits } from '@dorkos/shared/trait-renderer';
-import { dorkbotClaudeMdTemplate } from '@dorkos/shared/dorkbot-templates';
+import { DORKBOT_AGENT_NAME, dorkbotClaudeMdTemplate } from '@dorkos/shared/dorkbot-templates';
 import { DEFAULT_TRAITS } from '@dorkos/shared/trait-renderer';
 import { scaffoldInstructions } from '@dorkos/harness';
 import { renderHeartbeatTemplate, seedOperatingSkills } from '@dorkos/operating-skills';
@@ -109,16 +109,7 @@ async function seedDorkbotHeartbeat(dorkbotDir: string): Promise<void> {
 
 const DORKBOT_DISPLAY_NAME = 'DorkBot';
 
-/**
- * DorkBot's agent name — its directory under `<dorkHome>/agents/` and the value
- * `config.agents.defaultAgent` ships with.
- *
- * Exported because the fallback for "the default-agent setting names nobody"
- * has to name the same agent this file creates
- * (`services/rooms/ensure-team-room.ts`), and a second literal is how the two
- * would come to disagree.
- */
-export const DORKBOT_AGENT_NAME = 'dorkbot';
+export { DORKBOT_AGENT_NAME };
 
 /**
  * Ensure DorkBot exists as the system agent.

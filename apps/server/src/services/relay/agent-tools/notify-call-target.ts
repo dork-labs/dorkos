@@ -33,7 +33,9 @@ export function checkedCallTarget(call: unknown): CheckedNotifyTarget | undefine
 
 /** The lookups that name a checked chat: its binding's label, and its connection. */
 export interface NotifyChatLookups {
-  bindingStore?: { getAll(): ReadonlyArray<{ id: string; adapterId: string; label?: string }> };
+  bindingStore?: {
+    getAll(): ReadonlyArray<{ id: string; adapterId: string; chatId?: string; label?: string }>;
+  };
   adapterManager?: {
     listAdapters(): ReadonlyArray<{ config: { id: string; type: string; label?: string } }>;
     getManifest?(type: string): { displayName: string } | undefined;
@@ -43,6 +45,10 @@ export interface NotifyChatLookups {
 /**
  * The words a card uses for a checked chat: its connection and its name ("Telegram: Team chat"),
  * or "a Telegram chat" when it has no name. Never an id: the approval keeps that, out of sight.
+ *
+ * A binding's label names the chat only when the binding is for that one chat. A binding that covers
+ * every chat on its connection says so ("Telegram: one of the chats in “Team chat”"), so the card
+ * never calls a chat by a name that belongs to them all.
  *
  * @param target - The chat a call was checked against.
  * @param deps - The bindings and connections it was found through.
@@ -56,6 +62,10 @@ export function notifyChatWords(target: CheckedNotifyTarget, deps: NotifyChatLoo
     config && (deps.adapterManager?.getManifest?.(config.type)?.displayName ?? config.type);
   const connection = config?.label?.trim() || kind;
   const title = binding?.label?.trim();
-  if (connection && title) return `${connection}: ${title}`;
+  if (connection && title) {
+    return binding?.chatId === target.chatId
+      ? `${connection}: ${title}`
+      : `${connection}: one of the chats in “${title}”`;
+  }
   return kind ? `a ${kind} chat` : 'a connected chat';
 }
