@@ -57,7 +57,7 @@ function register(
   runId: string,
   over: Record<string, unknown> = {},
   hostId = HOST
-): string | undefined {
+): string | null | undefined {
   const id = ulid(NOW);
   createWireReceiver({
     db,
