@@ -37,6 +37,7 @@ import {
 import { runGit } from '../../services/rooms/repo/room-repo-git.js';
 import { AttachmentRowStore } from '../../services/rooms/attachments/attachment-row-store.js';
 import { LocalRoomAttachmentStore } from '../../services/rooms/attachments/local-room-attachment-store.js';
+import { RoomError } from '../../services/rooms/room-errors.js';
 import { roomFileWriteDoors } from '../../services/rooms/doors/room-file-write-doors.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { agentComputerRouteRefusal } from '../../services/core/agent-computer/agent-writes.js';
@@ -369,6 +370,33 @@ it('keeps a posted attachment, on every door', async () => {
       paths: [`${door}/notes.md`],
       lastCommit: { subject: `Add ${door}/notes.md from the chat` },
     });
+  }
+});
+
+it('says a name is taken, and that the room is busy, the same way on every door', async () => {
+  const again = { attachmentId: ATTACHMENT, dir: 'taken', baseCommit: null };
+  expect((await through('rest', 'owner', 'keep', rooms.A, again)).status).toBe(200);
+  const taken = await threeDoors('owner', 'keep', rooms.A, again);
+  expect([taken.hand.status, taken.hand.body.code]).toEqual([409, 'room_file_exists']);
+  expect(taken.rest).toEqual(taken.hand);
+  expect(taken.invoke).toEqual(taken.hand);
+
+  const busy = () => Promise.reject(new RoomError('MERGE_IN_FLIGHT', 'Another change is landing.'));
+  vi.spyOn(getRoomFileEditor(), 'save').mockImplementation(busy);
+  vi.spyOn(getRoomFileEditor(), 'move').mockImplementation(busy);
+  vi.spyOn(getRoomFileEditor(), 'remove').mockImplementation(busy);
+  vi.spyOn(getRoomFileEditor(), 'saveAttachment').mockImplementation(busy);
+  vi.spyOn(getRoomRepoService(), 'repairMainCheckout').mockImplementation(busy);
+  for (const write of EVERY_WRITE) {
+    const doors = await threeDoors(
+      'owner',
+      write,
+      rooms.A,
+      write === 'keep' ? again : STEADY[write]
+    );
+    expect([doors.hand.status, doors.hand.body.code], write).toEqual([429, 'merge_in_flight']);
+    expect(doors.rest).toEqual(doors.hand);
+    expect(doors.invoke).toEqual(doors.hand);
   }
 });
 
