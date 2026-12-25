@@ -296,6 +296,17 @@ describe('a new agent whose home already has settings (DOR-3432)', () => {
     expect(fullLines()).toHaveLength(1);
   });
 
+  it('at Full in a chat that has run no turn yet, writes the line at the next launch', async () => {
+    mode = 'bypassPermissions';
+    setLiveRunRead(() => undefined);
+    await launch();
+    expect(fullLines()).toEqual([]);
+    const actor = { kind: 'agent' as const, agentId: agent.id };
+    setLiveRunRead(() => ({ runId: 'run-1', actor }));
+    await launch();
+    expect(fullLines()).toHaveLength(1);
+  });
+
   it('at Ask, holds them and raises one ticket, with no Full line', async () => {
     const resolved = await launch();
     expect(settingsOf(resolved)?.disableAllHooks).toBe(true);

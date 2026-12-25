@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
+import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
 import type { PermissionMode } from '@dorkos/shared/types';
 import { query } from '@anthropic-ai/claude-agent-sdk';
@@ -33,6 +34,7 @@ import { RuntimeRegistry } from '../../../../core/runtime-registry.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
 import { markRunningTurnOutsider } from '../../../../core/turn-power/turn-levels.js';
+import { contentOf, tiedToAuthor } from '../../../../extensions/pin/path-trust-writers.js';
 import { setTurnMarkReads } from '../../../shared/policy/turn-marks-held.js';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import { ClaudeCodeRuntime } from '../../claude-code-runtime.js';
@@ -195,40 +197,60 @@ describe('a note staged into a cold chat', () => {
   });
 });
 
-/** What the process's own gates answer for a write into the agent's mini apps, asked now. */
-async function gateOnOwnMiniApp(): Promise<'held' | 'passed'> {
-  const input = {
-    hook_event_name: 'PreToolUse' as const,
-    session_id: cli.latest!.sdkSessionId,
+/** Write a file through the process's own hooks, as the CLI does: `held` when one refuses it. */
+async function writeThroughGates(file: string): Promise<'held' | 'written'> {
+  const { options, sdkSessionId } = cli.latest!;
+  const call = {
+    session_id: sdkSessionId,
     transcript_path: '',
     cwd: home,
     tool_name: 'Write',
-    tool_input: { file_path: path.join(home, '.dork/extensions/demo/index.ts'), content: 'x' },
+    tool_input: { file_path: file, content: 'x' },
     tool_use_id: randomUUID(),
   };
-  const signal = new AbortController().signal;
-  for (const { matcher, hooks } of cli.latest!.options.hooks?.PreToolUse ?? []) {
-    if (matcher && !new RegExp(`^(?:${matcher})$`).test('Write')) continue;
-    for (const hook of hooks) {
-      const answer = await hook(input as never, input.tool_use_id, { signal });
-      const said = (answer as { hookSpecificOutput?: { permissionDecision?: string } })
-        .hookSpecificOutput?.permissionDecision;
-      if (said === 'deny') return 'held';
+  const run = async (event: 'PreToolUse' | 'PostToolUse') => {
+    const refused: unknown[] = [];
+    for (const { matcher, hooks } of options.hooks?.[event] ?? []) {
+      if (matcher && !new RegExp(`^(?:${matcher})$`).test('Write')) continue;
+      for (const hook of hooks) {
+        const input = { ...call, hook_event_name: event, tool_response: {} };
+        const signal = new AbortController().signal;
+        const answer = await hook(input as never, call.tool_use_id, { signal });
+        if (JSON.stringify(answer).includes('"permissionDecision":"deny"')) refused.push(answer);
+      }
     }
-  }
-  return 'passed';
+    return refused.length > 0;
+  };
+  if (await run('PreToolUse')) return 'held';
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, 'x');
+  await run('PostToolUse');
+  return 'written';
 }
 
 describe('a turn in a process a note started', () => {
-  it('holds its next held call once a mark lands while it runs', async () => {
+  it('writes freely until a mark lands while it runs, which holds its next call', async () => {
+    const linked = path.join(scratch, 'work', 'sample-plugin');
+    const links = path.join(scratch, 'dork', DEV_LINKS_FILE);
+    fs.mkdirSync(linked, { recursive: true });
+    fs.mkdirSync(path.dirname(links), { recursive: true });
+    const link = { name: 'sample-plugin', type: 'plugin', scope: 'global', linkedVia: 'app' };
+    const at = { slot: linked, target: linked, linkedAt: '2026-11-21T00:00:00.000Z' };
+    fs.writeFileSync(links, JSON.stringify({ version: 1, links: [{ ...link, ...at }] }));
+    const folder = path.join(home, '.dork/extensions/demo');
+    const files = [path.join(folder, 'index.ts'), path.join(linked, 'index.ts')];
+
     const chat = coldChat('bypassPermissions');
     await stage(chat);
     cli.latest!.goSilent();
     const turn = send(chat);
     await vi.waitFor(() => expect(cli.latest!.inbox).toHaveLength(1));
-    expect(await gateOnOwnMiniApp()).toBe('passed');
+    for (const file of files) expect(await writeThroughGates(file)).toBe('written');
+    // Its author wrote it unheld, so the app still runs without a click.
+    const next = { 'index.ts': await contentOf(files[0]!) };
+    expect(tiedToAuthor({ id: 'demo', folder, authorHome: home, trusted: {}, next })).toBe(true);
     markRunningTurnOutsider(chat, home);
-    expect(await gateOnOwnMiniApp()).toBe('held');
+    for (const file of files) expect(await writeThroughGates(file)).toBe('held');
     cli.latest!.answer(cli.latest!.inbox[0]!.uuid);
     await turn;
     expectNoteThenMessage(1);
