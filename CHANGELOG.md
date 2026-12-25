@@ -13,6 +13,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
+## [0.163.0] - 2026-12-25
+
+### Added
+
+- When an agent asks you first because it read something from outside your team, the card now says what it read, such as "Asking because Scout read your Linear account." If DorkOS can't tell what the agent read, the card says that instead. Only you see the names; other agents see just the kind of place.
+
+### Changed
+
+- A chat message sent with one of your API keys now runs at that key's own level, and DorkOS treats the message as coming from outside unless you turned on **Trust its words** for that key. Once you have an owner account, a chat message sent with no key runs at the lowest level, where every action past reading waits for you.
+- Keys set to **All chats**, and keys with no setting yet, keep reaching all chats. The ones with no setting join the notice that lists them. If a script needs every chat, check that its key is set to **All chats**. A chat message from a key with no level set runs at **Read only**, so if a script asks an agent to do more than read, the agent now waits for your yes. To change either one, open Settings → Login & security → Programs and pick the key. Chat messages from the command line's own saved key always run at Read only, so make a separate key for a script that uses it.
+- Settings → Permissions → Trusted sources is easier to read. Two entries for the same MCP server now show the address or command each was added with, so you can tell them apart. An account you trust for one team, repo or channel says who else can write there.
+- Stopping trust in a source now shows Undo. After you trust one, the card says it is waiting for your OK until the list shows it.
+- When you trust an account for one GitHub repo or Slack channel, you can paste its link instead of typing the name or ID.
+- Saving which Claude accounts a project may use now says "One of those Claude accounts doesn’t exist." when the list names an account that isn’t there. The API sends the missing ids in a separate `unknown` field.
+- When a mini app isn't installed, its settings and secrets lists, and starting its server half, now say "No extension with that id is installed." instead of naming the id you sent.
+- Starting remote access setup, choosing how this computer is reached, closing managed remote access and turning off your own tunnel now go through the same door as DorkOS's other actions. Nothing changes for you: the addresses, who may do them, "Confirm it's you" and every answer are the same.
+- A connected app's updates in Settings work the same way now too: seeing what updates an app offers, the ones you set up, where they come in, and removing one. Only you can do these, as before.
+- In the API document, eight operation names change: `remoteAccess.createEnrolment` is now `remote-access.start_setup`, `remoteAccess.createMode` is `remote-access.select_mode`, `remoteAccess.createClosures` is `remote-access.close`, `tunnel.delete` is `tunnel.close_tunnel`, `connectors.listConnectionsEventsDefinitions` is `connectors.list_event_definitions`, `connectors.listConnectionsEventsSubscriptions` is `connectors.list_event_subscriptions`, `connectors.getConnectionsEventsSource` is `connectors.get_event_source`, and `connectors.deleteConnectionsEventsSubscriptions` is `connectors.remove_event_subscription`. A generated client needs regenerating.
+- Saving settings now goes through the same door as DorkOS's other actions. Nothing changes in Settings: an ordinary setting saves at once, a setting only a person may change is still refused for anyone else, and a setting that decides who reaches DorkOS, its accounts and keys, or the code it runs still waits for "Confirm it's you".
+- An agent on an agent computer leaves what its home owns alone. The default agent, agent templates, Relay mailboxes, usage history and remote access change only on the home. So do scanning for new agents and restoring a file from a chat's changes. Nothing changes on your own computer.
+- Activity now lists changes to an agent's own folder setup that happened while DorkOS was off, and says when DorkOS can't tell who made a change
+
+### Fixed
+
+- An agent that runs a `dorkos` command with `DORKOS_PORT` set now reaches that server. Before, it went back to the server that started its turn, and could wrongly say login was turned on. The agent's own token now goes only to its own server. When the CLI asks for an API key, it names the server that asked.
+- Setting up DorkOS's own engine with an Anthropic or OpenRouter key now starts on Claude Sonnet 5.6 when the service's model list can't be read. It used to start on Sonnet 4.5, which Anthropic has retired
+- Chats on DorkOS's own engine no longer stop with an error on the newest Claude models after the agent finds a new tool or its instructions change
+- A page an agent publishes from a side chat now shows the room that started the chat, and appears when you filter by that room. A new page keeps its room even if the agent later moves to a fresh chat there. A page published from a direct message shows no room.
+- When an agent asks before sending a message to a connected chat, and the connection covers several chats, the card now says so, such as "Telegram: one of the chats in “Team chat”". The details button shows the chat's id.
+- An agent package can't be named `dorkbot`, since DorkOS uses that name for DorkBot.
+- Quick changes to **Who can message this agent directly** no longer undo each other. If you tick two agents one right after the other, both are saved. If a change can't be saved, the screen goes back to what is really set. (DOR-5314)
+- **Who can message this agent directly** no longer disappears while it loads or when it can't load. If it can't load, it says so and offers **Try again**. (DOR-5314)
+- Hardening for API keys set to **Its own chats**. This fix doesn't change keys set to **All chats**.
+- Hardening for API keys.
+- When a chat your agent started needs you to answer several cards, the chat that started it now hears about it once, not once per card. If you answer and a new card then waits two minutes, it hears again (DOR-5677)
+- The `SOUL.md`, `NOPE.md` and `HEARTBEAT.md` files DorkOS sets up for a new agent now pass a Prettier check, so they no longer fail it in your repo. Saving `SOUL.md` or `HEARTBEAT.md` keeps the layout Prettier expects around your words. A `SOUL.md` an older version wrote is tidied the next time you save the agent's instructions or personality.
+- `dorkos harness sync --fix --write-gitignore` no longer adds lines to your `.gitignore` for files git already ignores through `.git/info/exclude` or your personal ignore file.
+- The buttons on a card that asks for your OK no longer move after they appear. Before, a detail that loaded late could push them down, so on a phone a tap meant for "Don't allow" could land on "Allow". The buttons now show once those details are in.
+
 ## [0.162.1] - 2026-12-25
 
 ### Changed
@@ -319,21 +358,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - If a Codex agent reads words from someone other than you partway through a reply, DorkOS stops that reply and its background commands. The next one starts with the folders you linked for development and your mini apps folder read-only. In such a chat, Codex's requests to run outside its sandbox are declined. Each of these shows in Activity.
 
-## [0.154.0] - 2026-12-16
+Older releases (v0.1.0 – v0.154.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.154.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.154.0.md).
 
-### Added
-
-- With AI run summaries turned on, about one agent turn in ten, and every turn that fails, also sends an outline of the turn. It holds how long the turn took, whether it failed, and the kind of each tool it used (such as read or shell) with how long it took. Never a tool name, what it was given, or what it returned. At most 50 a day (DOR-5005)
-
-### Fixed
-
-- If the `dorkos` command gets stuck while starting, it now recovers by itself within about a minute: it writes an error to the terminal and its log, and starts again once. One known cause of the hang (about 1 start in 17 on Node 22, a lock in Node's crypto code) is removed for both `dorkos` and the Mac app.
-- Signing in to services through DorkOS's shared sign-in keeps working when a service has no app linked to it.
-- Hardening of the filter that cleans what connected apps send to your agents.
-
-Older releases (v0.1.0 – v0.153.3) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.153.3.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.153.3.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.162.1...HEAD
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.163.0...HEAD
+[0.163.0]: https://github.com/dork-labs/dorkos/compare/v0.162.1...v0.163.0
 [0.162.1]: https://github.com/dork-labs/dorkos/compare/v0.162.0...v0.162.1
 [0.162.0]: https://github.com/dork-labs/dorkos/compare/v0.161.0...v0.162.0
 [0.161.0]: https://github.com/dork-labs/dorkos/compare/v0.159.0...v0.161.0
@@ -343,5 +371,4 @@ Older releases (v0.1.0 – v0.153.3) are archived in [changelog/archive/CHANGELO
 [0.157.0]: https://github.com/dork-labs/dorkos/compare/v0.156.0...v0.157.0
 [0.156.0]: https://github.com/dork-labs/dorkos/compare/v0.155.0...v0.156.0
 [0.155.0]: https://github.com/dork-labs/dorkos/compare/v0.154.0...v0.155.0
-[0.154.0]: https://github.com/dork-labs/dorkos/compare/v0.153.3...v0.154.0
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0
