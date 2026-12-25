@@ -51,6 +51,7 @@ import {
 } from '../../../services/core/turn-power/turn-levels.js';
 import { TURN_RULES_LEASE_MS } from '../../../services/core/turn-power/turn-rules/builder.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
+import { chatIsMarkedNow } from '../../../services/runtimes/shared/policy/turn-marks-held.js';
 import {
   resetTurnRules,
   turnRulesOf,
@@ -281,5 +282,17 @@ describe('a send whose marks cannot be read', () => {
     });
     markRunningTurn(turn.chat, { teammate: PAT });
     expect(turn.now()!.outsideText.letThrough).toBe(true);
+  });
+});
+
+describe('words staged for a chat between turns', () => {
+  it('ask the space when no turn of the chat has run in this process', async () => {
+    // Red when: a chat the holder has no history of passes for clean, so a stranger's chat is too.
+    const chat = randomUUID();
+    await sender(chat)();
+    markRunningTurnOutsider(chat);
+    resetTurnRules();
+    expect(chatIsMarkedNow(chat)).toBe(true);
+    expect(chatIsMarkedNow(randomUUID())).toBe(false);
   });
 });

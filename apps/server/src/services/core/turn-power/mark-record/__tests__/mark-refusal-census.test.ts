@@ -105,6 +105,8 @@ const OTHER_GATES = ['services/connectors/access/turn-gate.ts'];
 
 /** Readers that refuse nothing, and why. */
 const NOT_GATES: Record<string, string> = {
+  'startup/runtimes/turn-rules-wiring.ts':
+    'puts the marks in the turn’s rules object, for the gates that read it',
   'startup/runtimes/setup-observation.ts': 'passes the hold to the own-folder setup decision',
   'startup/steps/capability-wiring/publishing-deps.ts': 'wiring: hands publishing its checks',
   'startup/agent-tool-reach/session-start.ts': 'wiring: hands spin-off starts their checks',
