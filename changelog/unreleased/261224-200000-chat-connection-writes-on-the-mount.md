@@ -6,6 +6,7 @@ covers:
   - "refactor(api): split a capability's input and answer out of the mount"
   - 'refactor(api): a capability may pick its success status per call'
   - 'refactor(api): a capability may declare what its answer varies on'
+  - "refactor(api): a capability's refusal may say how long to wait"
 ---
 
 ### Changed

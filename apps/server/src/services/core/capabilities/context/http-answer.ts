@@ -1,6 +1,7 @@
 /**
  * What a handler may say about its own HTTP answer, beside the result it returns: for a
- * capability that declares `http.successes`, which of those statuses this call answers with.
+ * capability that declares `http.successes`, which of those statuses this call answers with, and for one that declares
+ * `http.retryAfter`, how long a refused caller should wait.
  *
  * The HTTP dispatcher mints one per call (`routes/capability-dispatch.ts`) and reads the choice
  * back when the handler is done. The handler can only pick what its surface declared: anything
@@ -22,6 +23,13 @@ export interface HttpAnswerChoice {
    * @throws When the surface does not declare the status.
    */
   readonly status: (status: HttpSuccessStatus) => void;
+  /**
+   * Say, before refusing, how long the caller should wait: the `Retry-After` its refusal carries,
+   * on both doors, in whole seconds rounded up. A call that then succeeds carries none.
+   *
+   * @throws When the surface does not declare `retryAfter`.
+   */
+  readonly retryAfter: (waitMs: number) => void;
 }
 
 declare module '../registry.js' {
@@ -45,6 +53,7 @@ class HttpAnswerPassMarker {
   /** Set once the registry accepted the call's input and handed the choice on. */
   reached = false;
   #status: HttpSuccessStatus | undefined;
+  #retryAfter: number | undefined;
 
   constructor(http: HttpSurface) {
     this.choice = Object.freeze({
@@ -54,12 +63,21 @@ class HttpAnswerPassMarker {
         }
         this.#status = status;
       },
+      retryAfter: (waitMs: number) => {
+        if (!http.retryAfter) throw new Error('This capability declares no Retry-After.');
+        this.#retryAfter = Math.max(0, Math.ceil(waitMs / 1000));
+      },
     });
   }
 
   /** The status the handler picked, or `undefined` for the declared one. */
   get status(): HttpSuccessStatus | undefined {
     return this.#status;
+  }
+
+  /** The seconds a refusal asks the caller to wait, or `undefined` for none. */
+  get retryAfter(): number | undefined {
+    return this.#retryAfter;
   }
 }
 
@@ -73,7 +91,9 @@ export type HttpAnswerPass = HttpAnswerPassMarker;
  * @param http - The capability's HTTP surface, if it has one.
  */
 export function mintHttpAnswer(http: HttpSurface | undefined): HttpAnswerPass | undefined {
-  return http?.successes || http?.answerHeaders ? new HttpAnswerPassMarker(http) : undefined;
+  return http?.successes || http?.answerHeaders || http?.retryAfter
+    ? new HttpAnswerPassMarker(http)
+    : undefined;
 }
 
 /**

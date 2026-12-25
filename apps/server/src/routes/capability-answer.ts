@@ -40,7 +40,7 @@ function locationOf(template: string | undefined, result: unknown): string | und
  * @param http - The capability's HTTP surface, if it has one.
  * @param answer - The call's minted answer, if it has one.
  */
-export function setAnswerHeaders(
+function setAnswerHeaders(
   c: Context<ApiEnv>,
   call: { readonly rest?: boolean },
   http: HttpSurface | undefined,
@@ -50,6 +50,25 @@ export function setAnswerHeaders(
   if (!headers || !call.rest || !answer?.reached) return;
   c.header('Vary', headers.vary.join(', '));
   if (headers.cacheControl) c.header('Cache-Control', headers.cacheControl);
+}
+
+/**
+ * Set what a handler's refusal carries: the declared headers, and the wait it named
+ * (`http.retryAfter`), which goes out on both doors.
+ *
+ * @param c - The request the answer is for.
+ * @param call - Whether it came through the capability's own REST path.
+ * @param http - The capability's HTTP surface, if it has one.
+ * @param answer - The call's minted answer, if it has one.
+ */
+export function setRefusalHeaders(
+  c: Context<ApiEnv>,
+  call: { readonly rest?: boolean },
+  http: HttpSurface | undefined,
+  answer: HttpAnswerPass | undefined
+): void {
+  setAnswerHeaders(c, call, http, answer);
+  if (answer?.retryAfter !== undefined) c.header('Retry-After', String(answer.retryAfter));
 }
 
 /**

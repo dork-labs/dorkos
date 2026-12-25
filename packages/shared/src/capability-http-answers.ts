@@ -99,4 +99,6 @@ export interface HttpAnswerSurface {
   successes?: readonly HttpSuccessStatus[];
   /** Headers its own path answers with once the input was accepted, on a success and on a handler's refusal. */
   answerHeaders?: HttpAnswerHeaders;
+  /** The handler may say how long to wait beside a refusal (`context.httpAnswer.retryAfter(ms)`). */
+  retryAfter?: true;
 }

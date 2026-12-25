@@ -85,7 +85,7 @@ import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldNetworkOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
-import { answerSuccess, setAnswerHeaders } from './capability-answer.js';
+import { answerSuccess, setRefusalHeaders } from './capability-answer.js';
 import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdWithoutPass, type HeldCall } from './capability-step-up.js';
 import { inputRefusalProblem } from './capability-input-refusal.js';
@@ -468,7 +468,7 @@ async function invokeAs(
     if (err instanceof z.ZodError) {
       return inputRefusalProblem(c, err, capability?.surfaces.http?.inputRefusal);
     }
-    setAnswerHeaders(c, call, capability?.surfaces.http, answer);
+    setRefusalHeaders(c, call, capability?.surfaces.http, answer);
     // The capability refused (agent not found, system agent protected, …): the
     // sentence its declaration gives that refusal, filled only from the input its
     // schema accepts (`declarations/refusal-sentences.ts`), else a problem from
