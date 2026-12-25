@@ -76,6 +76,17 @@ describe('a refusal a mark caused', () => {
     ]);
   });
 
+  it('names the agent whose folder an owner’s chat runs in', () => {
+    db.update(turnRuns).set({ agentId: null }).where(eq(turnRuns.id, runId)).run();
+    setLiveRunRead(() => ({ runId, actor: { kind: 'runtime', runtime: 'claude-code' } }));
+    setRecordPorts({ chatFolderAgent: () => ({ path: '/agents/folder' }), markRefused });
+    reportMarkRefused(CHAT, 'Write', 'held-folders');
+    expect(markRefused.mock.calls[0]![0]).toEqual({
+      sessionId: CHAT,
+      agentPath: '/agents/folder',
+    });
+  });
+
   it('is written for work the turn left running, after its stream ended', () => {
     db.update(turnRuns).set({ status: 'settled' }).where(eq(turnRuns.id, runId)).run();
     ended = { ended: true };

@@ -689,6 +689,10 @@
       "types": "./src/turn-port.ts",
       "default": "./dist/turn-port.js"
     },
+    "./session-folders": {
+      "types": "./src/session-folders.ts",
+      "default": "./dist/session-folders.js"
+    },
     "./turn-rules": {
       "types": "./src/turn-rules.ts",
       "default": "./dist/turn-rules.js"

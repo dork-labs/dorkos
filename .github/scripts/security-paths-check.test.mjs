@@ -190,6 +190,11 @@ const pairs = [
   ],
   ['packages/shared/src/cloud-origin.ts', 'packages/shared/src/cloud-originx.ts'],
   ['packages/shared/src/turn-rules.ts', 'packages/shared/src/turn-rulesx.ts'],
+  ['packages/shared/src/session-folders.ts', 'packages/shared/src/session-foldersx.ts'],
+  [
+    'apps/server/src/services/runtimes/codex/tool-turn/launch-folder.ts',
+    'apps/server/src/services/runtimes/codex/tool-turn/launch-folderx.ts',
+  ],
   ['packages/shared/src/mark-source.ts', 'packages/shared/src/mark-sourcex.ts'],
   ['packages/shared/src/send-policy-schemas.ts', 'packages/shared/src/send-policy-schemasx.ts'],
   [

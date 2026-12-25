@@ -60,7 +60,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
 ^packages/shared/src/turn-port\.ts$
 ^packages/shared/src/turn-(origin|origin-marks|command-intent)\.ts$
-^packages/shared/src/(turn-rules|send-policy-schemas|mark-source)\.ts$
+^packages/shared/src/(turn-rules|session-folders|send-policy-schemas|mark-source)\.ts$
 ^packages/shared/src/(tools-port|computer-records|computer-kit|mcp-limits|secret-text)\.ts$
 ^apps/server/src/services/record/activity/runtime-config-activity\.ts$
 ^packages/shared/src/computer-records/
@@ -84,7 +84,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
 ^apps/server/src/services/session/turn-port/live-runs\.ts$
 ^apps/server/src/services/session/resolution/session-key-registry\.ts$
-^apps/server/src/services/runtimes/codex/(tool-turn/outside-text-reads|app-server/background-work|transport/app-server-turn-failures)\.ts$
+^apps/server/src/services/runtimes/codex/(tool-turn/(outside-text-reads|launch-folder)|app-server/background-work|transport/app-server-turn-failures)\.ts$
 ^scripts/in-session-direct/
 ^scripts/__tests__/check-in-session-direct\.test\.ts$
 ^apps/server/src/services/session/package-commands/

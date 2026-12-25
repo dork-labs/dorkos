@@ -109,6 +109,7 @@ import { prepareCodexTurnSettings } from './tool-turn/prepared-turn-settings.js'
 import { CodexToolTurnContext, codexToolTurnModes } from './tool-turn/tool-turn-context.js';
 import { CodexSessionRegistry } from './session-registry.js';
 import { CodexNativeSessionReader } from './native-session-reader.js';
+import { CodexLaunchFolder } from './tool-turn/launch-folder.js';
 import { CodexThreadMap, codexThreadMetadata, type CodexThreadRecord } from './thread-map.js';
 import { CODEX_CAPABILITIES } from './runtime-constants.js';
 import { hasPreparedSettingsMutation } from '../../core/runtime-seam/prepared-settings-write.js';
@@ -197,8 +198,8 @@ export class CodexRuntime implements AgentRuntime {
   private managedMcpServers: ManagedMcpServerResolver | undefined;
   private readonly nativeSessions: CodexNativeSessionReader;
   private readonly threadMap: CodexThreadMap;
-  /** Floor of the turn cwd resolution chain — see {@link CodexRuntimeOptions.defaultCwd}. */
-  private readonly defaultCwd: string;
+  /** Where a turn launches; its floor is {@link CodexRuntimeOptions.defaultCwd}. */
+  private readonly launchFolder: CodexLaunchFolder;
   private readonly registry = new CodexSessionRegistry();
   /** The in-flight turns running on DorkOS credits, so an unlink can stop them at once. */
   private readonly creditsTurns = new Set<AbortController>();
@@ -249,7 +250,12 @@ export class CodexRuntime implements AgentRuntime {
     this.attachments = options.attachments ?? null;
     this.nativeSessions = new CodexNativeSessionReader(undefined, this.attachments);
     this.threadMap = options.threadMap;
-    this.defaultCwd = options.defaultCwd ?? DEFAULT_CWD;
+    this.launchFolder = new CodexLaunchFolder(
+      this.registry,
+      this.threadMap,
+      this.nativeSessions,
+      options.defaultCwd ?? DEFAULT_CWD
+    );
     this.resolveBinary = options.resolveBinary ?? resolveCodexBinaryPath;
     this.modelCatalog =
       options.modelCatalog ?? new CodexModelCatalog({ resolveBinary: this.resolveBinary });
@@ -610,7 +616,7 @@ export class CodexRuntime implements AgentRuntime {
   async renameSession(sessionId: string, title: string): Promise<void> {
     // Seed first so the rename lands on top of the durable createdAt/cwd (the
     // user's title is genuinely fresher and overwrites the seeded one).
-    await this.importNativeThread(sessionId);
+    await this.launchFolder.importNativeThread(sessionId);
     await this.seedFromDurable(sessionId);
     this.registry.rename(sessionId, title);
     this.persistSessionMetadata(sessionId);
@@ -719,16 +725,9 @@ export class CodexRuntime implements AgentRuntime {
     this.registry.hydrate([this.toDurableDisplaySession(record)]);
   }
 
-  /** Bind only a verified imported thread; no SDK resume or model turn is started. */
-  private async importNativeThread(sessionId: string): Promise<void> {
-    if (this.threadMap.get(sessionId)) return;
-    const native = await this.nativeSessions.findSession(sessionId);
-    if (!native?.cwd) return;
-    this.registry.adoptNative(native);
-    this.threadMap.setThreadId(sessionId, sessionId, native.cwd, {
-      title: native.title,
-      updatedAt: native.updatedAt,
-    });
+  /** @inheritdoc */
+  launchFolders(sessionId: string, opts?: MessageOpts) {
+    return this.launchFolder.ahead(sessionId, opts?.cwd);
   }
 
   // --- Messaging ---
@@ -767,20 +766,14 @@ export class CodexRuntime implements AgentRuntime {
     // Seed from the durable row before any registry mutation: recordMessage's
     // title-if-blank derivation must see the persisted title, not a fresh
     // blank entry it would fill with an auto-preview (see seedFromDurable).
-    await this.importNativeThread(sessionId);
+    await this.launchFolder.importNativeThread(sessionId);
     await this.seedFromDurable(sessionId);
     const prepared = await this.resolveTurnSettings(sessionId, opts);
     let settings = prepared.settings;
     const binding = this.threadMap.get(sessionId);
     const boundThreadId = binding?.threadId;
-    // Resolution order (post-restart safe): per-send override → in-memory
-    // registry → the persisted binding's cwd → the server's default root. The
-    // registry is empty after a restart, so the persisted cwd is what keeps
-    // `codex exec` in the right dir. The default-root floor guarantees the
-    // turn, the registry entry, and the binding row persisted below always
-    // carry a real cwd — a cwd-less session belongs to no project list and
-    // would be invisible in every sidebar (DOR-202).
-    const cwd = opts?.cwd ?? this.registry.get(sessionId)?.cwd ?? binding?.cwd ?? this.defaultCwd;
+    // The resolution order, and why it always ends in a real cwd: `tool-turn/launch-folder.ts`.
+    const cwd = this.launchFolder.ofTurn(sessionId, opts?.cwd);
     // Durably backfill a legacy cwd-less binding row (NULL-guarded, so the
     // first-write-wins binding is never overwritten). Without this the session
     // gains a cwd in memory only and re-hydrates cwd-less — invisible in every
@@ -1118,7 +1111,7 @@ export class CodexRuntime implements AgentRuntime {
       yield* nothingToSummarize(sessionId);
       return;
     }
-    const cwd = opts?.cwd ?? this.registry.get(sessionId)?.cwd ?? binding?.cwd ?? this.defaultCwd;
+    const cwd = this.launchFolder.ofTurn(sessionId, opts?.cwd);
     let credits: CreditsLaunch | null;
     try {
       credits = await this.creditsLaunchFor(boundThreadId);

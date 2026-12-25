@@ -12,6 +12,7 @@ import { sessionAgentOf } from '../../services/core/agent-identity/session-agent
 import { setRunlessRenameWriter } from '../../services/core/record-producer/record-producer.js';
 import { chatRecordKnown } from '../../services/core/turn-power/continuation-hold.js';
 import { recordMarkRefused } from '../../services/core/turn-power/mark-record/mark-outcomes.js';
+import { launchHomeOf } from '../../services/core/turn-power/turn-rules/launch-home.js';
 import { aliasTurnLevel } from '../../services/core/turn-power/turn-levels.js';
 import {
   runWithAuditActor,
@@ -22,11 +23,16 @@ import type { RunStore } from '../../services/runs/run-store.js';
 import { setRunlessRefusalWriter } from '../../services/runtimes/shared/policy/mark-refusal-report.js';
 import { everyIdOf, primaryOf } from '../../services/session/resolution/session-key-registry.js';
 
-/** Who the space's record of a chat says acts in it: its agent, else DorkOS. */
+/**
+ * Who the space's record of a chat says acts in it: the agent its latest turn launched as, else the
+ * agent its chat record holds or its folder belongs to, else DorkOS.
+ */
 function actorOf(db: Db, chatId: string): AuditActorContext['actor'] | undefined {
   const accounts = auditTrail()?.accounts;
   if (!accounts) return undefined;
   try {
+    const launched = launchHomeOf(chatId)?.home;
+    if (launched !== undefined) return accounts.agentAtHome(launched);
     for (const id of everyIdOf(chatId)) {
       const home = sessionAgentOf(db, id);
       if (home !== undefined) return accounts.agentAtHome(home);

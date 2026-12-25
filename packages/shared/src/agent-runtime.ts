@@ -26,6 +26,7 @@ import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-
 import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
 import type { ProcessCapacity } from './running-chats.js';
+import type { SessionFolders } from './session-folders.js';
 import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
 
 /**
@@ -1597,7 +1598,7 @@ export interface SessionUpdateResult {
  * are expressed through this interface. Routes and services depend only on
  * `AgentRuntime`, never on a specific implementation like `ClaudeCodeRuntime`.
  */
-export interface AgentRuntime {
+export interface AgentRuntime extends SessionFolders {
   /** Present only when this runtime can carry an installed command through its normal turn. */
   resolvePackageCommand?(cwd: string | undefined, name: string): Promise<string | undefined>;
   /** Read an explicit command's original input for an exact, accepted native user message. */
@@ -2294,24 +2295,6 @@ export interface AgentRuntime {
    * @returns ID pair or null if not available
    */
   getLastMessageIds(sessionId: string): Promise<{ user: string; assistant: string } | null>;
-
-  /**
-   * Resolve a session's own working directory from its id alone, using
-   * whatever LIVE binding this runtime already holds for it — no directory
-   * lookup, no filesystem scan. Optional and best-effort: `undefined` means
-   * this runtime has no such binding for the id (a cold session it has never
-   * loaded this process, or a runtime with no per-session working directory
-   * at all), not that the session doesn't exist. Callers that need a
-   * definitive answer still fall back to an explicit `projectDir`.
-   *
-   * MUST answer synchronously and MUST NEVER throw, for any id (unknown,
-   * malformed, or otherwise) — a caller on a graceful-degradation path relies
-   * on `undefined` alone to mean "try something else next."
-   *
-   * @param sessionId - Session to resolve
-   * @returns The session's working directory, or `undefined` when unknown
-   */
-  getSessionCwd?(sessionId: string): string | undefined;
 
   /**
    * Which of this runtime's ACCOUNTS a turn on this session runs on — the

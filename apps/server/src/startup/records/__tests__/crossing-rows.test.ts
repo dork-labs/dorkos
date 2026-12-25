@@ -23,6 +23,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../lib/logger.js';
 import { setAgentHomeRegistry } from '../../../services/core/agent-identity/agent-home.js';
+import { setSessionAgentSources } from '../../../services/core/agent-identity/session-agent.js';
 import { registerTestHomes } from '../../../services/core/agent-identity/__tests__/agent-home-fixture.js';
 import {
   chatRenameReporter,
@@ -30,8 +31,13 @@ import {
   setRunlessRenameWriter,
 } from '../../../services/core/record-producer/record-producer.js';
 import { setContinuationHoldDb } from '../../../services/core/turn-power/continuation-hold.js';
+import { noteChainOriginAtStart } from '../../../services/core/turn-power/turn-start-marks.js';
 import { setMarkedFullActivity } from '../../../services/core/turn-power/full-autonomy.js';
+import { turnLetOutsideTextThrough } from '../../../services/core/turn-power/chat-outside-words.js';
+import { setOutsideTextPort } from '../../../services/core/turn-power/mark-record/outside-text-switch.js';
+import { resetSwitchReads } from '../../../services/core/turn-power/mark-record/switch-reads.js';
 import { setRoomAttachmentReadSources } from '../../../services/core/turn-power/mark-record/own-room-words.js';
+import { noteLaunchHome } from '../../../services/core/turn-power/turn-rules/launch-home.js';
 import { markRunningTurnOutsider, marksOf } from '../../../services/core/turn-power/turn-levels.js';
 import { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { runWithAuditActor } from '../../../services/record/audit/audit-context.js';
@@ -44,6 +50,7 @@ import {
   type RecordWriters,
 } from '../../../services/runs/records/index.js';
 import { mintLocalRecordFrom } from '../../../services/runs/records/from.js';
+import { recordPorts } from '../../../services/runs/records/ports.js';
 import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
 import { createRunFactsSink } from '../../../services/runs/run-facts-sink.js';
 import { RunStore } from '../../../services/runs/run-store.js';
@@ -59,6 +66,10 @@ import {
 } from '../../../services/runtimes/shared/policy/mark-report.js';
 import { resetMessageDispatcher } from '../../../services/session/message-dispatcher.js';
 import { subscribeRuntimeTurns } from '../../../services/session/runtime-turns/runtime-turn.js';
+import {
+  linkSessionId,
+  resetSessionKeys,
+} from '../../../services/session/resolution/session-key-registry.js';
 import { getOrCreateProjector } from '../../../services/session/session-state-projector.js';
 import { setTurnFactsSink } from '../../../services/session/turn-port/facts.js';
 import { forgetLiveRuns, holdLiveRun } from '../../../services/session/turn-port/live-runs.js';
@@ -190,7 +201,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   setMarkedFullActivity(undefined);
   setRoomAttachmentReadSources(undefined);
+  setOutsideTextPort(undefined);
+  resetSwitchReads();
   setAgentHomeRegistry(undefined);
+  setSessionAgentSources(undefined);
+  resetSessionKeys();
   setTurnFactsSink(undefined);
   setLiveRunRead(undefined);
   setContinuationHoldDb(undefined);
@@ -294,6 +309,58 @@ describe('a chat this process has run no turn of', () => {
     }
   });
 
+  it('a read in a chat with several readers takes the strict side of each', () => {
+    const other = '/agents/other';
+    const web = { kind: 'web', tool: 'WebFetch', host: 'example.com' } as const;
+    noteLaunchHome(chat, HOME, { sent: HOME, named: true });
+    startRun();
+    const asks = new Set<string | undefined>();
+    setOutsideTextPort({ stopAt: (home) => (asks.has(home) ? 'ask' : 'off') });
+    noteChainOriginAtStart(chat, undefined, { asks: 'never', reach: 'everything' });
+    reportOutsideRead(chat, web);
+    expect(marksOf(chat, undefined).outsider).not.toBe(true);
+    noteLaunchHome(chat, other, { sent: undefined, named: false });
+    resetSwitchReads();
+    expect(turnLetOutsideTextThrough(randomUUID(), other)).toBe(false);
+    reportOutsideRead(chat, web);
+    expect(marksOf(chat, undefined).outsider).toBe(true);
+    for (const home of [HOME, other]) {
+      expect(turnLetOutsideTextThrough(randomUUID(), home)).toBe(true);
+    }
+    resetSwitchReads();
+    asks.add(HOME);
+    reportOutsideRead(chat, web);
+    expect(turnLetOutsideTextThrough(randomUUID(), HOME)).toBe(false);
+    expect(turnLetOutsideTextThrough(randomUUID(), other)).toBe(true);
+  });
+
+  it('a read after a launch that named no agent counts for the agent the chat’s record holds', () => {
+    const web = { kind: 'web', tool: 'WebFetch', host: 'example.com' } as const;
+    db.insert(sessionMetadata)
+      .values({ sessionId: chat, createdAt: '2026-01-01T00:00:00.000Z', agentPath: HOME })
+      .run();
+    startRun(null);
+    setOutsideTextPort({ stopAt: () => 'off' });
+    noteChainOriginAtStart(chat, undefined, { asks: 'never', reach: 'everything' });
+    noteLaunchHome(chat, undefined, { sent: undefined, named: false });
+    reportOutsideRead(chat, web);
+    expect(marksOf(chat, undefined).outsider).toBe(true);
+    expect(marksOf(undefined, HOME).outsider).toBe(true);
+    expect(turnLetOutsideTextThrough(randomUUID(), HOME)).toBe(true);
+  });
+
+  it('a room file read before a rename is checked again under the chat’s new id', () => {
+    setRoomAttachmentReadSources(() => ({ sources: [], unchanged: () => false }));
+    const [born, now] = [chat, randomUUID()];
+    const read = { kind: 'file-place', tool: 'Read', place: 'room-attachments' } as const;
+    recordPorts().outsider!(born, HOME, { ...read, path: ROOM_FILE }, 'call-1');
+    linkSessionId(born, now);
+    expect(marksOf(now, undefined).outsider).not.toBe(true);
+    recordPorts().readEnded!(now, 'call-1');
+    expect(marksOf(now, undefined).outsider).toBe(true);
+    expect(rowsOf('turn.marked')).toHaveLength(1);
+  });
+
   it.each(READS)('%s: is refused before it runs, with no mark row', (name) => {
     expect(ROWS[name].report).toThrow('could not be marked');
     expect(ROWS[name].written()).toBe(0);
@@ -342,10 +409,19 @@ describe('a chat this process has run no turn of', () => {
     expect(text.match(/sha256:/g)!.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('names the agent the chat’s own record holds, never the caller’s claim', async () => {
-    db.insert(sessionMetadata)
-      .values({ sessionId: chat, createdAt: '2026-01-01T00:00:00.000Z', agentPath: HOME })
-      .run();
+  it.each<[string, () => void]>([
+    [
+      'holds',
+      () =>
+        db
+          .insert(sessionMetadata)
+          .values({ sessionId: chat, createdAt: '2026-01-01T00:00:00.000Z', agentPath: HOME })
+          .run(),
+    ],
+    ['places in its folder', () => setSessionAgentSources({ liveCwd: () => HOME })],
+    ['last launched as', () => noteLaunchHome(chat, HOME)],
+  ])('names the agent the chat’s own record %s, never the caller’s claim', async (_how, place) => {
+    place();
     inARequest(ROWS['a refusal a mark caused'].report);
     await hookAnswer('WebFetch', { url: 'https://example.com/a' });
     inARequest(ROWS['a marked chat’s rename'].report);

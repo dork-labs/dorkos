@@ -40,6 +40,9 @@ import {
   endRuntimeRead,
   markRuntimeRead,
 } from '../../services/core/turn-power/mark-record/tied-reads.js';
+import { markReadBySeveral } from '../../services/core/turn-power/mark-record/several-readers.js';
+import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
+import { launchHomeOf } from '../../services/core/turn-power/turn-rules/launch-home.js';
 import { writeTurnMemoryContext } from './memory-context-port.js';
 import {
   chatHoldsOutsideText,
@@ -126,6 +129,20 @@ function chatHomeOf(db: Db, chatId: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Every agent a chat's reads may be judged by: its launches' own, and the one the chat's record
+ * holds when its last launch goes by that (`LaunchHome.byRecord`).
+ *
+ * @param db - The DorkOS database.
+ * @param chatId - The chat.
+ */
+function readersOfChat(db: Db, chatId: string): readonly (string | undefined)[] | undefined {
+  const launched = launchHomeOf(chatId);
+  if (!launched?.byRecord) return launched?.readers;
+  const recorded = everyIdOf(chatId).map((id) => chatHomeOf(db, id));
+  return [...new Set([...launched.readers, ...recorded])];
 }
 
 /**
@@ -343,11 +360,15 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     },
     chatAgent: (chatId) => chatAgentOf(db, chatId),
     chatFolderAgent: (chatId) => {
-      const home = chatHomeOf(db, chatId);
+      const launched = launchHomeOf(chatId);
+      const home = launched ? launched.home : chatHomeOf(db, chatId);
       if (home === undefined) return undefined;
       const { name, displayName } = meshCore()?.getByPath(home) ?? {};
       return { path: home, ...(name ? { name } : {}), ...(displayName ? { displayName } : {}) };
     },
+    readers: (chatId) => readersOfChat(db, chatId),
+    readByAny: (chatId, homes, source) =>
+      markReadBySeveral(markRunningTurnOutsider, chatId, homes, source),
     notice: writeComputerNotice,
     configWrite: logConfigWrite,
     audit: (input) => recordAudit(input) !== undefined,

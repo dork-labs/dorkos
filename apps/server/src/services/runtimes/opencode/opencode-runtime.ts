@@ -364,6 +364,16 @@ export class OpenCodeRuntime implements AgentRuntime {
 
   // --- Messaging ---
 
+  /** @inheritdoc */
+  launchFolders(sessionId: string, opts?: MessageOpts) {
+    return { cwd: opts?.cwd ?? this.registry.get(sessionId)?.cwd ?? this.modelDirectory };
+  }
+
+  /** One turn's settings: this send's own, else the chat's, tracked or saved. */
+  private turnSettings(sessionId: string, opts?: MessageOpts) {
+    return resolveOpenCodeTurnSettings(this.registry, this.settingsPort, sessionId, opts);
+  }
+
   /**
    * @inheritdoc
    *
@@ -383,13 +393,8 @@ export class OpenCodeRuntime implements AgentRuntime {
   ): AsyncGenerator<StreamEvent> {
     if (opts?.packageCommand && (opts.roomTurn || !this.provider.installedCommands))
       throw new PackageCommandUnavailableError();
-    const saved = await resolveOpenCodeTurnSettings(
-      this.registry,
-      this.settingsPort,
-      sessionId,
-      opts
-    );
-    const cwd = opts?.cwd ?? this.registry.get(sessionId)?.cwd ?? this.modelDirectory;
+    const saved = await this.turnSettings(sessionId, opts);
+    const { cwd } = this.launchFolders(sessionId, opts);
     // Who a room turn is for, which every identity decision below is checked
     // against (DOR-2091). Absent on every turn a room did not trigger.
     const forAgent = turnAgentOf(opts);
@@ -467,13 +472,8 @@ export class OpenCodeRuntime implements AgentRuntime {
     // Settings are resolved the same way a prompt resolves them (registry →
     // persisted store), because the model DorkOS would run the next TURN on is
     // the first rung of the compaction model ladder.
-    const settings = await resolveOpenCodeTurnSettings(
-      this.registry,
-      this.settingsPort,
-      sessionId,
-      opts
-    );
-    const cwd = opts?.cwd ?? this.registry.get(sessionId)?.cwd ?? this.modelDirectory;
+    const settings = await this.turnSettings(sessionId, opts);
+    const { cwd } = this.launchFolders(sessionId, opts);
     yield* this.runOpenCodeTurn(sessionId, cwd, undefined, (dispatch) =>
       dispatchOpenCodeCompaction(dispatch, cwd, settings.model)
     );

@@ -31,8 +31,10 @@ import type {
   MessageOpts,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
+import type { LaunchFolders } from '@dorkos/shared/session-folders';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { turnAgentOf } from '@dorkos/shared/agent-facts';
+import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 
 /** What the seam hands the builder about one send. */
 interface TurnRulesRequest {
@@ -46,8 +48,12 @@ interface TurnRulesRequest {
   permissionCeiling?: TurnPermissionCeiling;
   /** The bound is a continuation's hold, which marks nothing (`MessageOpts.continuationHold`). */
   continuationHold?: true;
-  /** Where the turn stands, for the home its agent-wide marks are read under. */
-  cwd?: string;
+  /** Where the turn launches, for the home its agent-wide marks are read under. */
+  cwd: string;
+  /** Where its DorkOS tools' identity is read from, when that is not `cwd`. */
+  toolsCwd?: string;
+  /** Set when the turn can read what an earlier one left running (`LaunchFolders.carriesReads`). */
+  carriesReads?: { sentCwd?: string };
   /** The agent the turn is dispatched as, when a server path names one. */
   forAgent?: string;
   /** Whether nobody can answer a card in this turn. */
@@ -99,6 +105,19 @@ export function setTurnRulesAttach(next: TurnRulesAttach | null): void {
   attach = next;
 }
 
+/**
+ * Where a turn launches, as its own runtime says: each has its own default folder. A stand-in that
+ * does not say launches in the chat's folder, else the server's default.
+ */
+async function launchFoldersOf(
+  runtime: AgentRuntime,
+  sessionId: string,
+  opts: MessageOpts | undefined
+): Promise<LaunchFolders> {
+  if (runtime.launchFolders) return runtime.launchFolders(sessionId, opts);
+  return { cwd: opts?.cwd ?? runtime.getSessionCwd?.(sessionId) ?? DEFAULT_CWD };
+}
+
 /** Hold one turn's object, or refuse the turn. */
 async function holdOrRefuse(
   runtime: AgentRuntime,
@@ -109,7 +128,7 @@ async function holdOrRefuse(
   const runId = opts?.runId;
   if (runId === undefined || runId.length === 0) throw new TurnRulesRefusedError('no run record');
   try {
-    const cwd = opts?.cwd ?? opts?.roomTurn?.cwd ?? runtime.getSessionCwd?.(sessionId);
+    const folders = await launchFoldersOf(runtime, sessionId, opts);
     const forAgent = turnAgentOf(opts);
     return await attach({
       computerId: COMPUTER_ID,
@@ -119,7 +138,7 @@ async function holdOrRefuse(
         ? { permissionCeiling: opts.permissionCeiling }
         : {}),
       ...(opts?.continuationHold === true ? { continuationHold: true as const } : {}),
-      ...(cwd ? { cwd } : {}),
+      ...folders,
       ...(forAgent !== undefined ? { forAgent } : {}),
       unattended: opts?.unattended === true,
     });

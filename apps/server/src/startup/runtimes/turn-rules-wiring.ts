@@ -22,6 +22,7 @@ import {
 } from '../../services/core/turn-power/running-turn-marks.js';
 import { marksOf } from '../../services/core/turn-power/turn-levels.js';
 import { marksNow } from '../../services/core/turn-power/turn-rules/held-marks.js';
+import { noteLaunchHome } from '../../services/core/turn-power/turn-rules/launch-home.js';
 import {
   buildTurnRules,
   TURN_RULES_LEASE_MS,
@@ -54,15 +55,14 @@ import { turnToolList } from './turn-tool-list.js';
  * @param request - The send, as the registration seam hands it.
  */
 function holdFollowedTurn(
-  request: Parameters<TurnRulesAttach>[0] & Pick<TurnRulesInput, 'tools'>
+  request: Omit<Parameters<TurnRulesAttach>[0], 'cwd' | 'toolsCwd' | 'carriesReads'> &
+    Pick<TurnRulesInput, 'tools' | 'home'>
 ): ReturnType<typeof holdTurnRulesForRun> {
-  const { sessionId, runId, cwd, forAgent } = request;
-  const home = homeOf(resolveAgentHome(cwd, forAgent));
+  const { sessionId, runId, home } = request;
   const hold = holdTurnRulesForRun(
     buildTurnRules({
       ...request,
       chatIds: everyIdOf(sessionId),
-      ...(home !== undefined ? { home } : {}),
       heldTools: toolsHeldInAMarkedTurn(),
     }),
     TURN_RULES_LEASE_MS
@@ -75,11 +75,31 @@ function holdFollowedTurn(
   return hold;
 }
 
-/** {@link holdFollowedTurn}, with the list of tools the turn is shown computed first. */
-const attachTurn: TurnRulesAttach = async (request) => {
-  const { sessionId, cwd, forAgent } = request;
-  const tools = await turnToolList(resolveAgentHome(cwd, forAgent), sessionId);
-  return holdFollowedTurn({ ...request, ...(tools ? { tools } : {}) });
+/**
+ * {@link holdFollowedTurn} for the agent the turn launches as, with the list of tools it is shown
+ * computed first. Who that is, if anyone, is kept for what the turn reads ({@link noteLaunchHome}).
+ */
+const attachTurn: TurnRulesAttach = async ({
+  cwd,
+  toolsCwd = cwd,
+  carriesReads,
+  forAgent,
+  ...request
+}) => {
+  const { sessionId } = request;
+  const home = homeOf(resolveAgentHome(cwd, forAgent));
+  const tools = await turnToolList(resolveAgentHome(toolsCwd, forAgent), sessionId);
+  const hold = holdFollowedTurn({
+    ...request,
+    ...(home !== undefined ? { home } : {}),
+    ...(tools ? { tools } : {}),
+  });
+  const also = carriesReads && {
+    sent: homeOf(resolveAgentHome(carriesReads.sentCwd, forAgent)),
+    named: forAgent !== undefined,
+  };
+  noteLaunchHome(sessionId, home, also);
+  return hold;
 };
 
 /**

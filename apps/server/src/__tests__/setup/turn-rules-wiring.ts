@@ -20,6 +20,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
+import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { attachTurnRules } from '../../services/core/runtime-seam/attach-turn-rules.js';
 import { wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
 
@@ -57,11 +58,14 @@ export function holdTestTurnRules(turn: {
   cwd?: string;
   tools?: Omit<TurnRulesTools, 'held'>;
 }): ReturnType<typeof hold> {
+  const { cwd, ...rest } = turn;
+  const home = homeOf(resolveAgentHome(cwd));
   return hold({
     computerId: 'local',
     unattended: false,
     tools: NOTHING_HIDDEN,
-    ...turn,
+    ...rest,
+    ...(home !== undefined ? { home } : {}),
   });
 }
 

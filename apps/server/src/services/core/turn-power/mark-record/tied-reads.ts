@@ -10,6 +10,7 @@
  *
  * @module services/core/turn-power/mark-record/tied-reads
  */
+import { firstIdOf } from '../chat-outside-words.js';
 import type { ReadMarkSource } from './mark-source.js';
 import { roomFileReadSources } from './own-room-words.js';
 
@@ -28,10 +29,11 @@ interface TiedRead {
 /** A bound on reads left waiting by calls that never ended, far above one turn's calls. */
 const MAX_TIED_READS = 1_000;
 
-/** Tied reads by chat and tool call, until the call ends. */
+/** Tied reads by the chat's first id, which a rename keeps, and the tool call. */
 const tiedReads = new Map<string, TiedRead>();
 
-const keyOf = (sessionId: string, callId: string): string => JSON.stringify([sessionId, callId]);
+const keyOf = (sessionId: string, callId: string): string =>
+  JSON.stringify([firstIdOf(sessionId), callId]);
 
 /**
  * Mark a turn for one of its runtime's own reads.
@@ -84,5 +86,5 @@ export function endRuntimeRead(mark: Mark, sessionId: string, callId: string): v
   } catch {
     // A check that cannot run counts as a changed file.
   }
-  if (!same) mark(tied.sessionId, tied.agentPath, tied.source);
+  if (!same) mark(sessionId, tied.agentPath, tied.source);
 }

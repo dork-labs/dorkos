@@ -103,6 +103,17 @@ export interface RecordPorts {
    * Activity line calls it. Never the record's word, and never who the run acts as.
    */
   chatFolderAgent?: (chatId: string) => (Partial<RecordAgent> & { path: string }) | undefined;
+  /**
+   * Every agent a chat's reads on this Mac may be judged by, from its launches' own identity checks:
+   * homes, `undefined` for nobody. No list when the chat has launched no turn here.
+   */
+  readers?: (chatId: string) => readonly (string | undefined)[] | undefined;
+  /** A read whose reader is one of several: it takes the strict side of each. */
+  readByAny?: (
+    chatId: string,
+    homes: readonly (string | undefined)[],
+    source: ReadMarkSource | undefined
+  ) => void;
   /** The agent directory: a record's agent actor by its id, or `undefined` when unknown. */
   agentOf?: (agentId: string) => RecordAgent | undefined;
   /** The Activity feed. */

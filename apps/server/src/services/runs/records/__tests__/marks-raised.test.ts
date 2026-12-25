@@ -100,6 +100,24 @@ describe('a runtime’s own read', () => {
     expect(outsider.mock.calls.at(-1)![1]).toBeUndefined();
   });
 
+  it('goes by who its chat launched as', () => {
+    const [readers, readByAny] = [vi.fn(), vi.fn()];
+    setRecordPorts({ readers, readByAny });
+    for (const answer of [[undefined], ['/agents/launched'], undefined]) {
+      readers.mockReturnValue(answer);
+      reportOutsideRead(CHAT, WEB);
+      reportClearedRead(CHAT);
+    }
+    expect(readers).toHaveBeenCalledWith(CHAT);
+    const homes = [undefined, '/agents/launched', HOME];
+    expect(outsider.mock.calls.map(([, home]) => home)).toEqual(homes);
+    expect(clearedRead.mock.calls.map(([, home]) => home)).toEqual(homes);
+    expect(readByAny).not.toHaveBeenCalled();
+    readers.mockReturnValue(homes);
+    reportOutsideRead(CHAT, WEB);
+    expect(readByAny.mock.calls).toEqual([[CHAT, homes, WEB]]);
+  });
+
   it('follows that agent’s own Outside text setting, as when the launch passed its home', () => {
     const chat = randomUUID();
     db.update(turnRuns).set({ sessionId: chat, agentId: null }).where(eq(turnRuns.id, runId)).run();

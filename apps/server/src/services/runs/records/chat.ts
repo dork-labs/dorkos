@@ -52,9 +52,10 @@ export function writeMark(
     const given = raised.source;
     const source = (given?.kind === 'tool' ? { ...given, kind: 'unknown' } : given) as
       ReadMarkSource | undefined;
-    const agentPath = readerHome(record, ports, ctx);
+    const readers = readersOf(record, ports, ctx);
+    if (readers.length > 1) portOf(ports, 'readByAny', kind)(chatId, readers, source);
     // What makes a read trusted, or ties it to a room's post, is only this Mac's own to say.
-    outsider(chatId, agentPath, ctx.local ? source : claimless(source), raised.callId);
+    else outsider(chatId, readers[0], ctx.local ? source : claimless(source), raised.callId);
     return true;
   }
   if (raised.mark === 'read_ended') {
@@ -66,7 +67,7 @@ export function writeMark(
   if (raised.mark === 'cleared_read') {
     const clearedRead = portOf(ports, 'clearedRead', kind);
     if (chatId === undefined) return false;
-    clearedRead(chatId, readerHome(record, ports, ctx));
+    clearedRead(chatId, readersOf(record, ports, ctx)[0]);
     return true;
   }
   const roomWords = portOf(ports, 'roomWords', kind);
@@ -75,13 +76,18 @@ export function writeMark(
   return true;
 }
 
-/** Whose trusted sources and "Outside text" setting a read goes by: its run's agent, else its folder's. */
-function readerHome(
+/**
+ * Whose trusted sources and "Outside text" setting a read goes by: on this Mac, who the chat launched
+ * as; elsewhere, the run's agent, else the agent whose folder it runs in. Never empty.
+ */
+function readersOf(
   record: ComputerRecordOf<'mark_raised'>,
   ports: RecordPorts,
   ctx: RecordContext
-): string | undefined {
-  return (agentOfRecord(record, ports) ?? folderAgentOfRun(record, ports, ctx))?.path;
+): readonly (string | undefined)[] {
+  const agent = agentOfRecord(record, ports) ?? folderAgentOfRun(record, ports, ctx);
+  const launched = ctx.local && ctx.run ? ports.readers?.(ctx.run.sessionId) : undefined;
+  return launched ?? [agent?.path];
 }
 
 /** A source without what the trusted-source check reads: another computer's read always marks. */
@@ -108,7 +114,8 @@ function claimless(source: ReadMarkSource | undefined): ReadMarkSource | undefin
 /**
  * A tool call a gate on the computer refused because the turn is marked. The
  * turn and its agent are the run's, from the space's own run record and
- * directory, so a record with no run writes nothing.
+ * directory, or for a run with no agent the agent whose folder it runs in, so
+ * a record with no run writes nothing.
  *
  * @param record - The checked record.
  * @param ports - The registered ports.
@@ -122,7 +129,7 @@ export function writeMarkRefused(
 ): boolean {
   const markRefused = portOf(ports, 'markRefused', record.kind);
   if (!ctx.run) return false;
-  const agentPath = agentOfRecord(record, ports)?.path;
+  const agentPath = (agentOfRecord(record, ports) ?? folderAgentOfRun(record, ports, ctx))?.path;
   const turn = { sessionId: ctx.run.sessionId, ...(agentPath !== undefined ? { agentPath } : {}) };
   markRefused(turn, record.toolRef, record.gate);
   return true;

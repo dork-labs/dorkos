@@ -33,6 +33,8 @@ import { permissionActions } from '../../../../core/permissions/index.js';
 import { RuntimeRegistry } from '../../../../core/runtime-registry.js';
 import { composeCapabilityRegistryForDocs } from '../../../../core/self-description/dorkos-registry.js';
 import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
+import { noteSwitchRead } from '../../../../core/turn-power/mark-record/switch-reads.js';
+import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
 import { markRunningTurnOutsider } from '../../../../core/turn-power/turn-levels.js';
 import { contentOf, tiedToAuthor } from '../../../../extensions/pin/path-trust-writers.js';
 import { setTurnMarkReads } from '../../../shared/policy/turn-marks-held.js';
@@ -124,6 +126,7 @@ afterEach(async () => {
   for (const process of cli.processes) process.endStream();
   db.$client.close();
   resetPermissionGate();
+  resetLiveOutsiderTurns();
   clearTestHomes();
   vi.unstubAllEnvs();
   fs.rmSync(scratch, { recursive: true, force: true });
@@ -228,15 +231,21 @@ async function writeThroughGates(file: string): Promise<'held' | 'written'> {
   return 'written';
 }
 
+/** A folder a person linked, as the link file records it. */
+function linkedFolder(): string {
+  const linked = path.join(scratch, 'work', 'sample-plugin');
+  const links = path.join(scratch, 'dork', DEV_LINKS_FILE);
+  fs.mkdirSync(linked, { recursive: true });
+  fs.mkdirSync(path.dirname(links), { recursive: true });
+  const link = { name: 'sample-plugin', type: 'plugin', scope: 'global', linkedVia: 'app' };
+  const at = { slot: linked, target: linked, linkedAt: '2026-11-21T00:00:00.000Z' };
+  fs.writeFileSync(links, JSON.stringify({ version: 1, links: [{ ...link, ...at }] }));
+  return linked;
+}
+
 describe('a turn in a process a note started', () => {
   it('writes freely until a mark lands while it runs, which holds its next call', async () => {
-    const linked = path.join(scratch, 'work', 'sample-plugin');
-    const links = path.join(scratch, 'dork', DEV_LINKS_FILE);
-    fs.mkdirSync(linked, { recursive: true });
-    fs.mkdirSync(path.dirname(links), { recursive: true });
-    const link = { name: 'sample-plugin', type: 'plugin', scope: 'global', linkedVia: 'app' };
-    const at = { slot: linked, target: linked, linkedAt: '2026-11-21T00:00:00.000Z' };
-    fs.writeFileSync(links, JSON.stringify({ version: 1, links: [{ ...link, ...at }] }));
+    const linked = linkedFolder();
     const folder = path.join(home, '.dork/extensions/demo');
     const files = [path.join(folder, 'index.ts'), path.join(linked, 'index.ts')];
 
@@ -254,6 +263,47 @@ describe('a turn in a process a note started', () => {
     cli.latest!.answer(cli.latest!.inbox[0]!.uuid);
     await turn;
     expectNoteThenMessage(1);
+  });
+});
+
+describe('a turn sent with no folder goes by the folder it launches in', () => {
+  it.each([
+    ['holds the agent’s setup when another of its chats read outside text', true, 'held'],
+    ['leaves the setup open when none did', false, 'written'],
+  ] as const)('%s', async (_name, readBefore, answer) => {
+    const linked = path.join(linkedFolder(), 'index.ts');
+    permissions = { filesAndCommands: 'autonomy', areas: {} };
+    if (readBefore) noteSwitchRead(randomUUID(), home, 'off');
+    vi.mocked(query).mockImplementationOnce(((args: Parameters<typeof cli.query>[0]) => {
+      const started = cli.query(args);
+      cli.latest!.goSilent();
+      return started;
+    }) as unknown as typeof query);
+    const chat = randomUUID();
+    const turn = send(chat, { cwd: undefined, permissionMode: 'bypassPermissions' });
+    await vi.waitFor(() => expect(cli.latest?.inbox).toHaveLength(1));
+    expect(cli.latest!.options.cwd).toBe(home);
+    // The folder setup of an agent at Full opens at launch, which tells it so.
+    const setupOpen = JSON.stringify(cli.latest!.options.systemPrompt).includes('<own_folder>');
+    expect({
+      miniApp: await writeThroughGates(path.join(home, '.dork/extensions/demo/index.ts')),
+      folderSetup: setupOpen ? 'written' : 'held',
+      linkedFolder: await writeThroughGates(linked),
+    }).toEqual({ miniApp: answer, folderSetup: answer, linkedFolder: answer });
+    cli.latest!.answer(cli.latest!.inbox[0]!.uuid);
+    await turn;
+  });
+});
+
+describe('a turn sent with another folder', () => {
+  it('is shown the tools of the agent its chat stands with', async () => {
+    permissions = { areas: { rooms: 'blocked' } };
+    const elsewhere = path.join(scratch, 'elsewhere');
+    fs.mkdirSync(elsewhere);
+    await send(coldChat(), { cwd: elsewhere });
+    expect(cli.latest!.options.cwd).toBe(elsewhere);
+    expect(toolsShown()).toContain('tasks_create');
+    expect(toolsShown()).not.toContain('merge_to_room_main');
   });
 });
 
