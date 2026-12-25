@@ -17,7 +17,15 @@ import { NpmLibrarySchema } from './marketplace-door-schemas.js';
 /** One clash an install would meet. Mirrors `ConflictReport`. */
 export const ConflictReportSchema = z.object({
   level: z.enum(['error', 'warning']),
-  type: z.enum(['package-name', 'slot', 'skill-name', 'task-name', 'cron-collision', 'adapter-id']),
+  type: z.enum([
+    'package-name',
+    'slot',
+    'skill-name',
+    'task-name',
+    'cron-collision',
+    'adapter-id',
+    'extension-scope',
+  ]),
   description: z.string(),
   conflictingPackage: z.string().optional(),
 });

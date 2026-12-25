@@ -7,6 +7,14 @@
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { noopLogger } from '@dorkos/shared/logger';
+import { listeningServer } from '@dorkos/test-utils/listening-server';
+import request from '@dorkos/test-utils/supertest';
+import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { composeRegistry } from '../../../services/core/capabilities/index.js';
+import { marketplaceDoorsDomain } from '../../../services/marketplace/doors/marketplace-door-capabilities.js';
+import type { MarketplaceMcpDeps } from '../../../services/marketplace-mcp/marketplace-mcp-tools.js';
+import { createCapabilitiesInvokeRoutes } from '../../capabilities-invoke.js';
 import { BoundaryError } from '../../../lib/boundary.js';
 import { MarketplaceNotFoundError } from '../../../services/marketplace/package-resolver.js';
 import { GitRemoteUnreachableError } from '../../../services/marketplace/lib/git/git-tree.js';
@@ -45,6 +53,29 @@ function staged(files: Record<string, string> = {}): string {
 }
 
 const detail = () => h.get('/packages/sample-plugin');
+
+// The capability's other door, over whichever installer the running test has.
+const marketplaceDeps = {
+  get installer() {
+    return h.installer;
+  },
+} as unknown as MarketplaceMcpDeps;
+const invokeServer = listeningServer(
+  honoGroupListener([
+    {
+      path: '/api/capabilities',
+      routes: createCapabilitiesInvokeRoutes(
+        composeRegistry([marketplaceDoorsDomain], { logger: noopLogger, marketplaceDeps })
+      ),
+    },
+  ])
+);
+
+/** Read the same package through `/invoke`. */
+const invoked = () =>
+  request(invokeServer)
+    .post('/api/capabilities/marketplace.read_package/invoke')
+    .send({ name: 'sample-plugin' });
 
 describe('GET /packages/:name', () => {
   it('returns manifest, packagePath and the content hash an approval binds', async () => {
@@ -168,6 +199,15 @@ describe('GET /packages/:name', () => {
     expect(res.headers['content-type']).toContain('application/problem+json');
     const { type: _type, title: _title, ...said } = res.body;
     expect(said).toEqual(problem);
+    const other = await invoked();
+    expect([other.status, other.body]).toEqual([res.status, res.body]);
+  });
+
+  it('answers the same detail through invoke', async () => {
+    staged({ 'README.md': '# Hi' });
+    const [rest, other] = [await detail(), await invoked()];
+    expect([rest.status, other.status]).toEqual([200, 200]);
+    expect(other.body).toEqual(rest.body);
   });
 
   it('refuses a repeated marketplace before anything is fetched', async () => {
@@ -197,6 +237,12 @@ describe('GET /packages/:name', () => {
 
 describe('POST /packages/:name/previews', () => {
   const preview = (body: object = {}) => h.post('/packages/sample-plugin/previews', body);
+
+  it('refuses a request with no body, and previews nothing', async () => {
+    const res = await request(h.server).post('/api/marketplace/packages/sample-plugin/previews');
+    expect([res.status, res.body.code]).toEqual([400, 'invalid_request']);
+    expect(h.installer.preview).not.toHaveBeenCalled();
+  });
 
   it('returns the preview, and what an install is held to', async () => {
     const pkgDir = staged({ 'run.sh': 'echo hi' });
