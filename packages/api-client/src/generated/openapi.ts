@@ -15155,6 +15155,13 @@ export interface components {
             restored?: boolean;
             /** @enum {boolean} */
             packageCommandRestored?: true;
+            restoredFrom?: {
+                /** @enum {string} */
+                why: "lost_contact" | "computer_restarted";
+                computerName?: string;
+            };
+            /** @enum {boolean} */
+            answeredLate?: true;
         };
         QueuedWaitingOn: {
             /** @enum {string} */
@@ -17745,6 +17752,7 @@ export interface components {
             waitingOnPerson: boolean;
             ending: components["schemas"]["RunEnding"];
             notice: components["schemas"]["RunNotice"];
+            computerName?: string;
             runtimeTurnRef: number | null;
             warnings: components["schemas"]["SessionLaunchWarning"][];
             createdAt: string;
@@ -17758,7 +17766,7 @@ export interface components {
         /** @enum {string|null} */
         RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | "lost_contact" | null;
         /** @enum {string|null} */
-        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | null;
+        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | "lost_contact_unknown" | "computer_restarted" | "waiting_on_computer" | null;
         ChatWakes: {
             watching: {
                 id: string;
@@ -20960,7 +20968,7 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused" | "clock-ahead";
                 /** Format: date-time */
                 at: string;
                 count?: number;
