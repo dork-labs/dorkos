@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { createTestDb } from '@dorkos/test-utils/db';
+import type { StreamEvent } from '@dorkos/shared/types';
 import { initBoundary } from '../../../../lib/boundary.js';
 import { initConfigManager } from '../../../core/config-manager.js';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
@@ -51,8 +52,14 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
+/** What a test does the moment the runtime says it is ready, and whether a Stop was pressed. */
+interface AtReady {
+  then?: (sessionId: string) => void;
+  stopAsked?: () => boolean;
+}
+
 /** Send one message whose start is recorded, or dropped, when the test says so. */
-async function send(persistent: boolean) {
+async function send(persistent: boolean, atReady: AtReady = {}) {
   initConfigManager(join(root, 'dork')).setDot('runtimes.claudeCode.persistentSession', persistent);
   runtime = throughTestSeam(new ClaudeCodeRuntime(join(root, 'dork'), home));
   const settings = new RuntimeRegistry();
@@ -67,18 +74,23 @@ async function send(persistent: boolean) {
     record = resolve;
     drop = reject;
   });
-  const proceed = vi.fn(() => start);
+  const proceed = vi.fn(() => {
+    atReady.then?.(sessionId);
+    return start;
+  });
+  const shown: StreamEvent[] = [];
   const turn = (async () => {
-    for await (const _ of runtime.sendMessage(sessionId, 'when is high tide?', {
+    for await (const event of runtime.sendMessage(sessionId, 'when is high tide?', {
       cwd: home,
-      dispatchHold: { proceed, hold: () => false },
-    }));
+      dispatchHold: { proceed, hold: () => false, stopAsked: atReady.stopAsked },
+    }))
+      shown.push(event);
   })();
   turn.catch(() => undefined);
   await vi.waitFor(() => expect(proceed).toHaveBeenCalledOnce(), 10_000);
   // Time enough for words that did not wait to have gone out.
   await new Promise((resolve) => setTimeout(resolve, 200));
-  return { record, drop, turn };
+  return { record, drop, turn, shown };
 }
 
 const wordsSent = () =>
@@ -101,5 +113,33 @@ describe.each([
     drop(new Error('dropped'));
     await expect(turn).rejects.toThrow('dropped');
     expect(query).not.toHaveBeenCalled();
+  }, 20_000);
+
+  it('sends nothing when a Stop was pressed by the time it asks', async () => {
+    const { record, turn, shown } = await send(persistent, { stopAsked: () => true });
+    record();
+    await turn;
+    expect(wordsSent()).toEqual([]);
+    expect(shown).toContainEqual({
+      type: 'session_status',
+      data: expect.objectContaining({ terminalReason: 'stopped_before_start' }),
+    });
+  }, 20_000);
+
+  // Main before DOR-5295 answers these the same.
+  it('finds no turn to steer or interrupt while it waits, and still sends the words', async () => {
+    let steered: unknown;
+    let stopped: unknown;
+    const { record, turn } = await send(persistent, {
+      then: (sessionId) => {
+        steered = runtime.deliverIntoTurn(sessionId, 'and low tide?', { mode: 'steer' });
+        stopped = runtime.interruptQuery(sessionId);
+      },
+    });
+    expect(await steered).toMatchObject({ delivered: false, reason: 'no-open-turn' });
+    expect(await stopped).toMatchObject({ outcome: 'not-running' });
+    record();
+    await turn;
+    expect(wordsSent()).toEqual([expect.stringContaining('when is high tide?')]);
   }, 20_000);
 });

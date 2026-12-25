@@ -120,6 +120,10 @@ async function gettingReady(content: string): Promise<void> {
 
 const lifecycle = () => getOrCreateProjector(sessionId, HOME).getStatus().lifecycle;
 const events = () => getOrCreateProjector(sessionId, HOME).replayFrom(0);
+const runs = () =>
+  db.all<{ status: string; ending: string | null; endedAt: string | null }>(
+    sql`select status, ending, ended_at as endedAt from turn_runs order by rowid`
+  );
 const waitingRows = () =>
   db
     .select()
@@ -198,6 +202,28 @@ describe('a turn whose start cannot be saved', () => {
     await vi.waitFor(() => expect(heard).toEqual(['and low tide?']));
   });
 
+  // Everything is written and only the commit fails: the start was rolled back with it.
+  it('ends the run when the commit of its start fails', async () => {
+    db.run(sql`create table tide_parent (id text primary key)`);
+    db.run(
+      sql`create table tide_child (p text references tide_parent(id) deferrable initially deferred)`
+    );
+    let commits = 0;
+    db.$client.function('tide_first', () => (commits++ === 0 ? 1 : 0));
+    db.run(sql`create trigger tide_full after update on turn_runs
+      when new.status = 'started' and tide_first() = 1
+      begin insert into tide_child values ('none'); end`);
+    await say('when is high tide?');
+    await vi.waitFor(() => expect(runs()[0]).toMatchObject({ endedAt: expect.any(String) }));
+    expect(runs()).toEqual([expect.objectContaining({ status: 'cancelled' })]);
+    expect(heard).toEqual([]);
+    expect(events()).toContainEqual(NOT_SENT);
+
+    await say('and low tide?');
+    await vi.waitFor(() => expect(runs()[1]).toMatchObject({ ending: 'completed' }));
+    expect(heard).toEqual(['and low tide?']);
+  });
+
   // As a full disk does: nothing about the turn can be written, or deleted.
   it('keeps the words in the chat and does not try again when nothing can be written', async () => {
     const diskFreed = startsCannotBeSaved();
@@ -273,11 +299,6 @@ it('writes a stopped turn’s run as ended, never as one that ran', async () => 
   await interruptSessionChat(sessionId);
   ready();
   await vi.waitFor(() => expect(lifecycle()).toBe('interrupted'));
-  await vi.waitFor(() => {
-    const [run] = db.all<{ status: string; ending: string }>(
-      sql`select status, ending from turn_runs`
-    );
-    expect(run).toMatchObject({ status: 'ended' });
-    expect(run!.ending).not.toBe('completed');
-  });
+  await vi.waitFor(() => expect(runs()[0]).toMatchObject({ status: 'ended' }));
+  expect(runs()[0]!.ending).not.toBe('completed');
 });
