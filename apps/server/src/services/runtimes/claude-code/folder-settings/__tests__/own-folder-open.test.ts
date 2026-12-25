@@ -5,7 +5,7 @@
  *
  * @vitest-environment node
  */
-import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import type { Options, StopHookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,6 +56,8 @@ import {
   resolveOwnFolderOpen,
   type OwnFolderTurn,
 } from '../own-folder-open.js';
+import { setOwnFolderWriter, type OwnFolderLine } from '../own-folder-watch.js';
+import { createStopHook } from '../../tool-gate/stop-hook.js';
 
 const turn = (over: Partial<OwnFolderTurn> = {}): OwnFolderTurn => ({
   home: '/agents/media',
@@ -204,10 +206,40 @@ describe('prepareOwnFolder (Security M1 and M2 on #3319)', () => {
     const result = await prepareOwnFolder(options, {
       ...turn({ home }),
       accountRoot: account,
+      agentName: 'Mailroom',
       grants,
     });
     return { options, result, deny: denyOf(options) };
   };
+
+  it('writes a change made in a turn the agent started itself, by its home', async () => {
+    const lines: OwnFolderLine[] = [];
+    setOwnFolderWriter(async (line) => lines.push(line) > 0);
+    try {
+      const { result } = await launch();
+      // The launch's one Stop hook runs for every turn of its warm process, so a turn a timer or
+      // background work starts ends here too, with no run opened for it.
+      const stop = createStopHook({ pendingTimers: 0 }, result.atTurnEnd);
+      const end = () =>
+        stop({ hook_event_name: 'Stop' } as StopHookInput, undefined, {
+          signal: new AbortController().signal,
+        });
+      await end();
+      expect(lines).toEqual([]);
+      fs.writeFileSync(path.join(home, '.mcp.json'), '{}');
+      await end();
+      expect(lines).toEqual([
+        expect.objectContaining({
+          did: 'changed its own folder setup: .mcp.json',
+          agentPath: home,
+          agentName: 'Mailroom',
+          sessionId: 'chat-1',
+        }),
+      ]);
+    } finally {
+      setOwnFolderWriter(undefined);
+    }
+  });
 
   it("leaves a room turn's own copy out of the data-folder rules, and its neighbour in (DOR-5640)", async () => {
     const worktrees = path.join(dork.home, 'rooms', 'R1', 'worktrees');

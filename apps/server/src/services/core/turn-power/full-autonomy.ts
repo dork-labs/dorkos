@@ -283,17 +283,10 @@ export interface FullAction {
   facts?: Record<string, unknown>;
 }
 
-/**
- * Write the one Activity line for something a chat at Full autonomy did that a chat below Full
- * is held or refused for (the owner's rule: Full has no limits, and the record is how a person
- * finds it afterwards). Never throws.
- *
- * @param action - What it did, the limit it went past, and who did it.
- */
-export function recordFullAction(action: FullAction): void {
-  if (!activity) return;
+/** The Activity row for one {@link FullAction}. */
+function fullActionRow(action: FullAction): Parameters<ActivityService['emit']>[0] {
   const who = action.agentName ?? 'An agent';
-  void activity.emit({
+  return {
     actorType: 'agent',
     ...(action.agentPath ? { actorId: action.agentPath } : {}),
     actorLabel: who,
@@ -313,5 +306,31 @@ export function recordFullAction(action: FullAction): void {
       ...(action.agentPath ? { agentPath: action.agentPath } : {}),
       ...(action.sessionId ? { sessionId: action.sessionId } : {}),
     },
-  });
+  };
+}
+
+/**
+ * Write the one Activity line for something a chat at Full autonomy did that a chat below Full
+ * is held or refused for (the owner's rule: Full has no limits, and the record is how a person
+ * finds it afterwards). Never throws.
+ *
+ * @param action - What it did, the limit it went past, and who did it.
+ */
+export function recordFullAction(action: FullAction): void {
+  void activity?.emit(fullActionRow(action));
+}
+
+/**
+ * Write the same line as {@link recordFullAction} and say whether it was saved, for a caller
+ * that tries again when it was not. Never throws.
+ *
+ * @param log - The Activity log.
+ * @param action - What it did, the limit it went past, and who did it.
+ * @returns Whether the line was written.
+ */
+export function saveFullAction(
+  log: Pick<ActivityService, 'tryEmit'>,
+  action: FullAction
+): Promise<boolean> {
+  return log.tryEmit(fullActionRow(action));
 }

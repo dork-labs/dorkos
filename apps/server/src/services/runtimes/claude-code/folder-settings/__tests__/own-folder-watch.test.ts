@@ -9,27 +9,25 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ComputerRecord } from '@dorkos/shared/computer-records';
-import {
-  setLiveRunRead,
-  setRecordSinkSlot,
-} from '../../../../core/record-producer/record-producer.js';
+import { createTestDb } from '@dorkos/test-utils/db';
+import type { ActivityItem } from '@dorkos/shared/activity-schemas';
+import { ActivityService } from '../../../../record/activity/activity-service.js';
+import { saveFullAction } from '../../../../core/turn-power/full-autonomy.js';
 import {
   changedPaths,
   observeOwnFolder,
   resetOwnFolderWatch,
   snapshotOwnFolder,
 } from '../../../shared/policy/own-folder.js';
-import { CLAUDE_SETUP, noteOwnFolderChanges } from '../own-folder-watch.js';
+import { CLAUDE_SETUP, noteOwnFolderChanges, setOwnFolderWriter } from '../own-folder-watch.js';
 
-const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 let home: string;
-/** The records the watch reported, as the facts sink took them. */
-let records: ComputerRecord[];
-const watch = () => ({ home, sessionId: 'chat-1' });
-/** The one line reported, by what it says it did. */
-const did = () =>
-  records.map((record) => (record.kind === 'full_action' ? record.did : record.kind));
+/** The Activity rows saved, through the writer startup hands in. No test here has a live run. */
+let rows: ActivityItem[];
+/** How many of the next writes fail, as a locked database would. */
+let failing: number;
+const watch = () => ({ home, agentName: 'Media Manager', sessionId: 'chat-1' });
+const did = () => rows.map((row) => row.resourceLabel);
 
 function write(rel: string, body: string): void {
   const file = path.join(home, rel);
@@ -42,36 +40,46 @@ beforeEach(() => {
   write('.claude/settings.json', '{}');
   write('.agents/skills/x/SKILL.md', 'skill');
   resetOwnFolderWatch();
-  records = [];
-  setRecordSinkSlot({ record: (record) => void records.push(record) });
-  setLiveRunRead((chatId) =>
-    chatId === 'chat-1' ? { runId: 'run-1', actor: { kind: 'agent', agentId: AGENT } } : undefined
-  );
+  rows = [];
+  failing = 0;
+  const activity = new ActivityService(createTestDb());
+  activity.observe((row) => rows.push(row));
+  setOwnFolderWriter(async (line) => {
+    if (failing > 0) {
+      failing -= 1;
+      return false;
+    }
+    return saveFullAction(activity, line);
+  });
 });
 
 afterEach(() => {
-  setRecordSinkSlot(undefined);
-  setLiveRunRead(undefined);
+  setOwnFolderWriter(undefined);
   fs.rmSync(home, { recursive: true, force: true });
 });
 
 describe('noteOwnFolderChanges', () => {
   it('only remembers the first look', async () => {
     await noteOwnFolderChanges(watch(), 'launch');
-    expect(records).toEqual([]);
+    expect(rows).toEqual([]);
   });
 
   it('keeps separate setup selections in one home and recognizes its other spelling', async () => {
     const alias = path.join(home, 'alias');
+    const other: string[][] = [];
+    const lookAtOther = (at: string) =>
+      observeOwnFolder(at, ['other.txt'], async (changed) => other.push(changed) > 0);
     fs.symlinkSync(home, alias, 'junction');
     write('.mcp.json', '{}');
     write('other.txt', 'before');
     await noteOwnFolderChanges(watch(), 'launch');
-    expect(await observeOwnFolder(alias, ['other.txt'])).toEqual([]);
+    await lookAtOther(alias);
+    expect(other).toEqual([]);
     write('other.txt', 'after');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(records).toEqual([]);
-    expect(await observeOwnFolder(home, ['other.txt'])).toEqual(['other.txt']);
+    expect(rows).toEqual([]);
+    await lookAtOther(home);
+    expect(other).toEqual([['other.txt']]);
     fs.rmSync(path.join(home, '.mcp.json'));
     await noteOwnFolderChanges(watch(), 'turn-end');
     expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
@@ -82,25 +90,51 @@ describe('noteOwnFolderChanges', () => {
     write('.claude/hooks/source-guard.py', 'print(1)');
     write('.claude/settings.json', '{"hooks":{}}');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(records).toEqual([
+    expect(rows).toEqual([
       expect.objectContaining({
-        kind: 'full_action',
-        actor: { kind: 'agent', agentId: AGENT },
-        runId: 'run-1',
-        chatId: 'chat-1',
-        actionId: 'files.own-folder',
-        did: 'changed its own folder setup: .claude/hooks/source-guard.py, .claude/settings.json',
-        facts: expect.objectContaining({ changedCount: 2, seenAt: 'turn-end' }),
+        eventType: 'agent.full_action',
+        resourceId: 'files.own-folder',
+        actorId: home,
+        actorLabel: 'Media Manager',
+        resourceLabel:
+          'changed its own folder setup: .claude/hooks/source-guard.py, .claude/settings.json',
+        metadata: expect.objectContaining({ changedCount: 2, seenAt: 'turn-end' }),
       }),
     ]);
   });
 
-  it('reports nothing for a chat with no live run, and never throws', async () => {
-    const away = { home, sessionId: 'chat-2' };
-    await noteOwnFolderChanges(away, 'launch');
+  it('keeps a change whose line was not saved, and writes it once at the next look', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
     write('.mcp.json', '{}');
-    await expect(noteOwnFolderChanges(away, 'turn-end')).resolves.toBeUndefined();
-    expect(records).toEqual([]);
+    failing = 1;
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(rows).toEqual([]);
+    await noteOwnFolderChanges(watch(), 'launch');
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+  });
+
+  it('keeps a change seen before startup hands in the writer, or whose writer throws', async () => {
+    const saved: string[] = [];
+    await noteOwnFolderChanges(watch(), 'launch');
+    write('.mcp.json', '{}');
+    setOwnFolderWriter(undefined);
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    setOwnFolderWriter(() => Promise.reject(new Error('no database')));
+    await expect(noteOwnFolderChanges(watch(), 'turn-end')).resolves.toBeUndefined();
+    setOwnFolderWriter(async (line) => saved.push(line.did) > 0);
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(saved).toEqual(['changed its own folder setup: .mcp.json']);
+  });
+
+  it('writes one line when two chats of one home look at the same time', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    write('.mcp.json', '{}');
+    await Promise.all([
+      noteOwnFolderChanges(watch(), 'turn-end'),
+      noteOwnFolderChanges({ ...watch(), sessionId: 'chat-2' }, 'launch'),
+    ]);
+    expect(rows).toHaveLength(1);
   });
 
   it('logs a change made between turns at the next launch, then nothing while it holds still', async () => {
