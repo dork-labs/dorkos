@@ -27,7 +27,7 @@ import type {
   LocalBrowserPersonOnly,
   PersonBarCopy,
 } from './capability-caller-bars.js';
-import type { HttpSuccessStatus } from './capability-http-answers.js';
+import type { HttpAnswerSurface, HttpSuccessStatus } from './capability-http-answers.js';
 import type { HttpExperiment } from './capability-experiments.js';
 import type { HttpRequestFact } from './capability-request-facts.js';
 
@@ -257,7 +257,7 @@ export type HttpPrecheck =
  * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch` (and a `delete` that declares
  * {@link HttpSurface.deleteBody}), the JSON body.
  */
-export interface HttpSurface {
+export interface HttpSurface extends HttpAnswerSurface {
   /** HTTP method for the route. */
   method: HttpMethod;
   /**

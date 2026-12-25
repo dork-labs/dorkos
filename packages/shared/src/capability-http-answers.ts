@@ -1,6 +1,6 @@
 /**
  * How a capability's HTTP surface answers and what it may learn about the caller, beyond the
- * plain "input in, `200` out" shape (the closed lists its fields draw on). Each field
+ * plain "input in, `200` out" shape (`HttpSurface` extends {@link HttpAnswerSurface}). Each field
  * is optional, and a surface that declares none of them answers exactly as before. Re-exported
  * by `capabilities.ts`.
  *
@@ -80,3 +80,13 @@ export const HTTP_CALLER_FACTS = [
 
 /** One of {@link HTTP_CALLER_FACTS}. */
 export type HttpCallerFact = (typeof HTTP_CALLER_FACTS)[number];
+
+/** The optional answer and caller fields of an `HttpSurface`. */
+export interface HttpAnswerSurface {
+  /**
+   * The other success statuses this route may answer with, picked per call by the handler
+   * (`context.httpAnswer.status(201)`). A call that picks none answers with `success`. `204` sends
+   * no body. `/invoke` always answers a success `200`, whatever was picked.
+   */
+  successes?: readonly HttpSuccessStatus[];
+}

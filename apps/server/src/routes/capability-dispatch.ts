@@ -12,7 +12,7 @@
  *
  * | Outcome | Status |
  * | --- | --- |
- * | The capability ran | the route's success status (`200` unless declared) |
+ * | The capability ran | the route's success status (`200` unless declared), or the declared one its handler picked (`http.successes`) |
  * | A person must approve first | `202`, the approval payload (not an error) |
  * | Its experiment is off (`http.experiment`), or a declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | the `/api` 404, or its problem (`503`, `404`, `409`), first |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
@@ -119,6 +119,7 @@ import {
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 import { roomCallerFor } from './room-caller-pass.js';
 import { roomErrorResponse } from './room-route.js';
+import { mintHttpAnswer } from '../services/core/capabilities/context/http-answer.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
 import { callerAccountFacts } from './caller-account-facts.js';
 
@@ -417,6 +418,7 @@ async function invokeAs(
     return inputRefusalProblem(c, room.invalid, capability?.surfaces.http?.inputRefusal);
   }
   if (room && 'refusal' in room) return roomErrorResponse(c, room.refusal, id);
+  const answer = mintHttpAnswer(capability?.surfaces.http);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -428,6 +430,7 @@ async function invokeAs(
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(room ? { roomCallerPass: room.pass } : {}),
+      ...(answer ? { httpAnswerPass: answer } : {}),
       ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
@@ -444,7 +447,7 @@ async function invokeAs(
     // A room author refusal wins over whatever the handler made of it.
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;
-    return answerSuccess(c, call, capability?.surfaces.http, result);
+    return answerSuccess(c, call, capability?.surfaces.http, result, answer?.status);
   } catch (err) {
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;

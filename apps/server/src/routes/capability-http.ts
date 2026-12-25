@@ -51,6 +51,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
 import { problem, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
+import { assertHttpShape } from './capability-http-shape.js';
 import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
 
 /**
@@ -391,6 +392,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
     );
   for (const capability of ordered) {
     const surface = capability.surfaces.http;
+    assertHttpShape(capability.id, surface);
     const path = honoPath(surface.path);
     const key = routeKey(surface.method, path);
     const other = claimed.get(key);
