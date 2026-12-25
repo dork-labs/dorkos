@@ -60,7 +60,7 @@ import {
   writeSeatFailed,
 } from './chat.js';
 import { writeProjectConfigSeen, writeRelayAction, writeRelayEvent } from './reports.js';
-import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
+import { isOwnedBy, isOwnedByHost, isRemoteRunOwner } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
 import { renameRefusal } from './renamed.js';
 import { writeChatCarriedOver } from './carry-over.js';
@@ -218,11 +218,20 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
 /**
  * Whether a run takes a record in any state, since work a turn left running calls tools after its
  * stream is over: a read's mark, which only adds and which the tool it guards must not run without,
- * and a refusal a mark caused, which decides nothing.
+ * and a line that decides nothing ({@link onlySaysSo}).
  */
-function outlivesTheStream(record: ComputerRecordOf<CheckedKind>): boolean {
-  if (record.kind === 'mark_refused') return true;
+function outlivesTheStream(record: ComputerRecordOf<CheckedKind>, from: RecordFrom): boolean {
+  if (record.kind === 'mark_refused' || onlySaysSo(record, from)) return true;
   return record.kind === 'mark_raised' && READ_MARKS.has(record.raised.mark);
+}
+
+/**
+ * Whether this Mac's own record only tells a person what happened: a refusal a mark caused, or what
+ * a Full launch loaded. With no live run each is kept on the chat's last ended run, an earlier
+ * boot's included, rather than lost.
+ */
+function onlySaysSo(record: ComputerRecord, from: RecordFrom): boolean {
+  return from.kind === 'local' && (record.kind === 'mark_refused' || record.kind === 'full_action');
 }
 
 /** The marks a read raises. */
@@ -275,6 +284,12 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
   function ownsRun(run: TurnRun, from: RecordFrom): boolean {
     if (from.kind === 'local') return run.ownerEpoch === store.epoch;
     return isOwnedBy(run.ownerEpoch, from.hostId, from.bootId);
+  }
+
+  /** Whether a run of this Mac's, whichever boot's, is over. */
+  function endedHere(run: TurnRun): boolean {
+    const over = run.status === 'ended' || run.status === 'settled';
+    return over && !isRemoteRunOwner(run.ownerEpoch);
   }
 
   /** Why a chat may not take this record's actor, or `undefined` when it may. */
@@ -330,12 +345,13 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     if (record.runId !== undefined) {
       run = store.get(record.runId);
       // A live run another process or another computer holds is not this source's to report on.
-      if (!run || !ownsRun(run, from)) return 'no such run on this computer';
+      const mine = run && (ownsRun(run, from) || (onlySaysSo(record, from) && endedHere(run)));
+      if (!run || !mine) return 'no such run on this computer';
       const live = run.status === 'started' || run.status === 'running';
       if (
         !live &&
         !(run.status === 'starting' && reportsAtLaunch(record)) &&
-        !outlivesTheStream(record)
+        !outlivesTheStream(record, from)
       ) {
         return 'a run that is not live';
       }

@@ -185,7 +185,7 @@ const FULL_LOAD_MEMORY = 10_000;
 /**
  * A launch at Full: load everything, and when the check says something would pause below Full
  * (or cannot say), write one Activity line, once per folder and content per server run. A line
- * that could not be sent (a chat with no live run yet) is tried again on the next launch.
+ * that could not be sent (a chat with no run yet) is tried again on the next launch.
  */
 async function loadAtFull(turn: RepoConfigTurn): Promise<RepoConfigLaunch> {
   let would: { decision: RepoConfigLaunch; key: string };

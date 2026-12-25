@@ -82,10 +82,9 @@ describe('a Full launch’s line on its starting run', () => {
     );
   });
 
-  it('refuses another boot’s starting run, another agent, and an ended run', () => {
+  it('refuses another boot’s starting run and another agent', () => {
     expect(write(line('starting', AGENT, OTHER_EPOCH))).toBe(false);
     expect(write(line('starting', OTHER_AGENT))).toBe(false);
-    expect(write(line('ended'))).toBe(false);
     expect(fullAction).not.toHaveBeenCalled();
   });
 

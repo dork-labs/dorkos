@@ -21,7 +21,7 @@ import {
 } from '../../../runtimes/shared/policy/mark-report.js';
 import { setOutsideTextPort } from '../../../core/turn-power/mark-record/outside-text-switch.js';
 import { markRunningTurnOutsider, marksOf } from '../../../core/turn-power/turn-levels.js';
-import { noteRoomChainOrigin } from '../../../core/turn-power/turn-start-marks.js';
+import { noteChainOriginAtStart } from '../../../core/turn-power/turn-start-marks.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
@@ -107,7 +107,7 @@ describe('a runtime’s own read', () => {
     setRecordPorts({ outsider: markRunningTurnOutsider, chatFolderAgent: () => ({ path: HOME }) });
     setOutsideTextPort({ stopAt: (home) => (home === HOME ? 'off' : 'ask') });
     try {
-      noteRoomChainOrigin(chat, 'team');
+      noteChainOriginAtStart(chat, undefined, { asks: 'never', reach: 'everything' });
       reportOutsideRead(chat, WEB);
       expect(marksOf(chat, undefined).outsider).toBeUndefined();
       setOutsideTextPort({ stopAt: () => 'ask' });

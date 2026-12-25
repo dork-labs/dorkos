@@ -7,8 +7,10 @@
  * its own directory by the record's actor, so this computer code imports no
  * Activity writer and nothing from `core/turn-power`. The record rides the
  * chat's live run, whose agent is the actor, or its runtime when the run has
- * no agent: the row then says "An agent". With no live run no row is written,
- * and that is logged once per chat.
+ * no agent: the row then goes by the agent whose folder it runs in, else "An
+ * agent". A launch with no live run (one only to stage a message) rides the
+ * chat's last ended run. Only a chat whose record knows no run sends nothing:
+ * that is logged once per chat, and the caller's next launch tries again.
  *
  * @module services/runtimes/claude-code/folder-settings/full-action-report
  */
@@ -29,8 +31,12 @@ export type FullActionLine = Pick<
 const FULL_ACTIONS = 'claude-full-action';
 recordProducer(FULL_ACTIONS, ['full_action']);
 
-const report = runRecordProducer(FULL_ACTIONS, ['full_action'], (line, data) =>
-  logger.warn(line, data)
+const report = runRecordProducer(
+  FULL_ACTIONS,
+  ['full_action'],
+  (line, data) => logger.warn(line, data),
+  undefined,
+  { ended: 'stored' }
 );
 
 /**
@@ -39,7 +45,7 @@ const report = runRecordProducer(FULL_ACTIONS, ['full_action'], (line, data) =>
  *
  * @param chatId - The chat the launch runs in.
  * @param line - What it did and the limit it went past.
- * @returns Whether the line was sent; not when the chat has no live run.
+ * @returns Whether the line was sent; not when the chat has had no run.
  */
 export function reportFullAction(chatId: string, line: FullActionLine): boolean {
   return report(chatId, ({ runId, actor, at }) => ({

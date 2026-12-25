@@ -101,7 +101,7 @@ const PART_NAMES: Record<FolderConfigPart, string> = {
 /**
  * Write the one Activity line for a Full launch loading what would wait below
  * Full, once per home and content per server run. A line that could not be
- * sent (a chat with no live run yet) is tried again on the next launch.
+ * sent (a chat with no run yet) is tried again on the next launch.
  *
  * @param sessionId - The chat the turn runs in; the space names its run's agent.
  * @param home - The registered agent home.

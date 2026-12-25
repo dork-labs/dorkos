@@ -145,11 +145,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type {
-  DeliverIntoTurnOpts,
-  MessageOpts,
-  RuntimeDeliveryResult,
-} from '@dorkos/shared/agent-runtime';
+import type { DeliverIntoTurnOpts, RuntimeDeliveryResult } from '@dorkos/shared/agent-runtime';
 import { enrichDeliveredContent } from '../enrich-content.js';
 import { SESSIONS } from '../../../../config/constants.js';
 import { turnNotStarted } from '../../../session/launch/turn-not-started.js';

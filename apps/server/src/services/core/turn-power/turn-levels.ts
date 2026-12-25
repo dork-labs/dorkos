@@ -552,10 +552,17 @@ export function aliasTurnLevel(from: string, to: string): void {
   noteCarriedOutsider(from, to, record?.level);
   turnStarts.aliasTurnStart(from, to);
   turnStarts.aliasChainOrigin(from, to);
-  const handOff = handOffLevels.get(from);
-  if (handOff !== undefined && from !== to) {
-    const theirs = later ? undefined : handOffLevels.get(to);
-    remember(handOffLevels, to, theirs ? stricterLevel(theirs, handOff) : handOff);
+  if (from !== to) {
+    const ours = handOffLevels.get(from);
+    const theirs = handOffLevels.get(to);
+    // A later turn brings its own answer, none included, as a turn sent under the new id would.
+    if (later && record !== undefined && ours === undefined) handOffLevels.delete(to);
+    // Anything else keeps the stricter of what each hands on: its own level when it keeps no other.
+    else if (ours !== undefined || theirs !== undefined) {
+      const [mine, held] = [ours ?? record?.level, later ? undefined : (theirs ?? target?.level)];
+      const both = mine !== undefined && held !== undefined ? stricterLevel(held, mine) : undefined;
+      remember(handOffLevels, to, (both ?? mine ?? held)!);
+    }
   }
   if (strangerHeld.has(from) && from !== to) strangerHeld.add(to);
   aliasTurnSerial(from, to);
