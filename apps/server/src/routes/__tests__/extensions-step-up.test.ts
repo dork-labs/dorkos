@@ -20,16 +20,12 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/session-gate.js')>()),
   decideSessionGate: vi.fn(async () => ({ allowed: true })),
 }));
-vi.mock('../extensions.js', () => ({ broadcastExtensionReloaded: vi.fn() }));
 
-import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 
-import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
 import {
   currentStepUpExtensionRisks,
   setStepUpExtensionRiskInputs,
@@ -41,7 +37,6 @@ import {
 } from '../../services/extensions/boot/extension-readiness.js';
 import { holdStepUp } from '../../services/core/auth/step-up/step-up-holds.js';
 import { createStepUpRoutes } from '../step-up.js';
-import { registerExtensionStepUpRoutes } from '../extensions-step-up.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
 const target = swappableServer();
@@ -82,17 +77,13 @@ function riskInputs() {
 }
 
 function app() {
-  const router = new Hono<ApiEnv>();
-  registerExtensionStepUpRoutes(router, {
-    manager: { listRecords: () => records, reload } as unknown as ExtensionManager,
-    dorkHome,
-    safeId: /^[a-z0-9][a-z0-9-]*$/,
-  });
+  // Both are on the capability mount (DOR-4978): the list, and `extensions.move_out`.
   return target.mount(
     honoGroupListener([
-      { path: '/api/extensions', routes: router },
-      // The risk list is `extensions.list_step_up_risks` on the capability mount (DOR-4978).
-      { path: '/', routes: extensionDoorRoutes({}) },
+      {
+        path: '/',
+        routes: extensionDoorRoutes({ listRecords: () => records, reload }, { dorkHome }),
+      },
     ])
   );
 }

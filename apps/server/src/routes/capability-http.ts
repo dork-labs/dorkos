@@ -264,6 +264,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/extensions/:id/decisions',
       'GET /api/extensions/:id/project-settings',
       'POST /api/extensions/:id/init-server',
+      'PUT /api/extensions/:id/enabled',
+      'DELETE /api/extensions/:id/enabled',
+      'DELETE /api/extensions/:id/run-approval',
+      'POST /api/extensions/:id/move-out',
     ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
   // The agent computer's doors (DOR-4978) fold the group's guard in: the `account-owner` bar in its

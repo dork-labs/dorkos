@@ -228,15 +228,14 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     // inflated: turning an extension ON does not by itself run its code.
     // `extension-server-lifecycle.ts` re-asks `mayRunExtensionCode` against
     // `extensions.approvedToRun`, which only a person writes (DOR-516). What it
-    // DOES do is re-arm an extension whose code a person approved once and then
-    // switched off — approval survives a disable — so an ungated enable is a
-    // real reversal of a human decision, just not an arbitrary code-execution
-    // primitive.
+    // DOES do is re-arm an extension whose code a person approved and then switched
+    // off (approval survives a disable), so an ungated enable really reverses a
+    // human decision, but is no arbitrary code-execution primitive.
     what: 'turns extension code on or off, writing the operator-only `extensions.enabled` / `extensions.disabled` around the door that enforces that; re-enabling an already-approved extension starts its server half again',
     call: 'extensionManager.enable(',
     allowed: {
-      'routes/extensions.ts':
-        'the cockpit REST route — runs the same person bar as the approval routes beside it (DOR-1507): the trusted-Origin bar, the cookie bar under login, then the agent bar in both postures',
+      'services/extensions/http-capabilities/extension-switch-capabilities.ts':
+        '`extensions.enable_extension` (and `extensions.disable_extension` below), served by the capability mount (DOR-4978) — runs the same person bar as the approval routes beside it (DOR-1507): the trusted-Origin bar, the cookie bar under login, then the agent bar in both postures',
       'services/marketplace/flows/install-plugin.ts':
         'turns on the extensions a package it just installed brought with it; reaching it at all means already having cleared the install tier gate at routes/marketplace/package-actions.ts',
       'services/shapes/apply-shape.ts':
@@ -257,7 +256,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'turns extension code off, writing the same operator-only leaves; refused for an agent in this direction too, because operator-only reads paths and never values',
     call: 'extensionManager.disable(',
     allowed: {
-      'routes/extensions.ts': 'the same route, behind the same person bar — see the enable entry',
+      'services/extensions/http-capabilities/extension-switch-capabilities.ts': 'see enable above',
       'services/marketplace/flows/install-plugin.ts':
         'rolls back extensions it turned on when the rest of an install failed',
       'services/marketplace/flows/uninstall/side-effects.ts':
@@ -810,8 +809,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'turns an extension on, so its code may load again',
     call: 'extensionManager.enable(',
     allowed: {
-      'routes/extensions.ts':
-        "`PUT /api/extensions/:id/enabled`: waits for the owner to confirm it's them (DOR-4355)",
+      'services/extensions/http-capabilities/extension-switch-capabilities.ts':
+        "`extensions.enable_extension` (`PUT /api/extensions/:id/enabled`): waits for the owner to confirm it's them (DOR-4355)",
       'services/marketplace/flows/install-plugin.ts':
         "the install flow; the person's install request is held at `POST /api/marketplace/packages/:name/install` (DOR-4355), an agent's asks on a card",
       'services/shapes/apply-shape.ts':

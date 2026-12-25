@@ -158,7 +158,6 @@ export const HELD_WRITES = new Set([
 /** The names a generated client calls the held writes documented only here by. */
 const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
   'put /api/tunnel': 'tunnel.open_tunnel',
-  'put /api/extensions/{id}/enabled': 'extensions.enable_extension',
   'post /api/runtimes/opencode/openrouter/oauth-flows': 'runtimes.start_openrouter_sign_in',
   'post /api/relay/adapters/config-tests': 'relay.test_adapter_config',
   'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
