@@ -225,7 +225,7 @@ async function accept(
   const content = renderDirectSend(wordsSenderOf(caller), input.words);
   try {
     return store.transaction(() => {
-      const { seat, opened } = store.claimSeat({
+      const { seat } = store.claimSeat({
         agentId: target.agentId,
         caller: { kind: caller.kind, key: caller.key },
         conversationKey: target.conversationKey,
@@ -233,7 +233,8 @@ async function accept(
         usable,
       });
       const id = store.newId();
-      const home = opened ? port.agentHomeOf(target.agentId) : undefined;
+      // A kept chat is bound to this home too (`keptChatUsable`), so every send names it.
+      const home = port.agentHomeOf(target.agentId);
       const result = port.start({
         origin: {
           kind: 'direct-send',
@@ -315,8 +316,7 @@ function endedWithin(
   ms: number
 ): Promise<TurnRun | undefined> {
   const port = deps.port();
-  const ended = (run: TurnRun | undefined) =>
-    run && (run.status === 'ended' || run.status === 'settled') && run.endedAt !== null;
+  const ended = (run: TurnRun | undefined) => run !== undefined && ENDED.has(run.status);
   const now = port?.get(runId);
   if (!port || ended(now)) return Promise.resolve(now);
   return new Promise((resolve) => {
@@ -346,7 +346,11 @@ async function withReply(
 ): Promise<AgentSendAnswer> {
   if (waitMs <= 0) return answer;
   const run = await endedWithin(deps, answer.runId, waitMs);
-  if (!run || run.endedAt === null) return answer;
+  if (!run) return answer;
+  // A run cancelled before its turn has a status to give and no reply.
+  if ((run.status !== 'ended' && run.status !== 'settled') || run.endedAt === null) {
+    return { ...answer, status: run.status };
+  }
   const reply = await replyFor(deps, { ...run, endedAt: run.endedAt }, context);
   return { ...answer, status: run.status, reply };
 }

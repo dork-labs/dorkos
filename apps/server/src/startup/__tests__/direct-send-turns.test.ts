@@ -1,0 +1,167 @@
+/**
+ * A direct send from acceptance to its reply (spec `send-to-an-agent`, D7),
+ * through the deps boot builds (`agent-persona-deps.ts`), the real run record
+ * and the real computer face: a new chat's first turn binds it to the agent's
+ * home, the reply is read by its run, the same key keeps that chat, a chat
+ * that is gone is replaced (P18), and a revoked key's waiting run never starts
+ * (P17). Only the runtime underneath and the agent registry are doubles.
+ */
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { agents, agentSends, eq, sessionMetadata, type Db } from '@dorkos/db';
+import { noopLogger } from '@dorkos/shared/logger';
+import type { StreamEvent } from '@dorkos/shared/types';
+import { FakeAgentRuntime } from '@dorkos/test-utils';
+import { installPrograms } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import {
+  clearTestHomes,
+  registerTestHomes,
+} from '../../services/core/agent-identity/__tests__/agent-home-fixture.js';
+import type { CapabilityHandlerContext } from '../../services/core/capabilities/registry.js';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import { sendToAgent } from '../../services/runs/sends/send-capability.js';
+import type { DirectSendDeps } from '../../services/runs/sends/send-deps.js';
+import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
+import {
+  MessageQueueStore,
+  setMessageQueueStore,
+} from '../../services/session/message-queue-store.js';
+import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
+import { setRunAgentResolver } from '../../services/session/turn-port/index.js';
+import { directSendCallerRevoked, directSendDepsFor } from '../steps/agent-persona-deps.js';
+
+const AGENT = '01JZAGENTAAA0000000000000A';
+const KEY = 'key-build-bot';
+const caller = { kind: 'program', accountId: 'owner-1', keyId: KEY } as const;
+
+let db: Db;
+let home: string;
+let runtime: FakeAgentRuntime;
+let deps: DirectSendDeps;
+
+const turn = async function* (): AsyncGenerator<StreamEvent> {
+  yield { type: 'text_delta', data: { text: 'Drafted.' } };
+  yield { type: 'done', data: {} };
+};
+
+const send = (input: { conversationKey?: string; waitSeconds?: number } = {}) =>
+  sendToAgent(
+    { logger: noopLogger, directSendDeps: deps },
+    { to: AGENT, words: 'Draft the notes.', ...input },
+    { caller } as CapabilityHandlerContext
+  );
+
+/** Hand over what waits, and wait for a run's end. */
+async function ended(runId: string) {
+  await getRunRecord()!.worker.runOnce();
+  await vi.waitFor(() => expect(getRunRecord()!.store.get(runId)?.endedAt).toBeTruthy());
+  return getRunRecord()!.store.get(runId)!;
+}
+
+/** Wait until this many sends are accepted. */
+const saves = (count: number) =>
+  vi.waitFor(() => expect(db.select().from(agentSends).all()).toHaveLength(count));
+
+const saved = (chat: string) =>
+  db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, chat)).get();
+const chatId = (ref: string) => ref.slice('dork:chat:'.length);
+
+beforeEach(() => {
+  home = realpathSync(mkdtempSync(join(tmpdir(), 'direct-send-')));
+  db = installPrograms([{ id: KEY }]);
+  const now = new Date().toISOString();
+  runtime = new FakeAgentRuntime();
+  const agent = { id: AGENT, name: 'Owl', projectPath: home, runtime: runtime.type };
+  db.insert(agents)
+    .values({ ...agent, registeredAt: now, updatedAt: now })
+    .run();
+  registerTestHomes([home]);
+  setRunAgentResolver((folder) => (folder === home ? AGENT : undefined));
+  setMessageQueueStore(new MessageQueueStore(db));
+  runtimeRegistry.setDb(db);
+  runtimeRegistry.register(runtime);
+  runtimeRegistry.setDefault(runtime.type);
+  runtime.withScenarios([turn, turn, turn]);
+  const getProjectPath = (id: string) => (id === AGENT ? home : undefined);
+  const computer = createComputerTurnPort({
+    meshCore: () => ({ getProjectPath, listWithPaths: () => [agent] }),
+    roomSessionPlace: () => undefined,
+  });
+  installRunRecord(db, {
+    epoch: '01BOOTEPOCHD1RECTSEND00001',
+    agentHome: () => getProjectPath,
+    computer: () => computer,
+    callerRevoked: directSendCallerRevoked(db),
+  });
+  deps = directSendDepsFor(
+    db,
+    () =>
+      ({
+        get: (id: string) => (id === AGENT ? agent : undefined),
+      }) as never
+  ).directSendDeps;
+});
+
+afterEach(() => {
+  uninstallRunRecord();
+  resetMessageDispatcher();
+  setMessageQueueStore(undefined);
+  setRunAgentResolver(undefined);
+  installProgramReach(null);
+  clearTestHomes();
+  rmSync(home, { recursive: true, force: true });
+});
+
+it('runs a new chat’s first turn in the agent’s home, and the same key keeps the chat', async () => {
+  const first = await send({ conversationKey: 'launch' });
+  expect(await ended(first.runId)).toMatchObject({ ending: 'completed', agentId: AGENT });
+  expect(saved(chatId(first.chat))).toMatchObject({
+    agentPath: home,
+    launchOrigin: 'direct-send',
+  });
+  expect(String(runtime.sendMessage.mock.calls[0]![1])).toContain('Draft the notes.');
+
+  const second = await send({ conversationKey: 'launch' });
+  expect(second.chat).toBe(first.chat);
+  expect((await ended(second.runId)).ending).toBe('completed');
+  expect(runtime.sendMessage.mock.calls.map((call) => call[2]?.cwd)).toEqual([home, home]);
+
+  // The chat is gone (P18): the same key opens a new one.
+  db.delete(sessionMetadata)
+    .where(eq(sessionMetadata.sessionId, chatId(first.chat)))
+    .run();
+  runtimeRegistry.setDb(db);
+  const third = await send({ conversationKey: 'launch' });
+  expect(third.chat).not.toBe(first.chat);
+  expect((await ended(third.runId)).ending).toBe('completed');
+});
+
+it('answers with the reply when the run ends inside the wait', async () => {
+  runtime.getMessageHistory.mockImplementation(async () => [
+    { id: 'm1', role: 'user', content: 'Draft the notes.' },
+    { id: 'm2', role: 'assistant', content: 'Drafted.', timestamp: new Date().toISOString() },
+  ]);
+  const waiting = send({ waitSeconds: 20 });
+  await saves(1);
+  await getRunRecord()!.worker.runOnce();
+  expect((await waiting).reply).toMatchObject({ text: 'Drafted.', moreInChat: false });
+});
+
+it('never starts a waiting run whose key was revoked (P17)', async () => {
+  const waiting = send({ waitSeconds: 20 });
+  await saves(1);
+  db.$client.prepare('DELETE FROM apikey WHERE id = ?').run(KEY);
+  await getRunRecord()!.worker.runOnce();
+  // The caller's wait ends with the run, not twenty seconds later.
+  const answer = await waiting;
+  expect(answer).toMatchObject({ status: 'cancelled' });
+  expect(answer.reply).toBeUndefined();
+  const run = getRunRecord()!.store.get(answer.runId)!;
+  expect(run.status).toBe('cancelled');
+  expect(JSON.stringify(run.endingDetail)).toContain('caller_revoked');
+  expect(runtime.sendMessage).not.toHaveBeenCalled();
+});
