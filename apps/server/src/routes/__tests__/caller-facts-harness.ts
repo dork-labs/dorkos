@@ -24,11 +24,10 @@ export interface CallerRow {
 }
 
 /** Every caller kind, each with no window, a window, and only the app's own header. */
-export const CALLER_ROWS = CALLER_KINDS.flatMap<CallerRow>((kind) => [
-  { kind, headers: {} },
-  { kind, headers: { 'X-Client-Id': 'window-1' } },
-  { kind, headers: { 'X-DorkOS-App': '1' } },
-]);
+export const CALLER_ROWS = CALLER_KINDS.flatMap((kind) => {
+  const row = (headers: Record<string, string>): CallerRow => ({ kind, headers });
+  return [row({}), row({ 'X-Client-Id': 'window-1' }), row({ 'X-DorkOS-App': '1' })];
+});
 
 /**
  * Serve the comparison.
