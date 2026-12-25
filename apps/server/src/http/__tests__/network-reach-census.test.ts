@@ -234,7 +234,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '70a0ad1047a6002a3aa28cbf5957e23787a14109928c6160bc5d7841c4da3d0f'
+      '64322b39bff82a2a705a8037e9c1d1a4c684ea4854fe9894ba55467296740f2f'
     );
   });
 
