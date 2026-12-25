@@ -121,6 +121,7 @@ function viewOf(run: TurnRun, place: number | null, notice: RunNotice | null): C
     startedAt: run.startedAt,
     endedAt: run.endedAt,
     ...(computerName !== undefined ? { computerName } : {}),
+    ...(host !== null ? { onAnotherComputer: true as const } : {}),
   };
 }
 

@@ -8,7 +8,7 @@
  *
  * @module entities/session/model/stream/chat-runs
  */
-import type { ChatRun, RunEnding } from '@dorkos/shared/run-schemas';
+import { LIVE_RUN_STATUSES, type ChatRun, type RunEnding } from '@dorkos/shared/run-schemas';
 import type { MessageDeliveryOutcome, QueuedMessage } from '@dorkos/shared/schemas';
 import type { SessionEvent, SessionLifecycle, SessionStatus } from '@dorkos/shared/session-stream';
 
@@ -110,4 +110,14 @@ export function noticedRunOf(runs: readonly ChatRun[]): ChatRun | undefined {
   const sent = runs.filter((run) => run.openedBy !== 'recovery');
   const last = runs.at(-1);
   return last?.openedBy === 'recovery' ? sent.at(-1) : last;
+}
+
+/**
+ * Whether the chat's live run is on another computer, so what it asks takes a
+ * one-time answer: nothing lasting is granted there.
+ *
+ * @param runs - The chat's runs, oldest first.
+ */
+export function runsOnAnotherComputer(runs: readonly ChatRun[]): boolean {
+  return runs.some((run) => run.onAnotherComputer && LIVE_RUN_STATUSES.includes(run.status));
 }

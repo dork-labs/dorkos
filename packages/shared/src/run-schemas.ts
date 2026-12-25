@@ -241,6 +241,11 @@ export const ChatRunSchema = z
      * absent for a run on this computer or one the home keeps no record of.
      */
     computerName: z.string().optional(),
+    /**
+     * Whether another computer runs or ran it, by the home's own record of its
+     * owner; absent for a run on this computer. Its asks take a one-time answer.
+     */
+    onAnotherComputer: z.literal(true).optional(),
     /** The `seq` of its `turn_start` on the chat's stream, once it started. */
     runtimeTurnRef: z.number().int().nonnegative().nullable(),
     /** What the launch owed a person to know about the chat. */

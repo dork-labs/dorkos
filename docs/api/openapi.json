@@ -12246,6 +12246,12 @@
           "computerName": {
             "type": "string"
           },
+          "onAnotherComputer": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "runtimeTurnRef": {
             "type": [
               "integer",

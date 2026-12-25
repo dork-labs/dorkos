@@ -8,7 +8,7 @@ import { useCallback } from 'react';
 import type { ChatRun, RunNotice } from '@dorkos/shared/run-schemas';
 import type { QueuedMessage } from '@dorkos/shared/schemas';
 import { useSessionStreamStore } from './session-stream-store';
-import { noticedRunOf, runNoticeOf } from './chat-runs';
+import { noticedRunOf, runNoticeOf, runsOnAnotherComputer } from './chat-runs';
 
 /** Stable empty lists, so an unknown session returns the same value every render. */
 const NO_RUNS: ChatRun[] = [];
@@ -37,6 +37,18 @@ export function useSessionRunNoticeComputer(sessionId: string): string | undefin
       (s) => noticedRunOf(s.sessions[sessionId]?.runs ?? NO_RUNS)?.computerName,
       [sessionId]
     )
+  );
+}
+
+/**
+ * Whether the chat's live run is on another computer, whose asks take a
+ * one-time answer only.
+ *
+ * @param sessionId - The chat.
+ */
+export function useSessionRunsElsewhere(sessionId: string): boolean {
+  return useSessionStreamStore(
+    useCallback((s) => runsOnAnotherComputer(s.sessions[sessionId]?.runs ?? NO_RUNS), [sessionId])
   );
 }
 

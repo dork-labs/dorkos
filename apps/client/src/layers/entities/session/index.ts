@@ -114,6 +114,7 @@ export { useSessionRuntimeTurn } from './model/stream/use-session-runtime-turn';
 export {
   useSessionRunNotice,
   useSessionRunNoticeComputer,
+  useSessionRunsElsewhere,
   useSessionRestoredDrafts,
 } from './model/stream/use-chat-runs';
 export { useChatWakes } from './model/stream/use-chat-wakes';

@@ -13,6 +13,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Check, Lock, X, Shield, ShieldCheck } from 'lucide-react';
 import { useTransport } from '@/layers/shared/model';
 import { useOnNetwork, useConfig } from '@/layers/entities/config';
+import { useSessionRunsElsewhere } from '@/layers/entities/session';
 import { DENY_REASON_MAX_LENGTH } from '@dorkos/shared/schemas';
 import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types';
 import {
@@ -179,6 +180,10 @@ export function ApprovalPrompt({
   // server refuses one (DOR-2969), so the card neither offers it nor answers
   // its shortcut, and says once where it lives instead.
   const onNetwork = useOnNetwork();
+  // A run on another computer takes a one-time answer: nothing lasting crosses
+  // to it, so the card offers no Always allow, by button or by shortcut.
+  const elsewhere = useSessionRunsElsewhere(sessionId);
+  const offersAlways = approvalHasSuggestions && !elsewhere;
   const answerContext = useConfig().data?.approvalAnswerContext;
   // A whole-server rule on offer: "Always allow…" asks which first (DOR-4101).
   const mcp = parseMcpToolName(toolName);
@@ -425,13 +430,13 @@ export function ApprovalPrompt({
         if (!onNetwork) handleApprove();
       },
       alwaysAllow() {
-        if (!onNetwork) handleAlwaysAllow();
+        if (!onNetwork && !elsewhere) handleAlwaysAllow();
       },
       deny() {
         handleDeny();
       },
     }),
-    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork]
+    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork, elsewhere]
   );
 
   /**
@@ -568,7 +573,7 @@ export function ApprovalPrompt({
         {/* A one-time Allow goes straight through; only the standing rule asks. */}
         <ApprovalAnswerNote
           context={answerContext}
-          confirms={approvalHasSuggestions ? 'Always allow asks you to confirm it’s you.' : null}
+          confirms={offersAlways ? 'Always allow asks you to confirm it’s you.' : null}
         />
         {/* A cancelled "Confirm it's you" is a choice, said calmly (DOR-4909). */}
         {error &&
@@ -639,7 +644,7 @@ export function ApprovalPrompt({
               {showKeyHints && <Kbd className="ml-1.5">Enter</Kbd>}
             </Button>
           )}
-          {approvalHasSuggestions && !onNetwork && (
+          {offersAlways && !onNetwork && (
             <Button
               size="sm"
               variant="secondary"

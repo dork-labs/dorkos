@@ -17753,6 +17753,8 @@ export interface components {
             ending: components["schemas"]["RunEnding"];
             notice: components["schemas"]["RunNotice"];
             computerName?: string;
+            /** @enum {boolean} */
+            onAnotherComputer?: true;
             runtimeTurnRef: number | null;
             warnings: components["schemas"]["SessionLaunchWarning"][];
             createdAt: string;

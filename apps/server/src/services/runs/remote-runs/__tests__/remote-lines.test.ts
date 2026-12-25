@@ -82,6 +82,13 @@ describe('a run on another computer’s line, naming it as the home does', () =>
     expect(shown()?.notice).toBeNull();
   });
 
+  it('is marked as on another computer from its owner alone, whether or not it has a name', () => {
+    installRunComputerNames(() => undefined);
+    remoteRun({ status: 'running' });
+    expect(shown()).toMatchObject({ onAnotherComputer: true });
+    expect(shown()?.computerName).toBeUndefined();
+  });
+
   it('names no computer for a run of this computer', () => {
     const run = store.create({ chatKey: CHAT, status: 'queued', openedBy: 'caller', origin: null });
     db.update(turnRuns)
@@ -89,6 +96,7 @@ describe('a run on another computer’s line, naming it as the home does', () =>
       .where(eq(turnRuns.id, run.id))
       .run();
     expect(shown()?.computerName).toBeUndefined();
+    expect(shown()?.onAnotherComputer).toBeUndefined();
   });
 });
 
