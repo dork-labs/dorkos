@@ -245,6 +245,8 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'team.member_rooms': 'person',
   'cloud.check_move_room': 'person',
   'cloud.get_move': 'person',
+  // A mini app's open decisions are the person's Inbox, with the chat each came from.
+  'extensions.list_decisions': 'person',
   'permissions.view_outside_text': 'person',
   'permissions.view_agent_outside_text': 'person',
   'work-graph.record-pr': 'person',
