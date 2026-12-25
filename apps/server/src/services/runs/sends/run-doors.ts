@@ -28,16 +28,20 @@ import {
 import { dorkReferenceOrNull, formatDorkReference } from '@dorkos/shared/dork-ref';
 import { LIVE_RUN_STATUSES } from '@dorkos/shared/run-schemas';
 import { runReference } from '@dorkos/shared/turn-port';
-import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
+import type {
+  CapabilityHandlerContext,
+  CapabilityInvocationContext,
+} from '../../core/capabilities/index.js';
 import {
   CapabilityToolError,
+  callerContext,
   defineCapability,
   type CapabilityDeps,
   type CapabilityDefinition,
 } from '../../core/capabilities/capability-definition.js';
 import type { TurnRun } from '../run-types.js';
 import type { DirectSendDeps } from './send-deps.js';
-import { readableRun } from './run-reader.js';
+import { readableRun, visibleRun } from './run-reader.js';
 import { runReplyOf } from './run-reply.js';
 
 /** Why a run this door cancelled ended, kept as its `cancelledBecause`. */
@@ -134,6 +138,29 @@ function haltRun(
   return { run: ref, status: run.status, stopped: false, ...(live ? { note: RUNNING_NOTE } : {}) };
 }
 
+/**
+ * What a `runs.halt` card names (DOR-5319): the chat the run waits in, by its
+ * agent's name, and only for a caller that may read the run, so a card never
+ * says whose a run is to anyone else. The run's id binds the yes.
+ *
+ * @param deps - The capability deps.
+ * @param input - The run.
+ * @param context - Who is calling.
+ */
+async function haltSubject(
+  deps: CapabilityDeps,
+  input: RunIdInput,
+  context: CapabilityInvocationContext
+): Promise<{ label: string; id: string } | undefined> {
+  const send = deps.directSendDeps;
+  // The handler's `caller` is not set yet: the card is named before the gate.
+  const { caller } = callerContext(context);
+  const run = send && caller ? visibleRun(send, caller, input.runId) : undefined;
+  if (!send || !run) return undefined;
+  const label = run.agentId === null ? 'A chat' : `Chat with ${send.agentName(run.agentId)}`;
+  return { label, id: run.id };
+}
+
 /** The two run doors, registered in the runs domain (`run-capabilities.ts`). */
 export const runDoorCapabilities: readonly CapabilityDefinition[] = [
   defineCapability({
@@ -162,6 +189,9 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
       'Whoever may read a run may stop it.',
     tier: 'act',
     area: 'messages',
+    approvalDisplayFields: ['runId'],
+    approvalSubject: { field: 'runId', kind: 'chat' },
+    describeApprovalSubject: haltSubject,
     input: RunIdInputSchema,
     output: RunHaltAnswerSchema,
     surfaces: { http: { method: 'post', path: '/api/runs/{runId}/halt', stability: 'preview' } },

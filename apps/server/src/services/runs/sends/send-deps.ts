@@ -11,6 +11,7 @@ import type { HistoryMessage } from '@dorkos/shared/types';
 import type { CallerIdentity } from '../../core/capabilities/context/caller.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import type { DirectSender } from '../../mesh/send-policy/send-policy-store.js';
+import type { RunStore } from '../run-store.js';
 import type { SpaceTurnPort } from '../turn-port.js';
 import type { AgentSendStore } from './send-store.js';
 import type { SendLimits } from './send-limits.js';
@@ -26,6 +27,11 @@ export interface DirectSendDeps {
   readonly claims: SendClaims;
   /** The space face, once boot has built it. */
   readonly port: () => SpaceTurnPort | undefined;
+  /**
+   * The run record's own reads a send needs (only the run store reads the
+   * runs table, §4.2): the run a start key made, and the open runs of sends.
+   */
+  readonly runs: () => Pick<RunStore, 'findByStartKey' | 'frozen'> | undefined;
   // agent.send: what other domains know, handed in at boot (each a narrow function,
   // so `services/runs` imports no other domain for them).
   /** Whether the space's record of agents has this id. */

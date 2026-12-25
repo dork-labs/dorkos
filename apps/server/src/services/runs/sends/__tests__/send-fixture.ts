@@ -68,6 +68,7 @@ export function sendWorld(keys: readonly FixtureKey[] = [], savedKeyId?: string)
     limits: new SendLimits({ now: clock }),
     claims: new SendClaims(),
     port: () => record.port,
+    runs: () => record.store,
     agentExists: (id) => agents.has(id),
     admits: (id, sender) => sendPolicyAdmits(readSendPolicy(db, id).policy, sender),
     pausedAgent: (id) => (id === AGENT && world.paused ? 'Owl' : undefined),

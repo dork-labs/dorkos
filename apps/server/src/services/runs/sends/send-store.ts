@@ -19,7 +19,7 @@
  * @module services/runs/sends/send-store
  */
 import { monotonicFactory } from 'ulidx';
-import { agentSends, agentSendSeats, and, count, eq, inArray, turnRuns, type Db } from '@dorkos/db';
+import { agentSends, agentSendSeats, and, count, eq, inArray, type Db } from '@dorkos/db';
 import type { DirectSendCaller } from '@dorkos/shared/turn-port';
 import type { WordSource } from '../turn-port.js';
 
@@ -115,9 +115,6 @@ export interface AgentSend {
 }
 
 const REQUEST_HASH = /^[0-9a-f]{64}$/;
-
-/** The run statuses that count against a caller's runs not yet ended (§10.4). */
-const OPEN_RUN_STATUSES = ['queued', 'starting', 'started', 'running'] as const;
 
 /** The store's options. */
 export interface AgentSendStoreOptions {
@@ -272,34 +269,20 @@ export class AgentSendStore {
   }
 
   /**
-   * The send whose run a start key made: how a repeat finds the first call (§4.6).
-   *
-   * @param startKey - `send:<caller key>:<idempotency key>`.
-   */
-  byStartKey(startKey: string): AgentSend | undefined {
-    const row = this.db
-      .select({ send: agentSends })
-      .from(agentSends)
-      .innerJoin(turnRuns, eq(turnRuns.id, agentSends.runId))
-      .where(eq(turnRuns.startKey, startKey))
-      .get();
-    return row ? toSend(row.send) : undefined;
-  }
-
-  /**
    * How many of a caller's sends have runs that have not ended (§10.4): queued,
-   * starting or running, across all agents.
+   * starting or running, across all agents. The run record answers which runs
+   * are open; this store only knows whose send each one was.
    *
    * @param callerKey - The caller key.
+   * @param openRunIds - Every direct send's run not yet ended
+   *   (`RunStore.frozen.openRunIdsFromSource`).
    */
-  openRunsOf(callerKey: string): number {
+  openRunsOf(callerKey: string, openRunIds: readonly string[]): number {
+    if (openRunIds.length === 0) return 0;
     const row = this.db
       .select({ open: count() })
       .from(agentSends)
-      .innerJoin(turnRuns, eq(turnRuns.id, agentSends.runId))
-      .where(
-        and(eq(agentSends.callerKey, callerKey), inArray(turnRuns.status, [...OPEN_RUN_STATUSES]))
-      )
+      .where(and(eq(agentSends.callerKey, callerKey), inArray(agentSends.runId, [...openRunIds])))
       .get();
     return row?.open ?? 0;
   }

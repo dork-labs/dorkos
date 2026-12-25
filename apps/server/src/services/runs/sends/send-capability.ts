@@ -41,7 +41,7 @@ import type { CapabilityHandlerContext } from '../../core/capabilities/registry.
 import type { DirectSender } from '../../mesh/send-policy/send-policy-store.js';
 import { sendCallerOf, type SendCallerFacts } from './send-caller.js';
 import type { DirectSendDeps } from './send-deps.js';
-import { sendRequestHash, sendSourceRef, sendStartKey } from './send-keys.js';
+import { AGENT_SEND_SOURCE, sendRequestHash, sendSourceRef, sendStartKey } from './send-keys.js';
 import { SEND_SENTENCES, sendRefusal } from './send-refusals.js';
 import type { AgentSend, AgentSendStore } from './send-store.js';
 import { renderDirectSend, type SendWordsSender } from './send-words.js';
@@ -217,7 +217,8 @@ async function accept(
   const startKey =
     input.idempotencyKey !== undefined ? sendStartKey(caller.key, input.idempotencyKey) : undefined;
   if (startKey !== undefined) {
-    const first = store.byStartKey(startKey);
+    const made = deps.runs()?.findByStartKey(startKey);
+    const first = made ? store.ofRun(made.id) : undefined;
     if (first) return repeatOf(deps, first, requestHash, caller);
   }
   const usable = await keptChatUsable(deps, store, target.agentId, caller, target.conversationKey);
@@ -291,8 +292,10 @@ export async function sendToAgent(
     send
   );
   const target = await targetOf(send, input, caller);
-  if (identity.kind !== 'person')
-    send.limits.takeSend(caller.key, send.store.openRunsOf(caller.key));
+  if (identity.kind !== 'person') {
+    const open = send.runs()?.frozen.openRunIdsFromSource(AGENT_SEND_SOURCE) ?? [];
+    send.limits.takeSend(caller.key, send.store.openRunsOf(caller.key, open));
+  }
   if (identity.kind === 'person' && send.pausedAgent(target.agentId) !== undefined) {
     throw sendRefusal('SEND_AGENT_PAUSED');
   }
@@ -354,11 +357,12 @@ const agentSendCapability = defineCapability({
   title: 'Send to an agent',
   description:
     'Send words to an agent, named by its id or `dork:agent:` reference. The server picks the ' +
-    'chat: the same `conversationKey` from the same caller keeps one conversation; none starts ' +
+    'chat: the same `conversationKey` from the same caller keeps one chat going; none starts ' +
     'a new one. Answers at once with the run; read its reply with `runs.get`. Send an ' +
     '`idempotencyKey` so a retry starts nothing new.',
   tier: 'act',
   area: 'messages',
+  approvalDisplayFields: ['to', 'words', 'conversationKey'],
   input: AgentSendInputSchema,
   output: AgentSendAnswerSchema,
   surfaces: {

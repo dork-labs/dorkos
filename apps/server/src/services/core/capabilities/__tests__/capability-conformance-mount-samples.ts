@@ -1,7 +1,8 @@
 /**
  * Conformance sample inputs for the doors DOR-4978 moved onto the capability mount: the agent
  * computer's desktop action, the DorkOS account's organization and move doors, and a person's
- * room controls. Kept beside `capability-conformance-samples.ts`, which spreads them in.
+ * room controls; and the direct-send doors (DOR-5319), HTTP only too. Kept beside
+ * `capability-conformance-samples.ts`, which spreads them in.
  */
 
 /**
@@ -78,5 +79,10 @@ export function conformanceMountMoveSamples(
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
     },
+    // Sending to an agent and its run: no call here has a caller, so each refuses
+    // `SEND_CALLER_UNIDENTIFIED`.
+    'agent.send': { to: '01J0000000000000000000000A', words: 'A probe.' },
+    'runs.get': { runId: '01J0000000000000000000000A' },
+    'runs.halt': { runId: '01J0000000000000000000000A' },
   };
 }

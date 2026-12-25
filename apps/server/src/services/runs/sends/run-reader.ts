@@ -65,10 +65,26 @@ export function readableRun(
   if (!port) {
     throw new CapabilityToolError({ code: 'NOT_READY', error: 'DorkOS is still starting.' });
   }
-  const runId = runIdOf(runRef);
-  const run = port.get(runId);
-  if (!run || !mayRead(caller, deps.store.ofRun(runId)?.caller.key)) {
-    throw sendRefusal('RUN_NOT_FOUND');
-  }
+  const run = visibleRun(deps, caller, runRef);
+  if (!run) throw sendRefusal('RUN_NOT_FOUND');
   return run;
+}
+
+/**
+ * The run this caller may read, or `undefined` for one it may not or that does
+ * not exist: {@link readableRun}'s lookup with no limit taken and no refusal,
+ * for naming a run on an approval card before the call runs (`runs.halt`).
+ *
+ * @param deps - The send store and the space face.
+ * @param caller - Who is calling, as the server set it.
+ * @param runRef - The run's id, or its `dork:turn:` reference.
+ */
+export function visibleRun(
+  deps: Pick<DirectSendDeps, 'store' | 'port'>,
+  caller: CallerIdentity,
+  runRef: string
+): TurnRun | undefined {
+  const runId = runIdOf(runRef);
+  const run = deps.port()?.get(runId);
+  return run && mayRead(caller, deps.store.ofRun(runId)?.caller.key) ? run : undefined;
 }

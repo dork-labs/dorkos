@@ -662,6 +662,8 @@ export { sealHeldState } from './declarations/held-state.js';
 export { HoldForConfirmation } from './declarations/held-state.js';
 /** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
 export { callerChatOf } from './context/caller-chat.js';
+/** Who is calling, from a genuine caller pass: for a hook the gate runs before the handler. */
+export { callerContext } from './context/caller.js';
 export type { RoomAuthor } from './context/room-author.js';
 /** The one-way digest an agent token is stored under: a verified agent's binding (amendment 16). */
 export { agentCredentialDigest } from './context/caller-binding.js';

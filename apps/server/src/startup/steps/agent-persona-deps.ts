@@ -107,6 +107,7 @@ export function directSendDepsFor(
       limits: new SendLimits(),
       claims: new SendClaims(),
       port,
+      runs: () => getRunRecord()?.store,
       agentExists: (agentId) => mesh()?.get(agentId) !== undefined,
       admits: (agentId, sender) => sendPolicyAdmits(readSendPolicy(db, agentId).policy, sender),
       pausedAgent: (agentId) => agentPause()?.pausedAgent(agentId)?.name,

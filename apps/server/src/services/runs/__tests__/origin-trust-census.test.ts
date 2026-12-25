@@ -101,7 +101,9 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/room-line.ts': 1,
   'server/services/runs/run-queries.ts': 1,
   'server/services/runs/schedule-cap.ts': 1,
-  'server/services/runs/turn-port.ts': 4,
+  // + a person's direct send refused for a paused agent, and a direct send's revoked caller
+  // (DOR-5319, spec `send-to-an-agent` §8.6, §18.1 item 8).
+  'server/services/runs/turn-port.ts': 6,
   'server/services/runs/wakes/wake-delivery.ts': 1,
   'server/services/runs/web-chat-cap.ts': 1,
   'server/services/runtimes/claude-code/sdk/server-failure-witness.ts': 1,

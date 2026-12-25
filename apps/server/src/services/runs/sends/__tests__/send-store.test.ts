@@ -49,7 +49,7 @@ function refusal(fn: () => unknown): string | undefined {
     return undefined;
   } catch (err) {
     if (err instanceof Error && err.name === 'SendStoreError')
-      return (err as { code: string }).code;
+      return (err as unknown as { code: string }).code;
     throw err;
   }
 }
