@@ -3,12 +3,13 @@
  * The shared watch compares a snapshot at launch and at each turn's end; a
  * change is one Activity line by the agent at its home, on every run and in
  * turns the agent starts itself. The home's startup hands in the writer
- * ({@link setOwnFolderWriter}).
+ * ({@link setOwnFolderWriter}), then has every home with a saved look checked
+ * once ({@link noteChangesSinceLastRun}).
  *
  * @module services/runtimes/claude-code/folder-settings/own-folder-watch
  */
 import { logger } from '../../../../lib/logger.js';
-import { observeOwnFolder } from '../../shared/policy/own-folder.js';
+import { observeOwnFolder, savedLooks, type LookOwner } from '../../shared/policy/own-folder.js';
 
 /** The parts of a Claude Code agent's setup it can open and watch. */
 export const CLAUDE_SETUP = ['.claude', '.agents', '.mcp.json'] as const;
@@ -48,30 +49,20 @@ export function setOwnFolderWriter(
   writeLine = next;
 }
 
-/** Who changed what, for the line. */
-export interface OwnFolderWatch {
-  /** The agent home. */
-  home: string;
-  /** What to call the agent. */
-  agentName?: string;
-  /** The chat the look is taken for. */
-  sessionId: string;
-}
-
 /**
  * Look at a home's open folder setup, write one Activity line if it changed
  * since the last look, and remember this look once that line is saved: a line
  * that was not is written at the next look. Never throws.
  *
  * @param watch - The home, the agent and the chat.
- * @param when - Whether the look is at a launch or at a turn's end.
+ * @param when - Whether the look is at a launch, at a turn's end, or at DorkOS's own start.
  */
 export async function noteOwnFolderChanges(
-  watch: OwnFolderWatch,
-  when: 'launch' | 'turn-end'
+  watch: LookOwner,
+  when: 'launch' | 'turn-end' | 'startup'
 ): Promise<void> {
   try {
-    await observeOwnFolder(watch.home, CLAUDE_SETUP, async (changed) => {
+    await observeOwnFolder(watch, CLAUDE_SETUP, async (changed) => {
       const saved = await writeLine?.({
         actionId: 'files.own-folder',
         did: `changed its own folder setup: ${describe(changed)}`,
@@ -92,6 +83,23 @@ export async function noteOwnFolderChanges(
   } catch (err) {
     logger.warn("[OwnFolder] Could not check an agent's own folder setup for changes", {
       home: watch.home,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/**
+ * Compare every home an earlier run looked at with its saved look, and write one Activity line for
+ * each that changed, by the agent and chat that look was taken for. One home at a time, so a start
+ * with many agents stays quick. Never throws.
+ */
+export async function noteChangesSinceLastRun(): Promise<void> {
+  try {
+    for (const owner of await savedLooks(CLAUDE_SETUP)) {
+      await noteOwnFolderChanges(owner, 'startup');
+    }
+  } catch (err) {
+    logger.warn("[OwnFolder] Could not check agents' folder setup at startup", {
       error: err instanceof Error ? err.message : String(err),
     });
   }

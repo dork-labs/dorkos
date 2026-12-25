@@ -3,6 +3,11 @@
  * its watched names, mode and turn facts. It renders its own write rules
  * and records changes in Activity.
  *
+ * The last look at each home is also a file in DorkOS's data folder, on the
+ * computer that runs the turns, so the next run compares with it. It holds
+ * paths and hashes, never what a file says, and agents' file tools can't write
+ * it (`PERSON_ONLY_DATA_PATHS`).
+ *
  * @module services/runtimes/shared/policy/own-folder
  */
 import { createHash } from 'node:crypto';
@@ -13,9 +18,13 @@ import {
   readFile,
   readlink,
   realpath,
+  rm,
   stat as statFile,
 } from 'node:fs/promises';
 import path from 'node:path';
+import { writeFileAtomic } from '@dorkos/shared/atomic-write';
+import { z } from 'zod';
+import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
 
 /** Observe a registered Home through one turn. An expired owner has no mode. */
@@ -73,14 +82,35 @@ export async function resolveOwnFolderOpen<Stop extends string>(
 const MAX_HASHED_BYTES = 4 * 1024 * 1024;
 /** The most entries one look hashes. */
 const MAX_FILES = 5_000;
-/** How many home and selection pairs are remembered, oldest dropped first. */
+/** How many home and selection pairs are remembered, in memory and on disk, oldest dropped first. */
 const MEMORY = 1_000;
+/** Where the saved looks live, relative to DorkOS's data folder. */
+const LOOKS_FOLDER = 'own-folder-looks';
 
 /** What one look saw: each watched path, relative to the home, and its digest. */
 type OwnFolderSnapshot = Map<string, string>;
 
+/** Whose look it was, so a change found after a restart names the agent and its chat. */
+export interface LookOwner {
+  /** The agent home as the agent is registered, which a link may spell differently. */
+  home: string;
+  /** What to call the agent. */
+  agentName?: string | undefined;
+  /** The chat the look was taken for. */
+  sessionId: string;
+}
+
+/** One remembered look. */
+interface LastLook {
+  look: number;
+  snapshot: OwnFolderSnapshot;
+  owner: LookOwner;
+  /** Whether the file on disk holds this look; if not, the next look writes it. */
+  onDisk: boolean;
+}
+
 /** The last look at each home and selection, by real path and watched names. */
-const lastSeen = new Map<string, { look: number; snapshot: OwnFolderSnapshot }>();
+const lastSeen = new Map<string, LastLook>();
 
 /** Hash a file's content, or its size and change time past {@link MAX_HASHED_BYTES}. */
 async function contentDigest(
@@ -263,6 +293,100 @@ export function changedPaths(before: OwnFolderSnapshot, after: OwnFolderSnapshot
   return [...changed].sort();
 }
 
+/** One saved look. The files are pairs, so no path can be taken for an object's own key. */
+const SavedLookSchema = z.object({
+  /** The home's real path, which the look is filed under. */
+  realHome: z.string().min(1),
+  /** The home as the agent is registered. */
+  home: z.string().min(1),
+  parts: z.array(z.string()),
+  agentName: z.string().optional(),
+  sessionId: z.string(),
+  files: z.array(z.tuple([z.string(), z.string()])),
+});
+type SavedLook = z.infer<typeof SavedLookSchema>;
+
+const looksFolder = (): string => path.join(resolveDorkHome(), LOOKS_FOLDER);
+const keyOf = (home: string, parts: readonly string[]): string => JSON.stringify([home, parts]);
+const lookFile = (key: string): string =>
+  path.join(looksFolder(), `${createHash('sha256').update(key).digest('hex')}.json`);
+
+/** Read one saved look. Missing or unreadable is logged and answers `undefined`; never throws. */
+async function readSavedLook(file: string): Promise<SavedLook | undefined> {
+  try {
+    const saved = SavedLookSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+    if (lookFile(keyOf(saved.realHome, saved.parts)) !== file)
+      throw new Error('Not the look it names');
+    return saved;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      logger.info('[OwnFolder] No saved look yet; this one is the first', { file });
+    } else {
+      logger.warn('[OwnFolder] Could not read a saved look; the next look replaces it', {
+        file,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return undefined;
+  }
+}
+
+/** Save one look and answer whether it was saved. Never throws. */
+async function writeSavedLook(key: string, saved: SavedLook): Promise<boolean> {
+  try {
+    await writeFileAtomic(lookFile(key), JSON.stringify(saved), { mode: 0o600 });
+    return true;
+  } catch (err) {
+    logger.warn('[OwnFolder] Could not save a look; the next look tries again', {
+      home: saved.home,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return false;
+  }
+}
+
+/**
+ * The homes with a saved look at these names that are still there, for the check at startup.
+ * A home that is not there (a drive not mounted yet) is left out and keeps its look. Past
+ * {@link MEMORY} files, the ones unchanged longest are removed.
+ *
+ * @param parts - Fixed setup names relative to each home, supplied by the runtime.
+ */
+export async function savedLooks(parts: readonly string[]): Promise<LookOwner[]> {
+  const folder = looksFolder();
+  const names = await readdir(folder).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  });
+  const files: { file: string; at: number }[] = [];
+  for (const name of names.filter((entry) => entry.endsWith('.json'))) {
+    const file = path.join(folder, name);
+    const info = await statFile(file).catch(() => undefined);
+    if (info) files.push({ file, at: info.mtimeMs });
+  }
+  files.sort((a, b) => b.at - a.at);
+  for (const { file } of files.splice(MEMORY)) await rm(file, { force: true });
+  const found: LookOwner[] = [];
+  for (const { file } of files) {
+    const saved = await readSavedLook(file);
+    if (!saved || keyOf(saved.home, saved.parts) !== keyOf(saved.home, parts)) continue;
+    const info = await statFile(saved.home).catch(() => undefined);
+    if (!info?.isDirectory()) continue;
+    found.push({ home: saved.home, agentName: saved.agentName, sessionId: saved.sessionId });
+  }
+  return found;
+}
+
+/** The look to compare with: this run's, or the one an earlier run saved. */
+async function lastLookAt(key: string): Promise<LastLook | undefined> {
+  const remembered = lastSeen.get(key);
+  if (remembered) return remembered;
+  const saved = await readSavedLook(lookFile(key));
+  if (!saved) return undefined;
+  const { home, agentName, sessionId, files } = saved;
+  return { look: 0, snapshot: new Map(files), owner: { home, agentName, sessionId }, onDisk: true };
+}
+
 /** How many looks have started, so a look knows whether a later one was already remembered. */
 let looks = 0;
 /** The save under way at each home and selection, so saves for one home take turns. */
@@ -273,29 +397,46 @@ const saving = new Map<string, Promise<void>>();
  * new look is remembered only once `record` says the change was saved, so one that was not is
  * found again at the next look. Saves for one home take turns, so two chats never record the same
  * change twice; reading the files does not, so a read that hangs holds up only its own look.
+ * The look is saved to disk after `record`, so a crash between the two repeats a change and never
+ * loses one.
  * Switching runtimes must not count files outside the new selection as removed.
  *
- * @param home - The agent home.
+ * @param owner - The agent home, and the agent and chat the look is taken for.
  * @param parts - Fixed setup names relative to this home, supplied by the runtime.
  * @param record - Saves the changed paths and answers whether they were saved.
  */
 export async function observeOwnFolder(
-  home: string,
+  owner: LookOwner,
   parts: readonly string[],
   record: (changed: string[]) => Promise<boolean>
 ): Promise<void> {
   const look = (looks += 1);
+  const { home } = owner;
   const resolved = await realpath(home).catch(() => path.resolve(home));
-  const key = JSON.stringify([resolved, parts]);
+  const key = keyOf(resolved, parts);
   const now = await snapshotOwnFolder(resolved, parts);
   const save = (saving.get(key) ?? Promise.resolve()).then(async () => {
-    const before = lastSeen.get(key);
+    const before = await lastLookAt(key);
     // A look that started later was remembered first: this one is out of date.
     if (before && before.look > look) return;
     const changed = before ? changedPaths(before.snapshot, now) : [];
     if (changed.length > 0 && !(await record(changed))) return;
+    const same =
+      before?.onDisk === true &&
+      changed.length === 0 &&
+      before.owner.home === owner.home &&
+      before.owner.sessionId === owner.sessionId &&
+      before.owner.agentName === owner.agentName;
+    const onDisk =
+      same ||
+      (await writeSavedLook(key, {
+        realHome: resolved,
+        parts: [...parts],
+        ...owner,
+        files: [...now],
+      }));
     lastSeen.delete(key);
-    lastSeen.set(key, { look, snapshot: now });
+    lastSeen.set(key, { look, snapshot: now, owner, onDisk });
     if (lastSeen.size > MEMORY) lastSeen.delete(lastSeen.keys().next().value!);
   });
   // The next save waits for this one, and runs whether or not this one failed.
@@ -309,7 +450,7 @@ export async function observeOwnFolder(
 }
 
 /**
- * Forget every home's last look. For tests.
+ * Forget every home's last look held in memory, as a restart does; the saved ones stay. For tests.
  *
  * @internal
  */

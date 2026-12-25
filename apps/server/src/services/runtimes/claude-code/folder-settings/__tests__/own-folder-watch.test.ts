@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { ActivityItem } from '@dorkos/shared/activity-schemas';
 import { ActivityService } from '../../../../record/activity/activity-service.js';
@@ -19,9 +19,16 @@ import {
   resetOwnFolderWatch,
   snapshotOwnFolder,
 } from '../../../shared/policy/own-folder.js';
-import { CLAUDE_SETUP, noteOwnFolderChanges, setOwnFolderWriter } from '../own-folder-watch.js';
+import {
+  CLAUDE_SETUP,
+  noteChangesSinceLastRun,
+  noteOwnFolderChanges,
+  setOwnFolderWriter,
+} from '../own-folder-watch.js';
 
 let home: string;
+/** DorkOS's data folder, where the looks are saved. */
+let dorkHome: string;
 /** The Activity rows saved, through the writer startup hands in. No test here has a live run. */
 let rows: ActivityItem[];
 /** How many of the next writes fail, as a locked database would. */
@@ -37,6 +44,8 @@ function write(rel: string, body: string): void {
 
 beforeEach(() => {
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'own-folder-watch-')));
+  dorkHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'own-folder-data-')));
+  vi.stubEnv('DORK_HOME', dorkHome);
   write('.claude/settings.json', '{}');
   write('.agents/skills/x/SKILL.md', 'skill');
   resetOwnFolderWatch();
@@ -55,7 +64,9 @@ beforeEach(() => {
 
 afterEach(() => {
   setOwnFolderWriter(undefined);
+  vi.unstubAllEnvs();
   fs.rmSync(home, { recursive: true, force: true });
+  fs.rmSync(dorkHome, { recursive: true, force: true });
 });
 
 describe('noteOwnFolderChanges', () => {
@@ -68,7 +79,11 @@ describe('noteOwnFolderChanges', () => {
     const alias = path.join(home, 'alias');
     const other: string[][] = [];
     const lookAtOther = (at: string) =>
-      observeOwnFolder(at, ['other.txt'], async (changed) => other.push(changed) > 0);
+      observeOwnFolder(
+        { home: at, sessionId: 'chat-1' },
+        ['other.txt'],
+        async (changed) => other.push(changed) > 0
+      );
     fs.symlinkSync(home, alias, 'junction');
     write('.mcp.json', '{}');
     write('other.txt', 'before');
@@ -156,6 +171,136 @@ describe('noteOwnFolderChanges', () => {
   it('never throws for a home that is not there', async () => {
     home = path.join(home, 'missing');
     await expect(noteOwnFolderChanges(watch(), 'launch')).resolves.toBeUndefined();
+  });
+});
+
+describe('after a restart', () => {
+  const looks = () => path.join(dorkHome, 'own-folder-looks');
+  const lookFiles = () => fs.readdirSync(looks()).map((name) => path.join(looks(), name));
+  /** The next run: nothing in memory, the saved looks on disk. */
+  const restart = () => resetOwnFolderWatch();
+
+  it.each([
+    ['at startup', () => noteChangesSinceLastRun()],
+    ['at the next launch', () => noteOwnFolderChanges(watch(), 'launch')],
+  ])('logs a change from a turn the server did not outlive, once, %s', async (_when, look) => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    write('.mcp.json', '{}');
+    restart();
+    await look();
+    restart();
+    await noteChangesSinceLastRun();
+    await noteOwnFolderChanges(watch(), 'launch');
+    expect(rows).toEqual([
+      expect.objectContaining({
+        actorId: home,
+        actorLabel: 'Media Manager',
+        resourceLabel: 'changed its own folder setup: .mcp.json',
+        metadata: expect.objectContaining({ sessionId: 'chat-1' }),
+      }),
+    ]);
+  });
+
+  it('names the agent by the home it is registered under, though that is a link', async () => {
+    const alias = path.join(dorkHome, 'alias');
+    fs.symlinkSync(home, alias, 'junction');
+    await noteOwnFolderChanges({ ...watch(), home: alias }, 'launch');
+    write('.mcp.json', '{}');
+    restart();
+    await noteChangesSinceLastRun();
+    expect(rows.map((row) => row.actorId)).toEqual([alias]);
+  });
+
+  it('names the chat that looked last, though nothing had changed when it looked', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    await noteOwnFolderChanges({ ...watch(), sessionId: 'chat-2' }, 'launch');
+    write('.mcp.json', '{}');
+    restart();
+    await noteChangesSinceLastRun();
+    expect(rows.map((row) => row.metadata?.sessionId)).toEqual(['chat-2']);
+  });
+
+  it('repeats a line rather than losing it when the server ends before the look is saved', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    const [file] = lookFiles();
+    const before = fs.readFileSync(file!);
+    write('.mcp.json', '{}');
+    let savedDuringWrite: Buffer | undefined;
+    const saved: string[] = [];
+    setOwnFolderWriter(async (line) => {
+      savedDuringWrite = fs.readFileSync(file!);
+      return saved.push(line.did) > 0;
+    });
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    // The look on disk is still the old one while the line is written.
+    expect(savedDuringWrite).toEqual(before);
+    fs.writeFileSync(file!, before);
+    restart();
+    await noteChangesSinceLastRun();
+    expect(saved).toEqual(Array(2).fill('changed its own folder setup: .mcp.json'));
+  });
+
+  it('keeps a change whose line was not saved before the restart', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    write('.mcp.json', '{}');
+    failing = 1;
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    restart();
+    await noteChangesSinceLastRun();
+    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+  });
+
+  it.each(['{"home":', '{}', ''])('takes a new look when the saved one reads %j', async (body) => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    fs.writeFileSync(lookFiles()[0]!, body);
+    restart();
+    await expect(noteChangesSinceLastRun()).resolves.toBeUndefined();
+    await noteOwnFolderChanges(watch(), 'launch');
+    expect(rows).toEqual([]);
+    write('.mcp.json', '{}');
+    restart();
+    await noteChangesSinceLastRun();
+    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+  });
+
+  it('writes nothing on a first start, or on one where nothing changed', async () => {
+    await noteChangesSinceLastRun();
+    await noteOwnFolderChanges(watch(), 'launch');
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    restart();
+    await noteChangesSinceLastRun();
+    await noteOwnFolderChanges(watch(), 'launch');
+    expect(rows).toEqual([]);
+  });
+
+  it('leaves a home that is not there alone, and looks again once it is back', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    const away = `${home}-away`;
+    fs.renameSync(home, away);
+    restart();
+    await noteChangesSinceLastRun();
+    expect(rows).toEqual([]);
+    fs.renameSync(away, home);
+    write('.mcp.json', '{}');
+    await noteChangesSinceLastRun();
+    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+  });
+
+  it('still logs when a look can’t be saved', async () => {
+    fs.writeFileSync(looks(), 'a file where the folder goes');
+    await noteOwnFolderChanges(watch(), 'launch');
+    write('.mcp.json', '{}');
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    await noteOwnFolderChanges(watch(), 'launch');
+    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+  });
+
+  it('saves paths and hashes, never what a file says', async () => {
+    write('.mcp.json', 'made-up-secret-value');
+    await noteOwnFolderChanges(watch(), 'launch');
+    const text = fs.readFileSync(lookFiles()[0]!, 'utf8');
+    expect(text).toContain('.mcp.json');
+    expect(text).not.toContain('made-up-secret-value');
   });
 });
 

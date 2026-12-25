@@ -30,7 +30,10 @@ import {
   saveFullAction,
   setMarkedFullActivity,
 } from '../../services/core/turn-power/full-autonomy.js';
-import { setOwnFolderWriter } from '../../services/runtimes/claude-code/folder-settings/own-folder-watch.js';
+import {
+  noteChangesSinceLastRun,
+  setOwnFolderWriter,
+} from '../../services/runtimes/claude-code/folder-settings/own-folder-watch.js';
 import { setShouldAskActivity } from '../../services/core/prompts/should-ask.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import {
@@ -256,6 +259,8 @@ export async function wireConnectorEventsAndApprovals(
   setMarkedFullActivity(activityService);
   // An agent's change to its own folder, on every run; the watch looks again when it isn't saved.
   setOwnFolderWriter((line) => saveFullAction(activityService, line));
+  // Then each home's setup against the look the last run saved, while boot goes on.
+  void noteChangesSinceLastRun();
   // And the line a prompt kind writes when it lets an agent act with no card (DOR-4794).
   setShouldAskActivity(activityService);
   // The cards computer-side code asks for through the asks port: a package's
