@@ -569,7 +569,7 @@ export function composeRegistry(
       // The caller's proofs: a genuine trusted marker, never beside an agent
       // identity, and a person's proof for a person-only capability
       // (ADR 261123-170830), here inside the one gate so no door goes around it.
-      assertCallerProofs(id, capability, supplied);
+      assertCallerProofs(id, capability, supplied, input);
       // Behind a caller bar only with the mount's proof, or as the token's own chat (DOR-3040).
       const barContext = await callerBarContext(capability, supplied, deps);
 

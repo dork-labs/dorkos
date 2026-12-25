@@ -66,6 +66,15 @@ const OLD_ANSWERS: Record<string, Record<Caller, string>> = {
   'GET /api/workspaces/resolve?path=/nowhere': answers('200 -', '200 -', '200 -'),
 };
 
+// A new key reaches its own chats only (spec send-to-an-agent §8.7): on these the reach gate answers it first.
+const KEY_REACH_FIRST = new Set([
+  'PUT /api/extensions/notes/rooms/r1/threads/e1/read',
+  'POST /api/relay/adapters/reload',
+  'POST /api/relay/bindings/b1/test',
+  'POST /api/files/copy',
+  'GET /api/workspaces/resolve?path=/nowhere',
+]);
+
 const OWNER = {
   email: `owner-${randomUUID().slice(0, 8)}@dork.test`,
   password: 'a-long-password-1',
@@ -124,7 +133,8 @@ describe('the renamed hand routes answer every caller as the old paths did', () 
   it.each(RENAMES)(
     '%s is now %s',
     (old) => {
-      expect(now[old]).toEqual(OLD_ANSWERS[old]);
+      const program = KEY_REACH_FIRST.has(old) ? '403 person_only' : OLD_ANSWERS[old]!.program;
+      expect(now[old]).toEqual({ ...OLD_ANSWERS[old], program });
     },
     CASE_TIMEOUT_MS
   );

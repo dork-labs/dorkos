@@ -182,7 +182,8 @@ export function wireMcpToolSurfaces(
       caller.identity,
       caller,
       caller.agentIdentityPresented,
-      visibility.hiddenToolNames
+      visibility.hiddenToolNames,
+      caller.seatScope
     );
   };
 }

@@ -45,6 +45,8 @@ import { resolveAgentIdentityFromHeaders } from '../../middleware/agent-identity
 import '../../startup/__tests__/wire-person-gate.js';
 import '../../__tests__/wire-member-directory.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/program-fixture.js';
 
 /** A token shaped like the real thing that resolves to nobody: a revoked agent. */
 const UNVERIFIABLE = 'dork_agent_this-token-resolves-to-nothing';
@@ -146,6 +148,36 @@ describe('the room stream upgrade', () => {
     const decision = await authorize({ 'x-dorkos-agent': token });
 
     expect(decision.ok).toBe(true);
+  });
+
+  it('is the person’s only for a key with own reach, room or no room', async () => {
+    installPrograms([
+      { id: 'key-own', row: { reach: 'own' } },
+      { id: 'key-all', row: { reach: 'all' } },
+    ]);
+    const asKey = (keyId: string, id: string) => {
+      const headers = { host: 'localhost:4242' };
+      const locals = { user: keyUser(keyId) } as never;
+      const upgrade = {
+        headers,
+        socket: { remoteAddress: '127.0.0.1' },
+      } as unknown as IncomingMessage;
+      return roomEventsRoute.authorize({
+        url: new URL(`http://localhost/api/rooms/${id}/events`),
+        headers,
+        match: /^\/api\/rooms\/([^/]+)\/events$/.exec(`/api/rooms/${id}/events`)!,
+        locals,
+        facts: upgradeRequestFacts(upgrade, locals),
+      });
+    };
+    try {
+      expect(asKey('key-own', roomId)).toMatchObject({ ok: false, status: 403 });
+      expect(asKey('key-own', '01NOSUCHROOM')).toEqual(asKey('key-own', roomId));
+      // A key with all reach meets the room's own rule instead.
+      expect(asKey('key-all', '01NOSUCHROOM')).toMatchObject({ ok: false, status: 404 });
+    } finally {
+      installProgramReach(null);
+    }
   });
 
   it('opens for the same room with no header at all', async () => {

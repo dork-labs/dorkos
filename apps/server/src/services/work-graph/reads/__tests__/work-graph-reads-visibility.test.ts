@@ -8,7 +8,7 @@
  * resolver and the real stores. The rule is the audit read side's (spec
  * `audit-trail` §3.4).
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import {
   bind,
   callInSession,
@@ -22,6 +22,12 @@ import {
   type ChatKind,
   type Reader,
 } from './work-graph-reads-fixture.js';
+import { installProgramReach } from '../../../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): these lists are the person's for an `own` key; this file reads as a key with `all`.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 useWorkGraphReads();
 

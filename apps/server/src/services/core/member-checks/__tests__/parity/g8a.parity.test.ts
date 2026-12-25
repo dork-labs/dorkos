@@ -4,8 +4,10 @@
  */
 import type { IncomingMessage } from 'node:http';
 import { Hono } from 'hono';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ApiEnv } from '../../../../../http/api-chain.js';
+import { installProgramReach } from '../../../../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../../../../lib/program-reach/__tests__/program-fixture.js';
 import roomRoutes from '../../../../../routes/rooms.js';
 import { roomDoorGroup } from '../../../../../http/__tests__/composed-listener.js';
 import { PROBLEM_BY_CODE } from '../../../../../routes/room-error-response.js';
@@ -24,6 +26,9 @@ import { closeParityWorld, enterPosture, openParityWorld, type ParityWorld } fro
 let world: ParityWorld;
 beforeAll(() => (world = openParityWorld()));
 afterAll(() => closeParityWorld(world));
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 const ROWS = [...PARITY_CELLS, ...G10_EXTRA_CELLS].flatMap((cell) =>
   (['route', 'capability'] as const).map((door, at) => ({ cell, door, id: cell.id, at }))

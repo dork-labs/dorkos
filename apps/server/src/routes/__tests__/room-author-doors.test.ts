@@ -13,7 +13,7 @@
  *
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { noopLogger } from '@dorkos/shared/logger';
 import { logger } from '../../lib/logger.js';
@@ -40,6 +40,12 @@ import type { RequestFacts } from '../../http/request-facts.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { callerOfRequest } from '../capability-caller.js';
 import { env } from '../../env.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 /** The header a held call's retry carries. */
 const APPROVAL_HEADER = 'X-DorkOS-Approval';

@@ -43,6 +43,7 @@ import { abortSignalOf } from '../capabilities/index.js';
  * @param hiddenToolNames - Tools the caller is not shown because their
  *   permission resolves to Blocked (spec `agent-permissions` D15). Left out of
  *   the list only; the gate refuses a Blocked call whatever the list says.
+ *   A seat-bound caller's chat reads ride `context.seatScope` into the registry's gate.
  */
 export function registerCapabilitiesAsMcpTools(
   server: McpServer,

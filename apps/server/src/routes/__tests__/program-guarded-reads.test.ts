@@ -12,12 +12,14 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 import { initCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import type { GlobalMcpStore } from '../../services/mesh/global-mcp/global-mcp-store.js';
@@ -40,6 +42,9 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 afterEach(() => vi.restoreAllMocks());
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 useProgramKeys([{ bearer: KEY, keyId: 'key-guarded-reads', userId: 'user-program' }]);
 

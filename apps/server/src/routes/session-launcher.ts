@@ -8,6 +8,8 @@
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { isPersonTurn } from '../lib/caller-authority.js';
+import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { LOWEST_LEVEL, programTurnOf } from '../lib/program-reach/program-reach.js';
 import { networkTurnCeiling } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { carriedHoldOf, markedBoundOf } from '../services/core/turn-power/turn-levels.js';
 import type { MeshCore } from '@dorkos/mesh';
@@ -32,15 +34,20 @@ import {
 } from '../services/session/launch/launch-caller.js';
 
 /**
- * The caller, as the launch place rule reads it: the person's own turn
- * ({@link isPersonTurn}), an agent whose token verified and is live, or
- * anything else. A revoked or expired token names nobody here, so dropping a
+ * The caller, as the launch place rule reads it: a program (one of the
+ * person's API keys, in every posture, spec `send-to-an-agent` §6.2), the
+ * person's own turn ({@link isPersonTurn}), an agent whose token verified and
+ * is live, or anything else. A key is asked before the person, so with login
+ * off a key is its program, never the person; a key that names no program is
+ * nobody. A revoked or expired token names nobody here, so dropping a
  * credential never reaches further than having none.
  *
  * @param facts - The request's facts.
  */
 export function sessionLauncherOf(facts: RequestFacts): SessionLauncher {
-  if (isPersonTurn(facts)) return { kind: 'person' };
+  const principal = readCallerPrincipal(facts);
+  if (principal.kind === 'program') return { kind: 'program', keyId: principal.keyId };
+  if (isPersonTurn(facts) && facts.user?.credential !== 'api-key') return { kind: 'person' };
   const identity = facts.agentIdentity;
   if (identity && !identity.inactive) return { kind: 'agent', agentPath: identity.agentPath };
   return { kind: 'unidentified' };
@@ -52,6 +59,9 @@ export function sessionLauncherOf(facts: RequestFacts): SessionLauncher {
  * running turns carry, so a marked turn cannot launder them through the API the
  * way `session_start` already cannot (DOR-3644 control 4). Every bound holds.
  * An agent's network hold rides as a mark, never a ceiling (DOR-3561).
+ * A program's turn runs at its own level as a bound, marked as outside words
+ * unless its owner trusted them; an unidentified caller's runs at the lowest
+ * level, marked (spec `send-to-an-agent` §12.1, DOR-5325).
  *
  * @param launcher - Who is posting.
  * @param facts - The request's facts.
@@ -61,15 +71,35 @@ export function launcherTurnCeiling(
   facts: RequestFacts
 ): { permissionCeiling?: TurnPermissionCeiling; carriedMarks?: { outsider: true } } {
   const agentPath = launcher.kind === 'agent' ? launcher.agentPath : undefined;
-  const carried = agentPath !== undefined ? carriedHoldOf(undefined, agentPath) : {};
+  const caller = callerBoundOf(launcher);
+  const carried =
+    agentPath !== undefined
+      ? carriedHoldOf(undefined, agentPath)
+      : caller?.marked
+        ? { carriedMarks: { outsider: true as const } }
+        : {};
   const bounds = [
     networkTurnCeiling(facts).permissionCeiling,
-    agentPath !== undefined ? markedBoundOf(undefined, agentPath) : undefined,
+    agentPath !== undefined ? markedBoundOf(undefined, agentPath) : caller?.bound,
   ].flatMap((ceiling): readonly TurnPermissionBound[] =>
     ceiling === undefined ? [] : Array.isArray(ceiling) ? ceiling : [ceiling as TurnPermissionBound]
   );
   if (bounds.length === 0) return carried;
   return { permissionCeiling: bounds.length === 1 ? bounds[0]! : bounds, ...carried };
+}
+
+/**
+ * The bound and mark a program or an unidentified caller's turn carries, or
+ * `undefined` for the person and an agent, whose rules are their own.
+ *
+ * @param launcher - Who is posting.
+ */
+function callerBoundOf(
+  launcher: SessionLauncher
+): { readonly bound: TurnPermissionBound; readonly marked: boolean } | undefined {
+  if (launcher.kind === 'program') return programTurnOf(launcher.keyId);
+  if (launcher.kind === 'unidentified') return { bound: LOWEST_LEVEL, marked: true };
+  return undefined;
 }
 
 /** The refusal for a change to a waiting message from an agent turn under limits. */

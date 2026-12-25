@@ -4,7 +4,7 @@
  * capability mount (DOR-4978), one agent's permissions by its hand route; each holds the same way.
  * The network keeps its own refusal (permissions-network.test.ts).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { peekHeldStepUp } from '../../services/core/auth/step-up/step-up-holds.js';
 import type { RequestFacts } from '../../http/request-facts.js';
@@ -14,6 +14,12 @@ import {
   TWO_AGENTS,
   createPermissionWorld,
 } from '../../services/core/permissions/__tests__/permission-fixtures.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 /** A stand-in that reads through to whatever `current()` is now, so each test gets its own world. */
 function live<T extends object>(current: () => T): T {
