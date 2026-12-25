@@ -24,10 +24,11 @@
  *   the writer finishes, so nothing outlives the request.
  * - **Turning Remote Access off closes it** when another device opened it
  *   (`middleware/remote-access-switch.ts`, DOR-3650).
- * - **Signing out closes it.** A stream opened with a person's session cookie
- *   is registered under that sign-in while it runs, and ending the sign-in
+ * - **It lasts as long as its credential.** A stream is registered under the
+ *   sign-in or the API key that opened it while it runs, and ending either
  *   destroys the response (`services/core/auth/sessions/live-connections.ts`,
- *   DOR-2969). The client sees the stream drop, reconnects, and is refused.
+ *   DOR-2969, and `services/core/auth/programs/live-program-connections.ts`).
+ *   The client sees the stream drop, reconnects, and is checked again.
  * - **A thrown error is the chain's.** Before anything was written, the chain
  *   answers it as JSON (`onError`); after, it closes the connection, as
  *   Express does.
@@ -39,10 +40,8 @@ import type { HttpBindings } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import type { Context, Env } from 'hono';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
-import {
-  registerLiveConnection,
-  type LiveConnectionKind,
-} from '../services/core/auth/sessions/live-connections.js';
+import { registerWithCredential } from '../services/core/auth/programs/live-program-connections.js';
+import type { LiveConnectionKind } from '../services/core/auth/sessions/live-holds.js';
 import { trackRemoteStream } from '../middleware/remote-access-switch.js';
 
 /** What a writer is handed beside the response. */
@@ -94,9 +93,9 @@ export async function streamToNodeResponse<E extends RawNodeStreamEnv>(
 }
 
 /**
- * Register a long-lived response with the sign-in that opened it, when a
- * cookie session did: the gate set `user` with a session id. Anything else
- * (an API key, a gate that asked for nothing) names no sign-in to end.
+ * Register a long-lived response with the credential that opened it: the
+ * sign-in or the API key the gate set as `user`. A gate that asked for nothing
+ * names neither.
  *
  * @param c - The Hono context, read for the gate's `user`.
  * @param close - Ends it.
@@ -108,14 +107,12 @@ export function registerWithSignIn<E extends Env>(
   close: () => void,
   kind: LiveConnectionKind = 'stream'
 ): () => void {
-  const user = (c.var as { user?: RequestUser }).user;
-  if (user?.credential !== 'cookie' || !user.sessionId) return () => {};
-  return registerLiveConnection(user.sessionId, user.userId, close, kind);
+  return registerWithCredential((c.var as { user?: RequestUser }).user, close, kind);
 }
 
 /**
  * Close a response the route hands back as a `Response` (a streamed MCP or
- * A2A answer) when the sign-in that asked for it ends, for as long as the
+ * A2A answer) when the credential that asked for it ends, for as long as the
  * Node response is open.
  *
  * @param c - The Hono context: the gate's `user` and the raw Node response.

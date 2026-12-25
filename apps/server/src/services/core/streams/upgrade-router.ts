@@ -327,7 +327,7 @@ export function attachUpgradeRouter(
      */
     const deliver = claimed.route.credential === 'required' ? 'close-frame' : 'handshake';
 
-    /** The identity the credential gate resolved, for {@link closeOnSignOut}. */
+    /** The identity the credential gate resolved, for {@link closeWithCredential}. */
     let locals: StreamUpgradeLocals = {};
     void (async () => {
       /** Resolve the decision; every refusal path returns one rather than replying. */
@@ -394,7 +394,7 @@ export function attachUpgradeRouter(
       (claimed.route.webSocketServer ?? wss).handleUpgrade(req, socket, head, (ws) => {
         if (decision.ok) {
           decision.open(ws);
-          closeOnSignOut(ws, locals);
+          closeWithCredential(ws, locals);
           // Turning Remote Access off closes a socket another device holds (DOR-3650).
           const untrack = guards.trackRemoteStream(req, () =>
             ws.close(STREAM_CLOSE_CODE_BASE + 403, 'Remote access is off')
@@ -410,19 +410,23 @@ export function attachUpgradeRouter(
   });
 }
 
+/** Standard "service restart": a client reads it as a drop and connects again. */
+const RECONNECT_CLOSE_CODE = 1012;
+
 /**
- * Close a socket when the sign-in that opened it ends (DOR-2969), with the
- * same `4401` a refused handshake gets, so the client stops and asks for a
- * sign-in rather than retrying. Only a cookie session names a sign-in.
+ * Close a socket when the sign-in or API key that opened it ends (DOR-2969),
+ * with the same `4401` a refused handshake gets, so the client stops and asks
+ * for a sign-in rather than retrying. When only what the credential may do
+ * changed, the close asks the client to connect again.
  *
  * @param ws - The open socket.
  * @param locals - The identity the credential gate resolved.
  */
-function closeOnSignOut(ws: WebSocket, locals: StreamUpgradeLocals): void {
-  const user = locals.user;
-  if (user?.credential !== 'cookie' || !user.sessionId) return;
-  const unregister = personGate().registerLiveConnection(user.sessionId, user.userId, () =>
-    ws.close(STREAM_CLOSE_CODE_BASE + 401, 'Signed out')
-  );
+function closeWithCredential(ws: WebSocket, locals: StreamUpgradeLocals): void {
+  if (!locals.user) return;
+  const unregister = personGate().registerWithCredential(locals.user, (reason) => {
+    if (reason === 'changed') ws.close(RECONNECT_CLOSE_CODE, 'Reconnect');
+    else ws.close(STREAM_CLOSE_CODE_BASE + 401, 'Signed out');
+  });
   ws.once('close', unregister);
 }
