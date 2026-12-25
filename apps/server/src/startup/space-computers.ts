@@ -69,8 +69,10 @@ import {
   installSpaceComputerStore,
   keepNoComputerRecords,
   linkedByOwner,
+  moveRow,
   readComputerPresenceFrom,
   recordForChannel,
+  refusedMoveRow,
   repairLinkedComputers,
   spaceComputerStore,
   type AgentMovePorts,
@@ -380,28 +382,6 @@ export function setAgentWork(work: Pick<AgentWork, 'running' | 'worksHere'> | nu
   agentWork = work;
 }
 
-/** Record one step of a move, or a refused one: who, which agent, and both computers (W18). */
-function auditMove(
-  store: SpaceComputerStore,
-  row: Pick<Parameters<typeof recordAudit>[0], 'actor' | 'action' | 'outcome' | 'summary'> & {
-    readonly agentId: string;
-    readonly from: string | null;
-    readonly to: string;
-    readonly reason?: string;
-  }
-): void {
-  const { agentId, from, to, reason, ...rest } = row;
-  const named = (hostId: string | null) =>
-    hostId === null ? null : { host: hostRefOf(hostId), name: store.get(hostId)?.name ?? null };
-  recordAudit({
-    ...rest,
-    operation: 'modify',
-    target: { type: 'agent', id: agentId },
-    change: [{ field: 'computer', before: named(from), after: named(to) }],
-    ...(reason !== undefined ? { reason } : {}),
-  });
-}
-
 /**
  * The agents' moves between computers (W18): the record's own rows and the
  * lease views decide each step, and the old computer hears of it through the
@@ -416,7 +396,7 @@ function composeAgentMoves(
   store: SpaceComputerStore,
   placements: PlacementSync
 ): AgentMoves {
-  const system = () => auditTrail()?.accounts.system();
+  const nameOf = (hostId: string) => store.get(hostId)?.name;
   const channelOf = (hostId: string) => store.get(hostId)?.channelComputerId ?? null;
   const ports: AgentMovePorts = {
     moves: new MoveStore(db),
@@ -453,43 +433,12 @@ function composeAgentMoves(
         error: (error as Error).name,
       }),
     audit: (move, event) => {
-      const asked = event.kind === 'asked';
-      const actor = asked ? personWhoDecided() : system();
-      const by = `Asked by ${move.askedBy}`;
-      auditMove(store, {
-        ...(actor ? { actor } : {}),
-        action: `agents.place.${event.kind}`,
-        outcome: 'ok',
-        agentId: move.agentId,
-        from: move.fromHostId,
-        to: move.toHostId,
-        ...(asked
-          ? { summary: 'A person asked to move an agent to another computer' }
-          : event.kind === 'placed'
-            ? {
-                summary: 'An agent was placed on another computer',
-                reason:
-                  event.releasedBy === null
-                    ? `${by}; the wait for the old computer ran out or was not needed`
-                    : `${by}; ${hostRefOf(move.fromHostId)}, boot ${event.releasedBy}, gave the agent up`,
-              }
-            : {
-                summary: 'An agent’s move ended',
-                reason: event.superseded ? `${by}; a new move took its place` : by,
-              }),
-      });
+      // The ask is the person's; every later step is DorkOS's own, and names them.
+      const actor = event.kind === 'asked' ? personWhoDecided() : auditTrail()?.accounts.system();
+      recordAudit({ ...(actor ? { actor } : {}), ...moveRow(move, event, nameOf) });
     },
     refused: (ask, from, why) =>
-      auditMove(store, {
-        actor: personWhoDecided(),
-        action: 'agents.place.refused',
-        outcome: 'refused',
-        summary: 'A move of an agent to another computer was refused',
-        agentId: ask.agentId,
-        from,
-        to: ask.hostId,
-        reason: why,
-      }),
+      recordAudit({ actor: personWhoDecided(), ...refusedMoveRow(ask, from, why, nameOf) }),
   };
   return new AgentMoves(ports);
 }

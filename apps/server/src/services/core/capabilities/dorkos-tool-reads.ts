@@ -516,6 +516,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'space-computers.list': 'local',
   'space-computers.get': 'local',
   'space-computers.rename': 'local',
+  // Where an agent runs: ids the home minted, a phase and a time (W18).
+  'agents.placement': 'local',
+  'agents.place': 'local',
   // The work graph's tree and work reads (DOR-4970): ids, states, relations, PR and ticket
   // references and dates, never a title or a chat's words.
   'work-graph.chat_tree': 'local',

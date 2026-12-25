@@ -22,6 +22,7 @@ import {
   CapabilityToolError,
   defineCapability,
   ownRefusals,
+  type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import type { AgentMoves, MoveRefusal } from './agent-moves.js';
 import { agentMoves, keepsNoComputerRecords } from './index.js';
@@ -174,5 +175,8 @@ const placeAgentCapability = defineCapability({
   },
 });
 
-/** The placement's doors, part of the computer record's domain. */
-export const placementDoors = [readPlacementCapability, placeAgentCapability];
+/** Where an agent runs, and moving it: the computer record's share of the `agents.` ids. */
+export const agentPlacementDomain: CapabilityDomain = {
+  name: 'agents',
+  capabilities: [readPlacementCapability, placeAgentCapability],
+};

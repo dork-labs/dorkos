@@ -21,6 +21,7 @@ import type { ComputerPresenceReader } from './views.js';
 export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
 export { LeaseGrants } from './lease-grants.js';
 export { AgentMoves, type AgentMovePorts } from './agent-moves.js';
+export { moveRow, refusedMoveRow } from './move-audit.js';
 export { MoveStore } from './move-store.js';
 export { PlacementSync } from './placement-sync.js';
 export type { ComputerPresenceReader } from './views.js';

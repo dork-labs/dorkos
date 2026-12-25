@@ -32,7 +32,6 @@ import type { CapabilityHandlerContext } from '../core/capabilities/registry.js'
 import { keysetPage } from '../../lib/paging/keyset-page.js';
 import { computerPresence, keepsNoComputerRecords, spaceComputerStore } from './index.js';
 import type { SpaceComputerStore } from './record-store.js';
-import { placementDoors } from './placement-capabilities.js';
 import { viewOf } from './views.js';
 
 /**
@@ -162,6 +161,5 @@ export const spaceComputersDomain: CapabilityDomain = {
     listSpaceComputersCapability,
     getSpaceComputerCapability,
     renameSpaceComputerCapability,
-    ...placementDoors,
   ],
 };

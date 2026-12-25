@@ -281,6 +281,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'space-computers.list',
   'space-computers.get',
   'space-computers.rename',
+  'agents.placement',
+  'agents.place',
   'tasks.view_list',
   'tasks.view_runs',
   'tasks.view_run',

@@ -80,6 +80,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'publishing.set_key': 'person',
   'publishing.clear_key': 'person',
   'space-computers.rename': 'person',
+  'agents.place': 'person',
   'chat.view_received_message': 'chat-turn',
   'directory.create': 'person',
   'work-claims.create_program_claim': 'program',

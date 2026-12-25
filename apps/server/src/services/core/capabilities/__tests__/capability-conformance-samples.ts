@@ -530,6 +530,8 @@ export function conformanceSampleInputs(
     // `NOT_READY`; the rename refuses the caller first (W5).
     'space-computers.get': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
     'space-computers.rename': { hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ', name: 'Probe' },
+    'agents.placement': { agentId: 'probe' },
+    'agents.place': { agentId: 'probe', hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
     // An agent or chat is required. No agent is registered and no work graph is
     // installed here, so each answers its own `WORK_GRAPH_AGENT_NOT_FOUND` or `NOT_READY`.
     // The chat domain (DOR-3040): no calling chat here, so each one refuses.

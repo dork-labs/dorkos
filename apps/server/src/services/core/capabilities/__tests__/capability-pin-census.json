@@ -7,6 +7,8 @@
   "agent.resume tier=act area=- audience=- mcp=in-session,external",
   "agent.set_send_policy tier=act area=- audience=person mcp=-",
   "agents.create_agent tier=act area=agents audience=- mcp=in-session,external",
+  "agents.place tier=act area=- audience=person mcp=-",
+  "agents.placement tier=observe area=agents audience=- mcp=-",
   "approvals.withdraw tier=act area=- audience=- mcp=in-session,external",
   "audit.account_timeline tier=observe area=- audience=- mcp=in-session,external",
   "audit.get tier=observe area=- audience=- mcp=in-session,external",
