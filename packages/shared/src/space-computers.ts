@@ -283,3 +283,44 @@ export const SpaceComputerRenameInputSchema = z.strictObject({
   hostId: HostIdSchema,
   name: SpaceComputerNameSchema,
 });
+
+/** The two phases a move under way is in; a finished move is not shown. */
+export const AGENT_MOVE_PHASES = ['draining', 'placed'] as const;
+
+/** An agent’s id, as a request names it. */
+const PlacedAgentIdSchema = z.string().min(1).max(200).describe('The agent’s id.');
+
+/** `agents.placement`'s input. */
+export const AgentPlacementInputSchema = z.object({ agentId: PlacedAgentIdSchema });
+
+/** `agents.place`'s input: the agent and the computer it goes to. */
+export const AgentPlaceInputSchema = z.strictObject({
+  agentId: PlacedAgentIdSchema,
+  hostId: HostIdSchema.describe(
+    'The computer the agent goes to, by its id; the home’s own id moves it back to the home.'
+  ),
+});
+
+/** Where an agent runs, and its move while one is under way. */
+export const AgentPlacementSchema = z
+  .object({
+    agentId: z.string().describe('The agent’s id.'),
+    hostId: HostIdSchema.describe('The computer the agent runs on; the home when placed nowhere.'),
+    move: z
+      .object({
+        toHostId: HostIdSchema.describe('The computer it goes to.'),
+        phase: z
+          .enum(AGENT_MOVE_PHASES)
+          .describe(
+            '`draining`: the old computer is giving the agent up, and nothing of the agent starts. ' +
+              '`placed`: it runs on the new computer as soon as that computer says it is ready.'
+          ),
+        askedAt: z.string().describe('When a person asked for the move. ISO 8601.'),
+      })
+      .nullable()
+      .describe('The move under way, or null.'),
+  })
+  .openapi('AgentPlacement');
+
+/** One {@link AgentPlacementSchema}. */
+export type AgentPlacement = z.infer<typeof AgentPlacementSchema>;

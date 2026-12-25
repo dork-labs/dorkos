@@ -9,6 +9,7 @@ import {
 } from '../worker.js';
 import type { StartTurnDeps } from './start-turn.js';
 import { remoteHandTo } from './start-remote.js';
+import { belongsElsewhere } from '../../remote-runs/remote-elsewhere.js';
 
 /** Hand over admitted words, using the original extension receipt when one was reserved. */
 export async function handTo(
@@ -30,6 +31,10 @@ export async function handTo(
     const computer = deps.computer();
     if (!owner) {
       if (!computer) throw new Error('The computer face is not wired yet');
+      // Its agent moved away while the remote hand-over was asked: nothing awaits from here to
+      // the face taking the run, so a move either sees it held or is seen here (W18).
+      if (belongsElsewhere(deps.remote, request.sessionId, request.agentId))
+        return { kind: 'wait', retryAt: ctx.now() + retryDelayMs(effect.attempts) };
       return await computer.start(request);
     }
     const { source, original } = owner;

@@ -2,8 +2,9 @@
  * The computer record (spec `space-computer-contract` §8 and §9, step W5,
  * DOR-5168): which computers this space's agents may run on, and where each
  * one runs. Space side. The only writer of `space_computers` and
- * `space_computer_agents`; no placement is written before step W18, and from
- * W11 every placement write goes through `placement-sync.ts`.
+ * `space_computer_agents`, and of the moves (`move-store.ts`); every placement
+ * write goes through `placement-sync.ts`, and only a move a person asked for
+ * makes one (`agent-moves.ts`, step W18).
  *
  * Its callers are the link and unlink routes (`routes/hub-link.ts`,
  * `routes/hub-computer-links.ts`), its own capabilities, and startup
@@ -13,12 +14,14 @@
  * @module services/space-computers
  */
 import type { Db } from '@dorkos/db';
+import type { AgentMoves } from './agent-moves.js';
 import { SpaceComputerStore } from './record-store.js';
 import type { ComputerPresenceReader } from './views.js';
 
 export { SpaceComputerStore, type SpaceComputerRecord } from './record-store.js';
 export { LeaseGrants } from './lease-grants.js';
-export { MoveStore, type AgentMove } from './move-store.js';
+export { AgentMoves, type AgentMovePorts } from './agent-moves.js';
+export { MoveStore } from './move-store.js';
 export { PlacementSync } from './placement-sync.js';
 export type { ComputerPresenceReader } from './views.js';
 export { writesComputerRecord } from './record-writes.js';
@@ -83,4 +86,20 @@ export function readComputerPresenceFrom(reader: ComputerPresenceReader | null):
 /** The channel's presence, or `null` before startup handed it over. */
 export function computerPresence(): ComputerPresenceReader | null {
   return presence;
+}
+
+let installedMoves: AgentMoves | null = null;
+
+/**
+ * Install this home's agent moves. Startup calls it once.
+ *
+ * @param moves - The moves, or `null` to withdraw them.
+ */
+export function installAgentMoves(moves: AgentMoves | null): void {
+  installedMoves = moves;
+}
+
+/** This home's agent moves, or `null` before startup installed them and on an agent computer. */
+export function agentMoves(): AgentMoves | null {
+  return installedMoves;
 }

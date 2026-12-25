@@ -57,6 +57,20 @@ export function backgroundWorkOf(_sessionId: string, status: SessionStatus): tru
 }
 
 /**
+ * The chats on this computer with background work running, by
+ * {@link backgroundWorkOf}: what a move of their agent off it waits for (W18).
+ *
+ * @param statuses - Every live projector, replaced in tests
+ */
+export function chatsWithBackgroundWork(
+  statuses: () => LiveProjector[] = listProjectorStatuses
+): string[] {
+  return statuses()
+    .filter((entry) => backgroundWorkOf(entry.sessionId, entry.status) === true)
+    .map((entry) => entry.sessionId);
+}
+
+/**
  * How many chats working in `folder` still have background work running, by
  * {@link backgroundWorkOf}: the number `get_session_count` reports beside its
  * total (DOR-2065). The same chats that total counts — the ones whose folder

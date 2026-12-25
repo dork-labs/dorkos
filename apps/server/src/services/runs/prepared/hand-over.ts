@@ -123,6 +123,8 @@ export async function handOverPreparedOnce(
       return refuse('account_not_allowed');
     goOnAccount(deps, run, account);
 
+    // Its agent may have moved while the account facts were read (W18).
+    if (belongsElsewhere(deps.remote, sessionId, agentId)) return refuse('runs_elsewhere');
     attempted = true;
     const handed = await prepared.handOver(
       requestOf(run, input.origin, input.content, start, account),

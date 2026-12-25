@@ -59,6 +59,7 @@ import type { RemoteStartDeps } from '../../services/runs/effects/handlers/start
 import { ChatComputerBindings } from '../../services/runs/remote-runs/chat-bindings.js';
 import { RemoteChatQueue } from '../../services/runs/remote-runs/remote-chat-queue.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
+import { AgentWork } from '../../services/runs/remote-runs/agent-work.js';
 import {
   keepRunBounds,
   runBoundsOf,
@@ -69,7 +70,8 @@ import { createRunRulesVersion } from '../../services/runs/rules-version/run-rul
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
-import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
+import { getComputerTurnPort, queueRowExists } from '../../services/session/turn-port/index.js';
+import { chatsWithBackgroundWork } from '../../services/session/running-chats/background-work.js';
 import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
@@ -77,6 +79,7 @@ import {
   noteLeaseRefused,
   remoteComputerStateOf,
   runnerLeaseNamed,
+  setAgentWork,
   wireComputerReads,
 } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
@@ -401,6 +404,19 @@ function remoteHandOver(
     // A computer with no channel yet is away: its runs wait, never run here.
     return { hostId, computerId: computers.channelOf(hostId) ?? hostId, moving: placed.moving };
   };
+  const agentOfChat = (sessionId: string) =>
+    bindings.get(sessionId)?.agentId ?? resolveAgentIdForPath(sessionAgentNow(sessionId));
+  // What a move of an agent waits for (W18).
+  setAgentWork(
+    new AgentWork({
+      db,
+      liveRuns: () => getRunRecord()?.store.liveRuns() ?? [],
+      agentOfChat,
+      rowExists: queueRowExists,
+      holds: (runId) => getComputerTurnPort()?.holds(runId) ?? false,
+      backgroundChats: () => chatsWithBackgroundWork(),
+    })
+  );
   return {
     queue: new RemoteChatQueue(db),
     leases: remoteRunLeases,
@@ -412,8 +428,7 @@ function remoteHandOver(
     },
     placementOf,
     computerOfHost: (hostId) => computers.channelOf(hostId),
-    agentOfChat: (sessionId) =>
-      bindings.get(sessionId)?.agentId ?? resolveAgentIdForPath(sessionAgentNow(sessionId)),
+    agentOfChat,
     bindRuntime: (sessionId, runtime) => bindings.bindRuntime(sessionId, runtime),
     // The agent's own runtime, when the computer's latest status says it runs it there.
     runtimeTypeOf: (computerId, agentId) => {

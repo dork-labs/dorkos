@@ -10,7 +10,7 @@
  *
  * Every write to the record is a person's: no capability of this domain that
  * writes has an MCP surface, and each takes the person bar (spec §5.3, signed
- * by Security). No placement is written here before step W18.
+ * by Security). Where an agent runs, and moving it, is `placement-capabilities.ts`.
  *
  * @module services/space-computers/space-computer-capabilities
  */
@@ -32,6 +32,7 @@ import type { CapabilityHandlerContext } from '../core/capabilities/registry.js'
 import { keysetPage } from '../../lib/paging/keyset-page.js';
 import { computerPresence, keepsNoComputerRecords, spaceComputerStore } from './index.js';
 import type { SpaceComputerStore } from './record-store.js';
+import { placementDoors } from './placement-capabilities.js';
 import { viewOf } from './views.js';
 
 /**
@@ -161,5 +162,6 @@ export const spaceComputersDomain: CapabilityDomain = {
     listSpaceComputersCapability,
     getSpaceComputerCapability,
     renameSpaceComputerCapability,
+    ...placementDoors,
   ],
 };

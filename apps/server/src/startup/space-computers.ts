@@ -60,10 +60,12 @@ import {
 } from '../services/core/hub-relay/agent-sync/launch-facts.js';
 import { agentIdentityFacts } from '../services/core/agent-identity/facts/index.js';
 import {
+  AgentMoves,
   LeaseGrants,
   MoveStore,
   PlacementSync,
   inRecordQueue,
+  installAgentMoves,
   installSpaceComputerStore,
   keepNoComputerRecords,
   linkedByOwner,
@@ -71,6 +73,7 @@ import {
   recordForChannel,
   repairLinkedComputers,
   spaceComputerStore,
+  type AgentMovePorts,
   type SpaceComputerRecord,
   writesComputerRecord,
   type SpaceComputerStore,
@@ -79,7 +82,7 @@ import { handComputerRecordRule } from '../services/core/capabilities/wire/wire-
 import { computerFaces } from '../services/core/hub-relay/remote-face/computer-faces.js';
 import { remoteRunRules } from '../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
-import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
+import { auditTrail, personWhoDecided, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
 import { getRunRecord } from '../services/runs/index.js';
 import { remoteRunLeases } from '../services/runs/remote-runs/remote-lease.js';
@@ -98,6 +101,7 @@ import { withDraftLines } from '../services/runs/remote-runs/remote-drafts.js';
 import { installRunComputerNames } from '../services/runs/run-view.js';
 import { setRemoteQueueSeat } from '../services/session/remote-queue/remote-queue-seat.js';
 import { RemoteWaitWaker } from '../services/runs/remote-runs/remote-waits.js';
+import type { AgentWork } from '../services/runs/remote-runs/agent-work.js';
 import type { RemoteComputerState } from '../services/runs/remote-runs/remote-admission.js';
 
 /** How often the home looks for remote runs it lost contact with (well under a lease). */
@@ -364,6 +368,132 @@ function grantRunnerLeases(
   homeComputers.setLeases((computerId, bootId) => grants.grantsFor(computerId, bootId));
 }
 
+/** The work a move asks after; the remote hand-over sets it, which knows each chat's agent. */
+let agentWork: Pick<AgentWork, 'running' | 'worksHere'> | null = null;
+
+/**
+ * Hand the moves the reads of an agent's work (W18). Until then no agent moves.
+ *
+ * @param work - The reads.
+ */
+export function setAgentWork(work: Pick<AgentWork, 'running' | 'worksHere'> | null): void {
+  agentWork = work;
+}
+
+/** Record one step of a move, or a refused one: who, which agent, and both computers (W18). */
+function auditMove(
+  store: SpaceComputerStore,
+  row: Pick<Parameters<typeof recordAudit>[0], 'actor' | 'action' | 'outcome' | 'summary'> & {
+    readonly agentId: string;
+    readonly from: string | null;
+    readonly to: string;
+    readonly reason?: string;
+  }
+): void {
+  const { agentId, from, to, reason, ...rest } = row;
+  const named = (hostId: string | null) =>
+    hostId === null ? null : { host: hostRefOf(hostId), name: store.get(hostId)?.name ?? null };
+  recordAudit({
+    ...rest,
+    operation: 'modify',
+    target: { type: 'agent', id: agentId },
+    change: [{ field: 'computer', before: named(from), after: named(to) }],
+    ...(reason !== undefined ? { reason } : {}),
+  });
+}
+
+/**
+ * The agents' moves between computers (W18): the record's own rows and the
+ * lease views decide each step, and the old computer hears of it through the
+ * rules copies and the agents' sync.
+ *
+ * @param db - The machine store.
+ * @param store - The records.
+ * @param placements - The placements.
+ */
+function composeAgentMoves(
+  db: Db,
+  store: SpaceComputerStore,
+  placements: PlacementSync
+): AgentMoves {
+  const system = () => auditTrail()?.accounts.system();
+  const channelOf = (hostId: string) => store.get(hostId)?.channelComputerId ?? null;
+  const ports: AgentMovePorts = {
+    moves: new MoveStore(db),
+    placements,
+    computers: {
+      get: (hostId) => store.get(hostId),
+      home: () => store.all().find((record) => record.kind === 'own')?.id,
+    },
+    leases: homeRunnerLeases,
+    enabled: remoteComputersOn,
+    known: (agentId) => registered(agentId),
+    // Work that can't be read counts as work: nothing moves on a guess.
+    running: (agentId) => !getRunRecord() || (agentWork?.running(agentId) ?? true),
+    worksHere: (agentId) => agentWork?.worksHere(agentId) ?? true,
+    dropCopies: async (hostId, agentId) => {
+      const channel = channelOf(hostId);
+      if (channel !== null) await remoteRunRules()?.agentLeaves(channel, agentId);
+    },
+    remove: async (hostId, agentId) => {
+      const outcome = await agentSync()?.remove(hostId, agentId);
+      return outcome?.kind === 'removed' ? (outcome.releasedBy ?? null) : null;
+    },
+    sync: (hostId, agentId) => void agentSync()?.sync(hostId, agentId),
+    leaseNamed: (hostId, agentId) => {
+      const channel = channelOf(hostId);
+      const bootId = channel === null ? undefined : homeComputers.reports.latest(channel)?.bootId;
+      return bootId !== undefined && runnerLeaseNamed(hostRefOf(hostId), agentId, bootId);
+    },
+    wakeStarts: () => getRunRecord()?.effects.wakeAllStarts(true),
+    transaction: (work) => db.transaction(() => work()),
+    person: () => personWhoDecided().accountId,
+    failed: (error) =>
+      logger.warn('[SpaceComputers] an agent’s move could not go on; it is tried again', {
+        error: (error as Error).name,
+      }),
+    audit: (move, event) => {
+      const asked = event.kind === 'asked';
+      const actor = asked ? personWhoDecided() : system();
+      const by = `Asked by ${move.askedBy}`;
+      auditMove(store, {
+        ...(actor ? { actor } : {}),
+        action: `agents.place.${event.kind}`,
+        outcome: 'ok',
+        agentId: move.agentId,
+        from: move.fromHostId,
+        to: move.toHostId,
+        ...(asked
+          ? { summary: 'A person asked to move an agent to another computer' }
+          : event.kind === 'placed'
+            ? {
+                summary: 'An agent was placed on another computer',
+                reason:
+                  event.releasedBy === null
+                    ? `${by}; the wait for the old computer ran out or was not needed`
+                    : `${by}; ${hostRefOf(move.fromHostId)}, boot ${event.releasedBy}, gave the agent up`,
+              }
+            : {
+                summary: 'An agent’s move ended',
+                reason: event.superseded ? `${by}; a new move took its place` : by,
+              }),
+      });
+    },
+    refused: (ask, from, why) =>
+      auditMove(store, {
+        actor: personWhoDecided(),
+        action: 'agents.place.refused',
+        outcome: 'refused',
+        summary: 'A move of an agent to another computer was refused',
+        agentId: ask.agentId,
+        from,
+        to: ask.hostId,
+        reason: why,
+      }),
+  };
+  return new AgentMoves(ports);
+}
+
 /**
  * Send a placed agent's new facts to its computer whenever Mesh reports a
  * change to it, and take an unregistered one off its computer at once, so no
@@ -551,6 +681,7 @@ export async function startSpaceComputers(input: {
   handComputerRecordRule(writesComputerRecord);
   if (input.role === 'agent-computer') {
     keepNoComputerRecords();
+    installAgentMoves(null);
     return;
   }
   const store = installSpaceComputerStore(input.db);
@@ -564,16 +695,22 @@ export async function startSpaceComputers(input: {
   installLaunchFacts(launch);
   const sync = new AgentSync({ ...ports, launch });
   installAgentSync(sync);
+  const moves = composeAgentMoves(input.db, store, placements);
+  installAgentMoves(moves);
   // A computer that can take runs again wakes the runs that wait on it (§6.4).
   const waker = new RemoteWaitWaker(() => getRunRecord()?.effects.wakeAllStarts());
   homeComputers.onReport((computerId) => {
     sync.reportApplied(computerId);
     reconcileRemoteRuns(ports.hostOf(computerId), computerId);
     installRunComputerNames(computerNameOfRef);
+    moves.tick();
     waker.noteState(computerId, remoteComputerStateOf(computerId));
     waker.noteLeases(computerId, homeComputers.reports.latest(computerId)?.leasesHeld ?? new Set());
   });
-  setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();
+  setInterval(() => {
+    endRemoteRunsOutOfContact();
+    moves.tick();
+  }, LOST_CONTACT_PASS_MS).unref();
   seatRemoteQueue(input.db);
   readComputerPresenceFrom({
     present: (computerId) => homeComputers.present(computerId),
@@ -601,4 +738,6 @@ export async function startSpaceComputers(input: {
       error: (error as Error).name,
     });
   }
+  // The home's own record is made by now: go on with each move this home stopped in.
+  moves.resume();
 }

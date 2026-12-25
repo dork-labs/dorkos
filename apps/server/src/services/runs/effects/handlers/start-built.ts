@@ -55,6 +55,7 @@ import {
   type StartTurnDeps,
 } from './start-turn.js';
 import { remoteHandTo } from './start-remote.js';
+import { belongsElsewhere } from '../../remote-runs/remote-elsewhere.js';
 
 /**
  * Let a built run go: admission, the slot, the build, the hand-over.
@@ -156,10 +157,14 @@ export async function handOverBuilt(
     }
     const computer = deps.computer();
     if (!computer) throw new Error('The computer face is not wired yet');
-    const handOver = (): Promise<HandOverResult> =>
-      computer.handOver
+    const handOver = async (): Promise<HandOverResult> => {
+      // Its agent moved away since the remote hand-over was asked: it waits, and is asked again (W18).
+      if (belongsElsewhere(deps.remote, request.sessionId, request.agentId))
+        return { answer: { refused: 'chat_busy' } };
+      return computer.handOver
         ? computer.handOver(request)
-        : computer.start(request).then((answer) => ({ answer }));
+        : { answer: await computer.start(request) };
+    };
     result = await (built.within ? built.within(handOver) : handOver());
   } catch (err) {
     letGo();
