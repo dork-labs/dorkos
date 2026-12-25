@@ -55,7 +55,6 @@
     "apps/server/src/services/core/turn-power/mark-record/switch-reads.ts",
     "apps/server/src/services/core/turn-power/mark-record/trusted-sources.ts",
     "apps/server/src/services/core/turn-power/mark-record/unmarked-reads.ts",
-    "apps/server/src/services/core/turn-power/marked-turn-copy.ts",
     "apps/server/src/services/core/turn-power/marks-from.ts",
     "apps/server/src/services/core/turn-power/outside-words.ts",
     "apps/server/src/services/core/turn-power/outsider-turn.ts",

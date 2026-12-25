@@ -4,7 +4,7 @@ import {
   markedTurnClause,
   outsideWordsNote,
   unmarkedTurnClause,
-} from '../../../core/turn-power/marked-turn-copy.js';
+} from '../../../core/untrusted-text/marked-turn-copy.js';
 
 describe('marked-turn copy (DOR-3858)', () => {
   it('names Telegram, Slack and rooms only when the flag is on', () => {

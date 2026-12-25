@@ -301,11 +301,6 @@
       "frontDoor": 2,
       "tables": 0
     },
-    "src/services/runtimes/shared/accounts-access-context.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/shared/permission-tool-filter.ts": {
       "space": 1,
       "frontDoor": 0,

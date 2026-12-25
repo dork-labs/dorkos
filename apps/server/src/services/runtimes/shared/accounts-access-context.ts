@@ -10,7 +10,7 @@ import {
   mcpToolNameFor,
 } from '../../core/tool-names/tool-names.js';
 import { SERVICE_CATALOG_TOOL_NAME } from '@dorkos/shared/connections-lease';
-import { outsideWordsNote } from '../../core/turn-power/marked-turn-copy.js';
+import { outsideWordsNote } from '../../core/untrusted-text/marked-turn-copy.js';
 import {
   AGENT_ALLOWANCE_ARCHIVES_PER_HOUR,
   AGENT_ALLOWANCE_WRITES_PER_HOUR,
