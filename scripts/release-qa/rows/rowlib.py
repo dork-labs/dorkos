@@ -8,6 +8,8 @@ numbers (scripts/test-release-qa-rows.sh runs test_rowlib.py).
   `apps/server/src/services/core/config-migrations/removals.json` by a config migration whose
   version is in the range. Anything removed that isn't declared still fails.
 - The backup timing verdict: the fastest candidate backup against the fastest previous one.
+- The memory verdict: the candidate's median resident memory against the old build's, and the
+  per-process words each reading is printed with.
 """
 import json, re, statistics
 
@@ -121,3 +123,35 @@ def backup_verdict(cands, prevs, ratio=1.10, slack=10.0):
     r['med_ratio'] = r['med_new'] / r['med_old']
     r['ok'] = r['min_new'] <= ratio * r['min_old'] + slack
     return r
+
+
+def parse_rss(ps_out):
+    """[(pid, resident kB, short name)] from `ps -o pid= -o rss= -o comm=`. macOS prints a program's whole
+    path as its name, so only the last part is kept."""
+    procs = []
+    for ln in ps_out.splitlines():
+        if not ln.strip(): continue
+        pid, kb, *name = ln.split(None, 2)
+        procs.append((int(pid), int(kb), name[0].strip().rsplit('/', 1)[-1] if name else '?'))
+    return procs
+
+
+def rss_total(procs): return sum(kb for _, kb, _ in procs)
+
+
+def rss_detail(procs):
+    """One reading in words, biggest process first. The parts are whole kB, so they add up to the total."""
+    if not procs or not rss_total(procs): return 'no reading'
+    parts = ' + '.join(f'{name}[{pid}] {kb}' for pid, kb, name in sorted(procs, key=lambda p: -p[1]))
+    return f'{rss_total(procs) // 1024} MB ({rss_total(procs)} kB = {parts})'
+
+
+def memory_verdict(news, olds, rounds, old_version, bar=1.5):
+    """The memory row: (ok, detail) from the judged readings in kB, one per boot. It passes when the
+    candidate's median is at most `bar` x the old build's and every boot gave a reading."""
+    if not len(news) == len(olds) == rounds:
+        return False, f'not every boot gave a memory reading: candidate {len(news)}/{rounds}, {old_version} {len(olds)}/{rounds}'
+    new, old = statistics.median(news), statistics.median(olds)
+    return new / old <= bar, (f'resident memory after boot on the same home: candidate {new // 1024} MB vs {old_version} {old // 1024} MB '
+                              f'= {new / old:.2f}x (bar {bar}x: a leak, not noise); medians of new {[kb // 1024 for kb in news]} '
+                              f'old {[kb // 1024 for kb in olds]} MB')
