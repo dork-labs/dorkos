@@ -12,7 +12,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { agents, agentSends, eq, sessionMetadata, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
-import type { StreamEvent } from '@dorkos/shared/types';
+import type { MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { HistoryMessage, StreamEvent } from '@dorkos/shared/types';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { installPrograms } from '../../lib/program-reach/__tests__/program-fixture.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
@@ -23,6 +24,7 @@ import {
 import type { CapabilityHandlerContext } from '../../services/core/capabilities/registry.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import { replyFor } from '../../services/runs/sends/run-doors.js';
 import { sendToAgent } from '../../services/runs/sends/send-capability.js';
 import type { DirectSendDeps } from '../../services/runs/sends/send-deps.js';
 import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
@@ -208,4 +210,41 @@ it('drains each waiting send with its own run’s ceiling and marks (P49)', asyn
   });
   expect(third).toMatchObject({ permissionCeiling: level });
   expect(third?.carriedMarks).toBeUndefined();
+});
+
+it.each([
+  ['the history keeps each message’s id', true],
+  ['the history has only times', false],
+])('reads two back-to-back runs each with its own reply, when %s', async (_name, keepsIds) => {
+  const history: HistoryMessage[] = [];
+  const says = (...texts: string[]) =>
+    async function* (_chat: string, words: string, opts?: MessageOpts) {
+      const id = keepsIds ? opts!.messageId! : `m${history.length}`;
+      history.push({ id, role: 'user', content: words, timestamp: new Date().toISOString() });
+      for (const content of texts) {
+        const timestamp = new Date().toISOString();
+        history.push({ id: `m${history.length}`, role: 'assistant', content, timestamp });
+        yield { type: 'text_delta', data: { text: content } } as StreamEvent;
+        // The next message, and the next run, are at least a clock tick later.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      yield { type: 'done', data: {} } as StreamEvent;
+    };
+  runtime.sendMessage.mockImplementationOnce(says('One.') as never);
+  runtime.sendMessage.mockImplementationOnce(says('Looking.', 'Two.') as never);
+  runtime.getMessageHistory.mockImplementation(async () => history);
+
+  const first = await send({ conversationKey: 'launch' });
+  await ended(first.runId);
+  const second = await send({ conversationKey: 'launch' });
+  await ended(second.runId);
+  expect(second.chat).toBe(first.chat);
+
+  const reply = async (runId: string) => {
+    const run = getRunRecord()!.store.get(runId)!;
+    const context = { caller } as CapabilityHandlerContext;
+    return replyFor(deps, { ...run, endedAt: run.endedAt! }, context);
+  };
+  expect(await reply(first.runId)).toMatchObject({ text: 'One.', moreInChat: false });
+  expect(await reply(second.runId)).toMatchObject({ text: 'Two.', moreInChat: true });
 });

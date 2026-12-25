@@ -4,6 +4,7 @@ covers:
   - "fix(runs): the send's censuses, cards and tests follow agent.send, runs.get and runs.halt (DOR-5319)"
   - "fix(runs): the send's API document, shared-export and closure checks follow D7 (DOR-5319)"
   - "fix(runs): every direct send names the agent's home, and a wait ends when its run is cancelled (DOR-5319)"
+  - "fix(runs): a run's reply is its own, even when two runs of one chat are back to back (DOR-5319)"
 ---
 
 ### Added

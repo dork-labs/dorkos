@@ -38,6 +38,7 @@ import { SendClaims } from '../../services/runs/sends/send-claims.js';
 import type { DirectSendDeps } from '../../services/runs/sends/send-deps.js';
 import { AGENT_SEND_SOURCE } from '../../services/runs/sends/send-keys.js';
 import { SendLimits } from '../../services/runs/sends/send-limits.js';
+import { runtimeMessageIdFor } from '../../services/session/message-dispatcher/pause-hold.js';
 import { AgentSendStore, agentSendWords } from '../../services/runs/sends/send-store.js';
 import type { SpaceTurnPort } from '../../services/runs/turn-port.js';
 import type { TurnRun } from '../../services/runs/run-types.js';
@@ -128,6 +129,7 @@ export function directSendDepsFor(
         };
       },
       chatHistory: (sessionId) => chatHistoryOf(sessionId),
+      sentIdOf: runtimeMessageIdFor,
       fenceReply: (from, text) =>
         renderChatMessage(
           {

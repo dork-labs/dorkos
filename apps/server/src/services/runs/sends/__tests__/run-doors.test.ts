@@ -199,6 +199,7 @@ beforeEach(() => {
     limits: new SendLimits(),
     port: () => record.port,
     chatHistory: async (sessionId: string) => histories.get(sessionId) ?? [],
+    sentIdOf: (rowId: string) => rowId,
     // As boot wires them (`startup/steps/agent-persona-deps.ts`).
     fenceReply: (from: { agentId: string | null; chatId: string }, text: string) =>
       renderChatMessage({ agentName: 'Wren', chatTitle: null, ...from }, 'report', text).text,

@@ -58,12 +58,6 @@ function sendDepsOf(deps: CapabilityDeps): DirectSendDeps {
   return deps.directSendDeps;
 }
 
-/** Whether a later run of the same chat has started: then an untimed history cannot be read. */
-function laterRunStarted(deps: DirectSendDeps, run: TurnRun): boolean {
-  const chatRuns = deps.port()?.list(run.sessionId) ?? [];
-  return chatRuns.some((other) => other.chatSeq > run.chatSeq && other.startedAt !== null);
-}
-
 /**
  * An ended run's reply, fenced and marked for an agent (see the module doc):
  * what `runs.get` answers, and `agent.send` after its wait.
@@ -80,7 +74,8 @@ export async function replyFor(
   const reply = runReplyOf({
     run,
     history: await deps.chatHistory(run.sessionId),
-    laterRunStarted: laterRunStarted(deps, run),
+    chatRuns: deps.port()?.list(run.sessionId) ?? [],
+    sentIdOf: deps.sentIdOf,
   });
   if (reply.text === null || context.caller?.kind !== 'agent') return reply;
   deps.markChatRead(context, run.sessionId);

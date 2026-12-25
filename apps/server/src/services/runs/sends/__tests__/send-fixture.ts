@@ -77,6 +77,7 @@ export function sendWorld(keys: readonly FixtureKey[] = [], savedKeyId?: string)
     agentTurnHold: () => world.agentHold,
     describeChat: async () => ({ bound: false }),
     chatHistory: async () => [],
+    sentIdOf: (rowId: string) => rowId,
     fenceReply: (_from, text) => text,
     markChatRead: () => undefined,
   };

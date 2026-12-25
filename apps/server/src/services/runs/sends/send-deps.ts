@@ -57,6 +57,8 @@ export interface DirectSendDeps {
   // runs.get / runs.halt: the reply's read, fence and mark, handed in at boot the same way.
   /** A chat's history as the app reads it (`chatHistoryOf`): the runtime's own, senders stamped. */
   readonly chatHistory: (sessionId: string) => Promise<readonly HistoryMessage[]>;
+  /** The id a queue row's message is sent to the runtime under (`runtimeMessageIdFor`). */
+  readonly sentIdOf: (queueMessageId: string) => string;
   /**
    * A run's reply as an agent reads it: inside the fence for another agent's
    * words (`renderChatMessage`), from the run's agent and chat (§9.1).
