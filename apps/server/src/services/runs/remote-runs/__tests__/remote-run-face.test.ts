@@ -21,6 +21,8 @@ import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import { interruptSessionChat } from '../../../../routes/session-interrupt.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { setRemoteQueueSeat } from '../../../session/remote-queue/remote-queue-seat.js';
+import type { ComputerTurnPort } from '../../../session/turn-port/index.js';
+import type { RemoteStartDeps } from '../../effects/handlers/start-remote.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../index.js';
 import type { RunStore, TurnRun } from '../../run-store.js';
 import { stopChatTurn } from '../../intents/stop-chat-turn.js';
@@ -28,7 +30,11 @@ import { answerChatTurn } from '../../intents/answer-chat-turn.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { RemoteChatQueue } from '../remote-chat-queue.js';
 import { RemoteLeases } from '../remote-lease.js';
-import { installRemoteRunRouting, type RemoteRunControls } from '../remote-run-face.js';
+import {
+  installRemoteRunRouting,
+  stopRemoteRun,
+  type RemoteRunControls,
+} from '../remote-run-face.js';
 
 const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
@@ -55,7 +61,12 @@ const forwarding = {
 
 beforeEach(() => {
   const db = createTestDb();
-  store = installRunRecord(db, { epoch: 'home-boot', ownerHolds: () => true });
+  store = installRunRecord(db, {
+    epoch: 'home-boot',
+    ownerHolds: () => true,
+    // The port's own stop, as a home's startup supplies it; no run here is handed over.
+    remote: { stopRun: stopRemoteRun } as unknown as RemoteStartDeps,
+  });
   queue = new RemoteChatQueue(db);
   leases = new RemoteLeases(() => 0);
   asked = [];
@@ -175,6 +186,38 @@ describe('a remote run’s stop (O9, the home’s half)', () => {
     await expect(record.port.stop(run.id, 'dork:system:dorkos')).resolves.toEqual(CLOSED);
     expect(store.get(run.id)?.ending).toBe('stopped');
   });
+
+  it.each([
+    ['the whole turn', undefined],
+    ['one item of it', 'item-1'],
+  ])(
+    'never asks this Mac to stop %s when startup supplied no way there: unconfirmed',
+    async (_what, backgroundWorkId) => {
+      const askedHere: string[] = [];
+      const mac = {
+        stop: async (runId: string) => {
+          askedHere.push(runId);
+          return CLOSED;
+        },
+      } as unknown as ComputerTurnPort;
+      store = installRunRecord(createTestDb(), {
+        epoch: 'home-boot',
+        ownerHolds: () => true,
+        computer: () => mac,
+      });
+      const run = remoteRun();
+      const receipt = await getRunRecord()!.port.stop(run.id, undefined, backgroundWorkId);
+      expect(askedHere).toEqual([]);
+      expect(receipt).toEqual({ outcome: 'unconfirmed', runtime: 'unknown' });
+      expect(store.get(run.id)?.ending).not.toBe('stopped');
+      // A task stop leaves the run's own record alone; a turn's keeps its request and receipt.
+      expect(store.get(run.id)?.endingDetail.stopRequests).toEqual(
+        backgroundWorkId
+          ? undefined
+          : [expect.objectContaining({ via: 'stop', outcome: 'unconfirmed' })]
+      );
+    }
+  );
 });
 
 describe('a remote run’s answer', () => {

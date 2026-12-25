@@ -17,8 +17,14 @@
  */
 import { logger } from '../../../lib/logger.js';
 import type { RunStore } from '../run-store.js';
-import { writeStopReceipt, writeStopRequest, type StopRequestRef } from '../run-stops.js';
-import { isRemoteRun, stopRemoteRun } from '../remote-runs/remote-run-face.js';
+import {
+  stopRunElsewhere,
+  writeStopReceipt,
+  writeStopRequest,
+  type StopRequestRef,
+} from '../run-stops.js';
+import type { RemoteQueueSources } from '../remote-runs/remote-queue-rows.js';
+import { isRemoteRunOwner } from '../wire-receipts/remote-owner.js';
 
 /**
  * The part of the computer face a pause uses (`ComputerTurnPort.pause`), as
@@ -44,10 +50,16 @@ interface PauseTold {
   home: string;
 }
 
-/** What a pause's stop needs: the run record and this computer's face. */
-interface PauseRunsDeps {
+/** The run record a pause's stop writes on, and its way to other computers. */
+interface PausedRecord {
   /** The run record. */
   store: RunStore;
+  /** How a run on another computer is stopped there; none, its stop is `unconfirmed` (W16). */
+  remote?: Pick<RemoteQueueSources, 'stopRun'>;
+}
+
+/** What a pause's stop needs: the run record and this computer's face. */
+interface PauseRunsDeps extends PausedRecord {
   /** The computer face, or `undefined` before startup wired one. */
   computer: PauseFace | undefined;
 }
@@ -106,13 +118,15 @@ async function stopRunsForPause(
     }
   }
   // A run another computer owns is stopped through that computer's face, never this Mac's (W16).
-  const remote = [...asked.keys()].filter((runId) => isRemoteRun(deps.store, runId));
+  const remote = [...asked.keys()].filter((runId) =>
+    isRemoteRunOwner(deps.store.get(runId)?.ownerEpoch ?? null)
+  );
   const local = [...asked.keys()].filter((runId) => !remote.includes(runId));
   const answer = await deps.computer?.pause?.({ ...pause }, local);
   const remoteRuns = await Promise.all(
     remote.map(async (runId) => ({
       runId,
-      outcome: (await stopRemoteRun(deps.store, runId))?.outcome ?? 'unconfirmed',
+      outcome: (await stopRunElsewhere(deps.store, deps.remote, runId))?.outcome ?? 'unconfirmed',
     }))
   );
   const stoppedChats = new Set<string>();
@@ -133,18 +147,18 @@ async function stopRunsForPause(
  * told when no record is installed. Never throws: a failure is logged and
  * the space's own pause holds whatever happened here.
  *
- * @param record - The installed run record, if any.
+ * @param record - The installed run record and its way to other computers, if any.
  * @param computer - This computer's face, if wired.
  * @param pause - The pause the space decided, and who paused.
  */
 export async function pauseRunsOf(
-  record: { store: RunStore } | undefined,
+  record: PausedRecord | undefined,
   computer: PauseFace | undefined,
   pause: PauseOrder
 ): Promise<PauseRunsResult> {
   const { by, ...told } = pause;
   try {
-    if (record) return await stopRunsForPause({ store: record.store, computer }, told, by);
+    if (record) return await stopRunsForPause({ ...record, computer }, told, by);
     const answer = await computer?.pause?.(told, []);
     const chats = (answer?.chats ?? []).filter((chat) => typeof chat === 'string');
     return { askedChats: new Set(), stoppedChats: new Set(chats) };
