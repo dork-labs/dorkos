@@ -1,7 +1,19 @@
-# Changelog archive: v0.1.0 – v0.153.3
+# Changelog archive: v0.1.0 – v0.154.0
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.154.0] - 2026-12-16
+
+### Added
+
+- With AI run summaries turned on, about one agent turn in ten, and every turn that fails, also sends an outline of the turn. It holds how long the turn took, whether it failed, and the kind of each tool it used (such as read or shell) with how long it took. Never a tool name, what it was given, or what it returned. At most 50 a day (DOR-5005)
+
+### Fixed
+
+- If the `dorkos` command gets stuck while starting, it now recovers by itself within about a minute: it writes an error to the terminal and its log, and starts again once. One known cause of the hang (about 1 start in 17 on Node 22, a lock in Node's crypto code) is removed for both `dorkos` and the Mac app.
+- Signing in to services through DorkOS's shared sign-in keeps working when a service has no app linked to it.
+- Hardening of the filter that cleans what connected apps send to your agents.
 
 ## [0.153.3] - 2026-12-15
 
@@ -10244,6 +10256,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.154.0]: https://github.com/dork-labs/dorkos/compare/v0.153.3...v0.154.0
 [0.153.3]: https://github.com/dork-labs/dorkos/compare/v0.153.2...v0.153.3
 [0.153.2]: https://github.com/dork-labs/dorkos/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/dork-labs/dorkos/compare/v0.153.0...v0.153.1
