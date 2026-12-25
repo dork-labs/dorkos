@@ -83,7 +83,7 @@ function EndpointCard({ candidate }: { candidate: McpTrustCandidate }) {
           className="text-status-warning-fg flex items-start gap-1.5 text-xs"
           data-testid="mcp-trust-candidate-unpinned"
         >
-          <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+          <TriangleAlert className="mt-0.5 size-(--size-icon-xs) shrink-0" aria-hidden />
           <span>{MCP_ENDPOINT_UNPINNED}</span>
         </p>
       ) : null}

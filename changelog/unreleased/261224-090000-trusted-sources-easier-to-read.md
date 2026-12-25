@@ -2,6 +2,7 @@
 covers:
   - 'feat(permissions): a trusted MCP entry keeps a short endpoint line, and a trusted-source change answers its history id (fewer asks 4b)'
   - "feat(permissions): the designer's pass on Settings → Permissions → Trusted sources (fewer asks 4b)"
+  - "fix(permissions): size the unpinned warning's icon with a token"
 ---
 
 ### Changed
