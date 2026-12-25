@@ -29,7 +29,7 @@
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../record/activity/activity-service.js';
-import { MARKED_TURN_REASON } from './marked-turn-copy.js';
+import { MARKED_TURN_REASON } from '../untrusted-text/marked-turn-copy.js';
 
 /** How many conversations each set remembers, oldest dropped first. */
 const MEMORY = 10_000;
