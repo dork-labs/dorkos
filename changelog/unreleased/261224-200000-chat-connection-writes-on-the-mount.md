@@ -17,6 +17,7 @@ covers:
   - 'refactor(api): a capability may read where an answer comes from'
   - 'refactor(api): what a capability opens may end with its sign-in'
   - 'refactor(api): a document capability gets its actor from the server'
+  - 'refactor(api): a step-up hold may be bound to what the ask worked out'
 ---
 
 ### Changed
