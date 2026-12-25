@@ -426,6 +426,16 @@ export class AgentSync {
     return this.claims.claim(hostId, claim);
   }
 
+  /**
+   * Whether an agent this home still has placed on a computer is being taken off it.
+   *
+   * @param hostId - The computer's record id.
+   * @param agentId - The agent.
+   */
+  leavingFrom(hostId: string, agentId: string): boolean {
+    return this.ports.placements.placement(agentId)?.hostId === hostId && this.off(hostId, agentId);
+  }
+
   /** Whether a computer is to hold nothing of an agent, though it may be placed there still. */
   private off(hostId: string, agentId: string): boolean {
     return this.withdrawn.has(keyOf(hostId, agentId)) || this.ports.leaving(agentId, hostId);

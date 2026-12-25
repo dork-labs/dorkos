@@ -60,6 +60,8 @@ export type RemoteRunOpened =
       readonly runId: string;
       /** The agent kept, or `null` when the one named is not synced to that computer. */
       readonly agentId: string | null;
+      /** The agent the computer named, kept or not, so the row can always say. */
+      readonly namedAgentId: string | null;
     }
   | {
       readonly kind: 'refused';
@@ -68,6 +70,7 @@ export type RemoteRunOpened =
       readonly sessionId: string;
       readonly runId: string;
       readonly why: string;
+      readonly namedAgentId: string | null;
     };
 
 /** What the remote facts read and call. */
@@ -167,6 +170,7 @@ export function createRemoteFacts(
         sessionId: fact.sessionId,
         runId: fact.runId,
         why,
+        namedAgentId: fact.agentId ?? null,
       });
       return why;
     };
@@ -209,6 +213,7 @@ export function createRemoteFacts(
       sessionId: fact.sessionId,
       runId: fact.runId,
       agentId: agents.agentId,
+      namedAgentId: fact.agentId ?? null,
     });
     return true;
   }

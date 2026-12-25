@@ -8,6 +8,7 @@
  * @module startup/computers/remote-fact-ports
  */
 import { eq, turnRuns, type Db } from '@dorkos/db';
+import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import { logger } from '../../lib/logger.js';
 import { homeComputers } from '../../services/core/hub-relay/index.js';
 import { agentSync } from '../../services/core/hub-relay/agent-sync/agent-sync.js';
@@ -34,6 +35,21 @@ function readersOf(hostRef: string) {
   };
 }
 
+/**
+ * The agent of a run a computer opened, for its row. An agent the home did not
+ * keep is still named, as leaving that computer when the home's own record says
+ * so, else as that computer's word, so the run can be traced (W18).
+ */
+function agentWords(event: RemoteRunOpened): string {
+  const named = event.namedAgentId;
+  if (event.kind === 'opened' && event.agentId !== null) return `agent ${event.agentId}`;
+  if (named === null) return 'agent not synced';
+  const hostId = hostIdOfRef(event.hostId);
+  return hostId !== null && agentSync()?.leavingFrom(hostId, named)
+    ? `agent ${named}, leaving this computer`
+    : `agent not synced; the computer named ${named}`;
+}
+
 /** One audit row for a run a computer opened, or one it was refused. */
 export function recordRemoteRunOpened(event: RemoteRunOpened): void {
   const system = auditTrail()?.accounts.system();
@@ -57,7 +73,8 @@ export function recordRemoteRunOpened(event: RemoteRunOpened): void {
     reason: [
       `boot ${event.bootId}`,
       `chat ${event.sessionId}`,
-      opened ? `agent ${event.agentId ?? 'not synced'}` : `refused: ${event.why}`,
+      agentWords(event),
+      ...(event.kind === 'refused' ? [`refused: ${event.why}`] : []),
     ].join('; '),
     // Read by whoever linked the computer, and by admins when nobody did.
     ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
@@ -112,8 +129,12 @@ export function remoteFactPorts(
           .get() !== undefined
       );
     },
-    keepAgents: (hostId, claim) =>
-      agentSync()?.claim(hostId, claim) ?? { agentId: null, folderAgentId: null },
+    keepAgents: (hostRef, claim) => {
+      // The placements name a computer by its record's id, the facts by its reference.
+      const hostId = hostIdOfRef(hostRef);
+      const kept = hostId === null ? undefined : agentSync()?.claim(hostId, claim);
+      return kept ?? { agentId: null, folderAgentId: null };
+    },
     stopOn: (hostId, runId) => {
       const channel = channelOf(hostId);
       const face = channel === null ? null : computerFaces()?.for(channel);
