@@ -1,0 +1,82 @@
+/**
+ * How a capability's HTTP surface answers and what it may learn about the caller, beyond the
+ * plain "input in, `200` out" shape (the closed lists its fields draw on). Each field
+ * is optional, and a surface that declares none of them answers exactly as before. Re-exported
+ * by `capabilities.ts`.
+ *
+ * Everything here is plain data the mount acts on (`apps/server/src/routes/capability-http.ts`);
+ * a handler never sees a header, a cookie or a key through any of it.
+ *
+ * @module capability-http-answers
+ */
+
+/** The success statuses a capability's HTTP route may answer with. */
+export type HttpSuccessStatus = 200 | 201 | 202 | 204;
+
+/**
+ * The request headers an answer may say it depends on ({@link HttpAnswerHeaders.vary}). A closed
+ * list: `Origin`, which every `/api` answer varies on, and the app catalog's sign-in setup header.
+ */
+export const HTTP_VARY_HEADERS = ['Origin', 'x-dorkos-catalog-auth-setup'] as const;
+
+/** One of {@link HTTP_VARY_HEADERS}. */
+export type HttpVaryHeader = (typeof HTTP_VARY_HEADERS)[number];
+
+/** The whole sentences a declared rate limit may refuse with ({@link HttpRateLimit.detail}). A closed list. */
+export const HTTP_RATE_LIMIT_SENTENCES = [
+  'Too many tests. Wait a minute, then try again.',
+  'Too many admin requests. Try again later.',
+] as const;
+
+/** One of {@link HTTP_RATE_LIMIT_SENTENCES}. */
+export type HttpRateLimitSentence = (typeof HTTP_RATE_LIMIT_SENTENCES)[number];
+
+/**
+ * The hand routes' own names a room caller may be resolved under, instead of the room routes'
+ * ({@link HttpAnswerSurface.roomCallerDoor}). A closed list: the member directory decides which
+ * credentials each name refuses.
+ *
+ * - `session-canvas`: a chat's own canvas.
+ * - `session-continue`: a chat continued on another account.
+ */
+export const HTTP_ROOM_CALLER_DOORS = ['session-canvas', 'session-continue'] as const;
+
+/** One of {@link HTTP_ROOM_CALLER_DOORS}. */
+export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
+
+/**
+ * The answers about its caller a capability may ask the mount for
+ * ({@link HttpAnswerSurface.callerFacts}). A closed list. Each is the hand routes' own function
+ * run on the real request, never on the input, only when the handler (or its hold) first reads
+ * it. The handler finds them at `context.request.callerFacts`, on the capability's own path and
+ * on `/invoke` alike. None refuses anything by itself, and MCP and in-process calls have none, so
+ * a handler that finds one absent refuses.
+ *
+ * - `clientIdAsSent`: the `X-Client-Id` header as sent, unchecked. It says which window, never who.
+ * - `connectorSetupAsked`: whether the caller asked for the app catalog's sign-in setup details.
+ * - `personAtTheApp`: whether this is a person in an app window. Only for ordering, never power.
+ * - `launcher`: who is starting a turn, as the launch rule reads it.
+ * - `personSession`: whether the person is missing only their session, so the app asks for it.
+ * - `personChat`: the first-Send bar's answer, and the owner key their chats are kept under.
+ * - `atThisComputer`: whether the request comes from this computer.
+ * - `signedInSession`: whether a browser session signed in, so a sheet has someone to ask.
+ * - `goesOnWithoutSheet`: whether the person at this computer needs no "Confirm it's you".
+ * - `answeringFrom`: the name of the other device an approval is answered from.
+ * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
+ */
+export const HTTP_CALLER_FACTS = [
+  'clientIdAsSent',
+  'connectorSetupAsked',
+  'personAtTheApp',
+  'launcher',
+  'personSession',
+  'personChat',
+  'atThisComputer',
+  'signedInSession',
+  'goesOnWithoutSheet',
+  'answeringFrom',
+  'signInLifetime',
+] as const;
+
+/** One of {@link HTTP_CALLER_FACTS}. */
+export type HttpCallerFact = (typeof HTTP_CALLER_FACTS)[number];

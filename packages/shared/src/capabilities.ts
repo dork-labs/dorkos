@@ -27,6 +27,7 @@ import type {
   LocalBrowserPersonOnly,
   PersonBarCopy,
 } from './capability-caller-bars.js';
+import type { HttpSuccessStatus } from './capability-http-answers.js';
 import type { HttpExperiment } from './capability-experiments.js';
 import type { HttpRequestFact } from './capability-request-facts.js';
 
@@ -178,9 +179,6 @@ export interface CliSurface {
   subcommand?: string;
 }
 
-/** The success statuses a capability's HTTP route may answer with. */
-export type HttpSuccessStatus = 200 | 201 | 202 | 204;
-
 /**
  * Who may call a capability. `person` means only a person: an agent caller is
  * refused with `person_only` before the handler runs, inside
@@ -215,6 +213,7 @@ export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
 
 export * from './capability-caller-bars.js';
 export * from './capability-experiments.js';
+export * from './capability-http-answers.js';
 export * from './capability-request-facts.js';
 
 /**
