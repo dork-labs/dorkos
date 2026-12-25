@@ -27,7 +27,9 @@ import {
   NOT_CHAT_DOORS,
   PERSON_DOMAINS,
   PERSON_DOORS,
+  PROGRAM_CAPABILITIES,
   SEAT_DOORS,
+  UPGRADE_DOORS,
 } from '../chat-doors.js';
 
 const BASELINE = path.resolve(__dirname, '../../../http/__tests__/route-census.baseline.json');
@@ -38,6 +40,42 @@ const LOOKS_LIKE_A_CHAT =
 
 /** A field that names a chat or carries one: in a capability's input or anywhere in its output. */
 const NAMES_A_CHAT = /^(sessionId|sessionIds|chatId|chatIds|session|sessions|chats|transcript)$/;
+
+/** An input that names a folder or a file on this computer. */
+const NAMES_A_PATH = /^(cwd|dir|directory|folder|roots?|path|source|.*Paths?|.*Root)$/;
+
+/**
+ * Those a key with `own` reach still meets by their own rules: they answer
+ * names, statuses and an agent's setup, or act behind their own gate. The two
+ * page doors read a folder for a person or an agent only.
+ */
+const PATHS_LEFT_OPEN: readonly string[] = [
+  'agent.current',
+  'agents.create_agent',
+  'extensions.follow_folder',
+  'harness.status',
+  'marketplace.check_files',
+  'marketplace.check_updates',
+  'marketplace.install',
+  'marketplace.link',
+  'marketplace.list_installations',
+  'marketplace.uninstall',
+  'marketplace.update',
+  'mcp.config',
+  'mesh.deny_path',
+  'mesh.discover_agents',
+  'mesh.register_folder',
+  'operator.get_agent',
+  'operator.sidebar_add_to_group',
+  'operator.sidebar_remove_from_group',
+  'operator.update_agent',
+  'operator.update_agent_boundaries',
+  'operator.update_agent_config',
+  'operator.update_agent_execution',
+  'page.preview',
+  'page.publish',
+  'templates.create',
+];
 
 /** Every property name anywhere in a schema, read off its JSON Schema. */
 function fieldNames(schema: z.ZodType, io: 'input' | 'output'): Set<string> {
@@ -121,6 +159,7 @@ describe('chat doors census', () => {
     expect(reachable.length).toBeGreaterThan(100);
     const answered = (id: string) =>
       CHAT_CAPABILITIES[id] !== undefined ||
+      PROGRAM_CAPABILITIES[id] !== undefined ||
       NOT_CHAT_CAPABILITIES[id] !== undefined ||
       PERSON_DOMAINS[domainOf(id)] !== undefined ||
       NOT_CHAT_DOMAINS[domainOf(id)] !== undefined;
@@ -139,14 +178,48 @@ describe('chat doors census', () => {
     ).toEqual([]);
   });
 
-  it('leaves every door made for a program key open to one', () => {
-    const programDoors = registry.capabilities
+  it('leaves the doors made for programs open to a key, each held as its row says', () => {
+    const heldBy = (kind: string) =>
+      Object.keys(PROGRAM_CAPABILITIES)
+        .filter((id) => PROGRAM_CAPABILITIES[id]!.heldBy === kind)
+        .sort();
+    // Pinned by name: a new row is a decision about what a key may reach.
+    expect(heldBy('program-bar')).toEqual([
+      'work-claims.create_program_claim',
+      'work-claims.delete_program_claim',
+      'work-claims.list_program_claims',
+    ]);
+    expect(heldBy('handler')).toEqual([]);
+    // A `program-bar` row carries that bar, and every door with the bar has a row.
+    const barred = registry.capabilities
       .filter((c) => c.surfaces.http?.callerBar === 'program')
       .map((c): string => c.id);
-    expect(programDoors.length).toBeGreaterThan(0);
-    expect(programDoors.filter((id) => chatCapabilityAnswer(id) !== undefined)).toEqual([]);
+    expect(barred.sort()).toEqual(heldBy('program-bar'));
+    expect(barred.filter((id) => chatCapabilityAnswer(id) !== undefined)).toEqual([]);
     // The chats' own claims beside them stay the person's.
     expect(chatCapabilityAnswer('work-claims.claim')).toBe('person');
+  });
+
+  it('pins every capability a key can reach that is handed a folder or a file', () => {
+    // By what it is handed, not by its path: a new one is decided here.
+    const handedAPath = registry.capabilities
+      .filter((c) => c.surfaces.http?.audience !== 'person')
+      .filter((c) => chatCapabilityAnswer(c.id) === undefined)
+      .filter((c) => [...fieldNames(c.input, 'input')].some((key) => NAMES_A_PATH.test(key)))
+      .map((c): string => c.id);
+    expect(handedAPath.sort()).toEqual(PATHS_LEFT_OPEN);
+  });
+
+  it('answers every WebSocket upgrade by name', () => {
+    const src = path.resolve(__dirname, '../../..');
+    const names = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.includes('__tests__'))
+      .map((file) => readFileSync(path.join(src, file), 'utf8'))
+      .flatMap((text) => [
+        ...text.matchAll(/: UpgradeRoute(?: = |\s*\{\s*return )\{\s*name: '([^']+)'/g),
+      ])
+      .map((match) => match[1]!);
+    expect(names.sort()).toEqual(Object.keys(UPGRADE_DOORS).sort());
   });
 
   it('checks each seat row on a field its input declares, and names only what exists', () => {

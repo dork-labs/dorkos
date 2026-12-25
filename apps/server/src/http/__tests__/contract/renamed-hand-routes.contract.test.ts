@@ -71,6 +71,8 @@ const KEY_REACH_FIRST = new Set([
   'PUT /api/extensions/notes/rooms/r1/threads/e1/read',
   'POST /api/relay/adapters/reload',
   'POST /api/relay/bindings/b1/test',
+  'POST /api/files/copy',
+  'GET /api/workspaces/resolve?path=/nowhere',
 ]);
 
 const OWNER = {

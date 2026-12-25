@@ -73,10 +73,8 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'ALL /api/hub/computers/:computerId/sessions/:sessionId/*', answer: 'person' },
   { door: 'GET /api/hub/computers/:computerId/agents/:agentId/chats', answer: 'person' },
   { door: 'GET /api/feedback/room-transcript', answer: 'person' },
-  // Excerpts and outputs from every chat, none seat-checked.
+  // Excerpts from every chat, none seat-checked.
   { door: 'GET /api/search', answer: 'person' },
-  { door: 'GET /api/tasks/runs', answer: 'person' },
-  { door: 'GET /api/tasks/runs/:id', answer: 'person' },
   // Rooms (direct messages among them) and the relay bus: a key's own chats live in neither.
   { door: 'ALL /api/rooms', answer: 'person' },
   { door: 'ALL /api/rooms/*', answer: 'person' },
@@ -90,7 +88,32 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'ALL /api/debug/*', answer: 'person' },
   { door: 'ALL /api/permissions/history', answer: 'person' },
   { door: 'ALL /api/permissions/history/*', answer: 'person' },
-  { door: 'POST /api/local-browser/history', answer: 'person' },
+  // An agent's browser and the canvases of chats and rooms.
+  { door: 'ALL /api/local-browser/*', answer: 'person' },
+  { door: 'ALL /api/browser-viewers', answer: 'person' },
+  { door: 'ALL /api/browser-viewers/*', answer: 'person' },
+  { door: 'ALL /api/canvas/docs/*', answer: 'person' },
+  // Schedules, and direct messages in a community.
+  { door: 'ALL /api/tasks', answer: 'person' },
+  { door: 'ALL /api/tasks/*', answer: 'person' },
+  { door: 'ALL /api/communities/:ref/dms', answer: 'person' },
+  { door: 'ALL /api/communities/:ref/dms/*', answer: 'person' },
+  // This computer's files, folders and shells: whole trees, so a new path under one is answered.
+  { door: 'ALL /api/files', answer: 'person' },
+  { door: 'ALL /api/files/*', answer: 'person' },
+  { door: 'ALL /api/uploads', answer: 'person' },
+  { door: 'ALL /api/uploads/*', answer: 'person' },
+  { door: 'ALL /api/diff/*', answer: 'person' },
+  { door: 'ALL /api/git/*', answer: 'person' },
+  { door: 'ALL /api/directory', answer: 'person' },
+  { door: 'ALL /api/directory/*', answer: 'person' },
+  { door: 'ALL /api/projects', answer: 'person' },
+  { door: 'ALL /api/projects/*', answer: 'person' },
+  { door: 'ALL /api/workspaces', answer: 'person' },
+  { door: 'ALL /api/workspaces/*', answer: 'person' },
+  { door: 'ALL /api/workbench/*', answer: 'person' },
+  { door: 'ALL /api/terminal', answer: 'person' },
+  { door: 'ALL /api/terminal/*', answer: 'person' },
 ];
 
 /**
@@ -116,15 +139,22 @@ export const SEAT_DOORS: readonly ChatDoor[] = [
 ];
 
 /**
- * The doors outside the HTTP chain, with their answers: the two WebSocket
- * upgrades answer before any route (`routes/session-events-socket.ts`,
- * `routes/events-socket.ts`), and `runs.get`, `runs.halt` and the run stream
- * answer only the caller's own runs (§9.5) when they are built.
+ * Every WebSocket upgrade, by its route's name. An upgrade runs no chain, so
+ * the reach gate never sees one: a `seat` or `person` route asks `seatScopeOf`
+ * in its own `authorize`. `not-a-key` is a route that takes no key: it is
+ * authorized by an unguessable id or a computer's own credential.
+ *
+ * @internal Exported for testing.
  */
-const UPGRADE_DOORS: readonly ChatDoor[] = [
-  { door: 'WS /api/sessions/:chat/events', answer: 'seat' },
-  { door: 'WS /api/events', answer: 'person' },
-];
+export const UPGRADE_DOORS: Readonly<Record<string, ChatDoorAnswer | 'not-a-key'>> = {
+  'session-events': 'seat',
+  'global-events': 'person',
+  'room-events': 'person',
+  // Its id comes only from `POST /api/terminal`, which is the person's.
+  terminal: 'not-a-key',
+  'hub-relay-computer': 'not-a-key',
+  'mac-home-paths-elsewhere': 'not-a-key',
+};
 
 /**
  * How a seat-bound caller meets one chat capability: the chat it names, by the
@@ -179,14 +209,10 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.get_continue_options': SEAT_BY_SESSION,
   'sessions.get_chat_activity': SEAT_BY_ID,
   'runs.chat_runs': SEAT_BY_ID,
-  // A folder's or a runtime's answer, narrowed to a chat when one is named.
+  // A runtime's answer, narrowed to a chat when one is named.
   'models.get': SEAT_IF_NAMED,
   'subagents.list': SEAT_IF_NAMED,
   'commands.list': SEAT_IF_NAMED,
-  'diff.baseline': SEAT_IF_NAMED,
-  'diff.advance_baseline': SEAT_IF_NAMED,
-  'diff.pending': SEAT_IF_NAMED,
-  'diff.revert': SEAT_IF_NAMED,
   // A chat's tree and its work reach the chats around it, seated or not.
   'work-graph.chat_tree': 'person',
   'work-graph.chat_work': 'person',
@@ -224,11 +250,14 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'work-graph.record-pr': 'person',
 };
 
+/** Why files and folders are the person's. */
+const ON_DISK = 'files and folders on this computer';
+
 /**
  * Whole domains a seat-bound caller meets as the person's only, each with why:
- * every capability in them reads or acts on chats, rooms or what was said in
- * them, and none is seat-checked. A row of {@link CHAT_CAPABILITIES} or
- * {@link NOT_CHAT_CAPABILITIES} wins.
+ * every capability in them reads or acts on chats, rooms, what was said in
+ * them or this computer's files, and none is seat-checked. A row of
+ * {@link CHAT_CAPABILITIES} or {@link PROGRAM_CAPABILITIES} wins.
  *
  * @internal Exported for testing.
  */
@@ -253,11 +282,18 @@ export const PERSON_DOMAINS: Readonly<Record<string, string>> = {
   documents: 'documents shared in chats and rooms',
   runs: 'runs of every chat',
   approvals: 'asks raised in chats',
+  files: ON_DISK,
+  diff: ON_DISK,
+  git: ON_DISK,
+  directory: ON_DISK,
+  projects: ON_DISK,
+  workspaces: ON_DISK,
+  workbench: ON_DISK,
+  terminal: 'a shell on this computer',
 };
 
 /** Why a domain is no chat door. */
 const SETUP = 'setup and settings, with no chat ids or content';
-const FOLDERS = 'folders and files on this computer; protected files stay refused';
 const DIRECTORY = 'agents and their homes, with no chat ids or content';
 
 /**
@@ -298,26 +334,20 @@ export const NOT_CHAT_DOMAINS: Readonly<Record<string, string>> = {
   agent: 'pausing and naming agents, with no chat ids or content',
   mesh: DIRECTORY,
   operator: DIRECTORY,
-  files: FOLDERS,
-  git: FOLDERS,
-  workspaces: FOLDERS,
-  directory: FOLDERS,
-  projects: FOLDERS,
-  terminal: FOLDERS,
-  workbench: FOLDERS,
   feedback: 'the person’s own feedback',
 };
 
 /**
- * How a seat-bound caller meets a capability: its row, in either table, else
- * its domain's person answer, else `undefined` (no chat door).
+ * How a seat-bound caller meets a capability: its row, else open when it is a
+ * program's own door, else its domain's person answer, else `undefined` (no
+ * chat door).
  *
  * @param capabilityId - The capability.
  */
 export function chatCapabilityAnswer(capabilityId: string): ChatCapabilityAnswer | undefined {
   const row = CHAT_CAPABILITIES[capabilityId];
   if (row !== undefined) return row;
-  if (NOT_CHAT_CAPABILITIES[capabilityId] !== undefined) return undefined;
+  if (PROGRAM_CAPABILITIES[capabilityId] !== undefined) return undefined;
   const domain = capabilityId.split('.')[0]!;
   return PERSON_DOMAINS[domain] === undefined ? undefined : 'person';
 }
@@ -338,15 +368,12 @@ export const MCP_CHAT_RESOURCES: Readonly<Record<string, 'seat'>> = {
 const READS_AS_ITS_READER =
   'reads chats as its reader, which shows a seat-bound caller its seats only';
 
-/** Why a program's claims on work need no row. */
-const OWN_CLAIMS = 'a program’s own claims, behind the program bar; no chat id or content';
-
 /** Why a lease's own calls need no row. */
 const LEASE_HOLDER = 'answers only the holder of the start lease, by its secret';
 
 /**
- * Capabilities that name a chat, return chat ids or sit in a person domain but
- * need no row above, each with why. A row here wins over {@link PERSON_DOMAINS}.
+ * Capabilities that name a chat or return chat ids but need no row above,
+ * each with why. The census reads these as answered.
  *
  * @internal Exported for testing.
  */
@@ -359,7 +386,34 @@ export const NOT_CHAT_CAPABILITIES: Readonly<Record<string, string>> = {
   'runtime-control.release': LEASE_HOLDER,
   'runtime-control.cancel': LEASE_HOLDER,
   'runtime-control.status': LEASE_HOLDER,
-  // The rest of `work-claims` is a chat's own; these three are a program's (DOR-5463).
+};
+
+/** How a door made for programs holds its caller to that program's own things. */
+interface ProgramCapability {
+  /**
+   * `program-bar`: the `program` caller bar admits only a verified key, and
+   * the handler answers for that key alone. `handler`: other callers use the
+   * door too, so the handler itself checks which caller it answers.
+   */
+  readonly heldBy: 'program-bar' | 'handler';
+  /** What the door reaches. */
+  readonly why: string;
+}
+
+/** A program's claims on work (DOR-5463); the rest of `work-claims` is a chat's own. */
+const OWN_CLAIMS: ProgramCapability = {
+  heldBy: 'program-bar',
+  why: 'a program’s own claims on work, with no chat id or content',
+};
+
+/**
+ * The doors made for programs, which a seat-bound key keeps whatever its
+ * domain answers. The census pins both kinds by name, and holds each
+ * `program-bar` row to its bar.
+ *
+ * @internal Exported for testing.
+ */
+export const PROGRAM_CAPABILITIES: Readonly<Record<string, ProgramCapability>> = {
   'work-claims.create_program_claim': OWN_CLAIMS,
   'work-claims.delete_program_claim': OWN_CLAIMS,
   'work-claims.list_program_claims': OWN_CLAIMS,

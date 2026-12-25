@@ -7,6 +7,7 @@ covers:
   - "fix(sessions): hardening for a key's reach (DOR-5325)"
   - "fix(sessions): hardening for a key's reach, round two (DOR-5325)"
   - 'fix(sessions): a program key keeps its own work-claim doors (DOR-5325)'
+  - "fix(sessions): hardening for a key's reach, round three (DOR-5325)"
 ---
 
 ### Changed
