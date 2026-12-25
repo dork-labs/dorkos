@@ -5,6 +5,7 @@
  */
 import { vi } from 'vitest';
 import { createRunFactsSink } from '../../run-facts-sink.js';
+import type { RunBackgroundWork } from '../../run-background-work.js';
 import type { RunStore } from '../../run-store.js';
 import { RemoteLeases } from '../remote-lease.js';
 import { createRemoteFacts, type RemoteFactPorts, type RemoteFacts } from '../remote-facts.js';
@@ -26,11 +27,17 @@ export function fakeRemoteFactPorts(over: Partial<RemoteFactPorts> = {}): Remote
  *
  * @param store - The run record.
  * @param over - Ports to replace.
+ * @param work - The background work the runs registered; none when not given.
  */
-export function remoteFactsOver(store: RunStore, over: Partial<RemoteFactPorts> = {}): RemoteFacts {
+export function remoteFactsOver(
+  store: RunStore,
+  over: Partial<RemoteFactPorts> = {},
+  work: Pick<RunBackgroundWork, 'itemsOf'> = { itemsOf: () => [] }
+): RemoteFacts {
   return createRemoteFacts(
     store,
     (fact) => createRunFactsSink(store).report(fact),
-    fakeRemoteFactPorts(over)
+    fakeRemoteFactPorts(over),
+    work
   );
 }

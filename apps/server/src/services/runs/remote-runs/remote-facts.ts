@@ -31,7 +31,9 @@
 import type { RunFact } from '@dorkos/shared/turn-port';
 import type { RunEnding } from '@dorkos/shared/run-schemas';
 import { LAUNCH_WARNING_WORDS } from '@dorkos/shared/schemas';
+import { backgroundDeadlinePassed } from '../../../config/background-deadline.js';
 import { logger } from '../../../lib/logger.js';
+import type { RunBackgroundWork } from '../run-background-work.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
 import type { RemoteLeases } from './remote-lease.js';
@@ -114,11 +116,13 @@ const OVER: ReadonlySet<TurnRun['status']> = new Set(['ended', 'settled']);
  * @param store - The run record.
  * @param local - The run record's own sink, for facts written as a Mac's are.
  * @param ports - What the home knows of its computers.
+ * @param work - The background work each run registered.
  */
 export function createRemoteFacts(
   store: RunStore,
   local: (fact: RunFact) => void,
-  ports: RemoteFactPorts
+  ports: RemoteFactPorts,
+  work: Pick<RunBackgroundWork, 'itemsOf'>
 ): RemoteFacts {
   function started(
     run: TurnRun,
@@ -182,7 +186,7 @@ export function createRemoteFacts(
       return refuse('a chat with a live run');
     }
     // Read while a start on its way still has its owner: it may have reached the computer.
-    const marks = chatMarks(store, fact.sessionId);
+    const marks = chatMarks(store, work, fact.sessionId);
     if (live) {
       store.move(live, 'queued', { ownerEpoch: null, leaseUntil: null }, 'runtime_opened');
       ports.leases.keepHeld(live.id, live.ownerEpoch!);
@@ -280,9 +284,15 @@ function warningsOf(fact: Extract<RunFact, { kind: 'started' }>): { warningsJson
  * lends none. When a newer run may have reached the computer with its start
  * unseen, the home cannot tell which turn this one follows, so it carries the
  * outsider mark and that run's marks too. So it does when the run it follows
- * ended for lost contact, and in a chat with no run the home saw start.
+ * ended for lost contact, and in a chat with no run the home saw start. An
+ * earlier run whose background work may still report into the chat lends its
+ * marks too, until that work's deadline.
  */
-function chatMarks(store: RunStore, sessionId: string): StoredMarks {
+function chatMarks(
+  store: RunStore,
+  work: Pick<RunBackgroundWork, 'itemsOf'>,
+  sessionId: string
+): StoredMarks {
   const runs = store.listForChat(sessionId);
   // By start, not by place in line: a message that waited behind a turn starts after it.
   const seen = runs
@@ -300,7 +310,14 @@ function chatMarks(store: RunStore, sessionId: string): StoredMarks {
   // After lost contact a mark may still be on its way, or come from a later boot, which is refused.
   const unsure = seen === null || seen.ending === 'lost_contact' || unseen.length > 0;
   const base: StoredMarks = unsure ? { outsider: true } : {};
-  return [...(seen ? [seen] : []), ...unseen].reduce(
+  const now = Date.parse(store.stamp());
+  const working = runs.filter(
+    (run) =>
+      run.endedAt !== null &&
+      !backgroundDeadlinePassed(Date.parse(run.endedAt), now) &&
+      work.itemsOf(run.id).length > 0
+  );
+  return [...(seen ? [seen] : []), ...unseen, ...working].reduce(
     (marks, run) => unionMarks(marks, marksOfRun(store, run)),
     base
   );

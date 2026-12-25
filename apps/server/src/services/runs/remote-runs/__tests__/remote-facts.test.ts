@@ -52,18 +52,22 @@ function receiverWith(over: Partial<RemoteFactPorts> = {}): WireReceiver {
     db,
     store,
     writers: createRecordWriters({ work: createRunBackgroundWork(db, store), store }),
-    facts: remoteFactsOver(store, {
-      leases,
-      hostOfChat: (sessionId) => bound.get(sessionId) ?? null,
-      knownBoot: (_hostId, bootId) => bootId === BOOT || bootId === LATER_BOOT,
-      keepAgents: (_hostId, claim) => ({
-        agentId: claim.agentId === AGENT ? AGENT : null,
-        folderAgentId: null,
-      }),
-      stopOn,
-      opened: (event) => opened.push(event),
-      ...over,
-    }),
+    facts: remoteFactsOver(
+      store,
+      {
+        leases,
+        hostOfChat: (sessionId) => bound.get(sessionId) ?? null,
+        knownBoot: (_hostId, bootId) => bootId === BOOT || bootId === LATER_BOOT,
+        keepAgents: (_hostId, claim) => ({
+          agentId: claim.agentId === AGENT ? AGENT : null,
+          folderAgentId: null,
+        }),
+        stopOn,
+        opened: (event) => opened.push(event),
+        ...over,
+      },
+      createRunBackgroundWork(db, store)
+    ),
     usage: createTurnUsageStore(db, store),
     now: () => NOW,
     ahead,
@@ -375,6 +379,42 @@ describe('a turn the computer’s runtime opened by itself (O8)', () => {
     const fact = runtimeFact(chatId);
     send(fact);
     expect(JSON.parse(store.frozen.of(fact.runId)!.startMarks!)).toEqual(marks);
+  });
+
+  it.each([
+    [
+      'joins the marks of an earlier turn whose background work may still report',
+      NOW - 1_000,
+      true,
+    ],
+    ['leaves out one whose background work is past its deadline', NOW - 5 * 60 * 60_000, false],
+  ])('%s (C1)', (_case, endedAt, joined) => {
+    const chatId = chat();
+    const first = runOf(chatId, 'running');
+    createRunBackgroundWork(db, store).register({
+      kind: 'background_work_registered',
+      actor: { kind: 'agent', agentId: AGENT },
+      at: NOW,
+      runId: first.id,
+      backgroundWorkId: 'helper-1',
+      workKind: 'bash',
+      label: 'Build',
+      startedAt: NOW,
+    });
+    const over = (runId: string, frozenMarks: string, at: number) => {
+      const iso = new Date(at).toISOString();
+      db.update(turnRuns)
+        .set({ status: 'settled', frozenMarks, startedAt: iso, endedAt: iso })
+        .where(eq(turnRuns.id, runId))
+        .run();
+    };
+    over(first.id, '{"outsider":true}', endedAt);
+    over(runOf(chatId, 'settled').id, '{}', NOW);
+    const fact = runtimeFact(chatId);
+    send(fact);
+    expect(JSON.parse(store.frozen.of(fact.runId)!.startMarks!)).toEqual(
+      joined ? { outsider: true } : {}
+    );
   });
 
   it('puts the chat’s starting run back in line, held by that boot (O8)', () => {

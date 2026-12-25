@@ -47,11 +47,12 @@ export function createRunWireReceiver(
 ): WireReceiver {
   const { store } = record;
   const sink = createRunFactsSink(store, record.notices, record.starts);
+  const work = createRunBackgroundWork(db, store);
   return createWireReceiver({
     db,
     store,
-    writers: createRecordWriters({ work: createRunBackgroundWork(db, store), store }),
-    facts: createRemoteFacts(store, (fact) => sink.report(fact), ports),
+    writers: createRecordWriters({ work, store }),
+    facts: createRemoteFacts(store, (fact) => sink.report(fact), ports, work),
     usage: record.usage,
     ...(ahead ? { ahead } : {}),
   });
