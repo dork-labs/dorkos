@@ -23617,6 +23617,9 @@
           "stream": {
             "type": "string",
             "description": "The run’s stream, where `run.ended` reports the outcome."
+          },
+          "reply": {
+            "$ref": "#/components/schemas/RunReply"
           }
         },
         "required": [
@@ -23683,6 +23686,39 @@
           "name",
           "level"
         ]
+      },
+      "RunReply": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last message the agent wrote in the run; null when it wrote none."
+          },
+          "at": {
+            "type": "string",
+            "description": "When that message was written, else when the run ended. ISO 8601."
+          },
+          "moreInChat": {
+            "type": "boolean",
+            "description": "True when the agent wrote more than one message in the run. The chat has the rest."
+          },
+          "truncated": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Present when the message was longer than 200,000 characters and was cut."
+          }
+        },
+        "required": [
+          "text",
+          "at",
+          "moreInChat"
+        ],
+        "description": "Present only when `waitSeconds` was above 0 and the run ended in time."
       },
       "AgentSendInput": {
         "type": "object",
@@ -24507,7 +24543,14 @@
             ]
           },
           "reply": {
-            "$ref": "#/components/schemas/RunReply"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RunReply"
+              },
+              {
+                "description": "Once its turn ended: the reply."
+              }
+            ]
           }
         },
         "required": [
@@ -24517,39 +24560,6 @@
           "agent",
           "status"
         ]
-      },
-      "RunReply": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The last message the agent wrote in the run; null when it wrote none."
-          },
-          "at": {
-            "type": "string",
-            "description": "When that message was written, else when the run ended. ISO 8601."
-          },
-          "moreInChat": {
-            "type": "boolean",
-            "description": "True when the agent wrote more than one message in the run. The chat has the rest."
-          },
-          "truncated": {
-            "type": "boolean",
-            "enum": [
-              true
-            ],
-            "description": "Present when the message was longer than 200,000 characters and was cut."
-          }
-        },
-        "required": [
-          "text",
-          "at",
-          "moreInChat"
-        ],
-        "description": "Once its turn ended: the reply."
       },
       "RunHaltAnswer": {
         "type": "object",

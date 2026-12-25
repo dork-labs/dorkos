@@ -1,11 +1,13 @@
 ---
 covers:
+  - 'feat(runs): the send store returns for agent.send, its first caller (DOR-5318)'
   - 'feat(runs): send to an agent directly with POST /api/messages, and read or stop its run by id (DOR-5319)'
   - "fix(runs): the send's censuses, cards and tests follow agent.send, runs.get and runs.halt (DOR-5319)"
   - "fix(runs): the send's API document, shared-export and closure checks follow D7 (DOR-5319)"
   - "fix(runs): every direct send names the agent's home, and a wait ends when its run is cancelled (DOR-5319)"
   - "fix(runs): a run's reply is its own, even when two runs of one chat are back to back (DOR-5319)"
   - 'feat(runs): a chat a direct send opens is titled for its sender, and the census reads originKind (DOR-5319)'
+  - 'fix(runs): a program key reaches its own runs, by a chat-table answer their handlers give (DOR-5319)'
 ---
 
 ### Added

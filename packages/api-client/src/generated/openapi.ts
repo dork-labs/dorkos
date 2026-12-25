@@ -20726,6 +20726,7 @@ export interface components {
             caller: components["schemas"]["SendCaller"];
             /** @description The run’s stream, where `run.ended` reports the outcome. */
             stream: string;
+            reply?: components["schemas"]["RunReply"];
         };
         SendCaller: {
             /** @enum {string} */
@@ -20739,6 +20740,20 @@ export interface components {
                 /** @enum {string} */
                 reach: "read" | "edit" | "workspace" | "everything";
             } | null;
+        };
+        /** @description Present only when `waitSeconds` was above 0 and the run ended in time. */
+        RunReply: {
+            /** @description The last message the agent wrote in the run; null when it wrote none. */
+            text: string | null;
+            /** @description When that message was written, else when the run ended. ISO 8601. */
+            at: string;
+            /** @description True when the agent wrote more than one message in the run. The chat has the rest. */
+            moreInChat: boolean;
+            /**
+             * @description Present when the message was longer than 200,000 characters and was cut.
+             * @enum {boolean}
+             */
+            truncated?: true;
         };
         AgentSendInput: {
             /** @description The agent: its id, its `dork:agent:` reference, or its address `dork:<space>/<handle>[/<name>]`. */
@@ -20934,21 +20949,7 @@ export interface components {
             status: components["schemas"]["RunStatus"];
             waiting?: components["schemas"]["RunWaitReason"] & unknown;
             ending?: components["schemas"]["RunEnding"] & unknown;
-            reply?: components["schemas"]["RunReply"];
-        };
-        /** @description Once its turn ended: the reply. */
-        RunReply: {
-            /** @description The last message the agent wrote in the run; null when it wrote none. */
-            text: string | null;
-            /** @description When that message was written, else when the run ended. ISO 8601. */
-            at: string;
-            /** @description True when the agent wrote more than one message in the run. The chat has the rest. */
-            moreInChat: boolean;
-            /**
-             * @description Present when the message was longer than 200,000 characters and was cut.
-             * @enum {boolean}
-             */
-            truncated?: true;
+            reply?: components["schemas"]["RunReply"] & unknown;
         };
         RunHaltAnswer: {
             /** @description The run, as `dork:turn:<runId>`. */

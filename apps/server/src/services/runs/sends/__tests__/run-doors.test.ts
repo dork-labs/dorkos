@@ -45,7 +45,10 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-
 import { renderChatMessage } from '../../../conversations/chat-messages/chat-message-fence.js';
 import { holdRun, releaseRun } from '../../../session/turn-port/facts.js';
 import { AGENT_IDENTITY_HEADER } from '../../../../lib/http/agent-identity-header.js';
-import { installProgramReach } from '../../../../lib/program-reach/program-reach.js';
+import {
+  installProgramReach,
+  mcpSeatScopeOf,
+} from '../../../../lib/program-reach/program-reach.js';
 import {
   installPrograms,
   keyUser,
@@ -92,7 +95,11 @@ function as(who: 'person' | `key:${string}` | 'agent') {
     ownerAccountId: () => 'owner-1',
     agentIdAt: () => READER_ID,
   });
-  return who === 'agent' ? { callerPass, identity: agentIdentity } : { callerPass };
+  if (who === 'agent') return { callerPass, identity: agentIdentity };
+  if (who === 'person') return { callerPass };
+  // A key meets the registry's seat check too, as the HTTP dispatcher hands it over.
+  const seatScope = mcpSeatScopeOf({ keyId: who.slice(4) });
+  return { callerPass, ...(seatScope ? { seatScope } : {}) };
 }
 
 /** What a call answered, or what it refused with. */
