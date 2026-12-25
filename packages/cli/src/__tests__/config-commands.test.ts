@@ -92,6 +92,7 @@ function createMockWriter(outcome?: {
     ),
     // The real answer is the server's (`operator-only-refusal.test.ts`): one plain preference here.
     agentMayReset: vi.fn(async (key: string | undefined) => key === 'server.port'),
+    record: vi.fn(async () => {}),
   };
 }
 
@@ -333,7 +334,7 @@ describe('handleConfigReset', () => {
       await expect(handleConfigReset(store, key, writer)).rejects.toThrow('exit');
     }
     expect(store.reset).not.toHaveBeenCalled();
-    expect(() => handleConfigEdit(store)).toThrow('exit');
+    await expect(handleConfigEdit(store, writer)).rejects.toThrow('exit');
     vi.spyOn(console, 'log').mockImplementation(() => {});
     await handleConfigReset(store, 'server.port', writer);
     expect(store.reset).toHaveBeenCalledWith('server.port');
@@ -411,12 +412,36 @@ describe('handleConfigCommand', () => {
     );
     spy.mockRestore();
   });
+
+  it.each(['__proto__.ui.theme', 'ui.constructor', 'prototype.theme'])(
+    'treats %s as a setting DorkOS does not have',
+    async (key) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('exit');
+      });
+      const store = createMockStore();
+      const writer = createMockWriter();
+      await expect(handleConfigCommand(store, ['set', key, 'dark'], writer)).rejects.toThrow(
+        'exit'
+      );
+      await expect(handleConfigCommand(store, ['reset', key], writer)).rejects.toThrow('exit');
+      expect(error).toHaveBeenCalledWith(`Unknown config key: ${key}`);
+      expect(writer.guarded).not.toHaveBeenCalled();
+      expect(writer.record).not.toHaveBeenCalled();
+      error.mockRestore();
+      exit.mockRestore();
+    }
+  );
 });
 
 describe('terminalWriteFields', () => {
   it('makes an agent’s shell write the agent’s door, and a person’s terminal not', () => {
     // Purpose: fails if the production writer stops sending `agentTurn` for an agent's shell.
-    expect(terminalWriteFields(true)).toEqual({ writer: { kind: 'unattributed' }, agentTurn: {} });
+    expect(terminalWriteFields(true)).toEqual({
+      writer: { kind: 'agent', agentName: null },
+      agentTurn: {},
+    });
     expect(terminalWriteFields(false)).toEqual({ writer: { kind: 'unattributed' } });
   });
 });

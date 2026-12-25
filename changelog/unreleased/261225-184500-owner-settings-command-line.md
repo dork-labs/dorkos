@@ -5,4 +5,4 @@ covers:
 
 ### Changed
 
-- When an agent runs `dorkos config`, it follows the same rules as the agent's own settings tool: it can change everyday preferences, and settings that are yours to choose stay yours. Your own terminal works as before.
+- When an agent runs `dorkos config`, it can change everyday preferences, and settings that are yours to choose stay yours. Your own terminal works as before.
