@@ -95,14 +95,10 @@ import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { ApprovalDecisionOutcome, ApprovalService } from '../approvals/index.js';
 import type { ApprovalRequiredPayload } from './tier-enforcement.js';
+import type { CapabilityHoldSession } from '../connections-lease/index.js';
 
-/** The live session an in-session hold pushes its inline card onto. */
-export interface CapabilityHoldSession {
-  /** The turn's outbound event queue, drained into the session's SSE stream. */
-  eventQueue: StreamEvent[];
-  /** Wake the drain loop after a push, when the session wired one. */
-  eventQueueNotify?: () => void;
-}
+// The live session an in-session hold pushes its card onto: a kernel type, since runtimes build it.
+export type { CapabilityHoldSession } from '../connections-lease/index.js';
 
 /**
  * A yes landed for a held call whose turn binding is no longer current (revoked, expired, a

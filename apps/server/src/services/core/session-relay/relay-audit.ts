@@ -3,26 +3,41 @@
  * on the `relay` surface, naming the chat but never what was said, and
  * readable by the owner alone, like the chats themselves.
  *
+ * On a Mac the space's boot installs the audit log's writer ({@link setRelayAuditWriter}): this
+ * module names no audit store, and until a writer is installed no row is written, as before the
+ * log was set up. Every row stays today's row.
+ *
  * Three of them are the relay's own events (spec `space-computer-contract` §5.7, step W14): a new
- * device, and an approvals passkey added or removed. On a Mac (nothing in the slot) each stays
- * today's row: they are the Mac's own acts. A refusal from the home is not one: its home hears of
- * it in the computer's next status (`index.ts` `homeRefusalRun`), and it stays this computer's row. On a computer whose home is
- * another, its entry (step W20) installs {@link computerRelayEvents}: each becomes a `relay_event`
- * record, ids only, acted by the computer itself, which its home writes for its owner alone.
- * Every other relay row stays where it is, as does an event that could not be sent.
+ * device, and an approvals passkey added or removed. On a computer whose home is another, its
+ * entry (step W20) installs {@link computerRelayEvents}: each becomes a `relay_event` record, ids
+ * only, acted by the computer itself. So does a run of refusals from the home
+ * ({@link recordRelayHomeRefusal}), which its home's own table gives to its admins.
+ *
+ * Every other relayed action is a person's act, and the computer cannot name the person
+ * (Security's C6 ruling): that entry also installs {@link computerRelayActions}, and each becomes a
+ * `relay_action` record with no person, readers or words. Its home stamps its own owner, reads
+ * who may see it from its own table keyed by the action, and writes its own line. An action that
+ * could not be sent stays where it is.
  *
  * @module services/core/session-relay/relay-audit
  */
 import { createHash } from 'node:crypto';
-import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import {
+  RELAY_ACTION_LINES,
+  RELAY_ACTION_NAMES,
+  RELAY_ACTION_REASONS,
+  type ComputerRecordOf,
+  type RelayActionLine,
+} from '@dorkos/shared/computer-records';
 import type {
   AuditActor,
   AuditChange,
   AuditOperation,
   AuditOutcome,
+  AuditSource,
+  AuditVisibility,
 } from '@dorkos/shared/audit-schemas';
 import { logger } from '../../../lib/logger.js';
-import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import {
   recordProducer,
   THIS_COMPUTER,
@@ -43,12 +58,58 @@ export interface RelayAuditEntry {
   change?: AuditChange[];
 }
 
+/**
+ * One audit row as the relay hands it to its writer: the fields the relay
+ * fills, plain data, so this computer-side module names no audit store.
+ */
+interface RelayAuditRow {
+  action: string;
+  operation: AuditOperation;
+  outcome: AuditOutcome;
+  summary: string;
+  error?: string;
+  /** Who acted; the writer's own default when absent. */
+  actor?: AuditActor;
+  source?: AuditSource;
+  target?: { type: string; id: string } | null;
+  change?: AuditChange[];
+  visibility?: AuditVisibility;
+  participants?: string[];
+}
+
 /** Who the audit log names for a relayed action, and its writer. */
 export interface RelayAuditDeps {
   /** The owner of this computer, as the audit log names them. */
   owner: () => AuditActor;
   /** Write one audit entry. */
-  recordAudit: (input: RecordAuditInput) => void;
+  recordAudit: (input: RelayAuditRow) => void;
+}
+
+/**
+ * The space's audit log, as a Mac's startup hands it to the relay (C23b part
+ * 2b): who owns this install, DorkOS's own account, and the writer. A computer
+ * whose home is another never installs one: its rows go home as records.
+ */
+export interface RelayAuditWriter extends RelayAuditDeps {
+  /** DorkOS's own account, or `undefined` before the log is set up. */
+  system: () => AuditActor | undefined;
+}
+
+let writer: RelayAuditWriter | undefined;
+
+/**
+ * Install the space's audit log for the relay's own rows, or take it back.
+ * Until one is installed the relay writes no row, as before the log was set up.
+ *
+ * @param next - The writer, built on the space's audit trail.
+ */
+export function setRelayAuditWriter(next: RelayAuditWriter | undefined): void {
+  writer = next;
+}
+
+/** The installed writer, or `undefined` when none is. */
+export function relayAuditWriter(): RelayAuditWriter | undefined {
+  return writer;
 }
 
 /**
@@ -60,7 +121,7 @@ export interface RelayAuditDeps {
  */
 export function recordRelayAudit(deps: RelayAuditDeps, entry: RelayAuditEntry): void {
   try {
-    if (sentRelayEventHome(entry)) return;
+    if (sentRelayEventHome(entry) || sentRelayActionHome(entry)) return;
     const actor = deps.owner();
     const { sessionId, target, ...rest } = entry;
     deps.recordAudit({
@@ -93,7 +154,7 @@ let reporter: RelayEventReporter | undefined;
  * Install the computer's half (step W20), or take it back with `undefined`.
  *
  * @param next - {@link computerRelayEvents}'s reporter.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function setRelayEventReporter(next: RelayEventReporter | undefined): void {
   reporter = next;
@@ -103,7 +164,7 @@ export function setRelayEventReporter(next: RelayEventReporter | undefined): voi
 function idOf(id: string): string {
   return /^[A-Za-z0-9._:-]{1,200}$/u.test(id)
     ? id
-    : `sha256:${createHash('sha256').update(id).digest('hex').slice(0, 32)}`;
+    : `sha256:${createHash('sha256').update(id).digest('hex').slice(0, 24)}`;
 }
 
 /** The event a relay row is, or `undefined` for every row that stays where it is. */
@@ -144,7 +205,7 @@ recordProducer(RELAY_EVENTS, ['relay_event']);
  * @param warn - Where an event that cannot be sent is said.
  * @param now - The computer's clock.
  * @returns The reporter {@link setRelayEventReporter} takes.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function computerRelayEvents(
   warn: NoticeWarn,
@@ -169,4 +230,152 @@ export function computerRelayEvents(
       return false;
     }
   };
+}
+
+/** One relayed action, as its home reads it: closed lists and ids only (C6). */
+type RelayAction = Omit<ComputerRecordOf<'relay_action'>, 'kind' | 'actor' | 'at'>;
+
+/** What the action slot holds: the computer's half, or nothing on a Mac. */
+type RelayActionReporter = (action: RelayAction) => boolean;
+
+let actionReporter: RelayActionReporter | undefined;
+
+/**
+ * Install the computer's half for every other relayed action (C6), or take it
+ * back with `undefined`.
+ *
+ * @param next - {@link computerRelayActions}'s reporter.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
+ */
+export function setRelayActionReporter(next: RelayActionReporter | undefined): void {
+  actionReporter = next;
+}
+
+/** Each line's key by its words, so a row's summary is sent as a key, never as text. */
+const LINE_OF = new Map<string, RelayActionLine>(
+  Object.entries(RELAY_ACTION_LINES).map(([key, line]) => [line, key as RelayActionLine])
+);
+
+/** A sha256 in hex. */
+const HEX_DIGEST = /^[0-9a-f]{64}$/u;
+
+/** A change row's value, when it is a string. */
+function changed(entry: RelayAuditEntry, field: string): string | undefined {
+  const after = entry.change?.find((one) => one.field === field)?.after;
+  return typeof after === 'string' ? after : undefined;
+}
+
+/**
+ * A relay row as a `relay_action`: its action, outcome, a line key and ids.
+ * No person, no visibility and no words leave: an unknown summary is `other`,
+ * an unknown reason is dropped, a passkey's label is only its digest.
+ *
+ * @param entry - The relay row, as today's writer has it.
+ * @returns The action, or `undefined` for an action outside the closed list.
+ * @internal Exported for testing.
+ */
+export function relayActionOf(entry: RelayAuditEntry): RelayAction | undefined {
+  const action = RELAY_ACTION_NAMES.find((name) => name === entry.action);
+  if (!action) return undefined;
+  const reason = RELAY_ACTION_REASONS.find((code) => code === entry.error);
+  const decision = changed(entry, 'decision');
+  const inputSha256 = changed(entry, 'inputSha256');
+  const passkey = changed(entry, 'passkey');
+  return {
+    action,
+    operation: entry.operation,
+    outcome: entry.outcome,
+    line: LINE_OF.get(entry.summary) ?? 'other',
+    ...(reason ? { reason } : {}),
+    ...(entry.sessionId ? { sessionRef: idOf(entry.sessionId) } : {}),
+    ...(entry.target?.type === 'agent' ? { agentRef: idOf(entry.target.id) } : {}),
+    ...(decision === 'approve' || decision === 'deny' ? { decision } : {}),
+    ...(inputSha256 && HEX_DIGEST.test(inputSha256) ? { inputSha256 } : {}),
+    ...(passkey !== undefined
+      ? { passkeyDigest: createHash('sha256').update(passkey).digest('hex') }
+      : {}),
+  };
+}
+
+/**
+ * Send one relay row home as a `relay_action`, when the computer's half is
+ * installed. A Mac installs none, so every row stays the owner's own, as today.
+ *
+ * @param entry - The relay row.
+ * @returns Whether it went to the home.
+ */
+function sentRelayActionHome(entry: RelayAuditEntry): boolean {
+  if (!actionReporter) return false;
+  const action = relayActionOf(entry);
+  return action !== undefined && actionReporter(action);
+}
+
+/** The relay's actions, declared as this module loads so boot's check sees them (R4). */
+const RELAY_ACTIONS = 'relay-actions';
+recordProducer(RELAY_ACTIONS, ['relay_action']);
+
+/**
+ * The computer's half of the action slot, for its entry to install (W20):
+ * each relayed action as a `relay_action` record, acted by the computer itself.
+ *
+ * @param warn - Where an action that cannot be sent is said.
+ * @param now - The computer's clock.
+ * @returns The reporter {@link setRelayActionReporter} takes.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
+ */
+export function computerRelayActions(
+  warn: NoticeWarn,
+  now: () => number = Date.now
+): RelayActionReporter {
+  const report = recordProducer(RELAY_ACTIONS, ['relay_action']);
+  return (action) => {
+    try {
+      report({
+        kind: 'relay_action',
+        actor: THIS_COMPUTER,
+        at: now(),
+        ...action,
+      } as ComputerRecordOf<'relay_action'>);
+      return true;
+    } catch (error) {
+      warn('[record-producer] a relayed action could not be recorded', {
+        producer: RELAY_ACTIONS,
+        action: action.action,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
+  };
+}
+
+/**
+ * A run of refusals from the home, as a relay event when the computer's half is
+ * installed (its home writes it from its own table), else through the
+ * installed writer as DorkOS's own row. Never throws.
+ *
+ * @param refusal - Which refusal.
+ * @param row - Today's row on this computer: its words and who may read it.
+ */
+export function recordRelayHomeRefusal(
+  refusal: 'unrecognised' | 'unproved' | 'duplicate',
+  row: { summary: string; visibility: AuditVisibility; participants?: string[] }
+): void {
+  try {
+    if (reporter?.({ action: 'computer_relay.home.refused', refusal })) return;
+    const system = writer?.system();
+    writer?.recordAudit({
+      ...(system ? { actor: system } : {}),
+      source: { surface: 'relay' },
+      action: 'relay.home.refused',
+      operation: 'auth',
+      outcome: 'refused',
+      error: refusal,
+      target: null,
+      ...row,
+    });
+  } catch (error) {
+    logger.warn('[SessionRelay] Could not record a refusal from the home', {
+      error: (error as Error).name,
+    });
+  }
 }

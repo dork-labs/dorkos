@@ -89,12 +89,14 @@ describe('the boot registers the record writers’ ports', () => {
       // The boot check refuses without a sink once producers are loaded; the ports came first.
     }
     expect(Object.keys(recordPorts()).sort()).toEqual([
+      'accountLabel',
       'advisor',
       'agentOf',
       'audit',
       'beatNoted',
       'carryLevel',
       'chatAgent',
+      'computerLaunch',
       'computerRelay',
       'configWrite',
       'fullAction',

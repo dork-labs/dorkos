@@ -48,7 +48,9 @@ describe('another computer’s relay event', () => {
         error: 'duplicate',
         target: null,
       },
-      HOST
+      HOST,
+      // The home's refusal is about the computer's link: its admins read it (C6).
+      { actor: 'system', readers: 'admins' }
     );
   });
 

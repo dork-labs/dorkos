@@ -5,7 +5,7 @@
  * @module services/runtimes/claude-code/turn-bounds
  */
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
-import { ceilingOnlyRecords } from '../../core/turn-power/turn-marks.js';
+import { ceilingOnlyRecords } from '@dorkos/shared/permission-semantics';
 import type { AgentSession } from './agent-types.js';
 
 /**

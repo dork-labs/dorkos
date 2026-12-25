@@ -135,18 +135,36 @@ export function setLiveRunRead(read: ((chatId: string) => ChatRun | undefined) |
  * @param kinds - The record kinds it reports.
  * @param warn - The producer's own logger.
  * @param now - The computer's clock.
- * @returns Report one record about a chat, built on its live run; never throws. It answers
- *   whether the record was handed to the sink, so a caller can keep its own row when not.
+ * @returns Report one record about a chat, built on its live run, or with `runless` the record
+ *   its home keeps with no run (Security's R1 ruling: a helper's tool call after its turn
+ *   ended); never throws. It answers whether the record was handed to the sink, so a caller
+ *   can keep its own row when not.
  */
 export function runRecordProducer(
   name: string,
   kinds: readonly ComputerRecordKind[],
   warn: NoticeWarn,
   now: () => number = Date.now
-): (chatId: string, build: (run: ChatRun & { at: number }) => ComputerRecord) => boolean {
+): (
+  chatId: string,
+  build: (run: ChatRun & { at: number }) => ComputerRecord,
+  runless?: (at: number) => ComputerRecord
+) => boolean {
   const report = recordProducer(name, kinds);
-  return (chatId, build) => {
+  return (chatId, build, runless) => {
     const run = liveRunRead?.(chatId);
+    if (run === undefined && runless !== undefined && liveRunRead !== undefined) {
+      try {
+        report(runless(now()));
+        return true;
+      } catch (error) {
+        warn('[record-producer] a record could not be recorded', {
+          producer: name,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return false;
+      }
+    }
     if (run === undefined) {
       const key = `${name}\n${chatId}`;
       if (toldNoRun.has(key)) return false;

@@ -6,7 +6,7 @@
  *
  * @module services/tasks/agent-mode/agent-mode-copy
  */
-import { MARKED_TURN_REASON } from '../../core/turn-power/marked-turn-copy.js';
+import { MARKED_TURN_REASON } from '../../core/untrusted-text/marked-turn-copy.js';
 
 /** The `error` line every refusal here carries. */
 export const AGENT_MODE_REFUSAL_ERROR = 'DorkOS changed nothing on this scheduled task';

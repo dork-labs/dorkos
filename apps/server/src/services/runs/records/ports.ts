@@ -38,8 +38,38 @@ export type ToolCallPhase = NonNullable<
 /** One relay row another computer reports, every word from the home's own table. */
 export type ComputerRelayRow = Pick<
   RecordAuditInput,
-  'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error'
+  'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error' | 'change'
 >;
+
+/** One launch row another computer reports (S7), every word from the home's own table. */
+type ComputerLaunchRow = Pick<
+  RecordAuditInput,
+  'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error' | 'change'
+>;
+
+/**
+ * Who a computer's relay row names and who may read it, from the home's own
+ * table keyed by the row's action (Security's C6 ruling), never from the record.
+ */
+export interface RelayRowWho {
+  /** The home's owner (a relayed action a person took), or its system account (the computer's own event). */
+  actor: 'owner' | 'system';
+  /** The owner alone, or the home's admins. */
+  readers: 'owner' | 'admins';
+}
+
+/**
+ * The space's answer for a runtime's tool call with no live run (Security's
+ * R1 ruling, `runless.ts`): never the computer's claim.
+ */
+export interface RunlessToolUse {
+  /** The agent it was, or `null` for DorkOS (no agent, or a chat more than one agent ran in). */
+  agentId: string | null;
+  /** The runtime the chat ran on, or `null` when no run says. */
+  runtime: string | null;
+  /** Whether the computer claimed another actor or runtime: the row says so. */
+  claimDiffered: boolean;
+}
 
 /**
  * What a writer knows beyond the record: the run it was checked against, if it names one.
@@ -47,6 +77,8 @@ export type ComputerRelayRow = Pick<
 export interface RecordContext {
   /** The record's run, live and this computer's. */
   run?: TurnRun;
+  /** A runtime's tool call with no live run: who the space says it was (R1). */
+  runless?: RunlessToolUse;
   /** Whether the record came from this Mac's own in-process sink (compared by identity). */
   local?: boolean;
   /** The computer that reported it, when another computer did (step W14): its row says so. */
@@ -67,6 +99,8 @@ export interface RecordPorts {
   agentOf?: (agentId: string) => RecordAgent | undefined;
   /** The Activity feed. */
   activity?: Pick<ActivityService, 'emit'>;
+  /** What the space calls an account, for a carried chat's line: its label, else its id. */
+  accountLabel?: (accountId: string | null, runtime?: string) => string;
   /** The extension id of the space's registered account advisor, or `undefined` when none is. */
   advisor?: () => string | undefined;
   /**
@@ -76,12 +110,20 @@ export interface RecordPorts {
    */
   audit?: (input: Omit<RecordAuditInput, 'actor' | 'source'>) => boolean;
   /**
-   * Another computer's relay event as an audit row (W14): acted by the home's
-   * system account, its source naming the computer, readable by the owner only.
+   * Another computer's relay row as an audit row (W14, C6): its actor and its
+   * readers as `who` says, its source naming the computer.
    *
    * @returns Whether a row was written.
    */
-  computerRelay?: (row: ComputerRelayRow, hostId: string) => boolean;
+  computerRelay?: (row: ComputerRelayRow, hostId: string, who: RelayRowWho) => boolean;
+  /**
+   * Another computer's launch row as an audit row (S7): the agent at
+   * `agentPath` when its run vouched for it, else DorkOS's own; its source
+   * names the computer.
+   *
+   * @returns Whether a row was written.
+   */
+  computerLaunch?: (row: ComputerLaunchRow, hostId: string, agentPath?: string) => boolean;
   /**
    * `recordRuntimeToolCall`, its actor the agent at `agentPath`, or an agent
    * DorkOS cannot name when there is none.
@@ -91,6 +133,8 @@ export interface RecordPorts {
       agentPath?: string;
       /** A call still running, or a helper started (W14): written under the same action, its summary from a fixed table. */
       phase?: ToolCallPhase;
+      /** A call with no live run (R1): the row says so, and whether the computer claimed another actor. */
+      runless?: { claimDiffered: boolean };
     },
     outcome: 'ok' | 'failed' | 'refused',
     error?: string

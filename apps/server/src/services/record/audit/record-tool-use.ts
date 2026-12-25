@@ -287,6 +287,8 @@ export interface RuntimeToolCall {
   target?: AuditTarget | null;
   /** The computer that reported it, when another computer did: its row's source says so. */
   reportedBy?: { via: 'computer'; hostId: string };
+  /** Why the row reads as it does, in the space's words: a call with no live run (R1). */
+  reason?: string;
 }
 
 /**
@@ -361,6 +363,7 @@ export function recordRuntimeToolCall(
     target,
     outcome,
     ...(error ? { error } : {}),
+    ...(call.reason ? { reason: call.reason } : {}),
     ...(call.helperId ? { links: { causedBy: `helper:${call.helperId}` } } : {}),
     summary: `${outcome === 'ok' ? 'Used' : 'Tried'} ${call.name}${
       call.helperId ? ' (in a helper)' : ''

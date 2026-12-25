@@ -49,12 +49,45 @@ const pairs = [
     'apps/server/src/services/runtimes/codex/tool-turn/prepared-turn-settings.ts',
     'apps/server/src/services/runtimes/codex/tool-turn/prepared-turn-settingsx.ts',
   ],
+  [
+    'apps/server/src/services/runtimes/codex/tool-turn/tool-turn-context.ts',
+    'apps/server/src/services/runtimes/codex/tool-turn/tool-turn-contextx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/doe/tool-turn/context.ts',
+    'apps/server/src/services/runtimes/doe/tool-turn/contextx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/opencode/tool-turn/context.ts',
+    'apps/server/src/services/runtimes/opencode/tool-turn/contextx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/doe/execute-turn.ts',
+    'apps/server/src/services/runtimes/doe/execute-turnx.ts',
+  ],
+  ['scripts/computer-entry-imports/x.ts', 'scripts/computer-entry-importsx/x.ts'],
   ['packages/shared/src/turn-start-hooks.ts', 'packages/shared/src/turn-start-hooksx.ts'],
   ['packages/shared/src/mcp-limits.ts', 'packages/shared/src/mcp-limitsx.ts'],
   ['packages/shared/src/secret-text.ts', 'packages/shared/src/secret-textx.ts'],
   [
     'apps/server/src/services/record/activity/runtime-config-activity.ts',
     'apps/server/src/services/record/activity/runtime-config-activityx.ts',
+  ],
+  [
+    'apps/server/src/startup/records/relay-audit-writer.ts',
+    'apps/server/src/startup/records/relay-audit-writerx.ts',
+  ],
+  ['packages/shared/src/package-runtime-state.ts', 'packages/shared/src/package-runtime-statex.ts'],
+  ['packages/shared/src/file-digest.ts', 'packages/shared/src/file-digestx.ts'],
+  ['packages/shared/src/path-refusal.ts', 'packages/shared/src/path-refusalx.ts'],
+  ['packages/shared/src/tree-disclosures.ts', 'packages/shared/src/tree-disclosuresx.ts'],
+  [
+    'apps/server/src/services/core/agent-templates/template-gate.ts',
+    'apps/server/src/services/core/agent-templates/template-gatex.ts',
+  ],
+  [
+    'apps/server/src/services/core/agent-templates/tree-disclosures.ts',
+    'apps/server/src/services/core/agent-templates/tree-disclosuresx.ts',
   ],
   [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',

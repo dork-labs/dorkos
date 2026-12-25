@@ -1,8 +1,10 @@
 /** One Codex controller's live tool facts and its existing stream delivery edge. */
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
-import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index.js';
+import type {
+  CapabilityHoldSession,
+  RuntimeToolTurnFacts,
+} from '../../../core/connections-lease/index.js';
 import { endToolsOnLeaseLoss } from '../../connectors/open-connector-turn.js';
 import type { ChosenModeRead } from '../../shared/policy/turn-chosen-mode.js';
 

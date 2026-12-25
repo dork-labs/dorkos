@@ -304,7 +304,7 @@ describe('the local source has one minter (S-B)', () => {
       .sort();
     expect(importers).toEqual([
       'services/runs/records/index.ts',
-      'services/runs/run-bindings.ts',
+      'services/runs/records/local-records.ts',
       'services/runs/wire-receipts/wire-receiver.ts',
     ]);
   });

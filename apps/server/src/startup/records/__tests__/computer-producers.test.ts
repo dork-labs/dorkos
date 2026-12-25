@@ -194,7 +194,7 @@ describe('a runtime’s tool call, from another computer', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('keeps a still-running call’s phase, and sends nothing for a chat with no live run', async () => {
+  it('keeps a still-running call’s phase; a chat its home does not place writes nothing there', async () => {
     setToolCallReporter(computerToolCalls(warn, () => NOW));
     const run = liveRun('codex');
     const row = { action: 'runtime.tool_started', operation: 'execute', outcome: 'ok' } as const;
@@ -210,6 +210,22 @@ describe('a runtime’s tool call, from another computer', () => {
     expect(ports.toolCall).toHaveBeenCalledTimes(1);
     expect(ports.toolCall.mock.calls[0]![0]).toMatchObject({ phase: 'still_running' });
     expect(outbox.heads()).toEqual([]);
+  });
+
+  it('sends a call with no live run, and its home names the chat’s agent from its own record (R1)', async () => {
+    setToolCallReporter(computerToolCalls(warn, () => NOW));
+    const run = liveRun('codex', 'ended');
+    forgetLiveRuns();
+    writeToolCallRow(
+      { runtime: 'codex', sessionId: run.sessionId, toolCallId: 'c-4', name: 'shell', input: '{}' },
+      { action: 'runtime.tool_used', operation: 'execute', outcome: 'ok', summary: 'Used shell' }
+    );
+    await deliver();
+    expect(ports.toolCall).toHaveBeenCalledTimes(1);
+    expect(ports.toolCall.mock.calls[0]![0]).toMatchObject({
+      agentPath: '/agents/ada',
+      runless: { claimDiffered: true },
+    });
   });
 });
 
@@ -254,7 +270,8 @@ describe('the relay’s own events, from another computer', () => {
         action: 'computer_relay.passkey.added',
         target: { type: 'computer_passkey', id: 'cred-1' },
       }),
-      HOST
+      HOST,
+      { actor: 'system', readers: 'owner' }
     );
     expect(recordAudit).toHaveBeenCalledTimes(1);
     expect(recordAudit.mock.calls[0]![0]).toMatchObject({ action: 'relay.session.send' });

@@ -44,11 +44,7 @@ import type {
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
-import {
-  ceilingOnlyRecords,
-  isNoLooserThan,
-  mergeTeammateOrigins,
-} from '@dorkos/shared/permission-semantics';
+import { isNoLooserThan, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { turnAgentOf } from '../agent-identity/agent-home.js';
 import { countWhileRunning, runningMarksOf } from './live-outsider-turns.js';
 import { teammateTurnRefusal } from './teammate-mark.js';
@@ -295,8 +291,6 @@ export function ceilingCarrying(marks: TurnMarks): TurnPermissionCeiling | undef
   if (marks.teammate === undefined) return undefined;
   return { asks: 'never', reach: 'everything', teammate: marks.teammate };
 }
-
-export { ceilingOnlyRecords };
 
 /**
  * The marks stored as JSON on a row (a to-do, say), or none when absent or unreadable. Only

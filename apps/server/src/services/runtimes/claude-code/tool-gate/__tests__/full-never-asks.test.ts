@@ -174,6 +174,64 @@ describe('a chat set to Full autonomy never asks', () => {
   }
 });
 
+describe('a chat set to Full whose turn holds no rules object (Security S1)', () => {
+  /** Both gates' answers to one call, for a turn no object is held for. */
+  async function gatesSay(turnPermissionCeiling?: TurnPermissionCeiling) {
+    const session = {
+      ...gateSession('bypassPermissions', {
+        unattended: true,
+        ...(turnPermissionCeiling !== undefined ? { turnPermissionCeiling } : {}),
+      }),
+      turnRunId: 'run-with-no-object',
+    };
+    const identity = async () => ({ identity: { agentPath: FOLDERS.cwd } });
+    const sent = 'chat-with-no-object';
+    expect(chosenFullAutonomy(session, sent)).toBe(false);
+    const input = { command: 'git push' };
+    const hook = createHeldTurnHook(session, identity, noopLog, FOLDERS, undefined, sent);
+    const canUse = createCanUseTool(
+      session,
+      noopLog,
+      undefined,
+      identity,
+      undefined,
+      undefined,
+      undefined,
+      sent
+    );
+    return {
+      hook: await hook(call('Bash', input), 't', { signal: new AbortController().signal }),
+      canUse: await canUse('Bash', input, context('no-object')),
+    };
+  }
+
+  it('under a stranger’s hold, the held-turn hook holds and Full allows nothing', async () => {
+    const said = await gatesSay('runtime-default');
+    expect(said.hook).toMatchObject({
+      hookSpecificOutput: {
+        permissionDecision: 'ask',
+        permissionDecisionReason: HELD_TURN_ASK_REASON,
+      },
+    });
+    expect(said.canUse).toMatchObject({ behavior: 'deny' });
+  });
+
+  it('under a marked lower level, Full allows nothing', async () => {
+    // Our own agent passing an outsider's words on: the hook never holds the whole turn for it
+    // (DOR-3390), so `canUseTool` is the gate, at the level the turn is held to.
+    const said = await gatesSay({ asks: 'always', reach: 'edit', outsider: true } as never);
+    expect(said.canUse).toMatchObject({ behavior: 'deny' });
+  });
+
+  it('unmarked, the mode the turn runs at decides', async () => {
+    const atFull = await gatesSay();
+    expect(atFull.hook).toEqual({});
+    expect(atFull.canUse).toMatchObject({ behavior: 'allow' });
+    const atAsk = await gatesSay({ asks: 'always', reach: 'edit' });
+    expect(atAsk.canUse).toMatchObject({ behavior: 'deny' });
+  });
+});
+
 describe('below Full the asks stay', () => {
   it('a held turn asks about the DOR-3394 tools', async () => {
     const session = {

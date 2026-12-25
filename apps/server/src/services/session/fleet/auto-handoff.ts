@@ -45,7 +45,6 @@
  */
 import type { ContinueSessionResponse } from '@dorkos/shared/schemas';
 import { logger } from '../../../lib/logger.js';
-import type { ActivityService } from '../../record/activity/activity-service.js';
 import { mayAutoPick, rankAccounts } from '../../core/usage/account-ranking.js';
 import { noticeProducer } from '../../core/record-producer/record-producer.js';
 import { reportChatNotice } from './notices/chat-notice-actor.js';
@@ -80,8 +79,6 @@ const reportNotice = noticeProducer('auto-handoff', (line, data) => logger.warn(
 
 /** What the handoff needs from the app, read at the moment it fires. */
 export interface AutoHandoffDeps {
-  /** The Activity feed writer, when the server has one. */
-  activity: () => ActivityService | undefined;
   /** Mesh, the room port and the turn port the move starts through (T6e), for the launch. */
   launchDeps: () => {
     meshCore: MeshCore | undefined;
@@ -242,7 +239,7 @@ export function fireAutoHandoff(
       () => fireAutoHandoff(sessionId, since, fireAt)
     );
   }
-  const { activity, launchDeps } = deps;
+  const { launchDeps } = deps;
   // A move core planned itself is checked again by its own rule, never the
   // advisor's ranking, so a person's change to the settings in the countdown holds.
   const corePlanned = corePlans.get(stored.sessionId) === fireAt;
@@ -264,7 +261,6 @@ export function fireAutoHandoff(
           targetAccountId: target,
           by: corePlanned ? 'dorkos' : 'advisor',
           launch: launchDeps(),
-          activity: activity(),
         });
         return { sessionId: newSessionId };
       } catch (err) {
