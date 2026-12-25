@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { DevtoolsConsoleEntry } from '@dorkos/shared/schemas';
 import { noopLogger } from '@dorkos/shared/logger';
 import { readConsole, takeScreenshot } from '../devtools-reads.js';
-import { CapabilityImageResult, composeRegistry } from '../../../core/capabilities/index.js';
+import { composeRegistry } from '../../../core/capabilities/index.js';
+import { KitImageResult } from '../../../core/capability-kit/capability-kit.js';
 import { uiDomain } from '../../../core/self-description/dorkos-registry.js';
 import { docChannelDomain } from '../../../canvas/doc-channel/grant-capabilities.js';
 import type { RawSessionEvent } from '../../session-state-projector.js';
@@ -130,8 +131,8 @@ describe('browser_screenshot handler', () => {
     });
 
     const result = await pending;
-    expect(result).toBeInstanceOf(CapabilityImageResult);
-    const picture = result as CapabilityImageResult;
+    expect(result).toBeInstanceOf(KitImageResult);
+    const picture = result as KitImageResult;
     expect(picture.image).toEqual({ data: PNG_B64, mimeType: 'image/png' });
     const meta = picture.payload as { documentUrl: string; capturedAt: number };
     expect(meta.documentUrl).toBe('http://localhost:3000/');
@@ -428,7 +429,7 @@ it('pins screenshot image attribution to the selected document despite another l
     'client'
   );
   store.ingest(SESSION_ID, { ...b, seq: 2 }, 'client');
-  const image = (await pending) as CapabilityImageResult;
+  const image = (await pending) as KitImageResult;
   expect(image.payload).toMatchObject({
     documentUrl: 'A.html',
     evidence: { source: 'page-reported', verified: false },

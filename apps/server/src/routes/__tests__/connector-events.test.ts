@@ -5,7 +5,9 @@ import { createDb, runMigrations, connectorProviderInstances, connections } from
 import type { ConnectorEventCapability } from '@dorkos/shared/connector-events';
 import type { ConnectorProvider } from '@dorkos/shared/connector-provider';
 import type { ConnectorEventDefinition } from '@dorkos/shared/connector-event-schemas';
-import { createConnectorEventsRoutes, type ConnectorEventMiniApps } from '../connector-events.js';
+import { createConnectorEventsRoutes } from '../connector-events.js';
+import type { ConnectorEventMiniApps } from '../../services/connectors/events/event-receivers.js';
+import { withOwnerDoors } from './connector-owner-doors.js';
 import { getStaticLocalOrigins } from '../../lib/trusted-origins.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { ConnectorSubscriptionStore } from '../../services/connectors/events/subscription-store.js';
@@ -119,10 +121,10 @@ function fixture(
       endpoint: 'https://instance.example/api/connectors/webhooks/provider-a',
     })),
   };
+  // The hand routes and the notification doors the mount serves beside them (DOR-4978).
   target.mount(
-    honoGroupListener({
-      path: '/api/connectors',
-      routes: createConnectorEventsRoutes({
+    honoGroupListener(
+      withOwnerDoors(createConnectorEventsRoutes, {
         store,
         subscriptions,
         grants,
@@ -132,8 +134,8 @@ function fixture(
         loginEnabled: () => options.login ?? false,
         trustedOrigins: () => ['http://localhost:4241'],
         ...(options.miniApps && { miniApps: options.miniApps }),
-      }),
-    })
+      })
+    )
   );
   return {
     db,

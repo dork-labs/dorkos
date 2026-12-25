@@ -87,6 +87,13 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses a pause from a held device on /invoke',
     },
   },
+  'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId': {
+    'owner-lowers': {
+      file: 'routes/__tests__/connection-network-lowering.test.ts',
+      rest: 'refuses removing an app’s updates from a held device on the REST path',
+      invoke: 'refuses removing an app’s updates from a held device on /invoke',
+    },
+  },
 };
 
 /** Any call that would skip, park or narrow the tests in a file. */

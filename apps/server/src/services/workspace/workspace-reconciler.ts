@@ -7,7 +7,7 @@
  *
  * @module server/services/workspace/workspace-reconciler
  */
-import { outsideAuditScope } from '../record/audit/audit-context.js';
+import { outsideAuditScope } from '../core/record-producer/record-producer.js';
 import { logger } from '../../lib/logger.js';
 import type { WorkspaceStore } from './workspace-store.js';
 import { WorkspaceService } from './workspace-service.js';

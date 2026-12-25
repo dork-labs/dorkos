@@ -17,7 +17,6 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ActivityService } from '../../../record/activity/activity-service.js';
 import type { NoticeWarn } from '../../../core/record-producer/record-producer.js';
 import { computerProjectConfigLines } from '../../project-config-report.js';
 
@@ -56,28 +55,6 @@ const said = new Map<string, string>();
  */
 export function setProjectConfigActivity(next: ProjectConfigActivityPort | undefined): void {
   port = next;
-}
-
-/**
- * Build the writer that records a loaded folder config in the Activity feed.
- *
- * @param activityService - The Activity feed writer.
- */
-export function createProjectConfigActivityWriter(
-  activityService: ActivityService
-): (entry: ProjectConfigActivityEntry) => void {
-  return (entry) => {
-    void activityService.emit({
-      actorType: 'system',
-      actorLabel: 'DorkOS',
-      category: 'system',
-      eventType: 'codex_project_config.loaded',
-      resourceType: 'folder',
-      resourceId: entry.cwd,
-      summary: entry.summary,
-      metadata: { file: PROJECT_CONFIG, files: entry.files },
-    });
-  };
 }
 
 /**

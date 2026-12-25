@@ -18,7 +18,7 @@ import {
   type RequestBodyEnv,
 } from '@dorkos/http-kit';
 import type { MiddlewareHandler } from 'hono';
-import { MCP_MAX_REQUEST_BODY_BYTES } from '../services/core/capabilities/mcp-input/limits.js';
+import { MCP_MAX_REQUEST_BODY_BYTES } from '@dorkos/shared/mcp-limits';
 
 /** The app-wide JSON body limit. */
 const API_JSON_BODY_LIMIT = '1mb';

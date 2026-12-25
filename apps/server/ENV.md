@@ -92,7 +92,7 @@ Every environment variable read by the DorkOS server and the dorkos command. A n
 - `DORKOS_AGENT_TOKEN`: Set by DorkOS for an agent: says which agent a CLI command comes from. _Secret._
 - `DORKOS_ALLOW_INSECURE_BIND`: Lets the server listen on a network address without a login. Only for containers that guard their own network.
 - `DORKOS_API_KEY`: A program's key, sent with each CLI call to the server. Wins over the saved key file. _Secret._
-- `DORKOS_API_URL`: Set by DorkOS for an agent: the local server that started its turn, which CLI commands call.
+- `DORKOS_API_URL`: Set by DorkOS for an agent: the local server that started its turn, which CLI commands call unless DORKOS_PORT names another.
 - `DORKOS_APPROVAL_TTL_MS`: How long a request for approval stays open, in ms. It can only shorten the usual time, never lengthen it.
 - `DORKOS_AUTH_SIGNIN_RATE_LIMIT`: Most sign-in and sign-up tries one address may make in each time window.
 - `DORKOS_BOUNDARY`: Folder that limits which files DorkOS and its agents may reach.

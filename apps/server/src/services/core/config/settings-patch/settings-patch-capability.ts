@@ -38,7 +38,7 @@ import type { RebuiltRefusal } from '../../capabilities/declarations/refusal-sen
 import type { ConfigWriteAuthority } from '../../operator/config-write.js';
 
 /** The tool code every refusal of the settings write throws. */
-export const CONFIG_PATCH_REFUSED = 'CONFIG_PATCH_REFUSED';
+const CONFIG_PATCH_REFUSED = 'CONFIG_PATCH_REFUSED';
 
 /** The problem codes a settings write's refusal may carry, as the hand route mapped them. */
 const SETTINGS_PROBLEM_CODES = [
@@ -76,7 +76,7 @@ const SettingsPatchAnswerSchema = z.object({
 });
 
 /** A saved patch's answer. */
-export type SettingsPatchAnswer = z.infer<typeof SettingsPatchAnswerSchema>;
+type SettingsPatchAnswer = z.infer<typeof SettingsPatchAnswerSchema>;
 
 /** What the settings write checks and writes with, handed in by boot (`configDoorDeps`, `routes/config.ts`). */
 export interface SettingsPatchDeps {

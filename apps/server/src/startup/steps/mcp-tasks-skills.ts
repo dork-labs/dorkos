@@ -9,16 +9,14 @@ import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
  * @module startup/steps/mcp-tasks-skills
  */
 import { createPluginReloadActivityWriter } from '../../services/record/activity/plugin-reload-activity.js';
-import {
-  createProjectConfigActivityWriter,
-  setProjectConfigActivity,
-} from '../../services/runtimes/codex/app-server/project-config-activity.js';
-import { setCodexAccountFolderActivity } from '../../services/runtimes/codex/transport/account-folder-notice.js';
-import { setRecordPorts } from '../../services/runs/records/index.js';
+import { setProjectConfigActivity } from '../../services/runtimes/codex/app-server/project-config-activity.js';
 import {
   createPluginRestartActivityWriter,
-  setPluginRestartActivity,
-} from '../../services/runtimes/opencode/messaging/project-plugin-recheck.js';
+  createProjectConfigActivityWriter,
+} from '../../services/record/activity/runtime-config-activity.js';
+import { setCodexAccountFolderActivity } from '../../services/runtimes/codex/transport/account-folder-notice.js';
+import { setRecordPorts } from '../../services/runs/records/index.js';
+import { setPluginRestartActivity } from '../../services/runtimes/opencode/messaging/project-plugin-recheck.js';
 import { AgentMcpOAuthService } from '../../services/mesh/agent-mcp-oauth-service.js';
 import { localDialHost } from '@dorkos/shared/local-dial-host';
 import { env } from '../../env.js';

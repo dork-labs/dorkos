@@ -152,7 +152,7 @@ export function createConnectorMethods(baseUrl: string) {
       connectionId: string,
       cursor?: string
     ): Promise<ConnectionEventDefinitionPage> {
-      return (await api.call('connectors.listConnectionsEventsDefinitions', {
+      return (await api.call('connectors.list_event_definitions', {
         path: { connectionId },
         query: { cursor },
       })) as ConnectionEventDefinitionPage;
@@ -162,7 +162,7 @@ export function createConnectorMethods(baseUrl: string) {
       connectionId: string,
       cursor?: string
     ): Promise<ConnectionEventSubscriptionPage> {
-      return (await api.call('connectors.listConnectionsEventsSubscriptions', {
+      return (await api.call('connectors.list_event_subscriptions', {
         path: { connectionId },
         query: { cursor },
       })) as ConnectionEventSubscriptionPage;
@@ -182,13 +182,13 @@ export function createConnectorMethods(baseUrl: string) {
       connectionId: string,
       subscriptionId: string
     ): Promise<void> {
-      await api.call('connectors.deleteConnectionsEventsSubscriptions', {
+      await api.call('connectors.remove_event_subscription', {
         path: { connectionId, subscriptionId },
       });
     },
 
     async getConnectionEventSource(connectionId: string): Promise<ConnectionEventSourceStatus> {
-      return (await api.call('connectors.getConnectionsEventsSource', {
+      return (await api.call('connectors.get_event_source', {
         path: { connectionId },
       })) as ConnectionEventSourceStatus;
     },

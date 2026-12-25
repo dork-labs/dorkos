@@ -11,7 +11,7 @@
  *
  * @module services/session/turn-context/turn-context-redaction
  */
-import { sweepSecretText } from '../../record/audit/audit-redaction.js';
+import { sweepSecretText } from '@dorkos/shared/secret-text';
 
 /** What a swept-out secret is replaced with. */
 const REDACTED = '[redacted]';

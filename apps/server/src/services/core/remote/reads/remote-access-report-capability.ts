@@ -7,8 +7,10 @@
  * agent or a key reads it as it could before, now also through `dorkos call`,
  * and gets no MCP tool for it. It carries no secret and writes nothing. Withdrawing
  * sits beside it in this domain, behind the `front-door` caller bar
- * (`../doors/remote-access-withdraw-capability.ts`); the other actions (`POST /enrolment`,
- * `/mode`, `/closures`) stay hand routes behind their own bars (`routes/remote-access.ts`).
+ * (`../doors/remote-access-withdraw-capability.ts`), and so do starting setup and choosing a
+ * mode, which wait for "Confirm it's you" (`../doors/remote-access-action-capabilities.ts`), and
+ * closing, with no bar (`../doors/remote-access-close-capability.ts`). Turning the person's own
+ * tunnel off rides with it, in its own `tunnel` domain ({@link createRemoteAccessDomains}).
  *
  * @module services/core/remote/reads/remote-access-report-capability
  */
@@ -23,22 +25,40 @@ import {
   createRemoteAccessWithdraw,
   type RemoteAccessWithdrawPort,
 } from '../doors/remote-access-withdraw-capability.js';
+import {
+  createRemoteAccessClose,
+  type RemoteAccessClosePort,
+} from '../doors/remote-access-close-capability.js';
+import {
+  createRemoteAccessActions,
+  type RemoteAccessActionsPort,
+  type RemoteAccessHost,
+} from '../doors/remote-access-action-capabilities.js';
+import { createTunnelDomain } from '../doors/tunnel-close-capability.js';
+
+/** What the domain's actions need from the managed remote coordinator. */
+type RemoteAccessCoordinatorPort = RemoteAccessWithdrawPort &
+  RemoteAccessClosePort &
+  RemoteAccessActionsPort;
 
 /** The running server's coordinator, late-imported: it is built when its module loads. */
-async function liveCoordinator(): Promise<RemoteAccessWithdrawPort> {
+async function liveCoordinator(): Promise<RemoteAccessCoordinatorPort> {
   const { managedRemoteCoordinator } = await import('../managed-remote-coordinator.js');
   return managedRemoteCoordinator;
 }
 
 /**
- * The remote access read and withdrawal.
+ * The remote access read and its four actions: start setup, choose a mode, withdraw, close.
  *
  * @param report - Where remote access stands right now; read on each call.
- * @param coordinator - The withdrawal's coordinator; the running server's by default.
+ * @param coordinator - The actions' coordinator; the running server's by default.
+ * @param host - The login check and the own tunnel for setup and mode; the installed one by default.
+ * @internal Exported for testing.
  */
 export function createRemoteAccessDomain(
   report: () => Promise<RemoteAccessReport>,
-  coordinator: () => Promise<RemoteAccessWithdrawPort> = liveCoordinator
+  coordinator: () => Promise<RemoteAccessCoordinatorPort> = liveCoordinator,
+  host?: () => RemoteAccessHost | undefined
 ): CapabilityDomain {
   return {
     name: 'remote-access',
@@ -58,7 +78,21 @@ export function createRemoteAccessDomain(
         surfaces: { http: { method: 'get', path: '/api/remote-access/report' } },
         invoke: async () => report(),
       }),
+      ...createRemoteAccessActions(coordinator, host),
       createRemoteAccessWithdraw(coordinator),
+      createRemoteAccessClose(coordinator),
     ],
   };
+}
+
+/**
+ * The remote access domain and the person's own tunnel's, as the running server serves them.
+ *
+ * @param report - Where remote access stands right now; read on each call.
+ * @returns Both domains, remote access first.
+ */
+export function createRemoteAccessDomains(
+  report: () => Promise<RemoteAccessReport>
+): CapabilityDomain[] {
+  return [createRemoteAccessDomain(report), createTunnelDomain()];
 }

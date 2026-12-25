@@ -1,5 +1,5 @@
 /** Independently authenticated loopback listener for runtime connector tools. */
-import { MCP_MAX_REQUEST_BODY_BYTES } from '../../core/capabilities/mcp-input/limits.js';
+import { MCP_MAX_REQUEST_BODY_BYTES } from '@dorkos/shared/mcp-limits';
 import { createServer, type IncomingMessage, type RequestListener, type Server } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';

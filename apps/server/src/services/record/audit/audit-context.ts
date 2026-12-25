@@ -25,6 +25,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { AuditActor, AuditEvent, AuditSurface } from '@dorkos/shared/audit-schemas';
+import { setAuditScopeExit } from '../../core/record-producer/record-producer.js';
 
 /** Who is acting, and how they reached the server. */
 export interface AuditActorContext {
@@ -51,6 +52,10 @@ export interface AuditActorContext {
 }
 
 const storage = new AsyncLocalStorage<AuditActorContext>();
+
+// Computer-side timers step out of this scope through their own port (`outsideAuditScope` in
+// `core/record-producer`), so they never import this module.
+setAuditScopeExit((fn) => storage.exit(fn));
 
 /**
  * Each scope's enclosing scope, so a record made in a narrower scope (an

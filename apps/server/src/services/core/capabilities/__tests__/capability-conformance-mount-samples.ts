@@ -70,6 +70,14 @@ export function conformanceMountMoveSamples(
     // Turning a chat connection back on, and keeping credits out of a chat's project.
     'relay.turn_on_connection': { id: 'conformance-connection' },
     'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },
+    // A connection's notifications: behind the account-decision bar, refused before any service.
+    'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
+    'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
+    'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.remove_event_subscription': {
+      connectionId: 'conformance-connection',
+      subscriptionId: 'conformance-subscription',
+    },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
   };

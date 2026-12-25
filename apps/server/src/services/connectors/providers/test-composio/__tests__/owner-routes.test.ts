@@ -40,6 +40,7 @@ import { createConnectorProvidersRoutes } from '../../../../../routes/connector-
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from '../../../../../routes/__tests__/connector-owner-doors.js';
 import { useProgramKeys } from '../../../../../http/__tests__/program-keys.js';
+import type { ConnectionOwnerDeps } from '../../../resources/owner-capabilities.js';
 
 const owner = { kind: 'local_install', installationId: 'offline-owner' } as const;
 const providerId = legacyDefaultProviderInstanceId('composio');
@@ -125,6 +126,7 @@ async function fixture() {
   const grants = new ConnectorEventGrantService(store, subscriptions, destinations, managed);
   const inbox = new ConnectorEventInboxStore({ db });
   const ingress = new ConnectorEventIngressService(store, inbox, settings);
+  const events = { ...boundary, store, subscriptions, grants, settings, managed };
   listener = honoGroupListener(
     [
       { path: '/api/test/composio', routes: upstream.routes },
@@ -135,26 +137,21 @@ async function fixture() {
           credentialStore: secrets,
         }),
       },
-      ...withOwnerDoors(createConnectorResourcesRoutes, {
-        ...boundary,
-        authentication,
-        query,
-        lifecycle,
-        actions: new ConnectorAppActionsService({ db, registry, dorkHome: dir }),
-        logos: { get: () => Promise.resolve(undefined) },
-        signIns: { refreshOnDemand: () => Promise.resolve() },
-      }),
-      {
-        path: '/api/connectors',
-        routes: createConnectorEventsRoutes({
+      ...withOwnerDoors(
+        createConnectorResourcesRoutes,
+        {
           ...boundary,
-          store,
-          subscriptions,
-          grants,
-          settings,
-          managed,
-        }),
-      },
+          authentication,
+          query,
+          lifecycle,
+          actions: new ConnectorAppActionsService({ db, registry, dorkHome: dir }),
+          logos: { get: () => Promise.resolve(undefined) },
+          signIns: { refreshOnDemand: () => Promise.resolve() },
+        },
+        // A connection's notification doors read the notification group's deps (DOR-4978).
+        { events } as Partial<ConnectionOwnerDeps>
+      ),
+      { path: '/api/connectors', routes: createConnectorEventsRoutes(events) },
     ],
     {
       beforeBodyParsing: (early) =>

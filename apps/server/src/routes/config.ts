@@ -450,7 +450,7 @@ router.get('/', async (c) => {
  *
  * @param name - The agent's name, already trimmed and non-empty.
  */
-export function writeDefaultAgent(name: string): void {
+function writeDefaultAgent(name: string): void {
   const agents = configManager.get('agents') ?? USER_CONFIG_DEFAULTS.agents;
   configManager.set('agents', { ...agents, defaultAgent: name });
   logConfigWrite('the default-agent route', 'agents', agents, configManager.get('agents'));

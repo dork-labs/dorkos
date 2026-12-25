@@ -37,6 +37,8 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-con
 import { uiDomain } from '../../core/self-description/dorkos-registry.js';
 import { docChannelDomain } from '../../canvas/doc-channel/grant-capabilities.js';
 import { registerRoomWriteHolds } from '../../../startup/steps/capability-wiring/room-write-holds.js';
+import { registryToolSource } from '../../../startup/agent-tool-reach/registry-tool-source.js';
+import { createToolsPort } from '../../tools-port/index.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
 import {
@@ -271,6 +273,54 @@ describe("a marked turn's other room writes (fewer asks §8.1)", () => {
     });
     const own = { documentId: 'doc-own', eventId: EVENT_ID, type: 'plan.updated', payload: {} };
     expect(await permission('ui.send_canvas_event', own)).toBeNull();
+  });
+
+  it("holds a marked turn's merge that reaches the tools port: the hold runs on the space side (C8)", async () => {
+    // The computer reaches DorkOS tools only through the tools port, whose source is the
+    // space's registry. A computer-side registry with no holds would run this merge.
+    addGuest();
+    await recordTurn(SEAT, true);
+    const AGENT_ID = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+    const RUN_ID = '01HZY8X3K7Q4M2N6P9R5T1V0WD';
+    const port = createToolsPort({
+      source: registryToolSource(registry),
+      runs: {
+        runOfBinding: () => undefined,
+        liveRunOf: (chatId) =>
+          chatId === SEAT
+            ? {
+                id: RUN_ID,
+                sessionId: SEAT,
+                agentId: AGENT_ID,
+                status: 'running',
+                startedAt: new Date().toISOString(),
+                endedAt: null,
+                endingDetail: {},
+                seat: null,
+                ownerEpoch: 'epoch-c8',
+              }
+            : undefined,
+        agentPaused: () => false,
+      },
+      tellLeftOut: () => {},
+    });
+    const result = await port.callInProcess(
+      { agentId: AGENT_ID, sessionId: SEAT, runId: RUN_ID },
+      {
+        transport: 'in-process',
+        agentId: AGENT_ID,
+        sessionId: SEAT,
+        runId: RUN_ID,
+        facts: async () => ({ identity: BO, sessionId: SEAT, retryChannel: 'mcp-argument' }),
+        runtimeHiddenToolNames: new Set(),
+        connectorTools: false,
+      },
+      'merge_to_room_main',
+      calls[0]![1](),
+      undefined
+    );
+    expect(JSON.stringify(result)).toContain('approval_required');
+    expect(rows).toEqual([expect.objectContaining({ kind: 'card', action: 'rooms.merge' })]);
   });
 
   it('leaves a lead change alone: it carries no words', async () => {

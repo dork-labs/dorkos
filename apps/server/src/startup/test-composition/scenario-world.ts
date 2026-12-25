@@ -18,6 +18,7 @@ import {
   CapabilityToolError,
 } from '../../services/core/capabilities/index.js';
 import { composeRegistry } from '../../services/core/capabilities/registry.js';
+import { KitImageResult } from '../../services/core/capability-kit/capability-kit.js';
 import {
   homeOf,
   resolveAgentHome,
@@ -76,7 +77,12 @@ export function composeScenarioWorld(): ScenarioWorld {
       });
       return (id, input, context) => registry.invoke(id, input, context);
     },
-    imageOf: (result) => (result instanceof CapabilityImageResult ? result : undefined),
+    // A kit tool (the browser seat's screenshot) answers a `KitImageResult`; the
+    // registry's own tools a `CapabilityImageResult`. Either is a picture.
+    imageOf: (result) =>
+      result instanceof CapabilityImageResult || result instanceof KitImageResult
+        ? result
+        : undefined,
     refusalOf: (error) => (error instanceof CapabilityToolError ? error : undefined),
     agentHomeOf: (opts) => homeOf(resolveAgentHome(opts?.cwd, turnAgentOf(opts))),
     openSessionCanvas: (sessionId, content) => {

@@ -277,3 +277,31 @@ export function noticeProducer(
     }
   };
 }
+
+/** How the space side leaves its ambient audit scope; none until its audit context loads. */
+let exitAuditScope: (<T>(fn: () => T) => T) | undefined;
+
+/**
+ * Hand in how to leave the ambient audit scope (`record/audit/audit-context.ts`, as it loads).
+ * A scope exists only once that module has loaded, so before then there is nothing to leave.
+ *
+ * @param exit - Runs a function outside the audit scope.
+ */
+export function setAuditScopeExit(exit: <T>(fn: () => T) => T): void {
+  exitAuditScope = exit;
+}
+
+/**
+ * Wrap a callback so each call runs outside the audit scope it was created in: the form for a
+ * timer or loop this computer's code starts (`setInterval(outsideAuditScope(tick), ms)`), so its
+ * later work is DorkOS's own and never the person's whose request started it. The space side
+ * keeps the scope; this computer-side wrapper only asks it to step out, read at each call.
+ *
+ * @param fn - The callback.
+ * @returns The same callback, detached from whatever scope it was created in.
+ */
+export function outsideAuditScope<A extends unknown[], R>(
+  fn: (...args: A) => R
+): (...args: A) => R {
+  return (...args: A) => (exitAuditScope ? exitAuditScope(() => fn(...args)) : fn(...args));
+}

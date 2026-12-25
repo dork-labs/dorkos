@@ -37,15 +37,11 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { DevtoolsConsoleEntry, DevtoolsNetworkEntry } from '@dorkos/shared/schemas';
 import { WORKBENCH } from '../../../config/constants.js';
-// The LEAF module, not the `core/capabilities` barrel. That barrel closes an
-// import cycle back to this domain, and a cycle here is not a style problem: the
-// two input schemas below are read at MODULE scope by `ui-capabilities.ts`, so a
-// partially-initialized copy of this module made `z.object(undefined)` — an
-// empty shape — and both reads advertised NO arguments to the model. Silently.
-import {
-  CapabilityImageResult,
-  CapabilityToolError,
-} from '../../core/capabilities/mcp-envelope.js';
+// The kit's own result classes (a kernel port), never the capability registry's: these are
+// home-only kit tools, and the kit's adapter maps each to the registry's on the way out (C15).
+// The port imports no domain, so no import cycle back to this one can form here either: the two
+// input schemas below are read at MODULE scope by `ui-capabilities.ts`.
+import { KitImageResult, KitToolError } from '../../core/capability-kit/capability-kit.js';
 import type { CaptureBufferView, DevtoolsCaptureStore } from '../devtools-capture-store.js';
 import type { RawSessionEvent } from '../session-state-projector.js';
 import { NO_PREVIEW_NOTE } from './act-protocol.js';
@@ -274,7 +270,7 @@ function truncationNote(
 
 /** The calling session, or a refusal that says why there is nothing to read. */
 function requireSession(sessionId: string | undefined): string {
-  if (sessionId === undefined) throw new CapabilityToolError(SESSIONLESS_DEVTOOLS_ERROR);
+  if (sessionId === undefined) throw new KitToolError(SESSIONLESS_DEVTOOLS_ERROR);
   return sessionId;
 }
 
@@ -290,7 +286,7 @@ function requireSession(sessionId: string | undefined): string {
  * @param sessionId - The calling session, from the verified context.
  * @param store - The capture store to read from (injectable for tests).
  * @returns The entries, plus what was left out and why.
- * @throws {CapabilityToolError} When the surface carries no session.
+ * @throws {KitToolError} When the surface carries no session.
  */
 export async function readConsole(
   input: ReadConsoleInput,
@@ -345,7 +341,7 @@ export async function readConsole(
  * @param sessionId - The calling session, from the verified context.
  * @param store - The capture store to read from (injectable for tests).
  * @returns The requests, plus what was left out and why.
- * @throws {CapabilityToolError} When the surface carries no session.
+ * @throws {KitToolError} When the surface carries no session.
  */
 export async function readNetwork(
   input: ReadNetworkInput,
@@ -459,7 +455,7 @@ export function parseScreenshotDataUrl(dataUrl: string): { mimeType: string; dat
  * @param store - The capture store to await the round trip on.
  * @param timeoutMs - Round-trip timeout (injectable for tests).
  * @returns The picture beside its metadata, or a note saying why there is none.
- * @throws {CapabilityToolError} When the surface carries no session.
+ * @throws {KitToolError} When the surface carries no session.
  */
 export async function takeScreenshot(
   sessionId: string | undefined,
@@ -547,7 +543,7 @@ export async function takeScreenshot(
       note: 'The preview returned malformed screenshot data. Try again.',
     };
   }
-  return new CapabilityImageResult(image, {
+  return new KitImageResult(image, {
     evidence: PAGE_REPORTED_EVIDENCE,
     documentUrl: header.documentUrl,
     capturedAt: outcome.screenshot.capturedAt,

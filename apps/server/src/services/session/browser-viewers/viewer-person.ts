@@ -1,7 +1,7 @@
 import type { RequestFacts } from '../../../http/request-facts.js';
 import { presentsProgramCredential } from '../../../lib/http/program-credential.js';
 import { presentsAgentIdentity } from '../../../lib/http/agent-identity-header.js';
-import { APPROVAL_TOKEN_HEADER } from '../../core/capabilities/approval-wording.js';
+import { APPROVAL_TOKEN_HEADER } from '@dorkos/shared/approval-text';
 import type { ViewerPrincipal } from './viewer-contract.js';
 
 /** Narrow the shared owner bar to a proved app session, even on an open local install. */
