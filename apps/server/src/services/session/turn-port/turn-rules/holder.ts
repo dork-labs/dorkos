@@ -211,8 +211,13 @@ export function raiseTurnRules(sessionId: string, runId: string, raise: TurnRule
   return true;
 }
 
-/** Tell every watcher of a chat its object was marked. A watcher's failure never undoes the mark. */
-function tellMarked(sessionId: string): void {
+/**
+ * Tell every watcher of a chat that an outsider mark landed on it, whether or not it holds an
+ * object: one whose object lapsed may still be running. A watcher's failure never undoes the mark.
+ *
+ * @param sessionId - The chat, by any id it goes by.
+ */
+export function tellMarked(sessionId: string): void {
   for (const watcher of [...raiseWatchers]) {
     if (heldId(watcher.sessionId) !== heldId(sessionId)) continue;
     try {
@@ -227,11 +232,11 @@ function tellMarked(sessionId: string): void {
 }
 
 /**
- * Hear when a chat's held object takes the outsider mark, for a runtime whose turn cannot read it
- * again at each call (Codex's launch-time sandbox, DOR-5023).
+ * Hear when a chat takes an outsider mark, for a runtime whose turn cannot read its object again at
+ * each call (Codex's launch-time sandbox, DOR-5023). May be told of the same mark more than once.
  *
  * @param sessionId - The chat, by any id it goes by.
- * @param onMarked - Called after the mark is in the object.
+ * @param onMarked - Called after the mark is in the object, when one is held.
  * @returns Stops listening.
  */
 export function onTurnRulesMarked(sessionId: string, onMarked: () => void): () => void {

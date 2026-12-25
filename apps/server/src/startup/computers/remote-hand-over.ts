@@ -64,6 +64,7 @@ import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.j
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
+import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
 import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
@@ -273,7 +274,12 @@ function isLiveRun(runId: string): boolean {
 function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept: RemoteRunRules } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
-    build: (input) => buildTurnRules({ ...input, heldTools: toolsHeldInAMarkedTurn() }),
+    build: (input) =>
+      buildTurnRules({
+        ...input,
+        chatIds: everyIdOf(input.sessionId),
+        heldTools: toolsHeldInAMarkedTurn(),
+      }),
     rules: () => home!,
     channel: liveChannel,
     levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),

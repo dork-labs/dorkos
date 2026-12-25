@@ -18,7 +18,7 @@ import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/age
 import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import {
   followRunningTurn,
-  setLateMarkListener,
+  setOutsiderMarkListener,
 } from '../../services/core/turn-power/running-turn-marks.js';
 import { marksOf } from '../../services/core/turn-power/turn-levels.js';
 import { marksNow } from '../../services/core/turn-power/turn-rules/held-marks.js';
@@ -32,7 +32,7 @@ import {
   setTurnMarkReads,
   type StagedLaunchRequest,
 } from '../../services/runtimes/shared/policy/turn-marks-held.js';
-import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
+import { everyIdOf, primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { onDurableSessionRekey } from '../../services/session/turn-identity/durable-rekey.js';
 import {
   aliasTurnRules,
@@ -41,6 +41,7 @@ import {
   noteLateMark,
   onTurnRulesMarked,
   raiseTurnRules,
+  tellMarked,
   turnRulesOf,
 } from '../../services/session/turn-port/turn-rules/holder.js';
 import { turnToolList } from './turn-tool-list.js';
@@ -60,12 +61,13 @@ function holdFollowedTurn(
   const hold = holdTurnRulesForRun(
     buildTurnRules({
       ...request,
+      chatIds: everyIdOf(sessionId),
       ...(home !== undefined ? { home } : {}),
       heldTools: toolsHeldInAMarkedTurn(),
     }),
     TURN_RULES_LEASE_MS
   );
-  followRunningTurn(sessionId, primaryOf(sessionId), (ids, landed) => {
+  followRunningTurn(everyIdOf(sessionId), primaryOf(sessionId), (ids, landed) => {
     const now = marksNow(ids, home, landed);
     const heldTools = now.marks.outsider ? toolsHeldInAMarkedTurn() : [];
     return raiseTurnRules(sessionId, runId, { ...now, heldTools });
@@ -86,8 +88,9 @@ const attachTurn: TurnRulesAttach = async (request) => {
  * one that cannot be read counts as marked.
  */
 async function stagedRules({ ids, cwd }: StagedLaunchRequest): Promise<TurnRules> {
-  const known = ids.filter((id): id is string => id !== undefined);
-  const sessionId = known.at(-1)!;
+  const sent = ids.filter((id): id is string => id !== undefined);
+  const known = [...new Set(sent.flatMap(everyIdOf))];
+  const sessionId = sent.at(-1)!;
   const anchor = resolveAgentHome(cwd);
   const home = homeOf(anchor);
   const tools = await turnToolList(anchor, sessionId);
@@ -96,6 +99,7 @@ async function stagedRules({ ids, cwd }: StagedLaunchRequest): Promise<TurnRules
     buildTurnRules({
       computerId: 'local',
       sessionId,
+      chatIds: known,
       ...(home !== undefined ? { home } : {}),
       ...(tools ? { tools } : {}),
     }),
@@ -117,10 +121,13 @@ export function wireTurnRules(): { hold: typeof holdFollowedTurn } {
   setTurnMarkReads({
     watch: onTurnRulesMarked,
     // A chat no turn of this process has run in yet (a new one, or after a restart) is the space's to say.
-    chatMarked: (chatId) => chatIsMarked(chatId) ?? marksOf(chatId, undefined).outsider === true,
+    // While a marked turn is still starting, only its record says so. Either one marks it.
+    chatMarked: (chatId) =>
+      chatIsMarked(chatId) === true ||
+      everyIdOf(chatId).some((id) => marksOf(id, undefined).outsider === true),
     staged: stagedRules,
   });
-  setLateMarkListener(noteLateMark);
+  setOutsiderMarkListener({ landed: tellMarked, late: noteLateMark });
   stopAliasing?.();
   stopAliasing = onDurableSessionRekey(aliasTurnRules);
   return { hold: holdFollowedTurn };

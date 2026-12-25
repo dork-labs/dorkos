@@ -83,7 +83,11 @@ export function noteSwitchRead(
   const saved = entryOf(sessionId);
   const stop: LettingStop = saved === 'unreadable' ? 'record-only' : letThrough;
   const had = typeof saved === 'object' ? saved : undefined;
-  if (had && (had.stop === 'record-only' || had.stop === stop)) return;
+  if (had && (had.stop === 'record-only' || had.stop === stop)) {
+    // Nothing new to keep, but it may have landed after the turn that left the entry.
+    chatMarkRose(sessionId, { letThrough: true });
+    return;
+  }
   const entry: SwitchRead = { stop, agent: had?.agent ?? agentKey(agentPath) };
   reads.set(sessionId, entry);
   noRow.delete(sessionId);

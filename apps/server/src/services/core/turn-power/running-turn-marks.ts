@@ -11,7 +11,9 @@
  * then holds only ever rises (`raisedRules`).
  *
  * A mark that lands once its turn is over goes into the object its background work still holds. With
- * none held, it is kept here and the chat's next turn starts marked ({@link lateMarksOf}).
+ * none held, it is kept here and the chat's next turn starts marked ({@link lateMarksOf}). An
+ * outsider mark is also told to whoever watches the chat, object or not: a turn whose object lapsed
+ * while the computer slept may still be running.
  *
  * @module services/core/turn-power/running-turn-marks
  */
@@ -38,8 +40,8 @@ export type RefreshHeld = (ids: readonly string[], landed: LateMarks | undefined
 
 const followed = new Set<FollowedTurn>();
 
-/** Chats (by first id) that held a rules object in this process: a mark after it is let go is late. */
-const heldBefore = new Set<string>();
+/** Every id of a chat that held a rules object here → its first id: a mark after it is let go is late. */
+const heldBefore = new Map<string, string>();
 
 /** What landed on a chat after its turn let go, for its next turn. */
 export interface LateMarks {
@@ -47,6 +49,8 @@ export interface LateMarks {
   readonly marks: TurnMarks;
   /** Whether the "Outside text" switch let a read through. */
   readonly letThrough: boolean;
+  /** Whether the chat was noted as holding words from outside the team. */
+  readonly note?: boolean;
 }
 
 /** Chat (by first id) → what landed on it with no object held. */
@@ -56,23 +60,34 @@ const late = new Map<string, LateMarks>();
  * Follow the stores for one turn whose rules object was just built and held. Whatever landed late on
  * its chat is in that object, so it is forgotten here.
  *
- * @param sessionId - The id the turn was sent under.
- * @param primary - The chat's first id.
+ * @param ids - Every id the turn's chat goes by.
+ * @param primary - The chat's first id, one of them.
  * @param refresh - Raises the held object ({@link RefreshHeld}).
  */
-export function followRunningTurn(sessionId: string, primary: string, refresh: RefreshHeld): void {
+export function followRunningTurn(
+  ids: readonly string[],
+  primary: string,
+  refresh: RefreshHeld
+): void {
   // Drop what is no longer held, so an idle server keeps no list of ended turns.
   marksRose();
-  followed.add({ ids: new Set([sessionId, primary]), refresh });
-  heldBefore.delete(primary);
-  heldBefore.add(primary);
-  if (heldBefore.size > MEMORY) heldBefore.delete(heldBefore.values().next().value!);
+  followed.add({ ids: new Set(ids), refresh });
+  for (const id of ids) noteHeld(id, primary);
   late.delete(primary);
 }
 
-/** A followed turn's chat goes by a new id too: marks under either one raise it. */
+/** Remember one id of a chat that held an object, newest last. */
+function noteHeld(id: string, primary: string): void {
+  heldBefore.delete(id);
+  heldBefore.set(id, primary);
+  if (heldBefore.size > MEMORY) heldBefore.delete(heldBefore.keys().next().value!);
+}
+
+/** A chat goes by a new id too: marks under either one raise its turn, or its next one. */
 export function followTurnRename(from: string, to: string): void {
   for (const turn of followed) if (turn.ids.has(from)) turn.ids.add(to);
+  const primary = heldBefore.get(from);
+  if (primary !== undefined) noteHeld(to, primary);
 }
 
 /**
@@ -84,10 +99,10 @@ export function marksRose(): void {
 }
 
 /** Raise every followed turn, with what landed on one chat handed to that chat's own turns. */
-function raiseFollowed(primary?: string, landed?: LateMarks): void {
+function raiseFollowed(chatId?: string, landed?: LateMarks): void {
   for (const turn of [...followed]) {
     try {
-      const own = primary !== undefined && turn.ids.has(primary) ? landed : undefined;
+      const own = chatId !== undefined && turn.ids.has(chatId) ? landed : undefined;
       if (!turn.refresh([...turn.ids], own)) followed.delete(turn);
     } catch (err) {
       logger.warn('[turn-power] a running turn could not take a mark', {
@@ -97,44 +112,54 @@ function raiseFollowed(primary?: string, landed?: LateMarks): void {
   }
 }
 
-let lateListener: ((primary: string) => void) | undefined;
+/** Who hears that an outsider mark landed on a chat, by the id it landed under. */
+export interface OutsiderMarkListener {
+  /** Every one, whether or not the chat holds an object: what watches a turn that is running. */
+  landed(chatId: string): void;
+  /** One on a chat with no object held: what a message staged between two turns reads. */
+  late(chatId: string): void;
+}
+
+let outsiderListener: OutsiderMarkListener | undefined;
 
 /**
- * Hand in who hears that a chat with no object held was marked (the holder, for a message staged
- * between two turns). Called once at boot.
+ * Hand in who hears of each outsider mark (the holder). Called once at boot.
  *
- * @param next - Told the chat's first id; `undefined` for nobody.
+ * @param next - The listener; `undefined` for nobody.
  */
-export function setLateMarkListener(next: ((primary: string) => void) | undefined): void {
-  lateListener = next;
+export function setOutsiderMarkListener(next: OutsiderMarkListener | undefined): void {
+  outsiderListener = next;
 }
 
 /**
  * {@link marksRose} for a mark that names its chat: when that chat held an object in this process
  * and holds none now, the mark came too late for it, and the chat's next turn starts marked.
  *
- * @param primary - The chat's first id.
+ * @param chatId - The chat, by its first id or any other its last turn went by.
  * @param raised - What landed.
  * @param merge - Adds one set of marks to another.
  */
 export function chatMarkRose(
-  primary: string,
-  raised: { marks?: TurnMarks; letThrough?: boolean },
+  chatId: string,
+  raised: { marks?: TurnMarks; letThrough?: boolean; note?: boolean },
   merge: (a: TurnMarks, b: TurnMarks) => TurnMarks = (a, b) => ({ ...a, ...b })
 ): void {
   const marks = raised.marks ?? {};
   const letThrough = raised.letThrough === true;
-  raiseFollowed(primary, { marks, letThrough });
-  if (!heldBefore.has(primary)) return;
-  for (const turn of followed) if (turn.ids.has(primary)) return;
+  raiseFollowed(chatId, { marks, letThrough });
+  if (marks.outsider === true) outsiderListener?.landed(chatId);
+  const primary = heldBefore.get(chatId);
+  if (primary === undefined) return;
+  for (const turn of followed) if (turn.ids.has(chatId)) return;
   const had = late.get(primary) ?? { marks: {}, letThrough: false };
   late.delete(primary);
   late.set(primary, {
     marks: merge(had.marks, marks),
     letThrough: had.letThrough || letThrough,
+    note: had.note === true || raised.note === true,
   });
   if (late.size > MEMORY) late.delete(late.keys().next().value!);
-  if (marks.outsider === true) lateListener?.(primary);
+  if (marks.outsider === true) outsiderListener?.late(primary);
 }
 
 /**
@@ -142,10 +167,10 @@ export function chatMarkRose(
  * when nothing did. Kept until that turn holds its own object, so a send that is refused loses
  * nothing.
  *
- * @param primary - The chat's first id.
+ * @param chatId - The chat, by its first id or any other its last turn went by.
  */
-export function lateMarksOf(primary: string): LateMarks | undefined {
-  return late.get(primary);
+export function lateMarksOf(chatId: string): LateMarks | undefined {
+  return late.get(heldBefore.get(chatId) ?? chatId);
 }
 
 /**

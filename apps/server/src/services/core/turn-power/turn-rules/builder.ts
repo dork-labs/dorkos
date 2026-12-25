@@ -47,8 +47,10 @@ export interface TurnRulesInput {
   computerId: string;
   /** The run record the object binds to; absent when the send had none. */
   runId?: string;
-  /** The chat the turn runs in. */
+  /** The chat the turn runs in, by the id it was sent under. */
   sessionId: string;
+  /** Every id that chat goes by, `sessionId` one of them: what is kept under any of them counts. */
+  chatIds: readonly string[];
   /** The agent, by its home folder, when the chat has one. */
   agentId?: string | null;
   /** The home the turn's agent-wide marks are read under, when it runs as an agent. */
@@ -83,7 +85,7 @@ export interface TurnRulesInput {
 export function buildTurnRules(input: TurnRulesInput): TurnRules {
   const ceiling = input.permissionCeiling;
   // What the space's own stores say now; one that cannot be read throws, so the send is refused.
-  const kept = marksAtBuild(input.sessionId, input.home);
+  const kept = marksAtBuild(input.chatIds, input.home);
   const marks = [
     marksForTurn({
       ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),

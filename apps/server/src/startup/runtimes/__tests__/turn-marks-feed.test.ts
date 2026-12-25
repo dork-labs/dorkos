@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { TurnRules } from '@dorkos/shared/turn-rules';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
   holdTestTurnRules,
@@ -51,8 +52,27 @@ import {
 } from '../../../services/core/turn-power/turn-levels.js';
 import { TURN_RULES_LEASE_MS } from '../../../services/core/turn-power/turn-rules/builder.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
-import { chatIsMarkedNow } from '../../../services/runtimes/shared/policy/turn-marks-held.js';
 import {
+  chatIsMarkedNow,
+  turnChatReadOutsideWords,
+  turnSetupHold,
+  watchTurnMark,
+} from '../../../services/runtimes/shared/policy/turn-marks-held.js';
+import {
+  dispatchMessage,
+  resetMessageDispatcher,
+} from '../../../services/session/message-dispatcher.js';
+import {
+  MessageQueueStore,
+  setMessageQueueStore,
+} from '../../../services/session/message-queue-store.js';
+import {
+  linkSessionId,
+  resetSessionKeys,
+} from '../../../services/session/resolution/session-key-registry.js';
+import { getOrCreateProjector } from '../../../services/session/session-state-projector.js';
+import {
+  aliasTurnRules,
   resetTurnRules,
   turnRulesOf,
 } from '../../../services/session/turn-port/turn-rules/holder.js';
@@ -70,6 +90,7 @@ afterEach(() => {
   resetTurnRules();
   resetRunningTurnMarks();
   resetLiveOutsiderTurns();
+  resetSessionKeys();
   clearTestHomes();
 });
 
@@ -78,6 +99,15 @@ function held(chat: string = randomUUID(), cwd = WREN) {
   const runId = testRunOpts().runId!;
   const hold = holdTestTurnRules({ sessionId: chat, runId, cwd });
   return { chat, runId, hold, now: () => turnRulesOf(chat, runId) };
+}
+
+/** A chat its runtime renamed, by both ids. */
+function renamed(): { born: string; now: string } {
+  const [born, now] = [randomUUID(), randomUUID()];
+  linkSessionId(born, now);
+  aliasTurnRules(born, now);
+  aliasTurnLevel(born, now);
+  return { born, now };
 }
 
 /** Send the owner's own turns of one chat through the seam as the registry layers it; the object each started with. */
@@ -94,15 +124,21 @@ function sender(chat: string) {
   const runtime = withTestRunIds(
     recordTurnLevels(attachTurnRules(bare), () => 'bypassPermissions')
   );
-  return async () => {
+  const send = async (marks?: MessageOpts['carriedMarks'], onStarting?: () => void) => {
     // The owner's own clean send, which is the one that ends what the last turn read.
     const messageId = randomUUID();
-    noteOwnersCleanSend(messageId, chat);
-    for await (const _event of runtime.sendMessage(chat, 'hi', { cwd: WREN, messageId })) {
+    if (marks === undefined) noteOwnersCleanSend(messageId, chat);
+    const opts = { cwd: WREN, messageId, ...(marks ? { carriedMarks: marks } : {}) };
+    const turn = runtime.sendMessage(chat, 'hi', opts);
+    const first = turn.next();
+    onStarting?.();
+    await first;
+    for await (const _event of turn) {
       // drain
     }
     return started.at(-1);
   };
+  return send;
 }
 
 describe('a mark that lands while a turn runs', () => {
@@ -199,7 +235,49 @@ describe('a mark that lands while a turn runs', () => {
   });
 });
 
+describe('a turn sent under a renamed chat’s first id', () => {
+  const setup = (chat: { born: string; now: string }, runId: string) =>
+    turnSetupHold({ ids: [chat.now, chat.born], runId });
+
+  it('holds the note kept under the new id, landed before it was built or while it runs', () => {
+    const [before, during] = [renamed(), renamed()];
+    noteRoomTurnWords(before.now, true);
+    const built = held(before.born);
+    expect(setup(before, built.runId)).toBe('note');
+    const running = held(during.born);
+    expect(setup(during, running.runId)).toBeUndefined();
+    noteRoomTurnWords(during.now, true);
+    expect(setup(during, running.runId)).toBe('note');
+  });
+
+  it('reads the launch kept under the new id, and is refused when it cannot be read', async () => {
+    const chat = renamed();
+    const origin = vi.spyOn(runtimeRegistry, 'getSessionLaunchOrigin');
+    origin.mockImplementation((id) => (id === chat.now ? 'connector-event' : null));
+    const { runId } = held(chat.born);
+    expect(turnChatReadOutsideWords({ ids: [chat.now, chat.born], runId })).toBe(true);
+    setOutsideWordsDb(createTestDb());
+    origin.mockImplementation((id) => {
+      if (id === chat.now) throw new Error('disk I/O error');
+      return null;
+    });
+    await expect(sender(chat.born)()).rejects.toMatchObject({ code: 'turn_rules_refused' });
+  });
+});
+
 describe('a mark that lands once the stream is over', () => {
+  it('is told to what watches the chat when the object lapsed over a sleep', () => {
+    vi.useFakeTimers();
+    const turn = held();
+    const told = vi.fn();
+    watchTurnMark(turn.chat, told);
+    vi.setSystemTime(Date.now() + 2 * TURN_RULES_LEASE_MS);
+    vi.advanceTimersByTime(TURN_RULES_LEASE_MS);
+    expect(turn.now()).toBeUndefined();
+    markRunningTurnOutsider(turn.chat, WREN);
+    expect(told).toHaveBeenCalled();
+  });
+
   it('goes into the object the run’s background work still holds', () => {
     const turn = held();
     turn.hold.ended(() => true);
@@ -233,6 +311,53 @@ describe('a mark that lands once the stream is over', () => {
     });
     land(chat);
     expect(await send()).toMatchObject(has);
+  });
+});
+
+describe('each late landing, on the next turn', () => {
+  it('counts a read the switch let through like one the turn before made', async () => {
+    const chat = randomUUID();
+    const send = sender(chat);
+    await send();
+    for (let turn = 0; turn < 2; turn += 1) {
+      noteSwitchRead(chat, WREN, 'off');
+      expect((await send())!.outsideText.letThrough).toBe(true);
+    }
+    expect((await send())!.outsideText.letThrough).toBe(false);
+  });
+
+  it('keeps a note through the owner’s clean send, which the send after it ends', async () => {
+    const chat = randomUUID();
+    const notes: (boolean | undefined)[] = [];
+    const runtime = new FakeAgentRuntime();
+    runtime.getInternalSessionId.mockReturnValue(undefined);
+    runtime.sendMessage.mockImplementation(async function* (id: string, _text, opts) {
+      notes.push(turnRulesOf(id, opts!.runId!)?.outsideText.note);
+      yield { type: 'done', data: {} } as StreamEvent;
+    });
+    const seam = withTestRunIds(attachTurnRules(runtime as unknown as AgentRuntime));
+    setMessageQueueStore(new MessageQueueStore(createTestDb()));
+    const send = async () => {
+      const sent = notes.length;
+      await dispatchMessage({
+        origin: { kind: 'interactive' },
+        sessionId: chat,
+        clientId: 'client-a',
+        content: 'hello',
+        projector: getOrCreateProjector(chat),
+        runtime: seam,
+        turnStarter: 'person',
+      });
+      await vi.waitFor(() => expect(notes).toHaveLength(sent + 1));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    };
+    await send();
+    noteRoomTurnWords(chat, true);
+    await send();
+    await send();
+    expect(notes).toEqual([false, true, false]);
+    resetMessageDispatcher();
+    setMessageQueueStore(undefined);
   });
 });
 
@@ -294,5 +419,15 @@ describe('words staged for a chat between turns', () => {
     resetTurnRules();
     expect(chatIsMarkedNow(chat)).toBe(true);
     expect(chatIsMarkedNow(randomUUID())).toBe(false);
+  });
+
+  it('are a marked turn’s while that turn is still starting', async () => {
+    const chat = randomUUID();
+    const send = sender(chat);
+    await send();
+    expect(chatIsMarkedNow(chat)).toBe(false);
+    let starting: boolean | undefined;
+    await send({ outsider: true }, () => (starting = chatIsMarkedNow(chat)));
+    expect(starting).toBe(true);
   });
 });

@@ -20,7 +20,7 @@ const POWER = 'services/core/turn-power/';
 const STORES: Record<string, RegExp> = {
   'turn-levels.ts': /\bremember\((?:turnLevels|handOffLevels)\b|\bstrangerHeld\.add\(/,
   'live-outsider-turns.ts': /\b(?:readMarks|unsourced|readSources|running)\.(?:set|add)\(/,
-  'outside-words.ts': /\b(?:chats\.set|remember)\(/,
+  'outside-words.ts': /\b(?:chats\.set|remember|keepNote)\(/,
   'mark-record/switch-reads.ts': /\breads\.set\(/,
 };
 
@@ -31,8 +31,8 @@ const NOT_A_LANDING: Record<string, string> = {
   'live-outsider-turns.ts startTurnReadSources': 'a turn starting: opens its list of sources',
   'live-outsider-turns.ts noteReadSource': 'the source of a mark its caller lands',
   'live-outsider-turns.ts placeReadMark': 'the half of noteReadMark that calls the feed after it',
-  'outside-words.ts remember':
-    'the cache write of noteRoomTurnWords, which calls the feed after it',
+  'outside-words.ts keepNote': 'the write its two callers make, which call the feed after it',
+  'outside-words.ts remember': 'the cache write of keepNote',
   'outside-words.ts readRoomTurnWords': 'caches what the saved note already said',
   'mark-record/switch-reads.ts entryOf': 'caches what the saved row already said',
 };
@@ -63,6 +63,7 @@ const sources = globSync('**/*.ts', { cwd: SRC }).filter(
 const HALVES: [file: string, caller: string][] = [
   ['live-outsider-turns.ts', 'noteReadMark'],
   ['outside-words.ts', 'noteRoomTurnWords'],
+  ['outside-words.ts', 'aliasRoomTurnWords'],
 ];
 
 describe('every write that marks a running turn', () => {

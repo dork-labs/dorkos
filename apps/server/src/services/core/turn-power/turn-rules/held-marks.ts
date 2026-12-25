@@ -44,15 +44,15 @@ function readMarks(ids: readonly string[], home: string | undefined) {
 /**
  * A turn's marks as its rules object is built.
  *
- * @param sessionId - The chat the turn runs in.
+ * @param ids - Every id the turn's chat goes by.
  * @param home - The turn's agent's home, when it runs as one.
  * @throws When a store that holds one of them cannot be read: the send is refused.
  */
 export function marksAtBuild(
-  sessionId: string,
+  ids: readonly string[],
   home: string | undefined
 ): Pick<TurnRulesRaise, 'outsideText'> & { marks: TurnMarks } {
-  const { marks, ...read } = readMarks([sessionId], home);
+  const { marks, ...read } = readMarks(ids, home);
   const { note, letThrough, chatRead } = read;
   if (note === 'unreadable' || letThrough === 'unreadable' || chatRead === 'unreadable') {
     throw new Error('What outside words this chat holds could not be read.');

@@ -14,7 +14,7 @@
  */
 import { eq, sessionOutsideWords, type Db } from '@dorkos/db';
 import { logger } from '../../../lib/logger.js';
-import { marksRose } from './running-turn-marks.js';
+import { chatMarkRose, lateMarksOf, marksRose } from './running-turn-marks.js';
 import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
 import { noteOwnRoomPost, ownRoomSource, setOwnRoomDb } from './mark-record/own-room-words.js';
 
@@ -86,15 +86,22 @@ function save(sessionId: string, noted: boolean): void {
 }
 
 /**
- * Note what a room turn answers, on every turn, so the chat's next turn starts clean.
+ * Note what a room turn answers, on every turn, so the chat's next turn starts clean. A note that
+ * landed after the chat's last turn let go is the next turn's, so it stays until that one holds it.
  *
  * @param sessionId - The chat.
  * @param outside - Whether any message it answers came from outside this machine.
  */
 export function noteRoomTurnWords(sessionId: string, outside: boolean): void {
-  if (chats.get(sessionId) !== outside || unsaved.has(sessionId)) save(sessionId, outside);
-  remember(sessionId, outside);
-  if (outside) marksRose();
+  if (!outside && lateMarksOf(sessionId)?.note === true) return;
+  keepNote(sessionId, outside);
+  if (outside) chatMarkRose(sessionId, { note: true });
+}
+
+/** Save and remember a chat's note, when either would change. */
+function keepNote(sessionId: string, noted: boolean): void {
+  if (chats.get(sessionId) !== noted || unsaved.has(sessionId)) save(sessionId, noted);
+  remember(sessionId, noted);
 }
 
 /**
@@ -120,7 +127,9 @@ export function forgetRoomTurnWords(sessionId: string): void {
 export function aliasRoomTurnWords(from: string, to: string): void {
   if (from !== to) aliasListener?.(from, to);
   if (from === to || !roomTurnReadOutsideWords(from)) return;
-  noteRoomTurnWords(to, true);
+  // The same words under another id, not new ones.
+  keepNote(to, true);
+  marksRose();
 }
 
 /** Told every rename the note follows, so other per-chat records follow it too. */

@@ -69,7 +69,7 @@ beforeEach(() => {
   };
   const versions = new Map<string, number>();
   kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) => buildTurnRules({ ...input, chatIds: [input.sessionId] }),
     rules: () => home,
     channel: () => channel,
     levelOf: async (_runId, inputs) => {
