@@ -99,9 +99,7 @@ export function conformanceRestDeps(): Pick<
         getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
       },
     },
-    relayConnectionDoorDeps: {
-      adapterManager: conformanceConnectionSwitches,
-    },
+    relayConnectionDoorDeps: { adapterManager: conformanceConnectionSwitches },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
     programClaimDeps: { service: {} as never },
     // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
