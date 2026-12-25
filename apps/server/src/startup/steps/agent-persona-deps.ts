@@ -21,6 +21,7 @@ import {
   agentSendPolicyDepsFor,
   type AgentSendPolicyDeps,
 } from '../../services/mesh/send-policy/send-policy-capabilities.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { liveProgramIds, programNamesOf } from '../../services/core/auth/programs/program-store.js';
 import { markCallerTurnWithSources } from '../../services/core/capabilities/mark-caller-turn.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -90,7 +91,10 @@ export function agentDoorDeps(
   db: Db,
   mesh: () => Pick<MeshCore, 'get'> | undefined
 ): { agentHomeDeps: AgentHomeDeps; agentSendPolicyDeps: AgentSendPolicyDeps } {
-  return { agentHomeDeps: agentPersonaDeps, agentSendPolicyDeps: agentSendPolicyDepsFor(db, mesh) };
+  return {
+    agentHomeDeps: agentPersonaDeps,
+    agentSendPolicyDeps: agentSendPolicyDepsFor(db, mesh, recordAudit),
+  };
 }
 
 /**

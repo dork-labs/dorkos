@@ -24,9 +24,11 @@
  *    in the order below ({@link CallerOptions.approvalBindsCaller}). Nothing is
  *    ever read out of the approval.
  * 3. **A verified per-user key:** a program, `{ accountId, keyId }`.
- * 4. **The person,** by the unchanged person rule (`isPersonTurn`), with the
+ * 4. **A peer credential** the `/mcp` and `/a2a` credential check accepted
+ *    (the override key, the local token): a peer, in every posture.
+ * 5. **The person,** by the unchanged person rule (`isPersonTurn`), with the
  *    owner's account when one exists.
- * 5. **None.**
+ * 6. **None.**
  *
  * A request with a session cookie and a key beside it never gets here: the
  * gate refuses it `401`, as it refuses two keys and any key that does not
@@ -105,7 +107,10 @@ export type CallerPass = CallerPassMarker;
  * whatever else it needs.
  */
 export type CallerFacts = Pick<RequestFacts, 'headers'> &
-  Partial<Pick<RequestFacts, 'agentIdentity' | 'user'>>;
+  Partial<Pick<RequestFacts, 'agentIdentity' | 'user'>> & {
+    /** The peer credential the `/mcp` and `/a2a` credential check accepted, if one did. */
+    readonly peer?: PeerCredential;
+  };
 
 /** What the builder asks the server about, so this module imports no store. */
 export interface CallerBuilderPorts<F extends CallerFacts = RequestFacts> {
@@ -153,7 +158,7 @@ export function callerKeyOf(caller: CallerIdentity): string {
  * @returns The minted caller, or `undefined` when there is none to name.
  */
 export function buildCaller(
-  facts: RequestFacts,
+  facts: RequestFacts & Pick<CallerFacts, 'peer'>,
   ports: CallerBuilderPorts,
   options: CallerOptions = {}
 ): CallerPass | undefined {
@@ -192,6 +197,7 @@ export function identifyCaller<F extends CallerFacts>(
       ? { kind: 'program', accountId: user.userId, keyId: user.credentialId }
       : undefined;
   }
+  if (facts.peer !== undefined) return { kind: 'peer', credential: facts.peer };
   if (!ports.isPerson(facts)) return undefined;
   return {
     kind: 'person',

@@ -100,8 +100,8 @@ export const SERVER_DESTINATION_SENDERS: readonly ServerDestinationSender[] = [
   {
     prefix: 'relay.system.',
     reason:
-      "The server's own principals: the task scheduler (dispatch and stop), the A2A gateway " +
-      '(stopping a turn), the chat approval bridges answering a tool approval ' +
+      "The server's own principals: the task scheduler (dispatch and stop), " +
+      'the chat approval bridges answering a tool approval ' +
       '(`relay.system.approval-bridge.*`, DOR-2431), chat notices, delivery-failure notices, ' +
       'escalations and the task notifier. `from` is stamped by the MCP tools from the session, and the HTTP route ' +
       'refuses a client-asserted `relay.system.*` sender, so none of them can be forged.',

@@ -1,13 +1,24 @@
 /**
- * A2A-specific TypeScript types for the gateway package.
+ * The gateway's types: the card settings, and the port through which every
+ * A2A request reaches DorkOS's direct send (spec `send-to-an-agent` §11).
  *
- * Defines configuration interfaces used by the Agent Card generator
- * and the DorkOS Agent Executor that bridges A2A requests to Relay.
+ * The gateway holds no task of its own and publishes nothing. A task is a
+ * run: `message/send` is `agent.send`, `tasks/get` is `runs.get`,
+ * `tasks/cancel` is `runs.halt`, and a stream is the run's own stream. The
+ * host builds one {@link A2aSendPort} for each request, bound to the caller
+ * its gate verified, so every rule the direct send has (who may send to
+ * whom, who may read a run, the limits, the level and the marks) holds on
+ * A2A too, and the gateway cannot widen any of them.
  *
  * @module a2a-gateway/types
  */
-import type { RelayCore } from '@dorkos/relay';
-import type { Logger } from '@dorkos/shared/logger';
+import type {
+  AgentSendAnswer,
+  AgentSendInput,
+  RunHaltAnswer,
+  RunRead,
+  RunStreamEvent,
+} from '@dorkos/shared/agent-send-schemas';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 
 /** Configuration for Agent Card generation. */
@@ -18,32 +29,68 @@ export interface CardGeneratorConfig {
   version: string;
 }
 
+/** A run as the gateway reads it: `runs.get`'s answer and the conversation key it was given. */
+export type A2aRun = RunRead & {
+  /** The run's conversation key, which the task answers as its `contextId`; `null` for none. */
+  readonly conversationKey: string | null;
+};
+
 /**
- * Minimal registry interface for agent lookup.
+ * Why the port refused, as the gateway answers it on the wire:
  *
- * Satisfied by both `MeshCore` and `AgentRegistry` from `@dorkos/mesh`,
- * allowing the executor to accept either without a concrete dependency.
+ * - `not_found`: no such agent or run, or one this caller may not reach (the
+ *   two answer alike, §5.3).
+ * - `invalid_request`: the request cannot be sent as it is (a key in the
+ *   wrong shape, a key reused for other words).
+ * - `refused`: anything else the send refused (a limit, a paused agent, no
+ *   caller); the sentence says why.
  */
-export interface AgentRegistryLike {
-  /** Look up an agent by ULID. */
-  get(id: string): AgentManifest | undefined;
-  /** List all registered agents. */
-  list(): AgentManifest[];
+export type A2aRefusalKind = 'not_found' | 'invalid_request' | 'refused';
+
+/**
+ * What a caller reads for an agent it may not send to and for one that does not
+ * exist: one sentence, so an answer never says which it was (§5.3), and it says
+ * who can change that.
+ */
+export const NO_SUCH_AGENT =
+  'No agent with that id accepts messages from you. ' +
+  'The owner of this DorkOS chooses who can send.';
+
+/** A refusal from the port, with the sentence the caller reads. */
+export class A2aRefusal extends Error {
+  /**
+   * Refuse, with the sentence the caller reads.
+   *
+   * @param kind - How the gateway answers it.
+   * @param message - The sentence, safe to show the caller.
+   */
+  constructor(
+    readonly kind: A2aRefusalKind,
+    message: string
+  ) {
+    super(message);
+    this.name = 'A2aRefusal';
+  }
 }
 
-/** Dependencies injected into the DorkOS A2A executor. */
-export interface ExecutorDeps {
-  /** Relay core instance for publishing messages and subscribing to responses. */
-  relay: RelayCore;
-  /** Agent registry (or MeshCore) for resolving target agents. */
-  agentRegistry: AgentRegistryLike;
+/**
+ * DorkOS's direct send, for one A2A caller. Every method answers only what
+ * that caller may see; anything else throws {@link A2aRefusal} `not_found`.
+ * Only a refusal's sentence reaches the caller: the gateway logs any other
+ * error and answers a fixed one (`guarded-port.ts`).
+ */
+export interface A2aSendPort {
+  /** The agents this caller may send to: the same rule `agent.send` applies. */
+  agents(): readonly AgentManifest[];
+  /** `agent.send`, with this caller. */
+  send(input: AgentSendInput): Promise<AgentSendAnswer>;
+  /** `runs.get`, with the run's conversation key. */
+  read(runId: string): Promise<A2aRun>;
+  /** `runs.halt`. */
+  halt(runId: string): Promise<RunHaltAnswer>;
   /**
-   * Where the executor reports what it could and could not stop.
-   *
-   * Optional, defaulting to `console`: a task the gateway gave up on and then
-   * failed to stop is the one outcome nobody sees on the wire — the caller has
-   * already been told the request timed out — so it has to be readable in the
-   * server log.
+   * The run's own stream, frame by frame, from now (a snapshot first) until
+   * `run.ended`. Ends when `signal` aborts.
    */
-  logger?: Logger;
+  stream(runId: string, signal: AbortSignal): AsyncIterable<RunStreamEvent>;
 }

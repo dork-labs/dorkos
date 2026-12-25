@@ -12,9 +12,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { A2aGateway } from '../http-handlers.js';
-
-/** Answers a request before the gateway does (an auth guard), or lets it on. */
-export type Guard = (request: Request) => Response | undefined;
+import type { A2aSendPort } from '../types.js';
 
 /** A listening server, with the gateway it routes to mounted after it listens. */
 export interface ServedGateway {
@@ -23,29 +21,29 @@ export interface ServedGateway {
   /** Where it listens, e.g. `http://127.0.0.1:53511`. */
   readonly baseUrl: string;
   /**
-   * Route requests to `gateway`, behind `guard` when one is given. A card's
-   * interface URL has to name the real port, so a test listens first and
-   * builds the gateway after.
+   * Route requests to `gateway` over `port`. A card's interface URL has to
+   * name the real port, so a test listens first and builds the gateway after.
    */
-  mount(gateway: A2aGateway, guard?: Guard): void;
+  mount(gateway: A2aGateway, port: A2aSendPort): void;
   /** Stop listening. */
   close(): Promise<void>;
 }
 
 /** Route one request to the gateway, as the server's routes do. */
-async function route(gateway: A2aGateway, request: Request): Promise<Response> {
+async function route(gateway: A2aGateway, port: A2aSendPort, request: Request): Promise<Response> {
   const { pathname } = new URL(request.url);
   const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
   if (request.method === 'GET' && path === '/.well-known/agent-card.json') {
-    return gateway.fleetCard();
+    return gateway.fleetCard(port);
   }
   const card = /^\/a2a\/agents\/([^/]+)\/card$/.exec(path);
-  if (request.method === 'GET' && card) return gateway.agentCard(decodeURIComponent(card[1]!));
+  if (request.method === 'GET' && card)
+    return gateway.agentCard(port, decodeURIComponent(card[1]!));
   const agent = /^\/a2a\/agents\/([^/]+)$/.exec(path);
   if (request.method === 'POST' && agent) {
-    return gateway.agentJsonRpc(decodeURIComponent(agent[1]!), request);
+    return gateway.agentJsonRpc(port, decodeURIComponent(agent[1]!), request);
   }
-  if (request.method === 'POST' && path === '/a2a') return gateway.jsonRpc(request);
+  if (request.method === 'POST' && path === '/a2a') return gateway.jsonRpc(port, request);
   return new Response('Not found', { status: 404 });
 }
 
@@ -91,14 +89,14 @@ async function writeResponse(response: Response, outgoing: ServerResponse): Prom
  * @returns The server, with nothing mounted yet.
  */
 export async function serveGateway(): Promise<ServedGateway> {
-  let mounted: { gateway: A2aGateway; guard?: Guard } | undefined;
+  let mounted: { gateway: A2aGateway; port: A2aSendPort } | undefined;
   let baseUrl = '';
   const server = createServer((incoming, outgoing) => {
     void (async () => {
       const request = await toRequest(incoming, baseUrl);
       const response = !mounted
         ? new Response('Nothing mounted', { status: 503 })
-        : (mounted.guard?.(request) ?? (await route(mounted.gateway, request)));
+        : await route(mounted.gateway, mounted.port, request);
       await writeResponse(response, outgoing);
     })().catch((error: unknown) => {
       outgoing.statusCode = 500;
@@ -110,8 +108,8 @@ export async function serveGateway(): Promise<ServedGateway> {
   return {
     server,
     baseUrl,
-    mount(gateway, guard) {
-      mounted = { gateway, ...(guard ? { guard } : {}) };
+    mount(gateway, port) {
+      mounted = { gateway, port };
     },
     close: () =>
       new Promise<void>((resolve, reject) => {

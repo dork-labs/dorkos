@@ -1,7 +1,7 @@
 /**
  * Power flows downstream, never up (spec `trusted-by-default-flip` §4), on the
  * relay half: a message addressed to an agent by a sender that may not shape
- * the turn — another agent, the A2A gateway, an external MCP client — runs no
+ * the turn — another agent, an external MCP client — runs no
  * looser than the runtime's default even in a conversation set looser, and the
  * conversation it starts is recorded with the sender, so the server can tell
  * one of our agents from a sender from outside.
@@ -85,7 +85,7 @@ async function deliver(from: string) {
 }
 
 describe('a relay message to an agent runs no looser than its sender may', () => {
-  it.each(['relay.agent.default.agent-02', 'a2a-gateway', 'relay.external.mcp'])(
+  it.each(['relay.agent.default.agent-02', 'relay.external.mcp'])(
     'holds a turn %s started at the runtime default',
     async (from) => {
       const { sent } = await deliver(from);
@@ -100,9 +100,9 @@ describe('a relay message to an agent runs no looser than its sender may', () =>
 });
 
 describe('the conversation is recorded with its sender', () => {
-  it('passes the A2A gateway’s stamp to the binder, so it is never an agent DM', async () => {
-    const { bound } = await deliver('a2a-gateway');
-    expect(bound?.from).toBe('a2a-gateway');
+  it('passes an outside sender’s stamp to the binder, so it is never an agent DM', async () => {
+    const { bound } = await deliver('relay.external.mcp');
+    expect(bound?.from).toBe('relay.external.mcp');
   });
 
   it('passes one of our agents’ stamp too', async () => {

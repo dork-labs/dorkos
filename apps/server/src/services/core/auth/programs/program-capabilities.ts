@@ -117,7 +117,7 @@ function door(method: HttpSurface['method'], path: string, success?: 201 | 204):
   return {
     method,
     path,
-    stability: 'preview',
+    stability: 'stable',
     audience: 'person',
     callerBar: 'person',
     personCopy: PERSON_COPY,

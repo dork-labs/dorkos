@@ -893,7 +893,7 @@ Relay, A2A and the task scheduler are each switched by a user setting, and an en
 | Setting (default)            | Override               | Guards                                                                                                                                             |
 | ---------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `relay.enabled` (`true`)     | `DORKOS_RELAY_ENABLED` | `/api/relay/*` routes; resolved by `relayStartsEnabled()` in `services/relay/relay-state.ts`                                                       |
-| `a2a.enabled` (`false`)      | `DORKOS_A2A_ENABLED`   | `/.well-known/agent-card.json`, `/a2a/*` (needs Relay and Mesh running)                                                                            |
+| `a2a.enabled` (`false`)      | `DORKOS_A2A_ENABLED`   | `/.well-known/agent-card.json`, `/a2a/*` (needs the mesh only; no Relay)                                                                           |
 | `scheduler.enabled` (`true`) | `DORKOS_TASKS_ENABLED` | `/api/tasks/*` routes (task definitions and runs). Firing is a separate gate: outside production, tasks fire only with `DORKOS_TASKS_ENABLED=true` |
 
 Relay also carries external adapters (Telegram, Slack, webhooks) for `POST /api/sessions/:id/messages`. The web client always uses the durable session SSE stream, whatever the Relay setting.
@@ -2141,7 +2141,7 @@ Like the MCP endpoint, A2A is a protocol endpoint — it speaks JSON-RPC, not RE
 
 A2A rides the same middleware as `/mcp` — `honoMcpAuth('a2a')` — so the three credential acceptors are identical (the `MCP_API_KEY` override, a per-user Better Auth key or session, and the per-instance local token while login is off), all sent as `Authorization: Bearer <token>`. Only the no-match fallback differs, because A2A has no read/write annotation to carve on:
 
-- **Login off:** an Agent Card `GET` passes tokenless — public discovery metadata, the `tools/list` analogue. Every JSON-RPC `POST` is `401` without a credential; **execution is always gated**, and has been since DOR-278 (`middleware/__tests__/mcp-auth.test.ts`).
+- **Login off:** an Agent Card `GET` at this computer passes tokenless, whether or not an owner account exists, and counts as the person, so the card lists every agent — discovery metadata, the `tools/list` analogue. Every JSON-RPC `POST` is `401` without a credential; **execution is always gated**, and has been since DOR-278 (`middleware/__tests__/mcp-auth.test.ts`).
 - **Login on:** both are `401` without a credential — card discovery closes too. Unlike `/mcp`, `/a2a` is not an `isGatedPath` prefix, so `sessionGate` never runs on it and the `MCP_API_KEY` override does reach this surface.
 
 Agent Cards describe the spec-standard `http`/`bearer` scheme **and advertise a `securityRequirements` entry for it unconditionally** (DOR-1824). That matches the gate: execution is token-gated in every posture, so the card says so in every posture, and a client that trusts the card alone attaches a bearer and is right. The requirement used to be derived from `authConfigured` — the network-reachable-credential signal the exposure guard keys on — which left the default login-off posture advertising nothing while every `POST` demanded the local token.
@@ -2177,7 +2177,7 @@ Per-agent Agent Card for a specific registered agent.
 **Responses:**
 
 - `200` - A2A Agent Card (JSON) for the specified agent
-- `404` - Agent not found in the Mesh registry
+- `404` - Agent not found in the Mesh registry, or one the caller's send policy does not admit (the same answer, so a card never confirms an agent exists)
 
 ### POST /a2a/agents/:id
 
@@ -2218,12 +2218,6 @@ Fleet-level JSON-RPC 2.0 endpoint for A2A protocol messages. Every message must 
 - `400` - Invalid JSON-RPC request
 - `404` - Unknown method
 
-**Cancellation (DOR-791).** A turn runs inside a runtime adapter, not inside the gateway, so
-`tasks/cancel` publishes an `agent_cancel` stop request to `relay.control.agent-cancel.{taskId}`
-(payload names the turn by its per-execution reply subject; principal
-`relay.system.a2a.gateway`, which the adapter's subscription enforces). The adapter aborts the
-turn and calls the runtime's `interruptQuery` — abandoning the reply stream stops nothing. The
-task is marked `canceled` only when a runner takes the stop; otherwise the gateway raises
-`TaskNotCancelable` (-32002) and leaves the task in its current state, because it is still
-running. The 2-minute response timeout publishes the same stop request with reason
-`caller_timeout` and logs whether it was taken.
+**Mapping.** A task is a run (spec `send-to-an-agent` §11). `message/send` is `agent.send` (`messageId` is the idempotency key, `contextId` the caller's conversation key, made from the `messageId` when absent), `tasks/get` is `runs.get`, and `message/stream` and `tasks/resubscribe` are the run's own stream. A blocking `message/send` waits up to 60 seconds and answers the task as it stands; the work has no limit. `ListTasks` is not offered. The caller is set by the routes from the verified credential, so the send's send policy, limits and marks apply per caller.
+
+**Cancellation.** `tasks/cancel` is `runs.halt`: it stops the run's turn if it has started, then answers with the task as it stands. A task the caller may not read, or that does not exist, is `TaskNotFound`. Nothing in A2A publishes to Relay.

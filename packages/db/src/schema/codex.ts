@@ -12,7 +12,7 @@ import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
 // so pre-cwd (legacy) bindings still parse — a missing cwd degrades to the
 // pre-fix behavior (no `workingDirectory`), never a crash.
 // `createdAt` is ISO 8601 text for parity with every other table in this
-// schema (a2a, activity, mesh, relay, sessions, tasks).
+// schema (activity, mesh, relay, sessions, tasks).
 // `title`, `updatedAt`, and `lastMessagePreview` are display metadata written
 // through from the in-memory session registry so the session list survives a
 // server restart. All three are nullable on purpose: legacy rows persisted

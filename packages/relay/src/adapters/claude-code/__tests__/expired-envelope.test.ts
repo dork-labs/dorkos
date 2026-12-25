@@ -59,7 +59,7 @@ function budget(ttlOffsetMs: number): RelayBudget {
 
 function agentEnvelope(
   ttlOffsetMs: number,
-  replyTo = 'relay.a2a.reply.task-1.nonce'
+  replyTo = 'relay.human.console.client-1'
 ): RelayEnvelope {
   return {
     id: 'msg-agent-1',

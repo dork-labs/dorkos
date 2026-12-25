@@ -5,11 +5,7 @@
  *
  * @module relay/adapters/claude-code/relay-context-block
  */
-import {
-  A2A_CLIENT_NAME,
-  A2A_GATEWAY_SENDER,
-  type RelayEnvelope,
-} from '@dorkos/shared/relay-schemas';
+import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import { CONTEXT_TAG } from '@dorkos/shared/additional-context';
 import { defuseSystemTags } from '@dorkos/shared/untrusted-text';
 import { extractSenderIdentity } from '../../lib/payload-utils.js';
@@ -25,9 +21,8 @@ import { isTurnShapingSender } from './turn-shaping-sender.js';
  */
 const SYSTEM_TAGS = [...Object.values(CONTEXT_TAG), 'system-reminder'];
 
-/** Who the `Sender:` and `Chat:` lines name: a chat bridge's own fields, or A2A's constant. */
+/** Who the `Sender:` and `Chat:` lines name: a chat bridge's own fields. */
 function senderLinesOf(envelope: RelayEnvelope): { sender?: string; chat?: string } {
-  if (envelope.from === A2A_GATEWAY_SENDER) return { sender: A2A_CLIENT_NAME };
   // Only a chat bridge names who is talking (DOR-5201): any other sender's
   // payload could put someone else's name on the Sender line.
   return isTurnShapingSender(envelope.from) ? extractSenderIdentity(envelope.payload) : {};
@@ -39,8 +34,7 @@ function senderLinesOf(envelope: RelayEnvelope): { sender?: string; chat?: strin
  * When the envelope's payload carries a sender name and/or chat title
  * (Telegram/Slack inbound), a `Sender:`/`Chat:` line is inserted right after
  * `From:` so the agent knows who it is talking to. Only a sender that may shape
- * the turn ({@link isTurnShapingSender}) names them; an A2A turn always reads
- * `Sender: a2a-client`. Absent either field, the block is byte-identical to the
+ * the turn ({@link isTurnShapingSender}) names them. Absent either field, the block is byte-identical to the
  * plain envelope-metadata format.
  *
  * ## The message body is somebody else's words

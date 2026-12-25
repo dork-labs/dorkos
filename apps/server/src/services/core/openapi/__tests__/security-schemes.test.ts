@@ -27,6 +27,10 @@ const fromAnotherDevice = {
   ingress: 'direct' as const,
 };
 
+/** The A2A routes, whose own credential check stands behind the session gate. */
+const checksItsOwnKey = (path: string) =>
+  path.startsWith('/a2a') || path === '/.well-known/agent-card.json';
+
 /** The operations open only on a hub: a computer linking, and re-keying. */
 const HUB_ONLY_OPEN = [
   'POST /api/hub/link',
@@ -61,6 +65,11 @@ describe('operation security', () => {
       const open = decision.allowed || HUB_ONLY_OPEN.includes(`${method} ${path}`);
       const documentedOpen = Array.isArray(security) && security.length === 0;
       const betterAuth = path.startsWith('/api/auth/');
+      // The A2A routes check a bearer key themselves, past the session gate.
+      if (checksItsOwnKey(path)) {
+        if (JSON.stringify(security) !== '[{"apiKey":[]}]') wrong.push(`${method} ${path}: no key`);
+        continue;
+      }
       if (open && !betterAuth && !documentedOpen)
         wrong.push(`${method} ${path}: gate lets it through`);
       if (!open && documentedOpen) wrong.push(`${method} ${path}: gate asks for a credential`);
@@ -100,6 +109,7 @@ describe('operation security', () => {
     const { operations } = documentedOperations();
     const keyOnly = operations
       .filter((op) => JSON.stringify(op.security) === '[{"apiKey":[]}]')
+      .filter((op) => !checksItsOwnKey(op.path))
       .map((op) => `${op.method} ${op.path}`)
       .sort();
     expect(keyOnly).toEqual([...programKeyOperationKeys()].sort());

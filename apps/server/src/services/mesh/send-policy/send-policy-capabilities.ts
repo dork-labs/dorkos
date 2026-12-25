@@ -24,6 +24,7 @@ import {
   type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
+import type { recordAudit } from '../../record/audit/audit-trail.js';
 import { readSendPolicy, writeSendPolicy } from './send-policy-store.js';
 
 /** What the send-policy doors read. */
@@ -32,6 +33,11 @@ export interface AgentSendPolicyDeps {
   readonly db: Db;
   /** Whether the space's record of agents has this id. */
   readonly agentExists: (agentId: string) => boolean;
+  /**
+   * Write one audit row. Handed in by the boot (`recordAudit`), so this domain
+   * needs no new import of the record domain (the services import boundary).
+   */
+  readonly recordAudit: typeof recordAudit;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -46,12 +52,14 @@ declare module '../../core/capabilities/capability-definition.js' {
  *
  * @param db - The machine store.
  * @param mesh - The agent registry, once it has started.
+ * @param audit - The audit trail's writer, `recordAudit`.
  */
 export function agentSendPolicyDepsFor(
   db: Db,
-  mesh: () => Pick<MeshCore, 'get'> | undefined
+  mesh: () => Pick<MeshCore, 'get'> | undefined,
+  audit: typeof recordAudit
 ): AgentSendPolicyDeps {
-  return { db, agentExists: (agentId) => mesh()?.get(agentId) !== undefined };
+  return { db, agentExists: (agentId) => mesh()?.get(agentId) !== undefined, recordAudit: audit };
 }
 
 /** The tool code an unknown agent answers with: `404 not_found`. */
@@ -127,11 +135,20 @@ export const setSendPolicyCapability = defineCapability({
   input: SetAgentSendPolicyInputSchema,
   output: AgentSendPolicyViewSchema,
   surfaces: { http: door('put') },
-  invoke: async (deps, { agentId, policy }, context) =>
-    writeSendPolicy(
-      forAgent(deps, agentId, context).db,
-      agentId,
-      policy,
-      context.userId ?? 'owner'
-    ),
+  invoke: async (deps, { agentId, policy }, context) => {
+    const { db, recordAudit } = forAgent(deps, agentId, context);
+    const before = readSendPolicy(db, agentId).policy;
+    const view = writeSendPolicy(db, agentId, policy, context.userId ?? 'owner');
+    // Security's condition: who may reach an agent is a trust decision, so its
+    // row carries the whole policy before and after. The actor is the request's.
+    recordAudit({
+      action: 'agent.send_policy_changed',
+      operation: 'modify',
+      target: { type: 'agent', id: agentId },
+      outcome: 'ok',
+      change: [{ field: 'sendPolicy', before, after: policy }],
+      summary: 'Changed who may message an agent directly',
+    });
+    return view;
+  },
 });

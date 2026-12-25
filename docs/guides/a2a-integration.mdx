@@ -26,20 +26,29 @@ This is developer reference: it assumes you're wiring up an external A2A client 
   security](#deployment-security) before binding it beyond loopback.
 </Callout>
 
+<Callout type="warn">
+  **Already using A2A? Check your outside agents after you update.** Any that sign in with the
+  shared `MCP_API_KEY` or the local token can no longer reach your agents. To let them back in, open
+  each agent's **Permissions** page and find **Who can message this agent directly**. Then turn on
+  **Outside peers**. You set this for each agent. Outside agents that use one of your own program
+  keys still reach every agent, if that key reaches all chats.
+</Callout>
+
 ## Enabling the gateway
 
-The gateway is off until you turn it on, and it needs Relay running. There are two ways to turn it on.
+The gateway is off until you turn it on. It needs your agents registered, but it does not need Relay. There are two ways to turn it on.
 
 **In the app.** Open **Settings → Advanced → Experiments** and flip "Let outside agents reach yours". DorkOS reads it once when it starts, so restart to pick up the change.
 
 **By environment variable**, for a headless deployment:
 
 ```bash
-DORKOS_RELAY_ENABLED=true
 DORKOS_A2A_ENABLED=true
 ```
 
 `DORKOS_A2A_ENABLED` wins over the setting whenever it is present, including when it says `false`. The switch in Settings shows what is really happening on that machine and goes read-only, rather than offering you a choice the server will ignore.
+
+Each time the gateway starts, DorkOS writes a line to the audit log that says whether the setting or the environment variable turned it on.
 
 On startup you'll see a log line confirming the mount point and auth mode:
 
@@ -72,6 +81,14 @@ A2A clients start by fetching an **Agent Card**: a JSON document describing what
 
 ## Sending messages
 
+A message from an A2A client is a direct message to an agent, the same as one sent from the app or the API. It follows the same rules: who may message the agent, the limits, and the agent's power level.
+
+**Outside peers are not let in by default.** A client that signs in with the shared `MCP_API_KEY` or the local token is an outside peer. To let it message an agent, open that agent's **Permissions** page and find **Who can message this agent directly**. Then turn on **Outside peers**. You set this for each agent. Outside peers always run at the lowest level.
+
+**A better way is to give each peer its own program key**, made in **Settings → Login & security → Programs**. A program key that reaches all chats can message every agent, unless you limit that on the agent's **Permissions** page. Its messages run at the key's own level, which is Read only until you raise it. You can also see what each peer did, and turn one off without touching the others.
+
+Cards follow the same rule. A card lists only the agents the caller may message, and another agent's card answers `404`, the same as an agent that does not exist. The answer says that the owner of this DorkOS chooses who can send, so a peer knows whom to ask.
+
 There are two ways to target an agent:
 
 | Endpoint               | Targeting                                                                                          |
@@ -83,58 +100,39 @@ The fleet endpoint never routes an untargeted message to an arbitrary agent. A m
 
 Supported methods, in both dialects:
 
-| v1.0                   | v0.3             | What it does                |
-| ---------------------- | ---------------- | --------------------------- |
-| `SendMessage`          | `message/send`   | Send a message, get a task  |
-| `SendStreamingMessage` | `message/stream` | The same, streamed over SSE |
-| `GetTask`              | `tasks/get`      | Look a task up              |
-| `CancelTask`           | `tasks/cancel`   | Stop a running task         |
-| `ListTasks`            | Not in v0.3      | List tasks, newest first    |
+| v1.0                   | v0.3                | What it does                 |
+| ---------------------- | ------------------- | ---------------------------- |
+| `SendMessage`          | `message/send`      | Send a message, get a task   |
+| `SendStreamingMessage` | `message/stream`    | The same, streamed over SSE  |
+| `GetTask`              | `tasks/get`         | Look a task up               |
+| `CancelTask`           | `tasks/cancel`      | Stop a running task          |
+| `SubscribeToTask`      | `tasks/resubscribe` | Follow a task's stream again |
 
-`ListTasks` answers for whichever endpoint you asked. On `/a2a/agents/:id` you get that
-agent's tasks and nothing else. The count and the paging follow the same scope. On the fleet
-endpoint `/a2a` you get every agent's tasks. Filter either one by `contextId`, by `status`, or
-by `statusTimestampAfter`; artifacts are left out unless you ask for them with
-`includeArtifacts`.
-
-Looking a task up follows the same boundary. On an agent's own endpoint, `GetTask` and
-`CancelTask` answer for that agent's tasks and report anything else as not found, so knowing
-another task's id gets you nothing there. Use the fleet endpoint `/a2a` to reach a task
-whichever agent ran it.
+A task is one run of the agent. Send the same `messageId` twice and you get one run, so it is safe to retry. `contextId` names the chat and is private to you. If you leave it out, DorkOS makes one from the `messageId`. Listing tasks is not supported: read a task by its id. Looking up or canceling a task you did not start answers as not found.
 
 <Callout type="warn">
   **Waiting for the answer works differently in each version.** In v1.0, a send **waits** for the
-  task to finish unless you set `configuration.returnImmediately: true`. In v0.3 it's the other way
-  round: a send returns as soon as the task exists unless you set `configuration.blocking: true`. If
-  a v0.3 call that used to block now hands you a `working` task, that's this difference. Set
-  `blocking: true` and it waits again.
+  task unless you set `configuration.returnImmediately: true`. In v0.3, a send that has a
+  `configuration` returns as soon as the task exists unless you set `blocking: true` in it. A
+  waiting send gives up after 60 seconds and answers with the task as it stands. The agent keeps
+  working, and you can read the task later with its id.
 </Callout>
 
 ### Canceling a task
 
-`tasks/cancel` asks whoever is running the turn to stop it, and answers with what really
-happened. You get the task back marked `canceled` only when a runner takes the request and
-starts interrupting the agent. If nothing takes it (the turn already finished, or DorkOS
-restarted and lost track of it), you get a `TaskNotCancelable` error instead, and the task
-keeps the state it had.
-
-So a `canceled` answer means the stop reached the agent that was working, not merely that
-your request was filed. It stops one step short of a receipt from the model itself: in the
-rare case where a runtime ignores its own interrupt, DorkOS has no way to tell you.
-
-If a call to `message/send` waits more than two minutes for an answer, DorkOS gives up and
-asks the agent to stop as well, so a caller walking away doesn't leave a model running.
+`tasks/cancel` stops the agent's turn if it has started, and answers with the task as it stands. Read the task again to see its final state.
 
 ### Authentication
 
 A2A is for clients on this computer. Remote access and your own tunnel never serve `/a2a` or an agent card to another device, with or without a token.
 
-Every A2A JSON-RPC call runs a prompt against one of your agents, so **execution is always token-gated**. While login is off, fetching an Agent Card (the `GET` discovery paths) stays open: that's public metadata, the A2A analogue of listing tools. Turn login on and card reads need a credential too, so send your token on card fetches as well as on calls.
+Every A2A JSON-RPC call runs a prompt against one of your agents, so **execution is always token-gated**. While login is off, fetching an Agent Card (the `GET` discovery paths) from the computer DorkOS runs on stays open, whether or not you have made an owner account: that's public metadata, the A2A analogue of listing tools. Turn login on and card reads need a credential too, so send your token on card fetches as well as on calls.
 
 Which token you send depends on your setup:
 
 - **Login off (the default):** send the **local MCP token** as a Bearer header. It's the same token the [MCP endpoint](/docs/integrations/mcp-server) uses. Find it in **Settings → Advanced → Tools → Connect other apps to DorkOS**, or in the `mcp-local-token` file in your DorkOS data folder (`~/.dork/` by default). Without it, a JSON-RPC `POST` comes back `401`; an Agent Card `GET` still works.
-- **Headless deployments:** set `MCP_API_KEY` and send it as the Bearer token. It overrides everything else.
+- **Headless deployments:** set `MCP_API_KEY` and send it as the Bearer token. It overrides everything else. It counts as an outside peer, so see the switch above.
+- **A key for one peer:** make a program key in Settings and give it to that peer. This is the best choice when more than one peer calls in.
 - **Login on:** a per-user [Better Auth](/docs/getting-started/configuration) API key works as the Bearer token.
 
 ```
@@ -145,18 +143,18 @@ Agent Cards advertise the spec-standard `http`/`bearer` security scheme, and the
 
 ### `contextId`: grouping turns into one chat
 
-Set `message.contextId` to group related messages into one continuing agent chat; reuse the same `contextId` across calls to keep context. A2A-originated chats are keyed on `agentId + contextId`.
+Set `message.contextId` to group related messages into one continuing agent chat; reuse the same `contextId` across calls to keep context. Chats are private to the caller that started them.
 
 <Callout type="warn">
-  **`contextId` is a shared secret, not a per-caller boundary.** Under a single static
-  `MCP_API_KEY`, any caller who learns another caller's `contextId` can deliberately join that chat.
-  Use unguessable values (UUIDs) and treat `contextId` as a secret shared between a caller and the
-  gateway. Per-principal isolation is future work.
+  **Give each peer its own program key.** A `contextId` is private to the caller that sent it, but
+  two peers that sign in with the same `MCP_API_KEY` are the same caller to DorkOS. Either could
+  reach the other's chats. Use unguessable values (UUIDs) for `contextId`, and give each peer its
+  own program key, made in Settings, so each one is a separate caller.
 </Callout>
 
 ### Quick check with curl
 
-Before wiring up a client, confirm the gateway responds. Fetch the fleet card, grab an agent id from it, then send that agent a message:
+Before wiring up a client, confirm the gateway responds. `MCP_API_KEY` counts as an outside peer, so first turn on **Outside peers** for the agent you test with. Fetch the fleet card, grab an agent id from it, then send that agent a message:
 
 ```bash
 # Fleet card: lists your registered agents
@@ -290,15 +288,15 @@ The gateway is engineered to fail closed. Understand these before exposing it:
 - **Exposure guard.** On a non-loopback `DORKOS_HOST` with no auth configured (no `MCP_API_KEY`, no legacy compat key, login disabled), the server **refuses to mount** the A2A gateway and its well-known card routes, and logs the fix: set `MCP_API_KEY` or enable login. DorkOS itself stays usable on your own machine. `DORKOS_ALLOW_INSECURE_BIND=true` overrides for containers that own their network boundary.
 - **Advertised URL.** Behind a proxy or tunnel, set `DORKOS_PUBLIC_URL` so cards advertise a routable URL instead of the non-routable `http://0.0.0.0:PORT` bind.
 - **Rate limiting assumes one trusted proxy.** JSON-RPC endpoints are limited to ~60 req/min/IP and card endpoints to ~300 (`DORKOS_A2A_RPC_RATE_LIMIT` / `DORKOS_A2A_CARD_RATE_LIMIT` override). The app trusts a single proxy hop (`X-Forwarded-For`), correct behind one reverse proxy or tunnel (e.g. ngrok). On a **direct** public bind a client can spoof `X-Forwarded-For` to spread requests across buckets, so the limiter is not a security boundary there. Put a trusted proxy in front, or rely on auth.
-- **`contextId` is not a per-principal boundary**: see the caveat above.
+- **Shared keys share chats.** Give each peer its own program key: see the caveat above.
 
 Request/response shapes follow the [A2A specification](https://github.com/google-a2a/A2A). The gateway speaks standard JSON-RPC 2.0. Errors you'll actually see: `-32602` (Invalid params, e.g. an untargeted fleet message or a per-agent call with a conflicting `metadata.agentId`), `-32601` (unknown method), A2A task errors (`TaskNotFoundError`, `TaskNotCancelableError`) on the `tasks/*` methods, plus plain HTTP `401` when auth is enforced and the bearer token is missing or wrong, and `429` from the rate limiter.
 
 ## Next Steps
 
 <Cards>
-  <Card title="Relay Messaging" href="/docs/guides/relay-messaging">
-    The internal message bus the A2A gateway routes through.
+  <Card title="Agent coordination" href="/docs/guides/agent-coordination">
+    How your agents message each other, and who may message them.
   </Card>
   <Card title="Mesh" href="/docs/concepts/mesh">
     How agents are discovered and registered, and where their ULIDs come from.

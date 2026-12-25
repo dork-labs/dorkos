@@ -50,11 +50,10 @@ describe('relayTurnOrigin', () => {
     expect(relayTurnOrigin('relay.agent.default.agent-01')).toEqual({ kind: 'agent-dm' });
   });
 
-  // The A2A gateway publishes to the same agent subjects one of our agents'
-  // own publish does; the stamped sender is the only fact that tells them
-  // apart, and it must not read as one of ours.
+  // An outside sender may publish to the same agent subjects one of our
+  // agents' own publish does; the stamped sender is the only fact that tells
+  // them apart, and it must not read as one of ours.
   it.each([
-    'a2a-gateway',
     'relay.external.mcp',
     'relay.session.project-1a2b3c4d',
     'relay.system.tasks',

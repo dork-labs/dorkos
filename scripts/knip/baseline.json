@@ -2843,8 +2843,6 @@
     "[\"exports\",\"packages/mesh/src/default-access-rules.ts\",[\"SAME_NAMESPACE_ALLOW_PRIORITY\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/mesh/src/default-access-rules.ts\",[\"SYSTEM_AGENT_ALLOW_PRIORITY\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/adapter-delivery.ts\",[\"deliveryTimeoutMs\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"packages/relay/src/adapters/claude-code/agent-cancel-handler.ts\",[\"AGENT_CANCEL_SUBJECT_PATTERN\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"packages/relay/src/adapters/claude-code/agent-cancel-handler.ts\",[\"handleAgentCancel\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/adapters/claude-code/approval-handler.ts\",[\"APPROVAL_SUBJECT_PATTERN\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/adapters/claude-code/approval-handler.ts\",[\"handleApprovalResponse\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/adapters/claude-code/capacity-hold.ts\",[\"HOLD_ANNOUNCE_AFTER_MS\",\"\",\"\",\"\"]]": 1,

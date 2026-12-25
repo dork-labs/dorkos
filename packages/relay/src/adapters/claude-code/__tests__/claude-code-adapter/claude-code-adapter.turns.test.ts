@@ -425,7 +425,7 @@ describe('ClaudeCodeAdapter', () => {
   describe('terminal done event on generator error', () => {
     it('publishes an error event BEFORE the synthesized done when the SDK generator throws', async () => {
       // Regression: a crashed turn used to publish only a bare done, so reply
-      // consumers (A2A executor, relay_send_and_wait) treated the partial
+      // consumers (relay_send_and_wait, the console) treated the partial
       // streamed text as a successful completion. The error event lets them
       // fail the turn.
       vi.mocked(agentManager.sendMessage).mockReturnValue(
@@ -436,8 +436,8 @@ describe('ClaudeCodeAdapter', () => {
       );
 
       await adapter.start(relay);
-      // Non-inbox replyTo → the A2A-shaped raw-StreamEvent reply path.
-      const envelope = createTestEnvelope({ replyTo: 'relay.a2a.reply.task-1.nonce' });
+      // Non-inbox replyTo → the raw-StreamEvent reply path.
+      const envelope = createTestEnvelope({ replyTo: 'relay.human.console.client-1' });
 
       const result = await adapter.deliver(envelope.subject, envelope);
       expect(result.success).toBe(false);
@@ -450,8 +450,8 @@ describe('ClaudeCodeAdapter', () => {
       expect(errorIdx).toBeGreaterThanOrEqual(0);
       expect(doneIdx).toBeGreaterThan(errorIdx);
 
-      // Error payload matches ErrorEventSchema ({ message }) — what
-      // a2a-gateway/reply-events parses into a stream_error that fails the task.
+      // Error payload matches ErrorEventSchema ({ message }), which a reply
+      // reader parses as a failed turn.
       const errorPayload = publishCalls[errorIdx]![1] as { data: { message: string } };
       expect(errorPayload.data.message).toMatch(/SDK stream error/);
     });

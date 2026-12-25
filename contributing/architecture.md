@@ -825,25 +825,27 @@ The GitHub Actions workflow (`.github/workflows/cli-smoke-test.yml`) runs smoke 
 
 ## A2A Gateway
 
-The A2A gateway (`packages/a2a-gateway/src/`) exposes DorkOS agents to external A2A-compatible clients using Google's Agent-to-Agent protocol. It is gated on the `a2a.enabled` setting (default `false`, switchable from Settings -> Advanced -> Experiments), with `DORKOS_A2A_ENABLED` overruling that setting in both directions when present, and requires Relay.
+The A2A gateway (`packages/a2a-gateway/src/`) exposes DorkOS agents to external A2A-compatible clients using Google's Agent-to-Agent protocol. It is gated on the `a2a.enabled` setting (default `false`, switchable from Settings -> Advanced -> Experiments), with `DORKOS_A2A_ENABLED` overruling that setting in both directions when present, and requires only the mesh (the agents its cards list). It does not touch Relay: no `relay.agent.*` publish, no reply subjects, no task table, no response timeout. A task is a run (spec `send-to-an-agent` §11).
 
 ### Key Modules
 
-| Module                    | Purpose                                                                                                                 |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `agent-card-generator.ts` | Generates A2A Agent Cards from Mesh agent manifests                                                                     |
-| `schema-translator.ts`    | Translates between A2A protocol types and DorkOS Relay types                                                            |
-| `task-store.ts`           | SQLite-backed task state persistence for A2A task lifecycle                                                             |
-| `dorkos-executor.ts`      | Bridges A2A task execution to Relay publish/subscribe                                                                   |
-| `http-handlers.ts`        | Fetch-style handlers (web `Request` in, `Response` out) for the A2A endpoints, over the SDK's `JsonRpcTransportHandler` |
+| Module                    | Purpose                                                                                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent-card-generator.ts` | Generates A2A Agent Cards from Mesh agent manifests                                                                                                       |
+| `send-request-handler.ts` | The SDK's request handler, backed by the caller's `A2aSendPort`: `message/send` is `agent.send`, `tasks/get` is `runs.get`, `tasks/cancel` is `runs.halt` |
+| `task-states.ts`          | Maps a run's state onto an A2A task state                                                                                                                 |
+| `wire-agent.ts`           | Maps the A2A wire shapes (v1.0 and v0.3) to and from the SDK's model                                                                                      |
+| `http-handlers.ts`        | Fetch-style handlers (web `Request` in, `Response` out) for the A2A endpoints, over the SDK's `JsonRpcTransportHandler`                                   |
 
 ### Data Flow
 
 ```
 External A2A Client → POST /a2a (JSON-RPC)
-  → http-handlers → schema-translator → relayCore.publish() → Agent
-Agent response → Relay subscription → schema-translator → A2A TaskStatusUpdate → SSE to client
+  → routes/a2a.ts (credential check names the caller) → routes/a2a-send-port.ts (A2aSendPort bound to that caller)
+  → http-handlers → send-request-handler → agent.send / runs.get / runs.halt / the run's own stream
 ```
+
+`messageId` is the idempotency key and `contextId` the conversation key (made from the `messageId` when absent). The caller is set by the routes from what the credential check verified, so the send's own rules (send policy, limits, level, marks) apply per caller. Cards list only agents the caller's send policy admits; another agent's card is `404`. A peer (the `MCP_API_KEY` override key, the local token) is not admitted by default: the owner turns on **Who can message this agent directly → Outside peers** per agent, or gives each peer its own program key. An audit row is written each time A2A mounts at boot, naming whether `a2a.enabled` or `DORKOS_A2A_ENABLED` turned it on.
 
 ### Auth
 

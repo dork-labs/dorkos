@@ -306,30 +306,6 @@ describe('relay → CCA round-trip', () => {
     expect((payload.data as Record<string, unknown>)?.message).toContain('agent boom');
   });
 
-  it('delivers the failure notice to a subscription-only reply subject (A2A executor path)', async () => {
-    // The A2A executor consumes its reply subject via subscribe() with NO
-    // registered endpoint. The notice must reach it: error then done, which the
-    // executor records + settles on.
-    const replySubject = 'relay.a2a.reply.task-123.nonce-abc';
-    const events: Array<Record<string, unknown>> = [];
-    relay.subscribe(replySubject, (envelope) => {
-      events.push(envelope.payload as Record<string, unknown>);
-    });
-
-    vi.spyOn(cca, 'deliver').mockResolvedValue({ success: false, error: 'agent boom' });
-
-    await relay.publish(
-      'relay.agent.failing-target',
-      { text: 'hi' },
-      { from: 'a2a-gateway', replyTo: replySubject }
-    );
-
-    await vi.waitFor(() => {
-      expect(events.map((e) => e.type)).toEqual(['error', 'done']);
-    });
-    expect((events[0].data as Record<string, unknown>)?.message).toContain('agent boom');
-  });
-
   it(
     'TTL sweeper keeps an actively-polled dispatch inbox alive, then reaps it once polling stops',
     async () => {

@@ -765,8 +765,8 @@ export const UserConfigSchema = z.object({
    * A2A is a shared language for agents built by different people. Turn this on
    * and DorkOS publishes a card describing your agents and opens an address
    * outside apps can send work to; leave it off and nothing outside DorkOS can
-   * reach them this way. Off is how it ships, and it needs Agent messaging on to
-   * do anything at all.
+   * reach them this way. Off is how it ships. Even on, a peer reaches an agent
+   * only once its owner turns on Outside peers in that agent's send policy.
    *
    * `DORKOS_A2A_ENABLED` in the environment overrules this setting in both
    * directions, the same way `DORKOS_RELAY_ENABLED` overrules

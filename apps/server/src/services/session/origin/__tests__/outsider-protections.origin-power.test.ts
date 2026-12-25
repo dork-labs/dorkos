@@ -22,9 +22,7 @@
  * Deliberately NOT pinned here, because the reset may legitimately widen them:
  * `agent-dm` (one of our agents DMing another), `agent-launch` (our own
  * `session_start`), `schedule` and the `account-*` carry-overs. An A2A peer
- * arrives on the `agent-dm` origin today and is told apart only by its
- * envelope sender; that path is pinned at the relay adapter, in
- * `packages/relay/src/adapters/claude-code/__tests__/outsider-protections.a2a-turn.test.ts`.
+ * sends directly, on the `direct-send` origin (spec `send-to-an-agent` §11).
  *
  * Nothing that matters is mocked: the real config manager over a temp
  * `DORK_HOME`, the real `RuntimeRegistry` over a real SQLite db, and the real

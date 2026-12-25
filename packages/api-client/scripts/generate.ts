@@ -28,7 +28,12 @@ const PACKAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = join(PACKAGE_DIR, '..', '..');
 const OUT_DIR = join(PACKAGE_DIR, 'src', 'generated');
 
-/** Every path in the document hangs off this mount; the client's `baseUrl` stands for it. */
+/**
+ * The client's paths hang off this mount; its `baseUrl` stands for it. The
+ * document also holds the A2A routes (`/.well-known/agent-card.json`, `/a2a`),
+ * which a peer calls with its own A2A SDK, so the client leaves out every path
+ * outside the mount ({@link clientPart}).
+ */
 const API_MOUNT = '/api';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'options'] as const;
@@ -43,6 +48,14 @@ interface Route {
   operationId: string;
   method: string;
   path: string;
+}
+
+/** The document with only the paths under {@link API_MOUNT}, the ones the client calls. */
+function clientPart(whole: OpenAPI3): OpenAPI3 {
+  const paths = Object.entries(whole.paths ?? {}).filter(([path]) =>
+    path.startsWith(`${API_MOUNT}/`)
+  );
+  return { ...whole, paths: Object.fromEntries(paths) };
 }
 
 /** Each operation's method and path, sorted by operationId; throws on a gap or a clash. */
@@ -84,9 +97,11 @@ ${rows.join('\n')}
 }
 
 const readJson = (path: string): unknown => JSON.parse(readFileSync(join(REPO_ROOT, path), 'utf8'));
-const document = mergeInternalPart(
-  readJson(PUBLISHED_DOCUMENT_PATH) as OpenAPI3,
-  readJson(INTERNAL_PART_PATH) as OpenAPI3
+const document = clientPart(
+  mergeInternalPart(
+    readJson(PUBLISHED_DOCUMENT_PATH) as OpenAPI3,
+    readJson(INTERNAL_PART_PATH) as OpenAPI3
+  )
 );
 // A field a request-only component defaults is one a caller may leave out (`./request-defaults.ts`).
 const types = astToString(await openapiTS(withOptionalRequestDefaults(document), { silent: true }));

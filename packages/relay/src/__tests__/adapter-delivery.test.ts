@@ -379,7 +379,6 @@ describe('AdapterDelivery', () => {
 
     it.each([
       ['a reply inbox (relay_send_and_wait)', 'relay.inbox.query.abc'],
-      ['an A2A reply subject', 'relay.a2a.reply.task-7'],
       ['another agent', 'relay.agent.claude-code.peer'],
       ['the in-app console', 'relay.human.console.client-1'],
     ])('refuses at once rather than holding for %s', async (_name, replyTo) => {
@@ -387,11 +386,10 @@ describe('AdapterDelivery', () => {
 
       await delivery.deliver(AGENT_SUBJECT, createEnvelope({ subject: AGENT_SUBJECT, replyTo }));
 
-      // Detached is NOT the same as unwatched. `relay_send_and_wait` (60s) and
-      // the A2A executor (120s) both publish to `relay.agent.*` and then block
-      // on a reply inbox — a hold longer than their deadline does not delay
-      // their reply, it destroys it, and the turn still runs afterwards into a
-      // reader who has given up.
+      // Detached is NOT the same as unwatched. `relay_send_and_wait` (60s)
+      // publishes to `relay.agent.*` and then blocks on a reply inbox — a hold
+      // longer than its deadline does not delay its reply, it destroys it, and
+      // the turn still runs afterwards into a reader who has given up.
       // Seeded defect: attach `onHeld` to every detached delivery, as the first
       // cut did. Each of these callers then times out saying "timed out" where
       // the truth was capacity, and a retry runs the same turn twice.

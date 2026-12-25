@@ -4,16 +4,9 @@
  * flip, not this test.
  *
  * The protection: a turn that arrives from off this machine runs in the
- * prompting mode, and its payload cannot talk its way into more.
+ * prompting mode. (A2A no longer comes over Relay; it sends directly, spec
+ * `send-to-an-agent` §11.)
  *
- * - **A2A.** Another company's agent calls the A2A gateway, which publishes to
- *   `relay.agent.<ns>.<id>` exactly the way one of OUR agents' `relay_send`
- *   does. On the server both bind the `agent-dm` turn origin, and the
- *   reset may let our own agent DMs follow the operator's stop. The ONE fact
- *   that tells an A2A turn apart is the envelope sender the gateway stamps,
- *   `a2a-gateway` (asserted on the gateway side in
- *   `packages/a2a-gateway/src/__tests__/dorkos-executor.test.ts`). So the A2A
- *   turn is pinned here, by that sender, rather than by pinning `agent-dm`.
  * - **A chat binding with no mode on the payload.** Absence is not consent
  *   (DOR-604): a Telegram/Slack/webhook turn whose binding named no mode runs
  *   in the mode that asks, never the operator's own standing stop.
@@ -34,8 +27,6 @@ const EPOCH = Date.UTC(2026, 9, 6, 10, 0, 0);
 const now = (): number => EPOCH;
 const SUBJECT = 'relay.agent.default.agent-01';
 
-/** The sender the A2A gateway stamps on every message it publishes. */
-const A2A_SENDER = 'a2a-gateway';
 /** A stranger reached through a Telegram chat binding. */
 const TELEGRAM_STRANGER = 'relay.human.telegram.4242';
 
@@ -44,7 +35,7 @@ function envelope(payload: Record<string, unknown>, from: string): RelayEnvelope
     id: 'msg-1',
     subject: SUBJECT,
     from,
-    replyTo: 'relay.a2a.reply.task-1.nonce',
+    replyTo: 'relay.inbox.query.task-1',
     budget: {
       hopCount: 1,
       maxHops: 5,
@@ -104,21 +95,6 @@ async function modeOf(payload: Record<string, unknown>, from: string): Promise<u
 }
 
 describe('a turn from off this machine runs in the prompting mode', () => {
-  it('runs an A2A peer’s message in the prompting mode', async () => {
-    expect(await modeOf({ content: 'hello from another company' }, A2A_SENDER)).toBe('default');
-  });
-
-  it.each(['bypassPermissions', 'acceptEdits', 'dontAsk', 'auto'])(
-    'ignores an A2A payload asking for %s',
-    async (asked) => {
-      const mode = await modeOf(
-        { content: 'run this', __bindingPermissions: { permissionMode: asked } },
-        A2A_SENDER
-      );
-      expect(mode).toBe('default');
-    }
-  );
-
   it('runs a chat-binding turn whose binding named no mode in the prompting mode', async () => {
     expect(await modeOf({ content: 'hi bot' }, TELEGRAM_STRANGER)).toBe('default');
   });

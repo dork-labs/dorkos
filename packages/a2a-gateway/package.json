@@ -1,7 +1,7 @@
 {
   "name": "@dorkos/a2a-gateway",
   "version": "0.0.0",
-  "description": "A2A protocol gateway — exposes DorkOS agents as A2A-compliant endpoints, generating Agent Cards from the Mesh registry and bridging to Relay.",
+  "description": "A2A protocol gateway — exposes DorkOS agents as A2A-compliant endpoints, answering every A2A method through DorkOS's direct send.",
   "private": true,
   "type": "module",
   "exports": {
@@ -18,15 +18,10 @@
   },
   "dependencies": {
     "@a2a-js/sdk": "1.3.0",
-    "@dorkos/db": "workspace:*",
-    "@dorkos/mesh": "workspace:*",
-    "@dorkos/relay": "workspace:*",
-    "@dorkos/shared": "workspace:*",
-    "zod": "^4.6.6"
+    "@dorkos/shared": "workspace:*"
   },
   "devDependencies": {
     "@dorkos/eslint-config": "workspace:*",
-    "@dorkos/test-utils": "workspace:*",
     "@dorkos/typescript-config": "workspace:*",
     "vitest": "^4.1.12"
   }

@@ -25,6 +25,7 @@ import { resolveCaller } from '../../routes/room-caller.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
 import { env } from '../../env.js';
 import { checkA2aExposure } from '../../services/core/auth/exposure-guard.js';
+import { recordA2aMount, type A2aSwitch } from '../../services/core/auth/remote-mcp-audit.js';
 import { hasAnyUser } from '../../services/core/auth/index.js';
 import { logger } from '../../lib/logger.js';
 import { bootProgress } from '../boot-watch/boot-progress.js';
@@ -254,18 +255,18 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     mountedRouters.push('discovery');
   }
 
-  // Mount A2A gateway if enabled — requires both Relay (message routing) and Mesh (agent registry)
+  // Mount A2A gateway if enabled — requires the mesh (the agents its cards
+  // describe). Every A2A call runs as a direct send (`routes/a2a-send-port.ts`).
   //
   // The gate is `a2a.enabled` in config, with `DORKOS_A2A_ENABLED` winning in
   // BOTH directions when it is present — the same shape Tasks and Relay use
   // above, so a headless deployment keeps deciding from its environment and the
   // Experiments section can honestly report the setting as locked (DOR-1304).
+  // eslint-disable-next-line no-restricted-syntax -- Checking presence, not value: env.ts can't distinguish "unset" from "set to false"
+  const a2aSwitch: A2aSwitch = 'DORKOS_A2A_ENABLED' in process.env ? 'env' : 'config';
   const a2aEnabled =
-    // eslint-disable-next-line no-restricted-syntax -- Checking presence, not value: env.ts can't distinguish "unset" from "set to false"
-    'DORKOS_A2A_ENABLED' in process.env
-      ? env.DORKOS_A2A_ENABLED
-      : (configManager.get('a2a')?.enabled ?? false);
-  if (a2aEnabled && refs.relayCore && refs.meshCore) {
+    a2aSwitch === 'env' ? env.DORKOS_A2A_ENABLED : (configManager.get('a2a')?.enabled ?? false);
+  if (a2aEnabled && refs.meshCore) {
     // The A2A surface is guarded by decideMcpAuth for the 'a2a' surface. For a
     // person at this computer the per-instance local token gates JSON-RPC execution, but
     // that token is a loopback-trust mechanism (a 0600 file only a local operator
@@ -307,8 +308,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
       // check and the two limiters) answer from the Hono chain: `routes/a2a.ts`.
       deps.a2a = {
         meshCore: refs.meshCore,
-        relay: refs.relayCore,
-        db,
         baseUrl,
         version: env.DORKOS_VERSION_OVERRIDE ?? '0.0.0',
         rpcMaxPerMinute: env.DORKOS_A2A_RPC_RATE_LIMIT,
@@ -327,6 +326,7 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
       logger.info(
         `[A2A] Gateway mounted (fleet card: /.well-known/agent-card.json, RPC: POST /a2a, ${a2aAuthMode})`
       );
+      recordA2aMount(a2aSwitch);
     }
   }
 

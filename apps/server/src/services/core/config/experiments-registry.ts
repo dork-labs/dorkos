@@ -144,7 +144,7 @@ export const EXPERIMENTS: readonly ExperimentEntry[] = [
     path: 'a2a.enabled',
     title: 'Let outside agents reach yours',
     description:
-      'Agents built by other people, on other systems, can send work to the agents here. DorkOS publishes a card describing them and opens an address those agents can post to. Needs Agent messaging on, and takes effect the next time DorkOS starts.',
+      'Agents built by other people, on other systems, can send work to the agents here. DorkOS publishes a card describing them and opens an address those agents can post to. Give each outside agent its own program key, made in Settings, not the shared key. A program key can message every agent here unless you limit it on the agent. Takes effect the next time DorkOS starts.',
     costNote:
       'Early alpha, and it opens a door: only turn it on when you know what is on the other side of it.',
     envOverride: 'DORKOS_A2A_ENABLED',

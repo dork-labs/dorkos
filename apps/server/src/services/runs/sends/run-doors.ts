@@ -218,7 +218,7 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     area: 'messages',
     input: RunIdInputSchema,
     output: RunReadSchema,
-    surfaces: { http: { method: 'get', path: '/api/runs/{runId}', stability: 'preview' } },
+    surfaces: { http: { method: 'get', path: '/api/runs/{runId}', stability: 'stable' } },
     invoke: async (deps, input, context) => readRun(sendDepsOf(deps), input, context),
   }),
   defineCapability({
@@ -237,7 +237,7 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     describeApprovalSubject: haltSubject,
     input: RunIdInputSchema,
     output: RunHaltAnswerSchema,
-    surfaces: { http: { method: 'post', path: '/api/runs/{runId}/halt', stability: 'preview' } },
+    surfaces: { http: { method: 'post', path: '/api/runs/{runId}/halt', stability: 'stable' } },
     invoke: async (deps, input, context) => haltRun(sendDepsOf(deps), input, context),
   }),
 ];
@@ -247,8 +247,8 @@ let streamDeps: DirectSendDeps | undefined;
 /**
  * Hand the direct-send deps to the run stream (`run-stream.ts`, §9.2). Boot
  * calls it where it builds them (`startup/steps/agent-persona-deps.ts`); only
- * the stream's route reads them back, so the stream stays off the computer
- * side's import closure.
+ * the stream's route and the A2A routes' port read them back, so the stream
+ * stays off the computer side's import closure.
  *
  * @param deps - The deps, or `undefined` to clear them.
  */

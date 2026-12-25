@@ -38,6 +38,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
+import type { CallerIdentity } from '../../core/capabilities/context/caller.js';
 import type { DirectSender } from '../../mesh/send-policy/send-policy-store.js';
 import { cardNameOf, sendCallerOf, type SendCallerFacts } from './send-caller.js';
 import type { DirectSendDeps } from './send-deps.js';
@@ -63,8 +64,7 @@ function depsOf(deps: CapabilityDeps): DirectSendDeps {
 }
 
 /** Who a send policy sees (§10.1): the person is the owner. */
-function senderOf(caller: SendCallerFacts): DirectSender {
-  const { identity } = caller;
+function senderOf(identity: CallerIdentity): DirectSender {
   switch (identity.kind) {
     case 'person':
       return { kind: 'owner' };
@@ -77,18 +77,34 @@ function senderOf(caller: SendCallerFacts): DirectSender {
   }
 }
 
+/**
+ * Whether this caller may send to an agent directly: its send policy admits
+ * the caller (§10.1), and an agent never reaches itself, since it is already
+ * in its own chat. The one rule behind `agent.send` and A2A's cards (§11.1).
+ *
+ * @param deps - The policy's read.
+ * @param identity - Who is calling, as the server set it.
+ * @param agentId - The agent.
+ */
+export function sendAdmits(
+  deps: Pick<DirectSendDeps, 'admits'>,
+  identity: CallerIdentity,
+  agentId: string
+): boolean {
+  const sender = senderOf(identity);
+  return !(sender.kind === 'agent' && sender.agentId === agentId) && deps.admits(agentId, sender);
+}
+
 /** The agent `to` names, for this caller, or the refusal (§5). */
 async function targetOf(
   deps: DirectSendDeps,
   input: AgentSendInput,
   caller: SendCallerFacts
 ): Promise<SendTarget> {
-  const sender = senderOf(caller);
   const found = await resolveSendTarget(
     { agentRecord: (id) => (deps.agentExists(id) ? id : undefined) },
     input.to,
-    // An agent never reaches itself through a direct send: it is already in its own chat.
-    (id) => !(sender.kind === 'agent' && sender.agentId === id) && deps.admits(id, sender)
+    (id) => sendAdmits(deps, caller.identity, id)
   );
   if (!found.ok) {
     if (found.reason === 'not-an-agent') throw sendRefusal('SEND_INVALID_TARGET');
@@ -376,7 +392,7 @@ const agentSendCapability = defineCapability({
       path: '/api/messages',
       success: 202,
       location: '/api/runs/{runId}',
-      stability: 'preview',
+      stability: 'stable',
     },
   },
   invoke: async (deps, input, context) => sendToAgent(deps, input, context),

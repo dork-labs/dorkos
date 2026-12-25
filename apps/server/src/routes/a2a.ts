@@ -16,29 +16,33 @@
  * discovery is open with login off, JSON-RPC execution never is.
  * `http/__tests__/contract/a2a-groups.contract.test.ts` pins the answers.
  *
+ * Each request gets a port onto the direct send bound to its caller
+ * (`a2a-send-port.ts`, spec `send-to-an-agent` §11): the cards list only the
+ * agents that caller may send to, and every A2A method runs as `agent.send`,
+ * `runs.get`, `runs.halt` or the run's stream. Nothing here touches Relay.
+ *
  * @module routes/a2a
  */
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
-import type { RelayCore } from '@dorkos/relay';
-import { createA2aGateway, type A2aGatewayDeps } from '@dorkos/a2a-gateway';
+import { createA2aGateway } from '@dorkos/a2a-gateway';
 import type { ApiEnv } from '../http/api-chain.js';
 import { closeResponseWithSignIn } from '../http/raw-node-stream.js';
+import { honoRequestFacts } from '../http/request-facts.js';
+import type { CapabilityRegistry } from '../services/core/capabilities/registry.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { seatScopeOf } from '../lib/program-reach/program-reach.js';
-import { honoRequestFacts } from '../http/request-facts.js';
 import { buildA2aRateLimiters } from '../middleware/a2a-rate-limit.js';
 import { honoMcpAuth } from '../middleware/mcp-auth.js';
 import { logger } from '../lib/logger.js';
+import { a2aSendPortFor } from './a2a-send-port.js';
 
 /** What the A2A routes read from the running server. */
 export interface A2aRouteDeps {
-  /** MeshCore instance for agent registry access. */
+  /** MeshCore instance, for the agents the cards describe. */
   meshCore: MeshCore;
-  /** RelayCore instance for message routing. */
-  relay: RelayCore;
-  /** Where the gateway keeps its tasks; the route hands it on and never reads it. */
-  db: A2aGatewayDeps['db'];
+  /** The composed capability registry, read on each request; `undefined` while starting. */
+  registry: () => CapabilityRegistry | undefined;
   /** Base URL advertised on agent cards (public URL when configured). */
   baseUrl: string;
   /** DorkOS version string. */
@@ -50,8 +54,7 @@ export interface A2aRouteDeps {
 }
 
 /**
- * A key with `own` reach sends with `agent.send`: A2A's task store lists and
- * reads every caller's tasks, so it is never that key's door (spec
+ * A key with `own` reach sends with `agent.send`: A2A refuses its calls (spec
  * `send-to-an-agent` §8.7). Agent cards carry no chats and stay open.
  */
 const seatBoundRefused: MiddlewareHandler<ApiEnv> = async (c, next) => {
@@ -79,15 +82,16 @@ const SEAT_BOUND_DETAIL = 'This key reaches only its own chats. Send with agent.
  */
 export function createA2aRoutes(deps: A2aRouteDeps): Hono<ApiEnv> {
   const gateway = createA2aGateway({
-    agentRegistry: deps.meshCore,
-    relay: deps.relay,
-    db: deps.db,
     config: { baseUrl: deps.baseUrl, version: deps.version },
-    // A cancelled or timed-out turn the gateway could not stop is reported
-    // nowhere else (DOR-791) — it belongs in the server's own log, not on a
-    // bare console.
     logger,
   });
+  // The port for this request's caller, named from what the gate verified.
+  const portOf = (c: Context<ApiEnv>) =>
+    a2aSendPortFor(
+      { registry: deps.registry, meshCore: deps.meshCore },
+      honoRequestFacts(c),
+      c.get('mcpPeer')
+    );
   const { rpc: rpcLimiter, card: cardLimiter } = buildA2aRateLimiters({
     rpcMaxPerMinute: deps.rpcMaxPerMinute,
     cardMaxPerMinute: deps.cardMaxPerMinute,
@@ -100,18 +104,20 @@ export function createA2aRoutes(deps: A2aRouteDeps): Hono<ApiEnv> {
   // The fleet card at the spec well-known path (AGENT_CARD_PATH in the A2A
   // SDK — standard clients discover the card here). The discovery limiter runs
   // before the credential check, so unauthenticated scraping is throttled too.
-  routes.get('/.well-known/agent-card.json', cardLimiter, auth, () => gateway.fleetCard());
+  routes.get('/.well-known/agent-card.json', cardLimiter, auth, (c) =>
+    gateway.fleetCard(portOf(c))
+  );
   routes.get('/a2a/agents/:id/card', auth, cardLimiter, (c) =>
-    gateway.agentCard(c.req.param('id'))
+    gateway.agentCard(portOf(c), c.req.param('id'))
   );
   // A `message/stream` answer ends when the sign-in that asked for it does (DOR-2969).
   routes.post('/a2a/agents/:id', auth, seatBoundRefused, rpcLimiter, (c) => {
     closeResponseWithSignIn(c);
-    return gateway.agentJsonRpc(c.req.param('id'), c.req.raw, rpcOptions(c));
+    return gateway.agentJsonRpc(portOf(c), c.req.param('id'), c.req.raw, rpcOptions(c));
   });
   routes.post('/a2a', auth, seatBoundRefused, rpcLimiter, (c) => {
     closeResponseWithSignIn(c);
-    return gateway.jsonRpc(c.req.raw, rpcOptions(c));
+    return gateway.jsonRpc(portOf(c), c.req.raw, rpcOptions(c));
   });
   return routes;
 }

@@ -7,19 +7,24 @@
  * dependency versions differ. A host mounts the four handlers on whatever
  * router it runs (the DorkOS server mounts them on Hono, `routes/a2a.ts`).
  *
+ * Every handler takes the {@link A2aSendPort} the host bound to the request's
+ * caller (spec `send-to-an-agent` §11): the cards list only the agents that
+ * caller may send to, and every method runs through DorkOS's direct send
+ * (`send-request-handler.ts`). Nothing is stored and nothing is published
+ * here.
+ *
  * Routing model: every request must target one agent. The per-agent
  * endpoint ({@link A2aGateway.agentJsonRpc}, mounted at `/a2a/agents/:id`)
  * binds the agent from the URL — it is the `url` advertised on each per-agent
  * card. The fleet endpoint ({@link A2aGateway.jsonRpc}, mounted at `/a2a`)
- * requires an explicit `metadata.agentId` (or a `taskId` whose stored task
- * carries one) and rejects untargeted messages with an actionable JSON-RPC
- * error instead of guessing.
+ * requires an explicit `metadata.agentId` (or a `taskId` continuing a task)
+ * and rejects untargeted messages with an actionable JSON-RPC error instead of
+ * guessing.
  *
  * The JSON-RPC handling is the SDK's own `JsonRpcTransportHandler` (and its
  * v0.3 twin), driven the way the SDK's Express adapter drives it: the same
  * content-type guard, version check, extension headers, error mapping and SSE
- * framing, so a client sees the same answers it saw when the gateway was an
- * Express router.
+ * framing.
  *
  * @module a2a-gateway/http-handlers
  */
@@ -35,7 +40,6 @@ import {
 import { ContentTypeNotSupportedError } from '@a2a-js/sdk/errors';
 import { wireAgent } from './wire-agent.js';
 import {
-  DefaultRequestHandler,
   JsonRpcTransportHandler,
   UnauthenticatedUser,
   defaultServerCallContextBuilder,
@@ -44,32 +48,21 @@ import {
 } from '@a2a-js/sdk/server';
 import { isV1JsonRpcMethod } from '@a2a-js/sdk/compat/v0_3';
 import { LegacyJsonRpcTransportHandler } from '@a2a-js/sdk/compat/v0_3/server';
-import type { RelayCore } from '@dorkos/relay';
 import type { Logger } from '@dorkos/shared/logger';
-import type { Db } from '@dorkos/db';
+import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import { generateAgentCard, generateFleetCard } from './agent-card-generator.js';
-import { SqliteTaskStore, BOUND_AGENT_STATE_KEY } from './task-store.js';
-import { DorkOSAgentExecutor } from './dorkos-executor.js';
-import type { AgentRegistryLike, CardGeneratorConfig } from './types.js';
+import { guardedPort } from './guarded-port.js';
+import { SendRequestHandler } from './send-request-handler.js';
+import { NO_SUCH_AGENT, type A2aSendPort, type CardGeneratorConfig } from './types.js';
 
 /** Dependencies for {@link createA2aGateway}. */
 export interface A2aGatewayDeps {
-  /** Agent registry (or MeshCore) for looking up agents. */
-  agentRegistry: AgentRegistryLike;
-  /** Relay core for routing A2A messages to agents. */
-  relay: RelayCore;
-  /** Drizzle database instance for A2A task persistence. */
-  db: Db;
   /** Card generation configuration (baseUrl, version). */
   config: CardGeneratorConfig;
   /**
-   * Where the gateway reports what went wrong off the wire: a turn it could not
-   * stop, an error it answered with a JSON-RPC 500, a stream that broke.
-   *
-   * Optional, defaulting to `console`. Hosts should pass their own: a turn the
-   * gateway timed out and then failed to stop is invisible on the wire — the
-   * caller has already been told the request timed out — so that warning only
-   * exists in the log the host collects.
+   * Where the gateway reports what went wrong off the wire: an error it
+   * answered with a JSON-RPC 500, a stream that broke. Optional, defaulting
+   * to `console`; hosts should pass their own.
    */
   logger?: Logger;
 }
@@ -91,21 +84,26 @@ export interface A2aRpcOptions {
 
 /** The A2A endpoints, as returned by {@link createA2aGateway}. */
 export interface A2aGateway {
-  /** The fleet Agent Card, built from the registry as it is now. */
-  fleetCard(): Response;
-  /** One agent's Agent Card, or a `404` when no such agent is registered. */
-  agentCard(agentId: string): Response;
+  /** The fleet Agent Card: the agents this caller may send to. */
+  fleetCard(port: A2aSendPort): Response;
+  /** One agent's Agent Card, or a `404` when this caller may not send to it or it does not exist. */
+  agentCard(port: A2aSendPort, agentId: string): Response;
   /**
    * The fleet JSON-RPC endpoint. Messages must carry `metadata.agentId` (or a
-   * `taskId` continuing a targeted task); untargeted messages are rejected
-   * with an actionable JSON-RPC error.
+   * `taskId` continuing a task); untargeted messages are rejected with an
+   * actionable JSON-RPC error.
    */
-  jsonRpc(request: Request, options?: A2aRpcOptions): Promise<Response>;
+  jsonRpc(port: A2aSendPort, request: Request, options?: A2aRpcOptions): Promise<Response>;
   /**
    * One agent's JSON-RPC endpoint. Binds the target agent from the URL so
    * clients that discovered an agent's card talk to exactly that agent.
    */
-  agentJsonRpc(agentId: string, request: Request, options?: A2aRpcOptions): Promise<Response>;
+  agentJsonRpc(
+    port: A2aSendPort,
+    agentId: string,
+    request: Request,
+    options?: A2aRpcOptions
+  ): Promise<Response>;
 }
 
 /** JSON-RPC 2.0 "invalid params" error code, used for routing rejections. */
@@ -264,32 +262,12 @@ function headerRecord(request: Request): Record<string, string> {
  * @returns The endpoints ({@link A2aGateway})
  */
 export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
-  const { agentRegistry, relay, db, config } = deps;
+  const { config } = deps;
   const logger: Pick<Logger, 'error'> = deps.logger ?? console;
 
-  const taskStore = new SqliteTaskStore(db);
-  const executor = new DorkOSAgentExecutor({
-    relay,
-    agentRegistry,
-    ...(deps.logger ? { logger: deps.logger } : {}),
-  });
-
-  // The DefaultRequestHandler uses this card for protocol introspection (which
-  // versions and capabilities the endpoint declares); the served cards are
-  // built fresh on each request so they reflect current state.
-  const requestHandler = new DefaultRequestHandler(
-    generateFleetCard(agentRegistry.list(), config),
-    taskStore,
-    executor
-  );
-  // Agents built against A2A v0.3 keep working: a request in the older method
-  // names and message shapes goes to the SDK's compat handler, which answers in
-  // the shape the caller asked in — so an external peer that has not moved to
-  // v1.0 is not cut off by our upgrading. The cards advertise the v0.3
-  // interface to match (see `agent-card-generator.ts`); the SDK refuses a
-  // protocol version its card does not declare, so the two go together.
-  const v1Transport = new JsonRpcTransportHandler(requestHandler);
-  const legacyTransport = new LegacyJsonRpcTransportHandler(requestHandler);
+  /** The agent an id names, when this caller may send to it. */
+  const admitted = (port: A2aSendPort, agentId: string): AgentManifest | undefined =>
+    wireAgent({ get: (id) => port.agents().find((agent) => agent.id === id) }, agentId);
 
   // Cards go out through `AgentCard.toJSON`, never as the raw object. A2A
   // v1.0's types are protobuf-derived, so the in-memory shape is not the wire
@@ -297,29 +275,34 @@ export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
   // `{ httpAuthSecurityScheme: … }` key on the wire, and unset fields are
   // dropped rather than serialized as empty. Serializing the object straight
   // would publish a card no A2A client can read.
-  const fleetCard = (): Response =>
-    json(AgentCard.toJSON(generateFleetCard(agentRegistry.list(), config)));
+  const fleetCard = (port: A2aSendPort): Response =>
+    json(AgentCard.toJSON(generateFleetCard([...port.agents()], config)));
 
-  const agentCard = (agentId: string): Response => {
-    const agent = wireAgent(agentRegistry, agentId);
-    if (!agent) return json({ error: 'Agent not found' }, 404);
+  // A refused agent answers exactly as a missing one (§5.3).
+  const agentCard = (port: A2aSendPort, agentId: string): Response => {
+    const agent = admitted(port, agentId);
+    if (!agent) return json({ error: NO_SUCH_AGENT }, 404);
     return json(AgentCard.toJSON(generateAgentCard(agent, config)));
   };
 
   /**
    * Run one JSON-RPC request through the SDK's transport handlers, as the
-   * SDK's Express adapter does.
-   *
-   * @param boundAgentId - The agent the URL bound, if any. `ListTasks` has no
-   *   field for the endpoint it arrived on, so the binding rides in the call
-   *   context's state bag — which is what that bag is for — and
-   *   {@link SqliteTaskStore.list} reads it there.
+   * SDK's Express adapter does, over a handler bound to this caller's port
+   * and the agent the URL bound, if any.
    */
   const dispatch = async (
+    port: A2aSendPort,
     request: Request,
     body: unknown,
     boundAgentId: string | undefined
   ): Promise<Response> => {
+    const left = new AbortController();
+    const requestHandler = new SendRequestHandler({
+      port: guardedPort(port, logger),
+      config,
+      signal: left.signal,
+      ...(boundAgentId !== undefined ? { boundAgentId } : {}),
+    });
     const mediaType = mediaTypeOf(request);
     if (mediaType !== null && mediaType !== 'application/json') {
       const raw = request.headers.get('content-type');
@@ -362,10 +345,15 @@ export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
         headers: headerRecord(request),
         requestedVersion: request.headers.get(A2A_VERSION_HEADER) || undefined,
       });
-      if (boundAgentId) context.state.set(BOUND_AGENT_STATE_KEY, boundAgentId);
       validateVersion(context.requestedVersion, await requestHandler.getAgentCard(), 'JSONRPC');
 
-      const transport = useLegacy ? legacyTransport : v1Transport;
+      // Agents built against A2A v0.3 keep working: a request in the older
+      // method names goes to the SDK's compat handler, which answers in the
+      // shape the caller asked in. The cards advertise the v0.3 interface to
+      // match (`agent-card-generator.ts`).
+      const transport = useLegacy
+        ? new LegacyJsonRpcTransportHandler(requestHandler)
+        : new JsonRpcTransportHandler(requestHandler);
       const answer = await transport.handle(body as Record<string, unknown>, context);
       const headers = new Headers();
       if (context.activatedExtensions) {
@@ -394,7 +382,7 @@ export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
         }
       }
       for (const [name, value] of Object.entries(SSE_HEADERS)) headers.set(name, value);
-      return new Response(sseBody(iterator, first, errorEnvelope, logger), {
+      return new Response(sseBody(iterator, first, errorEnvelope, { logger, left }), {
         status: 200,
         headers,
       });
@@ -410,7 +398,11 @@ export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
     'metadata.agentId on the message. Discover agents via the fleet card at ' +
     '/.well-known/agent-card.json (each skill id is an agent id).';
 
-  const jsonRpc = async (request: Request, options?: A2aRpcOptions): Promise<Response> => {
+  const jsonRpc = async (
+    port: A2aSendPort,
+    request: Request,
+    options?: A2aRpcOptions
+  ): Promise<Response> => {
     const read = await readBody(request, options);
     if ('refusal' in read) return read.refusal;
     const message = extractRoutableMessage(read.body);
@@ -418,21 +410,19 @@ export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
       return rpcError(400, extractRpcId(read.body), missingTargetError);
     }
     // Nothing is bound here: this endpoint answers for the whole fleet.
-    return dispatch(request, read.body, undefined);
+    return dispatch(port, request, read.body, undefined);
   };
 
   const agentJsonRpc = async (
+    port: A2aSendPort,
     agentId: string,
     request: Request,
     options?: A2aRpcOptions
   ): Promise<Response> => {
-    const agent = wireAgent(agentRegistry, agentId);
+    const agent = admitted(port, agentId);
     if (!agent) {
-      return rpcError(
-        404,
-        null,
-        `Agent '${agentId}' not found. Discover agents via /.well-known/agent-card.json.`
-      );
+      // The same words for a refused agent and a missing one (§5.3).
+      return rpcError(404, null, NO_SUCH_AGENT);
     }
     const read = await readBody(request, options);
     if ('refusal' in read) return read.refusal;
@@ -450,9 +440,9 @@ export function createA2aGateway(deps: A2aGatewayDeps): A2aGateway {
       message.metadata = { ...(message.metadata ?? {}), agentId: agent.id };
     }
     // The URL is the binding. Every method on this endpoint is about this
-    // agent: messages are routed to it (above), and `ListTasks` is scoped to
-    // it (in the task store).
-    return dispatch(request, read.body, agent.id);
+    // agent: messages are routed to it (above), and a task of another agent
+    // answers as not found (`send-request-handler.ts`).
+    return dispatch(port, request, read.body, agent.id);
   };
 
   return { fleetCard, agentCard, jsonRpc, agentJsonRpc };
@@ -471,14 +461,14 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
  * The SSE body: each JSON-RPC envelope as one `data:` event, and an error
  * partway through as one `event: error` frame before the stream ends.
  *
- * A client that leaves cancels the body, which stops reading the SDK's event
- * stream; the turn behind it is the executor's to finish or time out.
+ * A client that leaves cancels the body, which stops reading the run's
+ * stream. The run itself goes on: leaving is not a stop.
  */
 function sseBody(
   iterator: AsyncIterator<unknown>,
   first: IteratorResult<unknown> | undefined,
   errorEnvelope: (error: unknown) => unknown,
-  logger: Pick<Logger, 'error'>
+  { logger, left }: { logger: Pick<Logger, 'error'>; left: AbortController }
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   let pending = first;
@@ -505,6 +495,9 @@ function sseBody(
     },
     async cancel() {
       cancelled = true;
+      // First, since `return` waits for the read in flight, which on a quiet run
+      // may not settle for hours.
+      left.abort();
       await iterator.return?.();
     },
   });

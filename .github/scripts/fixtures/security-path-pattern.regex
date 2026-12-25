@@ -15,6 +15,7 @@
 ^packages/shared/src/send-policy-schemas\.ts$
 ^packages/shared/src/agent-send-schemas\.ts$
 ^apps/server/src/startup/steps/agent-persona-deps\.ts$
+^apps/server/src/startup/steps/late-routes\.ts$
 ^apps/server/src/__tests__/setup/space-sources\.ts$
 ^apps/server/src/services/runtimes/claude-code/(folder-secrets|folder-settings|secret-files|shell-guard)/
 ^apps/server/src/services/runtimes/claude-code/audit-tool-hooks\.ts$

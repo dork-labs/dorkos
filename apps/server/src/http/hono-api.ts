@@ -280,9 +280,9 @@ export interface ComposedGroupDeps {
    * The A2A gateway: the agent cards (`/.well-known/agent-card.json`,
    * `/a2a/agents/:id/card`) and the JSON-RPC endpoints under
    * `/a2a`. Not under `/api`, but behind the same chain. Only handed over when
-   * A2A is on, Relay and the mesh started, and the exposure guard allowed it.
+   * A2A is on, the mesh started, and the exposure guard allowed it.
    */
-  a2a?: A2aRouteDeps;
+  a2a?: Omit<A2aRouteDeps, 'registry'>;
   /**
    * What the session routes read (`/api/sessions`, always mounted): the agent
    * registry, the room ports and the origin overlays. The router keeps this
@@ -577,7 +577,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   mountComputerRoutes(app, deps.computers, deps.mesh?.meshCore);
   if (deps.mcp) app.route('/mcp', createMcpRoutes(deps.mcp));
   // Its routes carry their whole paths, two of them outside `/a2a`.
-  if (deps.a2a) app.route('/', createA2aRoutes(deps.a2a));
+  if (deps.a2a) app.route('/', createA2aRoutes({ ...deps.a2a, registry }));
   assertNoCapabilityRouteCollisions(app, capabilityRoutes);
   return app;
 }

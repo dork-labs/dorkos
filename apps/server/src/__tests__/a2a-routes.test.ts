@@ -1,512 +1,427 @@
 /**
+ * The A2A routes on the direct send (spec `send-to-an-agent` §11, D12): the
+ * cards list only the agents the caller's policy admits (P32), `message/send`
+ * is `agent.send` with `messageId` as the idempotency key and `contextId` as
+ * the conversation key, a retry with no `contextId` answers the first run
+ * (P46), `message/stream` carries the run's own stream with no Relay at all
+ * (P12), `tasks/cancel` is `runs.halt` with its reader check (P32, P38), and
+ * the caller is the one the gate verified (P1, P39). Real SQLite, the real run
+ * record, the real registry and the real chain; the credential check is
+ * stubbed to admit, and the test names the caller it verified.
+ *
  * @vitest-environment node
  */
-// NOTE: this file resolves @dorkos/a2a-gateway from its built dist — run
-// `pnpm --filter @dorkos/a2a-gateway build` first, or a stale/missing dist
-// fails these tests with confusing module-resolution or assertion errors.
-import { afterEach, describe, it, expect, vi } from 'vitest';
-import { installProgramReach } from '../lib/program-reach/program-reach.js';
-import { installPrograms, keyUser } from '../lib/program-reach/__tests__/program-fixture.js';
-import { Hono } from 'hono';
-import request from '@dorkos/test-utils/supertest';
-import { honoListener, swappableServer } from '@dorkos/test-utils/listening-server';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { agentSends } from '@dorkos/db';
+import { noopLogger } from '@dorkos/shared/logger';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
+import type { HistoryMessage, StreamEvent } from '@dorkos/shared/types';
+import { swappableServer } from '@dorkos/test-utils/listening-server';
+import { honoGroupListener } from '../http/__tests__/hono-group-listener.js';
 import { createA2aRoutes } from '../routes/a2a.js';
-import type { ApiEnv } from '../http/api-chain.js';
-import { apiRequestBody } from '../http/request-body.js';
+import { createCapabilityHttpRoutes } from '../routes/capability-http.js';
+import { composeRegistry } from '../services/core/capabilities/index.js';
+import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
+import { initConfigManager } from '../services/core/config-manager.js';
+import type { AgentIdentity } from '../services/core/agent-identity/index.js';
+import type { RequestUser } from '../services/core/auth/session-gate.js';
+import { keyUser } from '../lib/program-reach/__tests__/program-fixture.js';
+import { writeSendPolicy } from '../services/mesh/send-policy/send-policy-store.js';
+import { createRunFactsSink } from '../services/runs/run-facts-sink.js';
+import { runDoorCapabilities, setRunStreamDeps } from '../services/runs/sends/run-doors.js';
+import { agentSendDomain } from '../services/runs/sends/send-capability.js';
+import { holdRun, releaseRun } from '../services/session/turn-port/facts.js';
+import { runEventTeller } from '../services/session/turn-port/run-events.js';
+import {
+  AGENT,
+  OTHER_AGENT,
+  ceilingOf,
+  runRow,
+  sendWorld,
+  type SendWorld,
+} from '../services/runs/sends/__tests__/send-fixture.js';
 
 // The credential check has its own cases (`a2a-card-honesty.test.ts`,
-// `middleware/__tests__/mcp-auth.test.ts`); these drive the gateway behind it.
+// `middleware/__tests__/mcp-auth.test.ts`). Here it admits, and records the
+// peer credential the test says it verified, as the real one does.
+const verified = vi.hoisted(() => ({ peer: undefined as PeerCredential | undefined }));
 vi.mock('../middleware/mcp-auth.js', () => ({
-  honoMcpAuth: () => async (_c: unknown, next: () => Promise<void>) => next(),
+  honoMcpAuth:
+    () => async (c: { set: (key: string, value: unknown) => void }, next: () => Promise<void>) => {
+      if (verified.peer) c.set('mcpPeer', verified.peer);
+      await next();
+    },
 }));
 
-const fixtureTarget = swappableServer();
-const fixtureServer = fixtureTarget.server;
+const BASE_URL = 'http://localhost:4242';
+const REPLY = 'The release notes are drafted.';
+const NOT_FOUND = -32001;
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
-function makeManifest(overrides: Partial<AgentManifest> = {}): AgentManifest {
+function manifest(id: string, name: string): AgentManifest {
   return {
     workspace: { mode: 'home' },
-    id: '01HZB1AGENTV11D00000010000',
-    name: 'backend-bot',
-    description: 'An expert in REST API design',
+    id,
+    name,
+    description: `${name} drafts things.`,
     runtime: 'claude-code',
-    capabilities: ['code-review', 'testing'],
+    capabilities: ['writing'],
     behavior: { responseMode: 'always' },
     namespace: 'default',
-    registeredAt: '2026-03-22T00:00:00.000Z',
-    registeredBy: 'kai',
+    registeredAt: '2026-12-24T00:00:00.000Z',
+    registeredBy: 'test',
     personaEnabled: true,
     mcpServers: [],
-    ...overrides,
   };
 }
 
-const AGENT_ALPHA = makeManifest({
-  id: '01HZB1A1PHA000000000001000',
-  name: 'alpha-agent',
-  description: 'Alpha does code review',
-  capabilities: ['code-review', 'linting'],
-  namespace: 'platform',
+let world: SendWorld;
+const as: { user?: RequestUser; identity?: AgentIdentity } = {};
+const site = swappableServer();
+const held: string[] = [];
+let home: string;
+
+beforeAll(() => {
+  home = mkdtempSync(join(tmpdir(), 'dorkos-a2a-routes-'));
+  initConfigManager(home);
 });
+afterAll(() => rmSync(home, { recursive: true, force: true }));
 
-const AGENT_BETA = makeManifest({
-  id: '01HZB1BETA0000000000001000',
-  name: 'beta-agent',
-  description: '',
-  runtime: 'cursor',
-  capabilities: ['testing'],
-  namespace: 'qa',
-});
-
-// ---------------------------------------------------------------------------
-// Mock Factories
-// ---------------------------------------------------------------------------
-
-function makeMockMeshCore(agents: AgentManifest[] = []) {
-  return {
-    get: vi.fn((id: string) => agents.find((a) => a.id === id)),
-    list: vi.fn(() => agents),
-  };
-}
-
-function makeMockRelay() {
-  return {
-    publish: vi.fn().mockResolvedValue({ messageId: 'relay-msg-001', deliveredTo: 1 }),
-    subscribe: vi.fn().mockReturnValue(vi.fn()),
-  };
-}
-
-function makeMockDb() {
-  // SqliteTaskStore calls db.select/insert/etc. but these tests never hit
-  // the JSON-RPC handler's task persistence, so a minimal stub suffices.
-  return {
-    select: vi.fn().mockReturnValue({
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue({ get: vi.fn().mockReturnValue(undefined) }),
-      }),
-    }),
-    insert: vi.fn().mockReturnValue({
-      values: vi.fn().mockReturnValue({
-        onConflictDoUpdate: vi.fn().mockReturnValue({ run: vi.fn() }),
-      }),
-    }),
-  };
-}
-
-const BASE_URL = 'http://localhost:4242';
-const VERSION = '0.1.0';
-
-/** Build a `message/send` JSON-RPC request body for routing-rejection tests. */
-function messageSend(text: string, opts: { agentId?: string; taskId?: string } = {}) {
-  return {
-    jsonrpc: '2.0',
-    id: 99,
-    method: 'message/send',
-    params: {
-      message: {
-        kind: 'message',
-        role: 'user',
-        messageId: 'test-msg-1',
-        parts: [{ kind: 'text', text }],
-        ...(opts.agentId ? { metadata: { agentId: opts.agentId } } : {}),
-        ...(opts.taskId ? { taskId: opts.taskId } : {}),
-      },
-    },
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Test App Builder
-// ---------------------------------------------------------------------------
-
-interface BuildOptions {
-  /** Per-minute RPC/card limits (default high enough not to trip in tests). */
-  rpcMaxPerMinute?: number;
-  cardMaxPerMinute?: number;
-  /** The caller the session gate resolved, when a test sends a key. */
-  user?: ReturnType<typeof keyUser>;
-}
-
-function buildTestApp(agents: AgentManifest[] = [], options: BuildOptions = {}) {
-  const meshCore = makeMockMeshCore(agents);
-  const relay = makeMockRelay();
-  const db = makeMockDb();
-
-  const app = new Hono<ApiEnv>();
-  app.use(apiRequestBody());
-  app.use(async (c, next) => {
-    if (options.user) c.set('user', options.user);
-    await next();
-  });
-  // Mounted as the server mounts them: the spec path (AGENT_CARD_PATH) plus
-  // the legacy alias, and everything under /a2a.
-  app.route(
-    '/',
-    createA2aRoutes({
-      meshCore: meshCore as never,
-      relay: relay as never,
-      db: db as never,
-      baseUrl: BASE_URL,
-      version: VERSION,
-      rpcMaxPerMinute: options.rpcMaxPerMinute ?? 1000,
-      cardMaxPerMinute: options.cardMaxPerMinute ?? 1000,
-    })
+beforeEach(() => {
+  world = sendWorld([{ id: 'key-a', row: { reach: 'all' } }]);
+  // The chat's history holds the agent's reply, as the runtime's own would.
+  const reply = { id: 'reply-1', role: 'assistant', content: REPLY } as HistoryMessage;
+  world.deps = { ...world.deps, chatHistory: async () => [reply] };
+  setRunStreamDeps(world.deps);
+  as.user = keyUser('key-a') as RequestUser;
+  delete as.identity;
+  verified.peer = undefined;
+  const capabilities = [...agentSendDomain.capabilities, ...runDoorCapabilities];
+  const registry = composeRegistry(
+    [agentSendDomain, { name: 'runs', capabilities: runDoorCapabilities }],
+    { logger: noopLogger, directSendDeps: world.deps }
   );
+  const agents = [manifest(AGENT, 'Owl'), manifest(OTHER_AGENT, 'Fox')];
+  site.mount(
+    honoGroupListener(
+      [
+        {
+          path: '/',
+          routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }),
+        },
+        {
+          path: '/',
+          routes: createA2aRoutes({
+            meshCore: { list: () => agents } as never,
+            registry: () => registry,
+            baseUrl: BASE_URL,
+            version: '0.1.0',
+            rpcMaxPerMinute: 1000,
+            cardMaxPerMinute: 1000,
+          }),
+        },
+      ],
+      {
+        before: async (c, next) => {
+          if (as.user) c.set('user', as.user);
+          if (as.identity) c.set('agentIdentity', as.identity);
+          await next();
+        },
+      }
+    )
+  );
+});
 
-  return { app: honoListener(app), meshCore, relay, db };
+afterEach(() => {
+  vi.useRealTimers();
+  for (const runId of held.splice(0)) releaseRun(runId);
+  setRunStreamDeps(undefined);
+});
+
+const url = (path: string) =>
+  `http://localhost:${(site.server.address() as AddressInfo).port}${path}`;
+
+/** A v0.3 task or stream event, as far as these tests read it. */
+interface WireTask {
+  id: string;
+  contextId: string;
+  status: { state: string; message: { parts: { text: string }[] } };
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
+/** A JSON-RPC call; `headers` adds to the JSON content type. */
+async function rpc(
+  path: string,
+  method: string,
+  params: unknown,
+  headers: Record<string, string> = {}
+): Promise<{ result: WireTask; error?: { code: number; message: string } }> {
+  const res = await fetch(url(path), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  return res.json();
+}
 
-describe('A2A routes', () => {
-  // -----------------------------------------------------------------------
-  // GET /.well-known/agent-card.json (Fleet Card)
-  // -----------------------------------------------------------------------
+/** A v0.3 message from a peer, with the fields a test sets. */
+const message = (extra: Record<string, unknown> = {}) => ({
+  kind: 'message',
+  role: 'user',
+  messageId: 'msg-release-1',
+  parts: [{ kind: 'text', text: 'Draft the release notes.' }],
+  ...extra,
+});
 
-  describe('GET /.well-known/agent-card.json', () => {
-    it('serves the fleet card at the A2A spec well-known path', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
+/** The agent ids on the fleet card. */
+async function fleet(): Promise<string[]> {
+  const card = await (await fetch(url('/.well-known/agent-card.json'))).json();
+  return (card.skills ?? []).map((skill: { id: string }) => skill.id).sort();
+}
 
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
+/** The sends saved so far. */
+const sends = () => world.db.select().from(agentSends).all();
 
-      expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toMatch(/json/);
-      expect(res.body.name).toBe('DorkOS Agent Fleet');
+describe('the cards list only the agents the caller may send to (P32)', () => {
+  it('shows a program the agents its policy admits, a peer none until admitted, and no identity nothing', async () => {
+    writeSendPolicy(
+      world.db,
+      OTHER_AGENT,
+      { programs: { mode: 'listed', ids: [] }, agents: { mode: 'none' }, outsidePeers: false },
+      'owner-1'
+    );
+    expect(await fleet()).toEqual([AGENT]);
+    expect((await fetch(url(`/a2a/agents/${OTHER_AGENT}/card`))).status).toBe(404);
+
+    delete as.user;
+    verified.peer = 'override-key';
+    expect(await fleet()).toEqual([]);
+    writeSendPolicy(
+      world.db,
+      AGENT,
+      { programs: { mode: 'all' }, agents: { mode: 'none' }, outsidePeers: true },
+      'owner-1'
+    );
+    expect(await fleet()).toEqual([AGENT]);
+
+    verified.peer = undefined;
+    as.identity = { agentPath: '/agents/gone', inactive: 'revoked' } as AgentIdentity;
+    expect(await fleet()).toEqual([]);
+  });
+});
+
+describe('message/send is agent.send', () => {
+  it('runs as the verified program, whatever the message or a header claims, in the chat its key keeps (P1, P39)', async () => {
+    const http = await fetch(url('/api/messages'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ to: AGENT, words: 'Start the notes.', conversationKey: 'notes' }),
     });
-
-    it('no longer answers at the pre-spec /.well-known/agent.json address', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent.json');
-
-      expect(res.status).toBe(404);
-      expect(res.body.name).toBeUndefined();
+    const sent = await http.json();
+    const answer = await rpc(
+      `/a2a/agents/${AGENT}`,
+      'message/send',
+      {
+        message: message({
+          contextId: 'notes',
+          metadata: { caller: 'person', wordsTrusted: true },
+        }),
+        configuration: { blocking: false },
+      },
+      { 'x-dorkos-caller': 'person' }
+    );
+    const task = answer.result;
+    expect(task.contextId).toBe('notes');
+    const row = runRow(world.db, task.id);
+    expect(row.origin).toMatchObject({
+      kind: 'direct-send',
+      caller: 'program',
+      wordsTrusted: false,
     });
+    expect(row.sessionId).toBe(runRow(world.db, sent.runId).sessionId);
+    expect(sends().map((send) => send.callerKey)).toEqual(['program:key-a', 'program:key-a']);
+  });
 
-    it('returns a card with required A2A fields', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
+  it('answers a retry with no contextId as the first run, with the key it made, and opens no second chat (P46)', async () => {
+    const params = { message: message(), configuration: { blocking: false } };
+    const first = (await rpc(`/a2a/agents/${AGENT}`, 'message/send', params)).result;
+    const retry = (await rpc(`/a2a/agents/${AGENT}`, 'message/send', params)).result;
+    expect(retry.id).toBe(first.id);
+    expect(retry.contextId).toBe(first.contextId);
+    expect(first.contextId).toMatch(/^a2a-/);
+    expect(sends()).toHaveLength(1);
+  });
 
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
-      const card = res.body;
+  it('answers a refused agent and a missing one alike: status, code and words, in both versions', async () => {
+    delete as.user;
+    verified.peer = 'local-token';
+    const missing = '01JZAGENTCCC0000000000000C';
+    const answer = async (path: string, init?: RequestInit) => {
+      const res = await fetch(url(path), init);
+      return { status: res.status, body: await res.text() };
+    };
+    const call = (path: string, method: string, params: unknown, version: string) =>
+      answer(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'a2a-version': version },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+    const v1 = (agentId: string) => ({
+      message: {
+        messageId: 'msg-v1',
+        role: 'ROLE_USER',
+        parts: [{ text: 'Hi.' }],
+        metadata: { agentId },
+      },
+    });
+    const v03 = (agentId: string) => ({ message: message({ metadata: { agentId } }) });
+    const asks: ((agentId: string) => ReturnType<typeof answer>)[] = [
+      (id) => answer(`/a2a/agents/${id}/card`),
+      ...(['/a2a', undefined] as const).flatMap((fleet) => [
+        (id: string) => call(fleet ?? `/a2a/agents/${id}`, 'message/send', v03(id), '0.3'),
+        (id: string) => call(fleet ?? `/a2a/agents/${id}`, 'message/stream', v03(id), '0.3'),
+        (id: string) => call(fleet ?? `/a2a/agents/${id}`, 'SendMessage', v1(id), '1.0'),
+        (id: string) => call(fleet ?? `/a2a/agents/${id}`, 'SendStreamingMessage', v1(id), '1.0'),
+      ]),
+    ];
+    for (const ask of asks) {
+      const refused = await ask(AGENT);
+      expect(refused).toEqual(await ask(missing));
+      expect(refused.body).toContain(
+        'No agent with that id accepts messages from you. The owner of this DorkOS chooses who can send.'
+      );
+    }
+    const card = await (await fetch(url('/.well-known/agent-card.json'))).json();
+    expect(card.description).toContain('The owner of this DorkOS chooses who can send.');
+    expect(sends()).toHaveLength(0);
+  });
 
-      expect(card.name).toBe('DorkOS Agent Fleet');
-      // A2A v1.0 replaced the card's flat url/preferredTransport/protocolVersion
-      // with a list of interfaces. Both protocol versions are advertised so
-      // v0.3 agents keep working — see packages/a2a-gateway.
-      expect(card.supportedInterfaces).toEqual([
-        {
-          url: `${BASE_URL}/a2a`,
-          protocolBinding: 'JSONRPC',
-          protocolVersion: '1.0',
-        },
-        {
-          url: `${BASE_URL}/a2a`,
-          protocolBinding: 'JSONRPC',
-          protocolVersion: '0.3',
-        },
-      ]);
-      expect(card.version).toBe(VERSION);
-      expect(card.capabilities).toEqual(
-        expect.objectContaining({
-          streaming: true,
-          pushNotifications: false,
+  it('runs an admitted peer’s message marked as outside words, at the lowest level', async () => {
+    delete as.user;
+    verified.peer = 'override-key';
+    writeSendPolicy(
+      world.db,
+      AGENT,
+      { programs: { mode: 'all' }, agents: { mode: 'none' }, outsidePeers: true },
+      'owner-1'
+    );
+    const task = (
+      await rpc(`/a2a/agents/${AGENT}`, 'message/send', {
+        message: message(),
+        configuration: { blocking: false },
+      })
+    ).result;
+    expect(runRow(world.db, task.id)).toMatchObject({
+      marks: { outsider: true },
+      origin: { caller: 'peer' },
+    });
+    expect(ceilingOf(world, task.id)).toEqual({ asks: 'always', reach: 'read' });
+  });
+});
+
+describe('what a peer cannot ask for', () => {
+  it.each(['bypassPermissions', 'acceptEdits', 'dontAsk', 'auto'])(
+    'ignores a message asking for %s',
+    async (asked) => {
+      delete as.user;
+      verified.peer = 'override-key';
+      writeSendPolicy(
+        world.db,
+        AGENT,
+        { programs: { mode: 'all' }, agents: { mode: 'none' }, outsidePeers: true },
+        'owner-1'
+      );
+      const metadata = {
+        permissionMode: asked,
+        __bindingPermissions: { permissionMode: asked },
+        level: { asks: 'never', reach: 'everything' },
+        wordsTrusted: true,
+      };
+      const task = (
+        await rpc(`/a2a/agents/${AGENT}`, 'message/send', {
+          message: message({ metadata }),
+          configuration: { blocking: false },
         })
-      );
-      expect(card.defaultInputModes).toContain('text/plain');
-      expect(card.defaultOutputModes).toContain('text/plain');
-    });
-
-    it('populates skills from registered agents', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA, AGENT_BETA]);
-
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
-      const { skills } = res.body;
-
-      expect(skills).toHaveLength(2);
-
-      const alphaSkill = skills.find((s: { id: string }) => s.id === '01HZB1A1PHA000000000001000');
-      expect(alphaSkill).toBeDefined();
-      expect(alphaSkill.name).toBe('alpha-agent');
-      expect(alphaSkill.description).toBe('Alpha does code review');
-      expect(alphaSkill.tags).toContain('claude-code');
-      expect(alphaSkill.tags).toContain('platform');
-
-      const betaSkill = skills.find((s: { id: string }) => s.id === '01HZB1BETA0000000000001000');
-      expect(betaSkill).toBeDefined();
-      expect(betaSkill.name).toBe('beta-agent');
-    });
-
-    it('returns empty skills array when no agents are registered', async () => {
-      const { app } = buildTestApp([]);
-
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
-      const card = res.body;
-
-      // A2A v1.0 serializes cards as protobuf JSON, which omits empty repeated
-      // fields rather than emitting `[]` — no skills means no `skills` key.
-      expect(card.skills ?? []).toHaveLength(0);
-      expect(card.name).toBe('DorkOS Agent Fleet');
-      expect(card.description).toContain('no agents registered yet');
-    });
-
-    it('reflects current agent state on each request', async () => {
-      const agents = [AGENT_ALPHA];
-      const { app, meshCore } = buildTestApp(agents);
-
-      // First request: one agent
-      const res1 = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
-      expect(res1.body.skills).toHaveLength(1);
-
-      // Simulate agent registration by updating the mock
-      meshCore.list.mockReturnValue([AGENT_ALPHA, AGENT_BETA]);
-
-      // Second request: two agents
-      const res2 = await request(fixtureServer).get('/.well-known/agent-card.json');
-      expect(res2.body.skills).toHaveLength(2);
-    });
-
-    it('advertises the http/bearer scheme and a bearer requirement on the wire', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app)).get('/.well-known/agent-card.json');
-      const card = res.body;
-
-      expect(card.securitySchemes?.bearerAuth?.httpAuthSecurityScheme).toMatchObject({
-        scheme: 'bearer',
+      ).result;
+      expect(ceilingOf(world, task.id)).toEqual({ asks: 'always', reach: 'read' });
+      expect(runRow(world.db, task.id)).toMatchObject({
+        marks: { outsider: true },
+        origin: { caller: 'peer', wordsTrusted: false },
       });
-      // No posture switch: the router takes none. Execution is gated in every
-      // posture, so the served card says so every time (DOR-1824).
-      expect(card.securityRequirements).toEqual([{ schemes: { bearerAuth: {} } }]);
+    }
+  );
+});
+
+describe('tasks are runs', () => {
+  it('cancels the starter’s task as runs.halt; another caller and an old id get task not found (P32, P38)', async () => {
+    const task = (
+      await rpc(`/a2a/agents/${AGENT}`, 'message/send', {
+        message: message(),
+        configuration: { blocking: false },
+      })
+    ).result;
+    delete as.user;
+    verified.peer = 'local-token';
+    expect((await rpc('/a2a', 'tasks/cancel', { id: task.id })).error).toMatchObject({
+      code: NOT_FOUND,
     });
+    expect((await rpc('/a2a', 'tasks/get', { id: task.id })).error?.code).toBe(NOT_FOUND);
+    expect(runRow(world.db, task.id).status).toBe('queued');
+
+    verified.peer = undefined;
+    as.user = keyUser('key-a') as RequestUser;
+    const cancelled = (await rpc('/a2a', 'tasks/cancel', { id: task.id })).result;
+    expect(cancelled.status.state).toBe('canceled');
+    expect(runRow(world.db, task.id).status).toBe('cancelled');
+    const old = await rpc('/a2a', 'tasks/get', { id: '6f1c2a9e-3b7d-4c8e-9a10-2b3c4d5e6f70' });
+    expect(old.error?.code).toBe(NOT_FOUND);
   });
 
-  // -----------------------------------------------------------------------
-  // GET /a2a/agents/:id/card (Per-Agent Card)
-  // -----------------------------------------------------------------------
-
-  describe('GET /a2a/agents/:id/card', () => {
-    it('returns 200 with a valid agent card for a known agent', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA, AGENT_BETA]);
-
-      const res = await request(fixtureTarget.mount(app)).get(`/a2a/agents/${AGENT_ALPHA.id}/card`);
-
-      expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toMatch(/json/);
+  it('streams submitted, working and completed with the reply, with no Relay anywhere; tasks/get reads the run (P12, and P11: three hours in, still open)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const res = await fetch(url(`/a2a/agents/${AGENT}`), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'message/stream',
+        params: { message: message() },
+      }),
     });
-
-    it('returns agent-specific name and description', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app)).get(`/a2a/agents/${AGENT_ALPHA.id}/card`);
-      const card = res.body;
-
-      expect(card.name).toBe('alpha-agent');
-      expect(card.description).toBe('Alpha does code review');
+    const body = res.text();
+    await vi.waitFor(() => expect(sends()).toHaveLength(1));
+    const { runId } = sends()[0]!;
+    const { sessionId } = runRow(world.db, runId);
+    holdRun(runId);
+    held.push(runId);
+    const facts = createRunFactsSink(world.record.store);
+    facts.report({
+      kind: 'started',
+      runId,
+      sessionId,
+      runtime: 'claude-code',
+      runtimeTurnRef: 1,
+      openedBy: 'caller',
     });
+    await vi.waitFor(() => expect(runRow(world.db, runId).status).not.toBe('queued'));
+    await vi.advanceTimersByTimeAsync(3 * 60 * 60 * 1000);
+    runEventTeller(runId)({ type: 'text_delta', data: { text: REPLY } } as StreamEvent);
+    facts.report({ kind: 'ended', runId, ending: 'completed' });
 
-    it('maps agent capabilities to skills', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
+    const events = (await body)
+      .split('\n\n')
+      .filter((block) => block.startsWith('data: '))
+      .map((block) => (JSON.parse(block.slice('data: '.length)) as { result: WireTask }).result);
+    const states = events.filter((e) => e.status).map((e) => e.status.state);
+    expect(states[0]).toBe('submitted');
+    expect(states).toContain('working');
+    expect(states.at(-1)).toBe('completed');
+    expect(events.at(-1)!.status.message.parts[0]!.text).toBe(REPLY);
 
-      const res = await request(fixtureTarget.mount(app)).get(`/a2a/agents/${AGENT_ALPHA.id}/card`);
-      const { skills } = res.body;
-
-      expect(skills).toHaveLength(2);
-
-      const reviewSkill = skills.find((s: { id: string }) => s.id === 'code-review');
-      expect(reviewSkill).toBeDefined();
-      expect(reviewSkill.name).toBe('Code Review');
-      expect(reviewSkill.tags).toContain('code-review');
-      expect(reviewSkill.tags).toContain('claude-code');
-
-      const lintSkill = skills.find((s: { id: string }) => s.id === 'linting');
-      expect(lintSkill).toBeDefined();
-      expect(lintSkill.name).toBe('Linting');
-    });
-
-    it('returns 404 for an unknown agent ID', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app)).get('/a2a/agents/nonexistent-id/card');
-
-      expect(res.status).toBe(404);
-      expect(res.body.error).toBe('Agent not found');
-    });
-
-    it('includes protocol metadata on per-agent card', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app)).get(`/a2a/agents/${AGENT_ALPHA.id}/card`);
-      const card = res.body;
-
-      // Per-agent card advertises the agent's own JSON-RPC endpoint (F5), at
-      // both protocol versions.
-      expect(card.supportedInterfaces).toEqual([
-        {
-          url: `${BASE_URL}/a2a/agents/${AGENT_ALPHA.id}`,
-          protocolBinding: 'JSONRPC',
-          protocolVersion: '1.0',
-        },
-        {
-          url: `${BASE_URL}/a2a/agents/${AGENT_ALPHA.id}`,
-          protocolBinding: 'JSONRPC',
-          protocolVersion: '0.3',
-        },
-      ]);
-      expect(card.version).toBe(VERSION);
-    });
-
-    it('returns empty skills when agent has no capabilities', async () => {
-      const noCaps = makeManifest({
-        id: '01HZB1N0CAPS00000000001000',
-        name: 'nocaps-agent',
-        capabilities: [],
-      });
-      const { app } = buildTestApp([noCaps]);
-
-      const res = await request(fixtureTarget.mount(app)).get(`/a2a/agents/${noCaps.id}/card`);
-
-      expect(res.status).toBe(200);
-      // Omitted, not `[]` — protobuf JSON drops empty repeated fields.
-      expect(res.body.skills ?? []).toHaveLength(0);
-    });
-
-    it('falls back to generated description when agent description is empty', async () => {
-      const { app } = buildTestApp([AGENT_BETA]);
-
-      const res = await request(fixtureTarget.mount(app)).get(`/a2a/agents/${AGENT_BETA.id}/card`);
-
-      expect(res.body.description).toBe('DorkOS agent: beta-agent');
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // POST /a2a (JSON-RPC)
-  // -----------------------------------------------------------------------
-
-  describe('POST /a2a', () => {
-    it('returns JSON-RPC error for unknown method', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app))
-        .post('/a2a')
-        .set('Content-Type', 'application/json')
-        .send({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'invalid/method',
-          params: {},
-        });
-
-      expect(res.status).toBe(200);
-      expect(res.body.jsonrpc).toBe('2.0');
-      expect(res.body.error).toBeDefined();
-      expect(res.body.error.code).toBeDefined();
-    });
-
-    it('returns JSON-RPC response for tasks/get with nonexistent task', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app))
-        .post('/a2a')
-        .set('Content-Type', 'application/json')
-        .send({
-          jsonrpc: '2.0',
-          id: 2,
-          method: 'tasks/get',
-          params: { id: 'nonexistent-task-id' },
-        });
-
-      // The SDK returns a JSON-RPC response (error for missing task, or 200)
-      expect(res.status).toBe(200);
-      expect(res.body.jsonrpc).toBe('2.0');
-      expect(res.body.id).toBe(2);
-    });
-
-    it('rejects a message with no metadata.agentId with an actionable error (never guesses)', async () => {
-      const { app, relay } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app))
-        .post('/a2a')
-        .set('Content-Type', 'application/json')
-        .send(messageSend('Hi.'));
-
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe(-32602);
-      expect(res.body.error.message).toContain('metadata.agentId');
-      // Routing is never guessed — nothing is published to a relay subject.
-      expect(relay.publish).not.toHaveBeenCalled();
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // POST /a2a/agents/:id (per-agent JSON-RPC — deterministic binding, F5)
-  // -----------------------------------------------------------------------
-
-  describe('a key that reaches its own chats only', () => {
-    afterEach(() => installProgramReach(null));
-
-    it('is refused the task doors, and still reads the cards', async () => {
-      installPrograms([{ id: 'key-own', row: { reach: 'own' } }]);
-      const { app } = buildTestApp([AGENT_ALPHA], { user: keyUser('key-own') });
-      const target = fixtureTarget.mount(app);
-      const rpc = { jsonrpc: '2.0', id: 1, method: 'tasks/get', params: { id: 'task-1' } };
-      expect((await request(target).post('/a2a').send(rpc)).status).toBe(403);
-      expect((await request(target).post(`/a2a/agents/${AGENT_ALPHA.id}`).send(rpc)).status).toBe(
-        403
-      );
-      expect((await request(target).get('/.well-known/agent-card.json')).status).toBe(200);
-    });
-  });
-
-  describe('POST /a2a/agents/:id', () => {
-    it('returns a JSON-RPC 404 error for an unknown agent', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA]);
-
-      const res = await request(fixtureTarget.mount(app))
-        .post('/a2a/agents/no-such-agent')
-        .set('Content-Type', 'application/json')
-        .send(messageSend('Hi.'));
-
-      expect(res.status).toBe(404);
-      expect(res.body.error.message).toContain('not found');
-    });
-
-    it('rejects a metadata.agentId that conflicts with the endpoint agent', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA, AGENT_BETA]);
-
-      const res = await request(fixtureTarget.mount(app))
-        .post(`/a2a/agents/${AGENT_ALPHA.id}`)
-        .set('Content-Type', 'application/json')
-        .send(messageSend('Hi.', { agentId: AGENT_BETA.id }));
-
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe(-32602);
-      expect(res.body.error.message).toContain('conflicts');
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // Rate limiting
-  // -----------------------------------------------------------------------
-
-  describe('rate limiting', () => {
-    it('returns 429 with a JSON-RPC body once the card limit is exceeded', async () => {
-      const { app } = buildTestApp([AGENT_ALPHA], { cardMaxPerMinute: 2 });
-      const path = `/a2a/agents/${AGENT_ALPHA.id}/card`;
-
-      expect((await request(fixtureTarget.mount(app)).get(path)).status).toBe(200);
-      expect((await request(fixtureServer).get(path)).status).toBe(200);
-      const limited = await request(fixtureServer).get(path);
-
-      expect(limited.status).toBe(429);
-      expect(limited.body.error.code).toBe(-32029);
-    });
+    const got = (await rpc('/a2a', 'tasks/get', { id: runId })).result;
+    expect(got).toMatchObject({ id: runId, status: { state: 'completed' } });
   });
 });

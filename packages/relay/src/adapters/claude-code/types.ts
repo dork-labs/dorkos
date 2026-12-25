@@ -212,8 +212,8 @@ export type SessionRuntimeBinder = (binding: {
   /**
    * Who sent the message that started the conversation, as the server stamped
    * it on the envelope (`RelayEnvelope.from`). The binder decides from it
-   * whether this is one of our agents or a sender from outside: the A2A
-   * gateway publishes to the same agent subjects an agent's `relay_send` does,
+   * whether this is one of our agents or a sender from outside: an outside
+   * sender may publish to the same agent subjects an agent's `relay_send` does,
    * and the sender is the only fact that tells them apart.
    */
   from: string;
@@ -285,8 +285,8 @@ export interface AgentRuntimeLike {
       unattendedApprovals?: boolean;
       /**
        * The loosest level this turn may run at. Mirrors
-       * `MessageOpts.permissionCeiling`: a message from an agent, the A2A
-       * gateway or any other sender that may not shape the turn runs no looser
+       * `MessageOpts.permissionCeiling`: a message from an agent or any other
+       * sender that may not shape the turn runs no looser
        * than the runtime's default, even in a conversation set looser.
        */
       permissionCeiling?: TurnPermissionCeiling;

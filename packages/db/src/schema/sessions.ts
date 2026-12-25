@@ -10,7 +10,7 @@ import { sqliteTable, text, integer, index, check } from 'drizzle-orm/sqlite-cor
 //      they survive idle eviction and server restart. NULL = "no explicit
 //      preference; use the runtime's default."
 // `createdAt` is ISO 8601 text for parity with every other table in this
-// schema (a2a, activity, mesh, relay, tasks) — keeps ad-hoc `sqlite3` queries
+// schema (activity, mesh, relay, tasks) — keeps ad-hoc `sqlite3` queries
 // and cross-table joins uniform.
 export const sessionMetadata = sqliteTable(
   'session_metadata',

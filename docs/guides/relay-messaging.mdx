@@ -286,13 +286,11 @@ curl -X POST http://localhost:4242/api/relay/messages \
 
 Budgets bound one chain of messages. The ceiling bounds your bill.
 
-Every Relay route into an agent (an outside system speaking A2A, a webhook posting back, a
-scheduled task) ends at the same place: DorkOS hands the message to the agent and a real turn
+Every Relay route into an agent (a webhook posting back, a scheduled task) ends at the same place: DorkOS hands the message to the agent and a real turn
 starts. That's where the turns are counted, so no Relay route can go around it and starting a fresh
 chain doesn't buy a fresh allowance.
 
-Messages your agents send each other's chats don't travel over Relay, so this ceiling doesn't count
-them. You see those in the chats themselves, and you can stop either chat.
+Messages your agents send each other's chats don't travel over Relay, and neither do messages from outside systems over A2A, so this ceiling doesn't count them. You see those in the chats themselves, and you can stop either chat.
 
 Two numbers, both per hour, both editable:
 

@@ -129,3 +129,30 @@ export async function annotateRemoteMcpKeyList(response: Response): Promise<Resp
     headers,
   });
 }
+
+/** What turned A2A on at boot: the `a2a.enabled` setting, or `DORKOS_A2A_ENABLED`. */
+export type A2aSwitch = 'config' | 'env';
+
+/**
+ * One audit row each time the A2A surface mounts at boot (spec
+ * `send-to-an-agent` §11, D12): outside agents can reach this server's agents
+ * from then on, so the trail says so, and names what turned it on. The
+ * environment variable wins over the setting whenever it is set.
+ *
+ * @param turnedOnBy - The setting or the environment.
+ */
+export function recordA2aMount(turnedOnBy: A2aSwitch): void {
+  const system = auditTrail()?.accounts.system();
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    source: { surface: 'system' },
+    action: 'a2a.mounted',
+    operation: 'modify',
+    outcome: 'ok',
+    summary:
+      turnedOnBy === 'env'
+        ? 'Agent-to-agent (A2A) turned on by DORKOS_A2A_ENABLED'
+        : 'Agent-to-agent (A2A) turned on by the a2a.enabled setting',
+    target: { type: 'setting', id: turnedOnBy === 'env' ? 'DORKOS_A2A_ENABLED' : 'a2a.enabled' },
+  });
+}

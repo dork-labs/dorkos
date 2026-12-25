@@ -31,7 +31,7 @@ function envelope(payload: Record<string, unknown>, from = BINDING_SENDER): Rela
     id: 'msg-1',
     subject: SUBJECT,
     from,
-    replyTo: 'relay.a2a.reply.task-1.nonce',
+    replyTo: 'relay.human.console.client-1',
     budget: {
       hopCount: 1,
       maxHops: 5,

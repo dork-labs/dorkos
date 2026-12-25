@@ -8,6 +8,7 @@ import { runWithAuditActor } from '../../../record/audit/audit-context.js';
 import type { RequestFacts } from '../../../../http/request-facts.js';
 import {
   annotateRemoteMcpKeyList,
+  recordA2aMount,
   recordApiKeyCreationRoute,
   recordRemoteMcpSession,
 } from '../remote-mcp-audit.js';
@@ -196,5 +197,18 @@ describe('remote MCP audit and key-list projection', () => {
       Response.json({ error: 'Not created' }, { status: 403 })
     );
     expect(db.select().from(auditEvents).all()).toHaveLength(0);
+  });
+});
+
+describe('A2A turned on at boot', () => {
+  it('writes one row a mount, naming whether the setting or the environment turned it on (DOR-5324)', () => {
+    const { db } = fixture();
+    recordA2aMount('config');
+    recordA2aMount('env');
+    const rows = db.select().from(auditEvents).all();
+    expect(rows.map((row) => [row.action, row.targetId])).toEqual([
+      ['a2a.mounted', 'a2a.enabled'],
+      ['a2a.mounted', 'DORKOS_A2A_ENABLED'],
+    ]);
   });
 });

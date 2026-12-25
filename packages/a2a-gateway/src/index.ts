@@ -1,28 +1,17 @@
 /**
  * @dorkos/a2a-gateway -- A2A protocol gateway for DorkOS.
  *
- * Exposes DorkOS agents as A2A-compliant endpoints for cross-vendor
- * agent communication. Generates Agent Cards from the Mesh registry,
- * translates A2A requests to Relay publishes, and persists task state
- * in SQLite.
+ * Exposes DorkOS agents as A2A-compliant endpoints for cross-vendor agent
+ * communication. Generates Agent Cards for the agents a caller may send to,
+ * and answers every A2A method through DorkOS's direct send: a task is a run
+ * (spec `send-to-an-agent` §11).
  *
  * @module a2a-gateway
  */
 
 // Types
-export type { AgentRegistryLike, CardGeneratorConfig, ExecutorDeps } from './types.js';
-
-// Agent Card generation
-export { generateAgentCard, generateFleetCard } from './agent-card-generator.js';
-
-// Schema translation
-export { a2aMessageToRelayPayload } from './schema-translator.js';
-
-// Task persistence
-export { SqliteTaskStore } from './task-store.js';
-
-// Agent executor
-export { DorkOSAgentExecutor } from './dorkos-executor.js';
+export type { A2aRun, A2aSendPort, CardGeneratorConfig } from './types.js';
+export { A2aRefusal } from './types.js';
 
 // The endpoints, as fetch-style handlers
 export { createA2aGateway } from './http-handlers.js';

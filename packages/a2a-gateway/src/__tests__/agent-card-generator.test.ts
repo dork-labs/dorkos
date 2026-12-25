@@ -329,7 +329,7 @@ describe('generateFleetCard', () => {
 
     expect(card.skills).toHaveLength(0);
     expect(card.name).toBe('DorkOS Agent Fleet');
-    expect(card.description).toContain('no agents registered yet');
+    expect(card.description).toContain('chooses who can send');
   });
 
   it('uses singular "agent" in description for single manifest', () => {

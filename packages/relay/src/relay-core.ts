@@ -261,13 +261,13 @@ export class RelayCore {
       options?.adapterContextBuilder
     );
 
-    // Settle a waiting caller (relay_send_and_wait, A2A executor) when a
+    // Settle a waiting caller (relay_send_and_wait) when a
     // detached agent delivery dead-letters OR the publish pipeline's
     // authoritative budget gate rejects, instead of leaving it to time out.
     const replyFailureNotifier = createReplyFailureNotifier({
       publish: (subject, payload, opts) => this.publishPipeline.publish(subject, payload, opts),
       // A reply inbox may be a registered endpoint (relay_send_and_wait) or a
-      // pure subscription (the A2A executor subscribes with no endpoint).
+      // pure subscription with no endpoint.
       hasConsumer: (subject) =>
         endpointRegistry.hasEndpoint(subject) ||
         this.subscriptionRegistry.getSubscribers(subject).length > 0,
@@ -277,8 +277,8 @@ export class RelayCore {
 
     // A chat message whose turn was accepted and then failed — the runtime at
     // capacity, a thrown adapter — is dead-lettered above and, before this, told
-    // nobody: the reply-inbox notifier deliberately covers only `relay.inbox.*`
-    // and `relay.a2a.reply.*`, which is 0% of chat traffic. This second notifier
+    // nobody: the reply-inbox notifier deliberately covers only `relay.inbox.*`,
+    // which is 0% of chat traffic. This second notifier
     // covers the person's own chat, and its `relay.system.*` principal is what
     // keeps the notice from being routed back to the agent as a fresh prompt.
     //
