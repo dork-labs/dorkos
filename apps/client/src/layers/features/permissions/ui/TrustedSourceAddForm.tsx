@@ -8,7 +8,11 @@
  */
 import { useId, useState, type FormEvent } from 'react';
 import { useConnectorConnections } from '@/layers/entities/connectors';
-import { useAddTrustedSource } from '@/layers/entities/permissions';
+import {
+  useAddTrustedSource,
+  useMcpTrustCandidates,
+  useTrustedSources,
+} from '@/layers/entities/permissions';
 import {
   Button,
   Input,
@@ -20,6 +24,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
 } from '@/layers/shared/ui';
 import { reportPermissionFailure } from '../lib/report-failure';
 import {
@@ -34,6 +39,7 @@ import {
   OUTSIDE_WRITERS_MCP,
   TRUSTED_SOURCE_ACCOUNT_LABEL,
   TRUSTED_SOURCE_ACCOUNT_PLACEHOLDER,
+  TRUSTED_SOURCE_ACCOUNTS_LOAD_ERROR,
   TRUSTED_SOURCE_ADD,
   TRUSTED_SOURCE_FOLDER_LABEL,
   TRUSTED_SOURCE_HOST_LABEL,
@@ -41,6 +47,8 @@ import {
   TRUSTED_SOURCE_KIND_PICKER,
   TRUSTED_SOURCE_NO_ACCOUNTS,
   TRUSTED_SOURCE_PATH_LABEL,
+  TRUSTED_SOURCE_TRY_AGAIN,
+  TRUSTED_SOURCE_WAITING,
 } from '../lib/trusted-sources-copy';
 import { McpTrustCandidatePicker } from './McpTrustCandidatePicker';
 import { TrustedSourceScopeField, type TrustedSourceScopeValue } from './TrustedSourceScopeField';
@@ -61,10 +69,28 @@ const OUTSIDE_WRITERS: Readonly<Record<PickableTrustedSourceKind, string | null>
   'local-path': null,
 };
 
-/** The connected accounts a person can pick: every one not disconnected. */
+/** The connected accounts a person can pick, every one not disconnected, and how the read went. */
 function usePickableConnections() {
-  const { data } = useConnectorConnections();
-  return (data?.connections ?? []).filter((connection) => connection.lifecycle !== 'disconnected');
+  const { data, isLoading, error, refetch } = useConnectorConnections();
+  const connections = (data?.connections ?? []).filter(
+    (connection) => connection.lifecycle !== 'disconnected'
+  );
+  return { connections, isLoading, failed: Boolean(error), retry: () => void refetch() };
+}
+
+/**
+ * Whether an add is still waiting: on the owner's OK, then on the fresh list that shows it. The
+ * list changes only when that read returns, so nothing here says the source is trusted.
+ */
+function useAddWaiting(addPending: boolean) {
+  const { dataUpdatedAt, errorUpdatedAt } = useTrustedSources();
+  const [addedAt, setAddedAt] = useState<number | null>(null);
+  // The read that settles after the add, answered or failed, ends the wait.
+  const listAnswered = addedAt !== null && Math.max(dataUpdatedAt, errorUpdatedAt) >= addedAt;
+  return {
+    waiting: addPending || (addedAt !== null && !listAnswered),
+    added: () => setAddedAt(Date.now()),
+  };
 }
 
 /**
@@ -75,15 +101,19 @@ function usePickableConnections() {
 export function TrustedSourceAddForm() {
   const baseId = useId();
   const add = useAddTrustedSource();
-  const connections = usePickableConnections();
+  const accounts = usePickableConnections();
+  const { connections } = accounts;
+  const after = useAddWaiting(add.isPending);
   const [kind, setKind] = useState<PickableTrustedSourceKind>('host');
+  // The same read the picker makes: Trust source stays off while there is nothing to pick.
+  const mcp = useMcpTrustCandidates(kind === 'mcp-server');
   const [connectionId, setConnectionId] = useState('');
   const [host, setHost] = useState('');
   const [path, setPath] = useState('');
   const [folder, setFolder] = useState('');
   const [candidate, setCandidate] = useState('');
   const [scope, setScope] = useState<TrustedSourceScopeValue>({ value: '' });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; field?: 'scope' | undefined } | null>(null);
 
   const warning = OUTSIDE_WRITERS[kind];
   const picked = connections.find((connection) => connection.connectionId === connectionId);
@@ -101,7 +131,7 @@ export function TrustedSourceAddForm() {
       scope,
     });
     if ('error' in built) {
-      setError(built.error);
+      setError({ message: built.error, field: built.field });
       return;
     }
     setError(null);
@@ -109,6 +139,7 @@ export function TrustedSourceAddForm() {
       { entry: built.entry, surface: 'settings' },
       {
         onSuccess: () => {
+          after.added();
           setConnectionId('');
           setHost('');
           setPath('');
@@ -147,8 +178,19 @@ export function TrustedSourceAddForm() {
 
       {kind === 'connection' ? (
         <div className="space-y-1.5">
-          <Label htmlFor={`${baseId}-account`}>{TRUSTED_SOURCE_ACCOUNT_LABEL}</Label>
-          {connections.length === 0 ? (
+          <Label htmlFor={connections.length > 0 ? `${baseId}-account` : undefined}>
+            {TRUSTED_SOURCE_ACCOUNT_LABEL}
+          </Label>
+          {accounts.isLoading ? (
+            <Skeleton className="h-11 w-full md:h-9" />
+          ) : accounts.failed ? (
+            <div className="flex flex-wrap items-center gap-x-2">
+              <p className="text-muted-foreground text-sm">{TRUSTED_SOURCE_ACCOUNTS_LOAD_ERROR}</p>
+              <Button type="button" variant="ghost" size="sm" onClick={accounts.retry}>
+                {TRUSTED_SOURCE_TRY_AGAIN}
+              </Button>
+            </div>
+          ) : connections.length === 0 ? (
             <p className="text-muted-foreground text-sm">{TRUSTED_SOURCE_NO_ACCOUNTS}</p>
           ) : (
             <Select
@@ -183,6 +225,7 @@ export function TrustedSourceAddForm() {
           app={narrowable}
           connectionId={picked.connectionId}
           value={scope}
+          error={error?.field === 'scope' ? error.message : null}
           onChange={(next) => {
             setScope(next);
             setError(null);
@@ -248,14 +291,25 @@ export function TrustedSourceAddForm() {
       ) : null}
 
       {warning ? <p className="text-muted-foreground text-sm">{warning}</p> : null}
-      {error ? (
+      {error && error.field !== 'scope' ? (
         <p className="text-destructive text-sm" role="alert">
-          {error}
+          {error.message}
         </p>
       ) : null}
-      <Button type="submit" size="sm" disabled={add.isPending}>
-        {TRUSTED_SOURCE_ADD}
-      </Button>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button
+          type="submit"
+          size="sm"
+          disabled={add.isPending || (kind === 'mcp-server' && !mcp.data?.length)}
+        >
+          {TRUSTED_SOURCE_ADD}
+        </Button>
+        {after.waiting ? (
+          <p className="text-muted-foreground text-sm" role="status">
+            {TRUSTED_SOURCE_WAITING}
+          </p>
+        ) : null}
+      </div>
     </form>
   );
 }

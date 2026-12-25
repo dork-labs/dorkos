@@ -9,7 +9,7 @@
  * an unpinned launcher says its code can change, and an add sends the candidate's id.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -48,6 +48,7 @@ const BOUND_MCP: TrustedSource = {
   kind: 'mcp-server',
   server: 'notes',
   endpoint: 'a'.repeat(64),
+  endpointLabel: 'https://notes.example.com/mcp?token=…',
   addedAt: '2026-12-03T00:00:00.000Z',
 };
 
@@ -59,7 +60,7 @@ const STDIO_CANDIDATE: McpTrustCandidate = {
     transport: 'stdio',
     command: '/usr/local/bin/npx',
     // As the server words it: a secret-named flag's value is left out.
-    args: ['-y', 'notes-mcp', '--api-key', '…', '--mode', 'team'],
+    args: ['-y', 'notes-mcp', '--api-key', '…', '--title', 'Team notes'],
     cwd: '/agents/wren',
     envNames: ['NOTES_MODE', 'NOTES_TOKEN'],
   },
@@ -151,12 +152,14 @@ describe('TrustedSourcesSection', () => {
     vi.mocked(transport.addTrustedSource).mockResolvedValue({
       changes: [],
       trustedSources: [DOCS],
+      eventId: null,
     });
     vi.mocked(transport.listTrustedSources).mockReturnValue(new Promise(() => {}));
 
     await user.type(screen.getByLabelText('Host'), 'docs.example.com');
     await user.click(screen.getByRole('button', { name: 'Trust source' }));
     await waitFor(() => expect(transport.listTrustedSources).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for your OK.');
     expect(screen.queryByTestId(`trusted-source-${DOCS.id}`)).not.toBeInTheDocument();
     expect(screen.getByText('Nothing trusted yet.')).toBeInTheDocument();
   });
@@ -168,14 +171,27 @@ describe('TrustedSourcesSection', () => {
     await waitFor(() => expect(transport.removeTrustedSource).toHaveBeenCalledWith(DOCS.id));
   });
 
-  it('lists an MCP entry by its server, and says when one is tied to no endpoint', async () => {
-    renderSection([BOUND_MCP, { ...BOUND_MCP, id: 'ts_dddddddddd', endpoint: undefined }]);
+  it('lists an MCP entry by its server and endpoint line, and says when one has no endpoint', async () => {
+    renderSection([
+      BOUND_MCP,
+      { ...BOUND_MCP, id: 'ts_ffffffffff', endpointLabel: undefined },
+      { ...BOUND_MCP, id: 'ts_dddddddddd', endpoint: undefined, endpointLabel: undefined },
+    ]);
     const bound = await screen.findByTestId(`trusted-source-${BOUND_MCP.id}`);
     expect(bound).toHaveTextContent('notes server');
     expect(bound).toHaveTextContent('An MCP server can return text other people wrote.');
-    expect(bound).not.toHaveTextContent('trusts nothing');
+    // Two entries for one server read apart by their endpoint, in code type.
+    const line = within(bound).getByTestId('trusted-source-detail');
+    expect(line).toHaveTextContent('https://notes.example.com/mcp?token=…');
+    expect(line).toHaveClass('font-mono');
+    // An entry added before the line existed shows none.
+    expect(
+      within(screen.getByTestId('trusted-source-ts_ffffffffff')).queryByTestId(
+        'trusted-source-detail'
+      )
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId('trusted-source-ts_dddddddddd')).toHaveTextContent(
-      'Not tied to an address or command, so it trusts nothing.'
+      'Added before addresses were checked. Remove it and add it again.'
     );
   });
 });
@@ -190,14 +206,15 @@ describe('trusting an MCP server', () => {
 
     const card = screen.getByTestId('mcp-trust-candidate-card');
     expect(card).toHaveTextContent('/usr/local/bin/npx');
-    expect(card).toHaveTextContent('-y notes-mcp --api-key … --mode team');
+    // Each argument reads apart: one with a space is quoted.
+    expect(card).toHaveTextContent('-y notes-mcp --api-key … --title "Team notes"');
     expect(card).toHaveTextContent('/agents/wren');
     expect(card).toHaveTextContent('NOTES_MODE, NOTES_TOKEN. Values not shown.');
     expect(card).toHaveTextContent('The agent’s .mcp.json');
     expect(document.body).not.toHaveTextContent(FAKE_ENV_VALUE);
     // `npx` with no exact version: its code can change under the same endpoint.
     expect(screen.getByTestId('mcp-trust-candidate-unpinned')).toHaveTextContent(
-      'Its code downloads at each start and can change while this stays the same.'
+      'Not pinned to a version, so new code it downloads stays trusted.'
     );
 
     await choose(user, 'docs · DorkOS, for every agent');
@@ -218,6 +235,7 @@ describe('trusting an MCP server', () => {
     vi.mocked(transport.addTrustedSource).mockResolvedValue({
       changes: [],
       trustedSources: [BOUND_MCP],
+      eventId: null,
     });
     vi.mocked(transport.listTrustedSources).mockReturnValue(new Promise(() => {}));
     await choose(user, 'notes · The agent’s .mcp.json');
@@ -232,15 +250,14 @@ describe('trusting an MCP server', () => {
     expect(screen.queryByTestId(`trusted-source-${BOUND_MCP.id}`)).not.toBeInTheDocument();
   });
 
-  it('says so when there is no MCP server to trust', async () => {
+  it('says so when there is no MCP server to trust, and offers nothing to send', async () => {
     const user = userEvent.setup();
     renderSection([]);
     await user.click(await screen.findByRole('radio', { name: 'MCP server' }));
     expect(
-      await screen.findByText(
-        'No MCP servers to trust yet. Servers you add or agents use show here.'
-      )
+      await screen.findByText('No MCP servers yet. Servers your agents can use show up here.')
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Trust source' })).toBeDisabled();
   });
 });
 

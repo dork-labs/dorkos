@@ -64,6 +64,35 @@ export function narrowableToolkit(toolkit: string | undefined): NarrowableToolki
     : undefined;
 }
 
+/** What the form answers: the entry to send, or the sentence to show and the field it is about. */
+type TrustedSourceFormResult =
+  { entry: TrustedSourceAdd } | { error: string; field?: 'scope' | undefined };
+
+/** A GitHub repo's link (`https://github.com/acme/app/tree/main`, `git@github.com:acme/app.git`). */
+const GITHUB_LINK =
+  /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)([^/?#\s]+)\/([^/?#\s]+)/i;
+
+/** A Slack channel's link (`…/archives/C0123ABCD`, `app.slack.com/client/T…/C0123ABCD`). */
+const SLACK_LINK = /slack\.com\/(?:archives|client\/[A-Z0-9]+)\/([CG][A-Z0-9]{8,20})(?:[/?#]|$)/i;
+
+/**
+ * What a person typed or pasted for a repo or channel, as the place it names: a GitHub link's
+ * `owner/name` with no trailing `.git`, a Slack link's channel ID, or what was typed, trimmed.
+ *
+ * @param app - The account's app.
+ * @param typed - What the person typed or pasted.
+ */
+function scopeFromPaste(app: NarrowableToolkit, typed: string): string {
+  const value = typed.trim();
+  if (app === 'github') {
+    const link = GITHUB_LINK.exec(value);
+    const repo = link ? `${link[1]}/${link[2]}` : value.replace(/^\/+|\/+$/g, '');
+    return repo.replace(/\.git$/i, '');
+  }
+  if (app === 'slack') return SLACK_LINK.exec(value)?.[1] ?? value;
+  return value;
+}
+
 /** What to say when a typed place isn't one, by app. */
 const BAD_SCOPE: Readonly<Record<NarrowableToolkit, string>> = {
   linear: TRUSTED_SOURCE_PICK_TEAM,
@@ -75,7 +104,7 @@ const BAD_SCOPE: Readonly<Record<NarrowableToolkit, string>> = {
 function connectionEntry(
   connection: { connectionId: string; toolkit: string },
   scope: TrustedSourceForm['scope']
-): { entry: TrustedSourceAdd } | { error: string } {
+): TrustedSourceFormResult {
   const { connectionId, toolkit } = connection;
   const entry = {
     kind: 'connection',
@@ -86,13 +115,10 @@ function connectionEntry(
   const typed = scope?.value.trim() ?? '';
   if (!app || typed === '') return checked(entry, TRUSTED_SOURCE_PICK_ACCOUNT);
   const kind = NARROWABLE_TOOLKIT_SCOPES[app];
-  const value = connectionScopeValue(
-    kind,
-    app === 'github' ? typed.replace(/^\/+|\/+$/g, '') : typed
-  );
-  if (value === undefined) return { error: BAD_SCOPE[app] };
+  const value = connectionScopeValue(kind, scopeFromPaste(app, typed));
+  if (value === undefined) return { error: BAD_SCOPE[app], field: 'scope' };
   const label = scope?.label?.trim();
-  return checked(
+  const built = checked(
     {
       ...entry,
       toolkit: app,
@@ -100,6 +126,7 @@ function connectionEntry(
     },
     BAD_SCOPE[app]
   );
+  return 'error' in built ? { ...built, field: 'scope' } : built;
 }
 
 /**
@@ -129,9 +156,7 @@ export function isCodeHost(typed: string): boolean {
  *
  * @param form - The add control's answers.
  */
-export function trustedSourceFromForm(
-  form: TrustedSourceForm
-): { entry: TrustedSourceAdd } | { error: string } {
+export function trustedSourceFromForm(form: TrustedSourceForm): TrustedSourceFormResult {
   switch (form.kind) {
     case 'connection':
       return form.connection
