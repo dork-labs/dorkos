@@ -166,6 +166,14 @@ describe('the gates that run actions', () => {
     // Changing and widening a chat route (A1 ruling R6): the hub's connections.
     ['relay.update_binding', { id: 'b-1', label: 'Renamed' }, 'connections'],
     ['relay.widen_binding', { bindingId: 'b-1', canInitiate: true }, 'connections'],
+    // The dev link preview and the one-package update check; their REST paths are refused in
+    // `agent-writes-census.test.ts`.
+    [
+      'marketplace.create_dev_link_preview',
+      { path: '/made-up/folder', scope: 'global' },
+      'packages',
+    ],
+    ['marketplace.create_update_check', { name: 'made-up-package' }, 'packages'],
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();

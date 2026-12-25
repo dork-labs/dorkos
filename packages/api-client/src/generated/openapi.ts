@@ -48273,7 +48273,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `not_found`: the project was not found */
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
             404: {
                 headers: {
                     [name: string]: unknown;

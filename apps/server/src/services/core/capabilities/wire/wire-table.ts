@@ -131,6 +131,8 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'relay.ignore_unclaimed_chat',
   'relay.block_unclaimed_chat',
   'relay.leave_unclaimed_chat',
+  'marketplace.create_dev_link_preview',
+  'marketplace.create_update_check',
 ]);
 
 /** What the home does with one call from an agent computer. */

@@ -8,7 +8,9 @@
  * Neither had a bar or a gate on its hand route, so any caller the session gate
  * let in may call them, as before: `dorkos marketplace link` and `dorkos update`
  * call them from an agent's shell too. A sign-in on the network is refused
- * before routing (the central network list), as it was. While the marketplace
+ * before routing (the central network list), as it was. An agent on an agent
+ * computer is refused both, on their paths and through `/invoke`
+ * (`HUB_OWNED_ACTIONS`). While the marketplace
  * is off they answer that first, on both doors (`http.precheck: 'marketplace'`).
  *
  * @module services/marketplace/doors/marketplace-check-capabilities
@@ -102,7 +104,6 @@ const marketplaceDevLinkPreviewCapability = defineCapability({
       description:
         '`forbidden` (`detail` says why) or `outside_boundary`: outside the folders DorkOS may use',
     },
-    404: { description: '`not_found`: the project was not found' },
     409: { description: '`conflict`: the slot or the name is taken; `detail` says which' },
   },
   invoke: async (deps, body) => {

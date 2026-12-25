@@ -47,6 +47,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['marketplace.update', 'packages'],
   ['marketplace.uninstall', 'packages'],
   ['marketplace.link', 'packages'],
+  // The dev link preview and the one-package update check (DOR-4978): their REST paths are
+  // refused to agents on an agent computer, and these keep `/invoke` the same.
+  ['marketplace.create_dev_link_preview', 'packages'],
+  ['marketplace.create_update_check', 'packages'],
   ['permissions.change', 'permissions'],
   ['permissions.request_access', 'permissions'],
   ['operator.config_patch', 'settings'],
