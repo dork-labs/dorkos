@@ -154,7 +154,7 @@ let reporter: RelayEventReporter | undefined;
  * Install the computer's half (step W20), or take it back with `undefined`.
  *
  * @param next - {@link computerRelayEvents}'s reporter.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function setRelayEventReporter(next: RelayEventReporter | undefined): void {
   reporter = next;
@@ -205,7 +205,7 @@ recordProducer(RELAY_EVENTS, ['relay_event']);
  * @param warn - Where an event that cannot be sent is said.
  * @param now - The computer's clock.
  * @returns The reporter {@link setRelayEventReporter} takes.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function computerRelayEvents(
   warn: NoticeWarn,
@@ -245,7 +245,7 @@ let actionReporter: RelayActionReporter | undefined;
  * back with `undefined`.
  *
  * @param next - {@link computerRelayActions}'s reporter.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function setRelayActionReporter(next: RelayActionReporter | undefined): void {
   actionReporter = next;
@@ -321,7 +321,7 @@ recordProducer(RELAY_ACTIONS, ['relay_action']);
  * @param warn - Where an action that cannot be sent is said.
  * @param now - The computer's clock.
  * @returns The reporter {@link setRelayActionReporter} takes.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function computerRelayActions(
   warn: NoticeWarn,

@@ -77,7 +77,7 @@ let reporter: LaunchChangeReporter | undefined;
  * Install the computer's half for launch rows, or take it back with `undefined`.
  *
  * @param next - {@link computerLaunchChanges}'s reporter.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function setLaunchChangeReporter(next: LaunchChangeReporter | undefined): void {
   reporter = next;
@@ -138,7 +138,7 @@ recordProducer(LAUNCH_CHANGES, ['launch_change']);
  * @param warn - Where a row that cannot be sent is said.
  * @param now - The computer's clock.
  * @returns The reporter {@link setLaunchChangeReporter} takes.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function computerLaunchChanges(warn: NoticeWarn, now?: () => number): LaunchChangeReporter {
   const report = runRecordProducer(LAUNCH_CHANGES, ['launch_change'], warn, now);
