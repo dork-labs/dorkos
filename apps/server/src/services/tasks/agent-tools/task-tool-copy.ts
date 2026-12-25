@@ -202,7 +202,7 @@ export const RUNTIME_DESCRIPTION =
  */
 export const MODEL_DESCRIPTION =
   'Which model the scheduled task runs on, written the way the chosen runtime names it ' +
-  '("sonnet", "gpt-5.5", "anthropic/claude-sonnet-4-5"). Leave it out to use the agent\'s own ' +
+  '("sonnet", "gpt-5.5", "anthropic/claude-sonnet-5-6"). Leave it out to use the agent\'s own ' +
   "model, then this DorkOS's default. A name the runtime does not offer is reported when the " +
   'task runs, not now.';
 
