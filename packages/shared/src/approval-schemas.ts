@@ -16,7 +16,9 @@ import { PERMISSION_AREA_IDS } from './permissions/permission-ids.js';
 import { ProjectRefSchema } from './project-schemas.js';
 import { nextCursorOutput } from './paging.js';
 import { MarketplaceFileChangesSchema } from './approval-file-changes.js';
+import { ApprovalMarkReasonSchema } from './approval-mark-reason.js';
 export * from './approval-file-changes.js';
+export * from './approval-mark-reason.js';
 
 extendZodWithOpenApiOnce();
 
@@ -705,6 +707,13 @@ export const PendingApprovalSchema = z
      * a tool whose extension has since stopped.
      */
     source: z.object({ kind: z.literal('extension'), id: z.string(), name: z.string() }).optional(),
+    /**
+     * Why it asks, when the turn's outside text is what made it ask (spec `fewer-asks` §8.4).
+     * Absent on a card nothing outside caused. Names in it reach only a caller who may read the
+     * person's notifications; everyone else gets the kinds alone. A reason this build can't read
+     * is `unknown`, so it never costs the card.
+     */
+    markReason: ApprovalMarkReasonSchema.catch({ kind: 'unknown' }).optional(),
     /** When the request was made. ISO 8601 UTC. */
     requestedAt: z.string(),
     /** When the request stops being honored. ISO 8601 UTC. */
