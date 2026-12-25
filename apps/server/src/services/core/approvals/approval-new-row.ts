@@ -11,6 +11,7 @@ import {
   storableServiceAction,
   storableMarketplaceCard,
 } from './approval-storable.js';
+import { storableMarkReason } from './mark-reason/stored-mark-reason.js';
 import { renderRequesterLabel } from './approval-summary.js';
 import { approvalExpiresAt } from './passive-approval.js';
 
@@ -83,6 +84,7 @@ export function newApprovalRow(
       : null,
     otherArguments: input.otherArguments ? storableSummary(input.otherArguments) : null,
     serviceAction: input.serviceAction ? storableServiceAction(input.serviceAction) : null,
+    markReason: storableMarkReason(input.markReason),
     ...storableMarketplaceCard(input.marketplace),
     // Withheld the moment a caller IS named, so the two can never contradict
     // each other on a card.

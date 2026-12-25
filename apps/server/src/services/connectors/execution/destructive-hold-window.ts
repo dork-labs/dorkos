@@ -207,6 +207,31 @@ export async function allowanceMayRunUnasked(
 /** What a call kept to its card only because network access is open says on the card. */
 export const NETWORK_KEEPS_CARD = Object.freeze({ keptCardBecause: 'network-open' as const });
 
+/** What a call kept to its card only because its turn read outside text says on the card. */
+const OUTSIDE_WORDS_KEEP_CARD = Object.freeze({ keptCardBecause: 'outside-words' as const });
+
+/**
+ * Whether the turn's outside text is the one reason this call keeps its card: with the mark and
+ * the outside-words note set aside, and nothing else, the call would have waited out the window.
+ */
+async function keptOnlyForOutsideWords(
+  context: CapabilityInvocationContext,
+  preflight: CapabilityPreflightResult,
+  sources: HoldEligibilitySources
+): Promise<boolean> {
+  const unmarked: HoldEligibilitySources = {
+    ...sources,
+    strangerTurn: () => false,
+    turnLevel: (sessionId) => {
+      const level = sources.turnLevel(sessionId);
+      if (level === undefined) return undefined;
+      const { outsider: _mark, ...own } = level;
+      return own;
+    },
+  };
+  return (await holdRequesterFor(context, preflight, unmarked)) !== undefined;
+}
+
 /**
  * Whether open network access is the one reason this call keeps its card: it is
  * open, and with it closed the call would have waited out the window.
@@ -252,21 +277,26 @@ async function stillEligible(
  * @param context - The invocation context the surface supplied.
  * @param preflight - The connector preflight's result for this call.
  * @param sources - What eligibility reads; the live server by default.
- * @returns The wait to run; {@link NETWORK_KEEPS_CARD} when open network access is
- *   the one reason it keeps the card, so the card can say so; or `undefined`.
+ * @returns The wait to run; {@link NETWORK_KEEPS_CARD} or {@link OUTSIDE_WORDS_KEEP_CARD} when open
+ *   network access or the turn's outside text is the one reason it keeps the card, so the card
+ *   can say so; or `undefined`.
  */
 export async function cancelWindowFor(
   holds: DestructiveHoldService | undefined,
   context: CapabilityInvocationContext,
   preflight: CapabilityPreflightResult,
   sources: HoldEligibilitySources = LIVE_SOURCES
-): Promise<CancelWindowHold | typeof NETWORK_KEEPS_CARD | undefined> {
+): Promise<
+  CancelWindowHold | typeof NETWORK_KEEPS_CARD | typeof OUTSIDE_WORDS_KEEP_CARD | undefined
+> {
   if (!holds) return undefined;
   const action = preflight.approvalServiceAction;
   const requester = await holdRequesterFor(context, preflight, sources);
   if (!requester || !action) {
-    return action && (await keptOnlyForNetwork(context, preflight, sources))
-      ? NETWORK_KEEPS_CARD
+    if (!action) return undefined;
+    if (await keptOnlyForNetwork(context, preflight, sources)) return NETWORK_KEEPS_CARD;
+    return (await keptOnlyForOutsideWords(context, preflight, sources))
+      ? OUTSIDE_WORDS_KEEP_CARD
       : undefined;
   }
   const started = await holds.start({

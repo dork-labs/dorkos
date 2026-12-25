@@ -121,13 +121,54 @@ export function startKindOf(opts: MessageOpts | undefined, spinOff = false): Mar
   return 'unknown';
 }
 
+/** Turn starters that are a person or an agent outside this DorkOS, by how the turn arrived. */
+const OUTSIDE_STARTERS: ReadonlySet<string> = new Set(['telegram', 'slack', 'outside-message']);
+
+/** Session (first id) → the turn id of its latest turn, when somebody outside started it. */
+const outsideStarts = new Map<string, string>();
+
 /**
- * Forget every spin-off launch.
+ * Keep whether somebody outside started the turn now starting, for the line on a card it raises
+ * (spec `fewer-asks` §8.4). Stricter than {@link startKindOf}'s `stranger`, which also covers a
+ * start DorkOS only can't vouch for (a network sign-in, a turn from before a restart): this says
+ * so only when the turn started marked, picked nothing up, and arrived from outside.
+ *
+ * @param sessionId - The session starting the turn, by its first id.
+ * @param turnId - The turn's id, or `null` when it has none, which keeps nothing.
+ * @param opts - The options the turn was started with.
+ * @param marked - Whether the turn started marked.
+ */
+export function noteOutsideStart(
+  sessionId: string,
+  turnId: string | null,
+  opts: MessageOpts | undefined,
+  marked: boolean
+): void {
+  outsideStarts.delete(sessionId);
+  if (!marked || turnId === null || opts?.continuationHold === true) return;
+  if (!OUTSIDE_STARTERS.has(opts?.turnStarter ?? '')) return;
+  outsideStarts.set(sessionId, turnId);
+  while (outsideStarts.size > MEMORY) outsideStarts.delete(outsideStarts.keys().next().value!);
+}
+
+/**
+ * Whether somebody outside is known to have started this turn ({@link noteOutsideStart}).
+ *
+ * @param sessionId - The session, by its first id.
+ * @param turnId - The session's current turn.
+ */
+export function outsideStarted(sessionId: string, turnId: string | null): boolean {
+  return turnId !== null && outsideStarts.get(sessionId) === turnId;
+}
+
+/**
+ * Forget every spin-off launch and outside start.
  *
  * @internal Exported for testing only — the record outlives one test.
  */
 export function resetSpinOffLaunches(): void {
   spinOffLaunches.clear();
+  outsideStarts.clear();
 }
 
 /** How many chats' notes are kept, oldest dropped first. */

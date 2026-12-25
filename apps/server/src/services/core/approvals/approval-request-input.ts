@@ -8,6 +8,7 @@
  * @module services/core/approvals/approval-request-input
  */
 import type {
+  ApprovalMarkReason,
   ApprovalOrigin,
   ApprovalServiceAction,
   ApprovalSubject,
@@ -122,6 +123,11 @@ export interface ApprovalRequestInput {
    * raises one, for a package Full held back.
    */
   passive?: boolean;
+  /**
+   * Why the card asks, when the turn's outside text is what made it ask
+   * (`mark-reason/mark-reason.ts`). Absent for a card nothing outside caused.
+   */
+  markReason?: ApprovalMarkReason;
   /** A Marketplace card too long for `detail` (DOR-3070); see `storableMarketplaceCard`. */
   marketplace?: MarketplaceCardInput;
 }
