@@ -17,7 +17,16 @@ import { initBoundary } from '../../lib/boundary.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { listBackupsCapability } from '../../services/core/config/backups/backup-capabilities.js';
+import {
+  listBackupsCapability,
+  removeBackupCapability,
+} from '../../services/core/config/backups/backup-capabilities.js';
+import { logger } from '../../lib/logger.js';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { auditEvents } from '@dorkos/db';
+import { AccountIds } from '../../services/record/audit/account-ids.js';
+import { AuditLog } from '../../services/record/audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createConfigBackupsRoutes } from '../config-backups.js';
@@ -56,8 +65,8 @@ beforeEach(async () => {
   initConfigManager(home);
   configManager.set('auth', { enabled: false });
   await initBoundary(path.join(root, 'boundary'));
-  // The list is `config.list_backups` on the capability mount (DOR-4978); Remove and Move stay.
-  const capabilities = [listBackupsCapability];
+  // The list and Remove are on the capability mount (DOR-4978); Move stays by hand.
+  const capabilities = [listBackupsCapability, removeBackupCapability];
   const registry = composeRegistry([{ name: 'config', capabilities }], { logger: noopLogger });
   server.mount(
     honoGroupListener([
@@ -72,6 +81,8 @@ beforeEach(async () => {
   for (const name of [OLDER, OLDER_PRE, MANAGED]) sqliteCopy(path.join(backups, name));
 });
 afterEach(() => {
+  vi.restoreAllMocks();
+  resetAuditTrail();
   vi.unstubAllEnvs();
   fs.rmSync(root, { recursive: true, force: true });
 });
@@ -165,6 +176,45 @@ describe('a person at this computer', () => {
     const res = await request(server.server).delete(`/api/config/backups/${OLDER}`);
     expect(res.status).toBe(200);
     expect(fs.existsSync(path.join(backups, OLDER))).toBe(false);
+  });
+
+  it('removes on /invoke as on the REST path, and each records one audit line', async () => {
+    const db = createTestDb();
+    initAuditTrail({
+      log: new AuditLog(db),
+      accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+    });
+    const rest = await request(server.server).delete(`/api/config/backups/${OLDER}`);
+    const invoked = await request(server.server)
+      .post('/api/capabilities/config.remove_backup/invoke')
+      .send({ name: OLDER_PRE });
+    expect([rest.status, rest.body]).toEqual([200, { success: true }]);
+    expect([invoked.status, invoked.body]).toEqual([200, { success: true }]);
+    expect(fs.readdirSync(backups)).toEqual([MANAGED]);
+    const rows = db.select().from(auditEvents).all();
+    expect(rows.map((row) => [row.action, row.targetId, row.summary])).toEqual([
+      ['backups.copy.remove', OLDER, 'Removed an older backup'],
+      ['backups.copy.remove', OLDER_PRE, 'Removed an older backup'],
+    ]);
+  });
+
+  it('answers a removal that fails with the server’s own sentence, and logs no error text', async () => {
+    const logged = vi.spyOn(logger, 'error');
+    vi.spyOn(fs, 'unlinkSync').mockImplementation(() => {
+      throw new TypeError('made-up-secret-marker');
+    });
+    const res = await request(server.server).delete(`/api/config/backups/${OLDER}`);
+    expect([res.status, res.body.code, res.body.detail]).toEqual([
+      500,
+      'internal_error',
+      'DorkOS hit an error. It’s in the server log.',
+    ]);
+    expect(logged).toHaveBeenCalledWith(expect.any(String), {
+      capabilityId: 'config.remove_backup',
+      error: 'TypeError',
+      code: 'UNEXPECTED_FAILURE',
+    });
+    expect(JSON.stringify([logged.mock.calls, res.body])).not.toContain('made-up-secret-marker');
   });
 
   it('cannot remove a copy DorkOS manages', async () => {

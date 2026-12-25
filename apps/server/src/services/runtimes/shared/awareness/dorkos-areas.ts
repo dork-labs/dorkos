@@ -359,6 +359,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     can: 'change settings, see permissions, ask for more.',
     covers: [
       'approvals.withdraw',
+      // The full list behind a waiting card (DOR-4978) rides here too, with no words of its own:
+      // no MCP tool.
+      'approvals.get_full_detail',
       'operator.config_',
       // How many agent chats run at once (DOR-3441 follow-up) is a setting with its own action.
       'runtimes.set_max_agent_chats',
@@ -430,8 +433,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'config.set_default_agent',
       // The settings write (DOR-4978): the app's own door; agents use `config_patch`.
       'config.update',
-      // Settings → Backups' list (DOR-4978): person-only, no MCP tool.
+      // Settings → Backups' list and Remove (DOR-4978): person-only, no MCP tool.
       'config.list_backups',
+      'config.remove_backup',
     ],
     areas: ['settings', 'permissions'],
   },

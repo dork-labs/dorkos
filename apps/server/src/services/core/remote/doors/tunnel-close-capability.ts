@@ -23,6 +23,7 @@ import {
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
 import { refuseFrontDoor } from './front-door-refusals.js';
+import { tunnelStatusCapability } from './tunnel-status-capability.js';
 
 /** What turning the tunnel off needs. */
 export interface OwnTunnelClosePort {
@@ -45,11 +46,12 @@ export function setOwnTunnelCloser(next: OwnTunnelClosePort | undefined): void {
 }
 
 /**
- * The tunnel domain: turning the person's own tunnel off.
+ * The tunnel domain: turning the person's own tunnel off, and reading where it stands
+ * (`tunnel-status-capability.ts`).
  *
  * @param port - How to stop and save it, read on each call: the one the tunnel routes installed
  *   by default. Until one is installed, a call fails as a failed stop does.
- * @returns The domain, served on `DELETE /api/tunnel`.
+ * @returns The domain, served on `DELETE /api/tunnel` and `GET /api/tunnel/status`.
  */
 export function createTunnelDomain(
   port: () => OwnTunnelClosePort | undefined = () => wired
@@ -86,5 +88,5 @@ export function createTunnelDomain(
       }
     },
   });
-  return { name: 'tunnel', capabilities: [close] };
+  return { name: 'tunnel', capabilities: [close, tunnelStatusCapability] };
 }
