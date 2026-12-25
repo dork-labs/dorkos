@@ -14,16 +14,23 @@
  *
  * @module lib/http/front-door-bar
  */
-import type { FrontDoorSubject } from '@dorkos/shared/capabilities';
+import type {
+  AccountOwnerCopy,
+  FrontDoorSubject,
+  PersonBarCopy,
+} from '@dorkos/shared/capabilities';
 import type { Problem } from '@dorkos/shared/problem';
 import { problemBody, type ProblemStatus } from '@dorkos/http-kit';
 import type { RequestFacts } from '../../http/request-facts.js';
 import {
+  personHereRefusal,
   readCallerAuthority,
   refuseFrontDoorChange,
   requireOperatorCookieUnderLogin,
 } from '../caller-authority.js';
 import { logger } from '../logger.js';
+import { assessAccountOwner } from './account-owner-bar.js';
+import { assessPerson } from './person-bar.js';
 import { trustedCaller } from '../../services/core/capabilities/trusted-caller.js';
 import { OPERATOR_ONLY_CONFIG_ERROR } from '../../services/core/operator/config-write-policy.js';
 import { isAtThisComputer, isOnEncryptedConnection } from '../../services/core/auth/gate-policy.js';
@@ -71,11 +78,108 @@ function refuseAtTheFrontDoor(facts: RequestFacts, subject: FrontDoorSubject): P
   return refusal ? problemBody('operator_only', { detail: refusal.error }) : undefined;
 }
 
+/**
+ * Opening the person's own tunnel (`PUT /api/tunnel`): the cookie bar under login, the
+ * trusted-caller bar, then the front door. It has no connection bar of its own, so a caller
+ * elsewhere hears the front door's sentence, unlike {@link refuseRemoteAccessChange}.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+function refuseOwnTunnelStart(facts: RequestFacts): Problem | undefined {
+  const cookieRefusal = requireOperatorCookieUnderLogin(facts, 'Remote Access');
+  if (cookieRefusal) return problemBody('person_only', { detail: `${cookieRefusal.error}.` });
+  if (!trustedCaller(readCallerAuthority(facts))) {
+    logger.warn('[Tunnel] Blocked start — an agent may not publish this machine');
+    return problemBody('person_only', { detail: `${OPERATOR_ONLY_CONFIG_ERROR}.` });
+  }
+  return refuseAtTheFrontDoor(facts, 'remote access');
+}
+
+/** What the person bar says about a trusted code source (`routes/extensions-trusted-sources.ts`). */
+const TRUST_BAR: PersonBarCopy = {
+  code: 'person_only',
+  subject: 'which code sources DorkOS trusts',
+  agent: 'Nothing changed. Only a person trusts a source, in the app.',
+};
+
+/** What the owner bar says about unlinking the DorkOS account (`routes/cloud.ts`). */
+const UNLINK_COPY: AccountOwnerCopy = {
+  personOnly: 'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
+  ownerOnly: 'Only the owner of this DorkOS can unlink this computer from its DorkOS account.',
+};
+
+/** What the owner bar says about the DorkOS model setup (`routes/runtimes-doe-setup.ts`). */
+const MODEL_COPY: AccountOwnerCopy = {
+  personOnly: 'Only the owner can change model settings.',
+  ownerOnly: 'Only the owner can change model settings.',
+};
+
+/** Refuse a caller that is not at this computer, in the route's own sentence. */
+function refuseElsewhere(facts: RequestFacts, detail: string): Problem | undefined {
+  return isAtThisComputer(facts) ? undefined : problemBody('operator_only', { detail });
+}
+
+/**
+ * Reading the owner's sign-in checks (`GET /api/owner-factors`): the front door, then a signed-in
+ * session, whose id the answer needs. Past the front door a signed-in caller is this install's
+ * owner, so the session is all that is left to ask for.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+function refuseSignInChecks(facts: RequestFacts): Problem | undefined {
+  const refused = refuseAtTheFrontDoor(facts, 'sign-in checks');
+  if (refused) return refused;
+  if (facts.user?.sessionId) return undefined;
+  return problemBody('owner_only', { detail: 'Sign in to change sign-in checks.' });
+}
+
+/**
+ * What the web may do here (`PATCH /api/session-relay/level`): the owner in person, refused
+ * `operator_only` in two sentences, one for the place and one for everyone else. The place and
+ * person halves run first and alone, so a hub's looser place rule never widens it.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+function refuseWebChatChange(facts: RequestFacts): Problem | undefined {
+  const refusal = personHereRefusal(facts);
+  if (refusal === 'not-at-this-computer') {
+    return problemBody('operator_only', { detail: 'Change this on the computer DorkOS runs on.' });
+  }
+  if (refusal === undefined && !refuseAtTheFrontDoor(facts, 'chatting from the web')) {
+    return undefined;
+  }
+  return problemBody('operator_only', {
+    detail: 'Only you can change this, in the app on this computer.',
+  });
+}
+
 /** Each subject's one refusal function, shared with the hand routes that stay. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
   'MCP servers for every agent': (facts) =>
     refuseAtTheFrontDoor(facts, 'MCP servers for every agent'),
+  'your own tunnel': refuseOwnTunnelStart,
+  'which sources DorkOS trusts': (facts) =>
+    assessPerson(facts, TRUST_BAR)?.body ??
+    refuseAtTheFrontDoor(facts, 'which sources DorkOS trusts'),
+  'the DorkOS account link': (facts) =>
+    assessAccountOwner(facts, UNLINK_COPY) ??
+    refuseAtTheFrontDoor(facts, 'the DorkOS account link'),
+  'sign-in checks': refuseSignInChecks,
+  "a runtime's sign-in": (facts) =>
+    refuseElsewhere(facts, 'Runtime connect actions are only available on this computer.') ??
+    refuseAtTheFrontDoor(facts, "a runtime's sign-in"),
+  'model settings': (facts) =>
+    refuseElsewhere(facts, 'Model setup is only available on this computer.') ??
+    assessAccountOwner(facts, MODEL_COPY) ??
+    refuseAtTheFrontDoor(facts, 'model settings'),
+  'a reset of DorkOS': (facts) =>
+    refuseAtTheFrontDoor(facts, 'a reset of DorkOS') &&
+    problemBody('operator_only', { detail: 'Reset DorkOS in the app on the computer it runs on.' }),
+  'chatting from the web': refuseWebChatChange,
 };
 
 /**

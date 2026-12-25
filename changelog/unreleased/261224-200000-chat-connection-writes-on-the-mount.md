@@ -4,6 +4,7 @@ covers:
   - "refactor(relay): an in-process chat connection write is refused in the write's own words"
   - 'feat(server): name five more things a confirm hold may guard'
   - 'refactor(server): list the owner sentences for unlinking and model setup'
+  - 'refactor(server): let the front-door bar guard eight more things'
 ---
 
 ### Changed

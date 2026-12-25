@@ -117,8 +117,35 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  * - `MCP servers for every agent`: turning one on or changing who gets it
  *   (`mcp.set_global_server_access`, once `PATCH /api/mcp-servers/:name`): `refuseFrontDoorChange`
  *   alone, answered `operator_only`.
+ * - `your own tunnel`: opening it (`PUT /api/tunnel`): the cookie bar, the trusted-caller bar,
+ *   then the front door, in that route's own words. Not `remote access`, which has a connection bar.
+ * - `which sources DorkOS trusts`: trusting a code source, or stopping
+ *   (`/api/extensions/trusted-sources`): the `person` bar, then the front door.
+ * - `the DorkOS account link`: unlinking (`DELETE /api/cloud/account-link`): the `account-owner`
+ *   bar, then the front door.
+ * - `sign-in checks`: reading the owner's (`GET /api/owner-factors`): the front door, then a
+ *   signed-in session (`owner_only`). A change also asks for this computer, so it is not this one.
+ * - `a runtime's sign-in`: starting one (`POST /api/runtimes/:type/login`): this computer, then
+ *   the front door.
+ * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
+ *   the `account-owner` bar, then the front door.
+ * - `a reset of DorkOS`: starting one (`POST /api/admin/reset-tokens`): the front door, in one
+ *   sentence whatever the reason.
+ * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
+ *   owner in person, `operator_only` in two sentences of its own.
  */
-export const FRONT_DOOR_SUBJECTS = ['remote access', 'MCP servers for every agent'] as const;
+export const FRONT_DOOR_SUBJECTS = [
+  'remote access',
+  'MCP servers for every agent',
+  'your own tunnel',
+  'which sources DorkOS trusts',
+  'the DorkOS account link',
+  'sign-in checks',
+  "a runtime's sign-in",
+  'model settings',
+  'a reset of DorkOS',
+  'chatting from the web',
+] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
 export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
