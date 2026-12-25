@@ -32,6 +32,7 @@ import { RunStore, type TurnRun } from '../../../services/runs/run-store.js';
 import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usage-store.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import { createWireReceiver } from '../../../services/runs/wire-receipts/wire-receiver.js';
+import { stopBackground } from '../remote-renewals.js';
 import { remoteTurnEnd } from '../remote-turn-end.js';
 
 const homeKey = generateKeyPairSync('ed25519');
@@ -105,7 +106,11 @@ beforeEach(async () => {
 });
 
 /** The ended fact arrives from `bootId`. */
-async function turnEnds(bootId = BOOT, marks?: { outsider?: true }): Promise<void> {
+async function turnEnds(
+  bootId = BOOT,
+  marks?: { outsider?: true },
+  endingDetail: TurnRun['endingDetail'] = {}
+): Promise<void> {
   remoteTurnEnd({
     home,
     kept,
@@ -113,7 +118,7 @@ async function turnEnds(bootId = BOOT, marks?: { outsider?: true }): Promise<voi
     bootOf: () => boot,
     itemsOf: () => items,
     marksOf: () => marks,
-  })({ id: RUN } as TurnRun, { hostId: HOST, bootId });
+  })({ id: RUN, endingDetail } as TurnRun, { hostId: HOST, bootId });
   await new Promise((resolve) => setImmediate(resolve));
 }
 
@@ -183,6 +188,32 @@ describe('a remote turn’s end (G13)', () => {
     // Sent once, not again with the next status.
     await home.dropExpired(channel);
     expect(sent.filter((one) => one.op === 'rules.drop')).toHaveLength(1);
+  });
+
+  it('a stop after the turn ended drops the copy at once, and nothing renews it', async () => {
+    await turnEnds();
+    stopBackground(home, () => channel)(RUN, 'stopped');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+    expect(events.at(-1)).toMatchObject({ kind: 'dropped', why: 'stopped' });
+    expect(home.renewalsFor(COMPUTER)).toEqual([]);
+  });
+
+  it('a stop while the computer is away is sent when it is back, and nothing renews the copy', async () => {
+    await turnEnds();
+    stopBackground(home, () => null)(RUN, 'stopped');
+    expect(home.renewalsFor(COMPUTER)).toEqual([]);
+    expect(sent.at(-1)!.op).toBe('rules.put');
+    await home.dropExpired(channel);
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+  });
+
+  it('a turn a stop was asked of leaves no background copy', async () => {
+    await turnEnds(BOOT, undefined, {
+      stopRequests: [{ at: '2026-12-24T12:00:00Z', via: 'stop' }],
+    });
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+    expect(events).toEqual([expect.objectContaining({ kind: 'dropped', why: 'stopped' })]);
   });
 
   it('goes from the computer’s own report of an item to a signed copy that names it', async () => {

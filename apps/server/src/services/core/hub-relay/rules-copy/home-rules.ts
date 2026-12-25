@@ -114,6 +114,8 @@ export interface TurnEndWork {
   readonly backgroundWorkIds: readonly string[];
   /** When the turn ended, on the home's steady clock; now by default. */
   readonly endedAt?: number;
+  /** A stop was asked of the turn: its copy is dropped, whatever it registered. */
+  readonly stopped?: boolean;
 }
 
 /**
@@ -140,7 +142,7 @@ export type BackgroundCopyEvent =
     };
 
 /** What ends a background copy whose items may still run (§5.6 item 5). */
-export type BackgroundEnd = 'deadline' | 'chat_ended' | 'paused';
+export type BackgroundEnd = 'deadline' | 'chat_ended' | 'paused' | 'stopped';
 
 /** What a put or a drop came to. */
 export type RulesSendResult =
@@ -279,8 +281,8 @@ export class HomeRules {
 
   /**
    * The run's turn ended. With background work still registered, its copy is
-   * signed again in the `background` phase (spec §5.6, item 1); with none, or
-   * with the deadline already past, it is dropped.
+   * signed again in the `background` phase (spec §5.6, item 1); with none, with
+   * the deadline already past, or after a stop of the turn, it is dropped.
    *
    * @param channel - The computer's live connection.
    * @param run - What the turn's copy was for.
@@ -293,8 +295,9 @@ export class HomeRules {
   ): Promise<RulesSendResult> {
     const endedAt = work.endedAt ?? this.steady();
     const now = this.steady();
-    if (work.backgroundWorkIds.length === 0 || backgroundDeadlinePassed(endedAt, now)) {
-      const why = work.backgroundWorkIds.length === 0 ? 'no_items' : 'deadline';
+    const none = work.backgroundWorkIds.length === 0;
+    if (none || work.stopped || backgroundDeadlinePassed(endedAt, now)) {
+      const why = none ? 'no_items' : work.stopped ? 'stopped' : 'deadline';
       this.told({ kind: 'dropped', computerId: channel.computerId, runId: run.runId, why });
       return this.dropRules(channel, run.runId);
     }

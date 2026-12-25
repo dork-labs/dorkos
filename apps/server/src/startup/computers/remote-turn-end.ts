@@ -5,7 +5,7 @@
  * in the `background` phase, naming the items the run registered while it ran
  * (the home's own record; nothing in the fact names one), at the run's level
  * and marks as they stood when the turn ended (marks raised during it
- * included), or drops it when none were registered. A fact from an earlier
+ * included), or drops it when none were registered or the turn was asked to stop. A fact from an earlier
  * boot, or one for a run whose copy this process does not hold (it restarted
  * since), signs nothing: that copy ends with its life. Each copy signed or
  * dropped is written to the audit log.
@@ -52,8 +52,10 @@ export function remoteTurnEnd(deps: RemoteTurnEndDeps) {
     const items = deps.bootOf(caller.hostId) === caller.bootId ? deps.itemsOf(run.id) : [];
     const marks = deps.marksOf(run.id);
     if (marks && (marks.outsider || marks.teammate)) deps.kept.addMarks(run.id, marks);
+    // DorkOS refuses a stopped run's background calls (`run-of-call.ts`), so its copy ends too.
+    const stopped = (run.endingDetail.stopRequests ?? []).length > 0;
     void deps.home
-      .endTurn(channel, view.run, { backgroundWorkIds: items })
+      .endTurn(channel, view.run, { backgroundWorkIds: items, stopped })
       .catch((error: unknown) => {
         logger.warn('[SpaceComputers] could not end a remote turn’s rules', {
           error: (error as Error).name,

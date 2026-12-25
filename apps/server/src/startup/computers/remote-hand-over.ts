@@ -67,6 +67,7 @@ import {
 } from '../../services/runs/remote-runs/run-bounds.js';
 import { createRunBackgroundWork } from '../../services/runs/run-background-work.js';
 import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.js';
+import { installAfterEndStop } from '../../services/runs/turn-levels/after-end-stops.js';
 import { installRunMarkRaised } from '../../services/runs/turn-levels/run-marks.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
@@ -79,7 +80,7 @@ import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
-import { remoteRenewals } from './remote-renewals.js';
+import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
 import { installRemoteTurnEnd, recordBackgroundCopy, remoteTurnEnd } from './remote-turn-end.js';
 import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
@@ -302,6 +303,7 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
     isLiveRun(runId) || rules.views.live(runId)?.run.phase === 'background';
   homeComputers.setRenewals(remoteRenewals({ home, prune: () => kept.prune(spared) }));
   rules.onBackground(recordBackgroundCopy);
+  installAfterEndStop(stopBackground(rules, liveChannel));
   installRunMarkRaised((runId) => {
     void kept.marksRaised(runId, { outsider: true }).catch((error: unknown) => {
       logger.warn('[SpaceComputers] could not send a marked run its stricter rules', {
