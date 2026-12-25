@@ -46,7 +46,7 @@ import type { CodexTurnTools } from './transport/codex-transport.js';
 import { resolveDorkosMcpInjection } from '../shared/dorkos-mcp-injection.js';
 import type { ConnectorRuntimeMcpInjection } from '../connector-tools.js';
 import { turnProtectedRoots } from '../shared/policy/turn-protected-roots.js';
-import { managedConfigHeld } from '../shared/policy/managed-config.js';
+import { managedConfigHeld, type ManagedConfigTurn } from '../shared/policy/managed-config.js';
 import { RESERVED_MCP_SERVER_NAMES } from '@dorkos/shared/global-mcp-schemas';
 import { logger } from '../../../lib/logger.js';
 import { turnReferenceEnv } from '../shared/references/turn-reference-env.js';
@@ -370,10 +370,10 @@ export async function resolvePinnedCodexMcp(
   resolver: ManagedMcpServerResolver | undefined,
   home: string | undefined,
   cwd: string,
-  full: boolean,
+  turn: ManagedConfigTurn,
   mesh?: AgentRegistryPort
 ): Promise<CodexManagedMcpServers> {
-  if (!home || (await managedConfigHeld(home, cwd, full, mesh))) return { servers: {}, env: {} };
+  if (!home || (await managedConfigHeld(home, cwd, turn, mesh))) return { servers: {}, env: {} };
   return resolveManagedMcpServers(resolver, home);
 }
 
@@ -402,7 +402,7 @@ export async function resolveCodexLaunchTools(
     home && mesh?.getByPath(home) ? home : undefined,
     connectorTools
   );
-  const managedMcpServers = await resolvePinnedCodexMcp(resolver, home, cwd, turn.full, mesh);
+  const managedMcpServers = await resolvePinnedCodexMcp(resolver, home, cwd, turn, mesh);
   const roots = turnProtectedRoots(cwd, home, mesh);
   return {
     agentTokenEnv,

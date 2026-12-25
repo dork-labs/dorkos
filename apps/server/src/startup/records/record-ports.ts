@@ -216,9 +216,13 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   setRecordPorts({
     agentOf: (agentId) => {
       const mesh = meshCore();
-      const name = mesh?.get(agentId)?.name;
+      const agent = mesh?.get(agentId);
+      const name = agent?.name;
+      const displayName = agent?.displayName;
       const path = mesh?.getProjectPath(agentId);
-      return name !== undefined && path !== undefined ? { name, path } : undefined;
+      return name !== undefined && path !== undefined
+        ? { name, path, ...(displayName ? { displayName } : {}) }
+        : undefined;
     },
     chatAgent: (chatId) => chatAgentOf(db, chatId),
     notice: writeComputerNotice,

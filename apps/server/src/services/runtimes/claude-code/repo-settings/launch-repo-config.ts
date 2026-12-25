@@ -51,8 +51,8 @@ import type { McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
-import { recordFullAction } from '../../../core/turn-power/full-autonomy.js';
 import { runtimeAsks } from '../../computer-asks.js';
+import { reportFullAction } from '../folder-settings/full-action-report.js';
 import { leaveOutFolderSettings } from '../folder-settings/launch-folder-config.js';
 import { notePaused, noteRunning } from './repo-config-activity.js';
 import {
@@ -85,6 +85,8 @@ export interface RepoConfigTurn {
   dorkHome: string;
   /** The launch runs at Full autonomy, which has no limits: nothing is paused. */
   full?: boolean;
+  /** The chat the turn runs in, for a Full launch's Activity line. */
+  sessionId?: string;
   /** The person's home folder as the launch's Claude Code sees it; this process's when left out. */
   userHome?: string;
 }
@@ -182,7 +184,8 @@ const FULL_LOAD_MEMORY = 10_000;
 
 /**
  * A launch at Full: load everything, and when the check says something would pause below Full
- * (or cannot say), write one Activity line, once per folder and content per server run.
+ * (or cannot say), write one Activity line, once per folder and content per server run. A line
+ * that could not be sent (a chat with no live run yet) is tried again on the next launch.
  */
 async function loadAtFull(turn: RepoConfigTurn): Promise<RepoConfigLaunch> {
   let would: { decision: RepoConfigLaunch; key: string };
@@ -196,18 +199,17 @@ async function loadAtFull(turn: RepoConfigTurn): Promise<RepoConfigLaunch> {
   }
   const parts = pausedParts(would.decision);
   const key = `${turn.cwd}\0${would.key}`;
-  if (parts.length > 0 && !fullLoadsNoted.has(key)) {
+  if (parts.length > 0 && turn.sessionId !== undefined && !fullLoadsNoted.has(key)) {
+    const sent = reportFullAction(turn.sessionId, {
+      actionId: 'repo-config.load',
+      did: `loaded ${parts.join(', ')} nobody approved in ${worktreeName(turn.cwd)}`,
+      limit: 'they wait for a person',
+    });
+    if (!sent) return NOTHING_PAUSED;
     fullLoadsNoted.add(key);
     if (fullLoadsNoted.size > FULL_LOAD_MEMORY) {
       fullLoadsNoted.delete(fullLoadsNoted.values().next().value!);
     }
-    recordFullAction({
-      actionId: 'repo-config.load',
-      did: `loaded ${parts.join(', ')} nobody approved in ${worktreeName(turn.cwd)}`,
-      limit: 'they wait for a person',
-      ...(turn.home ? { agentPath: turn.home } : {}),
-      ...(turn.agentName ? { agentName: turn.agentName } : {}),
-    });
   }
   return NOTHING_PAUSED;
 }

@@ -195,6 +195,7 @@ export async function resolveLaunch(args: {
     cwd: effectiveCwd,
     // The mode this turn really runs at, its ceiling applied.
     full: turnPermissionMode(session) === 'bypassPermissions',
+    sessionId,
   });
   const agentFileHeld = folderConfig.held.includes('manifest');
   // Never a silent switch off the runtime the agent is set to (DOR-3459).
@@ -594,6 +595,7 @@ export async function resolveLaunch(args: {
     agentName: agentDisplayName ?? undefined,
     home: turnAgentPath ?? undefined,
     cwd: effectiveCwd,
+    sessionId,
   });
   // A credits turn's endpoint, in the launch's own settings (see above).
   applyCreditsSettingsEnv(sdkOptions, creditsSettings);

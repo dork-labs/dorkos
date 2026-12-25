@@ -255,12 +255,26 @@ function remoteActivity(
   };
 }
 
+/** Whether a runtime acts on its own run, which the space's run record says has no agent. */
+function actsForAgentlessRun(record: ComputerRecord, { run }: RecordContext): boolean {
+  const { actor } = record;
+  return (
+    actor.kind === 'runtime' &&
+    run !== undefined &&
+    run.agentId === null &&
+    run.runtime === actor.runtime
+  );
+}
+
 /**
- * One Full-autonomy action's Activity line, by the record's agent.
+ * One Full-autonomy action's Activity line, by the record's agent, called
+ * what a person named it (`displayName`), else its name. A runtime may act
+ * only on its own run that has no agent, as the space's run record says: the
+ * line then reads "An agent", never a person.
  *
  * @param record - The checked record; its chat is the action's chat.
  * @param ports - The registered ports.
- * @param ctx - Whether the record came from this Mac's own sink.
+ * @param ctx - The run it was checked against, and whether it came from this Mac's own sink.
  * @returns Whether it was written.
  */
 export function writeFullAction(
@@ -270,7 +284,7 @@ export function writeFullAction(
 ): boolean {
   const fullAction = portOf(ports, 'fullAction', record.kind);
   const agent = agentOfRecord(record, ports);
-  if (!agent) return false;
+  if (!agent && !actsForAgentlessRun(record, ctx)) return false;
   const { kind: _kind, actor: _actor, at: _at, runId: _runId, chatId, ...action } = record;
   const did = shownText(action.did, ctx);
   const limit = shownText(action.limit, ctx);
@@ -281,8 +295,7 @@ export function writeFullAction(
     did,
     limit,
     ...(action.summary !== undefined ? { summary } : {}),
-    agentPath: agent.path,
-    agentName: agent.name,
+    ...(agent ? { agentPath: agent.path, agentName: agent.displayName ?? agent.name } : {}),
     ...(chatId !== undefined ? { sessionId: chatId } : {}),
   });
   return true;

@@ -662,7 +662,7 @@ export class OpenCodeRuntime implements AgentRuntime {
         directory,
         controller.signal.aborted ? undefined : connectorInjection,
         agentPath ?? null,
-        opts?.full === true
+        { full: opts?.full === true, sessionId }
       );
       if (opts?.packageCommand && !command) throw new PackageCommandUnavailableError();
       if (connectorInjection && !mcpResult.connectorApplied) {

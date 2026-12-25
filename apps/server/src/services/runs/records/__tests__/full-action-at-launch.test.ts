@@ -31,7 +31,7 @@ let writers: RecordWriters;
 const fullAction = vi.fn();
 
 /** A Claude Code run of `chat` for `agentId`, put straight into `status`, owned by `epoch`. */
-function runOf(chat: string, status: RunStatus, agentId = AGENT, epoch = EPOCH) {
+function runOf(chat: string, status: RunStatus, agentId: string | null = AGENT, epoch = EPOCH) {
   const run = store.create({ chatKey: chat, status: 'queued', openedBy: 'caller', origin: null });
   db.update(turnRuns)
     .set({ status, agentId, runtime: 'claude-code', ownerEpoch: epoch })
@@ -87,5 +87,40 @@ describe('a Full launch’s line on its starting run', () => {
     expect(write(line('starting', OTHER_AGENT))).toBe(false);
     expect(write(line('ended'))).toBe(false);
     expect(fullAction).not.toHaveBeenCalled();
+  });
+
+  it('calls the agent what a person named it', () => {
+    setRecordPorts({
+      agentOf: () => ({ name: 'demo-agent', displayName: 'Demo Day', path: '/agents/demo' }),
+    });
+    expect(write(line('starting'))).toBe(true);
+    expect(fullAction).toHaveBeenCalledWith(expect.objectContaining({ agentName: 'Demo Day' }));
+  });
+});
+
+describe('a Full line on a run with no agent (Security B1)', () => {
+  const runtime = { kind: 'runtime', runtime: 'claude-code' } as const;
+
+  it('is written by its runtime and names nobody', () => {
+    const run = runOf('chat-agentless', 'started', null);
+    const record = { ...line('started'), runId: run.id, chatId: run.sessionId, actor: runtime };
+    expect(write(record as ComputerRecord)).toBe(true);
+    const written = fullAction.mock.calls[0]![0] as Record<string, unknown>;
+    expect(written).not.toHaveProperty('agentName');
+    expect(written).not.toHaveProperty('agentPath');
+  });
+
+  it('is refused on a run that has an agent, and from another runtime', () => {
+    expect(write({ ...line('started'), actor: runtime } as ComputerRecord)).toBe(false);
+    const run = runOf('chat-other-runtime', 'started', null);
+    const other = { kind: 'runtime', runtime: 'codex' } as const;
+    const record = { ...line('running'), runId: run.id, chatId: run.sessionId, actor: other };
+    expect(write(record as ComputerRecord)).toBe(false);
+    expect(fullAction).not.toHaveBeenCalled();
+  });
+
+  it('is refused with no run to check it against', () => {
+    const { runId: _runId, ...record } = line('started');
+    expect(write({ ...record, actor: runtime } as ComputerRecord)).toBe(false);
   });
 });

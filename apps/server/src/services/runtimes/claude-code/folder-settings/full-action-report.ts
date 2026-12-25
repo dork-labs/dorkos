@@ -6,8 +6,9 @@
  * The space side writes the row (`recordFullAction`), naming the agent from
  * its own directory by the record's actor, so this computer code imports no
  * Activity writer and nothing from `core/turn-power`. The record rides the
- * chat's live run, whose agent is the actor: with no live run, or a run with
- * no agent, no row is written, and that is logged once per chat.
+ * chat's live run, whose agent is the actor, or its runtime when the run has
+ * no agent: the row then says "An agent". With no live run no row is written,
+ * and that is logged once per chat.
  *
  * @module services/runtimes/claude-code/folder-settings/full-action-report
  */
@@ -38,9 +39,10 @@ const report = runRecordProducer(FULL_ACTIONS, ['full_action'], (line, data) =>
  *
  * @param chatId - The chat the launch runs in.
  * @param line - What it did and the limit it went past.
+ * @returns Whether the line was sent; not when the chat has no live run.
  */
-export function reportFullAction(chatId: string, line: FullActionLine): void {
-  report(chatId, ({ runId, actor, at }) => ({
+export function reportFullAction(chatId: string, line: FullActionLine): boolean {
+  return report(chatId, ({ runId, actor, at }) => ({
     kind: 'full_action',
     actor,
     at,

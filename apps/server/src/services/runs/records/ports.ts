@@ -23,6 +23,8 @@ import type { TurnRun } from '../run-types.js';
 export interface RecordAgent {
   /** What to call it. */
   name: string;
+  /** What a person called it, when they did: a Full-autonomy line's name for it. */
+  displayName?: string;
   /** Its home folder. */
   path: string;
 }

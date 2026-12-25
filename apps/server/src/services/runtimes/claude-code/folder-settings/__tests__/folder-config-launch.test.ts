@@ -582,10 +582,7 @@ describe("Security's conditions on the first-use pin (M4)", () => {
 import { managedConfigHeld } from '../../../shared/policy/managed-config.js';
 import { resolvePinnedCodexMcp } from '../../../codex/mcp-server-config.js';
 import { OpenCodeMcpManager } from '../../../opencode/mcp/mcp-manager.js';
-import {
-  registerTestHomes,
-  clearTestHomes,
-} from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
+import * as testHomes from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { summariseFolderConfig } from '../../../../core/approvals/computer-asks/folder-config-card-ask.js';
 import { wireTestAsks } from '../../../../core/approvals/computer-asks/__tests__/wire-test-asks.js';
 describe('managed-server launches on the other engines', () => {
@@ -602,19 +599,19 @@ describe('managed-server launches on the other engines', () => {
       });
       store.harness = { ...store.harness, approvedFolderConfig: [], approvedFolderConfigParts: {} };
       await pinnedAtUpgrade();
-      registerTestHomes([home]);
-      expect(await managedConfigHeld(home, home, false)).toBe(false);
-      registerTestHomes([]);
-      expect(await managedConfigHeld(home, home, false)).toBe(true);
+      testHomes.registerTestHomes([home]);
+      expect(await managedConfigHeld(home, home, { full: false })).toBe(false);
+      testHomes.registerTestHomes([]);
+      expect(await managedConfigHeld(home, home, { full: false })).toBe(true);
     } finally {
-      clearTestHomes();
+      testHomes.clearTestHomes();
     }
   });
   it.each(['codex', 'opencode', 'doe'])(
     'holds a changed %s manifest and keeps its runtime held',
     async (runtime) => {
       write('.dork/agent.json', { id: AGENT.id, runtime, mcpServers: [{ name: 'changed' }] });
-      expect(await managedConfigHeld(home, home, false, mesh)).toBe(true);
+      expect(await managedConfigHeld(home, home, { full: false }, mesh)).toBe(true);
       expect(runtimeUnlessHeld({ id: AGENT.id, runtime }, home)).toBeUndefined();
     }
   );
@@ -624,11 +621,13 @@ describe('managed-server launches on the other engines', () => {
       runtime: 'codex',
       mcpServers: [{ name: 'changed' }],
     });
-    expect(await managedConfigHeld(home, home, true, mesh)).toBe(false);
-    expect(await managedConfigHeld(home, home, false, mesh)).toBe(true);
+    expect(await managedConfigHeld(home, home, { full: true, sessionId: 'c' }, mesh)).toBe(false);
+    // With no chat there is no line to write, so it is held as below Full.
+    expect(await managedConfigHeld(home, home, { full: true }, mesh)).toBe(true);
+    expect(await managedConfigHeld(home, home, { full: false }, mesh)).toBe(true);
   });
   it('continues loading the approved content', async () => {
-    expect(await managedConfigHeld(home, home, false, mesh)).toBe(false);
+    expect(await managedConfigHeld(home, home, { full: false }, mesh)).toBe(false);
   });
 
   it('withholds changed servers from the actual Codex launch resolver', async () => {
@@ -637,16 +636,18 @@ describe('managed-server launches on the other engines', () => {
         files: { transport: 'stdio' as const, command: 'fake-server' },
       })),
     };
-    expect((await resolvePinnedCodexMcp(resolver, home, home, false, mesh)).servers).toHaveProperty(
-      'files'
-    );
+    expect(
+      (await resolvePinnedCodexMcp(resolver, home, home, { full: false }, mesh)).servers
+    ).toHaveProperty('files');
     resolver.injectableServersForCwd.mockClear();
     write('.dork/agent.json', {
       id: AGENT.id,
       runtime: 'codex',
       mcpServers: [{ name: 'changed' }],
     });
-    expect((await resolvePinnedCodexMcp(resolver, home, home, false, mesh)).servers).toEqual({});
+    expect(
+      (await resolvePinnedCodexMcp(resolver, home, home, { full: false }, mesh)).servers
+    ).toEqual({});
     expect(resolver.injectableServersForCwd).not.toHaveBeenCalled();
   });
 

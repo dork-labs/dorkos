@@ -62,7 +62,12 @@ export async function assembleDoeHost(options: DoeHostOptions) {
   if (resolution.kind === 'refused') throw new Error('This turn cannot act as that agent.');
   const agentPath = options.agentPath ?? homeOf(resolution);
   const agentToAgent = loadsAgentToAgentTools(!!(agentPath && options.mesh?.getByPath(agentPath)));
-  const held = await managedConfigHeld(agentPath, options.cwd, options.full === true, options.mesh);
+  const held = await managedConfigHeld(
+    agentPath,
+    options.cwd,
+    { full: options.full === true, sessionId: options.sessionId },
+    options.mesh
+  );
   const protectedRoots = turnProtectedRoots(options.cwd, agentPath, options.mesh);
   const mcp = await assembleDoeMcp({
     agentPath,
