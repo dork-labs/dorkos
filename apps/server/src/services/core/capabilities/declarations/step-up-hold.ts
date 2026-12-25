@@ -33,7 +33,9 @@ import type { CapabilityHandlerContext } from '../registry.js';
  * the registry verified, and the approval the gate granted just before the hold. On MCP and
  * in-process calls `request` is absent, so a hold that reads it (`readsRequest`) holds the call
  * without asking `when`. Never read `request.accountOwner` in a hold: reading it marks a refusal
- * for want of the person's session (`routes/capability-dispatch.ts`).
+ * for want of the person's session (`routes/capability-dispatch.ts`). The one exception is a hold
+ * with `http.stepUp.recheck: 'account-owner'`: it holds only the owner's own calls, so it asks
+ * who is calling on every call, as the hand routes it replaced did.
  */
 export type HoldCall = Readonly<
   Pick<CapabilityHandlerContext, 'request' | 'identity' | 'approval'>
@@ -93,6 +95,11 @@ export interface StepUpStatement {
   readonly input: unknown;
   /** The sheet's sentence, which the audit log keeps too. */
   readonly reason: string;
+  /**
+   * The step-up kind this call holds as, for a hold that declares `actions`: one of them. A
+   * hold that declares `action` names none here.
+   */
+  readonly action?: StepUpActionKind;
   /** Quiet extra lines for the sheet only, each secret named, never shown. */
   readonly notes?: readonly string[];
   /** The notes to look at twice. Each one is in `notes` too. */
@@ -121,6 +128,12 @@ export interface CapabilityStepUpHold<Input = unknown> extends HoldDecision<Inpu
    * `holdCredentialSave` always holds `connection.credential`.
    */
   readonly action?: StepUpActionKind;
+  /**
+   * For a `hold` that holds different changes as different kinds (a chat connection's save:
+   * who may reach it, a person's setting, or a typed key), the closed set its statement picks
+   * from, one per call (`StepUpStatement.action`). Never beside `action`.
+   */
+  readonly actions?: readonly StepUpActionKind[];
   /**
    * A call `when` lets through tries its write first, and the handler holds it when the write
    * refuses for want of a confirm (`try-first.ts`). Requires `when`.
@@ -197,10 +210,24 @@ export function assertStepUpHold(
   if (capability.surfaces.mcp !== undefined) {
     fail('declares http.stepUp, so it has no MCP surface');
   }
+  if (hold!.actions !== undefined) {
+    if (stepUp.kind !== 'hold') fail('picks its step-up kind per call, so it holds as `hold`');
+    if (hold!.action !== undefined) fail('names one step-up kind or a set of them: not both');
+    if (hold!.actions!.length < 2) fail('picks its step-up kind per call, from at least two');
+  }
   if (stepUp.kind === 'hold') {
     if (stepUp.subject !== undefined) fail('holds with no front-door bar, so it names no subject');
-    if (http!.callerBar === undefined) fail('holds with no front-door bar, so it has a caller bar');
-    if (hold!.action === undefined) fail('holds a change, so it names its step-up kind');
+    if (stepUp.recheck === 'account-owner') {
+      if (http!.callerBar !== undefined) fail('rechecks the owner on the confirm: no caller bar');
+      if (http!.accountOwnerCopy === undefined) {
+        fail('rechecks the owner on the confirm, so it words that refusal (accountOwnerCopy)');
+      }
+    } else if (http!.callerBar === undefined) {
+      fail('holds with no front-door bar, so it has a caller bar or rechecks the owner');
+    }
+    if (hold!.action === undefined && hold!.actions === undefined) {
+      fail('holds a change, so it names its step-up kind');
+    }
     return;
   }
   const subjects = [stepUp.subject, ...(stepUp.subjects ?? [])];

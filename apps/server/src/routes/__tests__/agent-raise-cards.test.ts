@@ -39,6 +39,7 @@ import type { AdapterManager } from '../../services/relay/adapter-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createApprovalsRoutes } from '../approvals.js';
 import { createAdapterRoutes } from '../relay-adapters.js';
+import { relayConnectionWritesGroup } from './relay-connection-writes-group.js';
 import { chatRouteAgentCard } from '../relay-binding-agent-card.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
@@ -94,6 +95,8 @@ function app(ingress: 'own-tunnel' | 'lan' | 'desk' = 'own-tunnel') {
             },
           }
         ),
+        // Saving a connection is on the mount, with the owner's card for an agent (DOR-4978).
+        relayConnectionWritesGroup(manager),
         {
           path: '/api/relay',
           routes: createAdapterRoutes({ adapterManager: manager as unknown as AdapterManager }),

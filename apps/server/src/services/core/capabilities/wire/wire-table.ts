@@ -132,6 +132,17 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'relay.ignore_unclaimed_chat',
   'relay.block_unclaimed_chat',
   'relay.leave_unclaimed_chat',
+  'relay.test_connection',
+  'relay.add_connection',
+  'relay.save_connection',
+  'relay.confirm_connection_settings',
+  'relay.unconfirm_connection_settings',
+  'relay.turn_on_connection',
+  'relay.turn_off_connection',
+  'relay.reload_connections',
+  'relay.add_mailbox',
+  'relay.remove_connection',
+  'relay.remove_dead_letters',
 ]);
 
 /** What the home does with one call from an agent computer. */

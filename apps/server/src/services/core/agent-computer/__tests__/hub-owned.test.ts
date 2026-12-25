@@ -6,7 +6,12 @@
  *
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Hono } from 'hono';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiEnv } from '../../../../http/api-chain.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
 const role = vi.hoisted(() => ({ value: 'agent-computer' as Role }));
@@ -24,8 +29,26 @@ const { composeCapabilityRegistryForDocs } =
 const { CapabilityGateRefusal } = await import('../../capabilities/tier-enforcement.js');
 const { gateViewOf } = await import('../../capabilities/declarations/gate-action.js');
 const { composeRegistry } = await import('../../capabilities/registry.js');
+const { createCapabilitiesInvokeRoutes } =
+  await import('../../../../routes/capabilities-invoke.js');
+const { initConfigManager } = await import('../../config-manager.js');
 const { relaySettingsAgentToolsDomain } =
   await import('../../../relay/agent-tools/relay-settings-capabilities.js');
+
+/** Relay's connection, mailbox and dead letter writes, each with input its schema takes. */
+const RELAY_WRITES: [string, Record<string, unknown>][] = [
+  ['relay.test_connection', { type: 'webhook', config: {} }],
+  ['relay.add_connection', { type: 'webhook', id: 'c-1', config: {} }],
+  ['relay.save_connection', { id: 'c-1', config: {} }],
+  ['relay.confirm_connection_settings', { id: 'c-1', fingerprint: 'fp' }],
+  ['relay.unconfirm_connection_settings', { id: 'c-1' }],
+  ['relay.turn_on_connection', { id: 'c-1' }],
+  ['relay.turn_off_connection', { id: 'c-1' }],
+  ['relay.reload_connections', {}],
+  ['relay.add_mailbox', { subject: 'made.up' }],
+  ['relay.remove_connection', { id: 'c-1' }],
+  ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
+];
 
 /** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */
 function everyAction() {
@@ -36,6 +59,14 @@ function everyAction() {
     tier: c.tier,
   }));
 }
+
+// The owner bar reads the login setting: a throwaway config, login off.
+let home: string;
+beforeAll(() => {
+  home = mkdtempSync(join(tmpdir(), 'dorkos-hub-owned-'));
+  initConfigManager(home);
+});
+afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 beforeEach(() => {
   role.value = 'agent-computer';
@@ -157,7 +188,7 @@ describe('the gates that run actions', () => {
   // The A1 train's doors (DOR-4978): the invoke route is open on an agent computer, so the
   // waiting-chats answers and the mini app rescans are named by their own ids. The code
   // AGENT_COMPUTER_HUB_OWNED is the HTTP gate's; here it is the same unapprovable refusal.
-  it.each([
+  it.each<[string, Record<string, unknown>, string]>([
     ['relay.ignore_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['relay.block_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['relay.leave_unclaimed_chat', { id: 'c-1' }, 'connections'],
@@ -167,6 +198,12 @@ describe('the gates that run actions', () => {
     // Changing and widening a chat route (A1 ruling R6): the hub's connections.
     ['relay.update_binding', { id: 'b-1', label: 'Renamed' }, 'connections'],
     ['relay.widen_binding', { bindingId: 'b-1', canInitiate: true }, 'connections'],
+    // Relay's connection, mailbox and dead letter writes.
+    ...RELAY_WRITES.map(([id, input]): [string, Record<string, unknown>, string] => [
+      id,
+      input,
+      'connections',
+    ]),
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();
@@ -179,6 +216,32 @@ describe('the gates that run actions', () => {
       approvable: false,
       message: `This is an agent computer. Only its hub changes its ${what}.`,
     });
+  });
+
+  // Read from the registry, so a relay write added later is held to it too.
+  it('an agent computer can’t run a relay write by id', async () => {
+    const registry = composeCapabilityRegistryForDocs();
+    const app = new Hono<ApiEnv>();
+    app.route('/', createCapabilitiesInvokeRoutes(registry));
+    const headers = { 'x-dorkos-agent': 'made-up-token' };
+    const writes = registry.capabilities.filter(
+      ({ id, tier }) => id.startsWith('relay.') && tier !== 'observe'
+    );
+    expect(writes.length).toBeGreaterThan(9);
+    const open: string[] = [];
+    for (const { id } of writes) {
+      const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);
+      const res = await app.request(
+        `/${id}/invoke`,
+        { method: 'POST', headers },
+        { incoming: { headers, socket: { remoteAddress: '127.0.0.1' } } }
+      );
+      if (!(refusal instanceof CapabilityGateRefusal) || res.status !== 403) open.push(id);
+    }
+    // `relay.notify_user`: it sends a message and changes no connection. The chat's own
+    // permission to start conversations still decides. A new relay write fails here until
+    // someone decides on it.
+    expect(open).toEqual(['relay.notify_user']);
   });
 
   // A service being off is a fact about this server, like the hub's rule, and comes after it:

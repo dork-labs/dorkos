@@ -30,6 +30,7 @@ import {
   type CapabilityStepUpHold,
   type HoldCall,
   type HoldDecision,
+  type StepUpStatement,
 } from './step-up-hold.js';
 import type { CapabilityHandlerContext } from '../registry.js';
 
@@ -302,6 +303,25 @@ export async function requireConfirmation(
 }
 
 /**
+ * The step-up kind one held call names: the hold's own, or, for a hold that picks per call, the
+ * one its statement picked, which must be one of its declared set.
+ *
+ * @param hold - The step-up declaration.
+ * @param picked - What the statement picked, if anything.
+ * @throws When a hold that picks per call picked nothing or something off its set.
+ */
+function stepUpActionOf(
+  hold: CapabilityStepUpHold,
+  picked: StepUpStatement['action']
+): StepUpActionKind | undefined {
+  if (hold.actions === undefined) return hold.action;
+  if (picked === undefined || !hold.actions.includes(picked)) {
+    throw new Error('A step-up hold picked a kind off its declared set.');
+  }
+  return picked;
+}
+
+/**
  * The refusal that holds one call, built from its capability's own declaration: a
  * {@link ConfirmFirstRequired} with its sheet (its `heldState` sealed), or a
  * {@link StepUpRequired} with its statement (likewise).
@@ -321,11 +341,11 @@ export async function heldRefusal(
 ): Promise<ConfirmFirstRequired | StepUpRequired> {
   if (!('bar' in hold)) {
     // The state read stays on the server, sealed; the refusal carries only what the sheet shows.
-    const { heldState, ...shown } = await hold.statement(deps, parsed, call);
+    const { heldState, action, ...shown } = await hold.statement(deps, parsed, call);
     return new StepUpRequired(
       hashApprovalInput(parsed),
       shown,
-      hold.action,
+      stepUpActionOf(hold, action),
       heldState === undefined ? undefined : sealHeldState(heldState)
     );
   }

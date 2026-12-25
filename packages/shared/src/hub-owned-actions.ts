@@ -76,6 +76,19 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.ignore_unclaimed_chat', 'connections'],
   ['relay.block_unclaimed_chat', 'connections'],
   ['relay.leave_unclaimed_chat', 'connections'],
+  // Relay's other writes (DOR-4978): the hub's connections, so an agent on an agent computer
+  // can't run them by id, as it can't on their REST paths.
+  ['relay.test_connection', 'connections'],
+  ['relay.add_connection', 'connections'],
+  ['relay.save_connection', 'connections'],
+  ['relay.confirm_connection_settings', 'connections'],
+  ['relay.unconfirm_connection_settings', 'connections'],
+  ['relay.turn_on_connection', 'connections'],
+  ['relay.turn_off_connection', 'connections'],
+  ['relay.reload_connections', 'connections'],
+  ['relay.add_mailbox', 'connections'],
+  ['relay.remove_connection', 'connections'],
+  ['relay.remove_dead_letters', 'connections'],
 ]);
 
 /**

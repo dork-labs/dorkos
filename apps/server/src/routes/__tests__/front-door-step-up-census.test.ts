@@ -154,7 +154,8 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'local-browser-profiles.ts': 'Browser profiles retain their existing person checks.',
   'local-browser-profile-removal.ts': 'Only removes access.',
   'your-browser.ts': 'Browser handoff retains its existing person checks.',
-  'relay-adapter-http.ts': 'Chat connections retain their separate consent flow.',
+  'capability-request-facts.ts':
+    'Works out request facts for capability handlers and holds nothing: the person at this computer while no owner exists, which the chat connection writes read; they hold through the mount (`http.stepUp`).',
   'onboarding.ts':
     'Credits choices only while first run is open; closing first run removes this setup door.',
   'tasks-create-http.ts':
