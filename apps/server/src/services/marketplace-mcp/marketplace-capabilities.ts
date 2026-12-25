@@ -39,8 +39,11 @@ import {
 } from '../core/capabilities/capability-definition.js';
 import type { CapabilityDeps, CapabilityHandlerContext } from '../core/capabilities/index.js';
 import { unwrapMcpEnvelope } from '../core/capabilities/mcp-envelope.js';
-import { recordMarkCard, keptGateHolds } from '../core/turn-power/outsider-turn.js';
-import { markReasonOf } from '../core/approvals/mark-reason/mark-reason.js';
+import {
+  keptGateHolds,
+  markReasonOf,
+  recordMarkCard,
+} from '../core/turn-power/mark-record/card-reason.js';
 import { quoteSummaryValue } from '../core/approvals/index.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
 

@@ -16,7 +16,7 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { cannotAllowCard, incompletePackageLabel } from './approval-completeness.js';
 import { isAlwaysOffered } from './always-offered.js';
 import { withMarketplaceSummary, withServiceAction } from './approval-storable.js';
-import { withMarkReason } from './mark-reason/stored-mark-reason.js';
+import { withMarkReason } from './model/stored-mark-reason.js';
 import { extensionSourcePhrase } from './approval-summary.js';
 import { approvalStepUpHash } from './model/approval-step-up-binding.js';
 import { requestCodeForHash } from '../request-code/request-code.js';
@@ -110,7 +110,7 @@ function subjectOfRow(row: ApprovalRow): { subject?: PendingApproval['subject'] 
  *
  * @param row - The stored approval.
  * @param markNames - Whether this reader may have the names in the card's reason
- *   (`mark-reason/stored-mark-reason.ts`); the kinds alone otherwise.
+ *   (`model/stored-mark-reason.ts`); the kinds alone otherwise.
  * @param context - What the card reads live; see {@link ApprovalCardContext}.
  */
 export function toPendingApproval(

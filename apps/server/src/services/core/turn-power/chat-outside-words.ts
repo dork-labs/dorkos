@@ -121,6 +121,15 @@ export function noteSwitchCarry(
 }
 
 /**
+ * A chat's first id, which its own records are kept under: two ids with the same one are one chat.
+ *
+ * @param sessionId - The chat, by any id it answers to here.
+ */
+export function firstIdOf(sessionId: string): string {
+  return primaryOf(sessionId);
+}
+
+/**
  * Whether the "Outside text" switch let a read through in this turn (Record only or Off): the
  * turn holds nothing, but it is not clean. For what must never trust such a turn, never for a
  * gate: an agent it creates is not owner-made (spec `fewer-asks` §7.3), and a memory note it

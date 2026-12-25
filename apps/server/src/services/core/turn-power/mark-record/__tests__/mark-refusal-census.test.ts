@@ -120,8 +120,6 @@ const NOT_GATES: Record<string, string> = {
   'services/tasks/approvals/marked-schedules.ts': 'stores the marks and waits for a person',
   'services/core/permissions/existing-chats-raise.ts': 'computes whether an opening was marked',
   'services/core/permissions/chat-launch-marks.ts': 'computes a room launch’s marks',
-  'services/core/approvals/mark-reason/mark-reason.ts':
-    'words the line on a card a gate already raised; decides nothing',
   'services/core/operator/config-write.ts': 'stamps the mark on the config row',
   'services/core/operator/outside-words/outside-words-turn.ts': 'the check two gates ask',
   'routes/agents.ts': 'a marked agent’s new agent is made, only not recorded as owner-made',

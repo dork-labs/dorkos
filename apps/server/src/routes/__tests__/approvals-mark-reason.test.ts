@@ -5,7 +5,10 @@
  *
  * @vitest-environment node
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -13,14 +16,10 @@ import type { ApprovalMarkReason } from '@dorkos/shared/approval-schemas';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
+import { initConfigManager } from '../../services/core/config-manager.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { operatorAudience } from '../../services/notifications/notification-entitlement.js';
 import { createApprovalsRoutes } from '../approvals.js';
-
-// The `/api` chain's session gate reads the login setting: off, as on a fresh install.
-vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: vi.fn(() => undefined), set: vi.fn() },
-}));
 
 const NAMED: ApprovalMarkReason = {
   kind: 'reads',
@@ -43,6 +42,12 @@ let approvalId: string;
 let app: ReturnType<typeof target.mount>;
 const broadcast = vi.spyOn(eventFanOut, 'broadcast');
 
+// The `/api` chain's session gate reads the login setting: off, as on a fresh install.
+let dorkHome: string;
+beforeAll(() => {
+  dorkHome = mkdtempSync(path.join(os.tmpdir(), 'dork-mark-reason-'));
+  initConfigManager(dorkHome);
+});
 beforeEach(() => {
   broadcast.mockReset().mockImplementation(() => {});
   approvals = new ApprovalService(createTestDb());
@@ -55,7 +60,10 @@ beforeEach(() => {
   const routes = createApprovalsRoutes(approvals, { isLoginEnabled: () => false });
   app = target.mount(honoGroupListener({ path: '/api/approvals', routes }));
 });
-afterAll(() => vi.restoreAllMocks());
+afterAll(() => {
+  vi.restoreAllMocks();
+  rmSync(dorkHome, { recursive: true, force: true });
+});
 
 describe('the names in a card’s reason', () => {
   it('reach the person reading what waits', async () => {

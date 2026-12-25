@@ -15,7 +15,7 @@ import {
   configTrustedSourceStore,
   setTrustedSourceWrites,
 } from '../../../services/core/permissions/index.js';
-import { setMarkReasonAppNames } from '../../../services/core/approvals/mark-reason/mark-reason.js';
+import { setMarkReasonAppNames } from '../../../services/core/turn-power/mark-record/card-reason.js';
 import { serviceName } from '../../../services/connectors/execution/approval-card/service-action.js';
 import { connectionIsNarrowed } from '../../../services/core/turn-power/mark-record/trusted-sources.js';
 import {

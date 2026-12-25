@@ -40,7 +40,7 @@ import {
   recordMarkRefused,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
-import { carriedMarkReason } from '../../services/core/approvals/mark-reason/mark-reason.js';
+import { carriedMarkReason } from '../../services/core/turn-power/mark-record/card-reason.js';
 import { sourceName } from '../../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
 import { instructionFilesChangedSince } from '../../services/runtimes/shared/tools/cleared-file-reads.js';
 import { checkClaudeLaunchAccount } from '../../services/runtimes/claude-code/launch-account-check.js';

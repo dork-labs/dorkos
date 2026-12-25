@@ -19,7 +19,9 @@
  * server, only when it fits the trusted-source shapes; anything else a call could have put there
  * gives the kind alone. A path is never kept.
  *
- * @module services/core/approvals/mark-reason/mark-reason
+ * The gates that raise such a card, and record it, reach all of it here.
+ *
+ * @module services/core/turn-power/mark-record/card-reason
  */
 import {
   APPROVAL_MARK_READS_MAX,
@@ -32,21 +34,27 @@ import {
 import { TRUSTED_CODE_HOSTS } from '@dorkos/shared/permissions';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import { logger } from '../../../../lib/logger.js';
-import { primaryOf } from '../../../session/resolution/session-key-registry.js';
-import { turnLetOutsideTextThrough } from '../../turn-power/chat-outside-words.js';
-import { bridgedSenderVouched } from '../../turn-power/continuation-hold.js';
-import { turnStartedOutside } from '../../turn-power/mark-record/mark-record.js';
-import { trustedEntryNow } from '../../turn-power/mark-record/source-blocks.js';
-import { otherChatLetReadThrough } from '../../turn-power/mark-record/switch-reads.js';
-import { roomTurnReadOutsideWords } from '../../turn-power/outside-words.js';
-import { turnReadOutsideWords } from '../../turn-power/outsider-turn.js';
-import { lastTurnLevelOf } from '../../turn-power/turn-levels.js';
+import { firstIdOf, turnLetOutsideTextThrough } from '../chat-outside-words.js';
+import { bridgedSenderVouched } from '../continuation-hold.js';
+import { turnStartedOutside } from './mark-record.js';
+import { trustedEntryNow } from './source-blocks.js';
+import { otherChatLetReadThrough } from './switch-reads.js';
+import { roomTurnReadOutsideWords } from '../outside-words.js';
+import { turnReadOutsideWords } from '../outsider-turn.js';
+import { lastTurnLevelOf } from '../turn-levels.js';
 import {
   chatEverSources,
   chatReadSources,
   chatStartSources,
   turnStart,
-} from '../../turn-power/turn-start-marks.js';
+} from '../turn-start-marks.js';
+
+export {
+  keptGateHolds,
+  recordMarkCard,
+  recordMarkRefused,
+  turnReadOutsideWords,
+} from '../outsider-turn.js';
 
 /** DorkOS can't tell what the agent read. */
 const UNKNOWN: ApprovalMarkReason = Object.freeze({ kind: 'unknown' });
@@ -180,14 +188,14 @@ export function markReasonOf(turn: MarkReasonTurn, teamWriteWhy?: unknown): Appr
   try {
     if (teamWriteWhy !== undefined) return teamWriteReason(teamWriteWhy);
     const named = turn.sessionIds.filter((id): id is string => typeof id === 'string' && id !== '');
-    if (new Set(named.map(primaryOf)).size !== 1) return UNKNOWN;
+    if (new Set(named.map(firstIdOf)).size !== 1) return UNKNOWN;
     // The turn's own level, never one read off the agent's other running turns.
     const placed = named.filter((id) => lastTurnLevelOf(id) !== undefined);
     const chat = placed.find((id) => turnReadOutsideWords(id, turn.agentPath));
     if (chat !== undefined) return ownHoldReason(chat, turn.agentPath);
     const quiet = placed[0];
     if (quiet === undefined) return UNKNOWN;
-    return turn.agentPath !== undefined && otherChatLetReadThrough(primaryOf(quiet), turn.agentPath)
+    return turn.agentPath !== undefined && otherChatLetReadThrough(firstIdOf(quiet), turn.agentPath)
       ? { kind: 'other-chat' }
       : UNKNOWN;
   } catch (err) {

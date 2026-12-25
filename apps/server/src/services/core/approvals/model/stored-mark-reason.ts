@@ -1,12 +1,12 @@
 /**
- * A card's reason (`mark-reason.ts`) as its row keeps it, and as each reader gets it.
+ * A card's reason (`turn-power/mark-record/card-reason.ts`) as its row keeps it, and as each reader gets it.
  *
  * A reason that can't be stored or read back is `unknown`, so it never costs the card. Names (an
  * app, a host, a repo, a server) go only to a reader the caller says may have them: the person's
  * live event and the person's own read (`operatorAudience`). Every other reader, and every
  * surface that doesn't ask, gets the kinds alone.
  *
- * @module services/core/approvals/mark-reason/stored-mark-reason
+ * @module services/core/approvals/model/stored-mark-reason
  */
 import {
   StoredApprovalMarkReasonSchema,

@@ -3,6 +3,7 @@ covers:
   - 'feat(approvals): a card can keep why it asks when outside text caused it'
   - 'feat(approvals): work out why a card asks when it is raised, and give names only to the person'
   - 'feat(approvals): every card outside text caused says why, in one line'
+  - 'refactor(approvals): keep why a card asks beside the marks it reads'
 ---
 
 ### Added

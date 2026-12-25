@@ -116,10 +116,11 @@ import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissi
 import { isTrustedCaller } from './trusted-caller.js';
 import { nobodyToAskMessage, turnHasNobodyToAsk } from '../turn-power/full-autonomy.js';
 import {
+  markReasonOf,
   recordMarkCard,
   recordMarkRefused,
   turnReadOutsideWords,
-} from '../turn-power/outsider-turn.js';
+} from '../turn-power/mark-record/card-reason.js';
 import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
 import { cardNotesOutsideWords } from './marked-turn-holds.js';
 import { blockedLimitMessage } from './blocked-limit-message.js';
@@ -159,8 +160,11 @@ import {
   REVOKED_ACCESS_MESSAGE,
 } from './approval-wording.js';
 import type { SpendAsk } from './spend-permission.js';
-import { detailFor, markReasonField, requesterLabel } from './approval-card/card-fields.js';
-import { describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
+import {
+  describeGatedAttempt,
+  detailFor,
+  requesterLabel,
+} from './approval-card/gated-attempt-sentence.js';
 import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
 
 export { describeGatedAttempt };
@@ -872,7 +876,11 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
    * and is built inline below, so the compiler now keeps the two apart.
    */
   // A card the turn's mark raised, recorded with the reads that caused it (spec `fewer-asks` §5.2).
-  const markTurn = { sessionId: requestingSession?.sessionId, agentPath: identity?.agentPath };
+  const markTurn = {
+    sessionId: requestingSession?.sessionId,
+    sessionIds: [requestingSession?.sessionId, connectorAuthority?.sessionId],
+    agentPath: identity?.agentPath,
+  };
   const markCaused =
     permission?.forOutsideWords === true || serviceAction?.keptCardBecause === 'outside-words';
   const ask = (reason: FreshAskReason, note?: string): TierEnforcementDecision => {
@@ -939,8 +947,9 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
         area: permission?.area ?? null,
         ...(blockedAsk && blockedRequest ? { blockedRequest } : {}),
         ...(callRaisesPermissions(action, input) ? { raisesPermissions: true } : {}),
-        // Why it asks, for a card the mark raised (spec `fewer-asks` §8.4).
-        ...(markCaused ? markReasonField(request) : {}),
+        // Why it asks, for a card the mark raised (spec `fewer-asks` §8.4). A connector call that
+        // came with its principal alone names its chat there.
+        ...(markCaused ? { markReason: markReasonOf(markTurn, permission?.teamWriteWhy) } : {}),
         // Where to tell the answer, when the surface had a session at all. Not
         // read by any decision here — see the field's own docblock.
         ...(requestingSession ? { requestingSession } : {}),

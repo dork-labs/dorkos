@@ -125,7 +125,7 @@ export interface ApprovalRequestInput {
   passive?: boolean;
   /**
    * Why the card asks, when the turn's outside text is what made it ask
-   * (`mark-reason/mark-reason.ts`). Absent for a card nothing outside caused.
+   * (`turn-power/mark-record/card-reason.ts`). Absent for a card nothing outside caused.
    */
   markReason?: ApprovalMarkReason;
   /** A Marketplace card too long for `detail` (DOR-3070); see `storableMarketplaceCard`. */

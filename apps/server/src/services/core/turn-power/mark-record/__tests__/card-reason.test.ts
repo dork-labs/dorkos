@@ -32,15 +32,15 @@ import {
 } from '../../../capabilities/tier-enforcement.js';
 import { eventFanOut } from '../../../event-fan-out.js';
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
-import { setContinuationHoldDb } from '../../../turn-power/continuation-hold.js';
-import { resetChosenTurns } from '../../../turn-power/full-autonomy.js';
-import { resetLiveOutsiderTurns } from '../../../turn-power/live-outsider-turns.js';
-import { resetMarkRecord } from '../../../turn-power/mark-record/mark-record.js';
-import { noteSwitchRead } from '../../../turn-power/mark-record/switch-reads.js';
-import { noteRoomTurnWords } from '../../../turn-power/outside-words.js';
-import { markRunningTurnOutsider, recordTurnLevels } from '../../../turn-power/turn-levels.js';
-import { ApprovalService } from '../../index.js';
-import { markReasonOf, setMarkReasonAppNames } from '../mark-reason.js';
+import { setContinuationHoldDb } from '../../continuation-hold.js';
+import { resetChosenTurns } from '../../full-autonomy.js';
+import { resetLiveOutsiderTurns } from '../../live-outsider-turns.js';
+import { resetMarkRecord } from '../mark-record.js';
+import { noteSwitchRead } from '../switch-reads.js';
+import { noteRoomTurnWords } from '../../outside-words.js';
+import { markRunningTurnOutsider, recordTurnLevels } from '../../turn-levels.js';
+import { ApprovalService } from '../../../approvals/index.js';
+import { markReasonOf, setMarkReasonAppNames } from '../card-reason.js';
 
 const AGENT = {
   agentPath: '/agents/wren',

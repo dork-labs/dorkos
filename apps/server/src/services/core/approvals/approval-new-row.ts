@@ -11,7 +11,7 @@ import {
   storableServiceAction,
   storableMarketplaceCard,
 } from './approval-storable.js';
-import { storableMarkReason } from './mark-reason/stored-mark-reason.js';
+import { storableMarkReason } from './model/stored-mark-reason.js';
 import { renderRequesterLabel } from './approval-summary.js';
 import { approvalExpiresAt } from './passive-approval.js';
 
