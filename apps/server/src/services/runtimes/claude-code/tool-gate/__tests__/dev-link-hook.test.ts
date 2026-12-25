@@ -117,7 +117,6 @@ describe('dev-linked folder refusal', () => {
     const hook = createDevLinkHook(heldTestSession('dev-link-1'), {
       sessionId: 'dev-link-1',
       cwd: home,
-      agentHome: home,
       devLinkFolders: folders,
     });
     const reason = reasonOf(
@@ -134,7 +133,6 @@ describe('dev-linked folder refusal', () => {
     const hook = createDevLinkHook(CEILING as never, {
       sessionId: 'dev-link-2',
       cwd: work,
-      agentHome: home,
       devLinkFolders: folders,
     });
     expect(reasonOf(await answer(hook, 'Edit', path.join(slot, 'index.ts')))).toBeDefined();
@@ -146,7 +144,6 @@ describe('dev-linked folder refusal', () => {
     const hook = createDevLinkHook(heldTestSession('dev-link-note'), {
       sessionId: 'dev-link-note',
       cwd: home,
-      agentHome: home,
       devLinkFolders: folders,
     });
     expect(reasonOf(await answer(hook, 'Write', path.join(work, 'index.ts')))).toContain(
@@ -158,7 +155,6 @@ describe('dev-linked folder refusal', () => {
     const hook = createDevLinkHook(heldTestSession('dev-link-late'), {
       sessionId: 'dev-link-late',
       cwd: home,
-      agentHome: home,
       devLinkFolders: folders,
     });
     expect(await answer(hook, 'Write', path.join(work, 'index.ts'))).toEqual({});
@@ -179,7 +175,7 @@ describe('dev-linked folder refusal', () => {
     // Marked under the launch id after the runtime id is known.
     const hook = createDevLinkHook(
       heldTestSession('dev-link-ids-launch', { sdkSessionId: 'dev-link-ids-sdk' }),
-      { sessionId: 'dev-link-ids-launch', cwd: home, agentHome: home, devLinkFolders: folders }
+      { sessionId: 'dev-link-ids-launch', cwd: home, devLinkFolders: folders }
     );
     expect(await answer(hook, 'Write', path.join(work, 'index.ts'))).toEqual({});
     markRunningTurnOutsider('dev-link-ids-launch');
@@ -190,7 +186,6 @@ describe('dev-linked folder refusal', () => {
     const later = createDevLinkHook(session, {
       sessionId: 'dev-link-ids-launch-2',
       cwd: home,
-      agentHome: home,
       devLinkFolders: folders,
     });
     session.sdkSessionId = 'dev-link-ids-sdk-2';
@@ -209,7 +204,7 @@ describe('dev-linked folder refusal', () => {
     const recorded: Array<string | undefined> = [];
     const hook = createDevLinkHook(
       unreadable as never,
-      { sessionId: 'dev-link-unreadable', cwd: home, agentHome: home, devLinkFolders: folders },
+      { sessionId: 'dev-link-unreadable', cwd: home, devLinkFolders: folders },
       (call) => recorded.push(call.heldBy)
     );
     expect(reasonOf(await answer(hook, 'Write', path.join(work, 'index.ts')))).toContain(
@@ -226,7 +221,6 @@ describe('dev-linked folder refusal', () => {
       const hook = createDevLinkHook(CEILING as never, {
         sessionId: 'dev-link-case',
         cwd: home,
-        agentHome: home,
         devLinkFolders: folders,
       });
       const recased = path.join(work, 'index.ts').replace(/^\/(\w)/, (_m, c: string) => {
@@ -248,7 +242,6 @@ describe('dev-linked folder refusal', () => {
     const hook = createDevLinkHook(session as never, {
       sessionId: 'dev-link-next-turn',
       cwd: home,
-      agentHome: home,
       devLinkFolders: () => {
         const read = folders();
         reads.push(read);
@@ -270,7 +263,6 @@ describe('dev-linked folder refusal', () => {
     const hook = createDevLinkHook(session as never, {
       sessionId: 'dev-link-launch-unread',
       cwd: home,
-      agentHome: home,
       devLinkFolders: () => {
         calls += 1;
         return calls === 1 ? Promise.reject(new Error('unreadable')) : Promise.resolve([work]);
@@ -287,7 +279,6 @@ describe('dev-linked folder refusal', () => {
     const hook = createDevLinkHook(session as never, {
       sessionId: 'dev-link-launch-folder',
       cwd: home,
-      agentHome: home,
       devLinkFolders: folders,
     });
     delete session.turnPermissionCeiling;
@@ -301,7 +292,6 @@ describe('dev-linked folder refusal', () => {
     const hook = createDevLinkHook(CEILING as never, {
       sessionId: 'dev-link-alias',
       cwd: home,
-      agentHome: home,
       devLinkFolders: folders,
     });
     expect(reasonOf(await answer(hook, 'Write', path.join(alias, 'new', 'x.ts')))).toBeDefined();
@@ -312,7 +302,6 @@ describe('dev-linked folder refusal', () => {
     const open = createDevLinkHook(heldTestSession('dev-link-3'), {
       sessionId: 'dev-link-3',
       cwd: home,
-      agentHome: home,
       devLinkFolders: folders,
     });
     expect(await answer(open, 'Write', path.join(work, 'index.ts'))).toEqual({});
@@ -320,7 +309,6 @@ describe('dev-linked folder refusal', () => {
     const held = createDevLinkHook(CEILING as never, {
       sessionId: 'dev-link-4',
       cwd: home,
-      agentHome: home,
       devLinkFolders: folders,
     });
     expect(await answer(held, 'Write', path.join(home, 'notes.md'))).toEqual({});

@@ -25,7 +25,7 @@
  *
  * @module services/core/turn-power/turn-levels
  */
-import { chatMarkRose, followTurnRename, lateMarksOf, marksRose } from './running-turn-marks.js';
+import { chatMarkRose, followTurnRename, marksRose } from './running-turn-marks.js';
 import type {
   AgentRuntime,
   MessageOpts,
@@ -38,7 +38,6 @@ import {
   agentMarksRunning,
   applyTurnMarks,
   ceilingCarrying,
-  hasMarks,
   marksForTurn,
   marksHold,
   marksOfLevel,
@@ -56,7 +55,8 @@ import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { noteTurnHold } from './continuation-hold.js';
 import { noteChatTeammates, noteChatTurn } from './chat-row/chat-turn-record.js';
 import { aliasRoomTurnWords } from './outside-words.js';
-import { isOwnersCleanTurn, withHeldChatMark } from './held-chat-mark.js';
+import { isOwnersCleanTurn } from './held-chat-mark.js';
+import { markHeldChats } from './late-marks.js';
 import * as turnStarts from './turn-start-marks.js';
 import {
   endReadMark,
@@ -783,66 +783,6 @@ export function recordTurnLevels(
       )
     )
   );
-}
-
-/**
- * Outermost at the seam, so the level record and the marks both see it: a turn in a chat that
- * took in words DorkOS cannot vouch for carries the outsider mark until the owner's own clean
- * turn (`held-chat-mark.ts`, DOR-4515).
- */
-function markHeldChats(runtime: AgentRuntime): AgentRuntime {
-  return new Proxy(runtime, {
-    get(target, prop) {
-      if (
-        (prop === 'sendMessage' || prop === 'executeCommandIntent') &&
-        typeof target[prop] === 'function'
-      ) {
-        const start = (
-          target[prop] as (
-            id: string,
-            input: unknown,
-            opts?: MessageOpts
-          ) => AsyncGenerator<StreamEvent>
-        ).bind(target);
-        return (sessionId: string, input: unknown, opts?: MessageOpts) =>
-          start(sessionId, input, withLateMarks(sessionId, withHeldChatMark(sessionId, opts)));
-      }
-      const value = Reflect.get(target, prop, target);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-}
-
-/**
- * The options a turn is started with once a mark landed on its chat after the last turn let go of
- * its rules object: this turn carries it, whoever sent it, so the late mark is never lost
- * (Security's ruling A). A new options object, so it is not the owner's clean turn either.
- */
-function withLateMarks(sessionId: string, opts: MessageOpts | undefined): MessageOpts | undefined {
-  const late = lateMarksOf(primaryOf(sessionId))?.marks;
-  if (late === undefined || !hasMarks(late)) return opts;
-  const teammate = ceilingCarrying(late);
-  return {
-    ...opts,
-    ...(late.outsider === true
-      ? { carriedMarks: { ...opts?.carriedMarks, outsider: true as const } }
-      : {}),
-    // A record that lowers nothing, joined to whatever bound the turn was sent with.
-    ...(teammate !== undefined
-      ? { permissionCeiling: bothBounds(opts?.permissionCeiling, teammate) }
-      : {}),
-  };
-}
-
-/** Two ceilings as one list, every bound of which holds. */
-function bothBounds(
-  a: TurnPermissionCeiling | undefined,
-  b: TurnPermissionCeiling
-): TurnPermissionCeiling {
-  if (a === undefined) return b;
-  const list = (c: TurnPermissionCeiling) =>
-    (Array.isArray(c) ? c : [c]) as readonly TurnPermissionBound[];
-  return [...list(a), ...list(b)] as TurnPermissionCeiling;
 }
 
 /** The level record alone, which {@link recordTurnLevels} wraps in the marks. */

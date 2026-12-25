@@ -44,8 +44,6 @@ export interface DevLinkHookTurn {
   sessionId: string;
   /** The folder the turn stands in, for relative paths. */
   cwd: string;
-  /** The turn's agent's home, when it runs as one. */
-  agentHome: string | null | undefined;
   /** Every spelling of every dev-linked folder, read at each call. */
   devLinkFolders: () => Promise<readonly string[]>;
 }
@@ -63,7 +61,6 @@ export function createDevLinkHook(
   turn: DevLinkHookTurn,
   recordRefusal?: FileRefusalRecorder
 ): HookCallback {
-  const home = turn.agentHome ?? undefined;
   /** What holds the turn now, under either id it is known by, or `'unreadable'`. */
   const readHold = (): FolderHold | 'unreadable' | undefined => {
     try {
@@ -153,7 +150,7 @@ function devLinkMatcher(
  */
 export function heldFolderMatchers(
   session: HookSession,
-  turn: Omit<DevLinkHookTurn, 'devLinkFolders'>,
+  turn: Parameters<typeof ownExtensionsMatcher>[1],
   recordRefusal?: FileRefusalRecorder
 ): HookCallbackMatcher[] {
   return [
