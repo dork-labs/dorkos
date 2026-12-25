@@ -58,6 +58,11 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.list_held_back': 'outside',
   // "Check now" answers the source's whole listing, as `marketplace.browse` does (DOR-4978).
   'marketplace.create_source_refresh': 'outside',
+  // One package's check carries a newer version's notes and security summary, as
+  // `marketplace.check_updates` does; a dev link's preview carries the folder's own
+  // package text (its name, what it runs, its extensions), whoever wrote it (DOR-4978).
+  'marketplace.create_update_check': 'outside',
+  'marketplace.create_dev_link_preview': 'outside',
   // The provider's live catalog: service names and descriptions its publisher wrote.
   'connector.list_toolkits': 'outside',
   'connector.recommend': 'outside',

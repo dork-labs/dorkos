@@ -14,17 +14,9 @@ import { z } from 'zod';
 import type { DevLinkStatus } from '@dorkos/shared/marketplace-schemas';
 import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 import { CapabilityToolError } from '../core/capabilities/mcp-envelope.js';
-import { DevLinkError } from '../marketplace/dev-links/errors.js';
+import { DEV_LINK_PATH_MAX, DevLinkError } from '../marketplace/dev-links/errors.js';
 import type { DevLinkService, DevLinkTarget } from '../marketplace/dev-links/index.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
-
-/**
- * The longest folder path a dev link takes. Well under what an approval card
- * stores, so the card's description (which carries the path in full) always
- * fits, and shared with the HTTP route so neither door answers a long path
- * with a 500.
- */
-export const DEV_LINK_PATH_MAX = 1024;
 
 /** Input for `marketplace_link`. */
 export const LinkInputSchema = z.object({

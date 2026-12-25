@@ -2074,26 +2074,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/packages/{name}/update-checks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check one package for an update
-         * @description Advisory only: nothing is reinstalled. Updates are applied through `POST /api/marketplace/updates`, which shows what each new version runs first. A body with `apply` is refused (400).
-         */
-        post: operations["marketplace.create_update_check"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/marketplace/updates": {
         parameters: {
             query?: never;
@@ -2134,26 +2114,6 @@ export interface paths {
          * @description The person only: the same bar as deciding an approval card. An agent is refused, and with sign-in on, so is anything but a signed-in session (decide on the Review card instead). Send back `effects` and `bindsTo` exactly as listed; a package that changed since is not decided by it.
          */
         post: operations["marketplace.createHeldBackDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/dev-links/previews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Preview running a package from a folder
-         * @description Read-only. Names the package, the slot the link would take, an installed copy it would set aside, what the folder runs on its own, and the extensions it carries. A folder that cannot be linked answers with the reason.
-         */
-        post: operations["marketplace.create_dev_link_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3703,6 +3663,50 @@ export interface paths {
          *     Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
          */
         post: operations["marketplace.create_source_refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/dev-links/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview running a package from a folder
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Read-only. Names the package, the slot the link would take, an installed copy it would set aside, what the folder runs on its own, and the extensions it carries. A folder that cannot be linked answers with the reason.
+         */
+        post: operations["marketplace.create_dev_link_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/packages/{name}/update-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check one package for an update
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Advisory only: nothing is reinstalled. Updates are applied through `POST /api/marketplace/updates`, which shows what each new version runs first. A body with `apply` is refused (400). 502 when the package's git remote can't be reached.
+         */
+        post: operations["marketplace.create_update_check"];
         delete?: never;
         options?: never;
         head?: never;
@@ -34768,81 +34772,6 @@ export interface operations {
             };
         };
     };
-    "marketplace.create_update_check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    projectPath?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The check for the installation the name means in this scope */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        checks: {
-                            packageName: string;
-                            installedVersion: string;
-                            latestVersion: string;
-                            hasUpdate: boolean;
-                            marketplace: string;
-                            /** @enum {string} */
-                            status: "current" | "update-available" | "unknown";
-                            /** @enum {string} */
-                            installedVersionSource?: "package" | "index" | "commit";
-                            /** @enum {string} */
-                            latestVersionSource?: "package" | "index" | "commit";
-                            note?: string;
-                            needsDorkosVersion?: string;
-                            securityFixes?: {
-                                version: string;
-                                summary?: string;
-                            }[];
-                        }[];
-                    };
-                };
-            };
-            /** @description `invalid_request`: validation error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: package not installed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the package's git remote could not be reached, or its fetch failed */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "marketplace.check_updates": {
         parameters: {
             query?: {
@@ -35571,129 +35500,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "marketplace.create_dev_link_preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    path: string;
-                    /** @enum {string} */
-                    scope: "global" | "project";
-                    /** @description Required for, and only for, scope project. */
-                    projectPath?: string;
-                    /** @description Describe the link as setting an installed copy aside. */
-                    replaceInstalled?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description What linking would do */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        name: string;
-                        /** @enum {string} */
-                        type: "plugin" | "skill-pack";
-                        version?: string;
-                        path: string;
-                        /** @enum {string} */
-                        scope: "global" | "project";
-                        slot: string;
-                        replaces: {
-                            version: string;
-                        } | null;
-                        effects: {
-                            hooks: {
-                                event: string;
-                                matcher: string | null;
-                                command: string;
-                                source: string | null;
-                            }[];
-                            schedules: {
-                                name: string;
-                                cron: string | null;
-                                permissionMode: string;
-                                startsEnabled: boolean;
-                            }[];
-                            mcpServers: {
-                                name: string;
-                                transport: string;
-                                command: string | null;
-                                args: string[];
-                                url: string | null;
-                            }[];
-                            lspServers: {
-                                name: string;
-                                command: string;
-                                args: string[];
-                                when: string | null;
-                            }[];
-                            monitors: {
-                                name: string;
-                                command: string;
-                                args: string[];
-                                when: string | null;
-                            }[];
-                            executables: string[];
-                            skillTools: {
-                                source: string;
-                                skill: string;
-                                tools: string[];
-                                reason?: string;
-                            }[];
-                            /** @default [] */
-                            skillCommands: {
-                                source: string;
-                                skill: string;
-                                /** @enum {string} */
-                                form: "inline" | "block";
-                                command: string;
-                                usesArguments: boolean;
-                            }[];
-                        } | null;
-                        extensions: string[];
-                        /** @description The approval text for this folder as it reads now. Send it back as `expectedChange` when linking, so a folder that changed meanwhile is refused. */
-                        change: string;
-                    };
-                };
-            };
-            /** @description `invalid_request`: not linkable; `detail` says why */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `forbidden` (`detail` says why) or `outside_boundary`: outside the folders DorkOS may use */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`: the slot or the name is taken; `detail` says which */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -48282,6 +48088,330 @@ export interface operations {
                 };
             };
             /** @description `not_found`: source not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.create_dev_link_preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    path: string;
+                    /** @enum {string} */
+                    scope: "global" | "project";
+                    /** @description Required for, and only for, scope project. */
+                    projectPath?: string;
+                    /** @description Describe the link as setting an installed copy aside. */
+                    replaceInstalled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview running a package from a folder result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "plugin" | "skill-pack";
+                        version?: string;
+                        path: string;
+                        /** @enum {string} */
+                        scope: "global" | "project";
+                        slot: string;
+                        replaces: {
+                            version: string;
+                        } | null;
+                        effects: {
+                            hooks: {
+                                event: string;
+                                matcher: string | null;
+                                command: string;
+                                source: string | null;
+                            }[];
+                            schedules: {
+                                name: string;
+                                cron: string | null;
+                                permissionMode: string;
+                                startsEnabled: boolean;
+                            }[];
+                            mcpServers: {
+                                name: string;
+                                transport: string;
+                                command: string | null;
+                                args: string[];
+                                url: string | null;
+                            }[];
+                            lspServers: {
+                                name: string;
+                                command: string;
+                                args: string[];
+                                when: string | null;
+                            }[];
+                            monitors: {
+                                name: string;
+                                command: string;
+                                args: string[];
+                                when: string | null;
+                            }[];
+                            executables: string[];
+                            skillTools: {
+                                source: string;
+                                skill: string;
+                                tools: string[];
+                                reason?: string;
+                            }[];
+                            /** @default [] */
+                            skillCommands: {
+                                source: string;
+                                skill: string;
+                                /** @enum {string} */
+                                form: "inline" | "block";
+                                command: string;
+                                usesArguments: boolean;
+                            }[];
+                        } | null;
+                        extensions: string[];
+                        /** @description The approval text for this folder as it reads now. Send it back as `expectedChange` when linking, so a folder that changed meanwhile is refused. */
+                        change: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden` (`detail` says why) or `outside_boundary`: outside the folders DorkOS may use */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the project was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the slot or the name is taken; `detail` says which */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.create_update_check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    projectPath?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Check one package for an update result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        checks: {
+                            packageName: string;
+                            installedVersion: string;
+                            latestVersion: string;
+                            hasUpdate: boolean;
+                            marketplace: string;
+                            /** @enum {string} */
+                            status: "current" | "update-available" | "unknown";
+                            /** @enum {string} */
+                            installedVersionSource?: "package" | "index" | "commit";
+                            /** @enum {string} */
+                            latestVersionSource?: "package" | "index" | "commit";
+                            note?: string;
+                            needsDorkosVersion?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: package not installed */
             404: {
                 headers: {
                     [name: string]: unknown;

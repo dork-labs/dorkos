@@ -80,5 +80,9 @@ export function conformanceMountMoveSamples(
     },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
+    // No dev link service here, so the preview answers its own unavailable refusal.
+    'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
+    // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.
+    'marketplace.create_update_check': { name: 'nonexistent-conformance-pkg' },
   };
 }

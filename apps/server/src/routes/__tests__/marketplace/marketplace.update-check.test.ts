@@ -70,6 +70,8 @@ describe('POST /packages/:name/update-checks', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.detail).toBe("Some of those packages aren't installed here.");
+    // The names and paths it could not find ride along, as the hand route sent them.
+    expect(res.body).toMatchObject({ packageNames: ['ghost-plugin'], installPaths: [] });
     expect(h.updateFlow.run).not.toHaveBeenCalled();
   });
 

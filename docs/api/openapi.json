@@ -50906,167 +50906,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/marketplace/packages/{name}/update-checks": {
-      "post": {
-        "operationId": "marketplace.create_update_check",
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Check one package for an update",
-        "description": "Advisory only: nothing is reinstalled. Updates are applied through `POST /api/marketplace/updates`, which shows what each new version runs first. A body with `apply` is refused (400).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "name",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "projectPath": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The check for the installation the name means in this scope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "checks": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "packageName": {
-                            "type": "string"
-                          },
-                          "installedVersion": {
-                            "type": "string"
-                          },
-                          "latestVersion": {
-                            "type": "string"
-                          },
-                          "hasUpdate": {
-                            "type": "boolean"
-                          },
-                          "marketplace": {
-                            "type": "string"
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "current",
-                              "update-available",
-                              "unknown"
-                            ]
-                          },
-                          "installedVersionSource": {
-                            "type": "string",
-                            "enum": [
-                              "package",
-                              "index",
-                              "commit"
-                            ]
-                          },
-                          "latestVersionSource": {
-                            "type": "string",
-                            "enum": [
-                              "package",
-                              "index",
-                              "commit"
-                            ]
-                          },
-                          "note": {
-                            "type": "string"
-                          },
-                          "needsDorkosVersion": {
-                            "type": "string"
-                          },
-                          "securityFixes": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "version": {
-                                  "type": "string"
-                                },
-                                "summary": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "version"
-                              ]
-                            }
-                          }
-                        },
-                        "required": [
-                          "packageName",
-                          "installedVersion",
-                          "latestVersion",
-                          "hasUpdate",
-                          "marketplace",
-                          "status"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "checks"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: package not installed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the package's git remote could not be reached, or its fetch failed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "stable"
-      }
-    },
     "/api/marketplace/updates": {
       "post": {
         "tags": [
@@ -53604,409 +53443,6 @@
           }
         },
         "operationId": "marketplace.createHeldBackDecision",
-        "x-stability": "stable"
-      }
-    },
-    "/api/marketplace/dev-links/previews": {
-      "post": {
-        "operationId": "marketplace.create_dev_link_preview",
-        "tags": [
-          "Marketplace"
-        ],
-        "summary": "Preview running a package from a folder",
-        "description": "Read-only. Names the package, the slot the link would take, an installed copy it would set aside, what the folder runs on its own, and the extensions it carries. A folder that cannot be linked answers with the reason.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "path": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1024
-                  },
-                  "scope": {
-                    "type": "string",
-                    "enum": [
-                      "global",
-                      "project"
-                    ]
-                  },
-                  "projectPath": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Required for, and only for, scope project."
-                  },
-                  "replaceInstalled": {
-                    "type": "boolean",
-                    "description": "Describe the link as setting an installed copy aside."
-                  }
-                },
-                "required": [
-                  "path",
-                  "scope"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "What linking would do",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "name": {
-                      "type": "string"
-                    },
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "plugin",
-                        "skill-pack"
-                      ]
-                    },
-                    "version": {
-                      "type": "string"
-                    },
-                    "path": {
-                      "type": "string"
-                    },
-                    "scope": {
-                      "type": "string",
-                      "enum": [
-                        "global",
-                        "project"
-                      ]
-                    },
-                    "slot": {
-                      "type": "string"
-                    },
-                    "replaces": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "version": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "version"
-                      ]
-                    },
-                    "effects": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "hooks": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "event": {
-                                "type": "string"
-                              },
-                              "matcher": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "command": {
-                                "type": "string"
-                              },
-                              "source": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "event",
-                              "matcher",
-                              "command",
-                              "source"
-                            ]
-                          }
-                        },
-                        "schedules": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "name": {
-                                "type": "string"
-                              },
-                              "cron": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "permissionMode": {
-                                "type": "string"
-                              },
-                              "startsEnabled": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "name",
-                              "cron",
-                              "permissionMode",
-                              "startsEnabled"
-                            ]
-                          }
-                        },
-                        "mcpServers": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "name": {
-                                "type": "string"
-                              },
-                              "transport": {
-                                "type": "string"
-                              },
-                              "command": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "args": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "url": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "name",
-                              "transport",
-                              "command",
-                              "args",
-                              "url"
-                            ]
-                          }
-                        },
-                        "lspServers": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "name": {
-                                "type": "string"
-                              },
-                              "command": {
-                                "type": "string"
-                              },
-                              "args": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "when": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "name",
-                              "command",
-                              "args",
-                              "when"
-                            ]
-                          }
-                        },
-                        "monitors": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "name": {
-                                "type": "string"
-                              },
-                              "command": {
-                                "type": "string"
-                              },
-                              "args": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "when": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "name",
-                              "command",
-                              "args",
-                              "when"
-                            ]
-                          }
-                        },
-                        "executables": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "skillTools": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "source": {
-                                "type": "string"
-                              },
-                              "skill": {
-                                "type": "string"
-                              },
-                              "tools": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "reason": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "source",
-                              "skill",
-                              "tools"
-                            ]
-                          }
-                        },
-                        "skillCommands": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "source": {
-                                "type": "string"
-                              },
-                              "skill": {
-                                "type": "string"
-                              },
-                              "form": {
-                                "type": "string",
-                                "enum": [
-                                  "inline",
-                                  "block"
-                                ]
-                              },
-                              "command": {
-                                "type": "string"
-                              },
-                              "usesArguments": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "source",
-                              "skill",
-                              "form",
-                              "command",
-                              "usesArguments"
-                            ]
-                          },
-                          "default": []
-                        }
-                      },
-                      "required": [
-                        "hooks",
-                        "schedules",
-                        "mcpServers",
-                        "lspServers",
-                        "monitors",
-                        "executables",
-                        "skillTools"
-                      ]
-                    },
-                    "extensions": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "change": {
-                      "type": "string",
-                      "description": "The approval text for this folder as it reads now. Send it back as `expectedChange` when linking, so a folder that changed meanwhile is refused."
-                    }
-                  },
-                  "required": [
-                    "name",
-                    "type",
-                    "path",
-                    "scope",
-                    "slot",
-                    "replaces",
-                    "effects",
-                    "extensions",
-                    "change"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not linkable; `detail` says why",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`forbidden` (`detail` says why) or `outside_boundary`: outside the folders DorkOS may use",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: the slot or the name is taken; `detail` says which",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
         "x-stability": "stable"
       }
     },
@@ -88153,6 +87589,709 @@
           },
           "404": {
             "description": "`not_found`: source not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/dev-links/previews": {
+      "post": {
+        "operationId": "marketplace.create_dev_link_preview",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Preview running a package from a folder",
+        "description": "**Preview.** This operation may change in any release.\n\nRead-only. Names the package, the slot the link would take, an installed copy it would set aside, what the folder runs on its own, and the extensions it carries. A folder that cannot be linked answers with the reason.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "global",
+                      "project"
+                    ]
+                  },
+                  "projectPath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Required for, and only for, scope project."
+                  },
+                  "replaceInstalled": {
+                    "type": "boolean",
+                    "description": "Describe the link as setting an installed copy aside."
+                  }
+                },
+                "required": [
+                  "path",
+                  "scope"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview running a package from a folder result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "plugin",
+                        "skill-pack"
+                      ]
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "global",
+                        "project"
+                      ]
+                    },
+                    "slot": {
+                      "type": "string"
+                    },
+                    "replaces": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "version"
+                      ]
+                    },
+                    "effects": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "hooks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "event": {
+                                "type": "string"
+                              },
+                              "matcher": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "command": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "event",
+                              "matcher",
+                              "command",
+                              "source"
+                            ]
+                          }
+                        },
+                        "schedules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "cron": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "permissionMode": {
+                                "type": "string"
+                              },
+                              "startsEnabled": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "cron",
+                              "permissionMode",
+                              "startsEnabled"
+                            ]
+                          }
+                        },
+                        "mcpServers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "transport": {
+                                "type": "string"
+                              },
+                              "command": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "args": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "url": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "transport",
+                              "command",
+                              "args",
+                              "url"
+                            ]
+                          }
+                        },
+                        "lspServers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "command": {
+                                "type": "string"
+                              },
+                              "args": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "when": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "command",
+                              "args",
+                              "when"
+                            ]
+                          }
+                        },
+                        "monitors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "command": {
+                                "type": "string"
+                              },
+                              "args": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "when": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "command",
+                              "args",
+                              "when"
+                            ]
+                          }
+                        },
+                        "executables": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "skillTools": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string"
+                              },
+                              "skill": {
+                                "type": "string"
+                              },
+                              "tools": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "skill",
+                              "tools"
+                            ]
+                          }
+                        },
+                        "skillCommands": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string"
+                              },
+                              "skill": {
+                                "type": "string"
+                              },
+                              "form": {
+                                "type": "string",
+                                "enum": [
+                                  "inline",
+                                  "block"
+                                ]
+                              },
+                              "command": {
+                                "type": "string"
+                              },
+                              "usesArguments": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "skill",
+                              "form",
+                              "command",
+                              "usesArguments"
+                            ]
+                          },
+                          "default": []
+                        }
+                      },
+                      "required": [
+                        "hooks",
+                        "schedules",
+                        "mcpServers",
+                        "lspServers",
+                        "monitors",
+                        "executables",
+                        "skillTools"
+                      ]
+                    },
+                    "extensions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "change": {
+                      "type": "string",
+                      "description": "The approval text for this folder as it reads now. Send it back as `expectedChange` when linking, so a folder that changed meanwhile is refused."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "path",
+                    "scope",
+                    "slot",
+                    "replaces",
+                    "effects",
+                    "extensions",
+                    "change"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden` (`detail` says why) or `outside_boundary`: outside the folders DorkOS may use",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the project was not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the slot or the name is taken; `detail` says which",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/marketplace/packages/{name}/update-checks": {
+      "post": {
+        "operationId": "marketplace.create_update_check",
+        "tags": [
+          "Marketplace"
+        ],
+        "summary": "Check one package for an update",
+        "description": "**Preview.** This operation may change in any release.\n\nAdvisory only: nothing is reinstalled. Updates are applied through `POST /api/marketplace/updates`, which shows what each new version runs first. A body with `apply` is refused (400). 502 when the package's git remote can't be reached.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectPath": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Check one package for an update result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "packageName": {
+                            "type": "string"
+                          },
+                          "installedVersion": {
+                            "type": "string"
+                          },
+                          "latestVersion": {
+                            "type": "string"
+                          },
+                          "hasUpdate": {
+                            "type": "boolean"
+                          },
+                          "marketplace": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "current",
+                              "update-available",
+                              "unknown"
+                            ]
+                          },
+                          "installedVersionSource": {
+                            "type": "string",
+                            "enum": [
+                              "package",
+                              "index",
+                              "commit"
+                            ]
+                          },
+                          "latestVersionSource": {
+                            "type": "string",
+                            "enum": [
+                              "package",
+                              "index",
+                              "commit"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "needsDorkosVersion": {
+                            "type": "string"
+                          },
+                          "securityFixes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "summary": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "version"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "packageName",
+                          "installedVersion",
+                          "latestVersion",
+                          "hasUpdate",
+                          "marketplace",
+                          "status"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "checks"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: package not installed",
             "content": {
               "application/problem+json": {
                 "schema": {

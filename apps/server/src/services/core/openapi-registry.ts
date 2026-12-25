@@ -515,14 +515,6 @@ const LocalPermissionPreviewSchema = z.object({
     .optional(),
 });
 
-/**
- * Simplified documentation mirror of {@link import('../marketplace/flows/update.js').UpdateResult}.
- * Keep in sync with `apps/server/src/services/marketplace/flows/update.ts`.
- */
-const LocalUpdateResultSchema = z.object({
-  checks: z.array(UpdateCheckResultSchema),
-});
-
 /** The 404 `not_found` problem when an update names packages or installations not in view. */
 const NotInstalledForUpdateSchema = ProblemSchema.extend({
   packageNames: z.array(z.string()),
@@ -1945,38 +1937,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/marketplace/packages/{name}/update-checks',
-  operationId: 'marketplace.create_update_check',
-  tags: ['Marketplace'],
-  summary: 'Check one package for an update',
-  description:
-    'Advisory only: nothing is reinstalled. Updates are applied through `POST /api/marketplace/updates`, ' +
-    'which shows what each new version runs first. A body with `apply` is refused (400).',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({ projectPath: z.string().optional() }).strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The check for the installation the name means in this scope',
-      content: { 'application/json': { schema: LocalUpdateResultSchema } },
-    },
-    400: problemResponse('`invalid_request`: validation error'),
-    404: problemResponse('`not_found`: package not installed'),
-    502: problemResponse(
-      "`upstream_unavailable`: the package's git remote could not be reached, or its fetch failed"
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
   path: '/api/marketplace/updates',
   tags: ['Marketplace'],
   summary: 'Update exactly the installations a person was shown',
@@ -2111,67 +2071,6 @@ const DevLinkScopeBody = {
   scope: z.enum(['global', 'project']),
   projectPath: z.string().min(1).optional().describe('Required for, and only for, scope project.'),
 };
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/dev-links/previews',
-  operationId: 'marketplace.create_dev_link_preview',
-  tags: ['Marketplace'],
-  summary: 'Preview running a package from a folder',
-  description:
-    'Read-only. Names the package, the slot the link would take, an installed copy it would ' +
-    'set aside, what the folder runs on its own, and the extensions it carries. A folder that ' +
-    'cannot be linked answers with the reason.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              path: z.string().min(1).max(1024),
-              ...DevLinkScopeBody,
-              replaceInstalled: z
-                .boolean()
-                .optional()
-                .describe('Describe the link as setting an installed copy aside.'),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What linking would do',
-      content: {
-        'application/json': {
-          schema: z.object({
-            name: z.string(),
-            type: z.enum(['plugin', 'skill-pack']),
-            version: z.string().optional(),
-            path: z.string(),
-            scope: z.enum(['global', 'project']),
-            slot: z.string(),
-            replaces: z.object({ version: z.string() }).nullable(),
-            effects: DisclosedEffectsSchema.nullable(),
-            extensions: z.array(z.string()),
-            change: z
-              .string()
-              .describe(
-                'The approval text for this folder as it reads now. Send it back as ' +
-                  '`expectedChange` when linking, so a folder that changed meanwhile is refused.'
-              ),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: not linkable; `detail` says why'),
-    403: problemResponse(
-      '`forbidden` (`detail` says why) or `outside_boundary`: outside the folders DorkOS may use'
-    ),
-    409: problemResponse('`conflict`: the slot or the name is taken; `detail` says which'),
-  },
-});
 
 registry.registerPath({
   method: 'post',

@@ -5,7 +5,7 @@
  *
  * @vitest-environment node
  */
-import { mkdir, mkdtemp, readlink, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ import type { AgentPermissions } from '@dorkos/shared/permissions';
 import { createMarketplaceRoutes } from '../marketplace.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { marketplaceReadsDomain } from '../../services/marketplace/doors/marketplace-read-capabilities.js';
+import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
@@ -91,6 +92,9 @@ beforeEach(async () => {
     refreshExtensions: () => undefined,
     boundary: () => base,
   });
+  const mountDeps = {
+    marketplaceDeps: { dorkHome: home, devLinks } as unknown as MarketplaceMcpDeps,
+  };
   const routes = createMarketplaceRoutes({
     dorkHome: home,
     capabilityRegistry: () => registry,
@@ -100,10 +104,9 @@ beforeEach(async () => {
   target.mount(
     honoGroupListener(
       [
-        // The list is served by the capability mount (DOR-4978).
-        capabilityGroup(marketplaceReadsDomain, {
-          marketplaceDeps: { dorkHome: home, devLinks } as unknown as MarketplaceMcpDeps,
-        }),
+        // The list and the preview are served by the capability mount (DOR-4978).
+        capabilityGroup(marketplaceReadsDomain, mountDeps),
+        capabilityGroup(marketplaceDoorsDomain, mountDeps),
         { path: '/api/marketplace', routes },
       ],
       {
@@ -330,6 +333,21 @@ describe('POST /api/marketplace/dev-links/previews', () => {
       .post('/api/marketplace/dev-links/previews')
       .send({ path: work, scope: 'global', replace: true });
     expect(res.status).toBe(400);
+  });
+
+  it('refuses a linked path with its sentence and the real folder to retry with', async () => {
+    // Purpose: the terminal retries with `realPath`; the mount must still send it.
+    const alias = path.join(base, 'alias');
+    await symlink(work, alias);
+    const res = await request(server)
+      .post('/api/marketplace/dev-links/previews')
+      .send({ path: alias, scope: 'global' });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      code: 'invalid_request',
+      detail: 'That path is a link. Use the folder it points to.',
+      realPath: work,
+    });
   });
 });
 
