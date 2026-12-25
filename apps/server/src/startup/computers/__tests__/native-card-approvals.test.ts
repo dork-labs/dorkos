@@ -8,8 +8,9 @@
  * - **G12:** the card is the existing approval card, named for its tool, with
  *   the computer on its "from" line, offering no Always allow; a yes reaches
  *   the computer once; a card that goes has its approval ended.
- * - **G16:** answered away from this computer, no `turn.answer` goes out
- *   until the passkey step-up is finished; with it, exactly one goes out.
+ * - **G16, gated on what an answer grants** (Security's ruling): a one-time
+ *   answer from away needs no passkey and reaches the computer once; a
+ *   standing yes is never granted, from away or at the desk.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -211,32 +212,38 @@ describe('a native ask on Needs you (G12)', () => {
   });
 });
 
-describe('an answer from away (G16)', () => {
-  it('sends no turn.answer without the passkey, and exactly one with it', async () => {
+describe('an answer from away (G16, gated on what it grants)', () => {
+  it('a one-time answer needs no passkey from away, and reaches the computer once', async () => {
     bridge.reported(HOST);
     const id = approvals.listPending()[0]!.approvalId;
-    const held = await request(app('own-tunnel'))
+    const res = await request(app('own-tunnel'))
       .post(`/api/approvals/${id}/decision`)
       .set('Origin', ORIGIN)
       .send({ answer: 'once' });
-    expect(held.status).toBe(428);
-    await settled();
-    expect(frames).toEqual([]);
-
-    const confirmed = await request(app('own-tunnel'))
-      .post(`/api/step-up/${held.body.heldActionId}/password`)
-      .set('Origin', ORIGIN)
-      .send({ password: PASSWORD });
-    expect(confirmed.body.ok).toBe(true);
+    expect(res.status).toBe(200);
     await settled();
     expect(frames.map((frame) => frame.op)).toEqual(['turn.answer']);
-
-    // A second answer, at the desk this time, reaches nothing more.
+    // A second answer reaches nothing more.
     await request(app()).post(`/api/approvals/${id}/decision`).set('Origin', ORIGIN).send({
       answer: 'once',
     });
     await settled();
     expect(frames).toHaveLength(1);
+  });
+
+  it('a standing yes is never granted: the card offers no Always allow, from away or at the desk', async () => {
+    bridge.reported(HOST);
+    const id = approvals.listPending()[0]!.approvalId;
+    for (const where of ['own-tunnel', undefined] as const) {
+      const res = await request(app(where))
+        .post(`/api/approvals/${id}/decision`)
+        .set('Origin', ORIGIN)
+        .send({ answer: 'always' });
+      expect(res.status).toBeGreaterThanOrEqual(400);
+    }
+    await settled();
+    expect(frames).toEqual([]);
+    expect(approvals.answerScope(id)?.state).toBe('pending');
   });
 });
 
