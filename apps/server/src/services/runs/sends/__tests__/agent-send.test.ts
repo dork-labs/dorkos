@@ -150,9 +150,13 @@ describe('the level and the marks, by caller (§7.3)', () => {
       },
       OWNER
     );
-    const answer = await send(peer);
-    expect(runRow(world.db, answer.runId).marks).toEqual({ outsider: true });
-    expect(ceilingOf(world, answer.runId)).toEqual(LOWEST_LEVEL);
+    // Each peer credential is a caller of its own (P42).
+    for (const credential of ['local-token', 'override-key'] as const) {
+      const answer = await send({ kind: 'peer', credential });
+      expect(world.store.ofRun(answer.runId)!.caller.key).toBe(`peer:${credential}`);
+      expect(runRow(world.db, answer.runId).marks).toEqual({ outsider: true });
+      expect(ceilingOf(world, answer.runId)).toEqual(LOWEST_LEVEL);
+    }
   });
 });
 

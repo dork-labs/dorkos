@@ -40,6 +40,7 @@ import { AGENT_SEND_SOURCE } from '../../services/runs/sends/send-keys.js';
 import { SendLimits } from '../../services/runs/sends/send-limits.js';
 import { runtimeMessageIdFor } from '../../services/session/message-dispatcher/pause-hold.js';
 import { AgentSendStore, agentSendWords } from '../../services/runs/sends/send-store.js';
+import { titleSentChats } from '../../services/runs/sends/send-titles.js';
 import type { SpaceTurnPort } from '../../services/runs/turn-port.js';
 import type { TurnRun } from '../../services/runs/run-types.js';
 
@@ -98,6 +99,19 @@ export function directSendDepsFor(
     if (now && now !== attached) {
       attached = now;
       now.registerSource(AGENT_SEND_SOURCE, agentSendWords(store));
+      titleSentChats(now, {
+        store,
+        nameOf: ({ kind, key }) => {
+          const id = key.slice(kind.length + 1);
+          if (kind === 'program') return programNamesOf(db, [id]).get(id) ?? 'a program';
+          if (kind === 'agent') return mesh()?.get(id)?.name ?? 'an agent';
+          return kind === 'peer' ? 'an A2A caller' : undefined;
+        },
+        rename: async (type, chatId, title, cwd) => {
+          const runtime = runtimeRegistry.get(type);
+          await runtime.renameSession(runtime.getInternalSessionId(chatId) ?? chatId, title, cwd);
+        },
+      });
     }
     return now;
   };

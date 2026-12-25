@@ -1147,7 +1147,7 @@ A program's and a peer's words reach the agent inside the nonce fence; a trusted
 
 **Responses:**
 
-- `202` at acceptance, never at turn start, with `Location: /api/runs/{runId}`: `{ run, runId, chat, agent, status, queuePosition, repeat, conversationKey?, caller: { kind, name, level }, stream, reply? }`. `chat` is a `dork:chat:` link, never something to send to. `reply` is present only when `waitSeconds` was above 0 and the run ended in time.
+- `202` at acceptance, never at turn start, with `Location: /api/runs/{runId}` (the invoke route sends the same body as a plain `200`, with no `Location`): `{ run, runId, chat, agent, status, queuePosition, repeat, conversationKey?, caller: { kind, name, level }, stream, reply? }`. `chat` is a `dork:chat:` link, never something to send to. `reply` is present only when `waitSeconds` was above 0 and the run ended in time.
 - `400 invalid_request`, `413 request_too_large`
 - `403 caller_unidentified`; `403 forbidden` when the calling agent's own `messages` area is Blocked
 - `404 not_found`, "No agent you can send to has that name.": no such agent, or one whose send policy does not admit this caller. The two bodies are the same.

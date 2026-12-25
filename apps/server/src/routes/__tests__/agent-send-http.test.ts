@@ -8,15 +8,21 @@
  *
  * @vitest-environment node
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { agentSends } from '@dorkos/db';
+import { agentSends, user } from '@dorkos/db';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { toolRefusalProblem } from '../capability-refusals.js';
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
+import { readAuthDb } from '../../services/core/auth/index.js';
+import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { noopLogger } from '@dorkos/shared/logger';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
@@ -25,6 +31,7 @@ import { writeSendPolicy } from '../../services/mesh/send-policy/send-policy-sto
 import { agentSendDomain } from '../../services/runs/sends/send-capability.js';
 import {
   AGENT,
+  ceilingOf,
   runRow,
   sendWorld,
   type SendWorld,
@@ -35,6 +42,10 @@ const OTHER_KEY = 'key-docs-bot';
 
 let world: SendWorld;
 const as: { user?: RequestUser; identity?: AgentIdentity } = {};
+
+/** A live key the real session gate verifies, for the cases that set no user by hand. */
+const BEARER = 'live-build-bot-key';
+useProgramKeys([{ bearer: BEARER, keyId: KEY, userId: 'owner-1' }]);
 
 const site = swappableServer();
 let home: string;
@@ -50,13 +61,24 @@ beforeEach(() => {
   as.user = { userId: 'owner-1', credential: 'api-key', credentialId: KEY } as RequestUser;
   delete as.identity;
   site.mount(
-    honoGroupListener(capabilityGroup(agentSendDomain, { directSendDeps: world.deps }), {
-      before: async (c, next) => {
-        if (as.user) c.set('user', as.user);
-        if (as.identity) c.set('agentIdentity', as.identity);
-        await next();
-      },
-    })
+    honoGroupListener(
+      [
+        capabilityGroup(agentSendDomain, { directSendDeps: world.deps }),
+        {
+          path: '/api/capabilities',
+          routes: createCapabilitiesInvokeRoutes(
+            composeRegistry([agentSendDomain], { logger: noopLogger, directSendDeps: world.deps })
+          ),
+        },
+      ],
+      {
+        before: async (c, next) => {
+          if (as.user) c.set('user', as.user);
+          if (as.identity) c.set('agentIdentity', as.identity);
+          await next();
+        },
+      }
+    )
   );
 });
 
@@ -147,5 +169,73 @@ describe('POST /api/messages', () => {
       status: 404,
       detail: 'No run you can read has that id.',
     });
+  });
+});
+
+describe('the invoke route (P1)', () => {
+  it('sends exactly as POST /api/messages does', async () => {
+    const input = { ...body, conversationKey: 'launch' };
+    const direct = await request(site.server).post('/api/messages').send(input);
+    const invoked = await request(site.server)
+      .post('/api/capabilities/agent.send/invoke')
+      .send(input);
+    // The invoke route hands back any capability's plain answer: 200, no Location.
+    expect(invoked.status).toBe(200);
+    const [a, b] = [direct, invoked].map((res) => world.store.ofRun(res.body.runId)!);
+    expect(a).toBeDefined();
+    expect(b!.sessionId).toBe(a!.sessionId);
+    expect(b!.caller).toEqual(a!.caller);
+    const [first, second] = [a!, b!].map((send) => runRow(world.db, send.runId));
+    expect([second!.origin, second!.marks]).toEqual([first!.origin, first!.marks]);
+    expect(ceilingOf(world, b!.runId)).toEqual(ceilingOf(world, a!.runId));
+  });
+});
+
+describe.each([['no owner yet'], ['an owner']])('each credential, with %s (P42)', (posture) => {
+  const owned = posture === 'an owner';
+  beforeEach(() => {
+    // The real gate names the caller here, from the request alone.
+    delete as.user;
+    if (owned) {
+      const now = new Date();
+      const owner = { id: 'owner-1', name: 'Owner', email: 'owner@dork.test' };
+      readAuthDb()!
+        .insert(user)
+        .values({ ...owner, emailVerified: true, createdAt: now, updatedAt: now })
+        .run();
+    }
+  });
+  afterEach(() => void readAuthDb()!.delete(user).run());
+
+  const send = (headers: Record<string, string>) =>
+    request(site.server).post('/api/messages').set(headers).send(body);
+  const sends = () => world.db.select().from(agentSends).all();
+
+  it('names an API key’s program', async () => {
+    const res = await send({ Authorization: `Bearer ${BEARER}` });
+    expect(res.status).toBe(202);
+    expect(sends()).toMatchObject([{ callerKind: 'program', callerKey: `program:${KEY}` }]);
+  });
+
+  it(owned ? 'names nobody without a credential' : 'names the person without one', async () => {
+    const res = await send({});
+    expect(res.status).toBe(owned ? 403 : 202);
+    if (owned) expect(res.body.code).toBe('caller_unidentified');
+    expect(sends().map((row) => row.callerKind)).toEqual(owned ? [] : ['person']);
+  });
+
+  it('never reads a credential of another door as the person', async () => {
+    // The MCP override key and the local MCP token open `/mcp`, never this door.
+    expect((await send({ Authorization: 'Bearer mcp-only-secret' })).status).toBe(401);
+    expect(sends()).toEqual([]);
+  });
+
+  it('never falls through from an agent token that names no agent to the key beside it', async () => {
+    const res = await send({
+      Authorization: `Bearer ${BEARER}`,
+      [AGENT_IDENTITY_HEADER]: 'not-a-live-token',
+    });
+    expect(res.status).toBe(403);
+    expect(sends()).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { agents, agentSends, eq, sessionMetadata, type Db } from '@dorkos/db';
+import { MeshCore } from '@dorkos/mesh';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { HistoryMessage, StreamEvent } from '@dorkos/shared/types';
@@ -23,6 +24,7 @@ import {
 } from '../../services/core/agent-identity/__tests__/agent-home-fixture.js';
 import type { CapabilityHandlerContext } from '../../services/core/capabilities/registry.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { ensureDorkBot } from '../../services/mesh/ensure-dorkbot.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
 import { replyFor } from '../../services/runs/sends/run-doors.js';
 import { sendToAgent } from '../../services/runs/sends/send-capability.js';
@@ -50,7 +52,7 @@ const turn = async function* (): AsyncGenerator<StreamEvent> {
   yield { type: 'done', data: {} };
 };
 
-const send = (input: { conversationKey?: string; waitSeconds?: number } = {}) =>
+const send = (input: { to?: string; conversationKey?: string; waitSeconds?: number } = {}) =>
   sendToAgent(
     { logger: noopLogger, directSendDeps: deps },
     { to: AGENT, words: 'Draft the notes.', ...input },
@@ -88,9 +90,22 @@ beforeEach(() => {
   runtimeRegistry.register(runtime);
   runtimeRegistry.setDefault(runtime.type);
   runtime.withScenarios([turn, turn, turn]);
-  const getProjectPath = (id: string) => (id === AGENT ? home : undefined);
+  serve({
+    get: (id) => (id === AGENT ? agent : undefined),
+    getProjectPath: (id) => (id === AGENT ? home : undefined),
+    listWithPaths: () => [agent],
+  });
+});
+
+/** Boot the run record, the computer face and the send's deps over an agent registry. */
+function serve(registry: {
+  get: (id: string) => object | undefined;
+  getProjectPath: (id: string) => string | undefined;
+  listWithPaths: () => { id: string; name: string; projectPath: string }[];
+}): void {
+  const getProjectPath = (id: string) => registry.getProjectPath(id);
   const computer = createComputerTurnPort({
-    meshCore: () => ({ getProjectPath, listWithPaths: () => [agent] }),
+    meshCore: () => ({ getProjectPath, listWithPaths: () => registry.listWithPaths() }),
     roomSessionPlace: () => undefined,
   });
   installRunRecord(db, {
@@ -99,14 +114,8 @@ beforeEach(() => {
     computer: () => computer,
     callerRevoked: directSendCallerRevoked(db),
   });
-  deps = directSendDepsFor(
-    db,
-    () =>
-      ({
-        get: (id: string) => (id === AGENT ? agent : undefined),
-      }) as never
-  ).directSendDeps;
-});
+  deps = directSendDepsFor(db, () => registry as never).directSendDeps;
+}
 
 afterEach(() => {
   uninstallRunRecord();
@@ -126,11 +135,17 @@ it('runs a new chat’s first turn in the agent’s home, and the same key keeps
     launchOrigin: 'direct-send',
   });
   expect(String(runtime.sendMessage.mock.calls[0]![1])).toContain('Draft the notes.');
+  // Its owner can tell whose chat it is (§6.4).
+  await vi.waitFor(() =>
+    expect(runtime.renameSession).toHaveBeenCalledWith(expect.any(String), `From ${KEY}`, home)
+  );
 
   const second = await send({ conversationKey: 'launch' });
   expect(second.chat).toBe(first.chat);
   expect((await ended(second.runId)).ending).toBe('completed');
   expect(runtime.sendMessage.mock.calls.map((call) => call[2]?.cwd)).toEqual([home, home]);
+  // Named once: a later send never writes over a name somebody gave the chat.
+  expect(runtime.renameSession).toHaveBeenCalledTimes(1);
 
   // The chat is gone (P18): the same key opens a new one.
   db.delete(sessionMetadata)
@@ -247,4 +262,31 @@ it.each([
   };
   expect(await reply(first.runId)).toMatchObject({ text: 'One.', moreInChat: false });
   expect(await reply(second.runId)).toMatchObject({ text: 'Two.', moreInChat: true });
+});
+
+it('titles the chat when its turn ends, if the runtime could not at its start', async () => {
+  runtime.renameSession.mockRejectedValueOnce(new Error('no transcript yet'));
+  const answer = await send();
+  await ended(answer.runId);
+  await vi.waitFor(() => expect(runtime.renameSession).toHaveBeenCalledTimes(2));
+});
+
+it('runs a send on a server whose only agent is DorkBot (P20)', async () => {
+  uninstallRunRecord();
+  db.delete(agents).run();
+  const mesh = new MeshCore({ db, logger: noopLogger, agentsHomeDir: join(home, 'agents') });
+  try {
+    await ensureDorkBot(mesh, home);
+    const only = mesh.listWithPaths();
+    expect(only.map((agent) => agent.name)).toEqual(['dorkbot']);
+    const bot = only[0]!;
+    registerTestHomes([bot.projectPath]);
+    setRunAgentResolver((folder) => (folder === bot.projectPath ? bot.id : undefined));
+    serve(mesh);
+    const answer = await send({ to: bot.id });
+    expect(await ended(answer.runId)).toMatchObject({ ending: 'completed', agentId: bot.id });
+    expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
+  } finally {
+    mesh.close();
+  }
 });
