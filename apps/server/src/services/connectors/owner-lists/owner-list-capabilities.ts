@@ -41,6 +41,7 @@ import {
   heldTo,
   managementRefusal,
 } from '../resources/owner-capabilities.js';
+import { orUnknownFailure } from '../unknown-failure.js';
 
 /** Why an account list can repeat or miss one across pages, said in every description. */
 const MOVES =
@@ -51,17 +52,21 @@ const MOVES =
  * One page of accounts, newest connected first.
  *
  * @param deps - The registry's deps, for when each account was connected.
+ * @param id - The door's capability id, for the log.
  * @param list - The list's name, bound into its cursor.
  * @param rows - Every account the owner may see on this list.
  * @param query - The cursor and page size.
  */
-function accountPage<T extends { connectionId: string }>(
+async function accountPage<T extends { connectionId: string }>(
   deps: CapabilityDeps,
+  id: string,
   list: string,
   rows: readonly T[],
   query: PageQuery
-): KeysetPage<T> {
-  const ages = connectionOwnerDepsOf(deps).query.createdAtOf(rows.map((row) => row.connectionId));
+): Promise<KeysetPage<T>> {
+  const ages = await orUnknownFailure(id, () =>
+    connectionOwnerDepsOf(deps).query.createdAtOf(rows.map((row) => row.connectionId))
+  );
   return keysetPage(
     list,
     rows,
@@ -113,7 +118,13 @@ const everyAgentGrantsCapability = defineCapability({
     const all = await ownerList(deps, context, 'connectors.list_every_agent_grants', (owner) =>
       reads.everyAgentGrants(owner)
     );
-    const page = accountPage(deps, 'every-agent-grants', all.connections, query);
+    const page = await accountPage(
+      deps,
+      'connectors.list_every_agent_grants',
+      'every-agent-grants',
+      all.connections,
+      query
+    );
     return { connections: page.items, nextCursor: page.nextCursor };
   },
 });
@@ -138,7 +149,13 @@ const agentConnectionsCapability = defineCapability({
     const all = await ownerList(deps, context, 'connectors.list_agent_connections', (owner) =>
       reads.agentConnections(owner, agentId)
     );
-    const page = accountPage(deps, `agent:${agentId}`, all.connections, query);
+    const page = await accountPage(
+      deps,
+      'connectors.list_agent_connections',
+      `agent:${agentId}`,
+      all.connections,
+      query
+    );
     return { agentId: all.agentId, connections: page.items, nextCursor: page.nextCursor };
   },
 });
@@ -163,7 +180,13 @@ const sessionConnectionsCapability = defineCapability({
     const all = await ownerList(deps, context, 'connectors.list_session_connections', (owner) =>
       reads.sessionConnections(owner, sessionId)
     );
-    const page = accountPage(deps, `session:${sessionId}`, all.connections, query);
+    const page = await accountPage(
+      deps,
+      'connectors.list_session_connections',
+      `session:${sessionId}`,
+      all.connections,
+      query
+    );
     return { ...all, connections: page.items, nextCursor: page.nextCursor };
   },
 });

@@ -56,6 +56,7 @@ import {
   managementRefusal,
 } from './owner-capabilities.js';
 import { AGENT_REQUESTS_OFF_TOOL_CODE } from './owner-refusals.js';
+import { throwUnknownFailure } from '../unknown-failure.js';
 import { applyReconciliationCapability } from '../reconciliation/apply-capability.js';
 
 /** `connectors.get_review`: one program's request for an account change. */
@@ -215,7 +216,8 @@ const operatorUsageCapability = defineCapability({
       return connectionOwnerDepsOf(deps).usage.listOperatorUsage(ownerOf(context), query);
     } catch (error) {
       // A schema error is thrown on as a 400, as the hand route's `programErrorResponse` did.
-      throw knownConnectionRefusal(deps, error, [[ConnectorAccessQueryError, 'USAGE']]) ?? error;
+      const known = knownConnectionRefusal(deps, error, [[ConnectorAccessQueryError, 'USAGE']]);
+      throwUnknownFailure('connectors.list_usage', known ?? error);
     }
   },
 });

@@ -21,6 +21,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import { OWNER_BAR, PERSON_ONLY_NOTE } from '../resources/owner-capabilities.js';
+import { orUnknownFailure } from '../unknown-failure.js';
 import { connectorSpending } from './spending-port.js';
 import { spendingSummary } from './spending-summary.js';
 import { spendingWriteCapabilities } from './spending-write-capabilities.js';
@@ -45,7 +46,9 @@ const getSpendingCapability = defineCapability({
     if (!port) {
       throw new CapabilityToolError({ code: 'TEMPORARILY_UNAVAILABLE', error: 'not ready' });
     }
-    return spendingSummary(port.store, new Date());
+    return orUnknownFailure('connectors.get_spending', () =>
+      spendingSummary(port.store, new Date())
+    );
   },
 });
 

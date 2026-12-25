@@ -46,7 +46,7 @@ import {
 import type { CatalogLogoService } from '../services/connectors/resources/catalog-logos.js';
 import { resolveConnectReturnTo } from '../services/connectors/resources/connect-return-to.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
-import { logger } from '../lib/logger.js';
+import { logUnknownFailure } from '../services/connectors/unknown-failure.js';
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import {
   AUTHENTICATION_FLOW_PROBLEM,
@@ -105,11 +105,7 @@ function resourceErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
   }
   const managed = managedCloudErrorResponse(c, error);
   if (managed) return managed;
-  logger.error('[Connectors] Connection request failed', {
-    method: c.req.method,
-    route: routePath(c),
-    error: error instanceof Error ? error.constructor.name : typeof error,
-  });
+  logUnknownFailure({ method: c.req.method, route: routePath(c) }, error);
   return problem(c, 'internal_error', {
     detail: 'DorkOS couldn’t finish that for this app. Try again.',
   });

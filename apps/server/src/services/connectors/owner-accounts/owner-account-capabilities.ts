@@ -44,6 +44,7 @@ import {
   ownerOf,
 } from '../resources/owner-capabilities.js';
 import { NOT_FROM_THIS_DEVICE_TOOL_CODE } from '../resources/owner-refusals.js';
+import { orUnknownFailure } from '../unknown-failure.js';
 
 /**
  * The `owner-lowers` rule a lowering handler keeps (DOR-4977): from the network,
@@ -88,7 +89,9 @@ const listConnectionsCapability = defineCapability({
     } catch (error) {
       connectionRefusal(deps, 'connectors.list_connections', error);
     }
-    const ages = doors.query.createdAtOf(all.map((row) => row.connectionId));
+    const ages = await orUnknownFailure('connectors.list_connections', () =>
+      doors.query.createdAtOf(all.map((row) => row.connectionId))
+    );
     const page = keysetPage(
       'connections',
       all,

@@ -1,13 +1,29 @@
 /**
- * What the owner's connection routes log when a service fails for no known reason: the request
- * and the error's class, never the words a connected service put in the error.
+ * What the connection routes log when a service fails for no known reason: the request and the
+ * error's class, never the words a connected service put in the error.
  */
 import { inspect } from 'node:util';
+import { defaultKeyHasher } from '@better-auth/api-key';
+import { apikey } from '@dorkos/db';
 import { problemBody } from '@dorkos/http-kit';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { noopLogger } from '@dorkos/shared/logger';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { env } from '../../env.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { logger } from '../../lib/logger.js';
-import { createConnectorResourcesRoutes } from '../connector-resources.js';
+import { agentShellDomain } from '../../services/connectors/agent-shell/agent-shell-capabilities.js';
+import { createServerPrincipal } from '../../services/connectors/principal/server-principal.js';
+import { providerKeyDomain } from '../../services/connectors/provider-keys/provider-key-capabilities.js';
+import {
+  initConnectorSpending,
+  type ConnectorSpendingPort,
+} from '../../services/connectors/spending/spending-port.js';
+import { spendingDomain } from '../../services/connectors/spending/spending-read-capability.js';
+import { connectorDomain } from '../../services/connectors/connector-capabilities.js';
+import { connectorHoldDomain } from '../../services/connectors/execution/hold-capabilities.js';
+import { composeRegistry, type CapabilityDeps } from '../../services/core/capabilities/index.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { createConnectorRoutes, type ConnectorRoutesDeps } from '../connectors.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
@@ -19,17 +35,23 @@ const fail = () => {
   });
 };
 
+const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
+const health = { migrationHealth: () => ({ status: 'ready', migrated: false }) as const };
 const deps = {
-  resolveOwner: () => ({ kind: 'local_install', installationId: 'northwind-install' }) as const,
+  registry: health,
+  connectorRegistry: health,
+  resolveOwner: () => OWNER,
   loginEnabled: () => true,
   trustedOrigins: () => [`http://localhost:${env.DORKOS_PORT}`],
   isAccountOwner: () => true,
   query: {
+    listConnections: fail,
     disconnectImpact: fail,
     everyAgentGrants: fail,
     agentConnections: fail,
     sessionConnections: fail,
     catalog: fail,
+    createdAtOf: fail,
   },
   logos: { get: fail },
   lifecycle: { rename: fail, remove: fail, pause: fail, disconnect: fail, resume: fail },
@@ -37,7 +59,7 @@ const deps = {
   authentication: { poll: fail, start: fail, reconnect: fail },
   actions: { list: fail },
   sessionAccess: { setAccess: fail },
-  reviews: { get: fail, list: fail },
+  reviews: { get: fail, list: fail, create: fail, getProgramStatus: fail, resolve: fail },
   reconciliation: { preview: fail, apply: fail, revokeEveryAgent: fail },
   exclusions: { list: fail, leaveOut: fail, letBackIn: fail },
   agentRequests: {
@@ -47,32 +69,107 @@ const deps = {
     startAuthentication: fail,
     pollAuthentication: fail,
   },
+  agentApprovals: fail,
+  usage: { listOperatorUsage: fail },
+  narrowing: { undo: fail },
+  allowances: { list: fail, allow: fail, stop: fail },
+  teamReads: { db: { select: fail } },
+  ledger: { page: fail, find: fail },
+  writesBack: { readWritesBack: fail },
+  miniAppAccess: () => ({ list: fail, revoke: fail }),
+  // What the program routes and the smaller hand groups read.
+  programPrincipals: {
+    mint: () => createServerPrincipal({ kind: 'program', owner: OWNER, credentialId: 'key-a' }),
+  },
+  authorization: { capabilityIdForTarget: fail },
+  access: { listConnections: fail, listOperations: fail, listAgentUsage: fail },
+  eventAccess: { listSubscriptions: fail },
 };
-const owner = frontDoorStepUpHarness(() =>
-  withOwnerDoors(
-    createConnectorResourcesRoutes,
-    deps as unknown as Parameters<typeof createConnectorResourcesRoutes>[0]
-  )
-);
+const providers = {
+  bootstrapper: {
+    ...health,
+    credentialNameFor: () => 'made-up-key-name',
+    listStatuses: fail,
+    appConnections: fail,
+  },
+  credentialStore: { delete: fail },
+};
+const groups = () =>
+  createConnectorRoutes({
+    providers,
+    events: { ...deps, store: {} },
+    management: deps,
+    resources: deps,
+    execution: deps,
+    holds: { holds: { cancel: fail } },
+    writesBack: { ...deps, store: { setWritesBack: fail } },
+    miniAppAccess: { ...deps, access: () => ({ describe: fail }) },
+  } as unknown as ConnectorRoutesDeps);
+const ports = { accountDecision: deps, prechecks: { 'connector-store': () => undefined } };
+const tools = composeRegistry([connectorDomain, connectorHoldDomain], {
+  logger: noopLogger,
+  connectorDeps: { catalog: fail, registry: { assertAvailable: () => {} } },
+  connectorExecutionDeps: { holds: { cancel: fail } },
+} as unknown as Parameters<typeof composeRegistry>[1]);
+const owner = frontDoorStepUpHarness(() => [
+  { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(tools) },
+  capabilityGroup(spendingDomain, {}, ports),
+  capabilityGroup(
+    providerKeyDomain,
+    { providerKeyDeps: providers } as unknown as Partial<CapabilityDeps>,
+    ports
+  ),
+  ...withOwnerDoors(groups, deps),
+]);
+
+/** A program's own sign-in, in place of the owner's. */
+const PROGRAM = { Cookie: '', Authorization: 'Bearer made-up-program-key' };
+/** A browser opening a page, which the mini app access page asks for. */
+const PAGE_LOAD = { 'sec-fetch-dest': 'document', 'sec-fetch-mode': 'navigate' };
 
 type Verb = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 const LINE = '[Connectors] Connection request failed';
 const ACCOUNT = '/connections/connection-a';
 const REQUEST = '/agent-requests/request-a';
+const ROW = { connectionId: 'connection-a', requestId: 'request-a', createdAt: '2026-12-01' };
+const ALLOWANCE = { scope: 'linear-issues', teams: ['team-north'] };
+const REVIEW = {
+  action: { version: 1, kind: 'pause', connectionId: 'connection-a' },
+  idempotencyKey: 'pause-a',
+};
+const RUN = {
+  agentId: 'agent-a',
+  connectionId: 'connection-a',
+  operationRevisionId: 'revision-a',
+  arguments: {},
+};
 
 /** The whole answer of a request that failed for no known reason. */
 const failed = (detail: string) => problemBody('internal_error', { detail });
 const APP_FAILED = failed('DorkOS couldn’t finish that for this app. Try again.');
+const ACTION_FAILED = failed('DorkOS hit an error running that action. Try again.');
+
+/** The two error lines of a door that hands the mount a fixed sentence. */
+const fixedSentenceLines = (id: string) => [
+  [LINE, { id, error: 'TypeError' }],
+  ['[capabilities] invoke failed', { id, err: new Error('A connection service failed.') }],
+];
 
 /**
- * Call a route as the owner, confirming it when it is held: what it answered, and every call to
+ * Call a route (under `/api/connectors`, or a whole path) as the owner, confirming it when it is held: what it answered, and every call to
  * the logger by level, errors first.
  */
-async function answerAndLogs(verb: Verb, at: string, body?: object) {
+async function answerAndLogs(
+  verb: Verb,
+  at: string,
+  body?: object,
+  headers: Record<string, string> = {}
+) {
   const names = ['error', 'fatal', 'warn', 'log', 'info', 'success', 'debug', 'trace'] as const;
   const levels = names.map((level) => vi.spyOn(logger, level));
-  const call = owner.call(verb, `/api/connectors${at}`);
+  const path = at.startsWith('/api/') ? at : `/api/connectors${at}`;
+  const call = owner.call(verb, path).set(headers);
   const res = await (body ? call.send(body) : call);
   const logs = () => levels.map((spy) => spy.mock.calls);
   if (res.status !== 428) return { status: res.status, body: res.body, logs: logs() };
@@ -81,6 +178,20 @@ async function answerAndLogs(verb: Verb, at: string, body?: object) {
 }
 
 describe('a connection request whose service fails', () => {
+  beforeAll(async () => {
+    const now = new Date();
+    const key = await defaultKeyHasher('made-up-program-key');
+    owner
+      .db()
+      .insert(apikey)
+      .values({ id: 'key-a', referenceId: 'user-a', key, createdAt: now, updatedAt: now })
+      .run();
+    initConnectorSpending({
+      store: { limit: fail, price: fail, prices: fail },
+      outsider: () => false,
+    } as unknown as ConnectorSpendingPort);
+  });
+  afterAll(() => initConnectorSpending(undefined));
   afterEach(() => vi.restoreAllMocks());
 
   it.each<[string, Verb, string, object?]>([
@@ -134,17 +245,97 @@ describe('a connection request whose service fails', () => {
       '/reconciliation/revisions',
       { previewId: 'preview-a', grants: [{ agentId: 'agent-a', operationRevisionIds: [] }] },
     ],
+    ['list_usage', 'get', '/usage/operator'],
+    ['reverse_access_change', 'post', '/access-changes/change-a/reversal'],
+    ['list_agent_allowances', 'get', `${ACCOUNT}/agent-allowances`],
+    ['allow_agent_writes', 'put', `${ACCOUNT}/agent-allowances/agent-a`, ALLOWANCE],
+    ['stop_agent_allowance', 'delete', `${ACCOUNT}/agent-allowances/agent-a`],
+    ['list_allowance_teams', 'get', `${ACCOUNT}/agent-allowances/agent-a/teams`],
+    ['list_owner_access_changes', 'get', '/access-changes'],
+    ['get_owner_access_change', 'get', '/access-changes/change-a'],
+    ['get_writes_back', 'get', `${ACCOUNT}/writes-back`],
+    ['list_mini_app_access', 'get', '/mini-app-access'],
+    ['revoke_mini_app_access', 'delete', '/mini-app-access/approval-a'],
+    ['get_spending', 'get', '/spending'],
+    ['set_spending_limit', 'put', '/spending/limit', { limit: '40000000' }],
+    ['set_spending_price', 'put', '/spending/prices/gmail', { price: '300000' }],
+    ['list_providers', 'get', '/providers'],
   ])('hands the mount a fixed sentence for %s', async (door, verb, at, body) => {
     const id = `connectors.${door}`;
     const { status, body: answer, logs } = await answerAndLogs(verb, at, body);
     expect(status).toBe(500);
-    expect(answer).toEqual(failed('DorkOS hit an error running that action. Try again.'));
-    expect(logs[0]).toEqual([
-      [LINE, { id, error: 'TypeError' }],
-      ['[capabilities] invoke failed', { id, err: new Error('A connection service failed.') }],
-    ]);
+    expect(answer).toEqual(ACTION_FAILED);
+    expect(logs[0]).toEqual(fixedSentenceLines(id));
     expect(inspect(logs, { depth: null })).not.toContain('made-up');
   });
+
+  it.each<[string, string, () => unknown]>([
+    [
+      'list_connections',
+      '/connections',
+      () => {
+        vi.spyOn(deps.signIns, 'refreshOnDemand').mockReturnValue(undefined as never);
+        return vi.spyOn(deps.query, 'listConnections').mockReturnValue([ROW] as never);
+      },
+    ],
+    [
+      'list_every_agent_grants',
+      '/every-agent-grants',
+      () =>
+        vi.spyOn(deps.query, 'everyAgentGrants').mockReturnValue({ connections: [ROW] } as never),
+    ],
+    [
+      'list_agent_connections',
+      '/agents/agent-a/connections',
+      () =>
+        vi.spyOn(deps.query, 'agentConnections').mockReturnValue({ connections: [ROW] } as never),
+    ],
+    [
+      'list_session_connections',
+      '/sessions/session-a/connections',
+      () =>
+        vi.spyOn(deps.query, 'sessionConnections').mockReturnValue({ connections: [ROW] } as never),
+    ],
+    [
+      'list_agent_requests',
+      '/agent-requests',
+      () => vi.spyOn(deps.agentRequests, 'listForOwner').mockReturnValue([ROW] as never),
+    ],
+  ])('hands the mount a fixed sentence when %s fails building its page', async (door, at, read) => {
+    read();
+    const { status, body: answer, logs } = await answerAndLogs('get', at);
+    expect(status).toBe(500);
+    expect(answer).toEqual(ACTION_FAILED);
+    expect(logs[0]).toEqual(fixedSentenceLines(`connectors.${door}`));
+    expect(inspect(logs, { depth: null })).not.toContain('made-up');
+  });
+
+  it.each(agentShellDomain.capabilities.map((door) => [door.id, door] as const))(
+    'hands the mount a fixed sentence for %s',
+    async (id, door) => {
+      const error = vi.spyOn(logger, 'error');
+      const agentPath = '/made-up/agents/wren';
+      const principal = createServerPrincipal({
+        kind: 'runtime',
+        owner: OWNER,
+        canonicalSessionId: 'chat-a',
+        agentId: 'agent-a',
+        agentPath,
+      } as Parameters<typeof createServerPrincipal>[0]);
+      const shell = {
+        registry: { get: () => door, invoke: fail },
+        agentShellPrincipals: { forChat: async () => principal },
+        chatTurnDeps: { resolveChat: (chat: string) => chat, liveRun: () => ({}) },
+      } as unknown as CapabilityDeps;
+      const context = { chatTurn: { chatId: 'chat-a', agentPath } } as unknown as Parameters<
+        typeof door.invoke
+      >[2];
+      await expect(door.invoke(shell, {}, context)).rejects.toEqual(
+        new Error('A connection service failed.')
+      );
+      expect(error.mock.calls).toEqual([[LINE, { id, error: 'TypeError' }]]);
+    }
+  );
 
   it.each<[string, Verb, string, object?]>([
     ['/catalog', 'get', '/catalog'],
@@ -175,6 +366,91 @@ describe('a connection request whose service fails', () => {
         ],
       ]);
       expect(inspect(logs, { depth: null })).not.toContain('made-up');
+    }
+  );
+
+  it.each<[string, Verb, string, object?, Record<string, string>?]>([
+    ['/providers/:provider/credential', 'delete', '/providers/composio/credential'],
+    ['/reviews', 'post', '/reviews', REVIEW],
+    [
+      '/reviews/:reviewRequestId/decision',
+      'post',
+      '/reviews/review-a/decision',
+      { decision: 'denied' },
+    ],
+    ['/program/reviews/:reviewRequestId', 'get', '/program/reviews/review-a', undefined, PROGRAM],
+    ['/accessible', 'get', '/accessible?agentId=agent-a', undefined, PROGRAM],
+    [
+      '/accessible/:connectionId/operations',
+      'get',
+      '/accessible/connection-a/operations?agentId=agent-a',
+      undefined,
+      PROGRAM,
+    ],
+    [
+      '/accessible/subscriptions',
+      'get',
+      '/accessible/subscriptions?agentId=agent-a',
+      undefined,
+      PROGRAM,
+    ],
+    ['/usage/agent', 'get', '/usage/agent?agentId=agent-a', undefined, PROGRAM],
+    ['/holds/:holdId', 'delete', '/holds/hold-a'],
+    [
+      '/connections/:connectionId/writes-back',
+      'put',
+      `${ACCOUNT}/writes-back`,
+      { writesBackUnasked: false },
+    ],
+    [
+      '/mini-app-access/page',
+      'get',
+      '/mini-app-access/page?extension=board&service=linear',
+      undefined,
+      PAGE_LOAD,
+    ],
+  ])('hands the server a fixed sentence for %s', async (route, verb, at, body, headers) => {
+    const { status, body: answer, logs } = await answerAndLogs(verb, at, body, headers);
+    expect(status).toBe(500);
+    expect(answer).toEqual(failed('DorkOS hit an error. It’s in the server log.'));
+    const method = verb.toUpperCase();
+    expect(logs[0]).toEqual([
+      [LINE, { method, route: `/api/connectors${route}`, error: 'TypeError' }],
+      ['[DorkOS Error]', 'A connection service failed.', expect.objectContaining({ method })],
+    ]);
+    expect(inspect(logs, { depth: null })).not.toContain('made-up');
+  });
+
+  it.each(['/executions', '/cli/executions'])(
+    'logs only the route’s pattern and the error’s class for a program’s run on %s',
+    async (at) => {
+      const { status, body: answer, logs } = await answerAndLogs('post', at, RUN, PROGRAM);
+      expect(status).toBe(500);
+      expect(answer).toEqual(failed('DorkOS couldn’t run that service call. Try again.'));
+      const route = `/api/connectors${at}`;
+      expect(logs[0]).toEqual([[LINE, { method: 'POST', route, error: 'TypeError' }]]);
+      expect(inspect(logs, { depth: null })).not.toContain('made-up');
+    }
+  );
+
+  it.each<[string, object]>([
+    ['connector.list_toolkits', {}],
+    ['connector.recommend', { intent: 'let the team know' }],
+    ['connectors.cancel_held_action', { holdId: 'hold-a' }],
+  ])(
+    'hands the mount a fixed sentence for the tool %s, and the agent its own',
+    async (id, input) => {
+      const { status, body, logs } = await answerAndLogs(
+        'post',
+        `/api/capabilities/${id}/invoke`,
+        input
+      );
+      expect(status).toBe(500);
+      expect(body).toEqual(ACTION_FAILED);
+      expect(logs[0]).toEqual(fixedSentenceLines(id));
+      expect(inspect(logs, { depth: null })).not.toContain('made-up');
+      // Off HTTP, the tool's answer is the error it always was.
+      await expect(tools.invoke(id, input)).rejects.toThrow('made-up-message-words');
     }
   );
 });

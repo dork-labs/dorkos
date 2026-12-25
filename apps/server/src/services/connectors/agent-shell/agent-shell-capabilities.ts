@@ -34,6 +34,7 @@ import type { CapabilityHandlerContext } from '../../core/capabilities/index.js'
 import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import { sessionAccountFacts } from '../../core/member-checks/member-directory.js';
 import { isServerPrincipal } from '../principal/server-principal.js';
+import { errorClass, orUnknownFailure } from '../unknown-failure.js';
 import {
   LINEAR_QUERY_CAPABILITY_ID,
   LinearQueryInputSchema,
@@ -87,7 +88,9 @@ async function shellPrincipal(
     principal = await port.forChat(chat.chatId);
   } catch (error) {
     // A retired turn or a lost lease: the caller hears only the fixed answer below.
-    logger.debug('[agent-shell] the chat’s connector principal did not resolve', { error });
+    logger.debug('[agent-shell] the chat’s connector principal did not resolve', {
+      error: errorClass(error),
+    });
     principal = undefined;
   }
   if (!principal || !isServerPrincipal(principal)) {
@@ -131,35 +134,36 @@ function shellDoor<Input extends z.ZodType, Output extends z.ZodType>(spec: {
     surfaces: {
       http: { ...spec.http, callerBar: 'agent-shell', precheck: 'connector-store' },
     },
-    invoke: async (deps, input, context) => {
-      const registry = deps.registry;
-      if (!registry) throw new Error(`${spec.id} invoked before the registry was back-written.`);
-      const target = spec.target(input);
-      // Connected apps are not running on this server: nothing to reach, and nothing to say why.
-      if (!registry.get(target)) {
-        throw new CapabilityToolError({
-          code: 'TEMPORARILY_UNAVAILABLE',
-          error: 'Connected apps are not running on this DorkOS.',
+    invoke: async (deps, input, context) =>
+      orUnknownFailure(spec.id, async () => {
+        const registry = deps.registry;
+        if (!registry) throw new Error(`${spec.id} invoked before the registry was back-written.`);
+        const target = spec.target(input);
+        // Connected apps are not running on this server: nothing to reach, and nothing to say why.
+        if (!registry.get(target)) {
+          throw new CapabilityToolError({
+            code: 'TEMPORARILY_UNAVAILABLE',
+            error: 'Connected apps are not running on this DorkOS.',
+          });
+        }
+        const principal = await shellPrincipal(deps, context);
+        const claims = principal.claims as Extract<typeof principal.claims, { kind: 'runtime' }>;
+        // The turn may have ended while the principal resolved: nothing runs for a turn that is over.
+        if (!stillLive(deps, context.chatTurn!.chatId)) throw refusedFor('CALL_ENDED');
+        const result = await registry.invoke(target, input, {
+          ...(context.identity ? { identity: context.identity } : {}),
+          ...sessionAccountFacts(context),
+          sessionId: claims.canonicalSessionId,
+          serverPrincipal: principal,
+          connectorSurface: 'cli',
+          auditSurface: 'flow-cli',
+          ...(context.signal ? { signal: context.signal } : {}),
+          ...(context.approvalToken ? { approvalToken: context.approvalToken } : {}),
+          retryChannel: 'http-header',
         });
-      }
-      const principal = await shellPrincipal(deps, context);
-      const claims = principal.claims as Extract<typeof principal.claims, { kind: 'runtime' }>;
-      // The turn may have ended while the principal resolved: nothing runs for a turn that is over.
-      if (!stillLive(deps, context.chatTurn!.chatId)) throw refusedFor('CALL_ENDED');
-      const result = await registry.invoke(target, input, {
-        ...(context.identity ? { identity: context.identity } : {}),
-        ...sessionAccountFacts(context),
-        sessionId: claims.canonicalSessionId,
-        serverPrincipal: principal,
-        connectorSurface: 'cli',
-        auditSurface: 'flow-cli',
-        ...(context.signal ? { signal: context.signal } : {}),
-        ...(context.approvalToken ? { approvalToken: context.approvalToken } : {}),
-        retryChannel: 'http-header',
-      });
-      if (spec.read && !stillLive(deps, context.chatTurn!.chatId)) throw refusedFor('CALL_ENDED');
-      return result as z.infer<Output>;
-    },
+        if (spec.read && !stillLive(deps, context.chatTurn!.chatId)) throw refusedFor('CALL_ENDED');
+        return result as z.infer<Output>;
+      }),
   });
 }
 

@@ -19,6 +19,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
+import { orUnknownHttpFailure } from '../unknown-failure.js';
 import type {
   CancelHoldResult,
   DestructiveHoldService,
@@ -89,7 +90,9 @@ export const cancelHeldAction = defineCapability({
     mcp: { toolName: 'connectors_cancel_held_action', servers: ['in-session', 'external'] },
   },
   invoke: async (deps, input, context) => {
-    const result = requireHolds(deps).cancel(input.holdId, cancellerOf(context));
+    const result = await orUnknownHttpFailure('connectors.cancel_held_action', context, () =>
+      requireHolds(deps).cancel(input.holdId, cancellerOf(context))
+    );
     if (!result.ok) {
       throw new CapabilityToolError({ error: CANCEL_REFUSALS[result.code], code: result.code });
     }

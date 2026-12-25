@@ -69,6 +69,7 @@ import { ConnectorSubscriptionError } from '../events/subscription-store.js';
 import type { ConnectionEventDoorDeps } from '../events/owner-event-capabilities.js';
 import { ConnectorManagementReviewError } from '../management-review-service.js';
 import { ConnectorReconciliationError } from '../reconciliation/reconciliation-error.js';
+import { logUnknownFailure, throwUnknownFailure } from '../unknown-failure.js';
 
 /** What the owner's connection doors read: the services the hand routes hold. */
 export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
@@ -211,14 +212,6 @@ export function knownConnectionRefusal(
   return cloud === undefined ? undefined : refusal('CLOUD', cloud);
 }
 
-/** Log a failure of no known kind: the door and the error's class only. */
-function logUnknownFailure(id: string, error: unknown): void {
-  logger.error('[Connectors] Connection request failed', {
-    id,
-    error: error instanceof Error ? error.constructor.name : typeof error,
-  });
-}
-
 /**
  * A service refusal as a tool refusal with the hand routes' code and sentence.
  * Only the code is logged; anything unknown is answered as a generic failure,
@@ -245,7 +238,7 @@ export function connectionRefusal(deps: CapabilityDeps, id: string, error: unkno
     [ConnectorAuthenticationFlowError, 'SIGN_IN'],
   ]);
   if (known) throw known;
-  logUnknownFailure(id, error);
+  logUnknownFailure({ id }, error);
   throw new CapabilityToolError({ code: 'CONNECTION_REQUEST_FAILED', error: 'failed' });
 }
 
@@ -392,8 +385,6 @@ export const connectionOwnerDomain: CapabilityDomain = {
  */
 export function managementRefusal(deps: CapabilityDeps, id: string, error: unknown): never {
   if (error instanceof z.ZodError) throw new Error('A connection service failed a schema check.');
-  // Already a refusal: a door reads its owner inside the same `try` (`ownerOf`).
-  if (error instanceof CapabilityToolError) throw error;
   const known = knownConnectionRefusal(deps, error, [
     [ConnectorAgentRequestError, 'AGENT_REQUEST'],
     [ConnectorSubscriptionError, 'SUBSCRIPTION'],
@@ -402,8 +393,8 @@ export function managementRefusal(deps: CapabilityDeps, id: string, error: unkno
     [ConnectorReconciliationError, 'RECONCILIATION'],
   ]);
   if (known) throw known;
-  logUnknownFailure(id, error);
-  throw new Error('A connection service failed.');
+  // A refusal passes: a door reads its owner inside the same `try` (`ownerOf`).
+  throwUnknownFailure(id, error);
 }
 
 /**

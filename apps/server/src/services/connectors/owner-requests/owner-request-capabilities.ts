@@ -62,6 +62,7 @@ import {
   ownerOf,
 } from '../resources/owner-capabilities.js';
 import { AGENT_REQUESTS_OFF_TOOL_CODE, connectionToolCode } from '../resources/owner-refusals.js';
+import { orUnknownFailure, throwUnknownFailure } from '../unknown-failure.js';
 
 /** What the owner reads beside the agent's own view of a request. */
 const OWNER_FIELDS = {
@@ -149,10 +150,10 @@ const listAgentRequestsCapability = defineCapability({
       query,
       invalidCursor
     );
-    return {
+    return orUnknownFailure('connectors.list_agent_requests', () => ({
       requests: page.items.map((item) => withApproval(deps, item)),
       nextCursor: page.nextCursor,
-    };
+    }));
   },
 });
 
@@ -254,8 +255,8 @@ const reverseAccessChangeCapability = defineCapability({
     try {
       undone = await connectionOwnerDepsOf(deps).narrowing.undo(owner, changeId);
     } catch (error) {
-      // Anything else is thrown on, as the hand route threw it to the error handler.
-      throw knownConnectionRefusal(deps, error, [[AccessNarrowingError, 'NARROWING']]) ?? error;
+      const known = knownConnectionRefusal(deps, error, [[AccessNarrowingError, 'NARROWING']]);
+      throwUnknownFailure('connectors.reverse_access_change', known ?? error);
     }
     return heldTo(ConnectorAccessChangeUndoSchema, { changeId, undoId: undone.undoId });
   },

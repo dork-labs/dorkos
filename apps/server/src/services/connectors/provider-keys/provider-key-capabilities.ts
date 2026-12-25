@@ -20,6 +20,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { ConnectorProviderBootstrapper } from '../bootstrap.js';
+import { orUnknownFailure } from '../unknown-failure.js';
 
 /** What the statuses read: the bootstrapper the providers group holds. */
 interface ProviderKeyDeps {
@@ -62,11 +63,13 @@ const listProvidersCapability = defineCapability({
   },
   invoke: async (deps) => {
     const { bootstrapper } = providerKeyDepsOf(deps);
-    const [providers, appConnections] = await Promise.all([
-      bootstrapper.listStatuses(),
-      bootstrapper.appConnections(),
-    ]);
-    return { providers, appConnections };
+    return orUnknownFailure('connectors.list_providers', async () => {
+      const [providers, appConnections] = await Promise.all([
+        bootstrapper.listStatuses(),
+        bootstrapper.appConnections(),
+      ]);
+      return { providers, appConnections };
+    });
   },
 });
 
