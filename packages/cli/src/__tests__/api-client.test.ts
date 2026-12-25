@@ -111,11 +111,16 @@ describe('apiCall agent identity header', () => {
 
 describe('getServerBaseUrl', () => {
   it("dials the turn's own server when a DorkOS turn names a loopback one", () => {
-    vi.stubEnv('DORKOS_PORT', '4999');
     for (const origin of ['http://localhost:6941', 'http://127.0.0.1:6941', 'http://[::1]:6941']) {
       vi.stubEnv('DORKOS_API_URL', origin);
       expect(getServerBaseUrl()).toBe(origin);
     }
+  });
+
+  it("lets a chosen DORKOS_PORT win over the turn's own server", () => {
+    vi.stubEnv('DORKOS_API_URL', 'http://localhost:6941');
+    vi.stubEnv('DORKOS_PORT', '4999');
+    expect(getServerBaseUrl()).toBe('http://localhost:4999');
   });
 
   it('never dials a DORKOS_API_URL that is not a bare http loopback origin', () => {
@@ -220,6 +225,45 @@ describe('apiCall credentials', () => {
       Authorization: 'Bearer personal-key',
       'X-DorkOS-Agent': 'minted-token',
     });
+  });
+});
+
+describe('apiCall from a turn, pointed at another server', () => {
+  /** The turn's own server has login on; the chosen one at :4999 has it off. */
+  function stubTwoServers(): ReturnType<typeof vi.fn> {
+    const fetchMock = vi.fn(async (url: string) =>
+      url.startsWith('http://localhost:4999/')
+        ? new Response(JSON.stringify({ agents: [] }), { status: 200 })
+        : new Response(JSON.stringify({ error: 'Unauthorized', code: 'AUTH_REQUIRED' }), {
+            status: 401,
+          })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('DORKOS_API_URL', 'http://localhost:6941');
+    vi.stubEnv('DORKOS_AGENT_TOKEN', 'minted-token');
+  });
+
+  it('reaches the chosen login-off server with no key, and keeps the token home', async () => {
+    vi.stubEnv('DORKOS_PORT', '4999');
+    const fetchMock = stubTwoServers();
+
+    await expect(apiCall('GET', '/api/mesh/agents')).resolves.toEqual({ agents: [] });
+
+    expect(fetchMock.mock.calls[0]![0]).toBe('http://localhost:4999/api/mesh/agents');
+    expect(sentHeaders(fetchMock)).toEqual({ 'Content-Type': 'application/json' });
+  });
+
+  it('still asks for the key on a login-on server, and names that server', async () => {
+    stubTwoServers();
+
+    const err = (await apiCall('GET', '/api/mesh/agents').catch((e: unknown) => e)) as ApiError;
+
+    expect(err.status).toBe(401);
+    expect(err.message).toContain('The DorkOS at http://localhost:6941 has login turned on');
   });
 });
 

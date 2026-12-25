@@ -8,7 +8,7 @@ Every environment variable read by the dorkos command. A name that is not here d
 - `BETTER_AUTH_SECRET`: Secret that signs logins. The CLI only checks whether it is set. _Secret._
 - `DORKOS_AGENT_TOKEN`: Set by DorkOS for an agent: says which agent a CLI command comes from. _Secret._
 - `DORKOS_API_KEY`: A program's key, sent with each CLI call to the server. Wins over the saved key file. _Secret._
-- `DORKOS_API_URL`: Set by DorkOS for an agent: the local server that started its turn, which CLI commands call.
+- `DORKOS_API_URL`: Set by DorkOS for an agent: the local server that started its turn, which CLI commands call unless DORKOS_PORT names another.
 - `DORKOS_BOUNDARY`: Folder that limits which files DorkOS and its agents may reach. A command flag wins over it.
 - `DORKOS_CLOUD_API_URL`: Address of DorkOS Cloud's service for credits and usage. The agent browser keeps its sign-ins out of saved logins.
 - `DORKOS_CLOUD_URL`: Address of DorkOS Cloud. The agent browser keeps its sign-ins out of saved logins.
