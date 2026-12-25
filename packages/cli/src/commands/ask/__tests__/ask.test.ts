@@ -249,6 +249,8 @@ describe('dorkos ask', () => {
       if (req.headers['x-dorkos-agent'] === undefined) return sendThenEnd()(req, res);
       json(res, 403, { title: 'Refused', status: 403, ...problem });
     });
+    // As in a real agent's turn, which names its own server.
+    vi.stubEnv('DORKOS_API_URL', `http://localhost:${process.env.DORKOS_PORT}`);
 
     expect(await ask(['nightly-bot', 'go'])).toBe(2);
 
@@ -256,6 +258,21 @@ describe('dorkos ask', () => {
     expect(err.join('\n')).toContain(says);
     expect(err.join('\n')).not.toContain('API key');
     expect(out).toBe('');
+  });
+
+  it('sends nothing to another server than the agent’s own, which gets no token', async () => {
+    writeFileSync(path.join(home, 'api-key'), 'saved-key-made-up\n');
+    vi.stubEnv('DORKOS_AGENT_TOKEN', 'agent-token-made-up');
+    vi.stubEnv('DORKOS_API_URL', 'http://localhost:1');
+    await serve(sendThenEnd());
+
+    expect(await ask(['nightly-bot', 'go'])).toBe(2);
+    expect(await ask(['--attach', RUN_REF])).toBe(2);
+    expect(await runRunDispatcher(['show', RUN_REF])).toBe(1);
+    expect(await runRunDispatcher(['stop', RUN_REF])).toBe(1);
+
+    expect(heard).toEqual([]);
+    expect(err[0]).toContain('belongs to another DorkOS server');
   });
 
   it('says the first-run line once per key, by which key it is, and never stores the key', async () => {

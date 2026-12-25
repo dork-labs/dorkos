@@ -11,7 +11,7 @@ import { apiCall } from '../../lib/api-client.js';
 import { printJson } from '../../lib/operator-output.js';
 import { rethrowUnknownOption } from '../../lib/parse-args-error.js';
 import { runIdOf } from './run-follow.js';
-import { printSendError } from './send-error.js';
+import { printSendError, refuseWithheldToken } from './send-error.js';
 
 /** Help text for `dorkos run`. */
 export const RUN_HELP = `Usage: dorkos run <show|stop> <run> [options]
@@ -114,6 +114,7 @@ export async function runRunDispatcher(subArgs: string[]): Promise<number> {
     console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     return 1;
   }
+  if (refuseWithheldToken()) return 1;
   try {
     return sub === 'show' ? await runShow(args) : await runStop(args);
   } catch (err) {

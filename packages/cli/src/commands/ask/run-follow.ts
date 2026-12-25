@@ -18,7 +18,7 @@
  */
 import type { RunRead, RunStreamEvent } from '@dorkos/shared/agent-send-schemas';
 import type { RunEnding, RunStatus } from '@dorkos/shared/run-schemas';
-import { ApiError, apiCall, apiRequest, carriesAgentToken } from '../../lib/api-client.js';
+import { ApiError, apiCall, apiRequest, agentTokenUse } from '../../lib/api-client.js';
 import { printSendError } from './send-error.js';
 
 /** A run id, as `runs.get` takes it: a ULID. */
@@ -201,7 +201,7 @@ class FollowState {
 
   /** Tell an agent once, when the run is working, that no words come before the end. */
   private sayReplyComesLast(): void {
-    if (this.json || this.toldReplyComesLast || !carriesAgentToken()) return;
+    if (this.json || this.toldReplyComesLast || agentTokenUse() !== 'sent') return;
     if (this.status !== 'started' && this.status !== 'running') return;
     this.toldReplyComesLast = true;
     console.error('Working. The reply comes when the run ends.');

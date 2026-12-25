@@ -228,10 +228,15 @@ function agentIdentityHeaders(baseUrl: string): Record<string, string> {
 }
 
 /**
- * Whether this process carries an agent's token, so every call it makes sends one.
+ * What a call made now does with this process's agent token: `none` when there
+ * is no token, `sent` when the call carries it, and `withheld` when the caller
+ * chose another server (`DORKOS_PORT`), which did not mint it. A withheld call
+ * would go out under a saved key or no name at all.
  */
-export function carriesAgentToken(): boolean {
-  return 'X-DorkOS-Agent' in agentIdentityHeaders();
+export function agentTokenUse(): 'none' | 'sent' | 'withheld' {
+  // eslint-disable-next-line no-restricted-syntax -- DORKOS_AGENT_TOKEN is injected into the spawned agent's env by the server, not CLI config
+  if (!process.env.DORKOS_AGENT_TOKEN?.trim()) return 'none';
+  return 'X-DorkOS-Agent' in agentIdentityHeaders(getServerBaseUrl()) ? 'sent' : 'withheld';
 }
 
 /** Absolute path of the file the CLI reads a saved API key from. */

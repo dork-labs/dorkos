@@ -6,8 +6,23 @@
  *
  * @module commands/ask/send-error
  */
-import { ApiError, carriesAgentToken } from '../../lib/api-client.js';
+import { ApiError, agentTokenUse } from '../../lib/api-client.js';
 import { printError } from '../../lib/operator-output.js';
+
+/**
+ * Refuse, before any call, to speak for an agent without its token: another
+ * server gets no token, so the call would go out as a saved key or as nobody.
+ *
+ * @returns Whether it refused, having said why on stderr.
+ */
+export function refuseWithheldToken(): boolean {
+  if (agentTokenUse() !== 'withheld') return false;
+  console.error(
+    "Error: This agent's token (DORKOS_AGENT_TOKEN) belongs to another DorkOS server, " +
+      'not the one DORKOS_PORT names. Nothing was sent. Unset DORKOS_PORT to use its own server.'
+  );
+  return true;
+}
 
 /**
  * Print a failed call to stderr as one `Error:` line.
@@ -15,7 +30,7 @@ import { printError } from '../../lib/operator-output.js';
  * @param err - What the call threw.
  */
 export function printSendError(err: unknown): void {
-  if (err instanceof ApiError && err.status === 403 && carriesAgentToken()) {
+  if (err instanceof ApiError && err.status === 403 && agentTokenUse() === 'sent') {
     // A token the server does not know, one whose agent is gone, or on a run's stream an expired one.
     if (err.code === 'caller_unidentified') {
       console.error(
