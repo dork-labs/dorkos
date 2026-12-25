@@ -26,6 +26,8 @@ function pathSegments(path: string): string[] {
  * A write's body that is not an object is passed on as it is, so the
  * capability's schema refuses it as it would on the invoke endpoint.
  *
+ * A surface that declares `bodyField` gets the whole body in that one field instead.
+ *
  * @param c - The request.
  * @param surface - The capability's HTTP surface.
  */
@@ -44,6 +46,14 @@ export function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown 
       ? {}
       : { ...query };
   if (!isWrite) return { ...fromQuery, ...fromPath };
+  if (surface.bodyField) {
+    const whole = readJsonBody(c);
+    return {
+      ...fromQuery,
+      ...fromPath,
+      ...(whole === undefined ? {} : { [surface.bodyField]: whole }),
+    };
+  }
   const body = readJsonBody(c, { emptyAs: {} });
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return body;
   return { ...body, ...fromQuery, ...fromPath };

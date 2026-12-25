@@ -8,6 +8,8 @@
  */
 import { HTTP_VARY_HEADERS, type HttpSurface } from '@dorkos/shared/capabilities';
 
+import { httpReadsBody } from '../services/core/capabilities/declarations/http-reads-body.js';
+
 /**
  * Check one capability's declared answer and caller fields.
  *
@@ -22,6 +24,15 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
   if (http.successes?.length === 0) fail('declares per-call statuses, so it names at least one');
   if (http.spanningParams?.some((name) => !http.path.includes(`{${name}}`))) {
     fail('lets a segment hold slashes, so its path has that segment');
+  }
+  if (http.bodyField !== undefined) {
+    const filled = [...http.path.matchAll(/\{([^}]+)\}/g)].map(([, name]) => name!);
+    const others = [...filled.map((name) => http.params?.[name] ?? name), ...(http.query ?? [])];
+    if (!httpReadsBody(http)) fail('takes its whole body as a field, so it reads a body');
+    if (others.includes(http.bodyField))
+      fail('takes its body as a field, which fills nothing else');
+    if (http.bodyMustMatchPath)
+      fail('takes its body as a field or matches it to the path: not both');
   }
   const headers = http.answerHeaders;
   if (headers) {

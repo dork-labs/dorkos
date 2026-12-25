@@ -108,4 +108,9 @@ export interface HttpAnswerSurface {
   signInFirst?: true;
   /** The path's `{name}` segments that may hold slashes. Any other segment stops at the next slash. */
   spanningParams?: readonly string[];
+  /**
+   * The input field that takes the whole JSON body, whatever its shape, so nothing in the body can
+   * fill a field the path or query fills. Absent from the input when no body was sent.
+   */
+  bodyField?: string;
 }
