@@ -22,6 +22,7 @@ import { forwardingRuntimes, homeComputers } from '../../services/core/hub-relay
 import type { ComputerFaces } from '../../services/core/hub-relay/remote-face/computer-faces.js';
 import type { RemoteComputerFace } from '../../services/core/hub-relay/remote-face/remote-face.js';
 import type { HomeRules } from '../../services/core/hub-relay/rules-copy/home-rules.js';
+import { currentAuditActor } from '../../services/record/audit/audit-context.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import {
@@ -76,6 +77,34 @@ export function recordUnusedAnswer(hostRef: string, runId: string): void {
 }
 
 /**
+ * The one row a remote run's answer writes, whichever door it came through
+ * (the chat or the Needs you card, W16): the person and the device of the
+ * request that decided (its scope), the computer, the run, the ask and the
+ * answer.
+ */
+function recordAnswer(
+  hostRef: string,
+  runId: string,
+  askId: string,
+  response: TurnAnswer,
+  applied: boolean
+): void {
+  const scope = currentAuditActor();
+  const answer = response.kind !== 'tool' ? response.kind : response.approved ? 'allow' : 'deny';
+  recordAudit({
+    source: { surface: scope?.surface ?? 'system', toolCallId: askId },
+    action: 'hub.relay.turn.answer',
+    operation: 'execute',
+    outcome: applied ? 'ok' : 'failed',
+    target: { type: 'run', id: runId, containerId: hostRef },
+    change: [{ field: 'answer', after: answer }],
+    summary: `${answer === 'allow' ? 'Allowed' : 'Answered'} a request from another computer${
+      applied ? '' : ' (not applied)'
+    }`,
+  });
+}
+
+/**
  * One computer's face, with each stop and answer recorded on the home.
  *
  * @param face - The computer's remote face.
@@ -99,12 +128,7 @@ export function recordedControls(face: RemoteComputerFace, hostRef: string): Rem
     },
     async answer(runId: string, interactionId: string, response: TurnAnswer) {
       const applied = await face.answer(runId, interactionId, response);
-      const verb = response.kind === 'tool' && response.approved ? 'Allowed' : 'Answered';
-      recordControl(hostRef, runId, {
-        action: 'hub.relay.turn.answer',
-        summary: `${verb} a request from another computer${applied ? '' : ' (not applied)'}`,
-        ok: applied,
-      });
+      recordAnswer(hostRef, runId, interactionId, response, applied);
       return applied;
     },
     isLive: (runId, ownerBootId) => face.isLive(runId, ownerBootId),

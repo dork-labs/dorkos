@@ -55,3 +55,16 @@ export function answerChatTurn(
   const viaPort = live ? record?.computer()?.answer?.(live.id, interactionId, response) : undefined;
   return viaPort ?? answerAtRuntime(runtime, sessionId, interactionId, response);
 }
+
+/**
+ * Whether a chat's live turn runs on another computer, so its asks are that
+ * computer's native asks: a standing yes never crosses to it, and an answer
+ * there is a one-time yes or no (W16).
+ *
+ * @param sessionId - The chat, by the id its caller knows it by.
+ */
+export function answersOnAnotherComputer(sessionId: string): boolean {
+  const record = getRunRecord();
+  const live = record?.store.liveRunOf(sessionId);
+  return !!(record && live && isRemoteRun(record.store, live.id));
+}

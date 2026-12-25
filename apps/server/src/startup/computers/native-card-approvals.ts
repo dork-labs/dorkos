@@ -6,18 +6,20 @@
  * (`requestedViaHostId`, read from the home's own record). A person's answer
  * there goes to that computer as `turn.answer`, once.
  *
- * - **The person's proof is the approval card's own.** Answering it away from
- *   this computer needs the step-up the approvals door asks for every yes
- *   (the passkey), and a yes on the network is refused, so the wire never
- *   carries an answer weaker than a local card's (G16). Nothing is sent until
- *   the approval is decided.
+ * - **The person's proof is the approval card's own, gated on what the answer
+ *   grants** (Security's ruling, `runtime-tool-asks.ts`). A one-time yes or no
+ *   grants nothing lasting, so it needs no passkey from away, as a local
+ *   runtime tool's one-time answer in the chat; a yes on the network is
+ *   refused; the card offers no Always allow (G16). Nothing is sent until the
+ *   approval is decided.
  * - **Once.** The decision's token is spent before the answer goes; the
  *   answer then goes through the run's own routing (owner and current send)
  *   and is kept until the computer has it (`wire_pending_answers`). A card
  *   answered first in the chat makes this one's answer refused.
  * - **A one-time yes or no.** The card offers no Always allow (`area: null`).
- * - **Who answered** is the person who decided the approval, stamped on the
- *   home's own record of the answer.
+ * - **Who answered** is the person who decided the approval, a yes or a no,
+ *   read in the decision's own request and stamped on the home's own record
+ *   of the answer.
  * - **A card that goes** (the computer no longer lists the ask, a new boot,
  *   its time ran out) has its approval ended, so no later yes reaches anything.
  *
@@ -29,21 +31,23 @@ import { hostRefOf } from '@dorkos/shared/space-computers';
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import { logger } from '../../lib/logger.js';
 import { familyInputHash } from '../../services/core/approvals/approval-retirement.js';
+import { RUNTIME_TOOL_ASK_ID } from '../../services/core/approvals/model/runtime-tool-asks.js';
 import type { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import type {
   NativeCard,
   NativeCardKey,
   NativeCards,
 } from '../../services/core/hub-relay/native-cards/native-cards.js';
-import { runWithAuditActor } from '../../services/record/audit/audit-context.js';
+import { eventFanOut } from '../../services/core/event-fan-out.js';
+import {
+  type AuditActorContext,
+  currentAuditActor,
+  runWithAuditActor,
+} from '../../services/record/audit/audit-context.js';
 import { personWhoDecided } from '../../services/record/audit/audit-trail.js';
 
-/**
- * The action id a native ask's card names: an ask, never a capability anyone can invoke.
- *
- * @internal Exported for testing.
- */
-export const NATIVE_ASK_CAPABILITY_ID = 'computers.native_ask';
+/** The action id a native ask's card names: an ask, never a capability anyone can invoke. */
+const NATIVE_ASK_CAPABILITY_ID = RUNTIME_TOOL_ASK_ID;
 
 /** The card's one line under its title: what a yes does. */
 const CARD_SUMMARY = 'Allow it once on that computer, or deny it.';
@@ -137,9 +141,22 @@ export class NativeCardApprovals {
         requestedViaHostId: hostRefOf(card.hostId),
         area: null,
       });
-      const outcome = await approvals.awaitDecision(ticket.approvalId, {
-        timeoutMs: this.deps.holdMs ?? CAPABILITY_APPROVAL_HOLD_CAP_MS,
+      // Who decided, and from which device: the decision's own request, for a yes and a no alike.
+      let decider: AuditActorContext | undefined;
+      const unsubscribe = eventFanOut.subscribe((eventName, data) => {
+        if (eventName !== 'approval_resolved') return;
+        if ((data as { approvalId?: string }).approvalId !== ticket.approvalId) return;
+        const scoped = currentAuditActor();
+        if (scoped?.actor.kind === 'person') decider = scoped;
       });
+      let outcome: Awaited<ReturnType<NativeCardApprovalService['awaitDecision']>>;
+      try {
+        outcome = await approvals.awaitDecision(ticket.approvalId, {
+          timeoutMs: this.deps.holdMs ?? CAPABILITY_APPROVAL_HOLD_CAP_MS,
+        });
+      } finally {
+        unsubscribe();
+      }
       if (outcome !== 'granted' && outcome !== 'denied') {
         this.end(approvals, family);
         return;
@@ -156,10 +173,9 @@ export class NativeCardApprovals {
         ...(spent.outcome === 'denied' && spent.reason ? { denyReason: spent.reason } : {}),
       };
       const decidedBy = spent.outcome === 'granted' ? spent.decidedByUserId : undefined;
-      // Who answered is the person who decided, on the home's own record of the answer.
-      await runWithAuditActor({ actor: personWhoDecided(decidedBy), surface: 'app' }, () =>
-        this.deps.answer(card.runId, card.askId, response)
-      );
+      // Who answered is the person who decided, yes or no, on the home's own record of the answer.
+      const scope = decider ?? { actor: personWhoDecided(decidedBy), surface: 'app' as const };
+      await runWithAuditActor(scope, () => this.deps.answer(card.runId, card.askId, response));
     } catch (error) {
       logger.warn('[SpaceComputers] a native ask’s card could not be answered', {
         error: (error as Error).name,
