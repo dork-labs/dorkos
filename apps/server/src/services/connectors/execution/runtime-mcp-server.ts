@@ -1,5 +1,5 @@
 /** Exact authenticated MCP projection for connector execution capabilities. */
-import { MCP_SERVER_OPTIONS } from '../../core/capabilities/mcp-input/limits.js';
+import { MCP_SERVER_OPTIONS } from '@dorkos/shared/mcp-limits';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CapabilityRegistry } from '../../core/capabilities/index.js';
 import {

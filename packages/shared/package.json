@@ -9,6 +9,14 @@
       "types": "./src/browser-viewer-control.ts",
       "default": "./dist/browser-viewer-control.js"
     },
+    "./secret-text": {
+      "types": "./src/secret-text.ts",
+      "default": "./dist/secret-text.js"
+    },
+    "./mcp-limits": {
+      "types": "./src/mcp-limits.ts",
+      "default": "./dist/mcp-limits.js"
+    },
     "./account-usage": {
       "types": "./src/account-usage.ts",
       "default": "./dist/account-usage.js"

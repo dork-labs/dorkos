@@ -15,6 +15,7 @@ import {
   resolveCodexHome,
 } from '../../services/runtimes/codex/codex-home.js';
 import { recordTrustedFoldersNotice } from '../../services/runtimes/codex/app-server/trusted-folders-notice.js';
+import { createTrustedFoldersActivityWriter } from '../../services/record/activity/runtime-config-activity.js';
 import type { ServerRefs } from '../server-refs.js';
 
 /**
@@ -36,7 +37,7 @@ export async function recordCodexTrustedFoldersOnBoot(
     await recordTrustedFoldersNotice({
       homes: [resolveCodexHome(), machineDefaultCodexHome()],
       doneFile: path.join(input.dorkHome, 'runtimes', 'codex', 'trusted-folders-notice.json'),
-      activity: input.activity,
+      noticed: createTrustedFoldersActivityWriter(input.activity),
     });
   } catch (err) {
     logger.warn('[Codex] the folders Codex trusts were not named in Activity', {

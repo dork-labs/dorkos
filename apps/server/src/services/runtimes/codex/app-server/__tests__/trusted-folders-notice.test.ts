@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordTrustedFoldersNotice, trustedProjectsIn } from '../trusted-folders-notice.js';
+import { createTrustedFoldersActivityWriter } from '../../../../record/activity/runtime-config-activity.js';
 
 const SETTINGS = [
   'model = "gpt-5"',
@@ -51,7 +52,11 @@ describe('the one-time line', () => {
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
   const run = () =>
-    recordTrustedFoldersNotice({ homes: [home, home], doneFile, activity: { emit } });
+    recordTrustedFoldersNotice({
+      homes: [home, home],
+      doneFile,
+      noticed: createTrustedFoldersActivityWriter({ emit }),
+    });
 
   it('names the trusted folders once, and never changes the settings file', async () => {
     const file = path.join(home, 'config.toml');

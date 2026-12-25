@@ -19,7 +19,7 @@
  *
  * @module routes/mcp
  */
-import { MCP_MAX_REQUEST_BODY_BYTES } from '../services/core/capabilities/mcp-input/limits.js';
+import { MCP_MAX_REQUEST_BODY_BYTES } from '@dorkos/shared/mcp-limits';
 import { Hono } from 'hono';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';

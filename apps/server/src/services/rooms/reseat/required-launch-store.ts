@@ -492,4 +492,14 @@ export class RequiredRoomLaunchStore {
 provideRequiredLaunches<Db | DbTransaction>({
   open: (db) => new RequiredRoomLaunchStore(db),
   forSessionIn: (tx, sessionId) => new RequiredRoomLaunchStore(tx).forSession(sessionId),
+  rekeyIn: (tx, from, to) => new RequiredRoomLaunchStore(tx).rekey(from, to),
+  roomHoldsSessionIn: (tx, sessionId) =>
+    Boolean(tx.select().from(roomSessions).where(eq(roomSessions.sessionId, sessionId)).get()) ||
+    Boolean(
+      tx
+        .select()
+        .from(roomSessionRetirements)
+        .where(eq(roomSessionRetirements.retiredSessionId, sessionId))
+        .get()
+    ),
 });

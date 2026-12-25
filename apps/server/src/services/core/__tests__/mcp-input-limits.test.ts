@@ -3,7 +3,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
-import { MCP_SERVER_OPTIONS } from '../limits.js';
+import { MCP_SERVER_OPTIONS } from '@dorkos/shared/mcp-limits';
 
 describe('MCP tool input bounds', () => {
   it('refuses oversized arguments before schema validation or tool execution', async () => {

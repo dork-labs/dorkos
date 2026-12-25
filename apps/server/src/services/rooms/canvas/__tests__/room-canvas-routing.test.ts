@@ -31,7 +31,7 @@ import type { StreamEvent, UiState } from '@dorkos/shared/types';
 import { UiStateReportDocumentSchema, type UiCommand } from '@dorkos/shared/schemas';
 import type { RawSessionEvent } from '../../../session/session-state-projector.js';
 import { toRawSessionEvent } from '../../../session/session-event-normalizer.js';
-import { CapabilityToolError } from '../../../core/capabilities/index.js';
+import { KitToolError } from '../../../core/capability-kit/capability-kit.js';
 import { controlUi, getUiState } from '../../../session/browser-seat/ui-control.js';
 import { withInnerReads } from '../../../session/browser-seat/__tests__/inner-read-fixture.js';
 import { uiTurnFacts } from '../../../session/browser-seat/ui-turn-facts.js';
@@ -87,7 +87,7 @@ async function control(command: UiCommand): Promise<Record<string, unknown>> {
       withInnerReads({ sessionId: SESSION, identity: ANA_IDENTITY })
     );
   } catch (err) {
-    if (err instanceof CapabilityToolError) return err.payload as Record<string, unknown>;
+    if (err instanceof KitToolError) return err.payload as Record<string, unknown>;
     throw err;
   }
 }
