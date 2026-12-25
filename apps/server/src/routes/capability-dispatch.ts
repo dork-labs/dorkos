@@ -94,6 +94,7 @@ import { inputRefusalProblem } from './capability-input-refusal.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesNetwork } from './capability-network.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
+import type { DocChannelActor } from '../services/canvas/doc-channel/authorization.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
@@ -123,6 +124,7 @@ import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 import { roomCallerFor } from './room-caller-pass.js';
 import { roomErrorResponse } from './room-route.js';
 import { mintHttpAnswer } from '../services/core/capabilities/context/http-answer.js';
+import { mintDocumentActorPass } from '../services/core/capabilities/context/document-actor.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
 import { callerAccountFacts } from './caller-account-facts.js';
 
@@ -196,6 +198,8 @@ export interface CapabilityDoorPorts {
    * (`capability-agent-card.ts`): today only `relay.widen_binding`.
    */
   agentCards?: Readonly<Partial<Record<string, AgentCardPort>>>;
+  /** The document channel's actor for a request (`http.documentActor`). Absent, every such call is refused. */
+  documentActor?: (facts: RequestFacts, access: 'read' | 'write') => DocChannelActor;
 }
 
 /**
@@ -291,6 +295,8 @@ export async function dispatchCapability(
     const refusal = problemRefusalUnlessOwner(facts, hold.accountOwner);
     if (refusal) return sendProblem(c, refusal);
   }
+  const access = http?.documentActor; // Its own path only: no other door mints an actor.
+  const actorOf = dispatch.ports?.documentActor;
   return invokeAs(
     c,
     registry,
@@ -299,6 +305,9 @@ export async function dispatchCapability(
       input,
       success: dispatch.success ?? 200,
       ...(dispatch.rest ? { rest: true } : {}),
+      ...(dispatch.rest && access && actorOf
+        ? { documentActor: (from: RequestFacts) => actorOf(from, access) }
+        : {}),
       ...(asked?.ok ? asked.passes : {}),
       ...(bar && asked?.ok ? { bar: { check: bar, tag: asked.tag } } : {}),
     },
@@ -363,7 +372,7 @@ async function invokeAs(
   facts: RequestFacts,
   confirmed?: unknown
 ): Promise<Response> {
-  const { id, input } = call;
+  const { id, input, documentActor: makeActor } = call;
   const capability = registry.get(id);
   // The call is attributed when the caller presented a resolved agent token;
   // without one it runs unattributed, which does NOT make it ungated: the
@@ -437,6 +446,7 @@ async function invokeAs(
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(room ? { roomCallerPass: room.pass } : {}),
       ...(answer ? { httpAnswerPass: answer } : {}),
+      ...(makeActor ? { documentActorPass: mintDocumentActorPass(() => makeActor(facts)) } : {}),
       ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),

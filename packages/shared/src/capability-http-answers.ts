@@ -134,4 +134,10 @@ export interface HttpAnswerSurface {
   roomCallerDoor?: HttpRoomCallerDoor;
   /** The answers about its caller the handler may read. See {@link HTTP_CALLER_FACTS}. */
   callerFacts?: readonly HttpCallerFact[];
+  /**
+   * The canvas document channel's actor, at read or write, made by the server from the real
+   * request and handed on as `context.documentActor`. Only on this path: every other door is
+   * refused, since a document grant is tied to the request that carried it.
+   */
+  documentActor?: 'read' | 'write';
 }

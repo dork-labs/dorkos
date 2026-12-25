@@ -16,6 +16,7 @@ covers:
   - 'refactor(api): a capability may read who is at the app'
   - 'refactor(api): a capability may read where an answer comes from'
   - 'refactor(api): what a capability opens may end with its sign-in'
+  - 'refactor(api): a document capability gets its actor from the server'
 ---
 
 ### Changed

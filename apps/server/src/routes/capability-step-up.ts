@@ -29,6 +29,7 @@ import type { HttpSuccessStatus, HttpSurface } from '@dorkos/shared/capabilities
 
 import type { ApiEnv } from '../http/api-chain.js';
 import type { RequestFacts } from '../http/request-facts.js';
+import type { DocChannelActor } from '../services/canvas/doc-channel/authorization.js';
 import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import {
   ConfirmFirstRequired,
@@ -47,6 +48,11 @@ export interface HeldCall {
   input: unknown;
   success: HttpSuccessStatus;
   rest?: boolean;
+  /**
+   * Makes the document channel's actor (`http.documentActor`) from the request that runs the call:
+   * the confirming one, when a held call commits. It closes over no request.
+   */
+  documentActor?: (facts: RequestFacts) => DocChannelActor;
 }
 
 /** What a step-up hold reads of its capability's HTTP surface. */

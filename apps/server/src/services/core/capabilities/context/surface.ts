@@ -23,6 +23,7 @@ import { callerContext } from './caller.js';
 import { roomAuthorContext } from './room-author.js';
 import { roomCallerContext } from './room-caller.js';
 import { callerBindingContext } from './caller-binding.js';
+import { documentActorContext } from './document-actor.js';
 import { httpAnswerContext } from './http-answer.js';
 import { sessionAccountFacts } from '../../member-checks/member-directory.js';
 import { wireComputerOf } from '../wire/wire-gate.js';
@@ -63,6 +64,7 @@ export function surfaceContext(supplied: CapabilityInvocationContext) {
     ...roomCallerContext(supplied),
     ...callerBindingContext(supplied),
     ...httpAnswerContext(supplied),
+    ...documentActorContext(supplied),
   };
 }
 
