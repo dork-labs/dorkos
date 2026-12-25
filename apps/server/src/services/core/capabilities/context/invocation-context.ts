@@ -421,4 +421,6 @@ export interface CapabilityHandlerContext {
   connectorSurface?: 'mcp' | 'rest' | 'cli';
   /** See {@link CapabilityInvocationContext.auditSurface}. */
   auditSurface?: 'flow-cli';
+  /** See {@link CapabilityInvocationContext.wireComputer}. Only a proof the home minted. */
+  wireComputer?: WireComputerProof;
 }
