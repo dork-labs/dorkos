@@ -86,7 +86,7 @@ const listConnectionsCapability = defineCapability({
       await doors.signIns.refreshOnDemand();
       all = await doors.query.listConnections(owner, signalOf(context));
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.list_connections', error);
     }
     const ages = doors.query.createdAtOf(all.map((row) => row.connectionId));
     const page = keysetPage(
@@ -122,7 +122,7 @@ const getConnectionCapability = defineCapability({
       await doors.signIns.refreshOnDemand();
       return await doors.query.getConnection(owner, connectionId, signalOf(context));
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.get_connection', error);
     }
   },
 });
@@ -151,7 +151,7 @@ const disconnectConnectionCapability = defineCapability({
         signalOf(context)
       );
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.disconnect_connection', error);
     }
   },
 });
@@ -188,7 +188,7 @@ const pauseConnectionCapability = defineCapability({
         signalOf(context)
       );
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.pause_connection', error);
     }
   },
 });

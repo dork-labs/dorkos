@@ -21112,7 +21112,8 @@
                   "v",
                   "sessionId",
                   "leaseSecret"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -21314,7 +21315,8 @@
                   "v",
                   "sessionId",
                   "leaseSecret"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -21516,7 +21518,8 @@
                   "v",
                   "sessionId",
                   "leaseSecret"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }

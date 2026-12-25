@@ -36,12 +36,15 @@ export interface PathSplitInput {
  * @param path - The capability's HTTP path, with `{name}` segments.
  * @param fields - Which input field a segment fills when the names differ
  *   (the surface's `params`); a segment not listed fills its own name.
+ * @param bodyMayRepeatPath - The surface's `bodyMustMatchPath`: the body may
+ *   carry a path field too, so the rest never says every other field is refused.
  * @returns The path parameters and the remaining fields.
  */
 export function splitPathParams(
   input: z.ZodObject<z.ZodRawShape>,
   path: string,
-  fields: Readonly<Record<string, string>> = {}
+  fields: Readonly<Record<string, string>> = {},
+  bodyMayRepeatPath = false
 ): PathSplitInput {
   const names = [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!);
   if (names.length === 0) return { params: null, rest: input };
@@ -57,7 +60,10 @@ export function splitPathParams(
   // Only rebuild the object when a field actually moved, so a capability whose
   // path names no input field keeps its own schema (and any registered name).
   const moved = carried.some((name) => name in shape);
-  return { params: z.object(params), rest: moved ? z.object(rest) : input };
+  if (!moved) return { params: z.object(params), rest: input };
+  // A strict input refuses unknown fields, so the rebuilt object says so too.
+  const strict = input.def.catchall instanceof z.ZodNever && !bodyMayRepeatPath;
+  return { params: z.object(params), rest: strict ? z.strictObject(rest) : z.object(rest) };
 }
 
 /**

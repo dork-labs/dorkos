@@ -44,7 +44,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
-import { logError, logger } from '../../../lib/logger.js';
+import { logger } from '../../../lib/logger.js';
 import {
   ConnectorAuthenticationFlowError,
   type ConnectorAuthenticationFlowService,
@@ -213,14 +213,17 @@ export function knownConnectionRefusal(
 
 /**
  * A service refusal as a tool refusal with the hand routes' code and sentence.
- * Only the code is logged; anything unknown is logged and answered as a
- * generic failure, as the hand routes did. A schema error is thrown on, so
- * the mount answers it as the hand routes did (`invalid_request`).
+ * Only the code is logged; anything unknown is answered as a generic failure,
+ * as the hand routes did, and logs only the door and the error's class: a
+ * connected service's error can hold other people's words, its `code` included.
+ * A schema error is thrown on, so the mount answers it as the hand routes did
+ * (`invalid_request`).
  *
  * @param deps - The registry's deps, for the managed-cloud reader.
+ * @param id - The door's capability id, for the log.
  * @param error - What the service threw.
  */
-export function connectionRefusal(deps: CapabilityDeps, error: unknown): never {
+export function connectionRefusal(deps: CapabilityDeps, id: string, error: unknown): never {
   if (error instanceof z.ZodError) throw error;
   if (error instanceof ConnectorLifecycleError) {
     logger.info('[connectors] a request was refused', { code: error.code });
@@ -234,7 +237,10 @@ export function connectionRefusal(deps: CapabilityDeps, error: unknown): never {
     [ConnectorAuthenticationFlowError, 'SIGN_IN'],
   ]);
   if (known) throw known;
-  logger.error('[Connectors] Connection request failed', logError(error));
+  logger.error('[Connectors] Connection request failed', {
+    id,
+    error: error instanceof Error ? error.constructor.name : typeof error,
+  });
   throw new CapabilityToolError({ code: 'CONNECTION_REQUEST_FAILED', error: 'failed' });
 }
 
@@ -276,7 +282,7 @@ const disconnectImpactCapability = defineCapability({
     try {
       return connectionOwnerDepsOf(deps).query.disconnectImpact(ownerOf(context), connectionId);
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.disconnect_impact', error);
     }
   },
 });
@@ -298,7 +304,7 @@ const renameConnectionCapability = defineCapability({
     try {
       return connectionOwnerDepsOf(deps).lifecycle.rename(ownerOf(context), connectionId, label);
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.rename_connection', error);
     }
   },
 });
@@ -327,7 +333,7 @@ const removeConnectionCapability = defineCapability({
     try {
       connectionOwnerDepsOf(deps).lifecycle.remove(ownerOf(context), connectionId);
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.remove_connection', error);
     }
   },
 });
@@ -351,7 +357,7 @@ const signInCapability = defineCapability({
     try {
       return await connectionOwnerDepsOf(deps).authentication.poll(ownerOf(context), flowId);
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.get_sign_in', error);
     }
   },
 });

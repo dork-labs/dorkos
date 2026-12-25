@@ -210,3 +210,48 @@ describe('an HTTP surface whose input no request could send', () => {
     expect(() => compose(readWith(['limit', 'cursor'], { id: 'thingId' }))).not.toThrow();
   });
 });
+
+describe('a body beside an id in the path', () => {
+  /** The documented JSON body of a write whose path carries `thingId`. */
+  function documentedBody(
+    input: z.ZodObject<z.ZodRawShape>,
+    surface: { bodyMustMatchPath?: true } = {}
+  ) {
+    const capability = defineCapability({
+      id: 'demo.rename',
+      title: 'Rename',
+      description: 'Rename one demo thing.',
+      tier: 'act',
+      area: null,
+      input,
+      output: z.object({}),
+      surfaces: { http: { method: 'patch', path: '/api/demo/{thingId}', ...surface } },
+      invoke: async () => ({}),
+    });
+    const doc = new OpenAPIRegistry();
+    const domain = { name: 'demo', capabilities: [capability] };
+    registerCapabilitiesInOpenApi(composeRegistry([domain], { logger: noopLogger }), doc);
+    const spec = new OpenApiGeneratorV31(doc.definitions).generateDocument({
+      openapi: '3.1.0',
+      info: { title: 'test', version: '0' },
+    });
+    const body = spec.paths!['/api/demo/{thingId}']!.patch!.requestBody as {
+      content: Record<string, { schema: unknown }>;
+    };
+    return body.content['application/json']!.schema;
+  }
+  const open = z.object({ thingId: z.string(), label: z.string() });
+  const BODY = { type: 'object', properties: { label: { type: 'string' } }, required: ['label'] };
+
+  it('says a strict input refuses extra fields', () => {
+    expect(documentedBody(open.strict())).toEqual({ ...BODY, additionalProperties: false });
+  });
+
+  it('adds no such rule to an input that lets extra fields through', () => {
+    expect(documentedBody(open)).toEqual(BODY);
+  });
+
+  it('does not say a repeated id is refused where the body may repeat it', () => {
+    expect(documentedBody(open.strict(), { bodyMustMatchPath: true })).toEqual(BODY);
+  });
+});

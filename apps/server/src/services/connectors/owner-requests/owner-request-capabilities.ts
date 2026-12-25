@@ -301,7 +301,7 @@ const listAppActionsCapability = defineCapability({
         [ConnectorAppActionsError, 'APP_ACTIONS'],
       ]);
       if (known) throw known;
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.list_app_actions', error);
     }
   },
 });

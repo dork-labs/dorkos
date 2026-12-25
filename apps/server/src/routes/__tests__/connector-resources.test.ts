@@ -299,12 +299,11 @@ describe('connector resource routes', () => {
       detail: 'DorkOS couldn’t finish that for this app. Try again.',
     });
     expect(JSON.stringify(failed.body)).not.toContain('private upstream detail');
-    // The failure the body hides is the one the log must name, once.
-    expect(logged).toHaveBeenCalledTimes(1);
-    expect(logged).toHaveBeenCalledWith(
-      '[Connectors] Connection request failed',
-      expect.objectContaining({ error: expect.stringContaining('private upstream detail') })
-    );
+    // The log names the door and the kind of failure, once, and never the service's words.
+    expect(logged).toHaveBeenCalledExactlyOnceWith('[Connectors] Connection request failed', {
+      id: 'connectors.list_connections',
+      error: 'Error',
+    });
     logged.mockRestore();
   });
 

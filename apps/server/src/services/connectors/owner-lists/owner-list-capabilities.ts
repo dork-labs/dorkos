@@ -78,18 +78,20 @@ function accountPage<T extends { connectionId: string }>(
  *
  * @param deps - The registry's deps.
  * @param context - The handler's context, for the owner the bar resolved.
+ * @param id - The door's capability id, for the log.
  * @param read - Reads the whole list for that owner.
  */
 async function ownerList<T>(
   deps: CapabilityDeps,
   context: CapabilityHandlerContext,
+  id: string,
   read: (owner: ReturnType<typeof ownerOf>) => T | Promise<T>
 ): Promise<T> {
   const owner = ownerOf(context);
   try {
     return await read(owner);
   } catch (error) {
-    connectionRefusal(deps, error);
+    connectionRefusal(deps, id, error);
   }
 }
 
@@ -108,7 +110,9 @@ const everyAgentGrantsCapability = defineCapability({
   surfaces: { http: { method: 'get', path: '/api/connectors/every-agent-grants', ...OWNER_BAR } },
   invoke: async (deps, query, context) => {
     const reads = connectionOwnerDepsOf(deps).query;
-    const all = await ownerList(deps, context, (owner) => reads.everyAgentGrants(owner));
+    const all = await ownerList(deps, context, 'connectors.list_every_agent_grants', (owner) =>
+      reads.everyAgentGrants(owner)
+    );
     const page = accountPage(deps, 'every-agent-grants', all.connections, query);
     return { connections: page.items, nextCursor: page.nextCursor };
   },
@@ -131,7 +135,9 @@ const agentConnectionsCapability = defineCapability({
   },
   invoke: async (deps, { agentId, ...query }, context) => {
     const reads = connectionOwnerDepsOf(deps).query;
-    const all = await ownerList(deps, context, (owner) => reads.agentConnections(owner, agentId));
+    const all = await ownerList(deps, context, 'connectors.list_agent_connections', (owner) =>
+      reads.agentConnections(owner, agentId)
+    );
     const page = accountPage(deps, `agent:${agentId}`, all.connections, query);
     return { agentId: all.agentId, connections: page.items, nextCursor: page.nextCursor };
   },
@@ -154,7 +160,7 @@ const sessionConnectionsCapability = defineCapability({
   },
   invoke: async (deps, { sessionId, ...query }, context) => {
     const reads = connectionOwnerDepsOf(deps).query;
-    const all = await ownerList(deps, context, (owner) =>
+    const all = await ownerList(deps, context, 'connectors.list_session_connections', (owner) =>
       reads.sessionConnections(owner, sessionId)
     );
     const page = accountPage(deps, `session:${sessionId}`, all.connections, query);

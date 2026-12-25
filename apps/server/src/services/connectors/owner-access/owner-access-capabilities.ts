@@ -321,7 +321,7 @@ const setChatConnectionCapability = defineCapability({
       if (error instanceof ConnectorSessionAccessError) {
         refuse('CONNECTION_SESSION_ACCESS_OTHER_AGENT');
       }
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.set_chat_connection', error);
     }
   },
 });
