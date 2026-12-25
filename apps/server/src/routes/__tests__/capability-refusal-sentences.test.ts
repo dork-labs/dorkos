@@ -174,3 +174,28 @@ describe('describeHttpError', () => {
     expect(text).toContain(`cut to ${FILLED_VALUE_MAX_CHARS} characters`);
   });
 });
+
+describe('a rebuilt refusal (httpErrors.rebuilds, DOR-4978)', () => {
+  const sent = { status: 403, code: 'person_only', detail: 'Only a person can change those' };
+  const declaring = {
+    input: z.object({}),
+    httpErrors: {
+      403: {
+        description: 'Test refusals.',
+        rebuilds: { SETTINGS_REFUSED: (payload: unknown) => (payload as { r?: never }).r },
+      },
+    },
+  } as const;
+
+  it('sends what the reader read, and only a status the capability documents', () => {
+    expect(declaredRefusal(declaring, { code: 'SETTINGS_REFUSED', r: sent }, {})).toEqual(sent);
+    const undocumented = { ...sent, status: 409 };
+    expect(declaredRefusal(declaring, { code: 'SETTINGS_REFUSED', r: undocumented }, {})).toBe(
+      undefined
+    );
+  });
+
+  it("leaves a refusal the reader won't read to the mount's table", () => {
+    expect(declaredRefusal(declaring, { code: 'SETTINGS_REFUSED' }, {})).toBe(undefined);
+  });
+});

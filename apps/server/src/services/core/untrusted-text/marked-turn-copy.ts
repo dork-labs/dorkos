@@ -15,7 +15,7 @@
  * from outside the team") promised more than the code did, which is why the
  * sentences live here and take the flag.
  *
- * @module services/core/turn-power/marked-turn-copy
+ * @module services/core/untrusted-text/marked-turn-copy
  */
 import { env } from '../../../env.js';
 

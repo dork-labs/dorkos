@@ -105,7 +105,9 @@ export function agentOfRecord(record: ComputerRecord, ports: RecordPorts): Recor
 /**
  * A tool use: an audit row, its actor and source from the ambient audit scope
  * as today; or a runtime's tool call, its actor the record's agent at its home,
- * or an agent DorkOS cannot name when a runtime acted.
+ * or an agent DorkOS cannot name when a runtime acted. With no run (R1), its
+ * actor and runtime are the space's answer (`runless.ts`), DorkOS when it has
+ * no agent, and the row says it had no run.
  *
  * @param record - The checked record.
  * @param ports - The registered ports.
@@ -134,10 +136,18 @@ export function writeToolUse(
     if (entry.input.length > REMOTE_TOOL_INPUT_MAX) return false;
     if (entry.inputTruncated && entry.inputDigest === undefined) return false;
   }
-  const agent = agentOfRecord(record, ports);
-  if (record.actor.kind === 'agent' && !agent) return false;
+  const { runless } = ctx;
+  // With no run (R1), the agent is the space's answer, never the claim; one the directory does
+  // not know is DorkOS's, so the row is kept.
+  const agent = runless
+    ? runless.agentId !== null
+      ? portOf(ports, 'agentOf', record.kind)(runless.agentId)
+      : undefined
+    : agentOfRecord(record, ports);
+  if (!runless && record.actor.kind === 'agent' && !agent) return false;
   // Another computer's words reach the row, and a model reading it, with nothing unshown (S8).
-  const runtime = shownText(entry.runtime, ctx);
+  // With no run, the row's runtime is the chat's own, as the space's run record says.
+  const runtime = shownText(runless?.runtime ?? entry.runtime, ctx);
   const toolCallId = shownText(entry.toolCallId, ctx);
   const name = shownText(entry.name, ctx);
   if (runtime === undefined || toolCallId === undefined || name === undefined) return false;
@@ -146,7 +156,7 @@ export function writeToolUse(
     if (entry.phase || entry.inputTruncated || entry.inputDigest || entry.errorTruncated) {
       return false;
     }
-  } else if (!PLAIN_TOOL_NAME.test(name) || ctx.run?.runtime !== runtime) {
+  } else if (!PLAIN_TOOL_NAME.test(name) || (!runless && ctx.run?.runtime !== runtime)) {
     // Another computer's tool and runtime read as names, never a sentence, and the runtime is
     // its run's. A cut input's digest is checked, not kept: the row stores no input today.
     return false;
@@ -163,6 +173,7 @@ export function writeToolUse(
       ...(agent ? { agentPath: agent.path } : {}),
       ...(ctx.reportedBy ? { reportedBy: ctx.reportedBy } : {}),
       ...(entry.phase ? { phase: entry.phase } : {}),
+      ...(runless ? { runless: { claimDiffered: runless.claimDiffered } } : {}),
     },
     entry.outcome,
     shownOptional(entry.error, ctx)

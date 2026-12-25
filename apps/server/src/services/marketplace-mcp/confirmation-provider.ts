@@ -48,6 +48,7 @@ import {
   type DisclosedEffects,
 } from '../marketplace/preview/disclosed-effects.js';
 import { disclosesAnything } from '@dorkos/shared/marketplace-schemas';
+import type { TemplateSettingsFile } from '@dorkos/shared/tree-disclosures';
 import { logger } from '../../lib/logger.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
 import { describeUpdatesInFull, UPDATE_DETAIL_MAX_LENGTH } from './update-approval-detail.js';
@@ -99,22 +100,6 @@ export type ConfirmationResult =
  */
 export const WITHDRAW_PENDING_HINT =
   'If you no longer need it, take the card down with withdraw_approval_request and this approvalId.';
-
-/**
- * One settings file a template carries, as the card writes it out (DOR-2325):
- * its text with every hidden or control character made visible, or why it is
- * not shown. The shape `inspectTemplate` produces.
- */
-export interface TemplateSettingsFileShown {
-  /** Its path in the template. */
-  path: string;
-  /** Its size. */
-  bytes: number;
-  /** Its text, made visible; absent when `omitted` says why. */
-  content?: string;
-  /** Too long to show, not text, or a link (which is never copied). */
-  omitted?: 'too-long' | 'not-text' | 'link';
-}
 
 /**
  * Payload for {@link ConfirmationProvider.requestInstallConfirmation}.
@@ -209,7 +194,7 @@ export interface ConfirmationRequest {
   templateDisclosure?: {
     disclosed: DisclosedEffects;
     findings: readonly string[];
-    settings?: readonly TemplateSettingsFileShown[];
+    settings?: readonly TemplateSettingsFile[];
   };
   /**
    * Create-workspace only (DOR-2335): what a new workspace brings. `source`,
@@ -223,7 +208,7 @@ export interface ConfirmationRequest {
     provider: string;
     disclosed: DisclosedEffects | null;
     findings: readonly string[];
-    settings: readonly TemplateSettingsFileShown[];
+    settings: readonly TemplateSettingsFile[];
     links: readonly { path: string; target: string }[];
     hooks: { after_create: readonly string[]; before_remove: readonly string[] };
   };
@@ -701,7 +686,7 @@ function describeWorkspaceInFull(req: ConfirmationRequest): string {
  * `│ ` gutter, so nothing in the file can pass itself off as the card's own
  * text; hidden and control characters were already made visible.
  */
-function describeSettingsFile(file: TemplateSettingsFileShown): string[] {
+function describeSettingsFile(file: TemplateSettingsFile): string[] {
   const name = JSON.stringify(file.path);
   if (file.content === undefined) {
     const why =

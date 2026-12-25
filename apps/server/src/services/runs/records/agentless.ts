@@ -1,7 +1,8 @@
 /**
  * When a runtime may act for a chat that names no agent (C11 K5; Security
  * S-A and S-B on C13-3, the C13-5b ruling): only in the two account notices
- * an agentless chat's runtime raises, and only when the chat has no agent.
+ * an agentless chat's runtime raises, or a chat it carried to another account
+ * (C6), and only when the chat has no agent.
  *
  * - The chat's own session record positively names no agent: written, from
  *   any source the other checks accept.
@@ -30,6 +31,8 @@ export type ChatAgentAnswer = ChatAgentState | undefined;
  * @param record - A parsed record.
  */
 function isAccountNotice(record: ComputerRecord): boolean {
+  // A chat carried to another account is the same account's story (C6).
+  if (record.kind === 'chat_carried_over') return true;
   return (
     record.kind === 'notice' &&
     (record.notice.notificationKind === 'account.limited' ||

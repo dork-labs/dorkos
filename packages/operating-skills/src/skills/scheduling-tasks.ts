@@ -61,7 +61,7 @@ every task:
   name. A runtime the user has not turned on **fails the run** rather than
   quietly running somewhere else, so do not guess.
 - \`model\`: a model id, written the way the resolved runtime writes it
-  (\`"claude-sonnet-4-5"\`, \`"gpt-5.5"\`, \`"ollama/qwen2.5-coder"\`). A model belongs
+  (\`"claude-sonnet-5-6"\`, \`"gpt-5.5"\`, \`"ollama/qwen2.5-coder"\`). A model belongs
   to one runtime's vocabulary: an id from the wrong runtime is not checked when
   you write it and is reported when the task runs. Left out, the task uses the
   agent's model, then the user's default for that runtime.

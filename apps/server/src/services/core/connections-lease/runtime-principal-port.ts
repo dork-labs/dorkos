@@ -1,7 +1,18 @@
 /** Runtime-facing port for short-lived, turn-bound connector principals. */
 import type { ServerPrincipalProof, ConnectorRuntime } from './principal-types.js';
 import type { AgentHome } from '../agent-identity/index.js';
-import type { CapabilityHoldSession } from '../capabilities/capability-approval-hold.js';
+import type { StreamEvent } from '@dorkos/shared/types';
+
+/**
+ * The live session an in-session hold pushes its inline card onto. Each
+ * runtime builds one for its turn, and the space side's hold pushes onto it.
+ */
+export interface CapabilityHoldSession {
+  /** The turn's outbound event queue, drained into the session's SSE stream. */
+  eventQueue: StreamEvent[];
+  /** Wake the drain loop after a push, when the session wired one. */
+  eventQueueNotify?: () => void;
+}
 
 /** Canonical runtime context from which the server resolves live authority. */
 export interface OpenConnectorTurnInput {

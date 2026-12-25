@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIRM_FIRST_ROUTES, exportedHandler, unguardedWrites } from './front-door-write-flow.js';
 import { HELD_WRITES } from '../../services/core/auth/step-up/front-door-openapi.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
+import { patchSettingsCapability } from '../../services/core/config/settings-patch/settings-patch-capability.js';
 
 const ROUTES = path.resolve(__dirname, '..');
 /** The groups DOR-4355 M3 held, each write route judged on its own. */
@@ -114,8 +115,6 @@ const EXCEPTIONS: Record<string, string> = {
   'canvas-doc-route-controls POST /:id/routes/:routeId/review':
     'Marks a page route reviewed; grants nothing.',
   'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
-  'extensions POST /:id/init-server':
-    'Starts the server of an extension that is already on; turns nothing on.',
   'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
   'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
   'extensions PUT /:id/settings/:key':
@@ -137,6 +136,8 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'Shared runtime bars and the key-save hold (HOLD_HELPERS); runtimes.ts routes are checked.',
   'runtimes-doe-setup.ts': 'Runtime sign-in and model settings are N.',
   'cloud-owner-bar.ts': 'Shared account owner bar; writes are classified in its callers.',
+  'config-write-authority.ts':
+    "The settings write's bars; `config.update` holds front-door settings (checked below).",
   'community-problems.ts':
     'The space connection owner check and failure answers; writes are classified in callers.',
   'config-backups.ts':
@@ -272,7 +273,6 @@ function callsFrom(
 // These conditions are the explicit N branches of mixed P/N routes.
 const NARROWING: Record<string, string[]> = {
   'lan-access POST /': ['!parsed.data.enabled', '!enabled'],
-  'config PATCH /': ['guarded.length === 0'],
   'session-relay PATCH /level': ["level !== 'full' || deps.readPin()?.level === 'full'"],
   'session-relay POST /resume': ['paused'],
   'devices DELETE /sessions/:id': ['own'],
@@ -283,7 +283,6 @@ const NARROWING: Record<string, string[]> = {
   'connector-writes-back PUT /connections/:connectionId/writes-back': ['!on'],
 };
 const DELEGATES = new Map([
-  ['patchConfig', exportedHandler(parse('config-patch-http'), 'patchConfig')],
   [
     'startHostedSpaceMove',
     exportedHandler(parse('cloud-community-move-http'), 'startHostedSpaceMove'),
@@ -365,7 +364,6 @@ describe('front-door write census', () => {
       calls.has('runAccountWrite') ||
       calls.has('holdForStepUp') ||
       [...HOLD_HELPERS.keys()].some((helper) => calls.has(helper)) ||
-      (id === 'config PATCH /' && calls.has('patchConfig')) ||
       (id === 'cloud-communities POST /moves' && calls.has('startHostedSpaceMove')) ||
       (id === 'tasks POST /' && calls.has('createTaskHttp')) ||
       (id === 'tasks PATCH /:id' && calls.has('updateTaskHttp')) ||
@@ -637,7 +635,10 @@ describe('front-door write census', () => {
   });
 
   it('keeps the general settings write and API key writes behind the same hold', () => {
-    expect(callsFrom(parse('config-patch-http'), new Map())).toContain('runFrontDoorWrite');
+    // The general settings write is `config.update` on the capability mount (DOR-4978): its
+    // `http.stepUp` setting hold is served by `runFrontDoorWrite` (`capability-step-up.ts`).
+    expect(patchSettingsCapability.surfaces.http?.stepUp?.kind).toBe('setting');
+    expect(callsFrom(parse('capability-step-up'), new Map())).toContain('runFrontDoorWrite');
     const auth = fs.readFileSync(path.join(ROUTES, '../http/better-auth.ts'), 'utf8');
     const authSource = ts.createSourceFile('auth', auth, ts.ScriptTarget.Latest, true);
     expect(callsFrom(authSource, new Map())).toContain('confirmAuthWrite');

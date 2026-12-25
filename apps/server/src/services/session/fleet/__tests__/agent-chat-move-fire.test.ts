@@ -2,7 +2,8 @@
  * A move core planned for an agent's chat fires end to end through the real
  * automatic handoff: its account is asked again by core's own rule (never the
  * advisor's ranking), the work goes on in a new chat on that account, the old
- * chat points at it, and Activity says DorkOS moved it. When the rule no
+ * chat points at it, and the carried chat's record says DorkOS moved it (the
+ * space writes the Activity line from it, C6). When the rule no
  * longer offers an account at the fire, nothing moves.
  *
  * Real stores and settings in a temporary folder; the turn port and the
@@ -17,7 +18,8 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { LimitPlan } from '@dorkos/shared/schemas';
 import { initConfigManager } from '../../../core/config-manager.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
-import type { ActivityService } from '../../../record/activity/activity-service.js';
+import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import { setRecordSinkSlot } from '../../../core/record-producer/record-producer.js';
 import { SessionLimitStore, setSessionLimitStore } from '../session-limit-store.js';
 import { readStoredLimit } from '../limit-plans.js';
 import { AGENT_MOVE_DELAY_MS, installAgentLimitMoves, sweepAgentLimits } from '../auto-handoff.js';
@@ -35,7 +37,7 @@ const handOver = vi.fn(async () => ({
   runId: 'run-1',
   receipt: { canonicalId: 'moved-1' },
 }));
-const emit = vi.fn(async () => undefined);
+const records: ComputerRecord[] = [];
 
 function planOf(id: string): LimitPlan | undefined {
   return readStoredLimit(id)?.limit.plan;
@@ -56,7 +58,8 @@ beforeEach(async () => {
   target = 'acct-b';
   pickTarget.mockClear();
   handOver.mockClear();
-  emit.mockClear();
+  records.length = 0;
+  setRecordSinkSlot({ record: (record) => void records.push(record) });
   await runtimeRegistry.persistSessionRuntime('lead-1', 'claude-code', {
     kind: 'agent-launch',
   } as never);
@@ -77,7 +80,6 @@ beforeEach(async () => {
   });
   stops = [
     installContinueService({
-      activity: { emit } as unknown as ActivityService,
       launchDeps: () => ({
         meshCore: undefined,
         roomSessionPlace: undefined,
@@ -94,6 +96,7 @@ beforeEach(async () => {
 afterEach(() => {
   for (const stop of stops) stop();
   setSessionLimitStore(undefined);
+  setRecordSinkSlot(undefined);
   vi.useRealTimers();
   rmSync(home, { recursive: true, force: true });
 });
@@ -115,7 +118,11 @@ describe('a move core planned for an agent chat, when it fires', () => {
     expect(handOver).toHaveBeenCalledWith(
       expect.objectContaining({ accountHint: 'acct-b', unattended: true })
     );
-    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ actorLabel: 'DorkOS' }));
+    await vi.waitFor(() =>
+      expect(records).toContainEqual(
+        expect.objectContaining({ kind: 'chat_carried_over', by: 'dorkos', chatId: 'lead-1' })
+      )
+    );
   });
 
   it('moves nothing when the rule no longer offers an account at the fire', async () => {

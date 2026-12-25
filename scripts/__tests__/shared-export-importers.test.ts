@@ -41,6 +41,14 @@ const TYPE_ONLY_KEYS: Record<string, string> = {
 
 /** Server-only keys that stay in `@dorkos/shared`, each with the reason. */
 const SERVER_ONLY_KEYS: Record<string, string> = {
+  'package-runtime-state':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer hashes a package's files and the space decides what a package may ship, by the same paths and refusals. Both sides live in the server today.",
+  'file-digest':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's package hash and the space's installed-tree scan take one per-file digest. Both sides live in the server today.",
+  'path-refusal':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the diff tools on the computer and the space's directory rules word a refused path the same way. Both sides live in the server today.",
+  'tree-disclosures':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the space's reader answers with these types, and the computer's workspace clone gate shows them. Both sides live in the server today.",
   'community-administer':
     'Community wire, frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).',
   'community-private-wire':

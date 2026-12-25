@@ -5,7 +5,10 @@
  *
  * @module services/tasks/agent-tools/task-tool-copy
  */
-import { markedTurnClause, unmarkedTurnClause } from '../../core/turn-power/marked-turn-copy.js';
+import {
+  markedTurnClause,
+  unmarkedTurnClause,
+} from '../../core/untrusted-text/marked-turn-copy.js';
 
 /**
  * What `tasks_create` tells an agent once the schedule is parked.
@@ -202,7 +205,7 @@ export const RUNTIME_DESCRIPTION =
  */
 export const MODEL_DESCRIPTION =
   'Which model the scheduled task runs on, written the way the chosen runtime names it ' +
-  '("sonnet", "gpt-5.5", "anthropic/claude-sonnet-4-5"). Leave it out to use the agent\'s own ' +
+  '("sonnet", "gpt-5.5", "anthropic/claude-sonnet-5-6"). Leave it out to use the agent\'s own ' +
   "model, then this DorkOS's default. A name the runtime does not offer is reported when the " +
   'task runs, not now.';
 

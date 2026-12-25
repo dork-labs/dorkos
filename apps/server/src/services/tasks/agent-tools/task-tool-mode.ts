@@ -41,7 +41,7 @@ import {
   resolveCeilingLevel,
 } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../lib/logger.js';
-import { unmarkedTurnClause } from '../../core/turn-power/marked-turn-copy.js';
+import { unmarkedTurnClause } from '../../core/untrusted-text/marked-turn-copy.js';
 import {
   AGENT_MODE_REFUSAL_ERROR,
   CONTENT_CHANGED_MESSAGE,

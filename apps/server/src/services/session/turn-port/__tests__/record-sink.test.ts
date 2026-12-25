@@ -9,8 +9,9 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { COMPUTER_RECORD_KINDS } from '@dorkos/shared/computer-records';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../../lib/logger.js';
-import { linkingFactsSink } from '../../../runs/run-bindings.js';
+import { linkingFactsSink, setLocalRecords } from '../../../runs/run-bindings.js';
 import { createRecordWriters } from '../../../runs/records/index.js';
+import { openLocalRecords } from '../../../runs/records/local-records.js';
 import { createRunBackgroundWork } from '../../../runs/run-background-work.js';
 import { RunStore } from '../../../runs/run-store.js';
 import { reportBackgroundWork } from '../background-work.js';
@@ -39,6 +40,9 @@ function sinkTaking(kinds: readonly string[]): TurnFactsSink {
     takes: (kind) => kinds.includes(kind),
   };
 }
+
+// As this Mac's boot does (`wireRecordPorts`).
+setLocalRecords(openLocalRecords);
 
 beforeEach(() => {
   db = createTestDb();

@@ -26,7 +26,8 @@ Rows:
   old-on-seed   the last published version boots on the big made-up home (proves the seed, not P)
   migrations, rows-kept, integrity, audit, config, second-boot, going-back-direct, going-back-restore
                 the upgrade from the last published version over that home
-  memory        the candidate's resident memory on that home, against the old build's
+  memory        the candidate's resident memory on that home 5 s after boot, against the old build's; every
+                reading is printed by process, with a later one that is not judged
   turn          one turn on the fake runtime, start to finish
   browser       the app's page loads in Chromium with no page errors
   timing-boot   steady cold start: the candidate's second boot <= 1.10x the old build's, interleaved
@@ -77,6 +78,7 @@ PLANT = {x for x in a.plant.split(',') if x}
 assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', a.version), 'version must be X.Y.Z'
 assert re.fullmatch(r'[0-9a-f]{40}', a.p), 'p must be a full sha'
 RES = []
+LATER_S = 30   # the memory row's second, unjudged reading comes this long after the judged one
 
 
 def out(s):
@@ -170,8 +172,11 @@ class Server:
             time.sleep(0.25)
         return None
 
-    def rss_kb(self):
-        try: return sum(int(x) for x in sh(['ps', '-o', 'rss=', '-g', str(self.p.pid)]).stdout.split())
+    def rss_procs(self):
+        """One `ps` snapshot of the server's process group, [(pid, resident kB, short name)], or None.
+        `comm` is the process's name only, never its command line, which can hold a token. One `-o` a
+        column: Linux's ps may read `pid=,rss=` as a single column titled `,rss=`."""
+        try: return rowlib.parse_rss(sh(['ps', '-o', 'pid=', '-o', 'rss=', '-o', 'comm=', '-g', str(self.p.pid)]).stdout)
         except Exception: return None
 
     def stop(self):
@@ -695,7 +700,6 @@ try:
             gap_new = watch_health() if v else None
             if v: info(f'{a.version} settled {settle(srv)} s after its 3-min /health watch')
             aw1 = audit_walk(pseq, phash, H) if v else (False, 'not booted')
-            rss_new = srv.rss_kb() if v else None
             if srv.p.poll() is None: srv.stop()
             if 'rows' in PLANT:
                 with sqlite3.connect(H / 'dork.db') as c: c.execute('delete from todos where rowid=(select max(rowid) from todos)')
@@ -823,8 +827,14 @@ try:
                             sx, vx = boot(build, home, f'timing-{build["label"]}-{i}', timeout=900)
                             if vx:
                                 bag.append(sx.boot_s); time.sleep(5)
-                                kb = sx.rss_kb()
+                                procs = sx.rss_procs()   # one snapshot: the split printed is the number judged
+                                kb = rowlib.rss_total(procs or [])
                                 if kb: rbag.append(kb)   # a reading of nothing is no reading, never 0 MB
+                                # Information only: does memory settle once start-up work is over? Never judged,
+                                # so it goes into no bag, and one that fails prints as no reading.
+                                time.sleep(LATER_S)
+                                info(f'memory {build["version"]} boot {i + 1}: judged, 5 s after /health: {rowlib.rss_detail(procs)}; '
+                                     f'not judged, {LATER_S} s later: {rowlib.rss_detail(sx.rss_procs())}')
                             if sx.p.poll() is None: sx.stop()
                     sx, vx = boot(OLD, seed_copy, 'timing-old-last', timeout=900)   # old/new/.../old: the run ends on the old build
                     if vx: olds.append(sx.boot_s)
@@ -835,13 +845,8 @@ try:
                             f'{statistics.median(olds):.2f} s = {ratio:.2f}x (bar 1.10x); runs new {[round(x, 2) for x in news]} old {[round(x, 2) for x in olds]}')
                     else:
                         row(False, 'timing-boot', f'not every timed boot came up: new {len(news)}/{a.timing_rounds}, old {len(olds)}/{a.timing_rounds + 1}')
-                    if len(rss_o) == len(rss_n) == a.timing_rounds:
-                        mr = statistics.median(rss_n) / statistics.median(rss_o)
-                        row(mr <= 1.5, 'memory', f'resident memory after boot on the same home: candidate {statistics.median(rss_n) // 1024} MB vs '
-                            f'{OLD["version"]} {statistics.median(rss_o) // 1024} MB = {mr:.2f}x (bar 1.5x: a leak, not noise)')
-                    else:
-                        row(False, 'memory', f'not every boot gave a memory reading: candidate {len(rss_n)}/{a.timing_rounds}, '
-                            f'{OLD["version"]} {len(rss_o)}/{a.timing_rounds}')
+                    ok, detail = rowlib.memory_verdict(rss_n, rss_o, a.timing_rounds, OLD['version'])
+                    row(ok, 'memory', detail)
                     shutil.rmtree(up_home)
                 shutil.rmtree(seed_copy)
 

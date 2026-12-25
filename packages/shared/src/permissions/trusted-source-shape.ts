@@ -143,12 +143,23 @@ export const McpEndpointFingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/);
 /** An MCP server's configured name. No `__`: `mcp__<server>__<tool>` could not say where it ends. */
 export const TrustedMcpServerNameSchema = z.string().regex(/^(?!.*__)[\w.:-]{1,120}$/);
 
+/**
+ * An MCP endpoint's short line, for the list's row: the address or the command, with every value
+ * the candidates read hides still hidden. Never matched.
+ */
+export const McpEndpointLabelSchema = z.string().regex(/^[^\p{Cc}\p{Cf}]{1,200}$/u);
+
 /** Another MCP server, by its configured name and the endpoint it was added with. */
 const McpServerEntry = z.strictObject({
   kind: z.literal('mcp-server'),
   server: TrustedMcpServerNameSchema,
   /** Required on every new add; an entry stored without one parses, and matches nothing. */
   endpoint: McpEndpointFingerprintSchema.optional(),
+  /**
+   * The endpoint's short line, set only by the server when the entry is added, so two entries for
+   * the same server read apart. An entry added before it existed has none.
+   */
+  endpointLabel: McpEndpointLabelSchema.optional(),
 });
 
 /** An MCP trust candidate's id, issued by the server's candidate read. */
@@ -249,6 +260,32 @@ function withoutTrailingSlashes(path: string): string {
   return path.slice(0, end);
 }
 
+/** The apps whose names aren't just their toolkit capitalised. */
+const APP_NAMES: Readonly<Record<string, string>> = { github: 'GitHub' };
+
+/** An app's name as people write it: `linear` → `Linear`, `github` → `GitHub`. */
+function appName(toolkit: string): string {
+  return APP_NAMES[toolkit.toLowerCase()] ?? toolkit.charAt(0).toUpperCase() + toolkit.slice(1);
+}
+
+/** A narrowed place in words: `Engineering team`, `acme/app`, `#C0123ABCD`. */
+function scopeWords(scope: { kind: string; value: string; label?: string | undefined }): string {
+  const name = scope.label ?? scope.value;
+  if (scope.kind === 'channel') return `#${name}`;
+  if (scope.kind === 'repo') return name;
+  return `${name} ${scope.kind}`;
+}
+
+/**
+ * One argument of an MCP command as the app and the list's rows show it: as it is, or quoted
+ * when it is empty or holds a space or a quote, so where one ends and the next starts shows.
+ *
+ * @param arg - The argument, as the candidates read words it.
+ */
+export function quoteMcpArg(arg: string): string {
+  return arg === '' || /[\s"'\\]/.test(arg) ? JSON.stringify(arg) : arg;
+}
+
 /**
  * What a person calls a trusted source, for the history's sentence ("github.com/acme: Trusted").
  *
@@ -257,10 +294,9 @@ function withoutTrailingSlashes(path: string): string {
 export function trustedSourceLabel(entry: NewTrustedSource): string {
   switch (entry.kind) {
     case 'connection': {
-      const app = entry.toolkit ? `${entry.toolkit} connection` : 'A connection';
-      return entry.scope
-        ? `${app} (${entry.scope.kind} ${entry.scope.label ?? entry.scope.value})`
-        : app;
+      const app = entry.toolkit ? appName(entry.toolkit) : undefined;
+      if (!entry.scope) return app ? `${app} connection` : 'A connection';
+      return `${app ?? 'A connection'} · ${scopeWords(entry.scope)}`;
     }
     case 'host':
       return entry.path ? `${entry.host}/${entry.path}` : entry.host;

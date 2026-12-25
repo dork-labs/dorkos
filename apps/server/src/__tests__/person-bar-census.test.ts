@@ -52,11 +52,8 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'middleware/agent-execution-gate.ts': ['clearsTheAgentBar'],
   'routes/agents.ts': ['trustedCaller'],
   'routes/tasks.ts': ['clearsTheAgentBar'],
-  'routes/config.ts': [
-    'requireOperatorCookieUnderLogin',
-    'trustedCaller',
-    'refuseLocalTokenToAProgram',
-  ],
+  'routes/config.ts': ['refuseLocalTokenToAProgram'],
+  'routes/config-write-authority.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
   'routes/extensions-approval.ts': ['refusedNotAPerson'],
   'routes/extensions.ts': ['refusedNotAPerson'],
   'routes/extensions-trusted-sources.ts': ['refusedNotAPerson'],

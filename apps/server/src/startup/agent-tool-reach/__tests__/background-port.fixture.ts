@@ -28,6 +28,8 @@ import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import { RoomStore } from '../../../services/rooms/room-store.js';
 import { installRunRecord, type RunStore } from '../../../services/runs/index.js';
+import { openLocalRecords } from '../../../services/runs/records/local-records.js';
+import { setLocalRecords } from '../../../services/runs/run-bindings.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
 import {
   helperCallMatcher,
@@ -92,6 +94,8 @@ export function makeWorld(): World {
     agentLevel: levelOf('bypassPermissions'),
     session: { sdkSessionId: CHAT, eventQueue: [], cwd: HOME, permissionMode: 'bypassPermissions' },
   };
+  // As this Mac's boot does (`wireRecordPorts`).
+  setLocalRecords(openLocalRecords);
   world.store = installRunRecord(db, {
     epoch: EPOCH,
     ownerHolds: () => true,

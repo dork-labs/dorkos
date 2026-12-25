@@ -17,7 +17,6 @@ import type { Session } from '@dorkos/shared/types';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import { boundaryRefusal } from '../../../lib/route-utils.js';
 import { parseResumeCursor } from '../../../lib/stream-cursor.js';
-import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import type { BroadcastAudience } from '../event-fan-out.js';
 import { aggregateSessionList } from '../../session/catalog/aggregate-session-list.js';
@@ -36,6 +35,7 @@ import type { PendingApprovalCard } from './approval-challenges.js';
 import { bumpSignCount, readApprovalKeys } from './approval-key-store.js';
 import { readRelayPin } from './pin-store.js';
 import { relayApprovableCard } from './relay-approvable.js';
+import { relayAuditWriter } from './relay-audit.js';
 import { relayHomeDir, relayProtectedRoots, relayXdgConfigHome } from './relay-protected-roots.js';
 import type { RelayRequestServerDeps } from './relay-request-server.js';
 import type { RelayAgent, RelaySessionFacts } from './relay-serves.js';
@@ -97,9 +97,13 @@ export interface SessionRelayWiring {
 /** The name the audit log gives the owner when no trail is set up. */
 const OWNER_FALLBACK = { accountId: 'owner', kind: 'person', name: 'Owner' } as const;
 
-/** The owner as the audit log names them: every relayed action is recorded as theirs. */
+/**
+ * The owner as the audit log names them: every relayed action on a Mac is
+ * recorded as theirs. Read from the writer the space installed
+ * (`setRelayAuditWriter`); the fallback before it has.
+ */
 export function relayOwnerActor(): AuditActor {
-  return auditTrail()?.accounts.owner() ?? { ...OWNER_FALLBACK };
+  return relayAuditWriter()?.owner() ?? { ...OWNER_FALLBACK };
 }
 
 /**
@@ -223,7 +227,7 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
     },
 
     recordAudit: (input) => {
-      recordAudit(input);
+      relayAuditWriter()?.recordAudit(input);
     },
     owner: relayOwnerActor,
 

@@ -1,15 +1,10 @@
-/** The HTTP settings write, including confirmation for lasting access changes. */
-import type { Context } from 'hono';
+/** The settings write behind `config.update`, on `PATCH /api/config` (DOR-4978). */
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
-import type { ProblemCode } from '@dorkos/shared/problem';
-import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, type ProblemStatus } from '@dorkos/http-kit';
-import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import {
   trustStopPatchRaises,
   networkRaiseRefusal,
 } from '../services/core/auth/sessions/network-raise-guard.js';
+import type { CapabilityRequestFacts } from '../services/core/capabilities/index.js';
 import { configManager } from '../services/core/config-manager.js';
 import {
   applyGuardedConfigWrite,
@@ -18,10 +13,17 @@ import {
   type ConfigWriteRefusal,
 } from '../services/core/operator/config-write.js';
 import { deepMerge, sanitizedConfigSnapshot } from '../services/core/operator/config-patch.js';
-import { findOperatorOnlyPaths } from '../services/core/operator/config-write-policy.js';
+import {
+  findOperatorOnlyPaths,
+  OPERATOR_ONLY_CONFIG_ERROR,
+} from '../services/core/operator/config-write-policy.js';
 import { frontDoorSubjectOf } from '../services/core/operator/front-door-settings.js';
+import type {
+  SettingsPatchCheck,
+  SettingsPatchOutcome,
+  SettingsPatchProblem,
+} from '../services/core/config/settings-patch/settings-patch-capability.js';
 import { frontDoorStepUpPaths } from './config-step-up-paths.js';
-import { runFrontDoorWrite } from './front-door-step-up.js';
 import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import { logger, logError } from '../lib/logger.js';
 import { channelDefaultHere } from '../lib/distribution/channel-default.js';
@@ -91,134 +93,151 @@ async function awaitAccountReconcile(): Promise<void> {
   }
 }
 
-/** Apply a settings patch, holding lasting access changes until confirmation. */
-export async function patchConfig(
-  c: Context<ApiEnv>,
-  authorityFor: (facts: RequestFacts) => ConfigWriteAuthority
-): Promise<Response> {
-  try {
-    const patch = readJsonBody(c);
-    // From the network, a Files & commands stop may tighten, never loosen (DOR-3037).
-    if (
-      isFromNetwork(honoRequestFacts(c)) &&
-      trustStopPatchRaises(patch, configManager.get('runtimes'))
-    ) {
-      return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+/**
+ * The checks `PATCH /api/config` ran before its write, in its order, on the request that runs it
+ * (the hold's `when`, on the ask and on the confirm): a Files & commands raise from the network,
+ * the settings only their own routes write, the bars for `operator-only` settings, then, for a
+ * patch naming an Owner-only front-door setting, the merged settings check and the hold.
+ *
+ * @param patch - The raw patch the caller sent.
+ * @param request - The request facts the mount worked out, with the `configWrite` bars.
+ * @returns Whether it waits for "Confirm it's you", and what the bar names; or the refusal.
+ */
+export function checkSettingsPatch(
+  patch: unknown,
+  request: CapabilityRequestFacts
+): SettingsPatchCheck {
+  // From the network, a Files & commands stop may tighten, never loosen (DOR-3037).
+  if (request.fromNetwork && trustStopPatchRaises(patch, configManager.get('runtimes'))) {
+    const detail = networkRaiseRefusal().error;
+    return { refused: { status: 403, code: 'not_from_network', detail } };
+  }
+  const dedicated = refuseDedicatedConfigPaths(patch);
+  if (dedicated) return { refused: problemOf(dedicated) };
+  const paths = findOperatorOnlyPaths(patch);
+  if (paths.length > 0) {
+    // No bars to ask is a refusal, never a pass.
+    if (!request.configWrite) {
+      return {
+        refused: { status: 403, code: 'person_only', detail: OPERATOR_ONLY_CONFIG_ERROR },
+      };
     }
-    // The bars, the autonomy consent door, the write, and the audit line — the
-    // sequence `dorkos config set` and the `config_patch` tool also run, so the
-    // three doors cannot drift into meaning different things. What this route
-    // adds is who the caller is and what a refusal looks like over HTTP.
-    const facts = honoRequestFacts(c);
-    const dedicated = refuseDedicatedConfigPaths(patch);
-    if (dedicated) return configRefusalProblem(c, dedicated);
-    const paths = findOperatorOnlyPaths(patch);
-    const refusal = paths.length > 0 ? authorityFor(facts).refuseOperatorOnly(paths) : undefined;
-    if (refusal) return configRefusalProblem(c, refusal);
-    const run = async (confirming: RequestFacts): Promise<Response> => {
-      try {
-        const accountsBefore = claudeAccountFields();
-        const telemetryBefore = configManager.get('telemetry');
-        const result = applyGuardedConfigWrite({
-          patch,
-          authority: authorityFor(confirming),
-          source: 'PATCH /api/config',
-          // This route cannot say WHO is calling it, and does not pretend to. With
-          // local login off — the default — the server cannot tell the app from any
-          // other process running as the same user, so claiming `operator` here
-          // would let an agent `curl` its own suggestion back through this door and
-          // launder the stamp. `display-name-provenance.ts` carries the full
-          // reasoning; the door a person's name-save actually uses is
-          // `PATCH /api/profile`, which refuses agents.
-          writer: { kind: 'unattributed' },
-        });
-
-        if (!result.ok) {
-          if (result.kind === 'invalid') {
-            // The first field's problem says more than the headline.
-            return problem(c, 'invalid_request', { detail: result.details?.[0] ?? result.error });
-          }
-          return configRefusalProblem(c, result.refusal);
-        }
-
-        for (const warning of result.warnings) {
-          logger.warn(`[Config] ${warning}`);
-        }
-        const telemetryAfter = configManager.get('telemetry');
-        reportTelemetryChoice({
-          before: telemetryBefore,
-          after: telemetryAfter,
-          surface: choiceSurfaceOf(patch),
-          regionGated: () => choiceWasRegionGated(channelDefaultHere(), telemetryAfter),
-          dorkHome: resolveDorkHome(),
-        });
-
-        if (claudeAccountFields() !== accountsBefore) await awaitAccountReconcile();
-
-        return c.json({
-          success: true,
-          // ## The answer is the CURATED snapshot, never the stored file (DOR-1740)
-          //
-          // This used to be `result.config` — everything on disk — so saving an ngrok
-          // token got that token straight back in the response body, and after that
-          // EVERY unrelated patch carried it too, along with `tunnel.auth`
-          // and `cloud.instanceToken`.
-          //
-          // A response body is not a private channel. It is logged by whatever sits
-          // in front of the server, it lands in caches and devtools history, and when
-          // a person uses DorkOS from their phone it crosses the public internet over
-          // the built-in tunnel. That is the same reasoning that keeps the local MCP
-          // token off `GET /api/config` and behind a POST-only reveal (see that route
-          // below), and the reason the `config_patch` operator tool already answers
-          // with this projection rather than the raw config. This door was the one
-          // that never caught up, and it is the door the app uses.
-          //
-          // The projection is an ALLOWLIST (`config-disclosure.ts`), so a
-          // secret-bearing field added tomorrow is withheld until somebody classifies
-          // it, rather than exposed until somebody remembers to hide it. Each
-          // withheld credential comes back as a boolean `…Configured` sibling, so a
-          // caller can still tell that the write landed without being told what
-          // landed — which `null` could not do, since it cannot be told apart from
-          // "nothing is set".
-          config: sanitizedConfigSnapshot(result.config),
-          ...(result.warnings.length > 0 && { warnings: result.warnings }),
-        });
-      } catch (error) {
-        return configPatchFailed(c, error);
-      }
+    const refusal = request.configWrite.refuseOperatorOnly(paths);
+    if (refusal) return { refused: problemOf(refusal) };
+  }
+  const guarded = frontDoorStepUpPaths(patch);
+  if (guarded.length === 0) return { held: false };
+  const valid = UserConfigSchema.safeParse(
+    deepMerge(
+      configManager.getAll() as unknown as Record<string, unknown>,
+      patch as Record<string, unknown>
+    )
+  );
+  if (!valid.success) {
+    return {
+      refused: {
+        status: 400,
+        code: 'invalid_request',
+        detail: 'Check the settings and try again.',
+      },
     };
-    const guarded = frontDoorStepUpPaths(patch);
-    if (guarded.length === 0) return await run(facts);
-    const valid = UserConfigSchema.safeParse(
-      deepMerge(
-        configManager.getAll() as unknown as Record<string, unknown>,
-        patch as Record<string, unknown>
-      )
-    );
-    if (!valid.success) {
-      return problem(c, 'invalid_request', { detail: 'Check the settings and try again.' });
-    }
-    return await runFrontDoorWrite(c, {
-      kind: 'config.front-door',
-      target: 'settings',
-      input: patch,
-      reason: 'Save these DorkOS access settings.',
-      subject: frontDoorSubjectOf(guarded[0]!),
-      run,
+  }
+  return { held: true, subject: frontDoorSubjectOf(guarded[0]!) };
+}
+
+/**
+ * The settings write behind `config.update` (`PATCH /api/config`, DOR-4978): the bars,
+ * the autonomy consent door, the write and the audit line, the sequence `dorkos config set` and
+ * the `config_patch` tool also run, so the three doors cannot drift into meaning different
+ * things. What this door adds is who the caller is (`authority`, from the real request) and what
+ * a refusal looks like over HTTP. The capability runs the checks before it and the hold.
+ *
+ * @param patch - The raw patch the caller sent.
+ * @param authority - The settings bars for the request that runs it: the confirm's, when held.
+ * @returns The answer, or the refusal as the route sends it.
+ */
+export async function writeSettingsPatch(
+  patch: unknown,
+  authority: ConfigWriteAuthority
+): Promise<SettingsPatchOutcome> {
+  try {
+    const accountsBefore = claudeAccountFields();
+    const telemetryBefore = configManager.get('telemetry');
+    const result = applyGuardedConfigWrite({
+      patch,
+      authority,
+      source: 'PATCH /api/config',
+      // This route cannot say WHO is calling it, and does not pretend to. With
+      // local login off — the default — the server cannot tell the app from any
+      // other process running as the same user, so claiming `operator` here
+      // would let an agent `curl` its own suggestion back through this door and
+      // launder the stamp. `display-name-provenance.ts` carries the full
+      // reasoning; the door a person's name-save actually uses is
+      // `PATCH /api/profile`, which refuses agents.
+      writer: { kind: 'unattributed' },
     });
-  } catch (err) {
-    return configPatchFailed(c, err);
+
+    if (!result.ok) {
+      if (result.kind === 'invalid') {
+        // The first field's problem says more than the headline.
+        return refusedWith(400, 'invalid_request', result.details?.[0] ?? result.error);
+      }
+      return { ok: false, problem: problemOf(result.refusal) };
+    }
+
+    for (const warning of result.warnings) {
+      logger.warn(`[Config] ${warning}`);
+    }
+    const telemetryAfter = configManager.get('telemetry');
+    reportTelemetryChoice({
+      before: telemetryBefore,
+      after: telemetryAfter,
+      surface: choiceSurfaceOf(patch),
+      regionGated: () => choiceWasRegionGated(channelDefaultHere(), telemetryAfter),
+      dorkHome: resolveDorkHome(),
+    });
+
+    if (claudeAccountFields() !== accountsBefore) await awaitAccountReconcile();
+
+    return {
+      ok: true,
+      body: {
+        success: true,
+        // ## The answer is the CURATED snapshot, never the stored file (DOR-1740)
+        //
+        // This used to be `result.config` — everything on disk — so saving an ngrok
+        // token got that token straight back in the response body, and after that
+        // EVERY unrelated patch carried it too, along with `tunnel.auth`
+        // and `cloud.instanceToken`.
+        //
+        // A response body is not a private channel. It is logged by whatever sits
+        // in front of the server, it lands in caches and devtools history, and when
+        // a person uses DorkOS from their phone it crosses the public internet over
+        // the built-in tunnel. That is the same reasoning that keeps the local MCP
+        // token off `GET /api/config` and behind a POST-only reveal (see that route
+        // below), and the reason the `config_patch` operator tool already answers
+        // with this projection rather than the raw config. This door was the one
+        // that never caught up, and it is the door the app uses.
+        //
+        // The projection is an ALLOWLIST (`config-disclosure.ts`), so a
+        // secret-bearing field added tomorrow is withheld until somebody classifies
+        // it, rather than exposed until somebody remembers to hide it. Each
+        // withheld credential comes back as a boolean `…Configured` sibling, so a
+        // caller can still tell that the write landed without being told what
+        // landed — which `null` could not do, since it cannot be told apart from
+        // "nothing is set".
+        config: sanitizedConfigSnapshot(result.config) as Record<string, unknown>,
+        ...(result.warnings.length > 0 && { warnings: result.warnings }),
+      },
+    };
+  } catch (error) {
+    logger.error('[Config] PATCH failed', logError(error));
+    return refusedWith(500, 'internal_error', 'The settings weren’t saved. Try again.');
   }
 }
 
-/** Preserve the settings route's error response during immediate and deferred writes. */
-function configPatchFailed(c: Context<ApiEnv>, error: unknown): Response {
-  logger.error('[Config] PATCH failed', logError(error));
-  return problem(c, 'internal_error', { detail: 'The settings weren’t saved. Try again.' });
-}
-
 /** Each settings refusal code, as the problem code it answers with. */
-const CONFIG_PROBLEM_CODES: Readonly<Record<string, ProblemCode>> = {
+const CONFIG_PROBLEM_CODES: Readonly<Record<string, SettingsPatchProblem['code']>> = {
   operator_only_config: 'person_only',
   operator_cookie_required: 'person_only',
   owner_only: 'owner_only',
@@ -228,15 +247,26 @@ const CONFIG_PROBLEM_CODES: Readonly<Record<string, ProblemCode>> = {
 };
 
 /**
- * Answer a settings refusal as a problem document: its headline as `detail`,
- * and the settings it names and its longer paragraph as `paths` and `message`.
+ * A settings refusal as the route answers it: its headline as `detail`, and the settings it
+ * names and its longer paragraph as `paths` and `message`.
+ *
+ * @param refusal - The write's refusal.
  */
-function configRefusalProblem(c: Context<ApiEnv>, refusal: ConfigWriteRefusal): Response {
-  const { status, error, code, paths, message } = refusal;
-  const mapped = CONFIG_PROBLEM_CODES[code] ?? (status === 400 ? 'invalid_request' : 'forbidden');
-  return problem(c, mapped, {
+function problemOf(refusal: ConfigWriteRefusal): SettingsPatchProblem {
+  const { status, code, error, paths, message } = refusal;
+  return {
+    status: status as SettingsPatchProblem['status'],
+    code: CONFIG_PROBLEM_CODES[code] ?? (status === 400 ? 'invalid_request' : 'forbidden'),
     detail: error,
-    status: status as ProblemStatus,
-    extensions: { paths, message },
-  });
+    extensions: { paths: [...paths], message },
+  };
+}
+
+/** A refusal with no settings named. */
+function refusedWith(
+  status: SettingsPatchProblem['status'],
+  code: SettingsPatchProblem['code'],
+  detail: string
+): SettingsPatchOutcome {
+  return { ok: false, problem: { status, code, detail } };
 }

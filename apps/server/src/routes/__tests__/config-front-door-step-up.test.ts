@@ -1,12 +1,41 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as localMcp from '../../services/core/auth/mcp-local-token.js';
 import { PERSON_PROOF_HEADER } from '@dorkos/shared/person-session';
-import configRouter from '../config.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import configRouter, { configDoorDeps } from '../config.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { checkSettingsPatch } from '../config-patch-http.js';
+import type { CapabilityRequestFacts } from '../../services/core/capabilities/index.js';
+import { FRONT_DOOR_STAKES } from '../../services/core/operator/front-door-settings.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { defaultAgentDomain } from '../../services/core/config/default-agent/default-agent-capability.js';
+import { patchSettingsCapability } from '../../services/core/config/settings-patch/settings-patch-capability.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
+/** The settings write on the capability mount (`config.update`, DOR-4978), then the config routes. */
+function configDoors() {
+  const registry = composeRegistry([defaultAgentDomain], {
+    logger: noopLogger,
+    defaultAgentDeps: configDoorDeps,
+  });
+  const capabilities = defaultAgentDomain.capabilities;
+  return [
+    { path: '/', routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }) },
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+    { path: '/api/config', routes: configRouter },
+  ];
+}
+
+/** A request at this computer whose settings bars let every setting through. */
+const AT_THE_DESK = {
+  fromNetwork: false,
+  configWrite: { refuseOperatorOnly: () => undefined },
+} as unknown as CapabilityRequestFacts;
+
 describe('front-door settings confirmation', () => {
-  const owner = frontDoorStepUpHarness(() => [{ path: '/api/config', routes: configRouter }]);
+  const owner = frontDoorStepUpHarness(configDoors);
 
   it.each(['direct', 'own-tunnel', 'managed'] as const)(
     'holds a front-door patch from %s',
@@ -28,6 +57,58 @@ describe('front-door settings confirmation', () => {
       expect(configManager.get('server').lanAccess).toBe(true);
     }
   );
+
+  it('holds a front-door patch on /invoke, and saves it once confirmed', async () => {
+    configManager.set('server', { ...configManager.get('server'), lanAccess: false });
+    const held = await owner
+      .call('post', '/api/capabilities/config.update/invoke')
+      .send({ server: { lanAccess: true } });
+    expect(held.status).toBe(428);
+    expect(configManager.get('server').lanAccess).toBe(false);
+    expect((await owner.confirm(held.body.heldActionId, 'direct')).body).toMatchObject({
+      ok: true,
+      status: 200,
+    });
+    expect(configManager.get('server').lanAccess).toBe(true);
+  });
+
+  it('names the stake of the first front-door setting a held patch names', () => {
+    expect(checkSettingsPatch({ server: { lanAccess: true } }, AT_THE_DESK)).toEqual({
+      held: true,
+      subject: 'who can reach DorkOS',
+    });
+    expect(checkSettingsPatch({ ui: { theme: 'dark' } }, AT_THE_DESK)).toEqual({ held: false });
+    // Every stake's subject is one the capability declares, so none is refused at the hold.
+    const declared = patchSettingsCapability.surfaces.http?.stepUp?.subjects ?? [];
+    expect([...declared].sort()).toEqual(Object.values(FRONT_DOOR_STAKES).sort());
+  });
+
+  it("answers a write that throws with the route's own sentence, never the error's text", async () => {
+    const real = configManager.get.bind(configManager);
+    const spy = vi.spyOn(configManager, 'get').mockImplementation(((key: string) => {
+      if (key === 'telemetry') throw new Error('ENOENT /made-up/secret/path');
+      return real(key as never);
+    }) as typeof configManager.get);
+    try {
+      const res = await owner.call('patch', '/api/config').send({ ui: { theme: 'dark' } });
+      expect(res.status).toBe(500);
+      expect(res.body).toMatchObject({
+        code: 'internal_error',
+        detail: 'The settings weren’t saved. Try again.',
+      });
+      expect(JSON.stringify(res.body)).not.toContain('made-up');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('refuses an operator-only setting when the request brings no bars to ask', () => {
+    const noBars = { fromNetwork: false } as unknown as CapabilityRequestFacts;
+    expect(checkSettingsPatch({ server: { lanAccess: true } }, noBars)).toMatchObject({
+      refused: { status: 403, code: 'person_only' },
+    });
+    expect(checkSettingsPatch({ ui: { theme: 'dark' } }, noBars)).toEqual({ held: false });
+  });
 
   it('keeps front-door patches from the network refused', async () => {
     const res = await owner

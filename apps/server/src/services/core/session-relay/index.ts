@@ -17,7 +17,6 @@
 import path from 'node:path';
 import { logger } from '../../../lib/logger.js';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
-import { auditTrail, recordAudit } from '../../record/audit/audit-trail.js';
 import { noticeProducer } from '../record-producer/record-producer.js';
 import { eventFanOut, type BroadcastAudience } from '../event-fan-out.js';
 import { ownerOnlyAudience } from '../../../lib/caller-principal.js';
@@ -41,7 +40,7 @@ import { AgentComputerReadServer } from './agent-computer-server.js';
 import { AgentSyncServer } from './agent-sync/agent-sync-server.js';
 import { ComputerRules } from './rules-copy/computer-rules.js';
 import { RulesDisk } from './rules-copy/rules-disk.js';
-import { recordRelayAudit } from './relay-audit.js';
+import { recordRelayAudit, recordRelayHomeRefusal, relayAuditWriter } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
 import type { RelayHomeProblem, RelayHomeRefusal } from './dialer/relay-backoff.js';
@@ -154,7 +153,11 @@ export function sessionRelayDevices(): RelayDeviceStore {
             : { notificationKind: 'web.new_device', severalSince: notice.severalSince },
           { actor: { kind: 'runtime', runtime: 'dorkos' } }
         ),
-      audit: (entry) => recordRelayAudit({ owner: relayOwnerActor, recordAudit }, entry),
+      audit: (entry) =>
+        recordRelayAudit(
+          { owner: relayOwnerActor, recordAudit: (row) => relayAuditWriter()?.recordAudit(row) },
+          entry
+        ),
     }),
   });
   return devices;
@@ -250,20 +253,11 @@ export function homeRefusalRun(): HomeRefusalRun {
  * @param refusal - Which refusal.
  */
 function recordHomeRefusal(refusal: RelayHomeRefusal): void {
-  const system = auditTrail()?.accounts.system();
-  const reader = attachedNow()
-    ? { visibility: 'admins' as const }
-    : { visibility: 'participants' as const, participants: [relayOwnerActor().accountId] };
-  recordAudit({
-    ...(system ? { actor: system } : {}),
-    source: { surface: 'relay' },
-    action: 'relay.home.refused',
-    operation: 'auth',
-    outcome: 'refused',
+  recordRelayHomeRefusal(refusal, {
     summary: REFUSAL_SUMMARY[refusal],
-    error: refusal,
-    target: null,
-    ...reader,
+    ...(attachedNow()
+      ? { visibility: 'admins' as const }
+      : { visibility: 'participants' as const, participants: [relayOwnerActor().accountId] }),
   });
 }
 

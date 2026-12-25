@@ -2,7 +2,7 @@
 
     python3 -I scripts/release-qa/rows/test_rowlib.py     (scripts/test-release-qa-rows.sh runs it)
 """
-import pathlib, sys, tempfile, unittest
+import itertools, pathlib, statistics, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import rowlib
@@ -150,6 +150,49 @@ class BackupTiming(unittest.TestCase):
     def test_no_samples_is_no_pass(self):
         self.assertFalse(rowlib.backup_verdict([], [40.0])['ok'])
         self.assertFalse(rowlib.backup_verdict([40.0], [])['ok'])
+
+
+def memory_verdict_before(news, olds, rounds):
+    """The memory row's judgement as rows.py made it before it printed each reading, kept to compare."""
+    if not len(news) == len(olds) == rounds: return False
+    return statistics.median(news) / statistics.median(olds) <= 1.5
+
+
+class Memory(unittest.TestCase):
+    MB = 1024
+
+    def test_the_same_readings_give_the_same_verdict_as_before(self):
+        values = [600, 751, 1100, 1126, 1127, 1700]
+        sides = [[x * self.MB for x in s] for s in itertools.product(values, repeat=3)] + [[], [751 * self.MB]]
+        seen = set()
+        for news, olds in itertools.product(sides, repeat=2):
+            ok = rowlib.memory_verdict(news, olds, 3, '0.1.0')[0]
+            self.assertEqual(ok, memory_verdict_before(news, olds, 3), (news, olds))
+            seen.add(ok)
+        self.assertEqual(seen, {True, False})
+
+    def test_the_bar_is_1_5x_and_inclusive(self):
+        self.assertTrue(rowlib.memory_verdict([1500] * 3, [1000] * 3, 3, '0.1.0')[0])
+        self.assertFalse(rowlib.memory_verdict([1501] * 3, [1000] * 3, 3, '0.1.0')[0])
+
+    def test_every_judged_reading_is_printed(self):
+        _, detail = rowlib.memory_verdict([x * self.MB for x in (745, 1100, 1130)], [x * self.MB for x in (751, 740, 1090)], 3, '0.1.0')
+        self.assertIn('candidate 1100 MB vs 0.1.0 751 MB = 1.46x', detail)
+        self.assertIn('new [745, 1100, 1130] old [751, 740, 1090] MB', detail)
+
+    def test_a_missing_reading_fails(self):
+        ok, detail = rowlib.memory_verdict([1000] * 2, [1000] * 3, 3, '0.1.0')
+        self.assertFalse(ok)
+        self.assertIn('candidate 2/3, 0.1.0 3/3', detail)
+
+    def test_the_split_adds_up_to_the_judged_total(self):
+        procs = rowlib.parse_rss('  4242  700001 node\n  4250   60002 /usr/local/bin/git\n 4251 0 node <defunct>\n\n')
+        self.assertEqual(procs, [(4242, 700001, 'node'), (4250, 60002, 'git'), (4251, 0, 'node <defunct>')])
+        self.assertEqual(rowlib.rss_total(procs), 760003)
+        self.assertEqual(rowlib.rss_detail(procs), '742 MB (760003 kB = node[4242] 700001 + git[4250] 60002 + node <defunct>[4251] 0)')
+
+    def test_no_reading_is_said_and_never_raises(self):
+        for procs in (None, [], [(4242, 0, 'node')]): self.assertEqual(rowlib.rss_detail(procs), 'no reading')
 
 
 if __name__ == '__main__':

@@ -126,6 +126,7 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'mesh.set_access_rule',
   'extensions.rescan',
   'extensions.follow_folder',
+  'extensions.init_server',
   'relay.update_binding',
   'relay.widen_binding',
   'relay.ignore_unclaimed_chat',

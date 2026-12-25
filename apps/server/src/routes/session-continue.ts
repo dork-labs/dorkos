@@ -32,6 +32,8 @@ import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { networkTurnCeiling } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { parseSessionId } from '../lib/route-utils.js';
+import { chatNoticeAgentId } from '../services/session/fleet/notices/chat-notice-actor.js';
+import { bindCarryOverRequest } from '../services/runs/records/index.js';
 import { logger } from '../lib/logger.js';
 import {
   ContinueError,
@@ -133,7 +135,15 @@ export function continueSessionHandler(
       if (refusal) return ownerRefusalReply(c, refusal);
     }
     try {
+      // The person asked, as this door knows: the move's record names only this id (C6).
+      // Its agent is the one the record will name, from the same source.
+      const requestId = bindCarryOverRequest({
+        chatId: sessionId,
+        agentId: await chatNoticeAgentId(sessionId),
+        targetAccountId: parsed.data.account ?? null,
+      });
       const result = await continueSession(sessionId, parsed.data, {
+        requestId,
         meshCore: deps.meshCore,
         roomSessionPlace: deps.roomSessionPlace,
         ...(deps.turns ? { turns: deps.turns } : {}),

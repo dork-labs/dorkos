@@ -1,6 +1,6 @@
 /** Turn-bound agent identity snapshots layered over the runtime principal port. */
-import type { AgentIdentity } from '../../core/agent-identity/index.js';
 import type {
+  AgentIdentity,
   ConnectorRuntimePrincipalPort,
   ConnectorTurnOwnership,
   OpenConnectorTurnInput,

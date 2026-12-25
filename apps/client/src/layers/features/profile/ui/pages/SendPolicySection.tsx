@@ -1,20 +1,27 @@
 /**
  * Who can message this agent directly (spec `send-to-an-agent` §10.1,
  * DOR-5314): the owner always, the owner's programs, other agents and outside
- * peers. Each change replaces the whole policy at once. Drawn only on your own
- * agents: the routes refuse anyone else.
+ * peers. Drawn only on your own agents: the routes refuse anyone else.
  *
  * @module features/profile/ui/pages/SendPolicySection
  */
-import { useId } from 'react';
-import type { AgentSendPolicy } from '@dorkos/shared/send-policy-schemas';
+import { useId, type ReactNode } from 'react';
+import type { AgentSendChoice, AgentSendPolicy } from '@dorkos/shared/send-policy-schemas';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
 import {
   useAgentSendPolicy,
   useSendPolicyPrograms,
   useSetAgentSendPolicy,
 } from '@/layers/entities/mesh';
-import { Checkbox, Label, RadioGroup, RadioGroupItem, Switch } from '@/layers/shared/ui';
+import {
+  Button,
+  Checkbox,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
+  Skeleton,
+  Switch,
+} from '@/layers/shared/ui';
 
 /** One choice in a part: its value and its words. */
 interface Choice {
@@ -75,9 +82,25 @@ function ChoicePart(props: {
   );
 }
 
-/** The ids with one added or taken out. */
-function toggled(ids: string[], id: string, on: boolean): string[] {
-  return on ? [...new Set([...ids, id])] : ids.filter((other) => other !== id);
+/** The ids a choice lists; none when it isn't a list. */
+function listedIds(choice: AgentSendChoice): string[] {
+  return choice.mode === 'listed' ? choice.ids : [];
+}
+
+/** The choice as a list with one id added or taken out. */
+function toggled(choice: AgentSendChoice, id: string, on: boolean) {
+  const others = listedIds(choice).filter((other) => other !== id);
+  return { mode: 'listed' as const, ids: on ? [...others, id] : others };
+}
+
+/** The section's heading over whatever it has to show. */
+function SectionFrame({ busy, children }: { busy?: boolean; children: ReactNode }) {
+  return (
+    <section data-slot="profile-send-policy" className="space-y-3" aria-busy={busy}>
+      <h3 className="text-sm font-semibold">Who can message this agent directly</h3>
+      {children}
+    </section>
+  );
 }
 
 /** Props for {@link SendPolicySection}. */
@@ -90,14 +113,39 @@ export interface SendPolicySectionProps {
 
 /** Who can message this agent directly, set part by part. */
 export function SendPolicySection({ agentId, roster }: SendPolicySectionProps) {
-  const query = useAgentSendPolicy(agentId);
+  const { policy, isError, refetch } = useAgentSendPolicy(agentId);
   const save = useSetAgentSendPolicy(agentId);
-  const policy = query.data?.policy;
   const programs = useSendPolicyPrograms(policy?.programs.mode === 'listed');
   const peersId = useId();
-  if (!policy) return null;
 
-  const change = (next: Partial<AgentSendPolicy>) => save.mutate({ ...policy, ...next });
+  if (!policy) {
+    return isError ? (
+      <SectionFrame>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-3"
+        >
+          <p className="text-sm">Couldn’t load who can message this agent.</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="max-sm:h-11"
+            onClick={() => void refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      </SectionFrame>
+    ) : (
+      <SectionFrame busy>
+        <Skeleton className="h-80 w-full rounded-lg" />
+      </SectionFrame>
+    );
+  }
+
+  // Each change is worked out from the policy it lands on, never from this render's copy.
+  const change = (next: (current: AgentSendPolicy) => Partial<AgentSendPolicy>) =>
+    save.mutate((current) => ({ ...current, ...next(current) }));
   const otherAgents: Pickable[] = roster.flatMap((m) =>
     m.agent?.manifestId && m.agent.manifestId !== agentId
       ? [{ id: m.agent.manifestId, name: m.displayName }]
@@ -107,12 +155,9 @@ export function SendPolicySection({ agentId, roster }: SendPolicySectionProps) {
     id: p.programId,
     name: p.name,
   }));
-  const programIds = policy.programs.mode === 'listed' ? policy.programs.ids : [];
-  const agentIds = policy.agents.mode === 'listed' ? policy.agents.ids : [];
 
   return (
-    <section data-slot="profile-send-policy" className="space-y-3">
-      <h3 className="text-sm font-semibold">Who can message this agent directly</h3>
+    <SectionFrame>
       <div className="flex flex-col gap-4 rounded-lg border px-3 py-3">
         <p className="text-sm">You can always message it.</p>
         <ChoicePart
@@ -123,12 +168,14 @@ export function SendPolicySection({ agentId, roster }: SendPolicySectionProps) {
           ]}
           value={policy.programs.mode}
           onChange={(mode) =>
-            change({ programs: mode === 'all' ? { mode: 'all' } : { mode: 'listed', ids: [] } })
+            change(() => ({
+              programs: mode === 'all' ? { mode: 'all' } : { mode: 'listed', ids: [] },
+            }))
           }
-          listed={programIds}
+          listed={listedIds(policy.programs)}
           pickable={programList}
           onToggle={(id, on) =>
-            change({ programs: { mode: 'listed', ids: toggled(programIds, id, on) } })
+            change((current) => ({ programs: toggled(current.programs, id, on) }))
           }
           emptyWords="No programs yet."
         />
@@ -141,18 +188,16 @@ export function SendPolicySection({ agentId, roster }: SendPolicySectionProps) {
           ]}
           value={policy.agents.mode}
           onChange={(mode) =>
-            change({
+            change(() => ({
               agents:
                 mode === 'listed'
                   ? { mode: 'listed', ids: [] }
                   : { mode: mode === 'all' ? 'all' : 'none' },
-            })
+            }))
           }
-          listed={agentIds}
+          listed={listedIds(policy.agents)}
           pickable={otherAgents}
-          onToggle={(id, on) =>
-            change({ agents: { mode: 'listed', ids: toggled(agentIds, id, on) } })
-          }
+          onToggle={(id, on) => change((current) => ({ agents: toggled(current.agents, id, on) }))}
           emptyWords="No other agents yet."
         />
         <div className="flex items-start justify-between gap-3">
@@ -167,10 +212,10 @@ export function SendPolicySection({ agentId, roster }: SendPolicySectionProps) {
           <Switch
             id={peersId}
             checked={policy.outsidePeers}
-            onCheckedChange={(on) => change({ outsidePeers: on })}
+            onCheckedChange={(on) => change(() => ({ outsidePeers: on }))}
           />
         </div>
       </div>
-    </section>
+    </SectionFrame>
   );
 }

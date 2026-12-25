@@ -40,7 +40,7 @@ import { eventFanOut } from '../../../core/event-fan-out.js';
 import { recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
-import { MARKED_TURN_REASON } from '../../../core/turn-power/marked-turn-copy.js';
+import { MARKED_TURN_REASON } from '../../../core/untrusted-text/marked-turn-copy.js';
 import { resetChosenTurns } from '../../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';

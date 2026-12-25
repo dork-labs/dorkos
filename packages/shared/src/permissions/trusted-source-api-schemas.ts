@@ -36,6 +36,8 @@ export const TrustedSourcesChangeResponseSchema = z
     changes: z.array(PermissionChangeSchema),
     /** Every trusted source, after the write. */
     trustedSources: z.array(TrustedSourceSchema),
+    /** The `permission.changed` event to Undo it by; `null` when nothing changed. */
+    eventId: z.string().nullable(),
   })
   .openapi('TrustedSourcesChangeResponse');
 
