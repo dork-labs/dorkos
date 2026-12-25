@@ -164,7 +164,7 @@ describe('a launch row', () => {
     });
     expect(row.change?.map((one) => one.field)).toEqual(['launchedBy', 'cwd', 'agentPath']);
     expect(row.change?.[0]?.after).toBe(AGENT);
-    expect(String(row.change?.[1]?.after)).toMatch(/^sha256:[0-9a-f]{32}$/u);
+    expect(String(row.change?.[1]?.after)).toMatch(/^sha256:[0-9a-f]{24}$/u);
     expect(JSON.stringify(row)).not.toContain('/agents/bo');
   });
 

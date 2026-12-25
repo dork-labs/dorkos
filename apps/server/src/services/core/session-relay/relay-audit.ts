@@ -164,7 +164,7 @@ export function setRelayEventReporter(next: RelayEventReporter | undefined): voi
 function idOf(id: string): string {
   return /^[A-Za-z0-9._:-]{1,200}$/u.test(id)
     ? id
-    : `sha256:${createHash('sha256').update(id).digest('hex').slice(0, 32)}`;
+    : `sha256:${createHash('sha256').update(id).digest('hex').slice(0, 24)}`;
 }
 
 /** The event a relay row is, or `undefined` for every row that stays where it is. */

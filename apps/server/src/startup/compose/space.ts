@@ -25,6 +25,8 @@ import { watchPlacedAgentChanges } from '../space-computers.js';
 import { wireAgentFacts, wireAgentHomes } from '../agent-facts.js';
 import { packageHasher } from '../../services/workspace/package-hash.js';
 import { setPackageHasher } from '../../services/marketplace/lib/content-hash.js';
+import { readTreeDisclosures } from '../../services/core/agent-templates/tree-disclosures.js';
+import { setTreeReader } from '../../services/workspace/tree-reader.js';
 import { setRoomWorktreeManager } from '../../services/rooms/index.js';
 import type { RoomWorktreeManager } from '../../services/rooms/repo/index.js';
 import { setAgentSessionSources } from '../../services/session/index.js';
@@ -55,6 +57,8 @@ export function wireSpacePorts(): void {
   wireAgentFacts();
   // The space asks this computer's package hash through its port (C23b part 2b).
   setPackageHasher(packageHasher);
+  // What a cloned workspace brings is read by the space's rules (`workspace/tree-reader.ts`).
+  setTreeReader(readTreeDisclosures);
   wirePersonGate();
   wireComputerOwner();
   setSeatRoomTurnReader((sessionId) => uiTurnFacts.read(sessionId).roomTurn);

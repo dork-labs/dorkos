@@ -75,6 +75,8 @@ import {
   type RecordPorts,
   type ToolCallPhase,
 } from '../../services/runs/records/index.js';
+import { openLocalRecords } from '../../services/runs/records/local-records.js';
+import { setLocalRecords } from '../../services/runs/run-bindings.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
 import { chatRekeyDeps } from '../space-views.js';
 
@@ -296,5 +298,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     seatFailed: recordFailedSeatTurn,
     beatNoted: noteNonBeatMessage,
   });
+  // This Mac's own sink writes its records with the space's writers.
+  setLocalRecords(openLocalRecords);
   requireRecordSink();
 }

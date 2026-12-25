@@ -179,7 +179,8 @@ function relayActionChange(
     ...(record.decision ? [{ field: 'decision', after: record.decision }] : []),
     ...(record.inputSha256 ? [{ field: 'inputSha256', after: record.inputSha256 }] : []),
     ...(record.passkeyDigest
-      ? [{ field: 'passkey', after: `sha256:${record.passkeyDigest}` }]
+      ? // Cut to 24: the audit log hides a run of 32 or more hex characters as a token.
+        [{ field: 'passkey', after: `sha256:${record.passkeyDigest.slice(0, 24)}` }]
       : []),
   ];
   return change.length > 0 ? change : undefined;

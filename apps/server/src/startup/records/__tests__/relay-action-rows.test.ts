@@ -153,8 +153,8 @@ describe('a relayed action from another computer', () => {
     expect(JSON.stringify(row)).not.toContain('Robin’s phone');
     expect(row!.change).toMatchObject([
       { field: 'decision', after: 'approve' },
-      // A digest, never the label (the log's own sweep may hide the digest too).
-      { field: 'passkey', after: expect.stringMatching(/^sha256:/u) },
+      // A digest, never the label.
+      { field: 'passkey', after: expect.stringMatching(/^sha256:[0-9a-f]{24}$/u) },
     ]);
   });
 

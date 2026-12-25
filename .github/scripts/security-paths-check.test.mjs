@@ -79,6 +79,16 @@ const pairs = [
   ],
   ['packages/shared/src/package-runtime-state.ts', 'packages/shared/src/package-runtime-statex.ts'],
   ['packages/shared/src/file-digest.ts', 'packages/shared/src/file-digestx.ts'],
+  ['packages/shared/src/path-refusal.ts', 'packages/shared/src/path-refusalx.ts'],
+  ['packages/shared/src/tree-disclosures.ts', 'packages/shared/src/tree-disclosuresx.ts'],
+  [
+    'apps/server/src/services/core/agent-templates/template-gate.ts',
+    'apps/server/src/services/core/agent-templates/template-gatex.ts',
+  ],
+  [
+    'apps/server/src/services/core/agent-templates/tree-disclosures.ts',
+    'apps/server/src/services/core/agent-templates/tree-disclosuresx.ts',
+  ],
   [
     'apps/server/src/services/runtimes/claude-code/tool-gate/x.ts',
     'apps/server/src/services/runtimes/claude-code/tool-gatex/x.ts',

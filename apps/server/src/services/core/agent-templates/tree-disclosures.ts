@@ -14,24 +14,14 @@
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { findAgentWorkspaceConfig } from '@dorkos/marketplace/agent-workspace-config';
-import { revealHiddenCharacters, type DisclosedEffects } from '@dorkos/shared/marketplace-schemas';
+import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
+import type {
+  TemplateFinding,
+  TemplateSettingsFile,
+  TreeDisclosures,
+} from '@dorkos/shared/tree-disclosures';
 import { disclosedEffectsOf } from '../../marketplace/preview/disclosed-effects.js';
 import { readRunnableDeclarations } from '../../marketplace/preview/permission-preview.js';
-import type { TemplateSettingsFileShown } from '../../marketplace-mcp/confirmation-provider.js';
-
-/** One harness file a template carries into the agent's working directory. */
-export interface TemplateFinding {
-  /** Its path in the template. */
-  path: string;
-  /** One plain sentence about what it is. */
-  message: string;
-}
-
-/**
- * One settings file a template carries, written out for the person deciding.
- * The content hash binds these bytes, so what is shown is what lands.
- */
-export type TemplateSettingsFile = TemplateSettingsFileShown;
 
 /** The longest settings file shown in full; a longer one is named, not cut. */
 const SETTINGS_FILE_MAX_BYTES = 32 * 1024;
@@ -112,16 +102,6 @@ async function readSettings(
     }
   }
   return files;
-}
-
-/** What a tree brings into a folder sessions run in, apart from its hash. */
-export interface TreeDisclosures {
-  /** Harness configuration an agent package may not ship. */
-  findings: TemplateFinding[];
-  /** Every file under those findings, with its contents, for the review. */
-  settings: TemplateSettingsFile[];
-  /** What its skills run and may do without asking, in the disclosure shape. */
-  disclosed: DisclosedEffects;
 }
 
 /**

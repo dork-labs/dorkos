@@ -15,3 +15,12 @@ import { packageHasher } from '../../services/workspace/package-hash.js';
 import { setPackageHasher } from '../../services/marketplace/lib/content-hash.js';
 
 setPackageHasher(packageHasher);
+
+// The clone gate's tree reader, loaded only when a clone is read: it pulls the marketplace package.
+import { setTreeReader } from '../../services/workspace/tree-reader.js';
+
+setTreeReader(async (dir) => {
+  const { readTreeDisclosures } =
+    await import('../../services/core/agent-templates/tree-disclosures.js');
+  return readTreeDisclosures(dir);
+});

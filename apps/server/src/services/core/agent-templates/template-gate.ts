@@ -39,16 +39,13 @@
  * @module services/core/agent-templates/template-gate
  */
 import { disclosesAnything, type DisclosedEffects } from '@dorkos/shared/marketplace-schemas';
+import type { TemplateFinding, TemplateSettingsFile } from '@dorkos/shared/tree-disclosures';
 import { packageContentHash } from '../../marketplace/lib/content-hash.js';
 import type {
   ConfirmationProvider,
   ConfirmationRequest,
 } from '../../marketplace-mcp/confirmation-provider.js';
-import {
-  readTreeDisclosures,
-  type TemplateFinding,
-  type TemplateSettingsFile,
-} from './tree-disclosures.js';
+import { readTreeDisclosures } from './tree-disclosures.js';
 
 /** What a staged template brings, read before it lands anywhere. */
 export interface TemplateInspection {

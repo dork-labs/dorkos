@@ -466,7 +466,6 @@
     "work-queue -> record": 1,
     "workbench-serve -> core/doc-frame-shim": 1,
     "workspace -> core": 1,
-    "workspace -> core/agent-templates": 1,
     "workspace -> core/project-root": 1,
     "workspace -> core/turn-power": 2,
     "workspace -> harness": 2

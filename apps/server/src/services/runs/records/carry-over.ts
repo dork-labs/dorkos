@@ -119,27 +119,41 @@ function moverOf(
   return { actorType: 'system', actorLabel: 'DorkOS', by: 'dorkos' };
 }
 
+/** An id, never words: what another computer may put where the home's line shows an id. */
+const PLAIN_ID = /^[A-Za-z0-9._:-]{1,200}$/u;
+
 /**
  * A chat carried over, as its Activity line: who moved it (above), from which
  * account to which, by the space's own account names, and both chat ids.
+ * An account the space has no name for shows its id, so another computer's
+ * must read as an id: one that does not is an account that is not registered,
+ * and a new chat or a runtime that does not is refused.
  *
  * @param record - The checked record; its actor is the source chat's agent or runtime.
  * @param ports - The registered ports.
- * @param _ctx - Where it came from; the checks above it already held.
+ * @param ctx - Where it came from; the sink's checks already held.
  * @param now - The clock (ms).
  * @returns Whether it was written.
  */
 export function writeChatCarriedOver(
   record: ComputerRecordOf<'chat_carried_over'>,
   ports: RecordPorts,
-  _ctx: RecordContext = {},
+  ctx: RecordContext = {},
   now: number = Date.now()
 ): boolean {
   const activity = portOf(ports, 'activity', record.kind);
   const label = portOf(ports, 'accountLabel', record.kind);
+  const remote = ctx.reportedBy !== undefined;
+  if (remote && ![record.toChatId, record.toRuntime ?? 'none'].every((id) => PLAIN_ID.test(id))) {
+    return false;
+  }
+  const accountId = (id: string | null) =>
+    id !== null && remote && !PLAIN_ID.test(id) ? null : id;
+  const fromAccountId = accountId(record.fromAccountId);
+  const toAccountId = accountId(record.toAccountId);
   const { by, ...mover } = moverOf(record, ports, now);
-  const from = label(record.fromAccountId);
-  const to = label(record.toAccountId, record.toRuntime);
+  const from = label(fromAccountId);
+  const to = label(toAccountId, record.toRuntime);
   void activity
     .emit({
       ...mover,
@@ -154,8 +168,8 @@ export function writeChatCarriedOver(
         advisorId: by === 'advisor' ? (record.advisorId ?? null) : null,
         sourceSessionId: record.chatId,
         newSessionId: record.toChatId,
-        fromAccountId: record.fromAccountId,
-        toAccountId: record.toAccountId,
+        fromAccountId,
+        toAccountId,
         toRuntime: record.toRuntime ?? 'claude-code',
       },
     })

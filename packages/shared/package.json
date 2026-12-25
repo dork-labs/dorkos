@@ -25,6 +25,10 @@
       "types": "./src/file-digest.ts",
       "default": "./dist/file-digest.js"
     },
+    "./tree-disclosures": {
+      "types": "./src/tree-disclosures.ts",
+      "default": "./dist/tree-disclosures.js"
+    },
     "./path-refusal": {
       "types": "./src/path-refusal.ts",
       "default": "./dist/path-refusal.js"

@@ -7,7 +7,7 @@
  *
  * No free text crosses: the action, the outcome, the refusal and each change's
  * field are closed lists; every value is an id when it is one, else a digest
- * (`sha256:` and 32 hex), never a raw path.
+ * (`sha256:` and 24 hex), never a raw path.
  *
  * @module shared/computer-records/launch-change
  */

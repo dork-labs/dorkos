@@ -467,7 +467,7 @@
       "tables": 0
     },
     "src/services/workspace/workspace-gate.ts": {
-      "space": 3,
+      "space": 1,
       "frontDoor": 0,
       "tables": 0
     }

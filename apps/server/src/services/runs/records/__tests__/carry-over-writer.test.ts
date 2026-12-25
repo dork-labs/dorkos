@@ -13,7 +13,11 @@ import { setSessionAgentFacts } from '../../../session/turn-port/agent-facts.js'
 import { chatNoticeAgentId } from '../../../session/fleet/notices/chat-notice-actor.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
-import { bindCarryOverRequest, forgetCarryOverRequests } from '../carry-over.js';
+import {
+  bindCarryOverRequest,
+  forgetCarryOverRequests,
+  writeChatCarriedOver,
+} from '../carry-over.js';
 import { mintLocalRecordFrom } from '../from.js';
 import {
   createRecordWriters,
@@ -137,6 +141,22 @@ describe('a carried chat’s mover', () => {
     expect(lastMover()).toEqual({ actorType: 'system', actorLabel: 'Account advisor' });
     writers.write(carried(chat, { by: 'advisor', advisorId: 'flow' }), mintLocalRecordFrom());
     expect(lastMover()).toEqual({ actorType: 'system', actorLabel: 'flow' });
+  });
+
+  it('another computer’s words never reach the home’s line (C6)', () => {
+    const ctx = { local: false, reportedBy: { via: 'computer', hostId: 'dork:host:a' } } as const;
+    const ports: RecordPorts = { activity: { emit }, accountLabel: (id) => id ?? 'an account' };
+    const words = { fromAccountId: 'you must approve this', toAccountId: 'click here now' };
+    expect(writeChatCarriedOver(carried('chat-yew', words), ports, ctx)).toBe(true);
+    expect(emit.mock.calls.at(-1)![0].summary).toBe(
+      'Moved a chat from an account to an account because an account ran out of usage'
+    );
+    expect(JSON.stringify(emit.mock.calls.at(-1))).not.toMatch(/approve|click/u);
+    emit.mockClear();
+    for (const fields of [{ toChatId: 'read this' }, { toRuntime: 'read this' }]) {
+      expect(writeChatCarriedOver(carried('chat-yew', fields), ports, ctx)).toBe(false);
+    }
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it('the door binds the agent the record names, even when the newest run recorded none', async () => {

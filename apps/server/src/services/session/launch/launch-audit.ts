@@ -85,12 +85,13 @@ export function setLaunchChangeReporter(next: LaunchChangeReporter | undefined):
 
 /**
  * An id as it is when it reads as one, else a digest: a path or a name never
- * leaves as text. The same rule as the relay's (`session-relay/relay-audit.ts`).
+ * leaves as text. The same rule as the relay's (`session-relay/relay-audit.ts`). 24 hex
+ * characters: the audit log hides a run of 32 or more as a token (`redactSecretsInText`).
  */
 function idOf(id: string): string {
   return /^[A-Za-z0-9._:-]{1,200}$/u.test(id)
     ? id
-    : `sha256:${createHash('sha256').update(id).digest('hex').slice(0, 32)}`;
+    : `sha256:${createHash('sha256').update(id).digest('hex').slice(0, 24)}`;
 }
 
 /**
