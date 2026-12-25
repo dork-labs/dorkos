@@ -110,6 +110,7 @@ function otherComputer() {
     leases: new RemoteLeases(),
     queue: new RemoteChatQueue(db),
     stopRun: async () => undefined,
+    sendLateStop: async () => {},
   };
   return { remote, sent };
 }

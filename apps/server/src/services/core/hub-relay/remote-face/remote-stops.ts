@@ -14,6 +14,9 @@
  *   `turn.stop` is sent again when the computer is back. The receipt that
  *   answers the resend is not recorded: one receipt per stop.
  *
+ * - **Already on its way:** a second stop of the same run joins the first and
+ *   shares its receipt, so the computer is asked once (W17).
+ *
  * A stop of one background item while away is `unconfirmed` and is not
  * kept: the run's own copy and turn are left alone.
  *
@@ -35,11 +38,13 @@ type Owed = 'drop' | 'stop';
 const UNCONFIRMED: InterruptReceipt = { outcome: 'unconfirmed', runtime: 'unknown' };
 
 /** The home's rules copies, as a stop reaches them. */
-export type StopRules = Pick<HomeRules, 'dropRules' | 'views'>;
+export type StopRules = Pick<HomeRules, 'dropRules' | 'views' | 'itemStopped'>;
 
 /** The stops one remote face sends, and what it owes its computer for those it could not. */
 export class RemoteStops {
   private readonly owed = new Map<string, Owed>();
+  /** Each whole-run stop on its way, so a second one joins it. */
+  private readonly sending = new Map<string, Promise<InterruptReceipt>>();
 
   /**
    * Hold no owed stops yet.
@@ -61,15 +66,31 @@ export class RemoteStops {
     runId: string,
     backgroundWorkId?: string
   ): Promise<InterruptReceipt> {
-    const whole = backgroundWorkId === undefined;
     if (channel === null) {
-      if (whole) {
+      if (backgroundWorkId === undefined) {
         // No renewal for it from now: its copy ends with its life, or with the drop on return.
         this.rules.views.drop(runId);
         this.owed.set(runId, 'drop');
       }
       return UNCONFIRMED;
     }
+    if (backgroundWorkId !== undefined) return this.send(channel, runId, backgroundWorkId);
+    const underWay = this.sending.get(runId);
+    if (underWay) return underWay;
+    const sent = this.send(channel, runId).finally(() => this.sending.delete(runId));
+    this.sending.set(runId, sent);
+    return sent;
+  }
+
+  /** Send one stop, and keep what an unanswered whole-run stop still owes. */
+  private async send(
+    channel: RulesChannel,
+    runId: string,
+    backgroundWorkId?: string
+  ): Promise<InterruptReceipt> {
+    const whole = backgroundWorkId === undefined;
+    // One item stopped: its run's background copy no longer names it, before the stop goes (W17).
+    if (!whole) await this.rules.itemStopped(channel, runId, backgroundWorkId);
     const request: TurnStopRequest = {
       op: 'turn.stop',
       runId,

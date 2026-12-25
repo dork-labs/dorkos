@@ -111,6 +111,17 @@ export type WaitReason = z.infer<typeof WaitReasonSchema>;
  *   retry."
  * - `extension_stop_pending`: the original extension start's Stop is saved
  *   and still needs confirmation from its computer.
+ * - `lost_contact_unknown`: a reply on another computer was under way when
+ *   the home lost touch with it, so how it ended is unknown. "Lost touch
+ *   with <computer> during this reply. How it ended is unknown."
+ * - `computer_restarted`: the other computer it ran on restarted, so it
+ *   ended. "<computer> restarted, so this run ended."
+ * - `waiting_on_computer`: a live run on another computer the home cannot
+ *   hear about right now (away, or restarted and still sending what it owes);
+ *   it is kept as live meanwhile. "Waiting to hear from <computer>."
+ *
+ * The computer's name is the home's own record's (`computerName`), never
+ * words the computer sent.
  *
  * A restored draft's line ("This message may not have been seen") is the
  * queue row's, not the run's. A client one version behind reads a value it
@@ -124,6 +135,9 @@ export const RunNoticeSchema = z
     'restart_waited_on_you',
     'restart_chain_cap',
     'extension_stop_pending',
+    'lost_contact_unknown',
+    'computer_restarted',
+    'waiting_on_computer',
   ])
   .openapi('RunNotice');
 
@@ -222,6 +236,16 @@ export const ChatRunSchema = z
     ending: RunEndingSchema.nullable(),
     /** The line a person sees about this run, or `null` when there is none. */
     notice: RunNoticeSchema.nullable(),
+    /**
+     * The name the home gave the other computer the run ran on, for its line;
+     * absent for a run on this computer or one the home keeps no record of.
+     */
+    computerName: z.string().optional(),
+    /**
+     * Whether another computer runs or ran it, by the home's own record of its
+     * owner; absent for a run on this computer. Its asks take a one-time answer.
+     */
+    onAnotherComputer: z.literal(true).optional(),
     /** The `seq` of its `turn_start` on the chat's stream, once it started. */
     runtimeTurnRef: z.number().int().nonnegative().nullable(),
     /** What the launch owed a person to know about the chat. */

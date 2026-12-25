@@ -146,6 +146,8 @@ export const SPACE_COMPUTER_EVENT_CODES = [
   // The computer was refused by an address it took for its home, `count` times
   // since `at`, as it reported once it reached its home again (W6).
   'home-refused',
+  // Its reports came ahead of the home's clock, so the home kept them waiting: once per run (W17).
+  'clock-ahead',
 ] as const;
 
 /** Most events one record keeps; the oldest go first. */

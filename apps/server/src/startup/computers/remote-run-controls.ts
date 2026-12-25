@@ -28,8 +28,10 @@ import { getRunRecord } from '../../services/runs/index.js';
 import {
   answerRemoteRun,
   installRemoteRunRouting,
+  remoteRunLiveness,
   type RemoteRunControls,
 } from '../../services/runs/remote-runs/remote-run-face.js';
+import { installRunLiveness } from '../../services/runs/run-view.js';
 import { NativeCardApprovals, nativeCardApprovalService } from './native-card-approvals.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
 
@@ -109,7 +111,6 @@ function recordAnswer(
  *
  * @param face - The computer's remote face.
  * @param hostRef - Its record, as a `dork:host:` reference.
- * @internal Exported for testing.
  */
 export function recordedControls(face: RemoteComputerFace, hostRef: string): RemoteRunControls {
   return {
@@ -131,6 +132,7 @@ export function recordedControls(face: RemoteComputerFace, hostRef: string): Rem
       recordAnswer(hostRef, runId, interactionId, response, applied);
       return applied;
     },
+    isLive: (runId, ownerBootId) => face.isLive(runId, ownerBootId),
   };
 }
 
@@ -154,6 +156,7 @@ export function composeRemoteRunControls(
       return face?.kind === 'remote' ? recordedControls(face.face, hostRef) : null;
     },
   });
+  installRunLiveness(remoteRunLiveness);
   // A stricter change not acknowledged in time stops the run, as DorkOS's own stop (§5.6).
   rules.onUnacknowledged((put) => {
     if (!put.stricter) return;

@@ -122,6 +122,26 @@ export interface TurnEndWork {
  */
 type RulesPutRefusal = RulesSignRefusal | 'no_turn_end' | 'deadline_passed';
 
+/** A background copy signed or ended, for the home's record of it (W17). */
+export type BackgroundCopyEvent =
+  | {
+      readonly kind: 'signed';
+      readonly computerId: string;
+      readonly runId: string;
+      readonly backgroundWorkIds: readonly string[];
+      readonly deadlineMs: number;
+      readonly rules: RulesCopy['rules'] | null;
+    }
+  | {
+      readonly kind: 'dropped';
+      readonly computerId: string;
+      readonly runId: string;
+      readonly why: 'no_items' | 'items_stopped' | BackgroundEnd;
+    };
+
+/** What ends a background copy whose items may still run (§5.6 item 5). */
+export type BackgroundEnd = 'deadline' | 'chat_ended' | 'paused';
+
 /** What a put or a drop came to. */
 export type RulesSendResult =
   | { ok: true; version?: number }
@@ -137,6 +157,9 @@ export class HomeRules {
   private readonly turnEnds = new Map<string, number>();
   /** Each run's last put the computer has not acknowledged yet. */
   private readonly unacked = new Map<string, SentPut>();
+  /** Background copies that ended and whose drop is not sent yet, by run. */
+  private readonly expired = new Map<string, { computerId: string; why: BackgroundEnd }>();
+  private readonly backgroundListeners = new Set<(event: BackgroundCopyEvent) => void>();
 
   /**
    * Build the home's rules over its ports.
@@ -271,6 +294,8 @@ export class HomeRules {
     const endedAt = work.endedAt ?? this.steady();
     const now = this.steady();
     if (work.backgroundWorkIds.length === 0 || backgroundDeadlinePassed(endedAt, now)) {
+      const why = work.backgroundWorkIds.length === 0 ? 'no_items' : 'deadline';
+      this.told({ kind: 'dropped', computerId: channel.computerId, runId: run.runId, why });
       return this.dropRules(channel, run.runId);
     }
     this.turnEnds.set(run.runId, endedAt);
@@ -281,7 +306,121 @@ export class HomeRules {
       backgroundWorkIds: [...work.backgroundWorkIds],
       deadlineMs: wholeMsLeft(endedAt, now),
     };
-    return this.putRules(channel, background, backgroundLife(endedAt, now));
+    return this.putBackground(channel, background, backgroundLife(endedAt, now));
+  }
+
+  /**
+   * One registered item of a run's background copy was stopped: the copy is
+   * signed again without it, at once, or dropped when it was the last (W17).
+   *
+   * @param channel - The computer's live connection.
+   * @param runId - The run.
+   * @param backgroundWorkId - The item stopped.
+   */
+  async itemStopped(
+    channel: RulesChannel,
+    runId: string,
+    backgroundWorkId: string
+  ): Promise<RulesSendResult | null> {
+    const view = this.views.live(runId);
+    if (view?.run.phase !== 'background') return null;
+    const left = (view.run.backgroundWorkIds ?? []).filter((id) => id !== backgroundWorkId);
+    if (left.length === (view.run.backgroundWorkIds ?? []).length) return null;
+    if (left.length === 0) {
+      this.told({ kind: 'dropped', computerId: channel.computerId, runId, why: 'items_stopped' });
+      return this.dropRules(channel, runId);
+    }
+    return this.putBackground(channel, { ...view.run, backgroundWorkIds: left }, undefined, {
+      stricter: true,
+    });
+  }
+
+  /**
+   * End a run's background copy: it is never renewed again, and the computer
+   * is told with its next status ({@link HomeRules.dropExpired}).
+   *
+   * @param runId - The run.
+   * @param why - What ended it.
+   */
+  endBackground(runId: string, why: BackgroundEnd): void {
+    const view = this.views.live(runId);
+    if (view?.run.phase !== 'background') return;
+    this.expired.set(runId, { computerId: view.run.computerId, why });
+    this.views.drop(runId);
+    this.turnEnds.delete(runId);
+  }
+
+  /**
+   * Send `rules.drop` for each background copy on this computer that ended,
+   * or whose deadline has passed on the home's steady clock: the home stops
+   * renewing it and tells the computer, whatever the computer's own count says.
+   *
+   * @param channel - The computer's live connection.
+   */
+  async dropExpired(channel: RulesChannel): Promise<void> {
+    const now = this.steady();
+    for (const view of this.views.onComputer(channel.computerId)) {
+      const endedAt = this.turnEnds.get(view.run.runId);
+      if (
+        view.run.phase === 'background' &&
+        endedAt !== undefined &&
+        backgroundDeadlinePassed(endedAt, now)
+      ) {
+        this.expired.set(view.run.runId, { computerId: channel.computerId, why: 'deadline' });
+      }
+    }
+    for (const [runId, { computerId, why }] of [...this.expired]) {
+      if (computerId !== channel.computerId) continue;
+      this.expired.delete(runId);
+      this.told({ kind: 'dropped', computerId, runId, why });
+      await this.dropRules(channel, runId);
+    }
+  }
+
+  /**
+   * Be told of each background copy signed or ended.
+   *
+   * @param listener - Called with the copy's run, its items and why it ended.
+   * @returns Stop listening.
+   */
+  onBackground(listener: (event: BackgroundCopyEvent) => void): () => void {
+    this.backgroundListeners.add(listener);
+    return () => this.backgroundListeners.delete(listener);
+  }
+
+  /** Sign and send a background copy, and say so. */
+  private async putBackground(
+    channel: RulesChannel,
+    run: RulesCopyRun,
+    lifeMs?: number,
+    options: { readonly stricter?: boolean } = {}
+  ): Promise<RulesSendResult> {
+    const result = await this.putRules(channel, run, lifeMs, options);
+    const view = this.views.live(run.runId);
+    if (result.ok && view) {
+      this.told({
+        kind: 'signed',
+        computerId: channel.computerId,
+        runId: run.runId,
+        backgroundWorkIds: view.run.backgroundWorkIds ?? [],
+        deadlineMs: view.run.deadlineMs ?? 0,
+        rules: this.ports.builder.rules(view.run),
+      });
+    }
+    return result;
+  }
+
+  /** Tell each background listener; a listener's throw is logged. */
+  private told(event: BackgroundCopyEvent): void {
+    for (const listener of this.backgroundListeners) {
+      try {
+        listener(event);
+      } catch (error) {
+        logger.warn('[HubRelay] A background-copy listener threw', {
+          error: (error as Error).name,
+        });
+      }
+    }
   }
 
   /**
@@ -333,6 +472,10 @@ export class HomeRules {
     const endedAt = this.turnEnds.get(run.runId);
     const now = this.steady();
     if (endedAt === undefined || backgroundDeadlinePassed(endedAt, now)) {
+      // Past its deadline the computer is told too, with its next status (`dropExpired`).
+      if (endedAt !== undefined) {
+        this.expired.set(run.runId, { computerId: run.computerId, why: 'deadline' });
+      }
       this.views.drop(run.runId);
       this.turnEnds.delete(run.runId);
       return null;

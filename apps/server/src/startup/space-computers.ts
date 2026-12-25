@@ -79,13 +79,12 @@ import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js
 import { notify } from '../services/notifications/notification-service.js';
 import { getRunRecord } from '../services/runs/index.js';
 import { remoteRunLeases } from '../services/runs/remote-runs/remote-lease.js';
-import {
-  applyRemoteStatus,
-  decideEarlierBoots,
-} from '../services/runs/remote-runs/status-handler.js';
+import { reconcileRemoteRuns } from './computers/remote-reconcile.js';
 import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
 import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
 import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
+import { withDraftLines } from '../services/runs/remote-runs/remote-drafts.js';
+import { installRunComputerNames } from '../services/runs/run-view.js';
 import { setRemoteQueueSeat } from '../services/session/remote-queue/remote-queue-seat.js';
 import { RemoteWaitWaker } from '../services/runs/remote-runs/remote-waits.js';
 import type { RemoteComputerState } from '../services/runs/remote-runs/remote-admission.js';
@@ -176,6 +175,27 @@ export function computerNameOfRef(hostRef: string): string | undefined {
   const id = hostIdOfRef(hostRef);
   const record = id === null ? undefined : spaceComputerStore()?.get(id);
   return record && record.unlinkedAt === null ? record.name : undefined;
+}
+
+/**
+ * Who linked the computer a `dork:host:` reference names, with its name, for
+ * a row about it (W17): `undefined` when the home keeps no record of it. A
+ * computer's reports ahead of the home's clock are noted on that record.
+ *
+ * @param hostRef - The computer record's `dork:host:` reference.
+ */
+export function computerRecordOfRef(
+  hostRef: string
+): { name: string; linkedBy: string | null; noteClockAhead(): void } | undefined {
+  const id = hostIdOfRef(hostRef);
+  const store = spaceComputerStore();
+  const record = id === null ? undefined : store?.get(id);
+  if (!record || !store) return undefined;
+  return {
+    name: record.name,
+    linkedBy: record.linkedBy,
+    noteClockAhead: () => store.clockAhead(record.id),
+  };
 }
 
 /**
@@ -307,39 +327,6 @@ export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> 
 }
 
 /**
- * Reconcile the runs this home sent a computer with the status it just
- * applied (step W15, `status-handler.ts`): only runs this home sent to that
- * very boot are acted on.
- *
- * @param recordId - The computer's record, by the join rule; `null` when none.
- * @param computerId - The computer's channel id.
- * @internal Exported for testing.
- */
-export function reconcileRemoteRuns(recordId: string | null, computerId: string): void {
-  const record = getRunRecord();
-  const report = homeComputers.reports.latest(computerId);
-  if (!record || !report || recordId === null) return;
-  try {
-    const deps = {
-      runs: record.store,
-      leases: remoteRunLeases,
-      // A run back in line or decided is let go on its face: its next start renders fresh.
-      release: (runId: string) => computerFaces()?.release(computerId, runId),
-    };
-    applyRemoteStatus(deps, hostRefOf(recordId), report.runs);
-    const decided = decideEarlierBoots(deps, hostRefOf(recordId), report.runs);
-    if (decided.length > 0) {
-      logger.info('[SpaceComputers] decided runs of a computer’s earlier boot', { decided });
-    }
-  } catch (error) {
-    // The next status reconciles again; nothing here is lost by waiting for it.
-    logger.warn('[SpaceComputers] could not reconcile a computer’s runs', {
-      error: (error as Error).name,
-    });
-  }
-}
-
-/**
  * Serve a chat bound to another computer from the home's remote queue,
  * through the same queue API as this Mac's (W15, `remote-chat-queue.ts`).
  *
@@ -350,7 +337,12 @@ function seatRemoteQueue(db: Db): void {
   const bindings = new ChatComputerBindings(db);
   setRemoteQueueSeat({
     owns: (sessionId) => bindings.get(sessionId) !== undefined,
-    list: (sessionId) => queue.list(sessionId),
+    // A restored draft says why its words came back, naming the computer as the home does (W17).
+    list: (sessionId) => {
+      const rows = queue.list(sessionId);
+      const store = getRunRecord()?.store;
+      return store ? withDraftLines(store.frozen, rows, computerNameOfRef) : rows;
+    },
     edit: (sessionId, messageId, edit) => queue.edit(sessionId, messageId, edit),
     remove: (sessionId, messageId) => queue.remove(sessionId, messageId),
     clear: (sessionId) => queue.clear(sessionId),
@@ -443,6 +435,7 @@ export async function startSpaceComputers(input: {
   homeComputers.onReport((computerId) => {
     sync.reportApplied(computerId);
     reconcileRemoteRuns(ports.hostOf(computerId), computerId);
+    installRunComputerNames(computerNameOfRef);
     waker.noteState(computerId, remoteComputerStateOf(computerId));
   });
   setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();

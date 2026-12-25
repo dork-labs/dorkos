@@ -97,6 +97,12 @@ export interface RunEndingDetail {
    * (`space-computer-contract` §5.2 item 7).
    */
   assumedHandedOver?: true;
+  /**
+   * Facts its computer sent after the run had ended (`lost_contact`, a
+   * decision after a restart): each one's kind and, for `ended`, its ending;
+   * at most eight, never any words (`remote-runs/remote-facts.ts`).
+   */
+  late?: readonly { kind: 'started' | 'delivered' | 'ended'; ending?: RunEnding }[];
   /** What recovery decided follows the run after a restart (§7.3), with its line. */
   restart?: RestartDecision;
 }

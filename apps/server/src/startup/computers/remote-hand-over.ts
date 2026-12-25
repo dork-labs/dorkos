@@ -57,7 +57,14 @@ import { getRunRecord } from '../../services/runs/index.js';
 import type { RemoteStartDeps } from '../../services/runs/effects/handlers/start-remote.js';
 import { ChatComputerBindings } from '../../services/runs/remote-runs/chat-bindings.js';
 import { RemoteChatQueue } from '../../services/runs/remote-runs/remote-chat-queue.js';
+import { sendLateStop } from '../../services/runs/remote-runs/late-stops.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
+import {
+  keepRunBounds,
+  runBoundsOf,
+  runMarksOf,
+} from '../../services/runs/remote-runs/run-bounds.js';
+import { createRunBackgroundWork } from '../../services/runs/run-background-work.js';
 import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
@@ -69,6 +76,13 @@ import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
+import { RemoteRulesRestore } from './remote-rules-restore.js';
+import { remoteRenewals } from './remote-renewals.js';
+import { RemoteLivenessLines } from './remote-liveness.js';
+import { installRemoteTurnEnd, recordBackgroundCopy, remoteTurnEnd } from './remote-turn-end.js';
+
+/** How often a remote run's line is looked at again, so an absence shows. */
+const LIVENESS_CHECK_MS = 30_000;
 import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 
 /** A run the home still counts as live. */
@@ -280,11 +294,12 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
     versions: createRunRulesVersion(db),
   });
   const rules = home;
-  // A status answer renews only copies of runs still live; an ended run's copy is dropped first.
-  homeComputers.setRenewals((computerId) => {
-    kept.prune(isLiveRun);
-    return rules.renewalsFor(computerId);
-  });
+  // A status answer renews only copies of runs still live, or in their background phase
+  // after their turn (W17); any other ended run's copy is dropped first.
+  const spared = (runId: string) =>
+    isLiveRun(runId) || rules.views.live(runId)?.run.phase === 'background';
+  homeComputers.setRenewals(remoteRenewals({ home, prune: () => kept.prune(spared) }));
+  rules.onBackground(recordBackgroundCopy);
   installRemoteRunRules(kept);
   return { home, kept };
 }
@@ -327,6 +342,48 @@ function remoteHandOver(
   );
   installComputerFaces(faces);
   composeRemoteRunControls(computers, faces, rules.home);
+  // After this home restarts, each run a computer still holds gets its copy again (W17).
+  const restore = new RemoteRulesRestore({
+    runs: { get: (runId) => getRunRecord()?.store.get(runId) },
+    kept: rules.kept,
+    home: rules.home,
+    channel: liveChannel,
+    latest: (computerId) => homeComputers.reports.latest(computerId)?.runs ?? null,
+    hostOfChannel: (computerId) => computers.hostOfChannel(computerId),
+    boundsOf: (runId) => {
+      const store = getRunRecord()?.store;
+      return store ? runBoundsOf(store.frozen, runId) : undefined;
+    },
+  });
+  homeComputers.onReport((computerId) => void restore.statusApplied(computerId));
+  // A remote turn's end signs its background copy, or drops it (W17, G13).
+  const channelOfHost = (hostRef: string) => {
+    const channel = computers.channelOf(hostRef);
+    return channel === null ? null : liveChannel(channel);
+  };
+  installRemoteTurnEnd(
+    remoteTurnEnd({
+      home: rules.home,
+      kept: rules.kept,
+      channelOf: channelOfHost,
+      bootOf: (hostRef) => {
+        const channel = computers.channelOf(hostRef);
+        return channel === null ? null : (homeComputers.reports.latest(channel)?.bootId ?? null);
+      },
+      itemsOf: (runId) => {
+        const store = getRunRecord()?.store;
+        return store ? createRunBackgroundWork(db, store).itemsOf(runId) : [];
+      },
+      marksOf: (runId) => {
+        const store = getRunRecord()?.store;
+        return store ? runMarksOf(store.frozen, runId) : undefined;
+      },
+    })
+  );
+  // A live run's line follows what the home hears of its computer (W17, `isLive`).
+  const lines = new RemoteLivenessLines(() => getRunRecord()?.store);
+  homeComputers.onReport(() => lines.check());
+  setInterval(() => lines.check(), LIVENESS_CHECK_MS).unref();
   const placementOf = (agentId: string) => {
     const placed = computers.placedOn(agentId);
     if (!placed) return null;
@@ -338,6 +395,7 @@ function remoteHandOver(
     queue: new RemoteChatQueue(db),
     leases: remoteRunLeases,
     stopRun: stopRemoteRun,
+    sendLateStop,
     bindings,
     bindingOf: (sessionId) => bindings.get(sessionId),
     boundHere: (sessionId) => {
@@ -369,7 +427,21 @@ function remoteHandOver(
     startOf: (run, request, computerId) => {
       const agentId = request.agentId!;
       const facts = sessionAgentFacts();
-      rules.kept.keep(run.id, remoteRunInputsOf(request, computerId));
+      const inputs = remoteRunInputsOf(request, computerId);
+      rules.kept.keep(run.id, inputs);
+      // Kept on the row, so a copy signed again after a restart is never looser (W17).
+      keepRunBounds(
+        getRunRecord()!.store.frozen,
+        run.id,
+        {
+          ...(inputs.permissionCeiling ? { permissionCeiling: inputs.permissionCeiling } : {}),
+          ...(inputs.unattended ? { unattended: true } : {}),
+        },
+        {
+          ...(inputs.marks?.outsider ? { outsider: true as const } : {}),
+          ...(inputs.marks?.teammate ? { teammate: inputs.marks.teammate } : {}),
+        }
+      );
       const { request: sent, task } = remoteTaskStart(refs.taskStore, request);
       return {
         request: sent,

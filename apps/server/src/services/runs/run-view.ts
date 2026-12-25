@@ -20,6 +20,38 @@ import { chatKeyOf, emitRunUpdate, waitingRowOrder } from '../session/turn-port/
 import type { EffectStore } from './effects/effect-store.js';
 import { hasPendingExtensionStop } from './run-stops.js';
 import type { RestartDecision, RunStore, TurnRun } from './run-store.js';
+import type { remoteRunLiveness } from './remote-runs/remote-run-face.js';
+import { hostOfRemoteOwner, isRemoteRunOwner } from './wire-receipts/remote-owner.js';
+
+/** The name the home gave a computer, by its `dork:host:` reference, or `undefined`. */
+let computerNameOf: (hostRef: string) => string | undefined = () => undefined;
+
+/**
+ * Install how a run's line names the other computer it ran on: the home's own
+ * record of it (W17). Startup calls it once.
+ *
+ * @param names - The name the home gave a computer, by its `dork:host:` reference.
+ */
+export function installRunComputerNames(names: (hostRef: string) => string | undefined): void {
+  computerNameOf = names;
+}
+
+/** With no read supplied, a run another computer owns is one the home cannot hear about. */
+const UNHEARD: typeof remoteRunLiveness = (runs, runId) =>
+  isRemoteRunOwner(runs.get(runId)?.ownerEpoch ?? null) ? 'unknown' : undefined;
+
+let livenessOf = UNHEARD;
+
+/**
+ * Install how a run's line asks whether a run on another computer is live
+ * there (`remoteRunLiveness`, W17). A home's startup supplies it, so the view
+ * loads no routing code; `null` withdraws it.
+ *
+ * @param read - The home's read of a run's liveness.
+ */
+export function installRunLiveness(read: typeof remoteRunLiveness | null): void {
+  livenessOf = read ?? UNHEARD;
+}
 
 const LIVE: ReadonlySet<string> = new Set(LIVE_RUN_STATUSES);
 
@@ -53,12 +85,29 @@ const LINES: Partial<Record<RestartDecision, RunNotice>> = {
  */
 function noticeOf(run: TurnRun, continued: boolean, epoch: string): RunNotice | null {
   const finished = run.status === 'ended' || run.status === 'settled';
+  const remote = remoteNoticeOf(run, finished);
+  if (remote !== undefined) return remote;
   const restarted = run.ending === 'process_died' || run.ending === 'shutdown';
   if (!finished || !restarted) return null;
   const decided = run.endingDetail.restart;
   if (run.recoveryDecidedAt !== null) return decided ? (LINES[decided] ?? null) : null;
   const shown = !continued && run.endingDetail.delivery !== 'unknown' && run.ownerEpoch !== epoch;
   return shown ? 'restart_stopped' : null;
+}
+
+/**
+ * The line for a run another computer ran (W17), or `undefined` for a run of
+ * this computer. Its words come back as a draft with their own line when they
+ * never reached the agent, so only a reply under way shows lost contact.
+ */
+function remoteNoticeOf(run: TurnRun, finished: boolean): RunNotice | null | undefined {
+  if (hostOfRemoteOwner(run.ownerEpoch) === null) return undefined;
+  if (!finished) return null;
+  // Words that never reached the agent come back as a draft, whose line says why.
+  if (run.deliveredAt === null) return null;
+  if (run.ending === 'lost_contact') return 'lost_contact_unknown';
+  if (run.ending === 'process_died') return 'computer_restarted';
+  return null;
 }
 
 /**
@@ -69,6 +118,8 @@ function noticeOf(run: TurnRun, continued: boolean, epoch: string): RunNotice | 
  * @param notice - Its line, if it has one.
  */
 function viewOf(run: TurnRun, place: number | null, notice: RunNotice | null): ChatRun {
+  const host = hostOfRemoteOwner(run.ownerEpoch);
+  const computerName = host === null ? undefined : computerNameOf(host);
   return {
     id: run.id,
     chatSeq: run.chatSeq,
@@ -86,6 +137,8 @@ function viewOf(run: TurnRun, place: number | null, notice: RunNotice | null): C
     createdAt: run.createdAt,
     startedAt: run.startedAt,
     endedAt: run.endedAt,
+    ...(computerName !== undefined ? { computerName } : {}),
+    ...(host !== null ? { onAnotherComputer: true as const } : {}),
   };
 }
 
@@ -120,7 +173,11 @@ export function chatRunsOf(runs: RunStore, effects: EffectStore, chatId: string)
     return place === -1 ? null : place + 1;
   };
   const pendingStop = (run: TurnRun): RunNotice | null =>
-    hasPendingExtensionStop(runs, run) ? 'extension_stop_pending' : null;
+    hasPendingExtensionStop(runs, run)
+      ? 'extension_stop_pending'
+      : LIVE.has(run.status) && livenessOf(runs, run.id) === 'unknown'
+        ? 'waiting_on_computer'
+        : null;
   const shown = open.map((run) => viewOf(run, placeOf(run), pendingStop(run)));
   const earlier = runs.intents?.()?.pendingEndedStop(key);
   const pending = earlier && hasPendingExtensionStop(runs, earlier) ? earlier : undefined;

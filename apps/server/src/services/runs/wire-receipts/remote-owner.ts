@@ -85,3 +85,15 @@ export function hostOfRemoteOwner(owner: string | null): string | null {
     owner === null ? null : /^host:([0-9A-HJKMNP-TV-Z]{26}):([0-9A-HJKMNP-TV-Z]{26})$/.exec(owner);
   return match ? `dork:host:${match[1]}` : null;
 }
+
+/**
+ * The boot a remote owner names, or `null` for an owner that is not exactly
+ * one: what `isLive` compares with the computer's latest status (W17).
+ *
+ * @param owner - The run's `ownerEpoch`.
+ */
+export function bootOfRemoteOwner(owner: string | null): string | null {
+  const match =
+    owner === null ? null : /^host:[0-9A-HJKMNP-TV-Z]{26}:([0-9A-HJKMNP-TV-Z]{26})$/.exec(owner);
+  return match ? match[1]! : null;
+}

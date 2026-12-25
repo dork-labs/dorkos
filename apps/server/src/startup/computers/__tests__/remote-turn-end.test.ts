@@ -1,0 +1,178 @@
+/**
+ * @vitest-environment node
+ *
+ * A remote turn's end and its background copy (spec `space-computer-contract`
+ * §5.6; step W17, G13, C5, C10): the copy names the items the run registered
+ * while it ran, at its level and marks as the turn ended; a lowered level
+ * reaches it at once; one item stopped re-signs it without that item; the
+ * deadline on the home's steady clock ends it with `rules.drop`, whatever
+ * `deadlineMs` the computer holds; an earlier boot's end signs nothing.
+ */
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { levelOfMode } from '@dorkos/shared/permission-semantics';
+import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
+import { SESSIONS } from '../../../config/constants.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
+import { buildTurnRules } from '../../../services/core/turn-power/turn-rules/builder.js';
+import {
+  HomeRules,
+  type BackgroundCopyEvent,
+  type RulesChannel,
+} from '../../../services/core/hub-relay/rules-copy/home-rules.js';
+import { RemoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import type { TurnRun } from '../../../services/runs/run-store.js';
+import { remoteTurnEnd } from '../remote-turn-end.js';
+
+const homeKey = generateKeyPairSync('ed25519');
+const COMPUTER = 'cmp-otter';
+const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
+const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
+const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
+const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
+const CHAT = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a01';
+const MODES = CLAUDE_CODE_CAPABILITIES.permissionModes;
+const FULL = levelOfMode(MODES, 'bypassPermissions')!;
+const ASK = levelOfMode(MODES, 'default')!;
+
+let sent: { op: string; runId: string; copy?: RulesCopy }[];
+let channel: RulesChannel;
+let home: HomeRules;
+let kept: RemoteRunRules;
+let events: BackgroundCopyEvent[];
+let level: TurnPermissionLevel;
+let now: number;
+let items: string[];
+let boot: string;
+
+beforeEach(async () => {
+  sent = [];
+  events = [];
+  level = FULL;
+  now = 0;
+  items = ['bash-1', 'bash-2'];
+  boot = BOOT;
+  channel = {
+    computerId: COMPUTER,
+    async sendControl(_features, encode, parse) {
+      const frame = RulesRequestFrameSchema.parse(JSON.parse(encode('c1')!));
+      const request = frame.request as { op: string; runId: string; copy?: string };
+      if (request.op !== 'rules.put') {
+        sent.push({ op: request.op, runId: request.runId });
+        return { ok: true, body: parse({ runId: request.runId }) };
+      }
+      const read = readRulesCopy(new TextEncoder().encode(request.copy!));
+      if (!read.ok) throw new Error(read.reason);
+      sent.push({ op: 'rules.put', runId: request.runId, copy: read.copy });
+      return { ok: true, body: parse({ runId: request.runId, version: read.copy.version }) };
+    },
+  };
+  let version = 0;
+  kept = new RemoteRunRules({
+    build: (input) => buildTurnRules(input),
+    rules: () => home,
+    channel: () => channel,
+    levelOf: async () => level,
+  });
+  home = new HomeRules(
+    {
+      builder: { rules: (run) => kept.rulesOf(run) },
+      versions: { next: () => (version += 1) },
+      sign: (data) => sign(null, data, homeKey.privateKey),
+    },
+    () => now
+  );
+  home.onBackground((event) => events.push(event));
+  kept.keep(RUN, { computerId: COMPUTER, sessionId: CHAT, agentId: AGENT });
+  await kept.readLevel(RUN);
+  await home.putRules(channel, {
+    computerId: COMPUTER,
+    agentId: AGENT,
+    runId: RUN,
+    sessionId: CHAT,
+    phase: 'turn',
+  });
+});
+
+/** The ended fact arrives from `bootId`. */
+async function turnEnds(bootId = BOOT, marks?: { outsider?: true }): Promise<void> {
+  remoteTurnEnd({
+    home,
+    kept,
+    channelOf: () => channel,
+    bootOf: () => boot,
+    itemsOf: () => items,
+    marksOf: () => marks,
+  })({ id: RUN } as TurnRun, { hostId: HOST, bootId });
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
+const lastPut = () => sent.filter((one) => one.op === 'rules.put').at(-1)!.copy!;
+
+describe('a remote turn’s end (G13)', () => {
+  it('signs a background copy naming the run’s registered items, with marks raised during it, and writes it down', async () => {
+    await turnEnds(BOOT, { outsider: true });
+    const copy = lastPut();
+    expect(copy).toMatchObject({ phase: 'background', backgroundWorkIds: ['bash-1', 'bash-2'] });
+    expect(copy.deadlineMs).toBe(SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS);
+    expect(copy.rules.marks.outsider).toBe(true);
+    expect(events).toEqual([
+      expect.objectContaining({
+        kind: 'signed',
+        runId: RUN,
+        backgroundWorkIds: ['bash-1', 'bash-2'],
+      }),
+    ]);
+  });
+
+  it('drops the copy when the run registered nothing, saying why (C5)', async () => {
+    items = [];
+    await turnEnds();
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+    expect(events).toEqual([expect.objectContaining({ kind: 'dropped', why: 'no_items' })]);
+  });
+
+  it('signs nothing for an end from an earlier boot: its work died with it', async () => {
+    boot = '01KJXYKJYW4N8QGQ5W4GB6YB02';
+    await turnEnds(BOOT);
+    expect(lastPut().phase).toBe('turn');
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+  });
+
+  it('a lowered level reaches the background copy at once', async () => {
+    await turnEnds();
+    level = ASK;
+    expect(await kept.agentChanged(AGENT)).toEqual([RUN]);
+    expect(lastPut()).toMatchObject({ phase: 'background' });
+    expect(lastPut().rules.level).not.toEqual(
+      sent.filter((one) => one.op === 'rules.put')[1]!.copy!.rules.level
+    );
+  });
+
+  it('one item stopped re-signs it without that item, and the last stopped drops it (C10)', async () => {
+    await turnEnds();
+    await home.itemStopped(channel, RUN, 'bash-1');
+    expect(lastPut().backgroundWorkIds).toEqual(['bash-2']);
+    await home.itemStopped(channel, RUN, 'bash-2');
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+    expect(events.at(-1)).toMatchObject({ kind: 'dropped', why: 'items_stopped' });
+  });
+
+  it('the deadline on the home’s clock ends it with rules.drop, and nothing renews it', async () => {
+    await turnEnds();
+    // Renewed with each status while time is left, the last for the second that is.
+    for (let at = 120_000; at < SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS; at += 120_000) {
+      now = at;
+      expect(home.renewalsFor(COMPUTER)).toHaveLength(1);
+    }
+    now = SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS + 1;
+    expect(home.renewalsFor(COMPUTER)).toEqual([]);
+    await home.dropExpired(channel);
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+    expect(events.at(-1)).toMatchObject({ kind: 'dropped', why: 'deadline' });
+    // Sent once, not again with the next status.
+    await home.dropExpired(channel);
+    expect(sent.filter((one) => one.op === 'rules.drop')).toHaveLength(1);
+  });
+});

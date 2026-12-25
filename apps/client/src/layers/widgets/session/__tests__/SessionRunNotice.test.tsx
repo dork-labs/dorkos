@@ -133,3 +133,43 @@ describe('a restored draft’s line', () => {
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the lines of a run on another computer (W17)', () => {
+  it.each<[ChatRun['notice'], string | undefined, string]>([
+    [
+      'lost_contact_unknown',
+      'Studio box',
+      'Lost touch with Studio box during this reply. How it ended is unknown.',
+    ],
+    [
+      'lost_contact_unknown',
+      undefined,
+      'Lost touch with the other computer during this reply. How it ended is unknown.',
+    ],
+    ['computer_restarted', 'Studio box', 'Studio box restarted, so this run ended.'],
+    ['waiting_on_computer', 'Studio box', 'Waiting to hear from Studio box.'],
+  ])('%s with %s reads as the home names it', (notice, computerName, line) => {
+    const run: ChatRun = { ...DIED, notice, ...(computerName ? { computerName } : {}) };
+    act(() => useSessionStreamStore.getState().applySnapshot(SID, snapshotWith([run])));
+    render(<SessionRunNotice sessionId={SID} />);
+    expect(screen.getByRole('status').textContent).toBe(line);
+  });
+
+  it.each<[Parameters<typeof RestoredDraftNotice>[0]['row'], string]>([
+    [
+      { restoredFrom: { why: 'lost_contact', computerName: 'Studio box' } },
+      'Lost touch with Studio box. Your draft is back.',
+    ],
+    [
+      { restoredFrom: { why: 'computer_restarted' } },
+      'The other computer restarted. Your draft is back.',
+    ],
+    [
+      { restoredFrom: { why: 'lost_contact', computerName: 'Studio box' }, answeredLate: true },
+      'Your agent did answer this. Send it again only if needed.',
+    ],
+  ])('a restored draft says why its words came back', (row, line) => {
+    render(<RestoredDraftNotice onDiscard={vi.fn()} row={row} />);
+    expect(screen.getByRole('status').textContent).toContain(line);
+  });
+});

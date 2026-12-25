@@ -15,6 +15,14 @@ export const SessionLaunchWarningSchema = z
 /** One warning a start result or an opened chat carries. */
 export type SessionLaunchWarning = z.infer<typeof SessionLaunchWarningSchema>;
 
+/**
+ * Each launch warning in DorkOS's own words, by its code: what a warning from
+ * another computer is shown as, whatever words it came with.
+ */
+export const LAUNCH_WARNING_WORDS: Record<SessionLaunchWarning['code'], string> = {
+  NO_DORKOS_TOOLS: 'This chat has no DorkOS tools.',
+};
+
 /** The same optional warnings on a chat, HTTP receipt, and extension start. */
 export const SessionLaunchWarningShape = {
   warnings: z.array(SessionLaunchWarningSchema).optional(),
