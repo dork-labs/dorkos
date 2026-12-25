@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): testing, adding and saving a chat connection, and confirming its settings, move onto the capability mount'
+  - "refactor(relay): an in-process chat connection write is refused in the write's own words"
 ---
 
 ### Changed

@@ -182,6 +182,25 @@ describe('confirming the owner’s held connection save', () => {
     await registry.invoke(id, typed('made-up-key-one'), { request, confirmed });
   });
 
+  it.each([
+    ['relay.test_connection', { type: 'webhook' }],
+    ['relay.add_connection', { type: 'webhook', id: 'wh-new' }],
+    ['relay.save_connection', { id: 'wh' }],
+  ])('%s answers an in-process call with a refusal and writes nothing', async (id, rest) => {
+    const { relayConnectionWrites } = routeDoorDeps({
+      relay: { adapterManager: manager } as unknown as RelayRouteDeps,
+    });
+    const registry = composeRegistry(
+      [{ name: 'relay', capabilities: [...RELAY_CONNECTION_WRITES] }],
+      { logger: noopLogger, relayConnectionWrites }
+    );
+    const refusal: unknown = await registry.invoke(id, { ...rest, config: {} }).catch((e) => e);
+    expect(refusal).toMatchObject({ payload: { code: 'RELAY_CONNECTION_PERSON_HERE' } });
+    // Not a hold, so nothing asks the person to confirm it.
+    expect(refusal).not.toBeInstanceOf(StepUpRequired);
+    for (const write of WRITES) expect(write).not.toHaveBeenCalled();
+  });
+
   it('a confirmed write that reaches the port from anyone but the owner writes nothing', async () => {
     const port = connectionWritePort({ adapterManager: manager as never });
     const call = { op: 'save', id: 'wh', config: BODY.config } as const;

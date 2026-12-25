@@ -51,6 +51,7 @@ import type {
 import type { AgentIdentity } from '../../core/agent-identity/agent-identity-service.js';
 import type { CapabilityRequestFacts } from '../../core/capabilities/context/request-facts.js';
 import { refuseRelay } from './relay-bus-deps.js';
+import { CONNECTION_WRITE_SENTENCES as S } from './relay-connection-write-words.js';
 
 /** One test, add or save, as the port runs it. */
 export type ConnectionSettingCall =
@@ -169,8 +170,12 @@ function settingHold<Input>(toCall: (input: Input) => ConnectionSettingCall) {
     readsRequest: true as const,
     when: (input: Input, deps: CapabilityDeps, call: HoldCall) =>
       writesOf(deps).holds(toCall(input), call.request),
-    statement: (deps: CapabilityDeps, input: Input) => {
+    statement: (deps: CapabilityDeps, input: Input, call: HoldCall) => {
       const statement = writesOf(deps).heldStatement(toCall(input));
+      // With no request (in-process), every call is held, even one with nothing to confirm.
+      if (!statement && !call.request) {
+        refuseRelay('RELAY_CONNECTION_PERSON_HERE', { error: S.personHereSetting });
+      }
       if (!statement) throw new Error('A held connection write has nothing to hold.');
       return statement;
     },
