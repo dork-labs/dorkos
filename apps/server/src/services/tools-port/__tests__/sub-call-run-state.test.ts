@@ -83,7 +83,7 @@ const reads = (): RunReads => ({
   agentPaused: () => false,
   liveRunOf: () => (run.status === 'running' ? run : undefined),
   background: background(),
-  wire: { runById: () => run, placementHostOf: () => HOST, isOwnedBy },
+  wire: { runById: () => run, placementHostOf: () => HOST, leaving: () => false, isOwnedBy },
 });
 
 const port = () =>

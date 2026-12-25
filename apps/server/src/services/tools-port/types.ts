@@ -244,6 +244,12 @@ interface WireRunReads {
    */
   placementHostOf(agentId: string): string | undefined;
   /**
+   * Whether the agent is being moved off the computer it is placed on (W18).
+   *
+   * @param agentId - The agent's mesh id.
+   */
+  leaving(agentId: string): boolean;
+  /**
    * Whether the run is owned by exactly this computer's boot (`remoteRunOwner`'s
    * one comparison).
    *

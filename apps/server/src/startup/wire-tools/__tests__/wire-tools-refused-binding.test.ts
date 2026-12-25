@@ -33,6 +33,7 @@ import { writeStopRequest } from '../../../services/runs/run-stops.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import { relayOwnerActor } from '../../../services/core/session-relay/live-deps.js';
 import {
+  MoveStore,
   PlacementSync,
   installSpaceComputerStore,
 } from '../../../services/space-computers/index.js';
@@ -217,6 +218,34 @@ describe('a wire call bound to no run of its computer', () => {
     expect(await callFrom(mine.hostId, runId)).toMatchObject({ ok: false, code: 'not_your_run' });
     expect(ran).toEqual([]);
     expectOneRow(mine.hostId, 'an agent placed on another computer');
+  });
+
+  it('(W18) an agent’s calls from the computer it is leaving are refused and recorded, and the new one’s are not', async () => {
+    const from = link('Made-up box');
+    const to = link('Other made-up box');
+    const placements = new PlacementSync(db);
+    const moves = new MoveStore(db);
+    placements.place(AGENT, from.recordId, new Date().toISOString());
+    const oldRun = runOwnedBy(from.hostId);
+    const move = moves.begin({
+      agentId: AGENT,
+      fromHostId: from.recordId,
+      toHostId: to.recordId,
+      askedBy: OWNER,
+    });
+    expect(await callFrom(from.hostId, oldRun)).toMatchObject({ ok: false, code: 'not_your_run' });
+    expect(ran).toEqual([]);
+    expectOneRow(from.hostId, 'an agent being moved off this computer');
+
+    placements.place(AGENT, to.recordId, new Date().toISOString());
+    moves.placed(move.id);
+    expect(await callFrom(from.hostId, oldRun)).toMatchObject({ ok: false });
+    expect(refusalRows().at(-1)?.reason).toBe('an agent placed on another computer');
+    db.update(turnRuns).set({ status: 'ended' }).where(eq(turnRuns.id, oldRun)).run();
+    const newRun = runOwnedBy(to.hostId);
+    await callFrom(to.hostId, newRun);
+    // The run rule takes it: no third row. (This home has no agent folder, so no tool runs.)
+    expect(refusalRows()).toHaveLength(2);
   });
 
   it.each([

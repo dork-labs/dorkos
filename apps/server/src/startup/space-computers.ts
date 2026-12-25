@@ -173,6 +173,11 @@ export function wireComputerReads(db: Db) {
       return placed ? hostRefOf(placed.hostId) : undefined;
     },
     /**
+     * Whether an agent is being moved off the computer it is placed on (W18). Once its placement
+     * has moved, the new computer's calls count, before its lease is confirmed too.
+     */
+    leaving: (agentId: string): boolean => moves.open(agentId)?.phase === 'draining',
+    /**
      * The computer an agent is placed on, as a host reference, with the agent's home there as
      * its `agents.sync` answer named it (`null` before it answered) and whether it is being
      * moved now (W18), or `null` for none (W15).
