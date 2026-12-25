@@ -32,6 +32,12 @@ import { leaseClock, type LeaseClock } from './lease-clock.js';
 /** The feature this computer names in its `hello` for the runner lease. */
 const LEASE_FEATURES = [RUNNER_LEASE_FEATURE] as const;
 
+/**
+ * The longest the lapse timer sleeps. Timers stop while the machine is
+ * suspended, so one set for the whole lease would fire late after a wake.
+ */
+const LAPSE_CHECK_MS = 1_000;
+
 /** Why a lease ended here. */
 export type LeaseEnd = 'lapsed' | 'slept' | 'released' | 'cleared';
 
@@ -50,6 +56,8 @@ export class RunnerLeases {
   private readonly clock: LeaseClock;
   private readonly schedule: (fn: () => void, ms: number) => () => void;
   private cancelTimer: (() => void) | null = null;
+  /** When a sleep was last seen: a status sent before it grants nothing. */
+  private sleptAt = Number.NEGATIVE_INFINITY;
   /** The home last read; `undefined` before the first read. */
   private home: string | null | undefined = undefined;
 
@@ -67,7 +75,10 @@ export class RunnerLeases {
         (timer as { unref?: () => void }).unref?.();
         return () => clearTimeout(timer);
       });
-    this.clock.onSuspend(() => this.endAll('slept'));
+    this.clock.onSuspend((at) => {
+      this.sleptAt = at;
+      this.endAll('slept');
+    });
   }
 
   /** The features it serves: `runner.lease`. */
@@ -90,6 +101,7 @@ export class RunnerLeases {
   apply(grants: readonly RunnerLeaseGrant[], sentAt: number): boolean {
     const now = this.now();
     this.sweep(now);
+    if (sentAt < this.sleptAt) return false;
     let fresh = false;
     for (const { agentId, lifeMs } of grants) {
       const endsAt = sentAt + lifeMs;
@@ -173,7 +185,7 @@ export class RunnerLeases {
     }
   }
 
-  /** Wake at the soonest end, so a lapse is acted on with nobody asking. */
+  /** Wake at the soonest end, or within a second, so a lapse is acted on with nobody asking. */
   private arm(now: number): void {
     this.cancelTimer?.();
     this.cancelTimer = null;
@@ -186,7 +198,7 @@ export class RunnerLeases {
         this.sweep(at);
         this.arm(at);
       },
-      Math.max(0, soonest - now)
+      Math.min(LAPSE_CHECK_MS, Math.max(0, soonest - now))
     );
   }
 

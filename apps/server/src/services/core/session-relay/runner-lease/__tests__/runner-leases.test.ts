@@ -16,18 +16,19 @@ const LIFE = 300_000;
 
 /** A machine whose clocks a test moves by hand. */
 function machine(boot: boolean) {
-  const t = { steady: 1_000, wall: 1_700_000_000_000, boot: 50_000 };
+  const t = { steady: 1_000, wall: 1_700_000_000_000, boot: 50_000, unreadable: false };
   const sources: LeaseClockSources = {
-    boot: () => (boot ? t.boot : null),
+    boot: () => (boot && !t.unreadable ? t.boot : null),
     steady: () => t.steady,
     wall: () => t.wall,
   };
+  // Timers run on the steady clock, as the process's do: they stop in a sleep.
   const timers: { at: number; fn: () => void }[] = [];
   const ended: [string, LeaseEnd][] = [];
   const leases = new RunnerLeases({
     clock: leaseClock(sources, false),
     schedule: (fn, ms) => {
-      const timer = { at: (boot ? t.boot : t.steady) + ms, fn };
+      const timer = { at: t.steady + ms, fn };
       timers.push(timer);
       return () => timers.splice(timers.indexOf(timer), 1);
     },
@@ -39,7 +40,7 @@ function machine(boot: boolean) {
     t.wall += ms;
     t.boot += ms;
     for (const timer of [...timers]) {
-      if (timer.at <= (boot ? t.boot : t.steady)) {
+      if (timer.at <= t.steady) {
         timers.splice(timers.indexOf(timer), 1);
         timer.fn();
       }
@@ -130,6 +131,34 @@ describe('RunnerLeases', () => {
       [AGENT, 'slept'],
       [OTHER, 'slept'],
     ]);
+  });
+
+  it('ends a lease that lapsed in a sleep within a second of the wake, with nobody asking (C3)', () => {
+    const m = machine(true);
+    m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], m.leases.now());
+    m.t.boot += LIFE;
+    m.t.wall += LIFE;
+    m.pass(1_000);
+    expect(m.ended).toEqual([[AGENT, 'lapsed']]);
+  });
+
+  it('grants nothing for the answer to a status sent before a sleep (C3)', () => {
+    const m = machine(false);
+    const sentAt = m.leases.now();
+    m.t.wall += 600_000;
+    m.pass(5);
+    expect(m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], sentAt)).toBe(false);
+    expect(m.leases.holds(AGENT)).toBe(false);
+    m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], m.leases.now());
+    expect(m.leases.holds(AGENT)).toBe(true);
+  });
+
+  it('ends every lease when the boot-time clock cannot be read (C3)', () => {
+    const m = machine(true);
+    m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], m.leases.now());
+    m.t.unreadable = true;
+    expect(m.leases.holds(AGENT)).toBe(false);
+    expect(m.ended).toEqual([[AGENT, 'slept']]);
   });
 
   it('takes a wall-clock step inside the slack as no sleep', () => {

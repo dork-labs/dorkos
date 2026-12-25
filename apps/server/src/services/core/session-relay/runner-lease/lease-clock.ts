@@ -7,7 +7,8 @@
  * the wall clock jumps. So:
  *
  * - **On Linux** the clock is the boot-time clock (`/proc/uptime`, which the
- *   kernel counts through a suspend and which no wall-clock change moves).
+ *   kernel counts through a suspend and which no wall-clock change moves). A
+ *   reading that fails lapses every lease, since it could hide a sleep.
  * - **Elsewhere** it is the steady clock, watched: when the wall clock has run
  *   ahead of the steady clock by more than {@link SUSPEND_SLACK_MS} since the
  *   last reading, the machine is taken to have slept, and the holder is told
@@ -41,12 +42,13 @@ export interface LeaseClock {
   /** Now, in ms, on a clock that counts a suspend. */
   now(): number;
   /**
-   * Be told when the machine is seen to have slept; never on a clock that
-   * counts a suspend by itself.
+   * Be told when the machine is seen to have slept, or when a clock that
+   * counts a suspend by itself cannot be read.
    *
+   * @param listener - Called with the time of the reading that saw it, on {@link LeaseClock.now}.
    * @returns Stop listening.
    */
-  onSuspend(listener: () => void): () => void;
+  onSuspend(listener: (at: number) => void): () => void;
 }
 
 /** Linux's boot-time clock: seconds since boot, suspend included, read from `/proc/uptime`. */
@@ -76,18 +78,28 @@ export function leaseClock(
   sources: LeaseClockSources = LIVE_LEASE_CLOCK_SOURCES,
   watch = true
 ): LeaseClock {
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(at: number) => void>();
   const countsSuspend = sources.boot() !== null;
   let lastSteady = sources.steady();
   let lastWall = sources.wall();
+  let lastBoot = sources.boot() ?? 0;
+  const tell = (at: number): void => {
+    for (const listener of [...listeners]) listener(at);
+  };
   const read = (): number => {
-    if (countsSuspend) return sources.boot() ?? sources.steady();
+    if (countsSuspend) {
+      const boot = sources.boot();
+      // A boot clock that cannot be read could hide a sleep: end every lease.
+      if (boot === null) tell(lastBoot);
+      else lastBoot = boot;
+      return lastBoot;
+    }
     const steady = sources.steady();
     const wall = sources.wall();
     const slept = wall - lastWall - (steady - lastSteady) > SUSPEND_SLACK_MS;
     lastSteady = steady;
     lastWall = wall;
-    if (slept) for (const listener of [...listeners]) listener();
+    if (slept) tell(steady);
     return steady;
   };
   if (watch && !countsSuspend) {
