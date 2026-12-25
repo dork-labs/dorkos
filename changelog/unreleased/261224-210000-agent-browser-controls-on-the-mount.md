@@ -2,6 +2,7 @@
 covers:
   - 'feat(api): the Agent browser’s controls move onto the capability mount, behind the same bar'
   - 'fix(api): a failed Agent browser control never logs a page address'
+  - "fix(connectors): a failed notification request never logs the service's own words"
 ---
 
 ### Changed
