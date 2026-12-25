@@ -23,6 +23,7 @@ import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import type { TurnPromptBlocks } from '@dorkos/shared/wire/turns';
+import { logger } from '../../lib/logger.js';
 import type { ServerRole } from '../../lib/server-role.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
 import {
@@ -66,6 +67,7 @@ import {
 } from '../../services/runs/remote-runs/run-bounds.js';
 import { createRunBackgroundWork } from '../../services/runs/run-background-work.js';
 import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.js';
+import { installRunMarkRaised } from '../../services/runs/turn-levels/run-marks.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
@@ -300,6 +302,13 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
     isLiveRun(runId) || rules.views.live(runId)?.run.phase === 'background';
   homeComputers.setRenewals(remoteRenewals({ home, prune: () => kept.prune(spared) }));
   rules.onBackground(recordBackgroundCopy);
+  installRunMarkRaised((runId) => {
+    void kept.marksRaised(runId, { outsider: true }).catch((error: unknown) => {
+      logger.warn('[SpaceComputers] could not send a marked run its stricter rules', {
+        error: (error as Error).name,
+      });
+    });
+  });
   installRemoteRunRules(kept);
   return { home, kept };
 }

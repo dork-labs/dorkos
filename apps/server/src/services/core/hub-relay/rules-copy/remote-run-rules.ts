@@ -134,6 +134,25 @@ export class RemoteRunRules {
   }
 
   /**
+   * A run was marked while its copy is held: add the mark and push the
+   * stricter copy at once, a turn's or a background one (W17). A run with no
+   * copy here is left to its row, which its next copy is built from.
+   *
+   * @param runId - The run.
+   * @param marks - The marks it was given.
+   * @returns Whether a new copy was sent.
+   */
+  async marksRaised(
+    runId: string,
+    marks: Pick<TurnPermissionLevel, 'outsider' | 'teammate'>
+  ): Promise<boolean> {
+    const view = this.deps.rules().views.live(runId);
+    const before = view ? this.rulesOf(view.run) : null;
+    this.addMarks(runId, marks);
+    return view !== null && before !== null && (await this.pushStricter(view.run, before));
+  }
+
+  /**
    * Whether this process keeps a run's inputs: after a home restart it keeps
    * none until the run's copy is built again from its row (W17).
    *
@@ -187,18 +206,21 @@ export class RemoteRunRules {
       const view = this.deps.rules().views.live(runId);
       const before = view ? this.rulesOf(view.run) : null;
       await this.hold(runId);
-      if (!view || before === null) continue;
-      if (JSON.stringify(this.rulesOf(view.run)) === JSON.stringify(before)) continue;
-      const channel = this.deps.channel(view.run.computerId);
-      if (channel === null) continue;
-      // A background copy is re-signed as a renewal is: never past its deadline, none once it passed.
-      // Stricter by construction (the level only tightens): unacknowledged in 5 s, the run stops.
-      const put = await this.deps
-        .rules()
-        .putRules(channel, view.run, undefined, { stricter: true });
-      if (put.ok) pushed.push(runId);
+      if (view && before !== null && (await this.pushStricter(view.run, before)))
+        pushed.push(runId);
     }
     return pushed;
+  }
+
+  /** Send a run's copy again when its rules are no longer `before`; whether one was sent. */
+  private async pushStricter(run: RulesCopyRun, before: RulesCopy['rules']): Promise<boolean> {
+    if (JSON.stringify(this.rulesOf(run)) === JSON.stringify(before)) return false;
+    const channel = this.deps.channel(run.computerId);
+    if (channel === null) return false;
+    // A background copy is re-signed as a renewal is: never past its deadline, none once it passed.
+    // Stricter by construction (levels and marks only tighten): unacknowledged in 5 s, the run stops.
+    const put = await this.deps.rules().putRules(channel, run, undefined, { stricter: true });
+    return put.ok;
   }
 
   /**

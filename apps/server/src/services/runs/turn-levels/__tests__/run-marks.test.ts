@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { eq, turnRuns } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RunStore } from '../../run-store.js';
-import { addOutsiderMark, runCarriesOutsiderMark } from '../run-marks.js';
+import { addOutsiderMark, installRunMarkRaised, runCarriesOutsiderMark } from '../run-marks.js';
 
 const EPOCH = '01BOOTEPOCH000000000000000';
 
@@ -47,6 +47,19 @@ describe('a reported mark on a run', () => {
       outsider: true,
       teammate: [{ roomId: 'r', authorId: 'a' }],
     });
+  });
+
+  it('is told to the home’s rules once its write has committed', async () => {
+    const { store, id, stored } = runWith(null);
+    const told: (string | null | undefined)[] = [];
+    installRunMarkRaised((runId) => told.push(runId, stored()));
+    store.transaction(() => {
+      addOutsiderMark(store, id);
+      expect(told).toEqual([]);
+    });
+    await Promise.resolve();
+    installRunMarkRaised(null);
+    expect(told).toEqual([id, '{"outsider":true}']);
   });
 
   it('reads an unreadable column as marked', () => {

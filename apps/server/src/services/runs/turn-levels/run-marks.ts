@@ -24,7 +24,24 @@ type RunMarks = Pick<RunStore, 'frozen'>;
  * @param runId - The run.
  */
 export function addOutsiderMark(store: RunMarks, runId: string): void {
-  store.frozen.addOutsiderMark(runId);
+  if (store.frozen.addOutsiderMark(runId)) tell(runId);
+}
+
+let raised: ((runId: string) => void) | null = null;
+
+/**
+ * Install what follows a run's mark: a home's startup signs the run's live
+ * rules copy again with it (W17). `null` withdraws it.
+ *
+ * @param listener - Told the run, once the write that raised it has committed.
+ */
+export function installRunMarkRaised(listener: ((runId: string) => void) | null): void {
+  raised = listener;
+}
+
+/** Tell the listener after the current transaction, which is synchronous, has ended. */
+function tell(runId: string): void {
+  if (raised) queueMicrotask(() => raised?.(runId));
 }
 
 /**

@@ -60,6 +60,7 @@ import { agentlessRefusal } from './agentless.js';
 import { writeChatCarriedOver } from './carry-over.js';
 import { writeLaunchChange } from './launch.js';
 import { runlessToolUse } from './runless.js';
+import { addOutsiderMark } from '../turn-levels/run-marks.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   recordPorts,
@@ -205,6 +206,13 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
   );
 }
 
+/** Whether the record says a turn read words from outside, whichever way it read them. */
+function raisesOutside(record: ComputerRecordOf<CheckedKind>): boolean {
+  if (record.kind !== 'mark_raised') return false;
+  const { mark } = record.raised;
+  return mark === 'outsider' || mark === 'outside_text' || mark === 'room_words';
+}
+
 /** Why the payload names something the actor is not, or `undefined` when it does not. */
 function payloadRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
   if (
@@ -325,6 +333,20 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     return payloadRefusal(record) ?? (run ? { run } : {});
   }
 
+  /**
+   * The run whose row keeps another computer's outside-words mark (W17): the one
+   * it names, or for one that names only its chat, the chat's live run there.
+   */
+  function markedRun(
+    record: ComputerRecordOf<CheckedKind>,
+    from: RecordFrom,
+    run: TurnRun | undefined
+  ): TurnRun | undefined {
+    if (from.kind !== 'computer' || !raisesOutside(record)) return undefined;
+    const live = run ?? (record.chatId === undefined ? undefined : store.liveRunOf(record.chatId));
+    return live && ownsRun(live, from) ? live : undefined;
+  }
+
   function write(raw: ComputerRecord, from: RecordFrom): boolean {
     if (!isMintedRecordFrom(from))
       throw new Error('A record’s source must be built by the server.');
@@ -364,6 +386,9 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     const reportedBy =
       from.kind === 'computer' ? { via: 'computer' as const, hostId: from.hostId } : undefined;
     try {
+      // Kept on the row as well as in this process: a turn that follows reads it there.
+      const marked = markedRun(record, from, checked.run);
+      if (marked) addOutsiderMark(store, marked.id);
       const written = writer(record, recordPorts(), {
         ...checked,
         local,

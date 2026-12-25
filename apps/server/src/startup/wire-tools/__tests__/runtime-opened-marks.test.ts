@@ -37,7 +37,12 @@ import {
 import type { WireToolsCall } from '../../../services/core/hub-relay/tools-receiver/index.js';
 import { installRunRecord, uninstallRunRecord } from '../../../services/runs/index.js';
 import type { RunStore } from '../../../services/runs/run-store.js';
-import { createRecordWriters } from '../../../services/runs/records/index.js';
+import {
+  createRecordWriters,
+  resetRecordPorts,
+  setRecordPorts,
+} from '../../../services/runs/records/index.js';
+import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
 import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
 import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usage-store.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
@@ -128,9 +133,8 @@ function markedTurnEnded(): void {
     .run();
 }
 
-/** The computer reports a turn its runtime opened by itself in the chat. */
-function runtimeOpens(): string {
-  const runId = ulid();
+/** Hand the home one report of the computer's, as `from` and `bootId`. */
+function report(body: Record<string, unknown>, from = hostId, bootId = BOOT): void {
   createWireReceiver({
     db,
     store,
@@ -140,24 +144,75 @@ function runtimeOpens(): string {
       keepAgents: () => ({ agentId: AGENT, folderAgentId: null }),
     }),
     usage: createTurnUsageStore(db, store),
-  }).receive(
-    {
-      op: 'run.fact',
-      id: ulid(),
-      bootId: BOOT,
-      fact: {
-        kind: 'started',
-        runId,
-        sessionId: chatId,
-        runtime: 'codex',
-        runtimeTurnRef: 1,
-        openedBy: 'runtime',
-        agentId: AGENT,
-      },
-    } as never,
-    { hostId }
-  );
+  }).receive({ id: ulid(), bootId, ...body } as never, { hostId: from });
+}
+
+/** The computer reports a turn its runtime opened by itself in the chat. */
+function runtimeOpens(): string {
+  const runId = ulid();
+  report({
+    op: 'run.fact',
+    fact: {
+      kind: 'started',
+      runId,
+      sessionId: chatId,
+      runtime: 'codex',
+      runtimeTurnRef: 1,
+      openedBy: 'runtime',
+      agentId: AGENT,
+    },
+  });
   return runId;
+}
+
+/** A clean run of the chat the home saw start, in `status`. */
+function cleanRun(
+  status: 'running' | 'ended',
+  ending: 'completed' | 'lost_contact' = 'completed'
+): string {
+  const run = store.create({ chatKey: chatId, status: 'queued', openedBy: 'caller', origin: null });
+  db.update(turnRuns)
+    .set({
+      status,
+      agentId: AGENT,
+      ownerEpoch: remoteRunOwner(hostId, BOOT),
+      startedAt: new Date().toISOString(),
+      ...(status === 'ended' ? { ending, endedAt: new Date().toISOString() } : {}),
+    })
+    .where(eq(turnRuns.id, run.id))
+    .run();
+  return run.id;
+}
+
+/** The computer reports that a run read outside words. */
+const markRaised = (runId: string, mark = 'outsider', source?: object) => ({
+  op: 'records.put',
+  record: {
+    kind: 'mark_raised',
+    actor: { kind: 'agent', agentId: AGENT },
+    at: Date.now(),
+    runId,
+    raised: { mark, ...(source ? { source } : {}) },
+  },
+});
+
+/** The agent calls `mcp.add` in a run; whether it waits for a card. */
+async function heldForACard(runId: string): Promise<boolean> {
+  const abort = new AbortController();
+  const call = {
+    op: 'tools.call',
+    agentId: AGENT,
+    sessionId: chatId,
+    runId,
+    tool: 'probe_mcp_add',
+    input: { name: 'ledger' },
+  } as WireToolsCall;
+  const answer = server().serve(call, abort.signal, caller());
+  await Promise.race([answer, vi.waitFor(() => expect(approvals.listPending()).toHaveLength(1))]);
+  const held = approvals.listPending().length === 1;
+  abort.abort();
+  await answer;
+  return held;
 }
 
 const TRUSTED_GATE = {
@@ -245,4 +300,36 @@ describe('a runtime-opened turn after a marked one (C1)', () => {
     });
     expect(ran).toEqual(['ledger']);
   });
+});
+
+describe('a mark the computer reports as a record (C1)', () => {
+  it('raised by a runtime’s own web read, holds the turn that follows', async () => {
+    setRecordPorts({ agentOf: () => ({ name: 'Prober', path: AGENT_PATH }), outsider: () => {} });
+    const run = cleanRun('running');
+    report(markRaised(run, 'outsider', { kind: 'web', host: 'example.com' }));
+    report({ op: 'run.fact', fact: { kind: 'ended', runId: run, ending: 'completed' } });
+    resetRecordPorts();
+    expect(await heldForACard(runtimeOpens())).toBe(true);
+  });
+
+  it.each(['outsider', 'outside_text', 'room_words'])(
+    'raised as %s on a live run, is kept on its row, by its run or its chat',
+    (mark) => {
+      setRecordPorts({
+        agentOf: () => ({ name: 'Prober', path: AGENT_PATH }),
+        outsider: () => {},
+        outsideText: () => {},
+        roomWords: () => {},
+      });
+      const byRun = cleanRun('running');
+      report(markRaised(byRun, mark));
+      expect(runCarriesOutsiderMark(store, byRun)).toBe(true);
+      db.update(turnRuns).set({ status: 'settled' }).where(eq(turnRuns.id, byRun)).run();
+      const byChat = cleanRun('running');
+      const { runId: _runId, ...record } = markRaised(byChat, mark).record;
+      report({ op: 'records.put', record: { ...record, chatId } });
+      expect(runCarriesOutsiderMark(store, byChat)).toBe(true);
+      resetRecordPorts();
+    }
+  );
 });

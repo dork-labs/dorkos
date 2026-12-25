@@ -105,6 +105,29 @@ async function startRun(n: number, agentId = AGENT, inputs: Partial<RemoteRunInp
 
 const putsFor = (n: number) => puts.filter((copy) => copy.runId === runId(n));
 
+describe('a mark raised while a run’s copy is held (W17)', () => {
+  it('sends a stricter copy once, to the turn and to its background work after it', async () => {
+    await startRun(1);
+    expect(await kept.marksRaised(runId(1), { outsider: true })).toBe(true);
+    expect(putsFor(1)[1]).toMatchObject({ phase: 'turn', rules: { marks: { outsider: true } } });
+    expect(await kept.marksRaised(runId(1), { outsider: true })).toBe(false);
+
+    await startRun(2);
+    await home.endTurn(channel, home.views.live(runId(2))!.run, { backgroundWorkIds: ['bash-1'] });
+    expect(await kept.marksRaised(runId(2), { outsider: true })).toBe(true);
+    expect(putsFor(2).at(-1)).toMatchObject({
+      phase: 'background',
+      backgroundWorkIds: ['bash-1'],
+      rules: { marks: { outsider: true } },
+    });
+  });
+
+  it('sends nothing for a run with no copy here', async () => {
+    expect(await kept.marksRaised(runId(3), { outsider: true })).toBe(false);
+    expect(puts).toEqual([]);
+  });
+});
+
 describe('a remote run’s rules', () => {
   it('carry the start’s own bound and the agent’s level, both holding', async () => {
     await startRun(1, AGENT, { permissionCeiling: EDITS });
