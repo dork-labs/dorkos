@@ -135,25 +135,52 @@ function turnServerOrigin(): string | null {
 }
 
 /**
- * Resolve the DorkOS server base URL: the turn's own server
- * (`DORKOS_API_URL`, loopback only) when a DorkOS turn named one, else the
- * port from the environment, then `~/.dork/config.json`, then the default,
+ * The port in `DORKOS_PORT`, when it is set to a real port number, else `null`.
+ * An operator verb runs before `cli.ts` fills in a default, so here it is only
+ * ever a port the caller chose.
+ */
+function chosenPort(): string | null {
+  // eslint-disable-next-line no-restricted-syntax -- DORKOS_PORT is the caller's own choice of server for this command
+  const envPort = process.env.DORKOS_PORT?.trim();
+  if (!envPort || !/^\d+$/.test(envPort)) return null;
+  const port = Number(envPort);
+  return port >= 1 && port <= 65535 ? String(port) : null;
+}
+
+/**
+ * Resolve the DorkOS server base URL: the port the caller chose in
+ * `DORKOS_PORT`, else the turn's own server (`DORKOS_API_URL`, loopback only)
+ * when a DorkOS turn named one, else `~/.dork/config.json`, then the default,
  * always on `http://localhost`.
+ *
+ * A chosen port wins over the turn's server: an agent that names another
+ * server on purpose (a test server, say) must reach that one, not be sent
+ * silently back to the server that started its turn. A DorkOS turn never sets
+ * `DORKOS_PORT` to anything but its own server's port, so turns that name no
+ * port still reach their own server. A chosen port that IS the turn server's
+ * dials the turn's exact address, not `localhost`, which may resolve to another
+ * listener on the same port.
  *
  * @returns The base URL with no trailing slash (e.g. `http://localhost:4242`).
  */
 export function getServerBaseUrl(): string {
+  const port = chosenPort();
   const turnServer = turnServerOrigin();
-  if (turnServer) return turnServer;
-
-  // eslint-disable-next-line no-restricted-syntax -- DORKOS_PORT is set imperatively by cli.ts before subcommands run
-  const envPort = process.env.DORKOS_PORT;
-  if (envPort && /^\d+$/.test(envPort)) {
-    return `http://localhost:${envPort}`;
-  }
+  if (turnServer && (port === null || new URL(turnServer).port === port)) return turnServer;
+  if (port) return `http://localhost:${port}`;
 
   const configPort = readConfigPort();
   return `http://localhost:${configPort ?? DEFAULT_PORT}`;
+}
+
+/**
+ * Whether a call to `baseUrl` reaches the turn's own server, or no turn named
+ * one. The agent token only means something to the server that minted it, so
+ * it rides along only there.
+ */
+function reachesTurnServer(baseUrl: string): boolean {
+  const turnServer = turnServerOrigin();
+  return turnServer === null || baseUrl === turnServer;
 }
 
 /**
@@ -183,16 +210,19 @@ function readConfigPort(): number | null {
  * it is. The server resolves the token to an agent identity and attributes the
  * resulting Activity events to that agent.
  *
- * The header remains attached to every call so a command cannot silently escape
- * its inherited agent context. A route may use that identity for attribution or
- * refuse it at a stricter authority boundary. Absent the env var, nothing is sent.
+ * The header remains attached to every call to the turn's own server so a command
+ * cannot silently escape its inherited agent context. A route may use that
+ * identity for attribution or refuse it at a stricter authority boundary. A call
+ * the caller pointed at another server (see {@link getServerBaseUrl}) carries no
+ * token: that server did not mint it. Absent the env var, nothing is sent.
  *
- * @returns The identity header, or an empty object when no token is present.
+ * @param baseUrl - The server this call goes to.
+ * @returns The identity header, or an empty object when no token is sent.
  */
-function agentIdentityHeaders(): Record<string, string> {
+function agentIdentityHeaders(baseUrl: string): Record<string, string> {
   // eslint-disable-next-line no-restricted-syntax -- DORKOS_AGENT_TOKEN is injected into the spawned agent's env by the server, not CLI config
   const token = process.env.DORKOS_AGENT_TOKEN?.trim();
-  return token ? { 'X-DorkOS-Agent': token } : {};
+  return token && reachesTurnServer(baseUrl) ? { 'X-DorkOS-Agent': token } : {};
 }
 
 /** Absolute path of the file the CLI reads a saved API key from. */
@@ -249,20 +279,22 @@ const LOGIN_GATE_CODES = new Set(['AUTH_REQUIRED', 'unauthenticated']);
  *
  * @param presentedKey - Whether the CLI actually sent a key (a rejected key and a
  *   missing key need different advice).
+ * @param baseUrl - The server that answered, named so a call that reached the
+ *   wrong server says so.
  * @returns The message to surface on stderr.
  */
-function buildUnauthorizedMessage(presentedKey: boolean): string {
+function buildUnauthorizedMessage(presentedKey: boolean, baseUrl: string): string {
   const where =
     'Create one in DorkOS under Settings → Login & security → Programs, then either ' +
     `set ${API_KEY_ENV_VAR}=<your key> or save the key in ${apiKeyFilePath()} ` +
     '(and run `chmod 600` on it).';
   if (presentedKey) {
     return (
-      'This DorkOS instance did not accept your API key. It may have been revoked, ' +
+      `The DorkOS at ${baseUrl} did not accept your API key. It may have been revoked, ` +
       `or it may belong to a different instance. ${where}`
     );
   }
-  return `This DorkOS instance has login turned on, so the CLI needs your API key. ${where}`;
+  return `The DorkOS at ${baseUrl} has login turned on, so the CLI needs your API key. ${where}`;
 }
 
 /**
@@ -332,7 +364,8 @@ export async function apiRequest(
   body?: unknown,
   headers?: Record<string, string>
 ): Promise<Response> {
-  const url = `${getServerBaseUrl()}${apiPath}`;
+  const baseUrl = getServerBaseUrl();
+  const url = `${baseUrl}${apiPath}`;
   const keyHeaders = apiKeyHeaders();
   // Whether this request carried any bearer credential at all — ours or a
   // caller-supplied override (header names are case-insensitive over the wire).
@@ -347,7 +380,7 @@ export async function apiRequest(
       headers: {
         'Content-Type': 'application/json',
         ...keyHeaders,
-        ...agentIdentityHeaders(),
+        ...agentIdentityHeaders(baseUrl),
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -370,7 +403,7 @@ export async function apiRequest(
     // and specific, and replacing it with "the CLI needs your API key" would
     // send an agent whose identity expired to mint the wrong credential.
     if (res.status === 401 && (parsed.code === undefined || LOGIN_GATE_CODES.has(parsed.code))) {
-      throw new ApiError(res.status, parsed, buildUnauthorizedMessage(presentedKey));
+      throw new ApiError(res.status, parsed, buildUnauthorizedMessage(presentedKey, baseUrl));
     }
     throw new ApiError(res.status, parsed);
   }

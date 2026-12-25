@@ -128,7 +128,7 @@ export const cliEnvDocs = {
   },
   DORKOS_API_URL: {
     description:
-      'Set by DorkOS for an agent: the local server that started its turn, which CLI commands call.',
+      'Set by DorkOS for an agent: the local server that started its turn, which CLI commands call unless DORKOS_PORT names another.',
     secret: false,
   },
   DORKOS_API_KEY: {
