@@ -11,12 +11,14 @@
  * @module services/core/connections-lease
  */
 export type {
+  AgentIdentity,
   ConnectorOwnerAuthority,
   ConnectorRuntime,
   ServerPrincipalClaims,
   ServerPrincipalProof,
 } from './principal-types.js';
 export type {
+  CapabilityHoldSession,
   ConnectorRuntimeBindingBootPort,
   ConnectorRuntimePrincipalPort,
   ConnectorThreadKeyPort,
