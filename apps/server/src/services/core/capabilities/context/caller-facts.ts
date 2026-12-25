@@ -10,6 +10,7 @@
  * @module services/core/capabilities/context/caller-facts
  */
 import type { PersonRefusal } from '../../../../lib/http/person-bar.js';
+import type { LiveConnectionKind } from '../../auth/sessions/live-connections.js';
 import type { SessionLauncher } from '../../../session/launch/launch-caller.js';
 
 /** Ask the app for the person's session, when that is all the caller is missing. */
@@ -28,6 +29,19 @@ interface PersonChatFact {
   readonly refusal: () => PersonRefusal | null;
   /** The owner key their saved folders and chats are kept under. */
   readonly ownerKey: () => string;
+}
+
+/** Tie something a call opened to the sign-in that opened it, without ever naming the session. */
+interface SignInLifetimeFact {
+  /**
+   * Close it when that sign-in ends, as the hand routes did (`registerWithSignIn`). A caller with
+   * no browser session (a key, an open gate) names no sign-in, so nothing is tied.
+   *
+   * @param close - Ends it. Called at most once.
+   * @param kind - What it is.
+   * @returns Untie it, for when it ends by itself. Safe to call twice.
+   */
+  readonly closeWith: (close: () => void, kind: LiveConnectionKind) => () => void;
 }
 
 /** The declared answers about one call's caller. See `HTTP_CALLER_FACTS` for each. */
@@ -61,4 +75,6 @@ export interface HttpCallerFacts {
    * `undefined` at this computer or with no session.
    */
   readonly answeringFrom?: () => Promise<string | undefined>;
+  /** End what this call opened when the sign-in that opened it ends. */
+  readonly signInLifetime?: SignInLifetimeFact;
 }

@@ -23,6 +23,10 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonAtTheApp } from '../lib/caller-authority.js';
 import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import {
+  registerLiveConnection,
+  type LiveConnectionKind,
+} from '../services/core/auth/sessions/live-connections.js';
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
 import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
@@ -45,7 +49,7 @@ function sessionMissing(facts: RequestFacts, from: 'window' | 'app'): boolean {
 
 /** How each declared fact is worked out from one request. */
 const FACTS: {
-  readonly [Name in keyof HttpCallerFacts]-?: (facts: RequestFacts) => HttpCallerFacts[Name];
+  readonly [Name in HttpCallerFact]: (facts: RequestFacts) => HttpCallerFacts[Name];
 } = {
   clientIdAsSent: (facts) => {
     const raw = facts.headers[CLIENT_ID_HEADER];
@@ -62,6 +66,14 @@ const FACTS: {
   signedInSession: (facts) => facts.user?.credential === 'cookie' && !!facts.user.sessionId,
   goesOnWithoutSheet: (facts) => deskGoesOnWithoutSheet(facts),
   answeringFrom: (facts) => async () => (await remoteAnswerDevice(facts))?.label,
+  signInLifetime: (facts) =>
+    Object.freeze({
+      closeWith: (close: () => void, kind: LiveConnectionKind) => {
+        const { user } = facts;
+        if (user?.credential !== 'cookie' || !user.sessionId) return () => {};
+        return registerLiveConnection(user.sessionId, user.userId, close, kind);
+      },
+    }),
 };
 
 /**
@@ -75,13 +87,12 @@ export function callerFactsFor(
   http: Pick<HttpSurface, 'callerFacts'> | undefined
 ): HttpCallerFacts | undefined {
   if (!http?.callerFacts) return undefined;
-  const makers: Partial<Record<HttpCallerFact, (facts: RequestFacts) => unknown>> = FACTS;
   const answers = {};
   for (const name of http.callerFacts) {
     let read: { readonly value: unknown } | undefined;
     Object.defineProperty(answers, name, {
       enumerable: true,
-      get: () => (read ??= { value: makers[name]?.(facts) }).value,
+      get: () => (read ??= { value: FACTS[name](facts) }).value,
     });
   }
   return Object.freeze(answers);
