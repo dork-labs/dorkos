@@ -18,7 +18,7 @@ import { apiCall } from '../../lib/api-client.js';
 import { rethrowUnknownOption } from '../../lib/parse-args-error.js';
 import { sayFirstRunLine } from './first-run-line.js';
 import { followRun, isRetryable, pause, retryDelayMs } from './run-follow.js';
-import { printSendError } from './send-error.js';
+import { printSendError, refuseWithheldToken } from './send-error.js';
 
 /** Help text for `dorkos ask`. `--key` comes first: without it, every ask opens a new chat. */
 export const ASK_HELP = `Usage: dorkos ask <agent> [words] [options]
@@ -160,6 +160,7 @@ async function withCtrlC(fn: (signal: AbortSignal) => Promise<number>): Promise<
  * @returns The intended process exit code.
  */
 export async function runAsk(args: AskArgs, options: AskOptions = {}): Promise<number> {
+  if (refuseWithheldToken()) return NOT_SENT_EXIT;
   const retryDelay = options.retryDelay ?? retryDelayMs;
   if (args.mode === 'attach') {
     return withCtrlC((signal) => followRun(args.run, { json: args.json, signal, retryDelay }));
