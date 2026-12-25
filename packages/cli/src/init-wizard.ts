@@ -1,6 +1,7 @@
 import { input, select, confirm } from '@inquirer/prompts';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import type { ConfigStore } from './config-commands.js';
+import { refuseInAgentShell } from './config-write.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -15,11 +16,13 @@ interface InitOptions {
 }
 
 /**
- * Run the interactive setup wizard for DorkOS.
+ * Run the interactive setup wizard for DorkOS. It resets every setting first, so
+ * it is refused in an agent's shell.
  *
  * @param options - Wizard options including skip flag and config store
  */
 export async function runInitWizard(options: InitOptions): Promise<void> {
+  refuseInAgentShell('dorkos init');
   const { yes, dorkHome, store } = options;
   const configPath = path.join(dorkHome, 'config.json');
 
