@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "id": "261225-111312",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2027-01-08T19:24:53Z; the verdict is computed on 2027-01-09.",
+ "computed_at": "2026-12-25T21:49:09.828Z",
+ "hypothesis_hash": "5276232ca597fc44",
+ "metric": "gate.wf.test.codex-sandbox.duration_p50@pull_request",
+ "anchor": "2026-12-25T19:24:53Z",
+ "prs": [
+  6272
+ ],
+ "baseline": {
+  "value": 3.9,
+  "source": "ledger"
+ },
+ "target": 6,
+ "min_n": 10,
+ "before": {
+  "from": "2026-12-18T19:24:53Z",
+  "to": "2026-12-25T19:24:53Z",
+  "n": 635,
+  "value": 4.6
+ },
+ "after": {
+  "from": "2026-12-25T19:24:53Z",
+  "to": "2027-01-08T19:24:53Z",
+  "n": 0,
+  "value": null
+ },
+ "confounders": [],
+ "slo": null
+}

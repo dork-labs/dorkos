@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-24",
- "computed_at": "2026-12-25T11:55:52.982Z",
+ "computed_at": "2026-12-25T21:49:09.828Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -2833,83 +2833,5 @@
    "last_fired": "2026-12-24"
   }
  ],
- "cleared": [
-  {
-   "id": "slo-floor:review-completes",
-   "rule": "slo-floor",
-   "severity": "red",
-   "scope": "review-completes",
-   "what": "review-completes under floor: 93.7% (n=539, 2026-12-17 to 2026-12-23).",
-   "action": "Take its path from ci/slos.yaml.",
-   "ledger_entry": "260920-175925",
-   "first_fired": "2026-12-16",
-   "last_fired": "2026-12-23"
-  },
-  {
-   "id": "main-red:43f12c262fe1",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 141 min (43f12c2).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-17",
-   "last_fired": "2026-12-23"
-  },
-  {
-   "id": "gate-failure-spike:wf.claude-code-review.review",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.claude-code-review.review",
-   "what": "wf.claude-code-review.review failed 10.3%, was 7.6% (1.36x). 7d vs 7d, n=572/488.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261205-042159",
-   "first_fired": "2026-12-19",
-   "last_fired": "2026-12-23"
-  },
-  {
-   "id": "repeat-ejection:unattributed",
-   "rule": "repeat-ejection",
-   "severity": "amber",
-   "scope": "",
-   "what": "Checks the collector could not identify failed on 3 of 20 queue ejections in 7d; 0 real.",
-   "action": "Find which job fails these. An ejection with nothing to blame cannot be fixed.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-16",
-   "last_fired": "2026-12-23"
-  },
-  {
-   "id": "gate-cost:wf.publish-community.community-pg-green",
-   "rule": "gate-cost",
-   "severity": "amber",
-   "scope": "wf.publish-community.community-pg-green",
-   "what": "wf.publish-community.community-pg-green p90 0.3 min, was 0.2 (+85.6%). 7d vs 7d.",
-   "action": "Find the step that grew. Cheaper now than a timeout raise later.",
-   "ledger_entry": "261207-163000",
-   "first_fired": "2026-12-21",
-   "last_fired": "2026-12-23"
-  },
-  {
-   "id": "gate-cost:wf.rolling-bisect.find",
-   "rule": "gate-cost",
-   "severity": "amber",
-   "scope": "wf.rolling-bisect.find",
-   "what": "wf.rolling-bisect.find p90 0.2 min, was 0.1 (+25%). 7d vs 7d.",
-   "action": "Find the step that grew. Cheaper now than a timeout raise later.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-23"
-  },
-  {
-   "id": "gate-cost:wf.rolling-bisect.next",
-   "rule": "gate-cost",
-   "severity": "amber",
-   "scope": "wf.rolling-bisect.next",
-   "what": "wf.rolling-bisect.next p90 62.2 min, was 27.7 (+124.4%). 7d vs 7d.",
-   "action": "Find the step that grew. Cheaper now than a timeout raise later.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-17",
-   "last_fired": "2026-12-23"
-  }
- ]
+ "cleared": []
 }
