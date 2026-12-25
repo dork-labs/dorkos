@@ -109,7 +109,6 @@ function recordAnswer(
  *
  * @param face - The computer's remote face.
  * @param hostRef - Its record, as a `dork:host:` reference.
- * @internal Exported for testing.
  */
 export function recordedControls(face: RemoteComputerFace, hostRef: string): RemoteRunControls {
   return {

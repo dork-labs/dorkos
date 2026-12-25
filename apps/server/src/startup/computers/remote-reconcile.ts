@@ -6,6 +6,7 @@
  *
  * @module startup/computers/remote-reconcile
  */
+import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import { hostRefOf } from '@dorkos/shared/space-computers';
 import { logger } from '../../lib/logger.js';
 import { homeComputers } from '../../services/core/hub-relay/index.js';
@@ -17,6 +18,7 @@ import {
   applyRemoteStatus,
   decideEarlierBoots,
 } from '../../services/runs/remote-runs/status-handler.js';
+import { recordedControls } from './remote-run-controls.js';
 
 /** The runs written down as awaiting their computer, so each is told once. */
 const awaiting = new Set<string>();
@@ -56,6 +58,11 @@ export function reconcileRemoteRuns(recordId: string | null, computerId: string)
       leases: remoteRunLeases,
       // A run back in line or decided is let go on its face: its next start renders fresh.
       release: (runId: string) => computerFaces()?.release(computerId, runId),
+      stop: async (runId: string): Promise<InterruptReceipt> => {
+        const face = computerFaces()?.for(computerId);
+        if (face?.kind !== 'remote') return { outcome: 'unconfirmed', runtime: 'unknown' };
+        return recordedControls(face.face, hostId).stop(runId);
+      },
       awaiting,
       onAwaiting: (runId: string) => recordLeftover(runId, hostId, 'awaiting'),
     };

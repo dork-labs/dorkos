@@ -6,6 +6,8 @@
  *
  * - **held, owed or unknown:** the run's lease on the home is renewed from
  *   the status's arrival (§6.5): its computer is in contact about it;
+ * - **held, with a stop no door has sent:** the stop goes now, once
+ *   (`late-stops.ts`): its start got no answer, so nothing else sends it;
  * - **resend:** a `starting` run neither held nor owed never reached the
  *   computer, so it goes back in line (transition 8) with no wait, which
  *   reopens its `start_turn`; that sends `rules.put` and `turn.start` again,
@@ -24,7 +26,9 @@
  *
  * @module services/runs/remote-runs/status-handler
  */
+import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
+import { logger } from '../../../lib/logger.js';
 import type { RunStore } from '../run-store.js';
 import {
   decideLeftoverRun,
@@ -32,6 +36,7 @@ import {
   type LeftoverDecision,
 } from '../recovery/decide-leftover.js';
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
+import { sendLateStop } from './late-stops.js';
 import type { RemoteLeases } from './remote-lease.js';
 import { reconcileSameBoot, type SameBootReconciliation } from './same-boot.js';
 
@@ -48,6 +53,8 @@ export interface RemoteStatusDeps {
    * is a new attempt and renders fresh.
    */
   release(runId: string): void;
+  /** Stop a run through its computer's face, for a stop no door has sent. */
+  stop?(runId: string): Promise<InterruptReceipt>;
   /** The runs written down as awaiting their computer, so each is told once (W17). */
   readonly awaiting?: Set<string>;
   /** Told when a run starts awaiting its computer, once per run. */
@@ -82,6 +89,15 @@ export function applyRemoteStatus(
   const inContact = new Set(['held', 'owed', 'unknown']);
   const renewed = result.decisions.filter((d) => inContact.has(d.kind)).map((d) => d.runId);
   deps.leases.renew(renewed, arrivedAt);
+  for (const decision of result.decisions) {
+    if (decision.kind !== 'held' || !deps.stop) continue;
+    void sendLateStop(deps, decision.runId, deps.stop).catch((error: unknown) => {
+      // No receipt was written, so the next status that holds the run sends it again.
+      logger.warn('[Runs] a stop could not be sent to the computer that holds its run', {
+        error: (error as Error).name,
+      });
+    });
+  }
   for (const decision of result.decisions) {
     if (decision.kind !== 'resend') continue;
     const requeued = deps.runs.transaction(() => {

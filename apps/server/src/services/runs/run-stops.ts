@@ -227,7 +227,7 @@ export function writeStopRequest(
  * @param receipt - What the runtime answered.
  */
 export function writeStopReceipt(
-  store: RunStore,
+  store: Pick<RunStore, 'get' | 'transaction' | 'annotate'>,
   request: StopRequestRef,
   receipt: { outcome: string }
 ): void {

@@ -28,11 +28,11 @@ import type {
   RemoteStartOutcome,
 } from '../../../core/hub-relay/remote-face/remote-face.js';
 import type { TurnRun } from '../../run-store.js';
-import { writeStopReceipt } from '../../run-stops.js';
 import {
   remoteComputerWait,
   type RemoteComputerState,
 } from '../../remote-runs/remote-admission.js';
+import { sendLateStop } from '../../remote-runs/late-stops.js';
 import type { RemoteLeases } from '../../remote-runs/remote-lease.js';
 import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/remote-outcome.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
@@ -183,11 +183,10 @@ function heldThere(outcome: RemoteStartOutcome): boolean {
 
 /**
  * A stop recorded on the run while its start was on its way, after the face's
- * last check and before the computer answered, that no door has sent yet:
- * the port's own stop leaves a `starting` run to its start. Sent now, as the
- * computer holds the run, with its receipt on the request; only while the run
- * is still the `starting` this very send wrote. A person's stop is never
- * dropped.
+ * last check and before the computer answered, that no door has sent yet
+ * (`late-stops.ts`). Sent now, as the computer holds the run; only while the
+ * run is still the `starting` this very send wrote. When no answer comes, the
+ * status that lists the run as held sends it instead (`status-handler.ts`).
  */
 async function stopLateStops(
   deps: StartTurnDeps,
@@ -199,14 +198,7 @@ async function stopLateStops(
   const now = deps.runs.get(run.id);
   if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return;
   if (!remote.leases.isCurrentSend(run.id, send)) return;
-  const unsent = (now.endingDetail.stopRequests ?? []).filter(
-    (ask) => ask.via === 'stop' && ask.outcome === undefined
-  );
-  if (unsent.length === 0) return;
-  const receipt = await face.stop(run.id);
-  for (const ask of unsent) {
-    writeStopReceipt(deps.runs, { runId: run.id, at: ask.at, via: ask.via }, receipt);
-  }
+  await sendLateStop({ runs: deps.runs, leases: remote.leases }, run.id, (id) => face.stop(id));
 }
 
 /** One send; a throw is no answer, since the start may have left. */
