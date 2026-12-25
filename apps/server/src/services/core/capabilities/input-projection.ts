@@ -32,6 +32,10 @@ export interface PathSplitInput {
  * description) when the input has a field of that name, made required because
  * a path segment is never absent; otherwise it is a plain string.
  *
+ * On a route without `bodyMustMatchPath`, the mount accepts a body that repeats
+ * the input field the path fills, and the path's value wins, so the docs are
+ * stricter there.
+ *
  * @param input - The capability's input object (see {@link capabilityInputObject}).
  * @param path - The capability's HTTP path, with `{name}` segments.
  * @param fields - Which input field a segment fills when the names differ
