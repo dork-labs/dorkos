@@ -79,6 +79,7 @@ import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
+import { noteRemoteStart } from './remote-clean-turn.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
@@ -440,6 +441,7 @@ function remoteHandOver(
       const facts = sessionAgentFacts();
       const inputs = remoteRunInputsOf(request, computerId);
       rules.kept.keep(run.id, inputs);
+      noteRemoteStart(request);
       // Kept on the row, so a copy signed again after a restart is never looser (W17).
       keepRunBounds(
         getRunRecord()!.store.frozen,

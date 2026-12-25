@@ -91,6 +91,8 @@ export interface RemoteFactPorts {
   stopOn(hostId: string, runId: string): void;
   /** Told of each run a computer opened, or tried to. */
   opened?(event: RemoteRunOpened): void;
+  /** Told when a turn the home sent started, before any call of it is answered (W17). */
+  turnStarted?(run: TurnRun): void;
   /** Told when a remote turn ended from its own boot (W17, G13). */
   turnEnded?(run: TurnRun, caller: RemoteFactCaller): void;
 }
@@ -132,7 +134,7 @@ export function createRemoteFacts(
     if (fact.sessionId !== run.sessionId) return 'a start for another chat';
     if (run.status !== 'starting') return true;
     const agents = ports.keepAgents(caller.hostId, fact);
-    store.move(run, 'started', {
+    const moved = store.move(run, 'started', {
       runtime: fact.runtime,
       runtimeTurnRef: fact.runtimeTurnRef,
       startedAt: store.stamp(),
@@ -142,6 +144,7 @@ export function createRemoteFacts(
         ? { folderAgentId: agents.folderAgentId }
         : {}),
     });
+    ports.turnStarted?.(moved);
     return true;
   }
 

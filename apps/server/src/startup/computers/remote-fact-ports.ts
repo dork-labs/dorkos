@@ -23,6 +23,7 @@ import type {
 import type { TurnRun } from '../../services/runs/run-store.js';
 import { remoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { computerRecordOfRef } from '../space-computers.js';
+import { remoteTurnStarted } from './remote-clean-turn.js';
 import { remoteTurnEnded } from './remote-turn-end.js';
 
 /** Who reads a row about one computer: the person who linked it, when a person did. */
@@ -154,6 +155,7 @@ export function remoteFactPorts(
       });
     },
     opened: recordRemoteRunOpened,
+    turnStarted: remoteTurnStarted,
     turnEnded: remoteTurnEnded,
   };
 }

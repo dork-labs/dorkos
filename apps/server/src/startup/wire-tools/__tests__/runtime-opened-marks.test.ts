@@ -36,6 +36,13 @@ import {
 } from '../../../services/core/agent-identity/agent-identity-service.js';
 import type { WireToolsCall } from '../../../services/core/hub-relay/tools-receiver/index.js';
 import { installRunRecord, uninstallRunRecord } from '../../../services/runs/index.js';
+import type { TurnStartRequest } from '@dorkos/shared/turn-port';
+import {
+  endReadMark,
+  noteReadMark,
+  sessionReadOutsideText,
+} from '../../../services/core/turn-power/live-outsider-turns.js';
+import { primaryOf } from '../../../services/session/resolution/session-key-registry.js';
 import type { RunStore } from '../../../services/runs/run-store.js';
 import {
   createRecordWriters,
@@ -58,6 +65,7 @@ import {
   createBackgroundCalls,
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
+import { noteRemoteStart, remoteTurnStarted } from '../../computers/remote-clean-turn.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
 
 const OWNER = 'acct_made_up_owner';
@@ -144,6 +152,7 @@ function report(body: Record<string, unknown>, from = hostId, bootId = BOOT): vo
     facts: remoteFactsOver(store, {
       hostOfChat: () => hostId,
       keepAgents: () => ({ agentId: AGENT, folderAgentId: null }),
+      turnStarted: remoteTurnStarted,
     }),
     usage: createTurnUsageStore(db, store),
   }).receive({ id: ulid(), bootId, ...body } as never, { hostId: from });
@@ -405,4 +414,77 @@ describe('a mark the computer reports as a record (C1)', () => {
       resetRecordPorts();
     }
   );
+});
+
+describe('a chat’s read mark when a turn starts on another computer', () => {
+  /** A turn the home sends starts there; `over` changes its start, `marks` its row. */
+  function homeSends(over: Partial<TurnStartRequest> = {}, marks: string | null = null): string {
+    const run = store.create({
+      chatKey: chatId,
+      status: 'queued',
+      openedBy: 'caller',
+      origin: null,
+    });
+    db.update(turnRuns)
+      .set({ status: 'starting', agentId: AGENT, ownerEpoch: remoteRunOwner(hostId, BOOT), marks })
+      .where(eq(turnRuns.id, run.id))
+      .run();
+    noteRemoteStart({
+      runId: run.id,
+      attempt: 1,
+      sessionId: chatId,
+      agentId: AGENT,
+      content: 'Add the ledger.',
+      origin: { kind: 'interactive' },
+      wireOrigin: 'chat',
+      tier: 'owner',
+      launcher: { kind: 'person' },
+      chatBox: { window: 'window-made-up' },
+      ...over,
+    } as TurnStartRequest);
+    return run.id;
+  }
+
+  /** The computer says it started, and the agent calls `mcp.add` in it. */
+  async function startedHeld(runId: string): Promise<boolean> {
+    report({
+      op: 'run.fact',
+      fact: {
+        kind: 'started',
+        runId,
+        sessionId: chatId,
+        runtime: 'codex',
+        runtimeTurnRef: 1,
+        openedBy: 'caller',
+      },
+    });
+    return heldForACard(runId);
+  }
+
+  // An earlier turn's read marked the chat in this process.
+  beforeEach(() => noteReadMark(primaryOf(chatId), AGENT_PATH, { kind: 'unknown' }));
+  afterEach(() => endReadMark(primaryOf(chatId)));
+
+  it('ends when a person’s own clean turn starts: its calls wait for no card', async () => {
+    expect(await startedHeld(homeSends())).toBe(false);
+    expect(ran).toEqual(['ledger']);
+  });
+
+  it('stays until the computer says that turn started', () => {
+    homeSends();
+    expect(sessionReadOutsideText(primaryOf(chatId))).toBe(true);
+  });
+
+  it.each<[string, Partial<TurnStartRequest>, string | null]>([
+    ['whose run is marked', {}, '{"outsider":true}'],
+    ['that carries a mark', { carriedMarks: { outsider: true } }, null],
+    ['held to a bound', { permissionCeiling: 'runtime-default' }, null],
+    ['another chat’s message started', { origin: { kind: 'chat-message' } }, null],
+    ['a schedule started', { origin: { kind: 'schedule' }, unattended: true }, null],
+    ['DorkOS carried on', { origin: { kind: 'resume' } }, null],
+    ['nobody typed in the chat', { chatBox: undefined }, null],
+  ])('stays for a turn %s: its calls still wait for a card', async (_case, over, marks) => {
+    expect(await startedHeld(homeSends(over, marks))).toBe(true);
+    expect(ran).toEqual([]);
+  });
 });
