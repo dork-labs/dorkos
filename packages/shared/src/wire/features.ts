@@ -69,6 +69,7 @@ export const AGENT_COMPUTER_FEATURES = [
   'computer.status.refusals',
   'run.fact',
   'records.put',
+  'records.turn_held',
   'asks.raise',
   // Pause and the config notice (§5.8).
   'agent.pause',

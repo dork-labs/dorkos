@@ -53,6 +53,7 @@ import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builde
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
+import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import type { RemoteStartDeps } from '../../services/runs/effects/handlers/start-remote.js';
 import { ChatComputerBindings } from '../../services/runs/remote-runs/chat-bindings.js';
@@ -70,6 +71,7 @@ import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
 import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
+import { composeRemotePauses } from './remote-pauses.js';
 
 /** A run the home still counts as live. */
 const LIVE = new Set(['starting', 'started', 'running']);
@@ -274,6 +276,8 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
     rules: () => home!,
     channel: liveChannel,
     levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
+    // A pause rides each live run's copy as `paused: true` (W19).
+    paused: (agentId) => agentPause()?.isPaused(agentId) !== undefined,
   });
   home = new HomeRules({
     builder: { rules: (run) => kept.rulesOf(run) },
@@ -327,6 +331,14 @@ function remoteHandOver(
   );
   installComputerFaces(faces);
   composeRemoteRunControls(computers, faces, rules.home);
+  composeRemotePauses({
+    computers,
+    rules: rules.home,
+    channel: liveChannel,
+    onReport: (listener) => homeComputers.onReport(listener),
+    bootOf: (computerId) => homeComputers.reports.latest(computerId)?.bootId,
+    steady: () => homeComputers.clock.steady(),
+  });
   const placementOf = (agentId: string) => {
     const placed = computers.placedOn(agentId);
     if (!placed) return null;

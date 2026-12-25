@@ -208,6 +208,17 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['folder'],
   ],
+  turn_held: [
+    {
+      kind: 'turn_held',
+      actor: { kind: 'runtime', runtime: 'claude-code' },
+      at: AT,
+      via: 'message',
+      chatId: 'chat-1',
+      runId: RUN,
+    },
+    ['chatId'],
+  ],
 };
 
 /** The sample with `path` set to `value`. */

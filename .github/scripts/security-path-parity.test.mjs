@@ -234,6 +234,11 @@ const additions = [
     'apps/server/src/startup/computers/remote-task-frame.ts',
   ],
   ['apps/server/src/startup/hub/key-audit.ts', 'apps/server/src/startup/hub/key-audits.ts'],
+  // W19: the pause that stops a computer's runs and marks it unhealthy, and the config notice.
+  [
+    'apps/server/src/startup/computers/remote-pauses.ts',
+    'apps/server/src/startup/computers/remote-pause.ts',
+  ],
   [
     'apps/server/src/startup/steps/after-listen.ts',
     'apps/server/src/startup/steps/before-listen.ts',
