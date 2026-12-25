@@ -165,3 +165,47 @@ it('never starts a waiting run whose key was revoked (P17)', async () => {
   expect(JSON.stringify(run.endingDetail)).toContain('caller_revoked');
   expect(runtime.sendMessage).not.toHaveBeenCalled();
 });
+
+it('drains each waiting send with its own run’s ceiling and marks (P49)', async () => {
+  let release = () => {};
+  const held = async function* (): AsyncGenerator<StreamEvent> {
+    yield { type: 'text_delta', data: { text: 'Working.' } };
+    await new Promise<void>((resolve) => (release = resolve));
+    yield { type: 'done', data: {} };
+  };
+  runtime.withScenarios([held, turn, turn]);
+  const busy = await send({ conversationKey: 'launch' });
+  await getRunRecord()!.worker.runOnce();
+  await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(1));
+
+  // Two sends wait behind it. The owner raises the program between them, so
+  // each was accepted under its own level and mark.
+  const lowest = await send({ conversationKey: 'launch' });
+  await getRunRecord()!.worker.runOnce();
+  const level = { asks: 'when-risky', reach: 'edit' };
+  db.$client
+    .prepare(
+      `INSERT INTO program_callers (key_id, level_json, words_trusted, reach, updated_at)
+       VALUES (?, ?, 1, 'own', 'now')`
+    )
+    .run(KEY, JSON.stringify(level));
+  const raised = await send({ conversationKey: 'launch' });
+  await getRunRecord()!.worker.runOnce();
+  expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
+  expect(db.$client.prepare('SELECT origin_kind FROM session_message_queue').all()).toEqual([
+    { origin_kind: 'direct-send' },
+    { origin_kind: 'direct-send' },
+  ]);
+
+  release();
+  for (const answer of [busy, lowest, raised]) {
+    expect((await ended(answer.runId)).ending).toBe('completed');
+  }
+  const [, second, third] = runtime.sendMessage.mock.calls.map((call) => call[2]);
+  expect(second).toMatchObject({
+    permissionCeiling: { asks: 'always', reach: 'read' },
+    carriedMarks: { outsider: true },
+  });
+  expect(third).toMatchObject({ permissionCeiling: level });
+  expect(third?.carriedMarks).toBeUndefined();
+});
