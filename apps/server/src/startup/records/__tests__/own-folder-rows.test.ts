@@ -115,4 +115,16 @@ describe('an own-folder change', () => {
       }),
     ]);
   });
+
+  it('is DorkOS’s row in a live run too, when the last look was an earlier run’s', async () => {
+    const watch = { home, agentName: 'Demo', sessionId: CHAT };
+    await noteOwnFolderChanges(watch, 'launch');
+    fs.writeFileSync(path.join(home, '.mcp.json'), '{}');
+    resetOwnFolderWatch();
+    start('caller', { agentId: AGENT });
+    await noteOwnFolderChanges(watch, 'launch');
+    expect(rows).toEqual([
+      expect.objectContaining({ actorType: 'system', actorId: null, actorLabel: 'DorkOS' }),
+    ]);
+  });
 });

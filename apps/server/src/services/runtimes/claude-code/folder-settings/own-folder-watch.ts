@@ -2,7 +2,9 @@
  * Claude Code's own setup paths and Activity record (DOR-3483).
  * The shared watch compares a snapshot at launch and at each turn's end; a
  * change is one Activity line by the agent at its home, on every run and in
- * turns the agent starts itself. The home's startup hands in the writer
+ * turns the agent starts itself. A change since a look an earlier run of DorkOS
+ * saved is DorkOS's own line instead: nobody saw who made it. The home's
+ * startup hands in the writer
  * ({@link setOwnFolderWriter}), then has every home with a saved look checked
  * once ({@link noteChangesSinceLastRun}).
  *
@@ -23,14 +25,17 @@ function describe(files: readonly string[]): string {
   return rest > 0 ? `${named} and ${rest} more` : named;
 }
 
-/** One Activity line about an agent's own folder, acted by the agent at its home. */
+/** One Activity line about an agent's own folder, by the agent at its home unless `unseen`. */
 export interface OwnFolderLine {
   actionId: string;
   did: string;
   limit: string;
   agentPath: string;
   agentName?: string;
-  sessionId: string;
+  /** The chat the change was found in; none when `unseen`. */
+  sessionId?: string;
+  /** The whole sentence for a change nobody saw being made, which DorkOS reports itself. */
+  unseen?: string;
   facts: Record<string, unknown>;
 }
 
@@ -62,16 +67,30 @@ export async function noteOwnFolderChanges(
   when: 'launch' | 'turn-end' | 'startup'
 ): Promise<void> {
   try {
-    await observeOwnFolder(watch, CLAUDE_SETUP, async (changed) => {
+    await observeOwnFolder(watch, CLAUDE_SETUP, async (changed, earlierRun) => {
+      const files = describe(changed);
       const saved = await writeLine?.({
         actionId: 'files.own-folder',
-        did: `changed its own folder setup: ${describe(changed)}`,
+        did: earlierRun
+          ? `folder setup changed: ${files}`
+          : `changed its own folder setup: ${files}`,
         limit:
           "its file tools can't change these, and a changed hook or MCP server waits for a person",
         agentPath: watch.home,
         ...(watch.agentName ? { agentName: watch.agentName } : {}),
-        sessionId: watch.sessionId,
-        facts: { changed: changed.slice(0, 50), changedCount: changed.length, seenAt: when },
+        ...(earlierRun
+          ? {
+              unseen:
+                `${watch.agentName ?? 'An agent'}’s folder setup changed while DorkOS wasn’t ` +
+                'watching. DorkOS can’t tell who changed it.',
+            }
+          : { sessionId: watch.sessionId }),
+        facts: {
+          changed: changed.slice(0, 50),
+          changedCount: changed.length,
+          seenAt: when,
+          ...(earlierRun ? { lastLookSessionId: earlierRun.sessionId } : {}),
+        },
       });
       if (!saved) {
         logger.warn('[OwnFolder] A change was not recorded; the next look tries again', {
@@ -90,8 +109,8 @@ export async function noteOwnFolderChanges(
 
 /**
  * Compare every home an earlier run looked at with its saved look, and write one Activity line for
- * each that changed, by the agent and chat that look was taken for. One home at a time, so a start
- * with many agents stays quick. Never throws.
+ * each that changed, saying whose folder it is. One home at a time, so a start with many agents
+ * stays quick. Never throws.
  */
 export async function noteChangesSinceLastRun(): Promise<void> {
   try {

@@ -279,12 +279,34 @@ export interface FullAction {
    * through, outside any chat (a package's hooks, DOR-3422).
    */
   summary?: string;
+  /**
+   * The whole sentence for a change DorkOS found afterwards and can't say who made. The row is then
+   * DorkOS's own, like {@link recordSetupObservation}'s, and names no agent or chat as its source.
+   */
+  unseen?: string;
   /** Extra facts for the row, never secrets and never command text. */
   facts?: Record<string, unknown>;
 }
 
 /** The Activity row for one {@link FullAction}. */
 function fullActionRow(action: FullAction): Parameters<ActivityService['emit']>[0] {
+  if (action.unseen) {
+    return {
+      actorType: 'system',
+      actorLabel: 'DorkOS',
+      category: 'agent',
+      eventType: 'agent.setup_changed',
+      resourceType: 'action',
+      resourceId: action.actionId,
+      resourceLabel: action.did,
+      summary: action.unseen,
+      metadata: {
+        ...action.facts,
+        actionId: action.actionId,
+        ...(action.agentPath ? { agentPath: action.agentPath } : {}),
+      },
+    };
+  }
   const who = action.agentName ?? 'An agent';
   return {
     actorType: 'agent',

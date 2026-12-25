@@ -90,7 +90,7 @@ const LOOKS_FOLDER = 'own-folder-looks';
 /** What one look saw: each watched path, relative to the home, and its digest. */
 type OwnFolderSnapshot = Map<string, string>;
 
-/** Whose look it was, so a change found after a restart names the agent and its chat. */
+/** Whose look it was, so a change found after a restart says whose folder it is. */
 export interface LookOwner {
   /** The agent home as the agent is registered, which a link may spell differently. */
   home: string;
@@ -107,10 +107,14 @@ interface LastLook {
   owner: LookOwner;
   /** Whether the file on disk holds this look; if not, the next look writes it. */
   onDisk: boolean;
+  /** Set when an earlier run of DorkOS took it, so nobody was watching since. */
+  fromEarlierRun?: true;
 }
 
 /** The last look at each home and selection, by real path and watched names. */
 const lastSeen = new Map<string, LastLook>();
+/** The keys whose file on disk holds a look from this run, which {@link lastSeen} may have dropped. */
+const savedThisRun = new Set<string>();
 
 /** Hash a file's content, or its size and change time past {@link MAX_HASHED_BYTES}. */
 async function contentDigest(
@@ -384,7 +388,13 @@ async function lastLookAt(key: string): Promise<LastLook | undefined> {
   const saved = await readSavedLook(lookFile(key));
   if (!saved) return undefined;
   const { home, agentName, sessionId, files } = saved;
-  return { look: 0, snapshot: new Map(files), owner: { home, agentName, sessionId }, onDisk: true };
+  return {
+    look: 0,
+    snapshot: new Map(files),
+    owner: { home, agentName, sessionId },
+    onDisk: true,
+    ...(savedThisRun.has(key) ? {} : { fromEarlierRun: true }),
+  };
 }
 
 /** How many looks have started, so a look knows whether a later one was already remembered. */
@@ -403,12 +413,14 @@ const saving = new Map<string, Promise<void>>();
  *
  * @param owner - The agent home, and the agent and chat the look is taken for.
  * @param parts - Fixed setup names relative to this home, supplied by the runtime.
- * @param record - Saves the changed paths and answers whether they were saved.
+ * @param record - Saves the changed paths and answers whether they were saved. Its second argument
+ *   is set when the look compared with came from an earlier run: whose that look was. Nobody was
+ *   watching since, so who made the change is not known.
  */
 export async function observeOwnFolder(
   owner: LookOwner,
   parts: readonly string[],
-  record: (changed: string[]) => Promise<boolean>
+  record: (changed: string[], earlierRun?: LookOwner) => Promise<boolean>
 ): Promise<void> {
   const look = (looks += 1);
   const { home } = owner;
@@ -420,7 +432,8 @@ export async function observeOwnFolder(
     // A look that started later was remembered first: this one is out of date.
     if (before && before.look > look) return;
     const changed = before ? changedPaths(before.snapshot, now) : [];
-    if (changed.length > 0 && !(await record(changed))) return;
+    const earlierRun = before?.fromEarlierRun ? before.owner : undefined;
+    if (changed.length > 0 && !(await record(changed, earlierRun))) return;
     const same =
       before?.onDisk === true &&
       changed.length === 0 &&
@@ -435,6 +448,7 @@ export async function observeOwnFolder(
         ...owner,
         files: [...now],
       }));
+    if (onDisk) savedThisRun.add(key);
     lastSeen.delete(key);
     lastSeen.set(key, { look, snapshot: now, owner, onDisk });
     if (lastSeen.size > MEMORY) lastSeen.delete(lastSeen.keys().next().value!);
@@ -456,4 +470,5 @@ export async function observeOwnFolder(
  */
 export function resetOwnFolderWatch(): void {
   lastSeen.clear();
+  savedThisRun.clear();
 }

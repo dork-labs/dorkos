@@ -11,6 +11,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { ActivityItem } from '@dorkos/shared/activity-schemas';
+import { logger } from '../../../../../lib/logger.js';
 import { ActivityService } from '../../../../record/activity/activity-service.js';
 import { saveFullAction } from '../../../../core/turn-power/full-autonomy.js';
 import {
@@ -65,6 +66,7 @@ beforeEach(() => {
 afterEach(() => {
   setOwnFolderWriter(undefined);
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   fs.rmSync(home, { recursive: true, force: true });
   fs.rmSync(dorkHome, { recursive: true, force: true });
 });
@@ -182,33 +184,75 @@ describe('after a restart', () => {
 
   it.each([
     ['at startup', () => noteChangesSinceLastRun()],
-    ['at the next launch', () => noteOwnFolderChanges(watch(), 'launch')],
-  ])('logs a change from a turn the server did not outlive, once, %s', async (_when, look) => {
+    ['at the next launch', () => noteOwnFolderChanges({ ...watch(), sessionId: 'b' }, 'launch')],
+    ['at a turn’s end', () => noteOwnFolderChanges({ ...watch(), sessionId: 'b' }, 'turn-end')],
+  ])('logs a change nobody saw once, by DorkOS and not the agent, %s', async (_when, look) => {
     await noteOwnFolderChanges(watch(), 'launch');
     write('.mcp.json', '{}');
     restart();
+    failing = 1;
+    await look();
+    expect(rows).toEqual([]);
+    // The line was not saved, so the next look finds the change again and still can't tell who.
     await look();
     restart();
     await noteChangesSinceLastRun();
     await noteOwnFolderChanges(watch(), 'launch');
     expect(rows).toEqual([
       expect.objectContaining({
+        eventType: 'agent.setup_changed',
+        actorType: 'system',
+        actorId: null,
+        actorLabel: 'DorkOS',
+        summary:
+          'Media Manager’s folder setup changed while DorkOS wasn’t watching. ' +
+          'DorkOS can’t tell who changed it.',
+        resourceLabel: 'folder setup changed: .mcp.json',
+        linkPath: null,
+        metadata: expect.objectContaining({ agentPath: home, lastLookSessionId: 'chat-1' }),
+      }),
+    ]);
+    // The audit log takes a row's chat as the source of the action.
+    expect(rows[0]!.metadata).not.toHaveProperty('sessionId');
+  });
+
+  it('names the agent again for a change after this run’s first look', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    restart();
+    await noteChangesSinceLastRun();
+    write('.mcp.json', '{}');
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(rows).toEqual([
+      expect.objectContaining({
+        actorType: 'agent',
         actorId: home,
-        actorLabel: 'Media Manager',
         resourceLabel: 'changed its own folder setup: .mcp.json',
-        metadata: expect.objectContaining({ sessionId: 'chat-1' }),
       }),
     ]);
   });
 
-  it('names the agent by the home it is registered under, though that is a link', async () => {
+  it('names the agent when this run’s look had to be read back from disk', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    // Enough other looks to push this home's out of memory; each one logs that it is the first.
+    vi.spyOn(logger, 'info').mockImplementation(() => {});
+    await Promise.all(
+      Array.from({ length: 1_000 }, (_, i) =>
+        observeOwnFolder(watch(), [`p${i}`], async () => true)
+      )
+    );
+    write('.mcp.json', '{}');
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+  });
+
+  it('gives the folder as the agent is registered, though that is a link', async () => {
     const alias = path.join(dorkHome, 'alias');
     fs.symlinkSync(home, alias, 'junction');
     await noteOwnFolderChanges({ ...watch(), home: alias }, 'launch');
     write('.mcp.json', '{}');
     restart();
     await noteChangesSinceLastRun();
-    expect(rows.map((row) => row.actorId)).toEqual([alias]);
+    expect(rows.map((row) => row.metadata?.agentPath)).toEqual([alias]);
   });
 
   it('names the chat that looked last, though nothing had changed when it looked', async () => {
@@ -217,7 +261,7 @@ describe('after a restart', () => {
     write('.mcp.json', '{}');
     restart();
     await noteChangesSinceLastRun();
-    expect(rows.map((row) => row.metadata?.sessionId)).toEqual(['chat-2']);
+    expect(rows.map((row) => row.metadata?.lastLookSessionId)).toEqual(['chat-2']);
   });
 
   it('repeats a line rather than losing it when the server ends before the look is saved', async () => {
@@ -237,7 +281,10 @@ describe('after a restart', () => {
     fs.writeFileSync(file!, before);
     restart();
     await noteChangesSinceLastRun();
-    expect(saved).toEqual(Array(2).fill('changed its own folder setup: .mcp.json'));
+    expect(saved).toEqual([
+      'changed its own folder setup: .mcp.json',
+      'folder setup changed: .mcp.json',
+    ]);
   });
 
   it('keeps a change whose line was not saved before the restart', async () => {
@@ -247,7 +294,7 @@ describe('after a restart', () => {
     await noteOwnFolderChanges(watch(), 'turn-end');
     restart();
     await noteChangesSinceLastRun();
-    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+    expect(did()).toEqual(['folder setup changed: .mcp.json']);
   });
 
   it.each(['{"home":', '{}', ''])('takes a new look when the saved one reads %j', async (body) => {
@@ -260,7 +307,7 @@ describe('after a restart', () => {
     write('.mcp.json', '{}');
     restart();
     await noteChangesSinceLastRun();
-    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+    expect(did()).toEqual(['folder setup changed: .mcp.json']);
   });
 
   it('writes nothing on a first start, or on one where nothing changed', async () => {
@@ -283,7 +330,7 @@ describe('after a restart', () => {
     fs.renameSync(away, home);
     write('.mcp.json', '{}');
     await noteChangesSinceLastRun();
-    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+    expect(did()).toEqual(['folder setup changed: .mcp.json']);
   });
 
   it('still logs when a look can’t be saved', async () => {
