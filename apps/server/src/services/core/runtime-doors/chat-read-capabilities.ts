@@ -177,6 +177,13 @@ const listRefusals = ownRefusals({
     detail: 'Unknown runtime: {runtime}',
     when: 'a query value is not valid, no such runtime runs here, or the cursor was not given by this list for this caller',
   },
+  // A blank name fills no placeholder, so the hand route's words for one are written out.
+  LIST_BLANK_RUNTIME: {
+    status: 400,
+    code: 'invalid_request',
+    detail: 'Unknown runtime: ',
+    when: 'the runtime is blank',
+  },
 });
 
 /** The chat read doors, joined to the window doors' domain. */
@@ -214,7 +221,9 @@ export const chatReadCapabilities: readonly CapabilityDefinition[] = [
       const work = controlOf();
       const answer = await orUnexpectedFault('sessions.list', () => work.list(input, context));
       if (!('refused' in answer)) return answer;
-      if (answer.refused === 'unknown-runtime') throw listRefusals.refuse('LIST_UNKNOWN_RUNTIME');
+      if (answer.refused === 'unknown-runtime') {
+        throw listRefusals.refuse(input.runtime ? 'LIST_UNKNOWN_RUNTIME' : 'LIST_BLANK_RUNTIME');
+      }
       throw chatDetailRefusalError(answer);
     },
   }),

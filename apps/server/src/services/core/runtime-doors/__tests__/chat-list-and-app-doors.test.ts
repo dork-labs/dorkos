@@ -12,6 +12,7 @@ import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
+import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
@@ -158,7 +159,7 @@ describe.each(LIST_DOORS)('a folder’s chats, through %s', (_door, list) => {
     runtime.listSessions.mockClear();
     const res = await list({ cursor: nextCursor }).set(AGENT);
     expect(res.status).toBe(400);
-    expect(res.body.code).toBe('invalid_request');
+    expect(res.body).toMatchObject({ code: 'invalid_request', detail: INVALID_CURSOR_DETAIL });
     expect(runtime.listSessions).not.toHaveBeenCalled();
     expect(ids(await list({ cursor: nextCursor }))).toEqual([WORK]);
   });
@@ -176,6 +177,9 @@ describe.each(LIST_DOORS)('a folder’s chats, through %s', (_door, list) => {
       code: 'invalid_request',
       detail: 'Unknown runtime: nope',
     });
+    const blank = await list({ runtime: '' });
+    expect(blank.status).toBe(400);
+    expect(blank.body).toMatchObject({ code: 'invalid_request', detail: 'Unknown runtime: ' });
   });
 });
 
@@ -238,6 +242,49 @@ describe.each(APP_DOORS)('a tool server’s app, through %s', (_door, open) => {
     expect(res.body).toMatchObject({ code, detail });
   });
 });
+
+describe.each(APP_DOORS)(
+  'who may open a tool server’s app, by the session routes’ own rule, through %s',
+  (_door, open) => {
+    /** Refused by the address check, which runs only once the chat may be read. */
+    const PAST_THE_RULE = { serverName: 'made-up', uri: 'https://made-up.example' };
+    const reaches = async (call: Promise<{ status: number; body: { code: string } }>) => {
+      const { status, body } = await call;
+      if (status === 404) expect(body.code).toBe('session_not_found');
+      else expect(status).toBe(400);
+      return status === 400;
+    };
+
+    beforeEach(() => {
+      // Building the session routes hands the door its real work again.
+      createSessionRoutes();
+    });
+
+    it('lets the person open any chat’s, and an agent only agent work’s', async () => {
+      expect(await reaches(open(PRIVATE, PAST_THE_RULE))).toBe(true);
+      expect(await reaches(open(WORK, PAST_THE_RULE).set(AGENT))).toBe(true);
+      expect(await reaches(open(PRIVATE, PAST_THE_RULE).set(AGENT))).toBe(false);
+    });
+
+    it('lets a key bound to its chats open only theirs', async () => {
+      installPrograms(
+        [{ id: 'key-own', row: { reach: 'own' } }],
+        [{ callerKey: 'program:key-own', sessionId: WORK }]
+      );
+      keyId = 'key-own';
+      expect(await reaches(open(WORK, PAST_THE_RULE))).toBe(true);
+      expect(await reaches(open(PRIVATE, PAST_THE_RULE))).toBe(false);
+    });
+
+    it('hides a chat still being started, even from the person', async () => {
+      initSessionVisibility(
+        () => new Map(),
+        (all) => new Set(all.filter((id) => id === WORK))
+      );
+      expect(await reaches(open(WORK, PAST_THE_RULE))).toBe(false);
+    });
+  }
+);
 
 describe('a fault neither door expected', () => {
   it('answers the fixed sentence and logs the error’s class, never its words', async () => {

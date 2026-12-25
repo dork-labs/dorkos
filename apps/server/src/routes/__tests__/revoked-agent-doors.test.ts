@@ -29,6 +29,7 @@ import {
   chatWindowDomain,
   setChatWindowControl,
 } from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import { setAppResourceControl } from '../../services/core/runtime-doors/chat-doors/chat-app-resource-capability.js';
 import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
 import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
@@ -49,6 +50,7 @@ setChatWindowControl({
   pendingInteractions: ran,
   reportStreamHealth: ran,
 });
+setAppResourceControl({ mayReadChat: () => true, read: ran });
 const server = listeningServer(
   honoGroupListener(
     [
@@ -109,6 +111,12 @@ describe('a revoked agent on the moved doors', () => {
       'post',
       '/api/sessions/00000000-0000-4000-8000-000000000001/stream-health',
       { kind: 'silent-turn', silentMs: 1, lastSeq: 0, connectionState: 'connected' },
+    ],
+    // A tool server's app, which the server opens a client to read.
+    [
+      'post',
+      '/api/sessions/00000000-0000-4000-8000-000000000001/mcp-app/resource',
+      { serverName: 'made-up', uri: 'ui://made-up' },
     ],
     ['delete', '/api/terminal/t-1', {}],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
