@@ -224,6 +224,11 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner of this DorkOS can confirm this setting.',
   'Only a person can give a connection this setting.',
   'Only the owner of this DorkOS can give a connection this setting.',
+  // Unlinking the DorkOS account and the DorkOS model setup, inside the `front-door` bar's own
+  // subjects (`lib/http/front-door-bar.ts`), as their hand routes say them.
+  'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
+  'Only the owner of this DorkOS can unlink this computer from its DorkOS account.',
+  'Only the owner can change model settings.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
