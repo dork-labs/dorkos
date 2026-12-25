@@ -4,6 +4,10 @@ covers:
   - "feat(api): remote access and a connection's event subscriptions move onto the capability mount (DOR-4978, DOR-5520)"
   - "fix(api): turning remote access off finds the tunnel first, and a connection's event source counts as outside text (DOR-4978)"
   - "fix(api): a connection's notification doors answer the connector store's 503 first, like every other connection door (DOR-4978)"
+  - 'feat(api): a capability can hold "Confirm it''s you" through the hand routes'' own hold helpers and answer its route''s own 400; spending writes move onto the mount (DOR-4978)'
+  - "fix(api): a step-up hold keeps only the input's hash; spending writes pin every caller kind (DOR-4978)"
+  - 'feat(api): a capability can require a person at this computer in its own words; the backups list moves onto the mount (DOR-4978)'
+  - "fix(client): the backups list reads the mount's answer as its own shape (DOR-4978)"
 ---
 
 ### Changed
