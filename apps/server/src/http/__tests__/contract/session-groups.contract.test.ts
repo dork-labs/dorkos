@@ -871,7 +871,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${fresh()}/mcp-app/resource`,
     body: { serverName: 's', uri: 'ui://x' },
-    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: MOUNT_SESSION_NOT_FOUND },
   },
 
   // ---- stopping --------------------------------------------------------------

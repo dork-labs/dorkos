@@ -2,7 +2,7 @@
  * What the chat read doors on the capability mount do on this computer
  * (`services/core/runtime-doors/chat-read-capabilities.ts`, DOR-4978): the
  * bodies of the hand routes `GET /api/sessions/:id` and `GET /api/sessions/recent`,
- * moved. `routes/sessions.ts` wires it.
+ * moved, and the folder list `GET /api/sessions` (`session-lists.ts`). `routes/sessions.ts` wires it.
  *
  * @module routes/session-read-control
  */
@@ -11,6 +11,7 @@ import type {
   ChatReadControl,
   ChatReadRefusal,
 } from '../services/core/runtime-doors/chat-read-capabilities.js';
+import type { ChatDetailRefusal } from '../services/core/runtime-doors/chat-detail-capabilities.js';
 import { boundaryRefusal } from '../lib/route-utils.js';
 import { BoundaryError } from '../lib/boundary.js';
 import type { CallerPrincipal } from '../lib/caller-principal.js';
@@ -44,6 +45,7 @@ import { openingExtensionStart } from '../services/runs/extension-start/opening.
 import { readerFor } from '../services/record/audit/audit-capabilities.js';
 import { auditTrail } from '../services/record/audit/audit-trail.js';
 import { readableSessionIds } from '../services/record/audit/session-visibility.js';
+import { listFolderChats } from './session-lists.js';
 import { touchedSinceKeeper } from './session-touch-handler.js';
 import type { SessionRouteDeps } from './sessions.js';
 
@@ -65,7 +67,7 @@ function thrownRefusal(err: unknown): ChatReadRefusal | undefined {
 }
 
 /** A folder the boundary refused, as the refusal `boundaryRefusal`'s problem said it. */
-async function outsideRefusal(cwd: string): Promise<ChatReadRefusal | undefined> {
+async function outsideRefusal(cwd: string | undefined): Promise<ChatDetailRefusal | undefined> {
   const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
   if (!outside) return undefined;
   if (outside.code === 'outside_boundary') return { refused: 'outside-boundary' };
@@ -209,6 +211,14 @@ export function sessionReadControl(
       overlayStoredSettings(page.items, runtimeRegistry);
       applySessionOriginOverlays(page.items, sessionOriginResolvers(deps));
       return { sessions: page.items, nextCursor: page.nextCursor, agentActivity, warnings };
+    },
+    async list(query, context) {
+      const outside = await outsideRefusal(query.cwd);
+      if (outside) return outside;
+      if (query.runtime !== undefined && !runtimeRegistry.has(query.runtime)) {
+        return { refused: 'unknown-runtime' };
+      }
+      return listFolderChats(deps, query, readerFor({ accounts: auditTrail()?.accounts }, context));
     },
   };
 }

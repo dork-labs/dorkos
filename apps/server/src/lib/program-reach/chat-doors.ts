@@ -141,7 +141,7 @@ export const SEAT_DOORS: readonly ChatDoor[] = [
   // Every route under a chat id, whichever router serves it: the session
   // routes, the capability routes (`runs.chat_runs` and the rest) and the SSE stream.
   { door: 'ALL /api/sessions/:chat/*', answer: 'seat' },
-  // The list itself filters to the caller's seated chats (`routes/session-lists.ts`).
+  // The list itself filters to the caller's seated chats (`sessions.list`).
   { door: 'GET /api/sessions', answer: 'seat' },
 ];
 
@@ -205,6 +205,7 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.get_limit_history': SEAT_BY_ID,
   'sessions.get_runtime_type': SEAT_BY_ID,
   'sessions.get_settings': SEAT_BY_ID,
+  'sessions.read_app_resource': SEAT_BY_ID,
   'sessions.report_stream_health': SEAT_BY_ID,
   'sessions.runtime_move_targets': SEAT_BY_ID,
   'sessions.stop_task': SEAT_BY_ID,
@@ -391,6 +392,7 @@ export const NOT_CHAT_CAPABILITIES: Readonly<Record<string, string>> = {
   'audit.get': READS_AS_ITS_READER,
   'audit.account_timeline': READS_AS_ITS_READER,
   'link.resolve': READS_AS_ITS_READER,
+  'sessions.list': READS_AS_ITS_READER,
   'runtimes.read_account_usage_breakdown': READS_AS_ITS_READER,
   'runtime-control.release': LEASE_HOLDER,
   'runtime-control.cancel': LEASE_HOLDER,
