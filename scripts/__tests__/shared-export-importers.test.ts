@@ -41,6 +41,8 @@ const TYPE_ONLY_KEYS: Record<string, string> = {
 
 /** Server-only keys that stay in `@dorkos/shared`, each with the reason. */
 const SERVER_ONLY_KEYS: Record<string, string> = {
+  'agent-send-schemas':
+    "The public shapes of sending to an agent (spec send-to-an-agent §15.2, DOR-5319): `agent.send`, `runs.get` and `runs.halt`. The command line's `dorkos ask` reads them with step D10; only the server reads them until it lands.",
   'community-administer':
     'Community wire, frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).',
   'community-private-wire':

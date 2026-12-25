@@ -6892,7 +6892,7 @@ export interface paths {
          * Send to an agent
          * @description **Preview.** This operation may change in any release.
          *
-         *     Send words to an agent, named by its id or `dork:agent:` reference. The server picks the chat: the same `conversationKey` from the same caller keeps one conversation; none starts a new one. Answers at once with the run; read its reply with `runs.get`. Send an `idempotencyKey` so a retry starts nothing new.
+         *     Send words to an agent, named by its id or `dork:agent:` reference. The server picks the chat: the same `conversationKey` from the same caller keeps one chat going; none starts a new one. Answers at once with the run; read its reply with `runs.get`. Send an `idempotencyKey` so a retry starts nothing new.
          */
         post: operations["agent.send"];
         delete?: never;

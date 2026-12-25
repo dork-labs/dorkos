@@ -2,6 +2,7 @@
 covers:
   - 'feat(runs): send to an agent directly with POST /api/messages, and read or stop its run by id (DOR-5319)'
   - "fix(runs): the send's censuses, cards and tests follow agent.send, runs.get and runs.halt (DOR-5319)"
+  - "fix(runs): the send's API document, shared-export and closure checks follow D7 (DOR-5319)"
 ---
 
 ### Added

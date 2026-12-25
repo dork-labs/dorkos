@@ -149,7 +149,7 @@ import type {
 import { COMMAND_INTENT_QUEUE_WAIT_MS } from '@dorkos/shared/command-intents';
 import { getMessageQueueStore, type QueuedMessageRecord } from './message-queue-store.js';
 import { queuedLimitsOf } from './message-dispatcher/carried-limits.js';
-import { putPersonFirst } from './message-dispatcher/person-first.js';
+import { putPersonFirst } from './message-dispatcher/join-chat-rows.js';
 import { onProjectorRekey, onProjectorTurnBoundary } from './session-state-projector.js';
 import {
   linkSessionId,
