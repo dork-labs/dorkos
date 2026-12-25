@@ -7,8 +7,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AgentPermissions, PermissionChangedMetadata } from '@dorkos/shared/permissions';
-import { stricterPermissions, type NarrowingContext } from '../arrival-narrowing.js';
+import type { ActionConsent } from '@dorkos/shared/capabilities';
+import {
+  resolvePermission,
+  type AgentPermissions,
+  type PermissionChangedMetadata,
+} from '@dorkos/shared/permissions';
+import {
+  narrowArrivedPermissions,
+  stricterPermissions,
+  type NarrowingContext,
+} from '../arrival-narrowing.js';
 import { PersonSetPermissions } from '../person-set-permissions.js';
 import { personSetFromHistory, seedPersonSetPermissions } from '../person-set-seed.js';
 import { narrowingReader } from '../index.js';
@@ -113,6 +122,114 @@ describe('stricterPermissions', () => {
         config: { preset: 'careful', defaults: { areas: {}, actions: {} } },
       })
     ).toBeUndefined();
+  });
+});
+
+describe('stricterPermissions and one action', () => {
+  const ACTION = 'tasks.delete_task';
+  type States = Record<string, 'allowed' | 'ask' | 'blocked'>;
+
+  /** What the agent gets for the one action, from its file, its person-set record and everyone's entries. */
+  function answer(input: {
+    file?: AgentPermissions;
+    person?: AgentPermissions;
+    everyone?: States;
+    everyoneArea?: States;
+    strangerTurn?: boolean;
+    consent?: ActionConsent;
+  }): string {
+    const config = {
+      preset: 'trusted' as const,
+      defaults: { areas: input.everyoneArea ?? {}, actions: input.everyone ?? {} },
+    };
+    const agent = stricterPermissions(input.file, input.person, {
+      ...context,
+      config,
+      actions: new Map([[ACTION, { tier: 'destructive', area: 'tasks', consent: input.consent }]]),
+    });
+    return resolvePermission({
+      area: 'tasks',
+      actionId: ACTION,
+      tier: 'destructive',
+      config,
+      agent,
+      strangerTurn: input.strangerTurn,
+      consent: input.consent,
+    }).state;
+  }
+
+  it.each([undefined, 'standing-grant', 'third-party-code'] as const)(
+    'applies the stricter answer for every mix of settings (consent: %s)',
+    (consent) => {
+      // Purpose: every mix of area and action entries gives the stricter answer.
+      const states = [undefined, 'allowed', 'ask', 'blocked'] as const;
+      const rank = { allowed: 0, ask: 1, blocked: 2 } as Record<string, number>;
+      const entries = (area?: string, action?: string) =>
+        ({
+          ...(area ? { areas: { tasks: area } } : {}),
+          ...(action ? { actions: { [ACTION]: action } } : {}),
+        }) as AgentPermissions;
+      const pairs = states.flatMap((area) => states.map((action) => ({ area, action })));
+      const mismatches: string[] = [];
+      for (const everyone of pairs) {
+        for (const set of pairs) {
+          for (const strangerTurn of [false, true]) {
+            const person = entries(set.area, set.action);
+            const common = {
+              person,
+              everyone: (everyone.action ? { [ACTION]: everyone.action } : {}) as States,
+              everyoneArea: (everyone.area ? { tasks: everyone.area } : {}) as States,
+              strangerTurn,
+              consent,
+            };
+            // The file as DorkOS wrote it holds exactly what the person set.
+            const before = answer({ ...common, file: person });
+            for (const file of pairs) {
+              const after = answer({ ...common, file: entries(file.area, file.action) });
+              if (rank[after]! < rank[before]!) {
+                mismatches.push(
+                  JSON.stringify({ everyone, set, strangerTurn, file, before, after })
+                );
+              }
+            }
+          }
+        }
+      }
+      expect(mismatches.slice(0, 5)).toEqual([]);
+    }
+  );
+
+  it('keeps a stricter setting from the file', () => {
+    expect(answer({ file: { areas: { tasks: 'ask' } } })).toBe('ask');
+    expect(answer({ file: { areas: { tasks: 'ask' } }, everyone: { [ACTION]: 'allowed' } })).toBe(
+      'ask'
+    );
+    expect(answer({ file: { actions: { [ACTION]: 'blocked' } } })).toBe('blocked');
+  });
+
+  it('holds a newly arrived agent to everyone’s setting for one action', () => {
+    const config = {
+      preset: 'trusted' as const,
+      defaults: { areas: {}, actions: { [ACTION]: 'blocked' as const } },
+    };
+    const { kept } = narrowArrivedPermissions(
+      { areas: { tasks: 'ask' } },
+      { ...context, config, actions: new Map([[ACTION, { tier: 'destructive', area: 'tasks' }]]) }
+    );
+    expect(
+      resolvePermission({
+        area: 'tasks',
+        actionId: ACTION,
+        tier: 'destructive',
+        config,
+        agent: kept,
+      }).state
+    ).toBe('blocked');
+  });
+
+  it('keeps an Allowed a person set for the agent', () => {
+    const person: AgentPermissions = { areas: { tasks: 'allowed' } };
+    expect(answer({ file: person, person, everyone: { [ACTION]: 'blocked' } })).toBe('allowed');
   });
 });
 

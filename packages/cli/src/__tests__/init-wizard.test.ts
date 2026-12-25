@@ -55,7 +55,10 @@ function createTempDir(): string {
 describe('runInitWizard', () => {
   let tmpDir: string;
 
+  // A person's terminal, even when the suite itself runs inside an agent's shell.
   beforeEach(() => {
+    vi.stubEnv('DORKOS_AGENT_TOKEN', '');
+    vi.stubEnv('DORKOS_SESSION_ID', '');
     tmpDir = createTempDir();
     vi.clearAllMocks();
   });

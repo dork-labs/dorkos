@@ -91,6 +91,12 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'ALL /api/extensions/:id/prefs', answer: 'person' },
   { door: 'ALL /api/agent-instructions', answer: 'person' },
   { door: 'ALL /api/agents/:id/instructions', answer: 'person' },
+  { door: 'PATCH /api/agents/current', answer: 'person' },
+  { door: 'PATCH /api/mesh/agents/:id', answer: 'person' },
+  // The rooms the person picked for a mini app.
+  { door: 'ALL /api/extensions/:id/room-access', answer: 'person' },
+  // A report the person sends, which may carry a chat.
+  { door: 'POST /api/feedback', answer: 'person' },
   // Traces of every chat, and the history of what was allowed in them.
   { door: 'ALL /api/debug/*', answer: 'person' },
   { door: 'ALL /api/permissions/history', answer: 'person' },
@@ -254,6 +260,14 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'cloud.get_move': 'person',
   // A mini app's open decisions are the person's Inbox, with the chat each came from.
   'extensions.list_decisions': 'person',
+  // What an agent is told every turn: its files and its persona.
+  'agent.current': 'person',
+  'agent.migrate_persona': 'person',
+  'operator.update_agent': 'person',
+  'operator.get_agent': 'person',
+  'operator.update_agent_boundaries': 'person',
+  'operator.update_agent_config': 'person',
+  'operator.update_agent_execution': 'person',
   'permissions.view_outside_text': 'person',
   'permissions.view_agent_outside_text': 'person',
   'work-graph.record-pr': 'person',
