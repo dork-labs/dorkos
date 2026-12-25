@@ -34,6 +34,7 @@ import {
   setAskApprovals,
 } from '../../services/core/approvals/computer-asks/index.js';
 import { setSpinOffClearApprovals } from '../../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
+import { setNativeCardApprovals } from '../computers/native-card-approvals.js';
 import { familyInputHash } from '../../services/core/approvals/approval-retirement.js';
 import {
   aliasClearedSpinOff,
@@ -258,6 +259,8 @@ export async function wireConnectorEventsAndApprovals(
   setAskApprovals(approvalService);
   // The card a marked chat's spin-off raises to start unmarked (Fewer asks item 12).
   setSpinOffClearApprovals(approvalService, familyInputHash);
+  // Another computer's native asks, shown on Needs you and answered there (W16).
+  setNativeCardApprovals(approvalService);
   // And, across a restart, which chats such a card cleared: each chat's own row says so.
   setClearedStartRecord(spinOffStartRecord(db));
   setChatAliasListener(aliasClearedSpinOff);

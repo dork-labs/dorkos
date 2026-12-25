@@ -15,6 +15,7 @@
 import { expect } from 'vitest';
 import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
 import type { WireCase, WireEnds, WireStart } from '../wire-conformance.js';
+import { TURN_CONTROL_CASES } from './turn-controls.js';
 
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YT01';
 
@@ -43,7 +44,7 @@ async function answered<T>(ends: WireEnds, send: Promise<T>): Promise<T> {
 const answeredWith = (body: unknown) => ({ ok: true, body });
 
 /** W15's start over the wire. */
-export const TURN_CASES: readonly WireCase[] = [
+const START_CASES: readonly WireCase[] = [
   {
     name: 'W15: a start after its copy is accepted, and the computer gets exactly what the home sent',
     async run(runner) {
@@ -104,3 +105,6 @@ export const TURN_CASES: readonly WireCase[] = [
     },
   },
 ];
+
+/** The turn's cases: W15's start, then W16's stop, answer and chats' end. */
+export const TURN_CASES: readonly WireCase[] = [...START_CASES, ...TURN_CONTROL_CASES];

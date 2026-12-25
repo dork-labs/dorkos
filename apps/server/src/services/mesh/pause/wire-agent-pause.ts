@@ -15,6 +15,15 @@ import { getRunRecord, pauseOnComputer, recordStopRequest } from '../../runs/ind
 import { AgentPauseService, initAgentPause } from './agent-pause.js';
 
 /**
+ * Every runtime a pause asks to end the agent's chats: this computer's, and
+ * each forwarding runtime, which ends a chat on another computer by
+ * `sessions.end` (W16).
+ */
+function pauseRuntimes() {
+  return [...runtimeRegistry.listRuntimes(), ...runtimeRegistry.listForwardingRuntimes()];
+}
+
+/**
  * Build, register and return the pause service.
  *
  * @param db - The consolidated database, which holds the pauses in force.
@@ -28,8 +37,9 @@ export function wireAgentPause(
   const pauses = new AgentPauseService({
     db,
     // Read when a pause lands, so every runtime registered by then ends the
-    // agent's sessions from its own records.
-    runtimes: () => runtimeRegistry.listRuntimes(),
+    // agent's sessions from its own records; a chat on another computer through
+    // its forwarding runtime, by `sessions.end` (W16).
+    runtimes: pauseRuntimes,
     onChange: () =>
       eventFanOut.broadcast('agent_pauses_changed', { changedAt: new Date().toISOString() }),
     // Handed in here, so turn code that reaches the pause service never imports the run record.

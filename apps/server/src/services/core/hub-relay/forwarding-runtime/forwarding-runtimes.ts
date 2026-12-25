@@ -224,6 +224,13 @@ export class ForwardingRuntimes {
           .filter((chat) => chat.runtimeType === runtimeType)
           .map((chat) => chat.cwd),
       slots: host.slots,
+      ends: {
+        chats: () => this.home.reports.latest(computerId)?.runs.chats ?? [],
+        connection: () => {
+          const live = this.connection(computerId);
+          return live?.connected ? live : null;
+        },
+      },
       locks: wiring.locks(),
       boundTo: (sessionId) => wiring.boundTo(sessionId),
       offerAsk: (raw) => {

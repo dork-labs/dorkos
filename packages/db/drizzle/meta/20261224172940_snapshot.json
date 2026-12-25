@@ -1,8 +1,8 @@
 {
-  "id": "e08aceb3-e392-42d0-a281-42e96dfe7d5d",
-  "prevId": "c64b579e-9372-413e-bf4d-e533f83effe4",
   "version": "6",
   "dialect": "sqlite",
+  "id": "3410af78-889b-4dfe-b352-8d86f940446e",
+  "prevId": "f35df385-f2cc-44dd-9ce7-d87825c37e0d",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -162,8 +162,8 @@
             "browser_generation",
             "session_id"
           ],
-          "where": "\"browser_attachments\".\"detached_at\" IS NULL AND \"browser_attachments\".\"kind\" = 'session'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"browser_attachments\".\"detached_at\" IS NULL AND \"browser_attachments\".\"kind\" = 'session'"
         },
         "browser_attachments_room": {
           "name": "browser_attachments_room",
@@ -172,53 +172,53 @@
             "browser_generation",
             "room_id"
           ],
-          "where": "\"browser_attachments\".\"detached_at\" IS NULL AND \"browser_attachments\".\"kind\" = 'room'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"browser_attachments\".\"detached_at\" IS NULL AND \"browser_attachments\".\"kind\" = 'room'"
         }
       },
       "foreignKeys": {
         "browser_attachments_owner_author_id_authors_id_fk": {
           "name": "browser_attachments_owner_author_id_authors_id_fk",
           "tableFrom": "browser_attachments",
+          "tableTo": "authors",
           "columnsFrom": [
             "owner_author_id"
           ],
-          "tableTo": "authors",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "browser_attachments_room_id_rooms_id_fk": {
           "name": "browser_attachments_room_id_rooms_id_fk",
           "tableFrom": "browser_attachments",
+          "tableTo": "rooms",
           "columnsFrom": [
             "room_id"
           ],
-          "tableTo": "rooms",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "browser_attachments_browser_id_owner_author_id_browser_generation_browser_instances_browser_id_owner_author_id_browser_generation_fk": {
           "name": "browser_attachments_browser_id_owner_author_id_browser_generation_browser_instances_browser_id_owner_author_id_browser_generation_fk",
           "tableFrom": "browser_attachments",
+          "tableTo": "browser_instances",
           "columnsFrom": [
             "browser_id",
             "owner_author_id",
             "browser_generation"
           ],
-          "tableTo": "browser_instances",
           "columnsTo": [
             "browser_id",
             "owner_author_id",
             "browser_generation"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -349,38 +349,38 @@
           "columns": [
             "profile_id"
           ],
-          "where": "\"browser_instances\".\"status\" IN ('opening', 'running', 'stopping', 'uncertain')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"browser_instances\".\"status\" IN ('opening', 'running', 'stopping', 'uncertain')"
         }
       },
       "foreignKeys": {
         "browser_instances_owner_author_id_authors_id_fk": {
           "name": "browser_instances_owner_author_id_authors_id_fk",
           "tableFrom": "browser_instances",
+          "tableTo": "authors",
           "columnsFrom": [
             "owner_author_id"
           ],
-          "tableTo": "authors",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "browser_instances_profile_id_owner_author_id_browser_profiles_profile_id_owner_author_id_fk": {
           "name": "browser_instances_profile_id_owner_author_id_browser_profiles_profile_id_owner_author_id_fk",
           "tableFrom": "browser_instances",
+          "tableTo": "browser_profiles",
           "columnsFrom": [
             "profile_id",
             "owner_author_id"
           ],
-          "tableTo": "browser_profiles",
           "columnsTo": [
             "profile_id",
             "owner_author_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -496,15 +496,15 @@
         "browser_profiles_owner_author_id_authors_id_fk": {
           "name": "browser_profiles_owner_author_id_authors_id_fk",
           "tableFrom": "browser_profiles",
+          "tableTo": "authors",
           "columnsFrom": [
             "owner_author_id"
           ],
-          "tableTo": "authors",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -573,15 +573,15 @@
         "agent_browser_profile_agents_profile_id_agent_browser_profiles_id_fk": {
           "name": "agent_browser_profile_agents_profile_id_agent_browser_profiles_id_fk",
           "tableFrom": "agent_browser_profile_agents",
+          "tableTo": "agent_browser_profiles",
           "columnsFrom": [
             "profile_id"
           ],
-          "tableTo": "agent_browser_profiles",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1698,15 +1698,15 @@
         "pulse_runs_schedule_id_pulse_schedules_id_fk": {
           "name": "pulse_runs_schedule_id_pulse_schedules_id_fk",
           "tableFrom": "pulse_runs",
+          "tableTo": "pulse_schedules",
           "columnsFrom": [
             "schedule_id"
           ],
-          "tableTo": "pulse_schedules",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3170,8 +3170,8 @@
           "columns": [
             "agent_path"
           ],
-          "where": "\"session_metadata\".\"agent_path\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"session_metadata\".\"agent_path\" IS NOT NULL"
         }
       },
       "foreignKeys": {},
@@ -4474,8 +4474,8 @@
           "columns": [
             "session_id"
           ],
-          "where": "\"extension_start_receipts\".\"state\" IN ('offered', 'consumed')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"extension_start_receipts\".\"state\" IN ('offered', 'consumed')"
         }
       },
       "foreignKeys": {},
@@ -4566,15 +4566,15 @@
         "session_draft_sources_session_id_session_metadata_session_id_fk": {
           "name": "session_draft_sources_session_id_session_metadata_session_id_fk",
           "tableFrom": "session_draft_sources",
+          "tableTo": "session_metadata",
           "columnsFrom": [
             "session_id"
           ],
-          "tableTo": "session_metadata",
           "columnsTo": [
             "session_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5051,15 +5051,15 @@
         "turn_context_parts_turn_context_id_turn_contexts_id_fk": {
           "name": "turn_context_parts_turn_context_id_turn_contexts_id_fk",
           "tableFrom": "turn_context_parts",
+          "tableTo": "turn_contexts",
           "columnsFrom": [
             "turn_context_id"
           ],
-          "tableTo": "turn_contexts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -5697,8 +5697,8 @@
             "relation",
             "to_ref"
           ],
-          "where": "\"relation\" NOT IN ('claims', 'released')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"relation\" NOT IN ('claims', 'released')"
         },
         "work_links_span_unique": {
           "name": "work_links_span_unique",
@@ -5708,8 +5708,8 @@
             "to_ref",
             "recorded_at"
           ],
-          "where": "\"relation\" IN ('claims', 'released')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"relation\" IN ('claims', 'released')"
         },
         "work_links_to_idx": {
           "name": "work_links_to_idx",
@@ -6013,15 +6013,15 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6330,15 +6330,15 @@
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6614,15 +6614,15 @@
         "owner_factors_user_id_user_id_fk": {
           "name": "owner_factors_user_id_user_id_fk",
           "tableFrom": "owner_factors",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6690,15 +6690,15 @@
         "program_callers_key_id_apikey_id_fk": {
           "name": "program_callers_key_id_apikey_id_fk",
           "tableFrom": "program_callers",
+          "tableTo": "apikey",
           "columnsFrom": [
             "key_id"
           ],
-          "tableTo": "apikey",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7065,15 +7065,15 @@
         "agent_connection_attachments_connection_id_connections_id_fk": {
           "name": "agent_connection_attachments_connection_id_connections_id_fk",
           "tableFrom": "agent_connection_attachments",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -7168,15 +7168,15 @@
         "connection_access_levels_connection_id_connections_id_fk": {
           "name": "connection_access_levels_connection_id_connections_id_fk",
           "tableFrom": "connection_access_levels",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -7222,15 +7222,15 @@
         "connection_level_follows_connection_id_connections_id_fk": {
           "name": "connection_level_follows_connection_id_connections_id_fk",
           "tableFrom": "connection_level_follows",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7349,28 +7349,28 @@
         "connection_operation_grants_connection_id_connections_id_fk": {
           "name": "connection_operation_grants_connection_id_connections_id_fk",
           "tableFrom": "connection_operation_grants",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "connection_operation_grants_operation_revision_id_connector_operation_revisions_id_fk": {
           "name": "connection_operation_grants_operation_revision_id_connector_operation_revisions_id_fk",
           "tableFrom": "connection_operation_grants",
+          "tableTo": "connector_operation_revisions",
           "columnsFrom": [
             "operation_revision_id"
           ],
-          "tableTo": "connector_operation_revisions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7570,8 +7570,8 @@
             "provider_instance_id",
             "external_account_ref"
           ],
-          "where": "\"connections\".\"removed_at\" IS NULL",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"connections\".\"removed_at\" IS NULL"
         },
         "connections_toolkit_idx": {
           "name": "connections_toolkit_idx",
@@ -7585,15 +7585,15 @@
         "connections_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connections_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connections",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7765,15 +7765,15 @@
         "connector_operation_revisions_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_operation_revisions_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_operation_revisions",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7971,15 +7971,15 @@
         "session_connection_overrides_connection_id_connections_id_fk": {
           "name": "session_connection_overrides_connection_id_connections_id_fk",
           "tableFrom": "session_connection_overrides",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -8137,28 +8137,28 @@
         "connector_event_bindings_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_event_bindings_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_event_bindings",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_event_bindings_definition_id_connector_event_definitions_id_fk": {
           "name": "connector_event_bindings_definition_id_connector_event_definitions_id_fk",
           "tableFrom": "connector_event_bindings",
+          "tableTo": "connector_event_definitions",
           "columnsFrom": [
             "definition_id"
           ],
-          "tableTo": "connector_event_definitions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8333,15 +8333,15 @@
         "connector_event_definitions_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_event_definitions_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_event_definitions",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8521,28 +8521,28 @@
         "connector_event_inbox_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_event_inbox_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_event_inbox",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_event_inbox_subscription_id_connector_event_subscriptions_id_fk": {
           "name": "connector_event_inbox_subscription_id_connector_event_subscriptions_id_fk",
           "tableFrom": "connector_event_inbox",
+          "tableTo": "connector_event_subscriptions",
           "columnsFrom": [
             "subscription_id"
           ],
-          "tableTo": "connector_event_subscriptions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8593,15 +8593,15 @@
         "connector_event_provider_settings_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_event_provider_settings_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_event_provider_settings",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8690,15 +8690,15 @@
         "connector_event_receipts_inbox_id_connector_event_inbox_id_fk": {
           "name": "connector_event_receipts_inbox_id_connector_event_inbox_id_fk",
           "tableFrom": "connector_event_receipts",
+          "tableTo": "connector_event_inbox",
           "columnsFrom": [
             "inbox_id"
           ],
-          "tableTo": "connector_event_inbox",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8878,41 +8878,41 @@
         "connector_event_subscriptions_connection_id_connections_id_fk": {
           "name": "connector_event_subscriptions_connection_id_connections_id_fk",
           "tableFrom": "connector_event_subscriptions",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "connector_event_subscriptions_definition_id_connector_event_definitions_id_fk": {
           "name": "connector_event_subscriptions_definition_id_connector_event_definitions_id_fk",
           "tableFrom": "connector_event_subscriptions",
+          "tableTo": "connector_event_definitions",
           "columnsFrom": [
             "definition_id"
           ],
-          "tableTo": "connector_event_definitions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_event_subscriptions_binding_id_connector_event_bindings_id_fk": {
           "name": "connector_event_subscriptions_binding_id_connector_event_bindings_id_fk",
           "tableFrom": "connector_event_subscriptions",
+          "tableTo": "connector_event_bindings",
           "columnsFrom": [
             "binding_id"
           ],
-          "tableTo": "connector_event_bindings",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8957,15 +8957,15 @@
         "connector_event_app_routes_subscription_id_connector_event_subscriptions_id_fk": {
           "name": "connector_event_app_routes_subscription_id_connector_event_subscriptions_id_fk",
           "tableFrom": "connector_event_app_routes",
+          "tableTo": "connector_event_subscriptions",
           "columnsFrom": [
             "subscription_id"
           ],
-          "tableTo": "connector_event_subscriptions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9161,15 +9161,15 @@
         "connector_agent_requests_review_request_id_connector_review_requests_id_fk": {
           "name": "connector_agent_requests_review_request_id_connector_review_requests_id_fk",
           "tableFrom": "connector_agent_requests",
+          "tableTo": "connector_review_requests",
           "columnsFrom": [
             "review_request_id"
           ],
-          "tableTo": "connector_review_requests",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9579,41 +9579,41 @@
         "connector_usage_attempts_connection_id_connections_id_fk": {
           "name": "connector_usage_attempts_connection_id_connections_id_fk",
           "tableFrom": "connector_usage_attempts",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_usage_attempts_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_usage_attempts_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_usage_attempts",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_usage_attempts_operation_revision_id_connector_operation_revisions_id_fk": {
           "name": "connector_usage_attempts_operation_revision_id_connector_operation_revisions_id_fk",
           "tableFrom": "connector_usage_attempts",
+          "tableTo": "connector_operation_revisions",
           "columnsFrom": [
             "operation_revision_id"
           ],
-          "tableTo": "connector_operation_revisions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9707,15 +9707,15 @@
         "connector_usage_terminal_receipts_attempt_id_connector_usage_attempts_attempt_id_fk": {
           "name": "connector_usage_terminal_receipts_attempt_id_connector_usage_attempts_attempt_id_fk",
           "tableFrom": "connector_usage_terminal_receipts",
+          "tableTo": "connector_usage_attempts",
           "columnsFrom": [
             "attempt_id"
           ],
-          "tableTo": "connector_usage_attempts",
           "columnsTo": [
             "attempt_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9754,15 +9754,15 @@
         "connector_reconciliation_agents_preview_id_connector_reconciliation_previews_id_fk": {
           "name": "connector_reconciliation_agents_preview_id_connector_reconciliation_previews_id_fk",
           "tableFrom": "connector_reconciliation_agents",
+          "tableTo": "connector_reconciliation_previews",
           "columnsFrom": [
             "preview_id"
           ],
-          "tableTo": "connector_reconciliation_previews",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -9807,28 +9807,28 @@
         "connector_reconciliation_candidates_preview_id_connector_reconciliation_previews_id_fk": {
           "name": "connector_reconciliation_candidates_preview_id_connector_reconciliation_previews_id_fk",
           "tableFrom": "connector_reconciliation_candidates",
+          "tableTo": "connector_reconciliation_previews",
           "columnsFrom": [
             "preview_id"
           ],
-          "tableTo": "connector_reconciliation_previews",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "connector_reconciliation_candidates_operation_revision_id_connector_operation_revisions_id_fk": {
           "name": "connector_reconciliation_candidates_operation_revision_id_connector_operation_revisions_id_fk",
           "tableFrom": "connector_reconciliation_candidates",
+          "tableTo": "connector_operation_revisions",
           "columnsFrom": [
             "operation_revision_id"
           ],
-          "tableTo": "connector_operation_revisions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -9882,28 +9882,28 @@
         "connector_reconciliation_defaults_preview_id_connector_reconciliation_previews_id_fk": {
           "name": "connector_reconciliation_defaults_preview_id_connector_reconciliation_previews_id_fk",
           "tableFrom": "connector_reconciliation_defaults",
+          "tableTo": "connector_reconciliation_previews",
           "columnsFrom": [
             "preview_id"
           ],
-          "tableTo": "connector_reconciliation_previews",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "connector_reconciliation_defaults_operation_revision_id_connector_operation_revisions_id_fk": {
           "name": "connector_reconciliation_defaults_operation_revision_id_connector_operation_revisions_id_fk",
           "tableFrom": "connector_reconciliation_defaults",
+          "tableTo": "connector_operation_revisions",
           "columnsFrom": [
             "operation_revision_id"
           ],
-          "tableTo": "connector_operation_revisions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -10023,28 +10023,28 @@
         "connector_reconciliation_previews_connection_id_connections_id_fk": {
           "name": "connector_reconciliation_previews_connection_id_connections_id_fk",
           "tableFrom": "connector_reconciliation_previews",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_reconciliation_previews_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_reconciliation_previews_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_reconciliation_previews",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10384,41 +10384,41 @@
         "connector_authentication_flows_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_authentication_flows_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_authentication_flows",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_authentication_flows_reconnect_connection_id_connections_id_fk": {
           "name": "connector_authentication_flows_reconnect_connection_id_connections_id_fk",
           "tableFrom": "connector_authentication_flows",
+          "tableTo": "connections",
           "columnsFrom": [
             "reconnect_connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_authentication_flows_result_connection_id_connections_id_fk": {
           "name": "connector_authentication_flows_result_connection_id_connections_id_fk",
           "tableFrom": "connector_authentication_flows",
+          "tableTo": "connections",
           "columnsFrom": [
             "result_connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10624,28 +10624,28 @@
         "connector_managed_authority_outbox_connection_id_connections_id_fk": {
           "name": "connector_managed_authority_outbox_connection_id_connections_id_fk",
           "tableFrom": "connector_managed_authority_outbox",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "connector_managed_authority_outbox_provider_instance_id_connector_provider_instances_id_fk": {
           "name": "connector_managed_authority_outbox_provider_instance_id_connector_provider_instances_id_fk",
           "tableFrom": "connector_managed_authority_outbox",
+          "tableTo": "connector_provider_instances",
           "columnsFrom": [
             "provider_instance_id"
           ],
-          "tableTo": "connector_provider_instances",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10767,15 +10767,15 @@
         "connector_managed_receipt_recoveries_attempt_id_connector_usage_attempts_attempt_id_fk": {
           "name": "connector_managed_receipt_recoveries_attempt_id_connector_usage_attempts_attempt_id_fk",
           "tableFrom": "connector_managed_receipt_recoveries",
+          "tableTo": "connector_usage_attempts",
           "columnsFrom": [
             "attempt_id"
           ],
-          "tableTo": "connector_usage_attempts",
           "columnsTo": [
             "attempt_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10855,15 +10855,15 @@
         "connector_managed_usage_mirrors_attempt_id_connector_usage_attempts_attempt_id_fk": {
           "name": "connector_managed_usage_mirrors_attempt_id_connector_usage_attempts_attempt_id_fk",
           "tableFrom": "connector_managed_usage_mirrors",
+          "tableTo": "connector_usage_attempts",
           "columnsFrom": [
             "attempt_id"
           ],
-          "tableTo": "connector_usage_attempts",
           "columnsTo": [
             "attempt_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10981,8 +10981,8 @@
             "install_real_path",
             "service"
           ],
-          "where": "\"revoked_at\" is null",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"revoked_at\" is null"
         },
         "extension_connection_approvals_connection_idx": {
           "name": "extension_connection_approvals_connection_idx",
@@ -10996,15 +10996,15 @@
         "extension_connection_approvals_connection_id_connections_id_fk": {
           "name": "extension_connection_approvals_connection_id_connections_id_fk",
           "tableFrom": "extension_connection_approvals",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11100,8 +11100,8 @@
             "agent_id",
             "connection_id"
           ],
-          "where": "\"revoked_at\" is null",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"revoked_at\" is null"
         },
         "connection_grant_exclusions_connection_idx": {
           "name": "connection_grant_exclusions_connection_idx",
@@ -11115,15 +11115,15 @@
         "connection_grant_exclusions_connection_id_connections_id_fk": {
           "name": "connection_grant_exclusions_connection_id_connections_id_fk",
           "tableFrom": "connection_grant_exclusions",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11214,8 +11214,8 @@
             "connection_id",
             "scope"
           ],
-          "where": "\"revoked_at\" is null",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"revoked_at\" is null"
         },
         "connection_agent_allowances_connection_idx": {
           "name": "connection_agent_allowances_connection_idx",
@@ -11229,15 +11229,15 @@
         "connection_agent_allowances_connection_id_connections_id_fk": {
           "name": "connection_agent_allowances_connection_id_connections_id_fk",
           "tableFrom": "connection_agent_allowances",
+          "tableTo": "connections",
           "columnsFrom": [
             "connection_id"
           ],
-          "tableTo": "connections",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11673,16 +11673,16 @@
             "kind",
             "natural_key"
           ],
-          "where": "\"retired_at\" is null",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"retired_at\" is null"
         },
         "authors_handle_unique": {
           "name": "authors_handle_unique",
           "columns": [
             "lower(\"handle\")"
           ],
-          "where": "\"handle\" is not null",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"handle\" is not null"
         }
       },
       "foreignKeys": {},
@@ -11888,15 +11888,15 @@
         "canvas_documents_room_id_rooms_id_fk": {
           "name": "canvas_documents_room_id_rooms_id_fk",
           "tableFrom": "canvas_documents",
+          "tableTo": "rooms",
           "columnsFrom": [
             "room_id"
           ],
-          "tableTo": "rooms",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -12060,25 +12060,25 @@
             "room_id",
             "created_at"
           ],
-          "where": "\"entry_id\" IS NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"entry_id\" IS NULL"
         }
       },
       "foreignKeys": {
         "room_attachments_entry_fk": {
           "name": "room_attachments_entry_fk",
           "tableFrom": "room_attachments",
+          "tableTo": "room_entries",
           "columnsFrom": [
             "room_id",
             "entry_id"
           ],
-          "tableTo": "room_entries",
           "columnsTo": [
             "room_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -12355,8 +12355,8 @@
             "timeline_band",
             "timeline_pos"
           ],
-          "where": "\"timeline_band\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"timeline_band\" IS NOT NULL"
         },
         "room_entries_room_id_entry_id_unique": {
           "name": "room_entries_room_id_entry_id_unique",
@@ -12372,8 +12372,8 @@
             "room_id",
             "source_key"
           ],
-          "where": "\"source_key\" IS NOT NULL",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"source_key\" IS NOT NULL"
         },
         "idx_room_entries_id": {
           "name": "idx_room_entries_id",
@@ -12397,8 +12397,8 @@
             "thread_root_entry_id",
             "seq"
           ],
-          "where": "\"thread_root_entry_id\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"thread_root_entry_id\" IS NOT NULL"
         },
         "idx_room_entries_author_room": {
           "name": "idx_room_entries_author_room",
@@ -12476,17 +12476,17 @@
         "room_entry_reactions_entry_fk": {
           "name": "room_entry_reactions_entry_fk",
           "tableFrom": "room_entry_reactions",
+          "tableTo": "room_entries",
           "columnsFrom": [
             "room_id",
             "entry_id"
           ],
-          "tableTo": "room_entries",
           "columnsTo": [
             "room_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -12610,15 +12610,15 @@
         "room_repos_room_id_rooms_id_fk": {
           "name": "room_repos_room_id_rooms_id_fk",
           "tableFrom": "room_repos",
+          "tableTo": "rooms",
           "columnsFrom": [
             "room_id"
           ],
-          "tableTo": "rooms",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -12864,8 +12864,8 @@
           "columns": [
             "slug"
           ],
-          "where": "\"kind\" = 'channel' AND \"archived\" = 0",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"kind\" = 'channel' AND \"archived\" = 0"
         },
         "rooms_well_known_unique": {
           "name": "rooms_well_known_unique",
@@ -12879,8 +12879,8 @@
           "columns": [
             "dm_member_key"
           ],
-          "where": "\"kind\" = 'dm' AND \"dm_member_key\" IS NOT NULL",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"kind\" = 'dm' AND \"dm_member_key\" IS NOT NULL"
         }
       },
       "foreignKeys": {},
@@ -13049,8 +13049,8 @@
             "document_id",
             "route_id"
           ],
-          "where": "\"status\" in ('pending', 'waiting')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"status\" in ('pending', 'waiting')"
         },
         "canvas_doc_batches_active_unique": {
           "name": "canvas_doc_batches_active_unique",
@@ -13058,8 +13058,8 @@
             "document_id",
             "route_id"
           ],
-          "where": "\"status\" in ('accepted', 'dispatching', 'turn_started', 'in_doubt')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"status\" in ('accepted', 'dispatching', 'turn_started', 'in_doubt')"
         },
         "canvas_doc_batches_due_idx": {
           "name": "canvas_doc_batches_due_idx",
@@ -13089,43 +13089,43 @@
         "canvas_doc_batches_document_id_canvas_doc_channels_document_id_fk": {
           "name": "canvas_doc_batches_document_id_canvas_doc_channels_document_id_fk",
           "tableFrom": "canvas_doc_batches",
+          "tableTo": "canvas_doc_channels",
           "columnsFrom": [
             "document_id"
           ],
-          "tableTo": "canvas_doc_channels",
           "columnsTo": [
             "document_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "canvas_doc_batches_admission_receipt_id_session_message_acceptance_receipts_id_fk": {
           "name": "canvas_doc_batches_admission_receipt_id_session_message_acceptance_receipts_id_fk",
           "tableFrom": "canvas_doc_batches",
+          "tableTo": "session_message_acceptance_receipts",
           "columnsFrom": [
             "admission_receipt_id"
           ],
-          "tableTo": "session_message_acceptance_receipts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "canvas_doc_batches_document_id_grant_id_canvas_doc_grants_document_id_grant_id_fk": {
           "name": "canvas_doc_batches_document_id_grant_id_canvas_doc_grants_document_id_grant_id_fk",
           "tableFrom": "canvas_doc_batches",
+          "tableTo": "canvas_doc_grants",
           "columnsFrom": [
             "document_id",
             "grant_id"
           ],
-          "tableTo": "canvas_doc_grants",
           "columnsTo": [
             "document_id",
             "grant_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -13371,32 +13371,32 @@
         "canvas_doc_deliveries_document_id_event_id_canvas_doc_events_document_id_event_id_fk": {
           "name": "canvas_doc_deliveries_document_id_event_id_canvas_doc_events_document_id_event_id_fk",
           "tableFrom": "canvas_doc_deliveries",
+          "tableTo": "canvas_doc_events",
           "columnsFrom": [
             "document_id",
             "event_id"
           ],
-          "tableTo": "canvas_doc_events",
           "columnsTo": [
             "document_id",
             "event_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "canvas_doc_deliveries_document_id_batch_id_canvas_doc_batches_document_id_batch_id_fk": {
           "name": "canvas_doc_deliveries_document_id_batch_id_canvas_doc_batches_document_id_batch_id_fk",
           "tableFrom": "canvas_doc_deliveries",
+          "tableTo": "canvas_doc_batches",
           "columnsFrom": [
             "document_id",
             "batch_id"
           ],
-          "tableTo": "canvas_doc_batches",
           "columnsTo": [
             "document_id",
             "batch_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -13540,23 +13540,23 @@
             "document_id",
             "event_id"
           ],
-          "where": "\"canvas_doc_events\".\"envelope_bytes\"=0 AND \"canvas_doc_events\".\"payload_pruned_at\" IS NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"canvas_doc_events\".\"envelope_bytes\"=0 AND \"canvas_doc_events\".\"payload_pruned_at\" IS NULL"
         }
       },
       "foreignKeys": {
         "canvas_doc_events_document_id_canvas_doc_channels_document_id_fk": {
           "name": "canvas_doc_events_document_id_canvas_doc_channels_document_id_fk",
           "tableFrom": "canvas_doc_events",
+          "tableTo": "canvas_doc_channels",
           "columnsFrom": [
             "document_id"
           ],
-          "tableTo": "canvas_doc_channels",
           "columnsTo": [
             "document_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -13746,15 +13746,15 @@
         "canvas_doc_grants_document_id_canvas_doc_channels_document_id_fk": {
           "name": "canvas_doc_grants_document_id_canvas_doc_channels_document_id_fk",
           "tableFrom": "canvas_doc_grants",
+          "tableTo": "canvas_doc_channels",
           "columnsFrom": [
             "document_id"
           ],
-          "tableTo": "canvas_doc_channels",
           "columnsTo": [
             "document_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -13856,15 +13856,15 @@
         "canvas_doc_identity_intents_document_id_canvas_doc_channels_document_id_fk": {
           "name": "canvas_doc_identity_intents_document_id_canvas_doc_channels_document_id_fk",
           "tableFrom": "canvas_doc_identity_intents",
+          "tableTo": "canvas_doc_channels",
           "columnsFrom": [
             "document_id"
           ],
-          "tableTo": "canvas_doc_channels",
           "columnsTo": [
             "document_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -14038,30 +14038,30 @@
         "canvas_doc_write_intents_document_id_canvas_doc_channels_document_id_fk": {
           "name": "canvas_doc_write_intents_document_id_canvas_doc_channels_document_id_fk",
           "tableFrom": "canvas_doc_write_intents",
+          "tableTo": "canvas_doc_channels",
           "columnsFrom": [
             "document_id"
           ],
-          "tableTo": "canvas_doc_channels",
           "columnsTo": [
             "document_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "canvas_doc_write_intents_document_id_grant_id_canvas_doc_grants_document_id_grant_id_fk": {
           "name": "canvas_doc_write_intents_document_id_grant_id_canvas_doc_grants_document_id_grant_id_fk",
           "tableFrom": "canvas_doc_write_intents",
+          "tableTo": "canvas_doc_grants",
           "columnsFrom": [
             "document_id",
             "grant_id"
           ],
-          "tableTo": "canvas_doc_grants",
           "columnsTo": [
             "document_id",
             "grant_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -14220,23 +14220,23 @@
           "columns": [
             "canonical_path"
           ],
-          "where": "\"status\" in ('prepared', 'staged', 'in_doubt')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"status\" in ('prepared', 'staged', 'in_doubt')"
         }
       },
       "foreignKeys": {
         "canvas_doc_file_save_intents_document_id_canvas_doc_channels_document_id_fk": {
           "name": "canvas_doc_file_save_intents_document_id_canvas_doc_channels_document_id_fk",
           "tableFrom": "canvas_doc_file_save_intents",
+          "tableTo": "canvas_doc_channels",
           "columnsFrom": [
             "document_id"
           ],
-          "tableTo": "canvas_doc_channels",
           "columnsTo": [
             "document_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -14828,8 +14828,8 @@
             "chat_id",
             "platform_message_id"
           ],
-          "where": "\"direction\" = 'inbound'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"direction\" = 'inbound'"
         },
         "room_bridge_messages_entry_unique": {
           "name": "room_bridge_messages_entry_unique",
@@ -14851,8 +14851,8 @@
           "columns": [
             "created_at"
           ],
-          "where": "\"direction\" = 'outbound' AND \"platform_message_id\" IS NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"direction\" = 'outbound' AND \"platform_message_id\" IS NULL"
         }
       },
       "foreignKeys": {},
@@ -15293,8 +15293,8 @@
             "local_room_id",
             "remote_parent_entry_id"
           ],
-          "where": "\"remote_parent_entry_id\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"remote_parent_entry_id\" IS NOT NULL"
         },
         "idx_community_mirror_entries_remote_thread_root": {
           "name": "idx_community_mirror_entries_remote_thread_root",
@@ -15302,8 +15302,8 @@
             "local_room_id",
             "remote_thread_root_entry_id"
           ],
-          "where": "\"remote_thread_root_entry_id\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"remote_thread_root_entry_id\" IS NOT NULL"
         }
       },
       "foreignKeys": {},
@@ -15537,8 +15537,8 @@
             "remote_room_id",
             "remote_entry_id"
           ],
-          "where": "\"community_outbox\".\"remote_entry_id\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"community_outbox\".\"remote_entry_id\" IS NOT NULL"
         }
       },
       "foreignKeys": {},
@@ -15859,15 +15859,15 @@
         "notification_deliveries_notification_id_notifications_id_fk": {
           "name": "notification_deliveries_notification_id_notifications_id_fk",
           "tableFrom": "notification_deliveries",
+          "tableTo": "notifications",
           "columnsFrom": [
             "notification_id"
           ],
-          "tableTo": "notifications",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -16004,8 +16004,8 @@
           "columns": [
             "dedupe_key"
           ],
-          "where": "substr(\"dedupe_key\", 1, 7) = 'notify:'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "substr(\"dedupe_key\", 1, 7) = 'notify:'"
         },
         "idx_notifications_created_at": {
           "name": "idx_notifications_created_at",
@@ -16118,15 +16118,15 @@
         "known_project_reporters_root_known_projects_root_fk": {
           "name": "known_project_reporters_root_known_projects_root_fk",
           "tableFrom": "known_project_reporters",
+          "tableTo": "known_projects",
           "columnsFrom": [
             "root"
           ],
-          "tableTo": "known_projects",
           "columnsTo": [
             "root"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -16442,8 +16442,8 @@
             "extension_id",
             "key"
           ],
-          "where": "\"resolved_at\" is null",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"resolved_at\" is null"
         },
         "extension_decisions_resolved_raised_idx": {
           "name": "extension_decisions_resolved_raised_idx",
@@ -18381,32 +18381,32 @@
           "columns": [
             "start_key"
           ],
-          "where": "\"start_key\" IS NOT NULL",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"start_key\" IS NOT NULL"
         },
         "turn_runs_continues_unique": {
           "name": "turn_runs_continues_unique",
           "columns": [
             "continues_run_id"
           ],
-          "where": "\"continues_run_id\" IS NOT NULL",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"continues_run_id\" IS NOT NULL"
         },
         "turn_runs_one_live_per_chat": {
           "name": "turn_runs_one_live_per_chat",
           "columns": [
             "session_id"
           ],
-          "where": "\"status\" IN ('starting', 'started', 'running')",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"status\" IN ('starting', 'started', 'running')"
         },
         "turn_runs_queue_message_idx": {
           "name": "turn_runs_queue_message_idx",
           "columns": [
             "queue_message_id"
           ],
-          "where": "\"queue_message_id\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"queue_message_id\" IS NOT NULL"
         },
         "turn_runs_lease_idx": {
           "name": "turn_runs_lease_idx",
@@ -18421,8 +18421,8 @@
           "columns": [
             "agent_place"
           ],
-          "where": "\"agent_place\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"agent_place\" IS NOT NULL"
         },
         "turn_runs_recovery_idx": {
           "name": "turn_runs_recovery_idx",
@@ -18603,8 +18603,8 @@
             "run_id",
             "state"
           ],
-          "where": "\"run_id\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"run_id\" IS NOT NULL"
         }
       },
       "foreignKeys": {},
@@ -18773,8 +18773,8 @@
             "space_id",
             "run_id"
           ],
-          "where": "\"extension_start_intents\".\"pending_stop_at\" IS NOT NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "\"extension_start_intents\".\"pending_stop_at\" IS NOT NULL"
         },
         "extension_start_intents_live_chat": {
           "name": "extension_start_intents_live_chat",
@@ -18782,8 +18782,8 @@
             "space_id",
             "session_id"
           ],
-          "where": "\"extension_start_intents\".\"state\" <> 'revoked'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"extension_start_intents\".\"state\" <> 'revoked'"
         }
       },
       "foreignKeys": {},
@@ -18873,218 +18873,6 @@
       },
       "uniqueConstraints": {},
       "checkConstraints": {}
-    },
-    "agent_send_seats": {
-      "name": "agent_send_seats",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "caller_kind": {
-          "name": "caller_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "caller_key": {
-          "name": "caller_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "conversation_key": {
-          "name": "conversation_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "last_used_at": {
-          "name": "last_used_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "agent_send_seats_one_per_key": {
-          "name": "agent_send_seats_one_per_key",
-          "columns": [
-            "agent_id",
-            "caller_key",
-            "conversation_key"
-          ],
-          "where": "\"agent_send_seats\".\"conversation_key\" IS NOT NULL",
-          "isUnique": true
-        },
-        "agent_send_seats_session": {
-          "name": "agent_send_seats_session",
-          "columns": [
-            "session_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "agent_send_seats_caller_kind": {
-          "name": "agent_send_seats_caller_kind",
-          "value": "\"agent_send_seats\".\"caller_kind\" IN ('person', 'program', 'agent', 'peer')"
-        },
-        "agent_send_seats_caller_key": {
-          "name": "agent_send_seats_caller_key",
-          "value": "length(\"agent_send_seats\".\"caller_key\") > length(\"agent_send_seats\".\"caller_kind\") + 1 AND substr(\"agent_send_seats\".\"caller_key\", 1, length(\"agent_send_seats\".\"caller_kind\") + 1) = \"agent_send_seats\".\"caller_kind\" || ':'"
-        },
-        "agent_send_seats_conversation_key": {
-          "name": "agent_send_seats_conversation_key",
-          "value": "\"agent_send_seats\".\"conversation_key\" IS NULL OR length(\"agent_send_seats\".\"conversation_key\") > 0"
-        }
-      }
-    },
-    "agent_sends": {
-      "name": "agent_sends",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "seat_id": {
-          "name": "seat_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "caller_key": {
-          "name": "caller_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "caller_kind": {
-          "name": "caller_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "conversation_key": {
-          "name": "conversation_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "request_hash": {
-          "name": "request_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "content": {
-          "name": "content",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "agent_sends_run": {
-          "name": "agent_sends_run",
-          "columns": [
-            "run_id"
-          ],
-          "isUnique": true
-        },
-        "agent_sends_seat": {
-          "name": "agent_sends_seat",
-          "columns": [
-            "seat_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "agent_sends_caller_kind": {
-          "name": "agent_sends_caller_kind",
-          "value": "\"agent_sends\".\"caller_kind\" IN ('person', 'program', 'agent', 'peer')"
-        },
-        "agent_sends_request_hash": {
-          "name": "agent_sends_request_hash",
-          "value": "length(\"agent_sends\".\"request_hash\") = 64 AND \"agent_sends\".\"request_hash\" NOT GLOB '*[^0-9a-f]*'"
-        },
-        "agent_sends_content": {
-          "name": "agent_sends_content",
-          "value": "length(\"agent_sends\".\"content\") > 0"
-        }
-      }
     },
     "turn_usage": {
       "name": "turn_usage",
@@ -19509,15 +19297,15 @@
         "space_computer_agents_host_id_space_computers_id_fk": {
           "name": "space_computer_agents_host_id_space_computers_id_fk",
           "tableFrom": "space_computer_agents",
+          "tableTo": "space_computers",
           "columnsFrom": [
             "host_id"
           ],
-          "tableTo": "space_computers",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -19631,16 +19419,16 @@
           "columns": [
             "channel_computer_id"
           ],
-          "where": "\"channel_computer_id\" IS NOT NULL AND \"unlinked_at\" IS NULL",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"channel_computer_id\" IS NOT NULL AND \"unlinked_at\" IS NULL"
         },
         "space_computers_one_own": {
           "name": "space_computers_one_own",
           "columns": [
             "kind"
           ],
-          "where": "\"kind\" = 'own'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"kind\" = 'own'"
         }
       },
       "foreignKeys": {},
@@ -20004,14 +19792,83 @@
           "value": "\"remote_chat_queue\".\"state\" in ('queued', 'in_turn', 'restored')"
         }
       }
+    },
+    "wire_pending_answers": {
+      "name": "wire_pending_answers",
+      "columns": {
+        "host_id": {
+          "name": "host_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "boot_id": {
+          "name": "boot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ask_id": {
+          "name": "ask_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "input_digest": {
+          "name": "input_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "response": {
+          "name": "response",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "given_at": {
+          "name": "given_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "wire_pending_answers_host_id_boot_id_run_id_ask_id_pk": {
+          "columns": [
+            "host_id",
+            "boot_id",
+            "run_id",
+            "ask_id"
+          ],
+          "name": "wire_pending_answers_host_id_boot_id_run_id_ask_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     }
   },
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {

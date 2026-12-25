@@ -10,12 +10,13 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import type { RelayError } from '@dorkos/shared/session-relay';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
 import { SESSIONS } from '../../../../../config/constants.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 import { buildTurnRules } from '../../../turn-power/turn-rules/builder.js';
-import { HomeRules, type RulesChannel } from '../home-rules.js';
+import { HomeRules, type RulesChannel, type UnacknowledgedPut } from '../home-rules.js';
 import { RemoteRunRules, type RemoteRunInputs } from '../remote-run-rules.js';
 import type { RulesCopyRun } from '../rules-signer.js';
 
@@ -130,6 +131,17 @@ describe('a remote run’s rules', () => {
 });
 
 describe('G9: two live turns of one agent, then a lowered level', () => {
+  it('pushes a lowered level as a stricter change: unacknowledged, the run is stopped (W16)', async () => {
+    await startRun(1);
+    const told: UnacknowledgedPut[] = [];
+    home.onUnacknowledged((put) => told.push(put));
+    const refused: RelayError = { status: 409, code: 'conflict', message: 'Refused.' };
+    channel = { computerId: COMPUTER, sendControl: async () => ({ ok: false, error: refused }) };
+    levels.set(AGENT, ASK);
+    expect(await kept.agentChanged(AGENT)).toEqual([]);
+    expect(told).toEqual([expect.objectContaining({ runId: runId(1), stricter: true })]);
+  });
+
   it('sends both runs a new copy with the new level at a higher version', async () => {
     await startRun(1);
     await startRun(2);

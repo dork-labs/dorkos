@@ -17,14 +17,31 @@
  * naming the part or block and its cap (O19). The computer holds the same
  * budget on receipt.
  *
+ * **Step W16** adds the rest of a turn's operations: the per-run stop
+ * (`turn.stop`), a person's answer to a native ask (`turn.answer`, agent
+ * computers only, a one-time yes or no and nothing standing), and the end of
+ * chats (`sessions.end`, for a pause's `endSessionsWhere`). Each is agreed
+ * under its own feature.
+ *
  * @module shared/wire/turns
  */
 import { z } from 'zod';
 import { TurnPromptFactsSchema } from '../agent-facts.js';
 import { jsonByteLength } from '../bounded-json.js';
-import { RelayRequestIdSchema, SESSION_RELAY_MAX_INNER_FRAME_BYTES } from '../session-relay.js';
+import { InterruptReceiptSchema, type InterruptReceipt } from '../schemas.js';
+import {
+  RelayRequestIdSchema,
+  RelaySessionIdSchema,
+  SESSION_RELAY_MAX_INNER_FRAME_BYTES,
+} from '../session-relay.js';
 import { AGENT_COMPUTER_MAX_BODY_BYTES } from '../session-relay-agent-computer.js';
-import { RunFactSchema, TurnStartAnswerSchema, TurnStartRequestSchema } from '../turn-port.js';
+import {
+  RunFactSchema,
+  RunIdSchema,
+  TurnStartAnswerSchema,
+  TurnStartRequestSchema,
+} from '../turn-port.js';
+import { AGENT_COMPUTER_MAX_TURNS } from './limits.js';
 import {
   TURN_PROMPT_BLOCK_CAPS,
   TurnPromptBlocksSchema,
@@ -255,4 +272,138 @@ export function encodeTurnStartFrame(id: string, request: TurnStartRun): string 
 export function parseTurnStartAnswer(body: unknown): z.infer<typeof TurnStartAnswerSchema> | null {
   const answer = TurnStartAnswerSchema.safeParse(body);
   return answer.success ? answer.data : null;
+}
+
+// === The per-run stop, the answer and the chats' end (§5.2, §6.2; step W16) ===
+
+/** Most chats one `sessions.end` names: the turn limit bounds a computer's live chats. */
+export const SESSIONS_END_MAX = AGENT_COMPUTER_MAX_TURNS;
+
+/**
+ * `turn.stop { runId, backgroundWorkId? }`: stop one run, or one registered
+ * item of it, and never touch a queue. Answered with the receipt vocabulary
+ * of ADR `260823-021312`.
+ */
+export const TurnStopRequestSchema = z.strictObject({
+  op: z.literal('turn.stop'),
+  runId: RunIdSchema,
+  backgroundWorkId: z.string().min(1).max(256).optional(),
+});
+
+/** See {@link TurnStopRequestSchema}. */
+export type TurnStopRequest = z.infer<typeof TurnStopRequestSchema>;
+
+/**
+ * A person's answer as it crosses: a one-time yes or no to one native ask.
+ * No standing yes ("always allow") and no name cross: a standing decision is
+ * the home's own record, and who answered is stamped on the home (§5.2,
+ * "Answers"; §13, "Always allow").
+ */
+export const WireTurnAnswerSchema = z.strictObject({
+  kind: z.literal('tool'),
+  approved: z.boolean(),
+  denyReason: z.string().max(2_000).optional(),
+});
+
+/** See {@link WireTurnAnswerSchema}. */
+export type WireTurnAnswer = z.infer<typeof WireTurnAnswerSchema>;
+
+/**
+ * `turn.answer { runId, askId, inputDigest, response }`, agent computers only:
+ * bound to the run, the ask and the digest of the exact input the card showed,
+ * so it works once and only for that input.
+ */
+export const TurnAnswerRequestSchema = z.strictObject({
+  op: z.literal('turn.answer'),
+  runId: RunIdSchema,
+  /** The ask's id, as the computer's status lists it under the run. */
+  askId: RelayRequestIdSchema,
+  inputDigest: z.string().regex(/^[0-9a-f]{64}$/),
+  response: WireTurnAnswerSchema,
+});
+
+/** See {@link TurnAnswerRequestSchema}. */
+export type TurnAnswerRequest = z.infer<typeof TurnAnswerRequestSchema>;
+
+/** `sessions.end { sessionIds }`: end these chats' warm processes and background work. */
+export const SessionsEndRequestSchema = z.strictObject({
+  op: z.literal('sessions.end'),
+  sessionIds: z.array(RelaySessionIdSchema).min(1).max(SESSIONS_END_MAX),
+});
+
+/** See {@link SessionsEndRequestSchema}. */
+export type SessionsEndRequest = z.infer<typeof SessionsEndRequestSchema>;
+
+/** One of the three, as the home sends it. */
+export type TurnControlRequest = TurnStopRequest | TurnAnswerRequest | SessionsEndRequest;
+
+/** A `turn.stop`, `turn.answer` or `sessions.end` inside a request frame. */
+export const TurnControlFrameSchema = z.strictObject({
+  type: z.literal('request'),
+  id: RelayRequestIdSchema,
+  request: z.discriminatedUnion('op', [
+    TurnStopRequestSchema,
+    TurnAnswerRequestSchema,
+    SessionsEndRequestSchema,
+  ]),
+});
+
+/** See {@link TurnControlFrameSchema}. */
+export type TurnControlFrame = z.infer<typeof TurnControlFrameSchema>;
+
+/** Every turn request the home sends a computer: the start, and the three above. */
+export type TurnRequestFrame = TurnStartFrame | TurnControlFrame;
+
+/** The answer to a `turn.answer`: whether the computer applied it. */
+export const TurnAnswerAnswerSchema = z.strictObject({ ok: z.boolean() });
+
+/** The answer to a `sessions.end`: the chats the computer ended. */
+export const SessionsEndAnswerSchema = z.strictObject({
+  ended: z.array(RelaySessionIdSchema).max(SESSIONS_END_MAX),
+});
+
+/**
+ * Encode one `turn.stop`, `turn.answer` or `sessions.end` frame, checked
+ * against the schema the computer decodes with, or `null` when it cannot go out.
+ *
+ * @param id - The request id.
+ * @param request - The request.
+ */
+export function encodeTurnControlFrame(id: string, request: TurnControlRequest): string | null {
+  const parsed = TurnControlFrameSchema.safeParse({ type: 'request', id, request });
+  return parsed.success ? JSON.stringify(parsed.data) : null;
+}
+
+/**
+ * The computer's answer to a `turn.stop`, `turn.answer` or `sessions.end`, or
+ * `null` when the body is not one. A `sessions.end` answer naming a chat it
+ * was not asked about is not one.
+ *
+ * @param request - What was sent.
+ * @param body - The `result` frame's body.
+ */
+export function parseTurnControlAnswer(
+  request: TurnStopRequest
+): (body: unknown) => InterruptReceipt | null;
+export function parseTurnControlAnswer(
+  request: TurnAnswerRequest
+): (body: unknown) => { ok: boolean } | null;
+export function parseTurnControlAnswer(
+  request: SessionsEndRequest
+): (body: unknown) => { ended: string[] } | null;
+export function parseTurnControlAnswer(request: TurnControlRequest) {
+  return (body: unknown): unknown => {
+    if (request.op === 'turn.stop') {
+      const receipt = z.strictObject(InterruptReceiptSchema.shape).safeParse(body);
+      return receipt.success ? receipt.data : null;
+    }
+    if (request.op === 'turn.answer') {
+      const answer = TurnAnswerAnswerSchema.safeParse(body);
+      return answer.success ? answer.data : null;
+    }
+    const answer = SessionsEndAnswerSchema.safeParse(body);
+    if (!answer.success) return null;
+    const asked = new Set(request.sessionIds);
+    return answer.data.ended.every((id) => asked.has(id)) ? answer.data : null;
+  };
 }

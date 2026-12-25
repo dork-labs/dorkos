@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c64b579e-9372-413e-bf4d-e533f83effe4",
-  "prevId": "f35df385-f2cc-44dd-9ce7-d87825c37e0d",
+  "id": "12c16b8b-d88a-4535-b016-7ff7108a435c",
+  "prevId": "3410af78-889b-4dfe-b352-8d86f940446e",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -20004,6 +20004,75 @@
           "value": "\"remote_chat_queue\".\"state\" in ('queued', 'in_turn', 'restored')"
         }
       }
+    },
+    "wire_pending_answers": {
+      "name": "wire_pending_answers",
+      "columns": {
+        "host_id": {
+          "name": "host_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "boot_id": {
+          "name": "boot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ask_id": {
+          "name": "ask_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "input_digest": {
+          "name": "input_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "response": {
+          "name": "response",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "given_at": {
+          "name": "given_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "wire_pending_answers_host_id_boot_id_run_id_ask_id_pk": {
+          "columns": [
+            "host_id",
+            "boot_id",
+            "run_id",
+            "ask_id"
+          ],
+          "name": "wire_pending_answers_host_id_boot_id_run_id_ask_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     }
   },
   "views": {},
