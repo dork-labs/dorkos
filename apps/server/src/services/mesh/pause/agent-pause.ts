@@ -64,13 +64,10 @@ import { recordPausedQueueActivity } from './paused-queue-activity.js';
 import type { getRunRecord, pauseOnComputer, recordStopRequest } from '../../runs/index.js';
 import { reportAgentPaused } from '../../../lib/telemetry-events/product-events.js';
 
-/**
- * Who paused an agent, as its pause row keeps them. The row keeps no key id,
- * so a program that paused reads back with an empty `programId`: its owner's
- * account and its name still say who it was (DOR-5313).
- */
-function storedPauseActor(accountId: string, kind: string, name: string): AuditActor {
-  if (kind === 'program') return { accountId, kind, name, programId: '' };
+/** Who paused an agent, as its row keeps them; a program with its key id (DOR-5516). */
+function storedPauseActor(row: typeof agentPauses.$inferSelect): AuditActor {
+  const { pausedBy: accountId, pausedByKind: kind, pausedByName: name } = row;
+  if (kind === 'program') return { accountId, kind, name, programId: row.pausedByKeyId ?? '' };
   return { accountId, kind: kind as Exclude<AuditActor['kind'], 'program'>, name };
 }
 
@@ -214,7 +211,7 @@ export class AgentPauseService {
     for (const row of deps.db.select().from(agentPauses).all()) {
       this.pauses.set(row.agentId, {
         agentId: row.agentId,
-        pausedBy: storedPauseActor(row.pausedBy, row.pausedByKind, row.pausedByName),
+        pausedBy: storedPauseActor(row),
         pausedAt: row.pausedAt,
         ...(row.reason ? { reason: row.reason } : {}),
       });
@@ -363,6 +360,7 @@ export class AgentPauseService {
           pausedBy: actor.accountId,
           pausedByKind: actor.kind,
           pausedByName: actor.name,
+          pausedByKeyId: actor.kind === 'program' ? actor.programId : null,
           pausedAt: pause.pausedAt,
           reason: why ?? null,
         })

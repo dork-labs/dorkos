@@ -16,6 +16,7 @@
  */
 import type { MiddlewareHandler } from 'hono';
 import { problem, readJsonBody } from '@dorkos/http-kit';
+import { KEY_REACH_REFUSAL } from '@dorkos/shared/capabilities';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import {
@@ -27,9 +28,6 @@ import {
 } from '../lib/program-reach/chat-doors.js';
 import { holdsSeat, seatScopeOf } from '../lib/program-reach/program-reach.js';
 
-/** What a key with `own` reach is told at a person-only door. */
-const PERSON_ONLY_DETAIL = 'Only the person can open this. This key reaches its own chats only.';
-
 /** Whether this request opens a new chat by a name the caller chose. */
 function opensNamedChat(method: string, path: string, body: unknown): boolean {
   if (!doorMatches(NEW_CHAT_DOOR, method, path)) return false;
@@ -40,7 +38,7 @@ function opensNamedChat(method: string, path: string, body: unknown): boolean {
 function personOnly(c: Parameters<MiddlewareHandler<ApiEnv>>[0], door: ChatDoor): Response {
   return door.asMissingChat
     ? problem(c, 'session_not_found', { detail: 'No chat with that id.' })
-    : problem(c, 'person_only', { detail: PERSON_ONLY_DETAIL });
+    : problem(c, 'person_only', { detail: KEY_REACH_REFUSAL });
 }
 
 /** The gate, as chain middleware. */

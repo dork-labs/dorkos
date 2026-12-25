@@ -116,14 +116,14 @@ describe('a key with own reach', () => {
     ['sessions.get_chat_activity', { sessionId: OTHER_CHAT }, 'SESSION_NOT_FOUND'],
     ['sessions.get', { id: OTHER_CHAT }, 'SESSION_NOT_FOUND'],
     ['runs.chat_runs', { id: OTHER_CHAT }, 'SESSION_NOT_FOUND'],
-    ['diff.pending', { sessionId: OTHER_CHAT }, 'person_only'],
-    ['diff.baseline', { cwd: '/any', path: 'a', sessionId: OWN_CHAT }, 'person_only'],
-    ['sessions.list_recent', {}, 'person_only'],
-    ['sessions.list_pending_interactions', {}, 'person_only'],
-    ['audit.running_chats', {}, 'person_only'],
-    ['work-graph.agent_chats', {}, 'person_only'],
-    ['work-graph.work_item_chats', {}, 'person_only'],
-    ['work-graph.chat_tree', { sessionId: OTHER_CHAT }, 'person_only'],
+    ['diff.pending', { sessionId: OTHER_CHAT }, 'PERSON_ONLY'],
+    ['diff.baseline', { cwd: '/any', path: 'a', sessionId: OWN_CHAT }, 'PERSON_ONLY'],
+    ['sessions.list_recent', {}, 'PERSON_ONLY'],
+    ['sessions.list_pending_interactions', {}, 'PERSON_ONLY'],
+    ['audit.running_chats', {}, 'PERSON_ONLY'],
+    ['work-graph.agent_chats', {}, 'PERSON_ONLY'],
+    ['work-graph.work_item_chats', {}, 'PERSON_ONLY'],
+    ['work-graph.chat_tree', { sessionId: OTHER_CHAT }, 'PERSON_ONLY'],
   ])('is refused %s past its seats', (id, input, code) => {
     install();
     const seatScope = seatScopeOf(facts())!;

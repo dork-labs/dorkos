@@ -1034,7 +1034,8 @@ describe('contract: the same groups with login on', () => {
     const denyId = await seedApprovalSignedIn();
     // Spec right, expectation changes (§8.7): a new key has `own` reach, so the reach gate refuses first, same 403 person_only.
     const cookieRefusal = problemBody('person_only', {
-      detail: 'Only the person can open this. This key reaches its own chats only.',
+      detail:
+        'This key reaches only its own chats. Widen it in Settings → Login & security → Programs.',
     });
     for (const id of [grantId, denyId]) {
       for (const verb of ['decision', 'dismiss-suggestion']) {

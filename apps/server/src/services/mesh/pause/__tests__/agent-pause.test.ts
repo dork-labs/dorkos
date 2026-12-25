@@ -31,6 +31,12 @@ const ANA = { id: '01ANAAGENTULID00000000000', home: '/projects/ana' } as const;
 const PERSON: AuditActor = { accountId: 'install:inst-1', kind: 'person', name: 'Owner' };
 const SCOUT_ACTOR: AuditActor = { accountId: SCOUT.id, kind: 'agent', name: 'Scout' };
 const ANA_ACTOR: AuditActor = { accountId: ANA.id, kind: 'agent', name: 'Ana' };
+const PROGRAM: AuditActor = {
+  accountId: 'install:inst-1',
+  kind: 'program',
+  name: 'Nightly build',
+  programId: 'key-nightly',
+};
 
 function seed(db: Db): void {
   const now = new Date().toISOString();
@@ -308,15 +314,19 @@ describe('AgentPauseService (spec audit-trail PR5)', () => {
     expect(result.stoppedRuns).toBe(2);
   });
 
-  it('survives a restart: a new service over the same database is still paused', async () => {
-    await service.pause(SCOUT.id, ANA_ACTOR, 'loop');
-    const restarted = createPauseService({ db });
-    expect(restarted.isPaused(SCOUT.id)).toMatchObject({
-      agentId: SCOUT.id,
-      pausedBy: ANA_ACTOR,
-      reason: 'loop',
-    });
-  });
+  it.each([ANA_ACTOR, PROGRAM])(
+    'survives a restart still paused by who paused it: $kind (DOR-5516)',
+    async (actor) => {
+      await service.pause(SCOUT.id, actor, 'loop');
+      const restarted = createPauseService({ db });
+      expect(restarted.isPaused(SCOUT.id)).toEqual({
+        agentId: SCOUT.id,
+        pausedBy: actor,
+        pausedAt: expect.any(String),
+        reason: 'loop',
+      });
+    }
+  );
 
   it('lets another agent resume it, and names that agent', async () => {
     await service.pause(SCOUT.id, PERSON);

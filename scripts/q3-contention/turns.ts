@@ -13,6 +13,10 @@
  * server process. The harness's own observations are recorded alongside them as
  * a cross-check, but the overlap proof does not depend on request latency.
  *
+ * The trigger sends no key. Against a server with an owner account, that makes
+ * it an unidentified caller: its turns run at the lowest level, with their words
+ * marked as coming from outside (spec `send-to-an-agent` §12.1).
+ *
  * @module scripts/q3-contention/turns
  */
 import { randomUUID } from 'crypto';
