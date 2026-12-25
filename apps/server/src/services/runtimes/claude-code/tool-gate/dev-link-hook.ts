@@ -39,7 +39,7 @@ import { ownExtensionsMatcher } from './own-extensions-hook.js';
 type HookSession = Parameters<typeof turnHoldsFolders>[0];
 
 /** What the hook knows about the launching turn. */
-export interface DevLinkHookTurn {
+interface DevLinkHookTurn {
   /** The launching session's id. */
   sessionId: string;
   /** The folder the turn stands in, for relative paths. */

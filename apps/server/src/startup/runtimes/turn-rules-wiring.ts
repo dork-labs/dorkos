@@ -48,7 +48,7 @@ import { turnToolList } from './turn-tool-list.js';
  *
  * @param request - The send, as the registration seam hands it.
  */
-export function holdFollowedTurn(
+function holdFollowedTurn(
   request: Parameters<TurnRulesAttach>[0] & Pick<TurnRulesInput, 'tools'>
 ): ReturnType<typeof holdTurnRulesForRun> {
   const { sessionId, runId, cwd, forAgent } = request;
@@ -81,8 +81,10 @@ let stopAliasing: (() => void) | undefined;
 /**
  * Wire the rules object: the seam's build-and-hold, the runtimes' reader, and the rename carry.
  * Calling it again wires the same things once.
+ *
+ * @returns The build-and-hold it wired, for the server's test setup.
  */
-export function wireTurnRules(): void {
+export function wireTurnRules(): { hold: typeof holdFollowedTurn } {
   setTurnRulesAttach(attachTurn);
   setTurnRulesReader(turnRulesOf);
   setTurnMarkReads({
@@ -93,4 +95,5 @@ export function wireTurnRules(): void {
   setLateMarkListener(noteLateMark);
   stopAliasing?.();
   stopAliasing = onDurableSessionRekey(aliasTurnRules);
+  return { hold: holdFollowedTurn };
 }

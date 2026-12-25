@@ -21,7 +21,9 @@ import type {
 import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
 import { attachTurnRules } from '../../services/core/runtime-seam/attach-turn-rules.js';
-import { holdFollowedTurn, wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
+import { wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
+
+const { hold } = wireTurnRules();
 
 let made = 0;
 
@@ -54,8 +56,8 @@ export function holdTestTurnRules(turn: {
   unattended?: boolean;
   cwd?: string;
   tools?: Omit<TurnRulesTools, 'held'>;
-}): ReturnType<typeof holdFollowedTurn> {
-  return holdFollowedTurn({
+}): ReturnType<typeof hold> {
+  return hold({
     computerId: 'local',
     unattended: false,
     tools: NOTHING_HIDDEN,
@@ -151,5 +153,3 @@ export function heldTestSession<S extends object>(
   heldTestTurn(session, sessionId);
   return session as S & { turnRunId: string };
 }
-
-wireTurnRules();

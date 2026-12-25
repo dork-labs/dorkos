@@ -22,7 +22,7 @@ import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
 import { mintLocalRecordFrom } from '../from.js';
 import { createRecordWriters, resetRecordPorts, setRecordPorts } from '../index.js';
-import { moveRunsOfChat } from '../../run-facts-sink.js';
+import { createRunFactsSink } from '../../run-facts-sink.js';
 
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const EPOCH = '01BOOTEPOCH000000000000000';
@@ -83,7 +83,7 @@ describe('a renamed chat', () => {
     const [from, to] = [randomUUID(), randomUUID()];
     const run = runOf(from, 'settled');
     markRunningTurnOutsider(from);
-    moveRunsOfChat(store, from, to);
+    createRunFactsSink(store).dispatcher.rekeyChat(from, to);
     known.add(to);
     expect(rename(run, from, to)).toBe(true);
     expect(marked(to)).toBe(true);
@@ -107,7 +107,7 @@ describe('a renamed chat', () => {
     expect(rename(run, from, withRecord)).toBe(false);
     expect([marked(withRuns), marked(withRecord)]).toEqual([false, false]);
     // Moving the runs there first makes it no less another chat's.
-    moveRunsOfChat(store, from, withRuns);
+    createRunFactsSink(store).dispatcher.rekeyChat(from, withRuns);
     expect(rename(run, from, withRuns)).toBe(false);
     expect(marked(withRuns)).toBe(false);
   });

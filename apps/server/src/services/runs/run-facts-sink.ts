@@ -82,7 +82,7 @@ export function isRunsChat(store: RunStore, run: TurnRun, chatId: string): boole
  * @param to - The id they move to.
  * @throws When both chats hold a live run, as the store does: nothing is kept then.
  */
-export function moveRunsOfChat(store: RunStore, from: string, to: string): void {
+function moveRunsOfChat(store: RunStore, from: string, to: string): void {
   const moving = store.listForChat(from).filter((run) => run.sessionId === from);
   const theirs = store.listForChat(to).some((run) => !isRunsChat(store, run, from));
   store.rekeyChat(from, to);

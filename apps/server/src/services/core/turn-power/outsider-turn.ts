@@ -101,19 +101,3 @@ export function keptGateHolds(
     turnReadOutsideWords(sessionId, agentPath) || turnLetOutsideTextThrough(sessionId, agentPath)
   );
 }
-
-/**
- * Which record holds the turn, for a gate the switch never lifts: the mark, the outside-words note,
- * a read the switch let through (named as the mark), or none.
- *
- * @param sessionId - The calling chat, from the verified caller.
- * @param agentPath - The calling agent's home, from its verified identity.
- */
-export function keptOutsideWordsHold(
-  sessionId: string | null | undefined,
-  agentPath: string | undefined
-): 'mark' | 'note' | undefined {
-  const held = outsideWordsHold(sessionId, agentPath);
-  if (held !== undefined) return held;
-  return turnLetOutsideTextThrough(sessionId, agentPath) ? 'mark' : undefined;
-}
