@@ -89,6 +89,7 @@ export default defineConfig({
     './src/schema/runs/turn-usage.ts',
     './src/schema/runs/wake-registrations.ts',
     './src/schema/space-computers/space-computers.ts',
+    './src/schema/space-computers/agent-moves.ts',
     './src/schema/space-computers/wire-receipts.ts',
     './src/schema/space-computers/computer-outbox.ts',
     './src/schema/space-computers/chat-computer-bindings.ts',

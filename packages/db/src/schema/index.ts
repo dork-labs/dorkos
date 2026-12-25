@@ -90,6 +90,7 @@ export * from './runs/extension-start-intents.js';
 export * from './runs/run-background-work.js';
 export * from './runs/wake-registrations.js';
 export * from './space-computers/space-computers.js';
+export * from './space-computers/agent-moves.js';
 export * from './space-computers/wire-receipts.js';
 export * from './space-computers/computer-outbox.js';
 export * from './space-computers/chat-computer-bindings.js';

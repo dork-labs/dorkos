@@ -152,6 +152,7 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'session_draft_sources', columns: [id('registered_agent_id')] },
   { table: 'session_message_acceptance_receipts', columns: [id('agent_id')] },
   { table: 'session_metadata', columns: [id('launched_by')] },
+  { table: 'space_computer_agent_moves', columns: [id('agent_id')] },
   { table: 'space_computer_agents', columns: [id('agent_id')] },
   { table: 'spending_runs', columns: [id('agent_id')] },
   { table: 'todo_person_asks', columns: [id('agent_id')] },

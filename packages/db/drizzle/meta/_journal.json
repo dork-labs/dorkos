@@ -1870,6 +1870,13 @@
       "when": 1798146182879,
       "tag": "20261224210302_w17_run_ceiling",
       "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "6",
+      "when": 1798173255142,
+      "tag": "20261225043415_w18_agent_moves",
+      "breakpoints": true
     }
   ]
 }
