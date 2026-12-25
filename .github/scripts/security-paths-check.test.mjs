@@ -45,6 +45,23 @@ const pairs = [
     'apps/server/src/services/runtimes/codex/tool-turn/prepared-turn-settings.ts',
     'apps/server/src/services/runtimes/codex/tool-turn/prepared-turn-settingsx.ts',
   ],
+  [
+    'apps/server/src/services/runtimes/codex/tool-turn/tool-turn-context.ts',
+    'apps/server/src/services/runtimes/codex/tool-turn/tool-turn-contextx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/doe/tool-turn/context.ts',
+    'apps/server/src/services/runtimes/doe/tool-turn/contextx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/opencode/tool-turn/context.ts',
+    'apps/server/src/services/runtimes/opencode/tool-turn/contextx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/doe/execute-turn.ts',
+    'apps/server/src/services/runtimes/doe/execute-turnx.ts',
+  ],
+  ['scripts/computer-entry-imports/x.ts', 'scripts/computer-entry-importsx/x.ts'],
   ['packages/shared/src/turn-start-hooks.ts', 'packages/shared/src/turn-start-hooksx.ts'],
   ['packages/shared/src/mcp-limits.ts', 'packages/shared/src/mcp-limitsx.ts'],
   ['packages/shared/src/secret-text.ts', 'packages/shared/src/secret-textx.ts'],

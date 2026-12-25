@@ -10,6 +10,8 @@
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
+^apps/server/src/services/runtimes/(codex/tool-turn/tool-turn-context|(doe|opencode)/tool-turn/context|doe/execute-turn)\.ts$
+^scripts/computer-entry-imports/
 ^packages/shared/src/turn-start-(hooks|carries)\.ts$
 ^apps/server/src/__tests__/setup/space-sources\.ts$
 ^apps/server/src/services/runtimes/claude-code/(folder-secrets|folder-settings|secret-files|shell-guard)/
