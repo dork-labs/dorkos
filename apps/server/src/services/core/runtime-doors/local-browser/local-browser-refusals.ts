@@ -283,12 +283,15 @@ export const BROWSER_CONTROL_ERRORS: Partial<
 /**
  * Run one door, answering a browser refusal with its table sentence, a check the handler made
  * with the input sentence, and any other failure it did not refuse on purpose with the hand
- * routes' one sentence; the error itself goes to the log.
+ * routes' one sentence. The log gets only the door and the error's class: a browser error's words
+ * can quote a page's address with its query.
  *
+ * @param id - The door's capability id, for the log.
  * @param run - The door's work.
  * @param refusalOf - Boot's test for a browser refusal; absent, only the one failure answers.
  */
 export async function browserAnswer<T>(
+  id: string,
   run: () => T | Promise<T>,
   refusalOf?: (error: unknown) => BrowserRefusalFacts | undefined
 ): Promise<T> {
@@ -300,7 +303,10 @@ export async function browserAnswer<T>(
     if (refusal) throw browserToolError(refusal);
     if (err instanceof z.ZodError)
       throw new CapabilityToolError({ code: 'BROWSER_INPUT', error: BROWSER_INPUT });
-    logger.error('[Browser] A human control failed', { err });
+    logger.error('[Browser] A human control failed', {
+      id,
+      error: err instanceof Error ? err.constructor.name : typeof err,
+    });
     throw new CapabilityToolError({ code: 'LOCAL_BROWSER_FAILED', error: BROWSER_FAILED });
   }
 }

@@ -90,7 +90,7 @@ const getModesCapability = defineCapability({
       callerBar: 'local-browser',
     },
   },
-  invoke: async (deps) => browserAnswer(() => doorDeps(deps).modes()),
+  invoke: async (deps) => browserAnswer('local-browser.get_modes', () => doorDeps(deps).modes()),
 });
 
 /** `local-browser.list_profiles`: the named profiles, oldest first, a page at a time. */
@@ -116,7 +116,7 @@ const listProfilesCapability = defineCapability({
     },
   },
   invoke: async (deps, query) =>
-    browserAnswer(() => {
+    browserAnswer('local-browser.list_profiles', () => {
       // The cursor is checked before the list is read, as the hand route did.
       assertPageCursor(PROFILES_LIST, query.cursor, invalidCursor);
       const page = keysetPage(
@@ -154,7 +154,7 @@ const stopProfileShareCapability = defineCapability({
     },
   },
   invoke: async (deps, { id, agentId }) =>
-    browserAnswer(() => {
+    browserAnswer('local-browser.stop_profile_share', () => {
       const { profiles } = doorDeps(deps);
       if (!profiles.get(id)) throw profileGone();
       profiles.unbind(id, agentId);
@@ -219,20 +219,25 @@ const REMOVAL_ERRORS = { ...BROWSER_CONTROL_ERRORS, 404: PROFILE_404 };
  * @param deleting - Delete the profile, not only its sign-ins.
  */
 function removeProfile(deps: CapabilityDeps, id: string, deleting: boolean) {
-  return browserAnswer(async () => {
-    const { profiles, removal, audit } = doorDeps(deps);
-    if ((deleting || id !== 'default') && !profiles.get(id)) throw profileGone();
-    await (deleting ? removal.delete(id) : removal.forget(id === 'default' ? null : id));
-    audit({
-      action: deleting ? 'local_browser.profile.delete' : 'local_browser.sign_ins.forget',
-      operation: 'remove',
-      summary: deleting ? 'Deleted Agent browser profile' : 'Forgot Agent browser sign-ins',
-      outcome: 'ok',
-      source: { surface: 'app' },
-      target: { type: 'browser-profile', id },
-    });
-    return { success: true as const };
-  }, deps.localBrowserDoorDeps?.refusalOf);
+  const door = deleting ? 'local-browser.delete_profile' : 'local-browser.forget_sign_ins';
+  return browserAnswer(
+    door,
+    async () => {
+      const { profiles, removal, audit } = doorDeps(deps);
+      if ((deleting || id !== 'default') && !profiles.get(id)) throw profileGone();
+      await (deleting ? removal.delete(id) : removal.forget(id === 'default' ? null : id));
+      audit({
+        action: deleting ? 'local_browser.profile.delete' : 'local_browser.sign_ins.forget',
+        operation: 'remove',
+        summary: deleting ? 'Deleted Agent browser profile' : 'Forgot Agent browser sign-ins',
+        outcome: 'ok',
+        source: { surface: 'app' },
+        target: { type: 'browser-profile', id },
+      });
+      return { success: true as const };
+    },
+    deps.localBrowserDoorDeps?.refusalOf
+  );
 }
 
 /** `local-browser.forget_sign_ins`: every site's sign-ins in one profile, gone. */
@@ -257,6 +262,7 @@ const forgetSignInsCapability = defineCapability({
       audience: 'person',
       callerBar: 'local-browser',
       localBrowserPersonOnly: IN_PERSON,
+      bodyMustMatchPath: true,
       inputRefusal: { detail: BROWSER_INPUT },
     },
   },
@@ -284,6 +290,7 @@ const deleteProfileCapability = defineCapability({
       audience: 'person',
       callerBar: 'local-browser',
       localBrowserPersonOnly: IN_PERSON,
+      bodyMustMatchPath: true,
       deleteBody: true,
       inputRefusal: { detail: BROWSER_INPUT },
     },

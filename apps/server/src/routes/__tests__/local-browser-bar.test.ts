@@ -14,6 +14,7 @@ import type { IncomingMessage } from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { inspect } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -21,6 +22,7 @@ import { user as userTable } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 
 import { env } from '../../env.js';
+import { logger } from '../../lib/logger.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { initAuth } from '../../services/core/auth/index.js';
@@ -403,22 +405,43 @@ describe('a program credential with no account, where only the person check refu
   });
 });
 
-describe('on a hub, where no request is at this computer', () => {
-  it('refuses the owner’s cookie elsewhere, on both doors and the hand route', async () => {
+describe.each(['hub', 'agent-computer'] as const)('on a %s, where no request is here', (role) => {
+  it.each([
+    ['the owner’s cookie', OWNER, {}],
+    ['no session', undefined, {}],
+    ['an agent', undefined, { headers: { 'X-DorkOS-Agent': 'x' } }],
+  ])('refuses %s on every door, on REST and on /invoke', async (_kind, who, caller) => {
     const mutable = env as { DORKOS_SERVER_ROLE?: string };
     const before = mutable.DORKOS_SERVER_ROLE;
-    mutable.DORKOS_SERVER_ROLE = 'hub';
+    mutable.DORKOS_SERVER_ROLE = role;
     try {
       configManager.set('auth', { enabled: true });
       ownerExists(true);
-      user = OWNER;
-      expect(await send('GET', '/api/local-browser/capabilities', {})).toEqual(elsewhere);
-      expect(await send('POST', invoke('local-browser.get_modes'), {})).toEqual(elsewhere);
-      expect(await send('POST', '/api/local-browser/pause', {})).toEqual(elsewhere);
+      user = who;
+      for (const { id, surfaces } of localBrowserDoorDomain.capabilities) {
+        const { method, path: at } = surfaces.http!;
+        const url = at.replace('{id}', PROFILE).replace('{agentId}', 'atlas');
+        expect(await send(method.toUpperCase(), url, caller), id).toEqual(elsewhere);
+        expect(await send('POST', invoke(id), caller), id).toEqual(elsewhere);
+      }
     } finally {
       mutable.DORKOS_SERVER_ROLE = before;
     }
   });
+});
+
+it('logs no page address when a control fails, on either door', async () => {
+  const names = ['error', 'fatal', 'warn', 'log', 'info', 'success', 'debug', 'trace'] as const;
+  const levels = names.map((level) => vi.spyOn(logger, level));
+  const failing = vi.spyOn(service, 'personSession').mockImplementation(() => {
+    throw new Error('page.goto: interrupted at https://shop.example/reset?token=made-up');
+  });
+  for (const url of ['/api/local-browser/pause', invoke('local-browser.pause')])
+    expect((await send('POST', url, {})).status).toBe(500);
+  const logged = levels.map((spy) => spy.mock.calls);
+  expect(logged[0]).toHaveLength(2);
+  expect(inspect(logged, { depth: null })).not.toMatch(/shop\.example|made-up/);
+  for (const spy of [...levels, failing]) spy.mockRestore();
 });
 
 describe('below the mount', () => {

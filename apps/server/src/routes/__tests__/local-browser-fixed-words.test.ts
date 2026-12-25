@@ -7,7 +7,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { inspect } from 'node:util';
+import { describe, expect, it, vi } from 'vitest';
+import { logger } from '../../lib/logger.js';
 import {
   BROWSER_CONTROL_ERRORS,
   browserAnswer,
@@ -101,6 +103,7 @@ describe('a browser refusal on the capability mount', () => {
     async (code, message) => {
       const refusal = new LocalBrowserError(code, message);
       const thrown = await browserAnswer(
+        'local-browser.navigate',
         () => {
           throw refusal;
         },
@@ -110,4 +113,29 @@ describe('a browser refusal on the capability mount', () => {
       expect(declared?.detail).toBe(browserRefusalSentence(refusal));
     }
   );
+});
+
+describe('a failure that is no browser refusal', () => {
+  it('logs the door and the error’s class, never a page’s address', async () => {
+    const levels = (['error', 'warn', 'info', 'debug'] as const).map((level) =>
+      vi.spyOn(logger, level).mockImplementation(() => undefined)
+    );
+    try {
+      const address = 'https://shop.example/reset?token=made-up-secret';
+      const error = new TypeError(`page.goto: Navigation to "${address}" is interrupted`);
+      const thrown = await browserAnswer('local-browser.step_history', () => {
+        throw error;
+      }).catch((refused: Error) => refused);
+      const [log] = levels;
+      expect(log!.mock.calls).toEqual([
+        [expect.any(String), { id: 'local-browser.step_history', error: 'TypeError' }],
+      ]);
+      // `inspect` reads an Error's message and stack too, which JSON would drop.
+      const said = inspect([levels.map((spy) => spy.mock.calls), thrown], { depth: null });
+      expect(said).not.toContain('shop.example');
+      expect(said).not.toContain('made-up-secret');
+    } finally {
+      for (const spy of levels) spy.mockRestore();
+    }
+  });
 });

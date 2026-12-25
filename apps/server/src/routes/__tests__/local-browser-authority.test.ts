@@ -28,6 +28,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
 
 import '../../__tests__/wire-computer-owner.js';
 import { localBrowserGroups } from './local-browser-groups.js';
+import { LOCAL_BROWSER_ENDPOINTS, PROFILE } from './local-browser-endpoints.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -118,31 +119,6 @@ const markedListener: RequestListener = (incoming, response) => {
   listener(incoming, response);
 };
 const server = listeningServer(markedListener);
-const endpoints = [
-  ['post', '/profiles/default/forget-sign-ins', undefined, 'forgetProfile'],
-  [
-    'post',
-    '/profiles/11111111-1111-4111-8111-111111111111/forget-sign-ins',
-    undefined,
-    'forgetProfile',
-  ],
-  ['delete', '/profiles/11111111-1111-4111-8111-111111111111', undefined, 'deleteProfile'],
-  ['get', '/state', undefined, 'state'],
-  ['get', '/handoff/state', undefined, 'state'],
-  ['post', '/windows', { mode: 'new-window' }, 'open'],
-  ['post', '/tabs/tab-1/select', undefined, 'selectTab'],
-  ['post', '/navigate', { url: 'https://example.test/' }, 'navigate'],
-  ['post', '/take-over', undefined, 'takeOver'],
-  ['post', '/history', { direction: 'back' }, 'stepHistory'],
-  ['post', '/pause', undefined, 'pause'],
-  ['post', '/resume', undefined, 'resume'],
-  ['post', '/disconnect', undefined, 'disconnect'],
-  ['post', '/sign-in-window', { url: 'https://example.test/' }, 'signIn'],
-  ['delete', '/sign-in-window', { handoffId: 'h1' }, 'finishSignIn'],
-  ['post', '/handoff/hand-back', { handoffId: 'h1' }, 'handBack'],
-  ['delete', '/handoff', { handoffId: 'h1' }, 'stop'],
-] as const;
-
 beforeEach(() => {
   vi.clearAllMocks();
   selectedControls.clear();
@@ -199,30 +175,35 @@ describe('person page selection', () => {
   });
 });
 
-describe.each(endpoints)('%s %s authority', (method, path, body, effect) => {
-  it.each(['owner', 'managed', 'lan', 'non-owner', 'api-key', 'agent'] as const)(
-    '%s caller',
-    async (caller) => {
+const CALLERS = ['owner', 'managed', 'lan', 'non-owner', 'api-key', 'agent'] as const;
+describe.each(LOCAL_BROWSER_ENDPOINTS)('%s %s authority', (method, path, body, effect, id, at) => {
+  const doors = id === undefined ? (['rest'] as const) : (['rest', 'invoke'] as const);
+  it.each(doors.flatMap((door) => CALLERS.map((caller) => [door, caller] as const)))(
+    '%s, %s caller',
+    async (door, caller) => {
       managed = caller === 'managed';
       network = caller === 'lan';
       if (caller === 'non-owner') user.userId = 'user_guest';
       if (caller === 'api-key') user.credential = 'api-key';
-      const call = request(server)
-        [method]('/api/local-browser' + path)
-        .set('Host', 'localhost');
+      const call =
+        door === 'rest'
+          ? request(server)[method]('/api/local-browser' + path)
+          : request(server).post(`/api/capabilities/local-browser.${id}/invoke`);
+      call.set('Host', 'localhost');
       if (caller === 'agent') call.set('X-DorkOS-Agent', '');
-      if (body) call.send(body);
+      if (door === 'invoke') call.send({ ...body, ...at });
+      else if (body) call.send(body);
       const response = await call;
-      if (caller === 'owner') {
+      if (caller === 'owner' && effect) {
         // Done signing in answers at once; the card follows the save on the state stream.
-        expect(response.status).toBe(effect === 'finishSignIn' ? 202 : 200);
+        expect(response.status).toBe(effect === 'finishSignIn' && door === 'rest' ? 202 : 200);
         expect(spies[effect]).toHaveBeenCalledOnce();
       } else {
+        const elsewhere = caller === 'managed' || caller === 'lan';
+        const code = caller === 'owner' ? 'forbidden' : elsewhere ? 'operator_only' : 'owner_only';
         expect(response.status).toBe(403);
         expect(response.headers['content-type']).toContain('application/problem+json');
-        expect(response.body.code).toBe(
-          caller === 'managed' || caller === 'lan' ? 'operator_only' : 'owner_only'
-        );
+        expect(response.body.code).toBe(code);
         for (const spy of Object.values(spies)) expect(spy).not.toHaveBeenCalled();
       }
     }
@@ -263,6 +244,19 @@ it('refuses an approval token for profile deletion', async () => {
     .set('X-DorkOS-Approval', 'anything');
   expect(response.status).toBe(403);
   expect(spies.deleteProfile).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['post', `/profiles/${PROFILE}/forget-sign-ins`],
+  ['delete', `/profiles/${PROFILE}`],
+] as const)('%s %s refuses a body naming another profile', async (method, path) => {
+  const response = await request(server)
+    [method]('/api/local-browser' + path)
+    .set('Host', 'localhost')
+    .send({ id: '22222222-2222-4222-8222-222222222222' });
+  expect(response.status).toBe(400);
+  expect(response.body.code).toBe('invalid_request');
+  for (const spy of Object.values(spies)) expect(spy).not.toHaveBeenCalled();
 });
 
 it('refuses a one-site option instead of silently forgetting every site', async () => {

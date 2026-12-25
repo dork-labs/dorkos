@@ -166,6 +166,22 @@ describe('the gates that run actions', () => {
     // Changing and widening a chat route (A1 ruling R6): the hub's connections.
     ['relay.update_binding', { id: 'b-1', label: 'Renamed' }, 'connections'],
     ['relay.widen_binding', { bindingId: 'b-1', canInitiate: true }, 'connections'],
+    // The Agent browser's human controls: the hub's browser, below their own bar.
+    ['local-browser.create_profile', {}, 'browser'],
+    ['local-browser.forget_sign_ins', {}, 'browser'],
+    ['local-browser.delete_profile', {}, 'browser'],
+    ['local-browser.open_window', {}, 'browser'],
+    ['local-browser.select_tab', {}, 'browser'],
+    ['local-browser.navigate', {}, 'browser'],
+    ['local-browser.take_over', {}, 'browser'],
+    ['local-browser.step_history', {}, 'browser'],
+    ['local-browser.pause', {}, 'browser'],
+    ['local-browser.resume', {}, 'browser'],
+    ['local-browser.open_sign_in_window', {}, 'browser'],
+    ['local-browser.finish_sign_in', {}, 'browser'],
+    ['local-browser.hand_back', {}, 'browser'],
+    ['local-browser.stop_handoff', {}, 'browser'],
+    ['local-browser.disconnect', {}, 'browser'],
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();

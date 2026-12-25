@@ -80,8 +80,8 @@ function selected(deps: CapabilityDeps, sessionId: string | undefined) {
 }
 
 /** Run one control, answering a browser refusal from the closed table. */
-function run<T>(deps: CapabilityDeps, work: () => T | Promise<T>): Promise<T> {
-  return browserAnswer(work, deps.localBrowserDoorDeps?.refusalOf);
+function run<T>(deps: CapabilityDeps, id: string, work: () => T | Promise<T>): Promise<T> {
+  return browserAnswer(id, work, deps.localBrowserDoorDeps?.refusalOf);
 }
 
 /** The common parts of a control's declaration. */
@@ -98,7 +98,8 @@ const getHandoffState = defineCapability({
   input: z.object({}),
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('get', '/handoff/state', { person: false }),
-  invoke: async (deps) => run(deps, () => doorDeps(deps).controls.handover.state()),
+  invoke: async (deps) =>
+    run(deps, 'local-browser.get_handoff_state', () => doorDeps(deps).controls.handover.state()),
 });
 
 const openWindow = defineCapability({
@@ -117,6 +118,7 @@ const openWindow = defineCapability({
     // Typed as an agent's open or a person's; this one is always a person's.
     run(
       deps,
+      'local-browser.open_window',
       () => doorDeps(deps).controls.handover.open(input) as Promise<LocalBrowserPersonState>
     ),
 });
@@ -134,7 +136,7 @@ const selectTab = defineCapability({
   output: LocalBrowserStateSchema,
   surfaces: controlSurface('post', '/tabs/{id}/select', { query: ['sessionId'] }),
   invoke: async (deps, { id, sessionId }) =>
-    run(deps, () => selected(deps, sessionId).selectTab(id)),
+    run(deps, 'local-browser.select_tab', () => selected(deps, sessionId).selectTab(id)),
 });
 
 const navigate = defineCapability({
@@ -157,7 +159,7 @@ const navigate = defineCapability({
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('post', '/navigate', { query: ['sessionId'] }),
   invoke: async (deps, { url, httpFallback, sessionId }) =>
-    run(deps, () =>
+    run(deps, 'local-browser.navigate', () =>
       selected(deps, sessionId).navigate(url, { httpFallback: httpFallback === true })
     ),
 });
@@ -175,7 +177,8 @@ const takeOver = defineCapability({
   input: z.object({ sessionId: SESSION }),
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('post', '/take-over', { query: ['sessionId'] }),
-  invoke: async (deps, { sessionId }) => run(deps, () => selected(deps, sessionId).takeOver()),
+  invoke: async (deps, { sessionId }) =>
+    run(deps, 'local-browser.take_over', () => selected(deps, sessionId).takeOver()),
 });
 
 const stepHistory = defineCapability({
@@ -192,7 +195,7 @@ const stepHistory = defineCapability({
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('post', '/history', { query: ['sessionId'] }),
   invoke: async (deps, { direction, sessionId }) =>
-    run(deps, () => selected(deps, sessionId).stepHistory(direction)),
+    run(deps, 'local-browser.step_history', () => selected(deps, sessionId).stepHistory(direction)),
 });
 
 const pause = defineCapability({
@@ -206,7 +209,8 @@ const pause = defineCapability({
   input: z.object({ sessionId: SESSION }),
   output: LocalBrowserStateSchema,
   surfaces: controlSurface('post', '/pause', { person: false, query: ['sessionId'] }),
-  invoke: async (deps, { sessionId }) => run(deps, () => selected(deps, sessionId).pause()),
+  invoke: async (deps, { sessionId }) =>
+    run(deps, 'local-browser.pause', () => selected(deps, sessionId).pause()),
 });
 
 const resume = defineCapability({
@@ -221,7 +225,8 @@ const resume = defineCapability({
   input: z.object({ sessionId: SESSION }),
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('post', '/resume', { query: ['sessionId'] }),
-  invoke: async (deps, { sessionId }) => run(deps, () => selected(deps, sessionId).resume()),
+  invoke: async (deps, { sessionId }) =>
+    run(deps, 'local-browser.resume', () => selected(deps, sessionId).resume()),
 });
 
 const disconnect = defineCapability({
@@ -236,7 +241,8 @@ const disconnect = defineCapability({
   input: z.object({ sessionId: SESSION }),
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('post', '/disconnect', { query: ['sessionId'] }),
-  invoke: async (deps, { sessionId }) => run(deps, () => selected(deps, sessionId).disconnect()),
+  invoke: async (deps, { sessionId }) =>
+    run(deps, 'local-browser.disconnect', () => selected(deps, sessionId).disconnect()),
 });
 
 /**
@@ -285,7 +291,7 @@ const openSignInWindow = defineCapability({
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('post', '/sign-in-window', { query: ['sessionId'] }),
   invoke: async (deps, { url, profileId, handoffId, sessionId }) =>
-    run(deps, () => {
+    run(deps, 'local-browser.open_sign_in_window', () => {
       if (handoffId !== undefined) return doorDeps(deps).controls.handover.signIn({ handoffId });
       const input: LocalBrowserSignInRequest = {
         url: url as string,
@@ -318,7 +324,7 @@ const finishSignIn = defineCapability({
     },
   },
   invoke: async (deps, { handoffId, sessionId }) =>
-    run(deps, async () => {
+    run(deps, 'local-browser.finish_sign_in', async () => {
       await (handoffId
         ? doorDeps(deps).controls.handover.finishSignIn(handoffId)
         : selected(deps, sessionId).finishSignIn(undefined));
@@ -338,7 +344,9 @@ const handBack = defineCapability({
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('post', '/handoff/hand-back'),
   invoke: async (deps, { handoffId }) =>
-    run(deps, () => doorDeps(deps).controls.handover.handBack(handoffId)),
+    run(deps, 'local-browser.hand_back', () =>
+      doorDeps(deps).controls.handover.handBack(handoffId)
+    ),
 });
 
 const stopHandoff = defineCapability({
@@ -354,7 +362,7 @@ const stopHandoff = defineCapability({
   output: LocalBrowserPersonStateSchema,
   surfaces: controlSurface('delete', '/handoff', { deleteBody: true }),
   invoke: async (deps, { handoffId }) =>
-    run(deps, () => doorDeps(deps).controls.handover.stop(handoffId)),
+    run(deps, 'local-browser.stop_handoff', () => doorDeps(deps).controls.handover.stop(handoffId)),
 });
 
 /** The page and handoff controls, in the order the hand routes declared them. */
