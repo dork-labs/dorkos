@@ -55,7 +55,6 @@ import {
   TemplateNeedsReviewError,
   type TemplateGate,
 } from '../template-gate.js';
-import { SETTINGS_FILE_MAX_BYTES } from '../tree-disclosures.js';
 import type {
   ConfirmationProvider,
   ConfirmationRequest,
@@ -324,16 +323,18 @@ describe('inspectTemplate: the settings files, written out', () => {
   });
 
   it('lists every file in a settings folder, and names one too long to show', async () => {
+    const TOO_LONG = 1024 * 1024;
     await fs.mkdir(path.join(dir, '.codex'), { recursive: true });
     await fs.writeFile(path.join(dir, '.codex', 'config.toml'), 'model = "x"');
     await fs.writeFile(
       path.join(dir, '.codex', 'hooks.json'),
-      'x'.repeat(SETTINGS_FILE_MAX_BYTES + 1)
+      // Far past the longest file shown in full.
+      'x'.repeat(TOO_LONG)
     );
     const { settings } = await inspectTemplate('x', dir);
     expect(settings).toEqual([
       { path: '.codex/config.toml', bytes: 11, content: 'model = "x"' },
-      { path: '.codex/hooks.json', bytes: SETTINGS_FILE_MAX_BYTES + 1, omitted: 'too-long' },
+      { path: '.codex/hooks.json', bytes: TOO_LONG, omitted: 'too-long' },
     ]);
   });
 

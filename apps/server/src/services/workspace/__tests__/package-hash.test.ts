@@ -7,13 +7,16 @@ import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { assertShipsNoRuntimeState, hashTree, packageContentHash } from '../package-hash.js';
+import { hashTree, packageHasher } from '../package-hash.js';
 import {
   isRuntimeStatePath,
   RUNTIME_STATE_PATHS,
   ShipsRuntimeStateError,
   TreeUnhashableError,
 } from '@dorkos/shared/package-runtime-state';
+
+// The space reaches these only through the hasher a boot hands it.
+const { assertShipsNoRuntimeState, packageContentHash } = packageHasher;
 
 let root = '';
 

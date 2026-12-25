@@ -34,7 +34,7 @@ export interface TemplateFinding {
 export type TemplateSettingsFile = TemplateSettingsFileShown;
 
 /** The longest settings file shown in full; a longer one is named, not cut. */
-export const SETTINGS_FILE_MAX_BYTES = 32 * 1024;
+const SETTINGS_FILE_MAX_BYTES = 32 * 1024;
 
 /** The most files listed under one finding (a whole `.codex/` folder, say). */
 const SETTINGS_FILES_MAX = 50;
@@ -52,7 +52,7 @@ const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g;
  * @param text - The file's text.
  * @returns The same text, safe to show a person deciding about it.
  */
-export function showVerbatim(text: string): string {
+function showVerbatim(text: string): string {
   return revealHiddenCharacters(text.replace(/\r\n/g, '\n')).replace(
     CONTROL_CHARACTERS,
     (ch) => `<U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`

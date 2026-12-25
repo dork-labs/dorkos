@@ -42,7 +42,7 @@ export type ComputerRelayRow = Pick<
 >;
 
 /** One launch row another computer reports (S7), every word from the home's own table. */
-export type ComputerLaunchRow = Pick<
+type ComputerLaunchRow = Pick<
   RecordAuditInput,
   'action' | 'operation' | 'outcome' | 'summary' | 'target' | 'error' | 'change'
 >;

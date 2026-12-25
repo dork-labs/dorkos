@@ -101,7 +101,7 @@ export async function hashTree(
  * @returns The hash and its files in path order.
  * @throws {TreeUnhashableError} As {@link hashTree}.
  */
-export async function hashTreeEntries(
+async function hashTreeEntries(
   root: string,
   skip: (posixPath: string) => boolean = () => false,
   onFile?: (file: PackageContentFile) => void
@@ -167,7 +167,7 @@ function skipsForPackage(posixPath: string): boolean {
  * @returns `sha256:<hex>`.
  * @throws {TreeUnhashableError} See {@link hashTree}.
  */
-export function packageContentHash(
+function packageContentHash(
   root: string,
   onFile?: (file: PackageContentFile) => void
 ): Promise<string> {
@@ -181,7 +181,7 @@ export function packageContentHash(
  * @param onFile - Receives the exact file identities that contribute to the digest.
  * @throws {TreeUnhashableError} See {@link hashTree}.
  */
-export function packageContentEntries(
+function packageContentEntries(
   root: string,
   onFile?: (file: PackageContentFile) => void
 ): ReturnType<typeof hashTreeEntries> {
@@ -202,7 +202,7 @@ export function packageContentEntries(
  * @param root - The staged package root.
  * @throws {ShipsRuntimeStateError} When it ships one.
  */
-export async function assertShipsNoRuntimeState(root: string): Promise<void> {
+async function assertShipsNoRuntimeState(root: string): Promise<void> {
   for (const kept of RUNTIME_STATE_PATHS) {
     const exists = await access(path.join(root, ...kept.split('/'))).then(
       () => true,
