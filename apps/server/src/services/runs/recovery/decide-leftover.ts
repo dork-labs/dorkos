@@ -24,11 +24,15 @@
 import type { RunStore } from '../run-store.js';
 
 /** What the step decided for one run. */
-export type LeftoverDecision = 'back_in_line' | 'ended' | 'stopped' | 'none';
+export type LeftoverDecision = 'back_in_line' | 'ended' | LeftoverStop | 'none';
+
+/** What ends such a run without waiting: a person's stop, or its chat's end. */
+export type LeftoverStop = 'stopped' | 'chat_ended';
 
 /**
- * Decide one run of an earlier boot a person stopped, without waiting for the
- * facts its computer still owes (W17): a stop is final. A `starting` run is
+ * Decide one run of an earlier boot a person stopped, or whose chat ended,
+ * without waiting for the facts its computer still owes (W17): both are final.
+ * A `starting` run is
  * cancelled, never put back in line; a `started` or `running` one ends
  * `stopped`, its outcome unknown, with its recovery decided, so nothing
  * continues it. A fact that arrives later is kept as a late one.
@@ -36,27 +40,30 @@ export type LeftoverDecision = 'back_in_line' | 'ended' | 'stopped' | 'none';
  * @param runs - The run record.
  * @param runId - The run.
  * @param owner - The earlier boot's owner; the run must still be its.
+ * @param why - What ended it; a stop must be on the run's record.
  */
 export function stopLeftoverRun(
   runs: Pick<RunStore, 'transaction' | 'get' | 'move' | 'endTurn' | 'annotate' | 'stamp'>,
   runId: string,
-  owner: string
+  owner: string,
+  why: LeftoverStop
 ): LeftoverDecision {
   return runs.transaction(() => {
     const run = runs.get(runId);
-    if (!run || run.ownerEpoch !== owner || !run.endingDetail.stopRequests?.length) return 'none';
+    if (!run || run.ownerEpoch !== owner) return 'none';
+    if (why === 'stopped' && !run.endingDetail.stopRequests?.length) return 'none';
     if (run.status === 'starting') {
       runs.move(run, 'cancelled', {
         leaseUntil: null,
         endedAt: runs.stamp(),
-        endingDetail: { ...run.endingDetail, cancelledBecause: 'stopped' },
+        endingDetail: { ...run.endingDetail, cancelledBecause: why },
       });
-      return 'stopped';
+      return why;
     }
     if (run.status !== 'started' && run.status !== 'running') return 'none';
     runs.endTurn({ ...run, ending: null }, 'stopped', { delivery: 'unknown' });
     runs.annotate(runId, { recoveryDecidedAt: runs.stamp() });
-    return 'stopped';
+    return why;
   });
 }
 

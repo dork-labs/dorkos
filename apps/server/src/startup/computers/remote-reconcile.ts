@@ -14,10 +14,12 @@ import { computerFaces } from '../../services/core/hub-relay/remote-face/compute
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
+import type { TurnRun } from '../../services/runs/run-store.js';
 import {
   applyRemoteStatus,
   decideEarlierBoots,
 } from '../../services/runs/remote-runs/status-handler.js';
+import { chatOver } from './remote-renewals.js';
 import { recordedControls } from './remote-run-controls.js';
 
 /** The runs written down as awaiting their computer, so each is told once. */
@@ -65,6 +67,7 @@ export function reconcileRemoteRuns(recordId: string | null, computerId: string)
       },
       awaiting,
       onAwaiting: (runId: string) => recordLeftover(runId, hostId, 'awaiting'),
+      chatEnded: (run: TurnRun) => chatOver(run.sessionId, run.id),
     };
     applyRemoteStatus(deps, hostId, report.runs);
     const decided = decideEarlierBoots(deps, hostId, report.runs);

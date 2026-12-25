@@ -77,6 +77,7 @@ import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
+import { remoteRenewals } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
 import { installRemoteTurnEnd, recordBackgroundCopy, remoteTurnEnd } from './remote-turn-end.js';
 
@@ -295,10 +296,9 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
   const rules = home;
   // A status answer renews only copies of runs still live, or in their background phase
   // after their turn (W17); any other ended run's copy is dropped first.
-  homeComputers.setRenewals((computerId) => {
-    kept.prune((runId) => isLiveRun(runId) || rules.views.live(runId)?.run.phase === 'background');
-    return rules.renewalsFor(computerId);
-  });
+  const spared = (runId: string) =>
+    isLiveRun(runId) || rules.views.live(runId)?.run.phase === 'background';
+  homeComputers.setRenewals(remoteRenewals({ home, prune: () => kept.prune(spared) }));
   rules.onBackground(recordBackgroundCopy);
   installRemoteRunRules(kept);
   return { home, kept };

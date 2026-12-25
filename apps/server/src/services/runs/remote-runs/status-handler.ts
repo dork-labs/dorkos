@@ -29,7 +29,7 @@
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
 import { logger } from '../../../lib/logger.js';
-import type { RunStore } from '../run-store.js';
+import type { RunStore, TurnRun } from '../run-store.js';
 import {
   decideLeftoverRun,
   stopLeftoverRun,
@@ -59,6 +59,8 @@ export interface RemoteStatusDeps {
   readonly awaiting?: Set<string>;
   /** Told when a run starts awaiting its computer, once per run. */
   onAwaiting?(runId: string, hostId: string): void;
+  /** Whether a run's chat has ended, by the home's own records (W17). */
+  chatEnded?(run: TurnRun): boolean;
 }
 
 /**
@@ -122,7 +124,8 @@ export function applyRemoteStatus(
  * status: each run an earlier boot of this computer owned that this home sent
  * is awaiting its computer. While the new boot's status lists it as owed (or
  * cuts the owed list), its lease is renewed and nothing is written; once it is
- * not owed, `decideLeftoverRun` decides it. A run the earlier boot opened by
+ * not owed, `decideLeftoverRun` decides it. A person's stop, or the end of the
+ * run's chat, ends it at once instead (`stopLeftoverRun`). A run the earlier boot opened by
  * itself is never taken here, and ends with its lease.
  *
  * @param deps - The run record, the remote leases and the faces' release.
@@ -142,10 +145,13 @@ export function decideEarlierBoots(
   const owed = new Set(status.owed);
   for (const run of hosted) {
     if (run.openedBy === 'runtime' || isOwnedBy(run.ownerEpoch, hostId, status.bootId)) continue;
-    // A person's stop is final: it never waits for what the earlier boot still owes (W17).
-    const stopped = run.endingDetail.stopRequests?.length
-      ? stopLeftoverRun(deps.runs, run.id, run.ownerEpoch!)
-      : 'none';
+    // A person's stop and the chat's end are final: neither waits for what the earlier boot owes (W17).
+    const over = run.endingDetail.stopRequests?.length
+      ? 'stopped'
+      : deps.chatEnded?.(run)
+        ? 'chat_ended'
+        : null;
+    const stopped = over ? stopLeftoverRun(deps.runs, run.id, run.ownerEpoch!, over) : 'none';
     if (stopped === 'none' && (status.owedMore || owed.has(run.id))) {
       if (!deps.awaiting?.has(run.id)) deps.onAwaiting?.(run.id, hostId);
       deps.awaiting?.add(run.id);

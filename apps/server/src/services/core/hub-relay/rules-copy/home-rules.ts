@@ -136,8 +136,11 @@ export type BackgroundCopyEvent =
       readonly kind: 'dropped';
       readonly computerId: string;
       readonly runId: string;
-      readonly why: 'no_items' | 'deadline' | 'items_stopped';
+      readonly why: 'no_items' | 'items_stopped' | BackgroundEnd;
     };
+
+/** What ends a background copy whose items may still run (§5.6 item 5). */
+export type BackgroundEnd = 'deadline' | 'chat_ended' | 'paused';
 
 /** What a put or a drop came to. */
 export type RulesSendResult =
@@ -154,8 +157,8 @@ export class HomeRules {
   private readonly turnEnds = new Map<string, number>();
   /** Each run's last put the computer has not acknowledged yet. */
   private readonly unacked = new Map<string, SentPut>();
-  /** Background copies whose deadline passed and whose drop is not sent yet, by run. */
-  private readonly expired = new Map<string, string>();
+  /** Background copies that ended and whose drop is not sent yet, by run. */
+  private readonly expired = new Map<string, { computerId: string; why: BackgroundEnd }>();
   private readonly backgroundListeners = new Set<(event: BackgroundCopyEvent) => void>();
 
   /**
@@ -333,9 +336,24 @@ export class HomeRules {
   }
 
   /**
-   * Send `rules.drop` for each background copy on this computer whose
-   * deadline has passed on the home's steady clock: the home stops renewing
-   * it and tells the computer, whatever the computer's own count says.
+   * End a run's background copy: it is never renewed again, and the computer
+   * is told with its next status ({@link HomeRules.dropExpired}).
+   *
+   * @param runId - The run.
+   * @param why - What ended it.
+   */
+  endBackground(runId: string, why: BackgroundEnd): void {
+    const view = this.views.live(runId);
+    if (view?.run.phase !== 'background') return;
+    this.expired.set(runId, { computerId: view.run.computerId, why });
+    this.views.drop(runId);
+    this.turnEnds.delete(runId);
+  }
+
+  /**
+   * Send `rules.drop` for each background copy on this computer that ended,
+   * or whose deadline has passed on the home's steady clock: the home stops
+   * renewing it and tells the computer, whatever the computer's own count says.
    *
    * @param channel - The computer's live connection.
    */
@@ -348,13 +366,13 @@ export class HomeRules {
         endedAt !== undefined &&
         backgroundDeadlinePassed(endedAt, now)
       ) {
-        this.expired.set(view.run.runId, channel.computerId);
+        this.expired.set(view.run.runId, { computerId: channel.computerId, why: 'deadline' });
       }
     }
-    for (const [runId, computerId] of [...this.expired]) {
+    for (const [runId, { computerId, why }] of [...this.expired]) {
       if (computerId !== channel.computerId) continue;
       this.expired.delete(runId);
-      this.told({ kind: 'dropped', computerId, runId, why: 'deadline' });
+      this.told({ kind: 'dropped', computerId, runId, why });
       await this.dropRules(channel, runId);
     }
   }
@@ -455,7 +473,9 @@ export class HomeRules {
     const now = this.steady();
     if (endedAt === undefined || backgroundDeadlinePassed(endedAt, now)) {
       // Past its deadline the computer is told too, with its next status (`dropExpired`).
-      if (endedAt !== undefined) this.expired.set(run.runId, run.computerId);
+      if (endedAt !== undefined) {
+        this.expired.set(run.runId, { computerId: run.computerId, why: 'deadline' });
+      }
       this.views.drop(run.runId);
       this.turnEnds.delete(run.runId);
       return null;
