@@ -89,6 +89,18 @@ export interface HttpAnswerHeaders {
   cacheControl?: 'private, no-store';
 }
 
+/** A capability's own rate limit ({@link HttpAnswerSurface.rateLimit}). */
+export interface HttpRateLimit {
+  /** The window, in milliseconds. */
+  windowMs: number;
+  /** Calls one caller may make in any one window. */
+  limit: number;
+  /** The header family it answers with: `RateLimit-*` or the older `X-RateLimit-*`. */
+  headers: 'standard' | 'legacy';
+  /** The whole sentence of its `429`. */
+  detail: HttpRateLimitSentence;
+}
+
 /** The optional answer and caller fields of an `HttpSurface`. */
 export interface HttpAnswerSurface {
   /**
@@ -113,4 +125,9 @@ export interface HttpAnswerSurface {
    * fill a field the path or query fills. Absent from the input when no body was sent.
    */
   bodyField?: string;
+  /**
+   * Its own rate limit, counted right after its prechecks and before any bar. The path and
+   * `/invoke` share one count per caller.
+   */
+  rateLimit?: HttpRateLimit;
 }

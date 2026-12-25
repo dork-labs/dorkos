@@ -6,7 +6,11 @@
  *
  * @module routes/capability-http-shape
  */
-import { HTTP_VARY_HEADERS, type HttpSurface } from '@dorkos/shared/capabilities';
+import {
+  HTTP_RATE_LIMIT_SENTENCES,
+  HTTP_VARY_HEADERS,
+  type HttpSurface,
+} from '@dorkos/shared/capabilities';
 
 import { httpReadsBody } from '../services/core/capabilities/declarations/http-reads-body.js';
 
@@ -33,6 +37,15 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
       fail('takes its body as a field, which fills nothing else');
     if (http.bodyMustMatchPath)
       fail('takes its body as a field or matches it to the path: not both');
+  }
+  const rate = http.rateLimit;
+  if (rate) {
+    if (![rate.windowMs, rate.limit].every((n) => Number.isSafeInteger(n) && n > 0)) {
+      fail('declares a rate limit, so its window and limit are whole numbers above zero');
+    }
+    if (!HTTP_RATE_LIMIT_SENTENCES.includes(rate.detail)) {
+      fail('declares a rate limit, so it refuses with a sentence from the closed list');
+    }
   }
   const headers = http.answerHeaders;
   if (headers) {
