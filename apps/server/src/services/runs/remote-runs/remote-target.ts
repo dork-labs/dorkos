@@ -10,6 +10,8 @@
  * - **A chat that already runs on this Mac** stays here; when its agent is now
  *   placed on another computer, it waits `bound_elsewhere` the same way.
  * - **A new chat** goes where its agent is placed, or here when it has none.
+ * - **While the agent is being moved** (W18), every run that would go to its
+ *   computer waits `moving`, whichever half of the move is under way.
  *
  * Placement is the home's own record, read now; nothing a computer reports is
  * an input.
@@ -20,9 +22,14 @@ import type { WaitReason } from '@dorkos/shared/turn-port';
 import type { ChatComputerBindingRow } from '@dorkos/db';
 
 /** A computer, by its channel id and its record id (`dork:host:` and a ULID). */
-interface RemotePlacement {
+interface RemoteComputer {
   readonly computerId: string;
   readonly hostId: string;
+}
+
+/** Where an agent is placed, and whether it is being moved now (W18). */
+export interface RemotePlacement extends RemoteComputer {
+  readonly moving: boolean;
 }
 
 /** What the rule reads. */
@@ -45,7 +52,7 @@ export type RemoteTarget =
   | { readonly kind: 'wait'; readonly wait: WaitReason }
   | {
       readonly kind: 'there';
-      readonly placement: RemotePlacement;
+      readonly placement: RemoteComputer;
       readonly binding: ChatComputerBindingRow | undefined;
     };
 
@@ -68,11 +75,13 @@ export function remoteTargetOf(
     if (agent !== undefined && placement?.hostId !== binding.hostId) {
       return { kind: 'wait', wait: 'bound_elsewhere' };
     }
+    if (placement?.moving) return { kind: 'wait', wait: 'moving' };
     const computerId = sources.computerOfHost(binding.hostId);
     if (computerId === null) return { kind: 'wait', wait: 'computer_away' };
     return { kind: 'there', placement: { computerId, hostId: binding.hostId }, binding };
   }
   if (!placement) return { kind: 'here' };
   if (sources.boundHere(sessionId)) return { kind: 'wait', wait: 'bound_elsewhere' };
+  if (placement.moving) return { kind: 'wait', wait: 'moving' };
   return { kind: 'there', placement, binding: undefined };
 }

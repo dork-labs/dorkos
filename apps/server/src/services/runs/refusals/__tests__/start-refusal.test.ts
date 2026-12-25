@@ -23,7 +23,7 @@ afterEach(() => db.$client.close());
 /** A record whose agent is placed on another computer, or on none. */
 function recordPlaced(placed: boolean): RunRecord {
   const remote = {
-    placementOf: () => (placed ? { computerId: 'c1', hostId: HOST } : null),
+    placementOf: () => (placed ? { computerId: 'c1', hostId: HOST, moving: false } : null),
     bindingOf: () => undefined,
     boundHere: () => false,
     computerOfHost: () => 'c1',

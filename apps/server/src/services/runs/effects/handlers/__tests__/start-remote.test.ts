@@ -122,11 +122,14 @@ function depsWith(
   placedHost = HOST
 ) {
   const leases = new RemoteLeases(() => 0);
+  /** Each computer whose record a refused start counted as a fault. */
+  const faults: string[] = [];
   const deps = {
     runs: record.store,
     starts: record.starts,
     remote: {
-      placementOf: () => (placedOn ? { computerId: placedOn, hostId: placedHost } : null),
+      placementOf: () =>
+        placedOn ? { computerId: placedOn, hostId: placedHost, moving: false } : null,
       bindingOf: (sessionId: string) => bindings.get(sessionId),
       boundHere: (sessionId: string) =>
         runtimes.has(sessionId) && !runtimes.get(sessionId)!.startsWith('remote:'),
@@ -153,9 +156,11 @@ function depsWith(
         },
       }),
       leases,
+      leaseNamed: () => true,
+      noteNoLease: (hostId: string) => faults.push(hostId),
     },
   } as unknown as StartTurnDeps;
-  return { deps, leases };
+  return { deps, leases, faults };
 }
 
 const EFFECT = { attempts: 0 } as TurnEffect;
@@ -386,6 +391,103 @@ describe('the store and face picked by binding, then placement (W15)', () => {
     await remoteHandTo(deps, EFFECT, CTX, request);
     expect(record.store.get(request.runId)?.waitReason).toBe('computer_not_ready');
     expect(bindings.get(request.sessionId)).toBeUndefined();
+  });
+});
+
+describe('one runner at a time (W18)', () => {
+  const MOVING = { computerId: 'c1', hostId: HOST, moving: true };
+
+  it('waits moving while its agent is being moved, for a new chat and for a bound one', async () => {
+    const first = queuedRun();
+    await remoteHandTo(depsWith(faceAnswering(accepted).face).deps, EFFECT, CTX, first);
+    for (const request of [queuedRun(), queuedRunIn(first.sessionId)]) {
+      const { face, sent } = faceAnswering(accepted);
+      const { deps } = depsWith(face);
+      deps.remote!.placementOf = () => MOVING;
+      await remoteHandTo(deps, EFFECT, CTX, request);
+      expect(record.store.get(request.runId)?.waitReason).toBe('moving');
+      expect(sent).toEqual([]);
+    }
+  });
+
+  it('sends nothing for a move asked after the start was read and before it was written', async () => {
+    const { face, sent } = faceAnswering(accepted);
+    const { deps, leases } = depsWith(face);
+    const still = deps.remote!.placementOf;
+    let reads = 0;
+    deps.remote!.placementOf = (agentId) => (++reads === 1 ? still(agentId) : MOVING);
+    const request = queuedRun();
+    await expect(remoteHandTo(deps, EFFECT, CTX, request)).resolves.toMatchObject({
+      kind: 'wait',
+      outcome: { waiting: 'moving' },
+    });
+    expect(record.store.get(request.runId)).toMatchObject({ status: 'queued', ownerEpoch: null });
+    expect(sent).toEqual([]);
+    expect(leases.holds(request.runId)).toBe(false);
+    expect(bindings.get(request.sessionId)).toBeUndefined();
+  });
+
+  it('sends only where the computer’s boot now names the agent’s lease', async () => {
+    const { face, sent } = faceAnswering(accepted);
+    const { deps, faults } = depsWith(face);
+    const asked: string[][] = [];
+    let named = false;
+    deps.remote!.leaseNamed = (...asks) => (asked.push(asks), named);
+    const request = queuedRun();
+    await remoteHandTo(deps, EFFECT, CTX, request);
+    expect(asked).toEqual([[HOST, AGENT, BOOT]]);
+    expect(record.store.get(request.runId)).toMatchObject({
+      status: 'queued',
+      waitReason: 'moving',
+    });
+    expect(sent).toEqual([]);
+    named = true;
+    await remoteHandTo(deps, EFFECT, CTX, request);
+    expect(sent).toEqual([request.runId]);
+    expect(faults).toEqual([]);
+  });
+
+  it('counts not_this_computer as a fault only with no move under way, and never cancels', async () => {
+    const plain = depsWith(faceAnswering(refused('not_this_computer')).face);
+    const first = queuedRun();
+    await remoteHandTo(plain.deps, EFFECT, CTX, first);
+    expect(plain.faults).toEqual([HOST]);
+
+    const during = depsWith(faceAnswering(refused('not_this_computer')).face);
+    const still = during.deps.remote!.placementOf;
+    let reads = 0;
+    // The move is asked while the start is on its way.
+    during.deps.remote!.placementOf = (agentId) => (++reads <= 2 ? still(agentId) : MOVING);
+    const second = queuedRun();
+    await remoteHandTo(during.deps, EFFECT, CTX, second);
+    expect(during.faults).toEqual([]);
+    for (const { runId } of [first, second]) {
+      expect(record.store.get(runId)).toMatchObject({ status: 'queued', waitReason: 'moving' });
+    }
+  });
+
+  it('parks a chat its agent left: no pass and no other wake takes it, only a move', async () => {
+    const elsewhere = queuedRun();
+    runtimes.set(elsewhere.sessionId, 'claude-code');
+    const { deps } = depsWith(faceAnswering().face);
+    const effects = record.effects;
+    effects.insert({
+      kind: 'start_turn',
+      key: 'start',
+      runId: elsewhere.runId,
+      payload: {},
+      delivery: 'repeatable',
+      notAfter: null,
+    });
+    const { id } = effects.leaseNext('home-boot', 1_000)!;
+    const answer = await remoteHandTo(deps, EFFECT, CTX, elsewhere);
+    expect(answer).toMatchObject({ kind: 'wait', outcome: { waiting: 'bound_elsewhere' } });
+    if (answer?.kind !== 'wait') throw new Error('it waits');
+    effects.release({ id, owner: 'home-boot' }, answer.retryAt, answer.outcome);
+    effects.wakeAllStarts();
+    expect(effects.leaseNext('home-boot', 1_000)).toBeUndefined();
+    effects.wakeAllStarts(true);
+    expect(effects.leaseNext('home-boot', 1_000)?.runId).toBe(elsewhere.runId);
   });
 });
 

@@ -73,7 +73,12 @@ import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
 import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
-import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
+import {
+  noteLeaseRefused,
+  remoteComputerStateOf,
+  runnerLeaseNamed,
+  wireComputerReads,
+} from '../space-computers.js';
 import { localExtensionSource } from './extension-starts.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
@@ -394,7 +399,7 @@ function remoteHandOver(
     if (!placed) return null;
     const hostId = placed.hostRef;
     // A computer with no channel yet is away: its runs wait, never run here.
-    return { hostId, computerId: computers.channelOf(hostId) ?? hostId };
+    return { hostId, computerId: computers.channelOf(hostId) ?? hostId, moving: placed.moving };
   };
   return {
     queue: new RemoteChatQueue(db),
@@ -422,6 +427,8 @@ function remoteHandOver(
       return placed.homePath;
     },
     stateOf: remoteComputerStateOf,
+    leaseNamed: runnerLeaseNamed,
+    noteNoLease: noteLeaseRefused,
     faceFor: (computerId) => {
       const face = faces.for(computerId);
       if (face?.kind !== 'remote') throw new Error('This computer has no remote face.');

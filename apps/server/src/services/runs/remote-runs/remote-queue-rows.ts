@@ -9,7 +9,8 @@
  * The row follows its run: `in_turn` at `started`, deleted at `delivered`
  * (the run reaches `running`), a restored draft when the run ends
  * `lost_contact` before its words were delivered, and gone with a run
- * cancelled before its turn.
+ * cancelled before its turn. When its agent moves here before the run started,
+ * the row goes and the run starts here with its own words ({@link bringRowHere}).
  *
  * Which chats: the one target rule (`remote-target.ts`), so a new chat's first
  * message lands here by its agent's placement, before the chat is bound.
@@ -65,7 +66,8 @@ export function queueRemoteWords(
 
 /**
  * Whether a run's words wait as a remote queue row, and if so whether it is
- * the chat's oldest: `none` (its chat runs here, or it has no row), `next`
+ * the chat's oldest: `none` (its chat runs here, or it has no row), `comes_here`
+ * (it waited for another computer, and its chat runs here now), `next`
  * (hand it over now), `behind` (an older row goes first, or it is in a turn),
  * or `gone` (a person removed it).
  *
@@ -75,15 +77,37 @@ export function queueRemoteWords(
 export function remoteRowTurn(
   remote: RemoteQueueSources | undefined,
   run: Pick<TurnRun, 'queueMessageId' | 'sessionId' | 'agentId'>
-): 'none' | 'next' | 'behind' | 'gone' {
+): 'none' | 'comes_here' | 'next' | 'behind' | 'gone' {
   if (!remote || run.queueMessageId === null) return 'none';
-  if (remoteTargetOf(remote, run.sessionId, run.agentId ?? undefined).kind === 'here')
-    return 'none';
   const row = remote.queue.get(run.queueMessageId);
+  if (remoteTargetOf(remote, run.sessionId, run.agentId ?? undefined).kind === 'here')
+    return row?.state === 'queued' ? 'comes_here' : 'none';
   if (!row) return 'gone';
   if (row.state !== 'queued') return 'behind';
   const waiting = remote.queue.list(run.sessionId).filter((m) => !m.restored);
   return waiting[0]?.id === row.id ? 'next' : 'behind';
+}
+
+/**
+ * A run that waited for another computer runs here now: its agent moved here
+ * before it started (W18). Its row goes, in one write, and it waits as any
+ * start here does, its words still in its own saved start.
+ *
+ * @param remote - The remote queue.
+ * @param runs - The run record.
+ * @param run - The run, `queued`, whose row is a remote one.
+ * @returns The run as it stands now.
+ */
+export function bringRowHere(
+  remote: Pick<RemoteQueueSources, 'queue'>,
+  runs: Pick<RunStore, 'annotate' | 'get' | 'transaction'>,
+  run: TurnRun
+): TurnRun {
+  return runs.transaction(() => {
+    if (run.queueMessageId !== null) remote.queue.delivered(run.queueMessageId);
+    runs.annotate(run.id, { queueMessageId: null });
+    return runs.get(run.id) ?? run;
+  });
 }
 
 /** The statuses in which a run holds a lease on the home. */

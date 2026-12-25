@@ -48,4 +48,18 @@ describe('RemoteWaitWaker', () => {
     waker.noteState('c1', { ...READY, outboxFull: true });
     expect(wakes()).toBe(1);
   });
+
+  it('wakes when a status newly names an agent’s runner lease, and not while it goes on naming it (W18)', () => {
+    const { waker, wakes } = counting();
+    waker.noteLeases('c1', new Set());
+    expect(wakes()).toBe(0);
+    waker.noteLeases('c1', new Set(['a1']));
+    waker.noteLeases('c1', new Set(['a1']));
+    expect(wakes()).toBe(1);
+    waker.noteLeases('c1', new Set());
+    waker.noteLeases('c1', new Set(['a1']));
+    expect(wakes()).toBe(2);
+    waker.noteLeases('c2', new Set(['a1']));
+    expect(wakes()).toBe(3);
+  });
 });

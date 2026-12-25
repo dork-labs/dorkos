@@ -78,7 +78,7 @@ function otherComputer() {
     release: () => undefined,
   } as unknown as RemoteComputerFace;
   const remote: RemoteStartDeps = {
-    placementOf: () => ({ computerId: 'c1', hostId: HOST }),
+    placementOf: () => ({ computerId: 'c1', hostId: HOST, moving: false }),
     bindingOf: (sessionId) => new ChatComputerBindings(db).get(sessionId),
     boundHere: () => false,
     computerOfHost: () => 'c1',
@@ -108,6 +108,8 @@ function otherComputer() {
       },
     }),
     leases: new RemoteLeases(),
+    leaseNamed: () => true,
+    noteNoLease: () => undefined,
     queue: new RemoteChatQueue(db),
   };
   return { remote, sent };

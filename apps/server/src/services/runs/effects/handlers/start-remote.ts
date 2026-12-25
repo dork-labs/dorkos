@@ -5,10 +5,15 @@
  *
  * 1. **Admission's computer waits.** While the computer is away, not ready
  *    for turns or busy, the run waits `queued` with that reason (§6.4). It
- *    was never sent, so nothing is cancelled.
+ *    was never sent, so nothing is cancelled. So does a run whose agent is
+ *    being moved, or whose computer's status does not name the agent's runner
+ *    lease yet (`moving`, W18). A chat its agent has left waits
+ *    `bound_elsewhere`, parked: only a move of an agent wakes it.
  * 2. **`starting` first.** In one transaction the run moves `queued` →
  *    `starting` (transition 4), owned by the computer's boot
  *    (`host:<hostId>:<bootId>`), and the home leases it on its steady clock.
+ *    The same transaction asks again where the run goes and whether that boot
+ *    holds the agent's runner lease, so a move that began meanwhile sends nothing.
  * 3. **The remote face** sends the copy, then the whole start.
  * 4. **Its answer** (`remote-outcome.ts`): wait for `started`; back in line
  *    (transition 8) with a wait; one more start after `rules_missing`; or
@@ -69,7 +74,17 @@ export interface RemoteStartDeps extends RemoteQueueSources {
   startOf(run: TurnRun, request: TurnStartRequest, computerId: string): RemoteStart;
   /** The home's leases of remote runs. */
   readonly leases: RemoteLeases;
+  /**
+   * Whether the computer's latest status, of exactly this boot, names the
+   * agent's runner lease, and this home granted it to that boot (W18).
+   */
+  leaseNamed(hostId: string, agentId: string, bootId: string): boolean;
+  /** A computer refused a start for want of a lease, with no move under way (W18). */
+  noteNoLease(hostId: string): void;
 }
+
+/** A parked start's time: far past any backoff, so only a wake makes it due. */
+const PARKED_UNTIL = Number.MAX_SAFE_INTEGER;
 
 /**
  * Hand a run to the computer its chat is bound to, else its agent is placed
@@ -92,7 +107,9 @@ export async function remoteHandTo(
   // A wait names its reason on the effect, so its release wakes it at once (§6.4).
   const retry = (waiting: WaitReason): EffectAnswer => ({
     kind: 'wait',
-    retryAt: ctx.now() + retryDelayMs(effect.attempts),
+    // A chat never follows its agent: nothing but a move changes this wait (§9).
+    retryAt:
+      waiting === 'bound_elsewhere' ? PARKED_UNTIL : ctx.now() + retryDelayMs(effect.attempts),
     outcome: { waiting, failures: failuresOf(effect) },
   });
   const waitFor = (reason: WaitReason): EffectAnswer => {
@@ -117,13 +134,23 @@ export async function remoteHandTo(
   const cwd = agentId === undefined ? null : remote.homeOnComputer(placement.computerId, agentId);
   // No runtime or home there for the agent yet: the computer is not ready for it.
   if (runtimeType === null || cwd === null) return waitFor('computer_not_ready');
+  const bootId = state.bootId;
+  // Asked in the transaction that writes `starting`: a move asked since the read above sends nothing.
+  const goesNow = (): WaitReason | null => {
+    const now = remoteTargetOf(remote, request.sessionId, agentId);
+    if (now.kind === 'wait') return now.wait;
+    if (now.kind === 'here' || now.placement.hostId !== placement.hostId) return 'moving';
+    return remote.leaseNamed(placement.hostId, agentId!, bootId) ? null : 'moving';
+  };
   const { additionalDirectories: _homeFolders, ...rest } = request;
   const sent: TurnStartRequest = { ...rest, cwd, ...(agentId ? { agentId } : {}) };
-  const run = deps.runs.transaction(() => {
+  const written = deps.runs.transaction((): TurnRun | { waits: WaitReason } | null => {
     const now = deps.runs.get(request.runId);
     if (now?.status !== 'queued') return null;
+    const waits = goesNow();
+    if (waits !== null) return { waits };
     const moved = deps.runs.move(now, 'starting', {
-      ownerEpoch: remoteRunOwner(placement.hostId, state.bootId!),
+      ownerEpoch: remoteRunOwner(placement.hostId, bootId),
       leaseUntil: null,
       waitReason: null,
     });
@@ -143,7 +170,9 @@ export async function remoteHandTo(
     }
     return moved;
   });
-  if (!run) return { kind: 'await' };
+  if (written === null) return { kind: 'await' };
+  if ('waits' in written) return waitFor(written.waits);
+  const run = written;
   const send = remote.leases.lease(run.id);
 
   try {
@@ -155,7 +184,7 @@ export async function remoteHandTo(
     };
     let step = remoteHandOverStep(await sendOnce(face, start), false);
     if (step.kind === 'resend') step = remoteHandOverStep(await sendOnce(face, start), true);
-    return applyStep(deps, remote, face, { run, send }, step, retry);
+    return applyStep(deps, remote, face, { run, send, agentId }, step, retry);
   } catch {
     // Past `starting` the start may have left: the computer's status decides, never a cancel.
     return { kind: 'await' };
@@ -193,12 +222,12 @@ function applyStep(
   deps: StartTurnDeps,
   remote: RemoteStartDeps,
   face: RemoteComputerFace,
-  attempt: { run: TurnRun; send: number },
+  attempt: { run: TurnRun; send: number; agentId: string | undefined },
   step: RemoteHandOverStep,
   retry: (waiting: WaitReason) => EffectAnswer
 ): EffectAnswer {
   if (step.kind === 'await' || step.kind === 'resend') return { kind: 'await' };
-  const { run, send } = attempt;
+  const { run, send, agentId } = attempt;
   const applied = deps.runs.transaction(() => {
     const now = deps.runs.get(run.id);
     if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return false;
@@ -215,5 +244,21 @@ function applyStep(
   if (!applied) return { kind: 'await' };
   remote.leases.drop(run.id);
   face.release(run.id);
+  if (step.kind === 'requeue' && step.noLease) {
+    noteDisagreement(remote, run.sessionId, agentId);
+  }
   return step.kind === 'cancel' ? { kind: 'done' } : retry(step.wait);
+}
+
+/**
+ * The computer said it does not run the agent though its status named the
+ * lease: a fault on its record, unless the agent is being moved (W18).
+ */
+function noteDisagreement(
+  remote: RemoteStartDeps,
+  sessionId: string,
+  agentId: string | undefined
+): void {
+  const target = remoteTargetOf(remote, sessionId, agentId);
+  if (target.kind === 'there') remote.noteNoLease(target.placement.hostId);
 }

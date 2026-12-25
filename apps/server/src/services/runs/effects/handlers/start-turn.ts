@@ -69,7 +69,7 @@ import { handOverBuilt } from './start-built.js';
 import { handTo } from './start-handover.js';
 import { followMovedChat } from './follow-moved-chat.js';
 import type { RemoteStartDeps } from './start-remote.js';
-import { remoteRowTurn } from '../../remote-runs/remote-queue-rows.js';
+import { bringRowHere, remoteRowTurn } from '../../remote-runs/remote-queue-rows.js';
 import type { RunSlots } from './start-slots.js';
 import { busyRetriesOf, type StartTurns } from '../start-turns.js';
 import {
@@ -146,7 +146,7 @@ async function handOver(
   effect: TurnEffect,
   ctx: EffectContext
 ): Promise<EffectAnswer> {
-  const run = effect.runId === null ? undefined : deps.runs.get(effect.runId);
+  let run = effect.runId === null ? undefined : deps.runs.get(effect.runId);
   if (!run) return { kind: 'drop', reason: 'run_gone' };
   // A launch under way ends this with its fact; any other status already did.
   if (run.status === 'starting') return { kind: 'await' };
@@ -156,10 +156,11 @@ async function handOver(
   // A remote chat's row: nothing pumps it, so this handler hands its oldest over (W15).
   const remoteRow = remoteRowTurn(deps.remote, run);
   if (remoteRow === 'behind') return waitFor(deps, run, effect, ctx, { wait: 'chat_busy' });
+  if (remoteRow === 'comes_here') run = bringRowHere(deps.remote!, deps.runs, run);
   if (run.queueMessageId !== null && remoteRow !== 'next') {
     // Its words are a queue row: the queue starts it (the pump, adoption, a
     // re-arm), so this effect's work is done rather than awaited forever.
-    if (remoteRow === 'none' && deps.queueRowExists(run.queueMessageId))
+    if (deps.queueRowExists(run.queueMessageId))
       return { kind: 'done', outcome: { inQueue: true } };
     deps.starts.cancel(run.id, 'removed');
     return { kind: 'done' };

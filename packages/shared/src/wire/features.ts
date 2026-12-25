@@ -115,6 +115,7 @@ export const REMOTE_COMPUTER_MIN_FEATURES = [
   'rules.copy',
   'computer.status',
   'computer.status.runs',
+  'runner.lease',
   'run.fact',
   'records.put',
   'asks.raise',

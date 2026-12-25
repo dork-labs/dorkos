@@ -24,7 +24,7 @@ let startedHere: string[];
 /** A remote hand-over whose agent is placed on `placedOn`, and whose chats run here when `here`. */
 function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
   return {
-    placementOf: () => (placedOn ? { computerId: placedOn, hostId: HOST } : null),
+    placementOf: () => (placedOn ? { computerId: placedOn, hostId: HOST, moving: false } : null),
     bindingOf: () => undefined,
     boundHere: () => here,
     computerOfHost: () => 'c1',
@@ -41,6 +41,8 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
       throw new Error('not reached');
     },
     leases: new RemoteLeases(() => 0),
+    leaseNamed: () => true,
+    noteNoLease: () => undefined,
     queue: new RemoteChatQueue(db),
   };
 }

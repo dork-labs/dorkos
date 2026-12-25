@@ -76,7 +76,7 @@ function depsOver(face: RemoteComputerFace): StartTurnDeps {
     runs: record.store,
     starts: record.starts,
     remote: {
-      placementOf: () => ({ computerId: 'c1', hostId: HOST }),
+      placementOf: () => ({ computerId: 'c1', hostId: HOST, moving: false }),
       bindingOf: (sessionId: string) => bindings.get(sessionId),
       boundHere: () => false,
       computerOfHost: () => 'c1',
@@ -105,6 +105,8 @@ function depsOver(face: RemoteComputerFace): StartTurnDeps {
         },
       }),
       leases: new RemoteLeases(() => 0),
+      leaseNamed: () => true,
+      noteNoLease: () => undefined,
     },
   } as unknown as StartTurnDeps;
 }

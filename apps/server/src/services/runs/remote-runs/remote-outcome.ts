@@ -10,7 +10,8 @@
  * - **Back in line** (transition 8), never cancelled: a busy chat waits
  *   `chat_busy`; `rules_missing` sends the copy again and repeats the start
  *   once, and a second waits `computer_not_ready`; `not_this_computer` waits
- *   `moving`; a start nothing of which left the home waits for its cause.
+ *   `moving`, and with no move under way is a fault on the computer's record
+ *   (`noLease`, W18), since the home sends only where the lease is named; a start nothing of which left the home waits for its cause.
  * - **Cancelled** from `starting` (transition 9): any other refusal at the
  *   door, a start a stop on the home kept from leaving (`stopped`), and a
  *   start too large to send, which `start()` refuses before
@@ -24,7 +25,7 @@ import type { RemoteStartOutcome } from '../../core/hub-relay/remote-face/remote
 /** One step of the handler after a remote start. */
 export type RemoteHandOverStep =
   | { readonly kind: 'await' }
-  | { readonly kind: 'requeue'; readonly wait: WaitReason }
+  | { readonly kind: 'requeue'; readonly wait: WaitReason; readonly noLease?: true }
   | { readonly kind: 'resend' }
   | { readonly kind: 'cancel'; readonly why: string };
 
@@ -58,7 +59,7 @@ export function remoteHandOverStep(
     case 'rules_missing':
       return resent ? { kind: 'requeue', wait: 'computer_not_ready' } : { kind: 'resend' };
     case 'not_this_computer':
-      return { kind: 'requeue', wait: 'moving' };
+      return { kind: 'requeue', wait: 'moving', noLease: true };
     default:
       return { kind: 'cancel', why: answer.refused };
   }

@@ -626,9 +626,13 @@ export class EffectStore {
    * Make every `start_turn` that waits for room due now: a run let go of its
    * chat or its launch slot, or a pause was lifted (§3.5). Only a real wait
    * (`chat_busy`, `machine_full`, `paused`, named in its outcome) is woken; an
-   * effect backing off after a throw keeps its backoff.
+   * effect backing off after a throw keeps its backoff. A start whose chat's
+   * agent runs on another computer now (`bound_elsewhere`) is parked, and
+   * woken only by a move.
+   *
+   * @param agentMoved - An agent now runs elsewhere: wake the parked ones too.
    */
-  wakeAllStarts(): void {
+  wakeAllStarts(agentMoved = false): void {
     const now = this.now();
     const changed = this.db
       .update(turnEffects)
@@ -638,7 +642,10 @@ export class EffectStore {
           eq(turnEffects.kind, 'start_turn'),
           eq(turnEffects.state, 'pending'),
           gt(turnEffects.availableAt, now),
-          sql`json_extract(${turnEffects.outcome}, '$.waiting') IS NOT NULL`
+          sql`json_extract(${turnEffects.outcome}, '$.waiting') IS NOT NULL`,
+          agentMoved
+            ? undefined
+            : sql`json_extract(${turnEffects.outcome}, '$.waiting') <> 'bound_elsewhere'`
         )
       )
       .run().changes;

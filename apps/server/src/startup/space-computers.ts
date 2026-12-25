@@ -61,6 +61,7 @@ import {
 import { agentIdentityFacts } from '../services/core/agent-identity/facts/index.js';
 import {
   LeaseGrants,
+  MoveStore,
   PlacementSync,
   inRecordQueue,
   installSpaceComputerStore,
@@ -88,6 +89,10 @@ import {
 } from '../services/runs/remote-runs/status-handler.js';
 import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
 import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
+import {
+  clearRemoteRows,
+  removeRemoteRow,
+} from '../services/runs/remote-runs/remote-row-removal.js';
 import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
 import { withDraftLines } from '../services/runs/remote-runs/remote-drafts.js';
 import { installRunComputerNames } from '../services/runs/run-view.js';
@@ -124,6 +129,7 @@ export function extensionStartComputerReader() {
  */
 export function wireComputerReads(db: Db) {
   const placements = new PlacementSync(db);
+  const moves = new MoveStore(db);
   return {
     /**
      * Whether `owner` linked the computer: `undefined` when the home has no record of it or it
@@ -161,11 +167,16 @@ export function wireComputerReads(db: Db) {
     },
     /**
      * The computer an agent is placed on, as a host reference, with the agent's home there as
-     * its `agents.sync` answer named it (`null` before it answered), or `null` for none (W15).
+     * its `agents.sync` answer named it (`null` before it answered) and whether it is being
+     * moved now (W18), or `null` for none (W15).
      */
-    placedOn(agentId: string): { hostRef: string; homePath: string | null } | null {
+    placedOn(
+      agentId: string
+    ): { hostRef: string; homePath: string | null; moving: boolean } | null {
       const placed = placements.placement(agentId);
-      return placed ? { hostRef: hostRefOf(placed.hostId), homePath: placed.homePath } : null;
+      if (!placed) return null;
+      const moving = moves.open(agentId) !== undefined;
+      return { hostRef: hostRefOf(placed.hostId), homePath: placed.homePath, moving };
     },
   };
 }
@@ -403,12 +414,13 @@ function seatRemoteQueue(db: Db): void {
   const queue = new RemoteChatQueue(db);
   const bindings = new ChatComputerBindings(db);
   setRemoteQueueSeat({
-    owns: (sessionId) => bindings.get(sessionId) !== undefined,
+    // Its binding, or words that wait here because its agent runs, or ran, elsewhere (W18).
+    owns: (sessionId) => bindings.get(sessionId) !== undefined || queue.list(sessionId).length > 0,
     // A restored draft says why its words came back, naming the computer as the home does (W17).
     list: (sessionId) => withDraftLines(db, queue.list(sessionId), computerNameOfRef),
     edit: (sessionId, messageId, edit) => queue.edit(sessionId, messageId, edit),
-    remove: (sessionId, messageId) => queue.remove(sessionId, messageId),
-    clear: (sessionId) => queue.clear(sessionId),
+    remove: (sessionId, messageId) => removeRemoteRow(getRunRecord(), queue, sessionId, messageId),
+    clear: (sessionId) => clearRemoteRows(getRunRecord(), queue, sessionId),
   });
 }
 
@@ -427,6 +439,39 @@ export function remoteComputerStateOf(computerId: string): RemoteComputerState {
     bootId: report?.bootId ?? null,
     outboxFull: report?.runs.outboxFull ?? false,
   };
+}
+
+/**
+ * Whether an agent may be started on a computer now (W18): its latest status,
+ * of exactly this boot, names the agent's runner lease, and this home granted
+ * the lease to that boot and still counts it.
+ *
+ * @param hostRef - The computer record's `dork:host:` reference.
+ * @param agentId - The agent.
+ * @param bootId - The boot the start is for.
+ */
+export function runnerLeaseNamed(hostRef: string, agentId: string, bootId: string): boolean {
+  const hostId = hostIdOfRef(hostRef);
+  const channel =
+    hostId === null ? null : (spaceComputerStore()?.get(hostId)?.channelComputerId ?? null);
+  if (hostId === null || channel === null) return false;
+  const report = homeComputers.reports.latest(channel);
+  return (
+    report?.bootId === bootId &&
+    report.leasesHeld.has(agentId) &&
+    homeRunnerLeases.grantedTo(hostId, agentId, bootId) &&
+    homeRunnerLeases.leftMs(hostId, agentId) > 0
+  );
+}
+
+/** Count on a computer's record a start it refused for want of the lease its status named (W18). */
+export function noteLeaseRefused(hostRef: string): void {
+  const hostId = hostIdOfRef(hostRef);
+  if (hostId === null) return;
+  spaceComputerStore()?.noRunnerLease(hostId);
+  logger.warn('[SpaceComputers] a computer refused a start for want of its runner lease', {
+    hostId,
+  });
 }
 
 /** End every remote run whose lease on the home ran out with no contact (W15, `lost-contact.ts`). */
@@ -502,6 +547,7 @@ export async function startSpaceComputers(input: {
     reconcileRemoteRuns(ports.hostOf(computerId), computerId);
     installRunComputerNames(computerNameOfRef);
     waker.noteState(computerId, remoteComputerStateOf(computerId));
+    waker.noteLeases(computerId, homeComputers.reports.latest(computerId)?.leasesHeld ?? new Set());
   });
   setInterval(endRemoteRunsOutOfContact, LOST_CONTACT_PASS_MS).unref();
   seatRemoteQueue(input.db);
