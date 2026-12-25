@@ -122,7 +122,7 @@ export class RemotePauses {
       for (const key of [...this.acked.keys()]) if (key.startsWith(prefix)) this.acked.delete(key);
     }
     if (this.deps.channel(computerId) === null) return;
-    this.settleMoved(computerId);
+    this.forgetMoved(computerId);
     const sends: Promise<void>[] = [];
     for (const agentId of this.deps.placedOn(computerId)) {
       const key = keyOf(computerId, agentId);
@@ -163,15 +163,27 @@ export class RemotePauses {
     return [...this.overdue.values()].some((one) => one.computerId === computerId);
   }
 
-  /** An agent moved off the computer owes it nothing: its overdue pause no longer marks it. */
-  private settleMoved(computerId: string): void {
-    if (!this.owesOverdue(computerId)) return;
-    for (const [key, one] of [...this.overdue]) {
-      if (one.computerId === computerId && this.deps.computerOf(one.agentId) !== computerId) {
-        this.overdue.delete(key);
+  /**
+   * Forget everything kept for an agent no longer placed on the computer: it
+   * owes nothing there, and starts afresh if it comes back. Its overdue pause
+   * no longer marks the computer.
+   */
+  private forgetMoved(computerId: string): void {
+    const marked = this.owesOverdue(computerId);
+    const prefix = keyOf(computerId, '');
+    for (const key of new Set([
+      ...this.owed.keys(),
+      ...this.acked.keys(),
+      ...this.overdue.keys(),
+    ])) {
+      if (!key.startsWith(prefix)) continue;
+      if (this.deps.computerOf(key.slice(prefix.length)) === computerId) continue;
+      this.disarm(key);
+      for (const kept of [this.owed, this.acked, this.overdue, this.markAt, this.sends]) {
+        kept.delete(key);
       }
     }
-    if (!this.owesOverdue(computerId)) this.deps.answered(computerId);
+    if (marked && !this.owesOverdue(computerId)) this.deps.answered(computerId);
   }
 
   /** A new request, with the next order. */

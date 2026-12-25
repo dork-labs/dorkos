@@ -203,6 +203,24 @@ describe('an unhealthy mark', () => {
     expect(deps.answered).toHaveBeenCalledWith('computer-1');
   });
 
+  it('comes again for an agent that moved away and back, told its state now', async () => {
+    const { channel, got } = computerEnd(() => 'refuse');
+    let home = 'computer-1';
+    const { deps, pauses } = pausesOver(channel, {
+      computerOf: () => home,
+      placedOn: () => (home === 'computer-1' ? [AGENT] : []),
+    });
+    await pauses.changed(AGENT, true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    home = 'computer-2';
+    await pauses.statusApplied('computer-1', BOOT);
+    home = 'computer-1';
+    await pauses.statusApplied('computer-1', BOOT);
+    expect(got[1]!.orderId).not.toBe(got[0]!.orderId);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(deps.unhealthy).toHaveBeenCalledTimes(2);
+  });
+
   it('comes at the first pause’s deadline, though the agent is paused again', async () => {
     const { channel, got } = computerEnd(() => 'silent');
     let now = 0;
