@@ -16,10 +16,12 @@
  * - **A turn its runtime opened** is inserted once, with the id the computer
  *   made, owned by that boot, in a chat bound to that computer, and only from a
  *   boot the home has heard. It takes no origin or bound from the computer: it
- *   carries the marks the chat's latest run had, or the outsider mark when the
- *   chat has none. Its agent counts only when synced to that computer.
+ *   carries the marks of the newest run the home saw start in the chat, and the
+ *   outsider mark when there is none or a newer run may have reached the
+ *   computer unseen (`chatMarks`). Its agent counts only when synced to that computer.
  * - **A late fact** (for a run already ended) changes nothing but a short list
- *   in `ending_detail`: its kind and, for `ended`, its ending.
+ *   in `ending_detail`: its kind and, for `ended`, its ending. Past eight they
+ *   are counted, and the first ending is always kept.
  * - **Warnings** keep their code only; the words are the home's own.
  *
  * Every other fact is the run record's own sink's, written as a Mac's is.
@@ -29,12 +31,13 @@
 import type { RunFact } from '@dorkos/shared/turn-port';
 import type { RunEnding } from '@dorkos/shared/run-schemas';
 import { LAUNCH_WARNING_WORDS } from '@dorkos/shared/schemas';
+import { logger } from '../../../lib/logger.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
 import type { RemoteLeases } from './remote-lease.js';
 import { storedMarks, unionMarks, type StoredMarks } from './run-bounds.js';
 
-/** Most late facts one run keeps. */
+/** Most late facts one run keeps, beside its first late ending, which is always kept. */
 const MAX_LATE_FACTS = 8;
 
 /** One fact that came after its run had ended: what kind, and for `ended`, how. */
@@ -178,11 +181,12 @@ export function createRemoteFacts(
     if (live && (live.status !== 'starting' || !isOwnedByHost(live.ownerEpoch, caller.hostId))) {
       return refuse('a chat with a live run');
     }
+    // Read while a start on its way still has its owner: it may have reached the computer.
+    const marks = chatMarks(store, fact.sessionId);
     if (live) {
       store.move(live, 'queued', { ownerEpoch: null, leaseUntil: null }, 'runtime_opened');
       ports.leases.keepHeld(live.id, live.ownerEpoch!);
     }
-    const marks = chatMarks(store, fact.sessionId);
     const agents = ports.keepAgents(caller.hostId, fact);
     store.create({
       id: fact.runId,
@@ -239,11 +243,20 @@ export function createRemoteFacts(
   };
 }
 
-/** A fact for a run already over: only its kind, and an ending, kept in a short list. */
+/**
+ * A fact for a run already over: only its kind, and an ending, kept in a short
+ * list. Its first ending is kept even when the list is full; the rest are counted.
+ */
 function late(store: RunStore, run: TurnRun, fact: RunFact): true | string {
   if (fact.kind !== 'started' && fact.kind !== 'delivered' && fact.kind !== 'ended') return true;
   const kept = run.endingDetail.late ?? [];
-  if (kept.length >= MAX_LATE_FACTS) return true;
+  const firstEnding = fact.kind === 'ended' && !kept.some((one) => one.kind === 'ended');
+  if (kept.length >= MAX_LATE_FACTS && !firstEnding) {
+    const lateDropped = (run.endingDetail.lateDropped ?? 0) + 1;
+    store.annotate(run.id, { endingDetail: { ...run.endingDetail, lateDropped } });
+    logger.warn('[Runs] late facts of an ended run were not kept', { runId: run.id, lateDropped });
+    return true;
+  }
   const entry: LateFact =
     fact.kind === 'ended' ? { kind: 'ended', ending: fact.ending } : { kind: fact.kind };
   store.annotate(run.id, { endingDetail: { ...run.endingDetail, late: [...kept, entry] } });
@@ -261,14 +274,54 @@ function warningsOf(fact: Extract<RunFact, { kind: 'started' }>): { warningsJson
 }
 
 /**
- * The marks a turn a computer opened by itself carries: its chat's latest
- * run's, as it ended and as it started, with every mark raised since. A chat
- * with no run to take them from gets the outsider mark: never none.
+ * The marks a turn a computer opened by itself carries: those of the turn it
+ * follows, the newest run of its chat the home saw start, as it ended and as
+ * it started, with every mark raised since. A message that only waits in line
+ * lends none. When a newer run may have reached the computer with its start
+ * unseen, the home cannot tell which turn this one follows, so it carries the
+ * outsider mark and that run's marks too. A chat with no run the home saw
+ * start gets the outsider mark: never none.
  */
 function chatMarks(store: RunStore, sessionId: string): StoredMarks {
-  const latest = store.listForChat(sessionId).at(-1);
-  if (!latest) return { outsider: true };
-  const columns = store.frozen.of(latest.id);
+  const runs = store.listForChat(sessionId);
+  // By start, not by place in line: a message that waited behind a turn starts after it.
+  const seen = runs
+    .filter(startSeen)
+    .reduce<TurnRun | null>(
+      (newest, run) => (newest !== null && newest.startedAt! > run.startedAt! ? newest : run),
+      null
+    );
+  const unseen = runs.filter(
+    (run) =>
+      !startSeen(run) &&
+      (seen === null || run.endedAt === null || run.endedAt >= seen.startedAt!) &&
+      maybeSent(store, run)
+  );
+  const base: StoredMarks = seen === null || unseen.length > 0 ? { outsider: true } : {};
+  return [...(seen ? [seen] : []), ...unseen].reduce(
+    (marks, run) => unionMarks(marks, marksOfRun(store, run)),
+    base
+  );
+}
+
+/** Whether the home saw a run start: its start time is a fact's, not one written for lost contact. */
+function startSeen(run: TurnRun): boolean {
+  return run.startedAt !== null && run.endingDetail.assumedHandedOver !== true;
+}
+
+/**
+ * Whether a run may have been sent: it has an owner, or kept what a send
+ * writes (its bounds, a signed rules copy) after it went back in line.
+ */
+function maybeSent(store: RunStore, run: TurnRun): boolean {
+  if (run.ownerEpoch !== null) return true;
+  const columns = store.frozen.remoteOf(run.id);
+  return columns === undefined || columns.bounds !== null || columns.rulesVersion > 0;
+}
+
+/** A run's own marks, as it started and as it ended. */
+function marksOfRun(store: RunStore, run: TurnRun): StoredMarks {
+  const columns = store.frozen.of(run.id);
   return unionMarks(
     storedMarks(columns?.frozenMarks ?? null),
     storedMarks(columns?.startMarks ?? null)

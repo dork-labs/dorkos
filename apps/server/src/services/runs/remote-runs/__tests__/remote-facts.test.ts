@@ -21,6 +21,8 @@ import {
   type WireReceiver,
   type WireReport,
 } from '../../wire-receipts/wire-receiver.js';
+import { stopLeftoverRun } from '../../recovery/decide-leftover.js';
+import { endLostContact } from '../lost-contact.js';
 import { RemoteLeases } from '../remote-lease.js';
 import type { RemoteFactPorts, RemoteRunOpened } from '../remote-facts.js';
 import { remoteFactsOver } from './remote-fact-fakes.js';
@@ -31,6 +33,7 @@ const OTHER_HOST = 'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WJ';
 const BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WK';
 const LATER_BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WM';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
+const TEAMMATE = { roomId: 'room-made-up', authorId: 'author-made-up' };
 const NOW = Date.parse('2026-12-24T12:00:00.000Z');
 
 let db: Db;
@@ -264,16 +267,114 @@ describe('a turn the computer’s runtime opened by itself (O8)', () => {
     }
   });
 
-  it('carries its chat’s latest marks, and the outsider mark when the chat has none (C1)', () => {
-    const marked = chat();
-    const before = runOf(marked, 'settled');
+  /** A run of the chat in `status`, started or not, with the marks it ended at. */
+  const markedRun = (
+    chatId: string,
+    status: RunStatus,
+    startedAt: number | null,
+    frozenMarks: string | null = null
+  ): TurnRun => {
+    const run = runOf(chatId, status, status === 'queued' ? null : undefined);
     db.update(turnRuns)
-      .set({ frozenMarks: '{"outsider":true}' })
-      .where(eq(turnRuns.id, before.id))
+      .set({
+        frozenMarks,
+        startedAt: startedAt === null ? null : new Date(startedAt).toISOString(),
+      })
+      .where(eq(turnRuns.id, run.id))
       .run();
-    const fact = runtimeFact(marked);
+    return run;
+  };
+
+  it.each<[string, (chatId: string) => void, object]>([
+    [
+      'the marked turn before a clean message in line',
+      (chatId) => {
+        markedRun(chatId, 'settled', NOW - 2, '{"outsider":true}');
+        markedRun(chatId, 'queued', null);
+      },
+      { outsider: true },
+    ],
+    [
+      'the outsider mark when a clean start goes back in line',
+      (chatId) => {
+        markedRun(chatId, 'settled', NOW - 2, '{}');
+        markedRun(chatId, 'starting', null);
+      },
+      { outsider: true },
+    ],
+    [
+      'the outsider mark when no run of the chat ever started',
+      (chatId) => void markedRun(chatId, 'queued', null),
+      { outsider: true },
+    ],
+    [
+      'no mark of a message that only waits in line',
+      (chatId) => {
+        markedRun(chatId, 'settled', NOW - 2, '{}');
+        store.frozen.setMarks(markedRun(chatId, 'queued', null).id, '{"outsider":true}');
+      },
+      {},
+    ],
+    [
+      'the outsider mark when a clean message in line was sent before',
+      (chatId) => {
+        markedRun(chatId, 'settled', NOW - 2, '{}');
+        store.frozen.keepBounds(markedRun(chatId, 'queued', null).id, '{}');
+      },
+      { outsider: true },
+    ],
+    [
+      'the turn that started last, though it was in line first',
+      (chatId) => {
+        markedRun(chatId, 'settled', NOW - 1, '{"outsider":true}');
+        markedRun(chatId, 'settled', NOW - 2, '{}');
+      },
+      { outsider: true },
+    ],
+    [
+      'the outsider mark after a clean run that lost contact before its start was seen',
+      (chatId) => {
+        markedRun(chatId, 'settled', NOW - 2, '{}');
+        const starting = markedRun(chatId, 'starting', null);
+        endLostContact({
+          runs: store,
+          leases: new RemoteLeases(() => 0),
+          bootAt: -1e9,
+          release: () => {},
+        });
+        expect(store.get(starting.id)!.endingDetail.assumedHandedOver).toBe(true);
+      },
+      { outsider: true },
+    ],
+    [
+      'the outsider mark and a cancelled start’s own marks when a stop ended it unseen',
+      (chatId) => {
+        markedRun(chatId, 'settled', NOW - 2, '{}');
+        const starting = markedRun(chatId, 'starting', null);
+        store.frozen.setMarks(starting.id, JSON.stringify({ teammate: [TEAMMATE] }));
+        store.annotate(starting.id, {
+          endingDetail: { stopRequests: [{ at: new Date(NOW).toISOString(), via: 'stop' }] },
+        });
+        expect(stopLeftoverRun(store, starting.id, remoteRunOwner(HOST, BOOT), 'stopped')).toBe(
+          'stopped'
+        );
+      },
+      { outsider: true, teammate: [TEAMMATE] },
+    ],
+    [
+      'no mark after a clean turn, whatever an older one had',
+      (chatId) => {
+        markedRun(chatId, 'settled', NOW - 2, '{"outsider":true}');
+        markedRun(chatId, 'settled', NOW - 1, '{}');
+      },
+      {},
+    ],
+  ])('carries %s (C1)', (_case, seed, marks) => {
+    const chatId = chat();
+    seed(chatId);
+    const fact = runtimeFact(chatId);
     send(fact);
-    expect(JSON.parse(store.frozen.of(fact.runId)!.startMarks!)).toEqual({ outsider: true });
+    expect(JSON.parse(store.frozen.of(fact.runId)!.startMarks!)).toEqual(marks);
   });
 
   it('puts the chat’s starting run back in line, held by that boot (O8)', () => {
@@ -347,10 +448,15 @@ describe('a fact for a run already ended (O13, D15; C8)', () => {
     expect(JSON.stringify(now.endingDetail)).not.toContain('words');
   });
 
-  it('is capped, and lands only on a run that boot owned', () => {
+  it('keeps eight and the first ending, counts the rest, and lands only on a run that boot owned', () => {
     const run = runOf(chat(), 'ended');
-    for (let i = 0; i < 12; i += 1) send({ kind: 'delivered', runId: run.id }, BOOT, ulid(NOW + i));
-    expect(store.get(run.id)!.endingDetail.late).toHaveLength(8);
+    for (let i = 0; i < 10; i += 1) send({ kind: 'delivered', runId: run.id }, BOOT, ulid(NOW + i));
+    send({ kind: 'ended', runId: run.id, ending: 'completed' }, BOOT, ulid(NOW + 11));
+    send({ kind: 'ended', runId: run.id, ending: 'failed' }, BOOT, ulid(NOW + 12));
+    const { late, lateDropped } = store.get(run.id)!.endingDetail;
+    expect(late).toHaveLength(9);
+    expect(late!.at(-1)).toEqual({ kind: 'ended', ending: 'completed' });
+    expect(lateDropped).toBe(3);
     const other = runOf(chat(), 'ended', remoteRunOwner(OTHER_HOST, BOOT));
     send({ kind: 'delivered', runId: other.id }, BOOT, ulid(NOW + 20));
     expect(store.get(other.id)!.endingDetail.late).toBeUndefined();

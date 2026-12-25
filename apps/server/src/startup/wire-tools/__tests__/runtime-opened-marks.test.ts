@@ -122,6 +122,7 @@ function markedTurnEnded(): void {
       agentId: AGENT,
       ownerEpoch: remoteRunOwner(hostId, BOOT),
       frozenMarks: '{"outsider":true}',
+      startedAt: new Date().toISOString(),
     })
     .where(eq(turnRuns.id, run.id))
     .run();
@@ -187,8 +188,14 @@ afterEach(() => {
 });
 
 describe('a runtime-opened turn after a marked one (C1)', () => {
-  it('holds mcp.add for a card, and runs nothing', async () => {
+  it.each([
+    ['', false],
+    [' with a clean message waiting in line', true],
+  ])('holds mcp.add for a card%s, and runs nothing', async (_case, waiting) => {
     markedTurnEnded();
+    if (waiting) {
+      store.create({ chatKey: chatId, status: 'queued', openedBy: 'caller', origin: null });
+    }
     const runId = runtimeOpens();
     const call = {
       op: 'tools.call',
@@ -220,6 +227,7 @@ describe('a runtime-opened turn after a marked one (C1)', () => {
         agentId: AGENT,
         ownerEpoch: remoteRunOwner(hostId, BOOT),
         frozenMarks: '{}',
+        startedAt: new Date().toISOString(),
       })
       .where(eq(turnRuns.id, run.id))
       .run();

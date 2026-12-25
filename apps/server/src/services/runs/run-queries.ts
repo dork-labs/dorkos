@@ -406,6 +406,8 @@ export interface FrozenRunQueries {
 /** A run on another computer's own columns, raw (W17). */
 interface RemoteRunColumns {
   readonly bounds: string | null;
+  /** The version of its last signed rules copy; 0 when none was signed. */
+  readonly rulesVersion: number;
   readonly marks: string | null;
   readonly ownerEpoch: string | null;
   readonly ending: string | null;
@@ -462,6 +464,7 @@ export function frozenRunQueries(db: Db): FrozenRunQueries {
       db
         .select({
           bounds: turnRuns.permissionCeiling,
+          rulesVersion: turnRuns.rulesVersion,
           marks: turnRuns.marks,
           ownerEpoch: turnRuns.ownerEpoch,
           ending: turnRuns.ending,
