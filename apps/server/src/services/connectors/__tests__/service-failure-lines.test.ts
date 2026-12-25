@@ -18,7 +18,9 @@ import { legacyDefaultProviderInstanceId } from '../legacy-connection-migration.
 import { NangoEncryptionKeyError } from '../providers/nango.js';
 import { ConnectorCatalogCache } from '../resources/catalog-cache.js';
 import { ConnectorRegistry } from '../registry.js';
+import { ConnectorReconciliationService } from '../reconciliation-service.js';
 import { CatalogLogoService } from '../resources/catalog-logos.js';
+import { LevelFollower } from '../resources/level-follower.js';
 import { SignInRefresher } from '../resources/sign-in-refresh.js';
 import {
   VALID_ENCRYPTION_KEY,
@@ -306,5 +308,43 @@ describe('background connection lines', () => {
       ways: { recheckWay },
     }).refresh();
     expectOnlyLine('[Connectors] Sign-in refresh failed', { error: 'TypeError' });
+  });
+
+  it('logs the kind of error when the apps with levels cannot be listed', async () => {
+    const levelConnectionIds = () => {
+      throw failure();
+    };
+    await new LevelFollower({
+      reconciliation: { levelConnectionIds, followedSince: () => false, followCatalog: fail },
+      appVersion: '0.0.0',
+    }).follow();
+    expectOnlyLine('[Connectors] Could not list the apps whose access levels follow them', {
+      error: 'TypeError',
+    });
+  });
+
+  it('logs the kind of error when an app cannot be checked for its levels', async () => {
+    const levelConnectionIds = () => ['connection-a'];
+    await new LevelFollower({
+      reconciliation: { levelConnectionIds, followedSince: () => false, followCatalog: fail },
+      appVersion: '0.0.0',
+    }).follow();
+    expectOnlyLine('[Connectors] Could not check an app for its access levels', {
+      connectionId: 'connection-a',
+      error: 'TypeError',
+    });
+  });
+
+  it('logs the kind of error when a level change cannot be delivered', async () => {
+    const service = { managedAuthority: { deliverAgentGrantReplacement: fail } };
+    await ConnectorReconciliationService.prototype['settleFollowed'].call(
+      service as never,
+      { commandIds: ['command-a'] },
+      new AbortController().signal
+    );
+    expectOnlyLine('[Connectors] Could not deliver a level change yet', {
+      commandId: 'command-a',
+      error: 'TypeError',
+    });
   });
 });

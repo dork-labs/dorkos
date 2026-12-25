@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(connectors): connection start-up lines log the kind of error, and a pasted key is tidied'
+  - 'fix(connectors): access level lines log the kind of error'
 ---
 
 ### Fixed

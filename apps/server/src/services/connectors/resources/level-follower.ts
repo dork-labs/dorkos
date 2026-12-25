@@ -26,6 +26,7 @@
 import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { logger } from '../../../lib/logger.js';
 import type { ConnectorReconciliationService } from '../reconciliation-service.js';
+import { errorClass } from '../unknown-failure.js';
 
 /** The longest any level goes without being checked against its app while the server runs. */
 export const LEVEL_FOLLOW_INTERVAL_MS = 12 * 60 * 60_000;
@@ -128,7 +129,7 @@ export class LevelFollower {
         );
     } catch (err) {
       logger.warn('[Connectors] Could not list the apps whose access levels follow them', {
-        err: String(err),
+        error: errorClass(err),
       });
       return;
     }
@@ -149,7 +150,7 @@ export class LevelFollower {
       } catch (err) {
         logger.warn('[Connectors] Could not check an app for its access levels', {
           connectionId,
-          err: String(err),
+          error: errorClass(err),
         });
       }
     }
