@@ -95,6 +95,40 @@ describe('the lists of every chat', () => {
   );
 });
 
+describe('an agent’s files, the person’s report and a mini app’s rooms', () => {
+  it.each([
+    'PATCH /api/agents/current',
+    'PATCH /api/mesh/agents/agent-1',
+    'POST /api/feedback',
+    'GET /api/extensions/flow/room-access',
+    'PUT /api/extensions/flow/room-access',
+  ])('are the person’s only: %s', async (door) => {
+    const [method, path] = door.split(' ') as [string, string];
+    install();
+    expect(await call(method, path)).toBe(403);
+    installPrograms([{ id: 'key-own', row: { reach: 'all' } }]);
+    expect(await call(method, path)).toBe(200);
+  });
+
+  it('leaves the list of agents open', async () => {
+    install();
+    expect(await call('GET', '/api/mesh/agents')).toBe(200);
+  });
+
+  it.each([
+    'agent.current',
+    'agent.migrate_persona',
+    'operator.get_agent',
+    'operator.update_agent',
+    'operator.update_agent_boundaries',
+    'operator.update_agent_config',
+    'operator.update_agent_execution',
+  ])('are the person’s only as a tool: %s', (id) => {
+    install();
+    expect(scope().refusal(id, {})?.code).toBe('person_only');
+  });
+});
+
 describe('a chat past a key’s seats on /invoke', () => {
   it('answers sessions.get exactly as the chat doors answer a chat that does not exist', () => {
     install();
