@@ -22,7 +22,10 @@ import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonAtTheApp } from '../lib/caller-authority.js';
 import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
+import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
 import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
+import { deskGoesOnWithoutSheet } from './step-up-guard.js';
 import { sessionLauncherOf } from './session-launcher.js';
 import { personChatCallerOf } from './session-person-birth.js';
 
@@ -55,6 +58,10 @@ const FACTS: {
   personSession: (facts) =>
     Object.freeze({ missing: (from: 'window' | 'app') => sessionMissing(facts, from) }),
   personChat: (facts) => Object.freeze(personChatCallerOf(facts)),
+  atThisComputer: (facts) => isAtThisComputer(facts),
+  signedInSession: (facts) => facts.user?.credential === 'cookie' && !!facts.user.sessionId,
+  goesOnWithoutSheet: (facts) => deskGoesOnWithoutSheet(facts),
+  answeringFrom: (facts) => async () => (await remoteAnswerDevice(facts))?.label,
 };
 
 /**

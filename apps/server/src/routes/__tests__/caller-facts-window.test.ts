@@ -8,7 +8,7 @@ import {
   CONNECTOR_AUTH_SETUP_HEADER,
   CONNECTOR_AUTH_SETUP_VERSION,
 } from '@dorkos/shared/connector-provider';
-import { mountPieceHarness, probe } from './mount-piece-harness.js';
+import { FROM_NETWORK, mountPieceHarness, probe } from './mount-piece-harness.js';
 
 const serve = mountPieceHarness();
 let seen: CapabilityHandlerContext | undefined;
@@ -52,6 +52,21 @@ describe('http.callerFacts, the window', () => {
     expect(seen!.request).not.toHaveProperty('callerFacts');
     await registry.invoke('probe.asks', FORGED, {});
     expect(seen!.request?.callerFacts).toBeUndefined();
+  });
+
+  it('goes on without a sheet only at this computer, while no owner exists', async () => {
+    const desk = probe(
+      'probe.desk',
+      { method: 'get', path: '/api/probe-desk', callerFacts: ['goesOnWithoutSheet'] },
+      look
+    );
+    expect((await serve([desk]).call('get', '/api/probe-desk')).body.facts).toEqual({
+      goesOnWithoutSheet: true,
+    });
+    const away = serve([desk], { before: FROM_NETWORK });
+    expect((await away.call('get', '/api/probe-desk')).body.facts).toEqual({
+      goesOnWithoutSheet: false,
+    });
   });
 
   it('is frozen, so no handler can rewrite an answer', async () => {

@@ -47,4 +47,18 @@ export interface HttpCallerFacts {
   readonly personSession?: PersonSessionFact;
   /** The first-Send bar and the owner key, as the chat routes ask them (`personChatCallerOf`). */
   readonly personChat?: PersonChatFact;
+  /** Whether the request comes from this computer (`isAtThisComputer`), whoever sent it. */
+  readonly atThisComputer?: boolean;
+  /**
+   * Whether a browser session signed in, so a "Confirm it's you" sheet has someone to ask: a
+   * session cookie with a session behind it, never a key.
+   */
+  readonly signedInSession?: boolean;
+  /** Whether the person at this computer needs no sheet, since no owner exists (`deskGoesOnWithoutSheet`). */
+  readonly goesOnWithoutSheet?: boolean;
+  /**
+   * The name of the other device an approval is answered from (`remoteAnswerDevice`), or
+   * `undefined` at this computer or with no session.
+   */
+  readonly answeringFrom?: () => Promise<string | undefined>;
 }

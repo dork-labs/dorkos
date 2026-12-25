@@ -14,6 +14,7 @@ covers:
   - "refactor(api): a chat route's caller keeps its own name on the mount"
   - 'refactor(api): a capability may read which window called it'
   - 'refactor(api): a capability may read who is at the app'
+  - 'refactor(api): a capability may read where an answer comes from'
 ---
 
 ### Changed
