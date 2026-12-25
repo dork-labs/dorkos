@@ -3,6 +3,7 @@ covers:
   - 'feat(api): testing, adding and saving a chat connection, and confirming its settings, move onto the capability mount'
   - "refactor(relay): an in-process chat connection write is refused in the write's own words"
   - 'refactor(api): closed lists for how a capability answers and what it learns of its caller'
+  - "refactor(api): split a capability's input and answer out of the mount"
 ---
 
 ### Changed

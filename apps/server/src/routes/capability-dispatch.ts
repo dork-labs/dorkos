@@ -85,6 +85,7 @@ import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldNetworkOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
+import { answerSuccess } from './capability-answer.js';
 import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdWithoutPass, type HeldCall } from './capability-step-up.js';
 import { inputRefusalProblem } from './capability-input-refusal.js';
@@ -334,26 +335,6 @@ function callerBarOf(
 }
 
 /**
- * A `Location` for a created thing (`http.location`): each `{name}` filled from
- * the answer's string field of that name, encoded. `undefined` when the surface
- * declares none or the answer lacks a field it names.
- *
- * @param template - The surface's `location`, e.g. `/api/pages/{pageId}`.
- * @param result - The capability's answer.
- */
-function locationOf(template: string | undefined, result: unknown): string | undefined {
-  if (!template || typeof result !== 'object' || result === null) return undefined;
-  const fields = result as Record<string, unknown>;
-  let missing = false;
-  const where = template.replace(/\{([^}]+)\}/g, (_, name: string) => {
-    const value = fields[name];
-    if (typeof value !== 'string' || value.length === 0) missing = true;
-    return encodeURIComponent(typeof value === 'string' ? value : '');
-  });
-  return missing ? undefined : where;
-}
-
-/**
  * Invoke one capability as one request's caller, and answer.
  *
  * @param c - The request the answer is for.
@@ -375,7 +356,7 @@ async function invokeAs(
   facts: RequestFacts,
   confirmed?: unknown
 ): Promise<Response> {
-  const { id, input, success } = call;
+  const { id, input } = call;
   const capability = registry.get(id);
   // The call is attributed when the caller presented a resolved agent token;
   // without one it runs unattributed, which does NOT make it ungated: the
@@ -463,9 +444,7 @@ async function invokeAs(
     // A room author refusal wins over whatever the handler made of it.
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;
-    const where = call.rest ? locationOf(capability?.surfaces.http?.location, result) : undefined;
-    if (where) c.header('Location', where);
-    return success === 204 ? c.body(null, 204) : c.json(result, success);
+    return answerSuccess(c, call, capability?.surfaces.http, result);
   } catch (err) {
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;
