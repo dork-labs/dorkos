@@ -59,6 +59,7 @@ import type { RemoteStartDeps } from '../../services/runs/effects/handlers/start
 import { ChatComputerBindings } from '../../services/runs/remote-runs/chat-bindings.js';
 import { RemoteChatQueue } from '../../services/runs/remote-runs/remote-chat-queue.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
+import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
@@ -348,6 +349,7 @@ function remoteHandOver(
   return {
     queue: new RemoteChatQueue(db),
     leases: remoteRunLeases,
+    stopRun: stopRemoteRun,
     bindings,
     bindingOf: (sessionId) => bindings.get(sessionId),
     boundHere: (sessionId) => {

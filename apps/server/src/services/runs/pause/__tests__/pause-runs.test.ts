@@ -7,7 +7,7 @@ import type { Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RunStore, type TurnRun } from '../../run-store.js';
 import { pauseRunsOf, type PauseFace, type PauseOrder } from '../pause-runs.js';
-import { installRemoteRunRouting } from '../../remote-runs/remote-run-face.js';
+import { installRemoteRunRouting, stopRemoteRun } from '../../remote-runs/remote-run-face.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 
 const BOOT = '01BOOTAAAAAAAAAAAAAAAAAAAA';
@@ -104,8 +104,8 @@ describe('a pause of an agent with a run on another computer (O20, W16)', () => 
   const REMOTE_BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
   afterEach(() => installRemoteRunRouting(null));
 
-  it('stops the remote run through its computer, and asks this Mac only about its own', async () => {
-    const here = runningRun('chat-here', SCOUT);
+  /** A started run of the agent, owned by the other computer's boot. */
+  function awayRun(): TurnRun {
     let away = store.create({
       chatKey: 'chat-away',
       status: 'queued',
@@ -117,7 +117,12 @@ describe('a pause of an agent with a run on another computer (O20, W16)', () => 
       ownerEpoch: remoteRunOwner(HOST, REMOTE_BOOT),
       leaseUntil: null,
     });
-    away = store.move(away, 'started', { startedAt: store.stamp() });
+    return store.move(away, 'started', { startedAt: store.stamp() });
+  }
+
+  it('stops the remote run through its computer, and asks this Mac only about its own', async () => {
+    const here = runningRun('chat-here', SCOUT);
+    const away = awayRun();
     const stopped: string[] = [];
     installRemoteRunRouting({
       leases: { currentSend: () => undefined },
@@ -136,7 +141,8 @@ describe('a pause of an agent with a run on another computer (O20, W16)', () => 
         return { runs: runIds.map((runId) => ({ runId, outcome: 'acked' })) };
       },
     };
-    const result = await pauseRunsOf({ store }, computer, ORDER);
+    const remote = { stopRun: stopRemoteRun };
+    const result = await pauseRunsOf({ store, remote }, computer, ORDER);
     expect(toldMac).toEqual([[here.id]]);
     expect(stopped).toEqual([`${away.id}:1`]);
     expect(pauseRequests(away.id)).toEqual([
@@ -144,5 +150,23 @@ describe('a pause of an agent with a run on another computer (O20, W16)', () => 
     ]);
     expect(store.get(away.id)?.ending).toBe('stopped');
     expect([...result.stoppedChats].sort()).toEqual(['chat-away', 'chat-here']);
+  });
+
+  it('never asks this Mac about it when startup supplied no way there: unconfirmed', async () => {
+    const away = awayRun();
+    const toldMac: string[][] = [];
+    const computer: PauseFace = {
+      async pause(_pause, runIds) {
+        toldMac.push([...runIds]);
+        return { runs: runIds.map((runId) => ({ runId, outcome: 'acked' })) };
+      },
+    };
+    const result = await pauseRunsOf({ store }, computer, ORDER);
+    expect(toldMac).toEqual([[]]);
+    expect(pauseRequests(away.id)).toEqual([
+      expect.objectContaining({ outcome: 'unconfirmed', by: BY }),
+    ]);
+    expect(store.get(away.id)?.ending).not.toBe('stopped');
+    expect(result.stoppedChats.size).toBe(0);
   });
 });
