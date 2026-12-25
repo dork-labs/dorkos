@@ -38,6 +38,7 @@ import type { AgentIdentity } from '../services/core/agent-identity/agent-identi
 import { logger } from '../lib/logger.js';
 import { keyWritesOf, type KeyWrites } from '../lib/program-reach/key-writes.js';
 import { outsideSeatScopeOf, type SeatScope } from '../lib/program-reach/program-reach.js';
+import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { recordRemoteMcpSession } from '../services/core/auth/remote-mcp-audit.js';
 import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
@@ -173,6 +174,7 @@ export function createMcpEndpoint(serverFactory: McpServerFactory): Hono<ApiEnv>
         agentIdentityPresented,
         ...(user ? { user } : {}),
         ...(c.get('mcpPeer') ? { peer: c.get('mcpPeer') } : {}),
+        networkTurnHeld: networkTurnHeld(honoRequestFacts(c)),
       });
       const server = await serverFactory({
         ...(identity ? { identity } : {}),

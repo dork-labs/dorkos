@@ -85,14 +85,22 @@ declare module '../registry.js' {
      * in-process calls, and for a caller the door could not name.
      */
     readonly caller?: CallerIdentity;
+    /**
+     * Set with {@link caller}, from the same pass: the outside `/mcp` server took
+     * this call from the network, so a turn it starts is held to the runtime's
+     * default (`networkTurnHeld`). Over HTTP, `request.networkTurnHeld` says it.
+     */
+    readonly callerNetworkHeld?: true;
   }
 }
 
 /** A minted caller: only this module constructs one. */
 class CallerPassMarker {
   readonly identity: CallerIdentity;
-  constructor(identity: CallerIdentity) {
+  readonly networkHeld: boolean;
+  constructor(identity: CallerIdentity, networkHeld = false) {
     this.identity = Object.freeze({ ...identity });
+    this.networkHeld = networkHeld;
     Object.freeze(this);
   }
 }
@@ -213,6 +221,12 @@ export interface McpCallerFacts {
   readonly user?: Pick<NonNullable<RequestFacts['user']>, 'credential' | 'userId' | 'credentialId'>;
   /** The peer credential that admitted the call (acceptors 1 and 3). */
   readonly peer?: PeerCredential;
+  /**
+   * Whether a turn this call starts is held to the runtime's default
+   * (`networkTurnHeld`). It rides inside the pass, so no layer between can
+   * drop it and keep the caller.
+   */
+  readonly networkTurnHeld: boolean;
 }
 
 /**
@@ -236,7 +250,7 @@ export function buildMcpCaller(
   ports: Pick<CallerBuilderPorts, 'agentIdAt'>
 ): CallerPass | undefined {
   const identity = identifyMcpCaller(facts, ports);
-  return identity ? new CallerPassMarker(identity) : undefined;
+  return identity ? new CallerPassMarker(identity, facts.networkTurnHeld) : undefined;
 }
 
 /** {@link buildMcpCaller}'s order, as a plain value. */
@@ -261,13 +275,15 @@ function identifyMcpCaller(
 
 /**
  * The caller's half of the handler context: the identity inside a genuine
- * pass, and nothing for anything else.
+ * pass, with its network hold, and nothing for anything else.
  *
  * @param supplied - What the door handed `registry.invoke`.
  */
 export function callerContext(supplied: { readonly callerPass?: unknown }): {
   readonly caller?: CallerIdentity;
+  readonly callerNetworkHeld?: true;
 } {
   const pass = supplied.callerPass;
-  return pass instanceof CallerPassMarker ? { caller: pass.identity } : {};
+  if (!(pass instanceof CallerPassMarker)) return {};
+  return { caller: pass.identity, ...(pass.networkHeld ? { callerNetworkHeld: true } : {}) };
 }

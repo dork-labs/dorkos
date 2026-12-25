@@ -5,6 +5,7 @@ covers:
   - 'feat(runs): an approved send or stop over MCP keeps its caller (DOR-5323)'
   - 'fix(cli): dorkos ask and run speak for an agent only on its own server (DOR-5322)'
   - 'fix(cli): dorkos run stop does not fail on a run that is still starting (DOR-5322)'
+  - 'feat(runs): an agent send over MCP follows the same level rules as over HTTP (DOR-5323)'
 ---
 
 ### Added

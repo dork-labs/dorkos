@@ -309,7 +309,7 @@ export async function sendToAgent(
   const caller = sendCallerOf(
     identity,
     {
-      networkTurnHeld: context.request?.networkTurnHeld ?? false,
+      networkTurnHeld: context.request?.networkTurnHeld || context.callerNetworkHeld === true,
       ...(agentHold ? { agentHold } : {}),
     },
     send

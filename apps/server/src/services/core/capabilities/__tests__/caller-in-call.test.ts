@@ -143,10 +143,16 @@ describe('the caller, in its order', () => {
 
 describe('the caller on /mcp, from its gate (D11)', () => {
   /** The caller a tool's handler sees for one `/mcp` decision. */
-  async function mcpCaller(decision: Omit<McpCallerFacts, 'agentIdentityPresented'>) {
+  async function mcpCaller(
+    decision: Omit<McpCallerFacts, 'agentIdentityPresented' | 'networkTurnHeld'>
+  ) {
     const { seen, registry } = world();
     const callerPass = buildMcpCaller(
-      { agentIdentityPresented: decision.agentIdentity !== undefined, ...decision },
+      {
+        agentIdentityPresented: decision.agentIdentity !== undefined,
+        networkTurnHeld: false,
+        ...decision,
+      },
       ports()
     );
     await registry.invoke('testcaller.read', {}, callerPass ? { callerPass } : {});

@@ -1,9 +1,10 @@
 /**
  * An approved `agent_send` and `runs_halt` over `/mcp` keep their caller (spec
  * `send-to-an-agent` §6.2, P52, D11), a peer's stop is recorded by its credential's
- * kind (§9.6), and an agent that reads a reply there has its turn marked (P43). The
- * real endpoint, gate, approvals, run record and turn marks; only the credential
- * check before `/mcp` is stood in for.
+ * kind (§9.6), and an agent that reads a reply there has its turn marked (P43). A
+ * send there carries what its caller's own work does (P6), and one from the network
+ * is held to the runtime's default. The real endpoint, gate, approvals, run record
+ * and turn marks; only the credential check before `/mcp` is stood in for.
  *
  * @vitest-environment node
  */
@@ -20,6 +21,7 @@ import { z } from 'zod';
 import { agentSends, sessionMetadata, type Db } from '@dorkos/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { noopLogger } from '@dorkos/shared/logger';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { honoListener, swappableServer } from '@dorkos/test-utils/listening-server';
@@ -43,6 +45,7 @@ import { markCallerTurnWithSources } from '../../../core/capabilities/mark-calle
 import { initPermissionGate } from '../../../core/capabilities/permission-enforcement.js';
 import { initConfigManager } from '../../../core/config-manager.js';
 import { eventFanOut } from '../../../core/event-fan-out.js';
+import { markIngress } from '../../../core/remote/ingress-mark.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
 import {
   chatHoldsOutsideText,
@@ -62,13 +65,25 @@ import { setAgentPathLookup } from '../../../mesh/agent-path-lookup.js';
 import { writeSendPolicy } from '../../../mesh/send-policy/send-policy-store.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { holdRun, releaseRun } from '../../../session/turn-port/facts.js';
+import { directSendDepsFor } from '../../../../startup/steps/agent-persona-deps.js';
 import { createRunFactsSink } from '../../run-facts-sink.js';
 import { runDoorCapabilities } from '../run-doors.js';
 import { agentSendDomain } from '../send-capability.js';
-import { AGENT, OTHER_AGENT, OWNER, runRow, sendWorld, type SendWorld } from './send-fixture.js';
+import {
+  AGENT,
+  ceilingOf,
+  OTHER_AGENT,
+  OWNER,
+  runRow,
+  sendWorld,
+  type SendWorld,
+} from './send-fixture.js';
 
 const KEY = 'key-build-bot';
 const OTHER_KEY = 'key-docs-bot';
+/** A key its owner raised to {@link RAISED}, its words trusted. */
+const RAISED_KEY = 'key-raised-bot';
+const RAISED = PROGRAM_LEVELS.Act;
 /** The bearer the stand-in admits as the local token's peer. */
 const LOCAL_TOKEN = 'local-token-value-made-up';
 const FOX_PATH = '/agents/fox';
@@ -117,6 +132,8 @@ function mountMcp(): void {
   const app = new Hono<ApiEnv>();
   app.use(apiRequestBody());
   app.use(async (c, next) => {
+    // As the network listener marks what it admits.
+    if (c.req.header('x-test-listener') === 'network') markIngress(c.env.incoming, 'lan');
     const bearer = c.req.header('authorization')?.replace(/^Bearer /u, '');
     if (bearer === LOCAL_TOKEN) c.set('mcpPeer', 'local-token');
     else if (bearer) c.set('user', keyUser(bearer));
@@ -135,7 +152,16 @@ function mountMcp(): void {
   app.route(
     '/mcp',
     createMcpEndpoint((caller) =>
-      createExternalMcpServer(deps, undefined, registry, caller.identity, caller)
+      createExternalMcpServer(
+        deps,
+        undefined,
+        registry,
+        caller.identity,
+        caller,
+        caller.agentIdentityPresented,
+        undefined,
+        caller.seatScope
+      )
     )
   );
   site.mount(honoListener(app));
@@ -220,7 +246,14 @@ beforeEach(() => {
     managedWorkspaceOwner: () => null,
     roomsDir: null,
   });
-  world = sendWorld([{ id: KEY }, { id: OTHER_KEY }]);
+  world = sendWorld([
+    { id: KEY },
+    { id: OTHER_KEY },
+    {
+      id: RAISED_KEY,
+      row: { reach: 'own', levelJson: JSON.stringify(RAISED), wordsTrusted: true },
+    },
+  ]);
   writeSendPolicy(
     world.db,
     AGENT,
@@ -298,6 +331,51 @@ describe('a peer on /mcp', () => {
     const run = store.get(runId)!;
     expect(run.endingDetail.stopRequests).toMatchObject([{ via: 'stop', by: 'peer:local-token' }]);
     expect(JSON.stringify(run)).not.toContain(LOCAL_TOKEN);
+  });
+});
+
+describe('a send on /mcp carries what holds its caller', () => {
+  beforeEach(() => {
+    messages = 'allowed';
+  });
+
+  it('holds a raised key’s send from the network to the runtime’s default', async () => {
+    const network = await client({
+      Authorization: `Bearer ${RAISED_KEY}`,
+      'X-Test-Listener': 'network',
+    });
+    const held = (await tool(network, 'agent_send', WORDS)) as { runId: string };
+    expect(ceilingOf(world, held.runId)).toEqual(['runtime-default', RAISED]);
+
+    const local = await program(RAISED_KEY);
+    const free = (await tool(local, 'agent_send', WORDS)) as { runId: string };
+    expect(ceilingOf(world, free.runId)).toEqual(RAISED);
+  });
+
+  it('carries a marked agent’s mark, and none from an unmarked one (P6)', async () => {
+    resetChosenTurns();
+    resetLiveOutsiderTurns();
+    vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
+    const holds = createTestDb();
+    setContinuationHoldDb(holds);
+    foxChat = await liveChat(holds, 'fox');
+    // The hold as boot works it out, from the chat Fox's token names.
+    const boot = directSendDepsFor(world.db, () => undefined, {} as never).directSendDeps;
+    Object.assign(world.deps, {
+      callingChat: async () => ({ chatId: foxChat, agentPath: FOX_PATH }),
+      agentTurnHold: boot.agentTurnHold,
+    });
+    const agent = await fox();
+
+    const clean = (await tool(agent, 'agent_send', WORDS)) as { runId: string };
+    expect(runRow(world.db, clean.runId)).toMatchObject({ origin: { marked: false }, marks: null });
+
+    markRunningTurnOutsider(foxChat, FOX_PATH, { kind: 'web', tool: 'WebFetch' });
+    const marked = (await tool(agent, 'agent_send', WORDS)) as { runId: string };
+    expect(runRow(world.db, marked.runId)).toMatchObject({
+      origin: { caller: 'agent', marked: true },
+      marks: { outsider: true },
+    });
   });
 });
 
