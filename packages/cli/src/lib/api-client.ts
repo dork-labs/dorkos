@@ -68,6 +68,8 @@ export interface ApiErrorBody {
   status?: string | number;
   /** Plain-language explanation carried by a structured refusal. */
   message?: string;
+  /** On a permission refusal: whether asking a person could get past it. */
+  approvable?: boolean;
   /** Machine-readable error code, e.g. `AUTH_REQUIRED` from the login gate. */
   code?: string;
 }
@@ -223,6 +225,13 @@ function agentIdentityHeaders(baseUrl: string): Record<string, string> {
   // eslint-disable-next-line no-restricted-syntax -- DORKOS_AGENT_TOKEN is injected into the spawned agent's env by the server, not CLI config
   const token = process.env.DORKOS_AGENT_TOKEN?.trim();
   return token && reachesTurnServer(baseUrl) ? { 'X-DorkOS-Agent': token } : {};
+}
+
+/**
+ * Whether this process carries an agent's token, so every call it makes sends one.
+ */
+export function carriesAgentToken(): boolean {
+  return 'X-DorkOS-Agent' in agentIdentityHeaders();
 }
 
 /** Absolute path of the file the CLI reads a saved API key from. */
