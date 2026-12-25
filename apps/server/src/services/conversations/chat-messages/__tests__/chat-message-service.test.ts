@@ -30,7 +30,8 @@ vi.mock('../../../core/turn-power/turn-levels.js', async (importOriginal) => {
 
 import { recordAudit } from '../../../record/audit/audit-trail.js';
 import { initAgentPause, resetAgentPause } from '../../../mesh/pause/agent-pause.js';
-import { ceilingOnlyRecords, marksOfCeiling } from '../../../core/turn-power/turn-marks.js';
+import { ceilingOnlyRecords } from '@dorkos/shared/permission-semantics';
+import { marksOfCeiling } from '../../../core/turn-power/turn-marks.js';
 import { rowsHoldOf } from '../chat-message-ceiling.js';
 import type { DispatchLifecycleEvent } from '../../../session/message-dispatcher.js';
 import { MessageQueueStore, setMessageQueueStore } from '../../../session/message-queue-store.js';
