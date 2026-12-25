@@ -52,8 +52,9 @@ export const AGENT_COMPUTER_FEATURES = [
   'turn.stop',
   'turn.answer',
   'sessions.end',
-  // The rules copy (§5.6).
+  // The rules copy (§5.6), and the runner lease no copy outlives (§9).
   'rules.copy',
+  'runner.lease',
   // Tools (§5.3, §5.4).
   'tools.list',
   'tools.list.exposure',

@@ -52,6 +52,11 @@
  * A `kit.call` (W13) goes to the computer's kit server (`kit-server.ts`) once
  * both named it, and a `cancel` gives one up.
  *
+ * With `runner.lease` agreed (W18), each status names the runner leases this
+ * computer holds, and each answer's renewals go to its leases, counted from
+ * the moment that very status was sent: this is the only path a lease is
+ * granted by. A first grant sends a status at once, so the home hears of it.
+ *
  * @module services/core/session-relay/wire-clients/hub-features
  */
 import { monotonicFactory } from 'ulidx';
@@ -87,7 +92,8 @@ import { AGENT_COMPUTER_CAPPED_CALLS } from '@dorkos/shared/wire/limits';
 import { CallLanes } from './call-lanes.js';
 import { StatusReporter, type ComputerReportSource } from './status-reporter.js';
 import type { OutboxSender } from './outbox/outbox-sender.js';
-import { servedRequest, statusRenewals, type ServedRequest } from './hub-served.js';
+import { servedRequest, statusLeases, statusRenewals, type ServedRequest } from './hub-served.js';
+import type { RunnerLeases } from '../runner-lease/runner-leases.js';
 import type { KitConnection, KitServer } from './kit-server.js';
 import type { KitCallRequestFrame } from '@dorkos/shared/wire/kit';
 
@@ -208,10 +214,14 @@ export interface HubFeatureLinkOptions {
   onRenewals?: (renewals: readonly SignedRulesCopy[]) => void;
   /** This computer's kit server (W13); a `kit.call` is refused without one. */
   kit?: Pick<KitServer, 'connect'> | null;
+  /** This computer's runner leases (W18): named in each status, renewed by each answer. */
+  leases?: Pick<RunnerLeases, 'apply' | 'now' | 'held'> | null;
 }
 
 interface PendingCall {
   op: RelayCall['op'];
+  /** For a status: when it was sent, on the leases' clock (W18). */
+  sentAt?: number;
   resolve: (outcome: RelayCallOutcome) => void;
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -392,7 +402,14 @@ export class HubFeatureLink {
             if (this.pending.delete(id)) resolve({ ok: false, error: CALL_TIMED_OUT });
           }, this.options.callTimeoutMs ?? RELAY_CALL_TIMEOUT_MS);
       (timer as { unref?: () => void } | null)?.unref?.();
-      this.pending.set(id, { op: call.op, resolve, timer });
+      // A lease renewed by this status's answer counts from now: its send (W18).
+      const sentAt = call.op === 'computer.status' ? this.options.leases?.now() : undefined;
+      this.pending.set(id, {
+        op: call.op,
+        resolve,
+        timer,
+        ...(sentAt === undefined ? {} : { sentAt }),
+      });
       signal?.addEventListener('abort', () => this.giveUp(id, send), {
         once: true,
         signal: done.signal,
@@ -421,10 +438,12 @@ export class HubFeatureLink {
         resolve();
       };
     });
+    const leases = this.agreedSet.includes('runner.lease') ? this.options.leases : null;
     this.reporter = new StatusReporter(
       source,
       (status) => this.sendStatus(status),
-      this.agreedSet.includes('computer.status.refusals')
+      this.agreedSet.includes('computer.status.refusals'),
+      leases ? () => leases.held() : undefined
     );
     this.reporter.start();
     return true;
@@ -440,6 +459,14 @@ export class HubFeatureLink {
       if (first) this.options.outbox?.attach((report) => this.call(report));
     }
     return outcome.ok;
+  }
+
+  /** The answer's runner leases, from the moment its status was sent; a first one reports at once. */
+  private takeLeases(body: unknown, sentAt: number | undefined): void {
+    const leases = this.options.leases;
+    if (!leases || sentAt === undefined || !this.agreedSet.includes('runner.lease')) return;
+    const grants = statusLeases(body);
+    if (grants.length > 0 && leases.apply(grants, sentAt)) this.reporter?.report();
   }
 
   private replyError(id: string, error: RelayError): HubFrameRead {
@@ -471,6 +498,7 @@ export class HubFeatureLink {
       else {
         this.lanes.setEarlier((body as { earlierCalls?: number }).earlierCalls ?? 0);
         if (renewals.length > 0) this.options.onRenewals?.(renewals);
+        this.takeLeases(body, call.sentAt);
       }
     }
     call.resolve(body === null ? { ok: false, error: CALL_BAD_ANSWER } : { ok: true, body });

@@ -21,6 +21,7 @@ import type { AgentSyncServer } from '../agent-sync/agent-sync-server.js';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
 import type { TurnRequestFrame } from '@dorkos/shared/wire/turns';
 import type { KitServer } from '../wire-clients/kit-server.js';
+import type { RunnerLeases } from '../runner-lease/runner-leases.js';
 
 /** The few things the dialer needs from a WebSocket, so tests can stand in for one. */
 export interface RelaySocket {
@@ -96,6 +97,12 @@ export interface RelayDialerDeps {
     features(): readonly string[];
     handle(frame: TurnRequestFrame, emit: (frame: RelayComputerFrame) => void): void;
   };
+  /**
+   * This computer's runner leases (step W18): named in `hello` and in each
+   * status, renewed only by a status answer, and the gate every `turn.start`
+   * passes. None, no lease is held and no lease feature is named.
+   */
+  leases?: Pick<RunnerLeases, 'features' | 'apply' | 'now' | 'held' | 'holds'>;
   /**
    * Runs the home's kit calls on an agent-computer pin (step W13); named in
    * `hello` only on such a pin. None, no kit.

@@ -238,6 +238,7 @@ describe('the computer’s half of the hello', () => {
       new ComputerRules({
         pin: () => pin,
         agents: { holds: () => true },
+        leases: { holds: () => true },
         disk: { write: async () => undefined, remove: async () => undefined },
       });
     const home = rawHome([...CHAT_ONLY, 'rules.copy'], undefined, undefined, rules);

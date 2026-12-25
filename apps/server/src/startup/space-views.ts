@@ -34,6 +34,7 @@ import {
   wireSessionRelay,
   type SessionRelayWiring,
 } from '../services/core/session-relay/index.js';
+import { endChatsUnder } from '../services/core/session-relay/runner-lease/end-chats.js';
 import { remoteAccessOn } from '../middleware/remote-access-switch.js';
 import { getRunRecord, handOverTurn, setQuietTurn, turnPort } from '../services/runs/index.js';
 import { setRecordPorts } from '../services/runs/records/index.js';
@@ -186,6 +187,10 @@ export function wireSessionRelayStep(
     }),
     // The home's `kit.call`s run on the same kit runner its in-process calls use (W13).
     kit: { runner: computerKitRunner(), toolIdOf: kitToolIdOf },
+    // The end of an agent's runner lease ends its chats here at once (W18).
+    endChatsUnder: async (folder) => {
+      await endChatsUnder(runtimeRegistry.listRuntimes(), folder);
+    },
   });
   watchSessionRelaySwitch();
 }

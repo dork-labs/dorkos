@@ -114,6 +114,32 @@ describe('AgentSyncServer', () => {
     });
   });
 
+  it('says on a remove whether it gave the runner lease up, only under runner.lease (W18)', async () => {
+    const asked: string[] = [];
+    let idle = false;
+    server.useLeases({
+      releaseIfIdle: (agentId) => {
+        asked.push(agentId);
+        return idle;
+      },
+    });
+    const remove = { op: 'agents.sync', agentId: AGENT, remove: true } as const;
+    expect(await server.apply(remove, false, true)).toEqual({
+      ok: true,
+      body: { agentId: AGENT, released: false },
+    });
+    idle = true;
+    expect(await server.apply(remove, false, true)).toEqual({
+      ok: true,
+      body: { agentId: AGENT, released: true },
+    });
+    // Without the feature the answer is today's, and the lease is not asked about.
+    expect(await server.apply(remove)).toEqual({ ok: true, body: { agentId: AGENT } });
+    expect(asked).toEqual([AGENT, AGENT]);
+    expect(server.agentRootOf(AGENT)).toBe(path.join(home, 'agent-computer', 'agents', AGENT));
+    expect(server.agentRootOf('../escape')).toBeUndefined();
+  });
+
   it('names the folder of an agent placed here, after a restart too, and none once removed (S8)', async () => {
     const homePath = path.join(home, 'agent-computer', 'agents', AGENT, 'home');
     expect(await server.placementOf(AGENT)).toBeUndefined();

@@ -41,6 +41,7 @@ import { AgentComputerReadServer } from './agent-computer-server.js';
 import { AgentSyncServer } from './agent-sync/agent-sync-server.js';
 import { ComputerRules } from './rules-copy/computer-rules.js';
 import { RulesDisk } from './rules-copy/rules-disk.js';
+import { RunnerLeases } from './runner-lease/runner-leases.js';
 import { recordRelayAudit } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
@@ -225,10 +226,46 @@ function computerRules(): ComputerRules {
     rulesCopies = new ComputerRules({
       pin: () => readRelayPin(),
       agents: agentSyncServer(),
+      leases: { holds: (agentId) => computerRunnerLeases().holds(agentId) },
       disk,
     });
   }
   return rulesCopies;
+}
+
+let runnerLeases: RunnerLeases | null = null;
+
+/**
+ * This computer's runner leases (W18): which agents it may run now, by its own
+ * clock. Made on first use. When one ends here, in the same tick, every copy
+ * of that agent is dropped and every chat under its folder is ended on each
+ * runtime here (`endChatsUnder`). A remove gives a lease up only when no copy
+ * of the agent is held.
+ */
+export function computerRunnerLeases(): RunnerLeases {
+  if (!runnerLeases) {
+    const leases = new RunnerLeases();
+    leases.onLapse((agentId) => {
+      computerRules().dropAgent(agentId);
+      const root = agentSyncServer().agentRootOf(agentId);
+      if (root) void wiring?.endChatsUnder?.(root);
+    });
+    agentSyncServer().useLeases({
+      releaseIfIdle: (agentId) => {
+        if (computerRules().holdsCopyOf(agentId)) return false;
+        leases.release(agentId);
+        return true;
+      },
+    });
+    runnerLeases = leases;
+  }
+  return runnerLeases;
+}
+
+/** The pin's home, as one key the leases follow: a new one, or none, ends them (C12). */
+function leasesFollowPin(pin: RelayPin | null): RelayPin | null {
+  computerRunnerLeases().homeIs(pin ? `${pin.hubOrigin}\n${pin.hubKey}\n${pin.computerId}` : null);
+  return pin;
 }
 
 /**
@@ -280,7 +317,7 @@ export function createSessionRelayDialer(
 ): RelayDialer {
   return new RelayDialer({
     // Every way in reads the one gate (`dialer/relay-dial-gate.ts`).
-    readPin: () => dialablePin(),
+    readPin: () => leasesFollowPin(dialablePin()),
     ownerExists: () => dialOwnerFact(),
     computerKey: () => computerSigningKey(),
     appVersion: SERVER_VERSION,
@@ -288,6 +325,7 @@ export function createSessionRelayDialer(
     reads: new AgentComputerReadServer(liveReadDeps()),
     agents: agentSyncServer(),
     rules: computerRules(),
+    leases: computerRunnerLeases(),
     kit: sessionRelayKitServer(),
     onLinkState: (state) => sessionRelayPresence().update(state),
     onDevice: (device) => {

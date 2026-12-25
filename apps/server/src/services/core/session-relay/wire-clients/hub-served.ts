@@ -35,7 +35,7 @@ export type ServedRequest =
    * An agent's facts, or their removal, for the computer's copies (W11), and
    * whether a put's answer carries the launch facts.
    */
-  | { kind: 'agents'; frame: AgentsSyncRequestFrame; launch: boolean }
+  | { kind: 'agents'; frame: AgentsSyncRequestFrame; launch: boolean; lease: boolean }
   /** A rules copy, or its end, for the computer's copies (W10). */
   | { kind: 'rules'; frame: RulesRequestFrame }
   /**
@@ -95,7 +95,12 @@ export function servedRequest(
   if (!isAgentsSyncRemove(sync.data.request) && !agreed.includes('agents.sync.facts')) {
     return refuse('agents.sync.facts');
   }
-  return { kind: 'agents', frame: sync.data, launch: agreed.includes(AGENTS_SYNC_LAUNCH_FEATURE) };
+  return {
+    kind: 'agents',
+    frame: sync.data,
+    launch: agreed.includes(AGENTS_SYNC_LAUNCH_FEATURE),
+    lease: agreed.includes('runner.lease'),
+  };
 }
 
 /**
@@ -114,4 +119,16 @@ export function statusRenewals(
   if (!answer.success) return [];
   if (statusAnswerFieldOutsideAgreed(answer.data, agreed) !== null) return null;
   return answer.data.renewals ?? [];
+}
+
+/**
+ * The runner leases a status answer renews (W18), `[]` with none. Read only
+ * once {@link statusRenewals} has refused an answer carrying them outside
+ * `runner.lease`.
+ *
+ * @param body - The checked status answer.
+ */
+export function statusLeases(body: unknown): NonNullable<ComputerStatusAnswer['leases']> {
+  const answer = ComputerStatusAnswerSchema.safeParse(body);
+  return answer.success ? (answer.data.leases ?? []) : [];
 }

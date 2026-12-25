@@ -5,6 +5,10 @@
  * whole start to what takes it (W15). With no such store, the home is answered
  * with the feature it would need.
  *
+ * **No start without the runner lease** (W18): a `turn.start` for an agent
+ * whose runner lease this computer does not hold now is answered
+ * `not_this_computer` here, before whatever takes turns sees it.
+ *
  * @module services/core/session-relay/dialer/relay-served
  */
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
@@ -34,11 +38,18 @@ function neededFor(read: ServedRequest): AgentComputerFeature {
  */
 export function serveFromStore(
   read: ServedRequest,
-  deps: Pick<RelayDialerDeps, 'agents' | 'rules' | 'turns'>,
+  deps: Pick<RelayDialerDeps, 'agents' | 'rules' | 'turns' | 'leases'>,
   emit: (frame: RelayComputerFrame) => void
 ): void {
+  if (read.kind === 'turn' && read.frame.request.op === 'turn.start' && deps.leases) {
+    const agentId = read.frame.request.run.agentId;
+    if (agentId === undefined || !deps.leases.holds(agentId)) {
+      emit({ type: 'result', id: read.frame.id, ok: true, body: { refused: 'not_this_computer' } });
+      return;
+    }
+  }
   if (read.kind === 'agents' && deps.agents) {
-    deps.agents.handle(read.frame, emit, read.launch);
+    deps.agents.handle(read.frame, emit, read.launch, read.lease);
     return;
   }
   if (read.kind === 'rules' && deps.rules) {

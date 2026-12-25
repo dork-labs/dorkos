@@ -96,6 +96,12 @@ function nameOf(
   return typeof name === 'string' && name.length > 0 ? name.slice(0, 200) : undefined;
 }
 
+/** Gives an agent's runner lease up on a remove, only when no copy of it is held (W18). */
+interface LeaseRelease {
+  /** Give the lease up if nothing of the agent is held here; whether it was. */
+  releaseIfIdle(agentId: string): boolean;
+}
+
 /** This computer's runtimes, read per answer: what its status names. */
 interface ComputerRuntimes {
   /** The types of the runtimes registered here now. */
@@ -127,7 +133,7 @@ export function launchRuntimeOf(
 
 /** The outcome of one request: the answer body, or why there is none. */
 export type AgentSyncOutcome =
-  | { ok: true; body: AgentsSyncFactsAnswer | { agentId: string } }
+  | { ok: true; body: AgentsSyncFactsAnswer | { agentId: string; released?: boolean } }
   | { ok: false; error: RelayError };
 
 /** An agent id that is not a ULID: refused before any path is made from it. */
@@ -143,6 +149,7 @@ export class AgentSyncServer {
   private readonly queues = new Map<string, Promise<unknown>>();
   private loaded: Promise<void> | null = null;
   private runtimes: ComputerRuntimes | null = null;
+  private leases: LeaseRelease | null = null;
 
   /**
    * Hold this computer's data folder.
@@ -164,6 +171,29 @@ export class AgentSyncServer {
    */
   useRuntimes(runtimes: ComputerRuntimes | null): void {
     this.runtimes = runtimes;
+  }
+
+  /**
+   * Give up an agent's runner lease on a remove when nothing of it is held
+   * here (W18). Startup calls it once; `null` withdraws it.
+   *
+   * @param leases - Gives the lease up only with no copy of the agent held, and says so.
+   */
+  useLeases(leases: LeaseRelease | null): void {
+    this.leases = leases;
+  }
+
+  /**
+   * The folder under which everything of one agent lives here, named only from
+   * a ULID; `undefined` for any other id. What the end of its runner lease
+   * ends the agent's chats under (W18).
+   *
+   * @param agentId - The agent.
+   */
+  agentRootOf(agentId: string): string | undefined {
+    return AGENT_ID_PATTERN.test(agentId)
+      ? path.join(this.dorkHome(), AGENT_FOLDERS_DIR, agentId)
+      : undefined;
   }
 
   /**
@@ -230,13 +260,15 @@ export class AgentSyncServer {
    * @param frame - The request, already checked against the agreement.
    * @param emit - Send the answer back.
    * @param launch - Whether that connection agreed `agents.sync.launch`.
+   * @param lease - Whether that connection agreed `runner.lease`: a remove's answer says `released`.
    */
   handle(
     frame: AgentsSyncRequestFrame,
     emit: (frame: RelayComputerFrame) => void,
-    launch = false
+    launch = false,
+    lease = false
   ): void {
-    void this.apply(frame.request, launch).then((outcome) =>
+    void this.apply(frame.request, launch, lease).then((outcome) =>
       emit(
         outcome.ok
           ? { type: 'result', id: frame.id, ok: true, body: outcome.body }
@@ -251,15 +283,16 @@ export class AgentSyncServer {
    *
    * @param request - The put or the remove.
    * @param launch - Whether a put's answer carries the launch facts.
+   * @param lease - Whether a remove's answer says if the runner lease was given up (W18).
    */
-  apply(request: AgentsSyncRequest, launch = false): Promise<AgentSyncOutcome> {
+  apply(request: AgentsSyncRequest, launch = false, lease = false): Promise<AgentSyncOutcome> {
     const { agentId } = request;
     // Before any path is joined: a folder is only ever named from a ULID.
     if (!AGENT_ID_PATTERN.test(agentId)) return Promise.resolve({ ok: false, error: NOT_AN_AGENT });
     const before = this.queues.get(agentId) ?? Promise.resolve();
     const run = before.then(async (): Promise<AgentSyncOutcome> => {
       await this.load();
-      return isAgentsSyncRemove(request) ? this.remove(agentId) : this.put(request, launch);
+      return isAgentsSyncRemove(request) ? this.remove(agentId, lease) : this.put(request, launch);
     });
     const settled = run.catch((): AgentSyncOutcome => ({
       ok: false,
@@ -309,7 +342,7 @@ export class AgentSyncServer {
     return { ...answer, launch: { runtime } };
   }
 
-  private async remove(agentId: string): Promise<AgentSyncOutcome> {
+  private async remove(agentId: string, lease: boolean): Promise<AgentSyncOutcome> {
     try {
       // `force`: an agent this computer never held is already removed.
       await rm(this.copyPath(agentId), { force: true });
@@ -320,7 +353,8 @@ export class AgentSyncServer {
       return { ok: false, error: AGENTS_SYNC_SAVE_FAILED };
     }
     this.held.delete(agentId);
-    return { ok: true, body: { agentId } };
+    if (!lease) return { ok: true, body: { agentId } };
+    return { ok: true, body: { agentId, released: this.leases?.releaseIfIdle(agentId) ?? false } };
   }
 
   /** Where one agent's copy lives. Only ever called with a ULID. */

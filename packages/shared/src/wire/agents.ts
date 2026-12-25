@@ -50,7 +50,7 @@ import {
   IdentityFileTextSchema,
 } from '../session-relay-agent-computer.js';
 import type { AgentComputerFeature } from './features.js';
-import { ComputerPathSchema, RuntimeTypeSchema } from './status.js';
+import { ComputerPathSchema, RUNNER_LEASE_FEATURE, RuntimeTypeSchema } from './status.js';
 
 export { AgentsSyncRemoveSchema };
 
@@ -278,8 +278,21 @@ export type AgentsSyncFactsAnswer = z.infer<typeof AgentsSyncFactsAnswerSchema> 
 /** The answer to a remove. */
 export const AgentsSyncRemoveAnswerSchema = z.strictObject({ agentId: RelayAgentIdSchema });
 
-/** See {@link AgentsSyncRemoveAnswerSchema}. */
-export type AgentsSyncRemoveAnswer = z.infer<typeof AgentsSyncRemoveAnswerSchema>;
+/**
+ * The answer to a remove with `runner.lease` agreed (spec §9, step W18):
+ * `released` is true when the computer held no run and no copy of the agent,
+ * so it ended its runner lease for it at once. A remove never stops a run: with
+ * a copy held, the lease runs out on its own.
+ */
+export const AgentsSyncReleaseAnswerSchema = z.strictObject({
+  agentId: RelayAgentIdSchema,
+  released: z.boolean(),
+});
+
+/** The answer to a remove; `released` only with `runner.lease` agreed. */
+export type AgentsSyncRemoveAnswer = z.infer<typeof AgentsSyncRemoveAnswerSchema> & {
+  released?: boolean;
+};
 
 /** Whether a request removes. */
 export function isAgentsSyncRemove(request: AgentsSyncRequest): request is AgentsSyncRemove {
@@ -289,7 +302,8 @@ export function isAgentsSyncRemove(request: AgentsSyncRequest): request is Agent
 /**
  * The answer a request expects, checked, or `null` when it is not that shape.
  * A put's answer carries `launch` exactly when `agents.sync.launch` was
- * agreed: one without it then, or one with it otherwise, is refused.
+ * agreed, and a remove's answer `released` exactly when `runner.lease` was:
+ * one without it then, or one with it otherwise, is refused.
  *
  * @param request - The request it answers.
  * @param body - The `result` frame's body.
@@ -301,7 +315,9 @@ export function parseAgentsSyncAnswer(
   agreed: readonly string[]
 ): AgentsSyncFactsAnswer | AgentsSyncRemoveAnswer | null {
   const schema = isAgentsSyncRemove(request)
-    ? AgentsSyncRemoveAnswerSchema
+    ? agreed.includes(RUNNER_LEASE_FEATURE)
+      ? AgentsSyncReleaseAnswerSchema
+      : AgentsSyncRemoveAnswerSchema
     : agreed.includes(AGENTS_SYNC_LAUNCH_FEATURE)
       ? AgentsSyncLaunchAnswerSchema
       : AgentsSyncFactsAnswerSchema;
