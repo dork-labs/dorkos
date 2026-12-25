@@ -49,6 +49,10 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
   if (http.callerFacts?.some((name) => !HTTP_CALLER_FACTS.includes(name))) {
     fail('asks for a caller fact off the closed list');
   }
+  // The bar answers by the arriving request's method, and `/invoke` is always a POST.
+  if (http.callerFacts?.includes('personChat') && http.method === 'get') {
+    fail('asks the first-Send bar, so it is a write');
+  }
   const rate = http.rateLimit;
   if (rate) {
     if (![rate.windowMs, rate.limit].every((n) => Number.isSafeInteger(n) && n > 0)) {

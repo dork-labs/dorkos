@@ -17,9 +17,28 @@ import {
   CONNECTOR_AUTH_SETUP_HEADER,
   CONNECTOR_AUTH_SETUP_VERSION,
 } from '@dorkos/shared/connector-provider';
+import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 
 import type { RequestFacts } from '../http/request-facts.js';
+import { isPersonAtTheApp } from '../lib/caller-authority.js';
+import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
 import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
+import { sessionLauncherOf } from './session-launcher.js';
+import { personChatCallerOf } from './session-person-birth.js';
+
+/**
+ * Whether the caller is the person missing only their session, and from the app, recorded for the
+ * chain's step-up as the hand middleware recorded it (`http/person-session-refusal.ts`): the chat
+ * routes asked only an app `window`, the settings write any part of the `app`.
+ */
+function sessionMissing(facts: RequestFacts, from: 'window' | 'app'): boolean {
+  const asksFor =
+    !!facts.headers[CLIENT_ID_HEADER] ||
+    (from === 'app' && facts.headers[PERSON_APP_HEADER] !== undefined);
+  if (!asksFor || !isPersonWithoutSession(facts)) return false;
+  notePersonSessionMissing(facts);
+  return true;
+}
 
 /** How each declared fact is worked out from one request. */
 const FACTS: {
@@ -31,6 +50,11 @@ const FACTS: {
   },
   connectorSetupAsked: (facts) =>
     facts.headers[CONNECTOR_AUTH_SETUP_HEADER] === CONNECTOR_AUTH_SETUP_VERSION,
+  personAtTheApp: (facts) => isPersonAtTheApp(facts),
+  launcher: (facts) => sessionLauncherOf(facts),
+  personSession: (facts) =>
+    Object.freeze({ missing: (from: 'window' | 'app') => sessionMissing(facts, from) }),
+  personChat: (facts) => Object.freeze(personChatCallerOf(facts)),
 };
 
 /**

@@ -9,6 +9,26 @@
  *
  * @module services/core/capabilities/context/caller-facts
  */
+import type { PersonRefusal } from '../../../../lib/http/person-bar.js';
+import type { SessionLauncher } from '../../../session/launch/launch-caller.js';
+
+/** Ask the app for the person's session, when that is all the caller is missing. */
+interface PersonSessionFact {
+  /**
+   * Whether this caller is the person at this computer without their session, from an app
+   * `window` or from any part of the `app`. A yes is recorded, so the refusal the handler then
+   * answers a write with reaches the app as `401 person_session_required`.
+   */
+  readonly missing: (from: 'window' | 'app') => boolean;
+}
+
+/** The bar and the owner key of a person's own chat, each asked when it is called. */
+interface PersonChatFact {
+  /** The first-Send bar's refusal, or `null` when a person passed it. */
+  readonly refusal: () => PersonRefusal | null;
+  /** The owner key their saved folders and chats are kept under. */
+  readonly ownerKey: () => string;
+}
 
 /** The declared answers about one call's caller. See `HTTP_CALLER_FACTS` for each. */
 export interface HttpCallerFacts {
@@ -16,4 +36,15 @@ export interface HttpCallerFacts {
   readonly clientIdAsSent?: string;
   /** Whether the caller asked for the app catalog's sign-in setup details. */
   readonly connectorSetupAsked?: boolean;
+  /**
+   * Whether this is a person in an app window (`isPersonAtTheApp`): a marker for ordering, never
+   * for power, since a program on this computer can send the same header.
+   */
+  readonly personAtTheApp?: boolean;
+  /** Who is starting a turn, as the launch rule reads it (`sessionLauncherOf`). */
+  readonly launcher?: SessionLauncher;
+  /** Whether the person is missing only their session. */
+  readonly personSession?: PersonSessionFact;
+  /** The first-Send bar and the owner key, as the chat routes ask them (`personChatCallerOf`). */
+  readonly personChat?: PersonChatFact;
 }
