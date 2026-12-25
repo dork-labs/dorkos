@@ -60,40 +60,40 @@ describe('TurnRules.paused, from the pause set', () => {
   it('a pause-set entry sets `paused` on the agent’s object, and on no other agent’s', () => {
     fillPauseSet([ENTRY]);
     const release = holdTurnRulesForRun(rules(), LEASE);
-    expect(turnRulesOf('chat-made-up')?.paused).toBe(true);
-    expect(Object.isFrozen(turnRulesOf('chat-made-up'))).toBe(true);
-    release();
+    expect(turnRulesOf('chat-made-up', 'run-made-up')?.paused).toBe(true);
+    expect(Object.isFrozen(turnRulesOf('chat-made-up', 'run-made-up'))).toBe(true);
+    release.ended();
     const other = holdTurnRulesForRun(
       rules({ agentId: '/projects/other', sessionId: 'chat-other' }),
       LEASE
     );
-    expect(turnRulesOf('chat-other')?.paused).toBeFalsy();
-    other();
+    expect(turnRulesOf('chat-other', 'run-made-up')?.paused).toBeFalsy();
+    other.ended();
   });
 
   it('nothing makes the object un-paused while the pause is in force', async () => {
     const release = holdTurnRulesForRun(rules(), LEASE);
-    expect(turnRulesOf('chat-made-up')?.paused).toBeFalsy();
+    expect(turnRulesOf('chat-made-up', 'run-made-up')?.paused).toBeFalsy();
     // The space pauses mid-run: the object the runtime reads next holds.
     await pauseHere(ENTRY, [], { holds: () => false, stop: () => undefined });
-    expect(turnRulesOf('chat-made-up')?.paused).toBe(true);
+    expect(turnRulesOf('chat-made-up', 'run-made-up')?.paused).toBe(true);
     // A replacement built with `paused: false` still reads paused.
-    release();
+    release.ended();
     const replaced = holdTurnRulesForRun(rules({ version: 2, paused: false }), LEASE);
-    const read = turnRulesOf('chat-made-up')!;
+    const read = turnRulesOf('chat-made-up', 'run-made-up')!;
     expect(read.paused).toBe(true);
     // The object handed out cannot be changed back.
     expect(() => Object.assign(read, { paused: false })).toThrow();
-    expect(turnRulesOf('chat-made-up')?.paused).toBe(true);
+    expect(turnRulesOf('chat-made-up', 'run-made-up')?.paused).toBe(true);
     // Only the space lifting the pause clears it.
     resumeHere(ENTRY.agentId);
-    expect(turnRulesOf('chat-made-up')?.paused).toBe(false);
-    replaced();
+    expect(turnRulesOf('chat-made-up', 'run-made-up')?.paused).toBe(false);
+    replaced.ended();
   });
 
   it('an object the space built paused stays paused with nothing in the set', () => {
     const release = holdTurnRulesForRun(rules({ paused: true }), LEASE);
-    expect(turnRulesOf('chat-made-up')?.paused).toBe(true);
-    release();
+    expect(turnRulesOf('chat-made-up', 'run-made-up')?.paused).toBe(true);
+    release.ended();
   });
 });

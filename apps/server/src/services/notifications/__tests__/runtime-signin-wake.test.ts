@@ -9,6 +9,7 @@ import { createDb, runMigrations } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { RuntimeRegistry } from '../../core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 import { NotificationStore } from '../notification-store.js';
 import { NotificationService, setNotificationService } from '../notification-service.js';
 import {
@@ -40,7 +41,7 @@ async function signOut(): Promise<void> {
   const runtime = new FakeAgentRuntime('claude-code');
   runtime.withScenarios([authErrorTurn, authErrorTurn]);
   runtime.getSessionAccount = () => ACCOUNT;
-  registry.register(runtime);
+  registerWithTestRunIds(registry, runtime);
   for (const session of ['sess-1', 'sess-2']) {
     for await (const _ of registry.get('claude-code').sendMessage(session, 'hi', {}));
   }

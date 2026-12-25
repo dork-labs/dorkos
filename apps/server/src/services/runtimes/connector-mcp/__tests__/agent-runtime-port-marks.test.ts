@@ -40,6 +40,7 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../claude-code/runtime-constants.js
 import { OpenCodeToolTurnContext } from '../../opencode/tool-turn/context.js';
 import { loopbackHold } from '../../../../startup/agent-tool-reach/loopback-hold.js';
 import { agentToolsTestServer, liveRunReads } from './agent-tools-test-server.js';
+import { holdTestTurnRules } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const identity = {
@@ -96,11 +97,15 @@ function registryWith(ran: () => void) {
 /** One live OpenCode turn in `sessionId`, what it delivered, and its loopback server. */
 async function openCodeTurn(sessionId: string, run: () => void) {
   const delivered: Array<{ type: string }> = [];
+  // The turn holds its rules object, as every sent turn does (C16).
+  const runId = `${sessionId}-run`;
+  holdTestTurnRules({ sessionId, runId });
   const turn = new OpenCodeToolTurnContext(
     () => true,
     () => 'default',
-    { unattended: false },
-    new AbortController().signal
+    { unattended: false, runId },
+    new AbortController().signal,
+    sessionId
   );
   turn.attach((event) => delivered.push(event as { type: string }));
   const principal = createServerPrincipal({

@@ -26,6 +26,7 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import {
   clearTestHomes,
   registerTestHomes,
@@ -171,7 +172,7 @@ beforeEach(() => {
   db = createTestDb();
   runtimeRegistry.setDb(db);
   runtime = new FakeAgentRuntime('claude-code');
-  runtimeRegistry.register(runtime as never);
+  registerWithTestRunIds(runtimeRegistry, runtime as never);
   discoveryDown = false;
   const sidecar: FakeAgentRuntime & { findSession?: (id: string) => Promise<null> } =
     new FakeAgentRuntime('sidecar-test');
@@ -179,7 +180,7 @@ beforeEach(() => {
     if (discoveryDown) throw new Error('store unreadable');
     return null;
   };
-  runtimeRegistry.register(sidecar as never);
+  registerWithTestRunIds(runtimeRegistry, sidecar as never);
   registerTestHomes([sol, ori, stray]);
   setSessionAgentSources({ liveCwd: () => undefined });
   relayCore = createMockRelayCore();

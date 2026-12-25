@@ -72,6 +72,11 @@ export interface DeepGlobScanner {
    * @param listener - What to tell about each change.
    */
   watch(base: string, listener: DeepGlobWatchListener): { close(): void } | null;
+  /**
+   * Whether the watch may not see into a folder it only just started watching,
+   * so each changed folder is looked through again for a while.
+   */
+  readonly missesNewFolders?: boolean;
 }
 
 /** How long a working folder's scan may take; it runs on the turn's path. */
@@ -154,8 +159,9 @@ function rgOutcome(
 
 /**
  * The `find` arguments that list the links under `base` whose path matches one
- * of `globs`, skipping what they skip. `rg` lists no link, so on Linux this
- * runs beside it; the caller reads each link's real path.
+ * of `globs`, or that sit inside a folder a folder glob matches, skipping what
+ * they skip. `rg` lists no link, so on Linux this runs beside it; the caller
+ * reads each link's real path.
  *
  * @param base - The folder scanned.
  * @param globs - The same `rg` globs.
@@ -167,7 +173,12 @@ function linkArgs(base: string, globs: readonly string[]): string[] {
     .filter((glob) => glob.startsWith('!'))
     .map((glob) => glob.slice(1))
     .map((glob) => (glob.startsWith('**/') ? `*/${tail(glob)}` : `${base}/${tail(glob)}`));
-  const find = globs.filter((glob) => !glob.startsWith('!')).map((glob) => `*/${tail(glob)}`);
+  // A folder pattern lists the folder, and any link inside it.
+  const find = globs
+    .filter((glob) => !glob.startsWith('!'))
+    .flatMap((glob) =>
+      glob.endsWith('/**') ? [`*/${tail(glob)}`, `*/${tail(glob)}/*`] : [`*/${tail(glob)}`]
+    );
   const any = (test: string, patterns: string[]) =>
     patterns.flatMap((pattern, at) => [...(at > 0 ? ['-o'] : []), test, pattern]);
   return [
@@ -303,6 +314,9 @@ export const ripgrepScanner: DeepGlobScanner = {
     return together(files, links);
   },
   trackedNpmrc: trackedUnchangedNpmrc,
+  // Linux watches each folder on its own, and starts on a new one only after
+  // it is made, so a file made in it at once can go unseen.
+  missesNewFolders: process.platform === 'linux',
   watch(base, listener) {
     try {
       // FSEvents on macOS: one stream for the whole tree, file-level changes.

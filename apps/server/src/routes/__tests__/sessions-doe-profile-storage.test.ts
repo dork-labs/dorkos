@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { expect, it, vi, onTestFinished } from 'vitest';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { registerWithTestRunIds } from '../../__tests__/setup/turn-rules-wiring.js';
 import { disposeProjector } from '../../services/session/session-state-projector.js';
 import { onDispatchLifecycle } from '../../services/session/message-dispatcher.js';
 import { doeCredentialId } from '../../services/runtimes/connect/doe-credentials.js';
@@ -36,7 +37,7 @@ it('refuses a no-hint retry after the named profile store fails, rather than dis
     resolveModel,
   };
   const runtime = makeRuntime(options);
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   const storage = new Database(join(options.directory, 'sessions.sqlite'));
   storage.exec(`CREATE TRIGGER fail_named_confirmation BEFORE INSERT ON sessions
     WHEN json_extract(NEW.record, '$.session.accountId') = 'north'
@@ -63,7 +64,7 @@ it('refuses a no-hint retry after the named profile store fails, rather than dis
   storage.exec('DROP TRIGGER fail_named_confirmation');
   await runtime.shutdown();
   const reopened = makeRuntime(options);
-  runtimeRegistry.register(reopened);
+  registerWithTestRunIds(runtimeRegistry, reopened);
   expect(await reopened.getSession(cwd, id)).toBeNull();
   const retry = await harness.call('post', `/api/sessions/${id}/messages`).send({
     cwd,

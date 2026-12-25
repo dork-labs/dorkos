@@ -23,6 +23,7 @@ import { CodexRuntime, type CodexRuntimeOptions } from '../../codex-runtime.js';
 import { CodexThreadMap } from '../../thread-map.js';
 import { makeAppServerHarness, PERSON_HOME } from '../app-server-harness.js';
 import type { RuntimeToolCaller } from '../../../../core/connections-lease/index.js';
+import { throughTestSeam } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 
 interface ToolTurnFixture {
   home: string;
@@ -105,7 +106,8 @@ export async function toolTurnFixture(
     desk,
     db,
     h,
-    runtime,
+    // Sent to through the registration seam, as a registered runtime is.
+    runtime: throughTestSeam(runtime),
     service,
     sessions,
     mesh,

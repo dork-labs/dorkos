@@ -11,6 +11,7 @@ import { UNWIRED_AGENT_FACTS, type AgentHome } from '@dorkos/shared/agent-facts'
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { testRunOpts } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { decorateRuntime } from '../../../core/runtime-seam/decorate-runtime.js';
 import { installRunRecord, uninstallRunRecord } from '../../../runs/index.js';
 import { setSessionAgentFacts } from '../../../session/turn-port/agent-facts.js';
@@ -77,13 +78,15 @@ describe('resuming an agent paused while idle', () => {
     );
 
     await pauses.pause(SCOUT, PERSON);
-    await expect(runtime.sendMessage('chat-made-up', 'go').next()).rejects.toMatchObject({
+    await expect(
+      runtime.sendMessage('chat-made-up', 'go', testRunOpts()).next()
+    ).rejects.toMatchObject({
       code: 'AGENT_PAUSED',
     });
     expect(sendMessage).not.toHaveBeenCalled();
 
     pauses.resume(SCOUT, PERSON);
-    for await (const _event of runtime.sendMessage('chat-made-up', 'go')) {
+    for await (const _event of runtime.sendMessage('chat-made-up', 'go', testRunOpts())) {
       /* drain */
     }
     expect(sendMessage).toHaveBeenCalledTimes(1);

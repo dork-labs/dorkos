@@ -33,9 +33,9 @@ import {
 } from '@dorkos/shared/permissions';
 import type { McpToolSession } from './mcp-tools/types.js';
 import { CLAUDE_CODE_CAPABILITIES, NEVER_ASK_MODE_ID } from './runtime-constants.js';
-import { chosenModeWithinOwnBounds } from '../../core/turn-power/full-autonomy.js';
 import { resolveApprovalDecision } from '../shared/policy/approvals.js';
 import { chosenModeOfTurn } from '../shared/policy/turn-chosen-mode.js';
+import { chosenModeWithinCarriedBound } from '@dorkos/shared/turn-rules';
 
 export { isPersonOnlyMode };
 
@@ -142,16 +142,19 @@ export function chosenFullAutonomy(
   };
   const mode = session.turnLevelMode ?? session.permissionMode;
   if (mode === undefined || !isFull(mode)) return false;
-  // The turn's own bound from its rules object when one matches, else the old reader (C16); then
-  // the bound background work carries, which the object does not hold. Clamping never raises a
-  // mode and Full is one stop, so this is the old every-ceiling check.
+  // The turn's own bound from its rules object; then the bound background work carries, which
+  // is the warm process's and not the turn's (C1). No matching object is never Full: every hold
+  // and ask a chat below Full meets still applies. Clamping never raises a mode and Full is one
+  // stop, so this is the old every-ceiling check.
   const chosen = chosenModeOfTurn(modes, mode, {
     sessionId,
     runId: session.turnRunId,
     ceiling: session.turnPermissionCeiling,
-    fallback: chosenModeWithinOwnBounds,
   });
-  return isFull(chosenModeWithinOwnBounds(modes, chosen, session.backgroundPermissionCeiling));
+  if (chosen === undefined) return false;
+  return isFull(
+    chosenModeWithinCarriedBound(modes, chosen.chosenMode, session.backgroundPermissionCeiling)
+  );
 }
 
 /** A session's chosen mode with both ceilings the tool gate reads. */

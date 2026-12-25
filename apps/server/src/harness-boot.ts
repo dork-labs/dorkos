@@ -44,6 +44,7 @@ import { personSessionRequired } from './services/core/auth/gate-policy.js';
 import { getOrCreateInstanceId } from './lib/instance-id.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
 import { wireProcessTokenPort } from './startup/steps/work-graph.js';
+import { wireTurnRules } from './startup/runtimes/turn-rules-wiring.js';
 import { composeDorkOsCapabilityRegistry } from './services/core/self-description/dorkos-registry.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { setChatTurnRecordDb } from './services/core/turn-power/chat-row/chat-turn-record.js';
@@ -174,6 +175,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // The computer's pause set, filled before any runtime or dispatcher starts (C17, fail closed).
   holdPausesHere(pauseEntries(db));
   wireTurnHeld();
+  // Every turn holds its run's rules object, or is refused (C2): the same wiring boot runs.
+  wireTurnRules();
   const testRuntime = new TestModeRuntime();
   testRuntime.useScenarioWorld(composeScenarioWorld());
   runtimeRegistry.register(testRuntime);

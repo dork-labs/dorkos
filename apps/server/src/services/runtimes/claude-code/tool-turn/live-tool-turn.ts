@@ -3,9 +3,9 @@ import type { RuntimeToolTurnFacts } from '../../../core/connections-lease/index
 import type { CapabilityHoldSession } from '../../../core/capabilities/capability-approval-hold.js';
 import type { AgentSession } from '../agent-types.js';
 import { neverAsks, runningPermissionMode } from '../turn-permission.js';
-import { chosenModeWithinOwnBounds } from '../../../core/turn-power/full-autonomy.js';
 import { chosenModeOfTurn } from '../../shared/policy/turn-chosen-mode.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../runtime-constants.js';
+import { chosenModeWithinCarriedBound } from '@dorkos/shared/turn-rules';
 
 /** Actual launch/control metadata, owned by one existing connector turn. */
 export interface ClaudeToolLaunchSettings {
@@ -70,16 +70,17 @@ export function readClaudeToolTurn(
     turnLevelMode: undefined,
   });
   const modes = CLAUDE_CODE_CAPABILITIES.permissionModes;
-  // The turn's own bound from its rules object when one matches, else the old reader (C16); then
-  // the bound background work carries, which the object does not hold.
-  const chosenMode = chosenModeWithinOwnBounds(
+  // The turn's own bound from its rules object; with none, the call is refused. Then the bound
+  // background work carries, which is the warm process's and not the turn's (C1).
+  const chosen = chosenModeOfTurn(modes, applied.turnLevelMode ?? applied.permissionMode, {
+    sessionId,
+    runId: session.turnRunId,
+    ceiling: session.turnPermissionCeiling,
+  });
+  if (chosen === undefined) return undefined;
+  const chosenMode = chosenModeWithinCarriedBound(
     modes,
-    chosenModeOfTurn(modes, applied.turnLevelMode ?? applied.permissionMode, {
-      sessionId,
-      runId: session.turnRunId,
-      ceiling: session.turnPermissionCeiling,
-      fallback: chosenModeWithinOwnBounds,
-    }),
+    chosen.chosenMode,
     session.backgroundPermissionCeiling
   );
   return {

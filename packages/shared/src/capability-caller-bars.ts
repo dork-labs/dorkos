@@ -278,12 +278,17 @@ export interface PersonAtThisComputerCopy {
  * - `what agents may do`: a raise of the preset or the defaults, or an Undo
  *   (`permissions.set_preset`, `permissions.set_defaults`, `permissions.undo_change`, DOR-4978),
  *   as `routes/permissions.ts` held them.
+ * - `where each Claude account may be used`: a widening of which Claude accounts work in which
+ *   projects, whether agents move to one on their own, or whether agents may pick one
+ *   (`runtimes.set_project_accounts` and its three siblings, DOR-4978), as their hand routes
+ *   held them.
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
   'remote access',
   'what a chat connection may do',
   'what agents may do',
+  'where each Claude account may be used',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -341,6 +346,11 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Choose off, byo or managed.',
   // A connection's notifications (`connectors.*_event_*`, DOR-4978), never with `issues`.
   'Check the notification settings and try again.',
+  // Which Claude accounts work in which projects (`runtimes.set_project_accounts` and siblings).
+  'Send the project folder as `project` and the account ids as `allow` (or null).',
+  'Send the project folders as `projects` (or null for any project).',
+  'Send `noAutoMove` as true or false.',
+  'Send `agentsMayPick` as true or false.',
   // Keeping DorkOS credits out of a chat's project (`runtimes.keep_credits_out_of_project`).
   'Send the chat as `sessionId`.',
 ] as const;

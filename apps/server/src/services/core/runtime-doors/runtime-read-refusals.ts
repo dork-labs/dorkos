@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { PERSON_BAR_CROSS_SITE } from '@dorkos/shared/capabilities';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import type { ProblemCode } from '@dorkos/shared/problem';
+import { ACCOUNT_RULE_TOOL_REFUSALS } from './account-rules/account-rule-words.js';
 
 /** Every sentence the runtime reads refuse with, as the hand routes said it. */
 export const RUNTIME_READ_SENTENCES = {
@@ -159,6 +160,8 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
     alsoSays: SHIPPED_RUNTIMES.map(runtimeNotAvailableSentence),
   },
   LIMIT_HISTORY_FAILED: { code: 'internal_error', detail: S.limitHistoryFailed },
+  // Which Claude accounts work in which projects (`account-rules/account-rule-words.ts`).
+  ...ACCOUNT_RULE_TOOL_REFUSALS,
   PROJECT_CREDITS_NO_CHAT: { code: 'session_not_found', detail: S.projectCreditsNoChat },
   PROJECT_CREDITS_NO_PROJECT: { code: 'conflict', detail: S.projectCreditsNoProject },
   PROJECT_CREDITS_FAILED: { code: 'internal_error', detail: S.projectCreditsFailed },

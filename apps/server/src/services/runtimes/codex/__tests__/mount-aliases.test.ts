@@ -58,6 +58,34 @@ describe('withMountAliases', () => {
     expect(globs.has('/work [[]1]/**/*.pem')).toBe(true);
   });
 
+  it('gives a mount of part of a protected folder that folder’s rule whole, and a deep glob’s', () => {
+    const entries = {
+      '/home/u/.dork': 'deny',
+      '/home/u/**/*.pem': 'deny',
+      '/home/u/.claude.json*': 'deny',
+    } as const;
+    const globs = new Set(['/home/u/**/*.pem', '/home/u/.claude.json*']);
+    const mounts = [
+      ROOT,
+      line(2, '8:1', '/home/u/.dork/agents/a', '/srv/a'),
+      line(3, '8:1', '/home/u/code', '/work'),
+      line(4, '8:1', '/home/u/.dork/relay', '/home/u/.dork/relay'),
+    ];
+    const result = withMountAliases(entries, globs, false, seen(mounts));
+    expect(result).toEqual({
+      ...entries,
+      '/srv/a': 'deny',
+      '/srv/a/**/*.pem': 'deny',
+      '/work/**/*.pem': 'deny',
+    });
+    expect([...globs].sort()).toEqual([
+      '/home/u/**/*.pem',
+      '/home/u/.claude.json*',
+      '/srv/a/**/*.pem',
+      '/work/**/*.pem',
+    ]);
+  });
+
   it('keeps the stricter rule at both places, and leaves other filesystems and missing paths', () => {
     const result = withMountAliases(
       { '/home/u/.netrc': 'read', '/mnt/view/.netrc': 'deny', '/home/u/missing': 'deny' },

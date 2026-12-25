@@ -20,6 +20,7 @@ import {
 } from './opencode-sse-fixtures.js';
 import { COMMAND, installFixture } from './installed-command-package-fixture.js';
 import { scriptedInstalledCommandSidecar } from './installed-command-sidecar-fixture.js';
+import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 beforeAll(async () => {
   const root = dirname(cwd);
@@ -99,7 +100,7 @@ it.each([
     modelDirectory: cwd,
     sessionMap: new OpenCodeSessionMap(harness.db()),
   });
-  runtimeRegistry.register(runtime);
+  registerWithTestRunIds(runtimeRegistry, runtime);
   runtime.setSessionSettings(runtimeRegistry);
   const location = await harness.call('post', '/api/session-locations').send({ cwd });
   const created = await harness

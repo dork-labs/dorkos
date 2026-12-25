@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { levelOfMode, type DeclaredModes } from '@dorkos/shared/permission-semantics';
-import { chosenModeWithinOwnBounds, isFullLevel } from '../../full-autonomy.js';
+import { chosenModeWithinCarriedBound } from '@dorkos/shared/turn-rules';
+import { isFullLevel } from '../../full-autonomy.js';
+
+/** The choice held to the own bounds of each ceiling in turn, as a turn and its background work are. */
+const chosenModeWithinOwnBounds = (
+  declared: DeclaredModes,
+  mode: string | undefined,
+  ...ceilings: (TurnPermissionCeiling | undefined)[]
+) => ceilings.reduce((m, c) => chosenModeWithinCarriedBound(declared, m, c), mode);
 
 const modes = {
   default: 'ask',

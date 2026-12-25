@@ -82,6 +82,11 @@ vi.mock('../../services/runtimes/opencode/index.js', () => ({
 
 const { registerRuntimes } = await import('../runtimes.js');
 const { runtimeRegistry } = await import('../../services/core/runtime-registry.js');
+const { setTurnRulesAttach } =
+  await import('../../services/core/runtime-seam/attach-turn-rules.js');
+const { setTurnRulesReader } =
+  await import('../../services/runtimes/shared/policy/turn-chosen-mode.js');
+const { turnRulesOf } = await import('../../services/session/turn-port/turn-rules/holder.js');
 
 const DEPS = { db: {} as never, dorkHome: '/tmp/dork', currentCreditsRelay: () => null };
 
@@ -109,6 +114,30 @@ describe('registering runtimes on an agent computer', () => {
     await registerRuntimes(DEPS);
     expect(registeredTypes()).toEqual(expect.arrayContaining(['claude-code', 'codex', 'opencode']));
     env.DORKOS_SERVER_ROLE = 'agent-computer';
+  });
+
+  // Boot itself wires each turn's rules object (C16, C2): with the test setup's wiring taken
+  // away, only `registerRuntimes` puts it back.
+  it('wires the rules object: a registered runtime holds one per send, and refuses a send with no run', async () => {
+    setTurnRulesAttach(null);
+    setTurnRulesReader(null);
+    await registerRuntimes(DEPS);
+    let heldDuringTurn: unknown;
+    runtimeRegistry.register({
+      type: 'opencode',
+      getCapabilities: () => ({ type: 'opencode', permissionModes: { values: [] } }),
+      async *sendMessage(sessionId: string, _content: string, opts?: { runId?: string }) {
+        heldDuringTurn = turnRulesOf(sessionId, opts!.runId!);
+        yield { type: 'done', data: {} };
+      },
+    } as never);
+    const runtime = runtimeRegistry.get('opencode');
+    for await (const _event of runtime.sendMessage('boot-chat', 'hi', { runId: 'boot-run' })) {
+      // drain
+    }
+    expect(heldDuringTurn).toMatchObject({ sessionId: 'boot-chat', runId: 'boot-run' });
+    const noRun = runtime.sendMessage('boot-chat', 'hi');
+    await expect(noRun.next()).rejects.toMatchObject({ code: 'turn_rules_refused' });
   });
 });
 

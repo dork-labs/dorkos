@@ -78,6 +78,7 @@ import { DetachedTurnLifecycle, guardTurnErrors } from '../trigger-turn.js';
 import { tapEachEvent, warnOnRuntimeError } from '../turn-stream/tap-each-event.js';
 import { reportRun } from '../message-dispatcher/run-feed.js';
 import { watchPersonWaits } from '../message-dispatcher/person-wait.js';
+import { holdChatRulesWhile, observeChatEvent } from '../turn-port/turn-rules/holder.js';
 import { folderAgentField, holdRun, releaseRun } from '../turn-port/facts.js';
 import { holdLiveRun } from '../turn-port/live-runs.js';
 import { reportBackgroundWork } from '../turn-port/background-work.js';
@@ -199,6 +200,8 @@ async function projectRuntimeTurn(
   let meter: RunUsageMeter | undefined;
   // The chat's in-process tool calls name this run while it runs (C11-2b).
   let notLive: (() => void) | undefined;
+  // The warm process reads the object of the run that launched it; it stays held meanwhile (C3).
+  let releaseRules: (() => void) | undefined;
 
   let released = false;
   const releaseOnce = (): void => {
@@ -216,6 +219,7 @@ async function projectRuntimeTurn(
   };
 
   try {
+    releaseRules = holdChatRulesWhile(sessionId, runId);
     // The id the RUNTIME resolves to, which is what the lock keys on — never
     // the id this call happened to carry.
     turnKey = runtime.getInternalSessionId(sessionId) ?? sessionId;
@@ -261,6 +265,8 @@ async function projectRuntimeTurn(
         // Its background work registers with its run, as a dispatched run's does (C11-3); only
         // once the run is open, since the record registers work only for a live run.
         if (opened) reportBackgroundWork(runId, runtime.type, event);
+        // Work an earlier run started that this turn reports done lets that run's object go.
+        observeChatEvent(sessionId, event);
       }
       // Proof of life for the write-lock: a turn visibly producing events must
       // never be declared abandoned and stolen mid-flight (DOR-782).
@@ -327,6 +333,7 @@ async function projectRuntimeTurn(
     // wakes never meets it live.
     stopWaits?.();
     notLive?.();
+    releaseRules?.();
     if (opened) {
       const failure = failureLine(said.error);
       reportRun({

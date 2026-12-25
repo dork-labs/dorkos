@@ -419,7 +419,7 @@ export class AppServerCodexTransport implements CodexTransport {
       if (loaded.threadId !== current) clear = await this.settleLingering(process, loaded.threadId);
     } catch (err) {
       release?.();
-      yield* failedSetup(sessionId, err, request.tools.referenceEnv?.DORKOS_AGENT_ID);
+      yield* failedSetup(sessionId, err, request);
       return;
     }
     if (loaded.retired !== undefined) this.retire(process, loaded.retired);
@@ -580,7 +580,7 @@ export class AppServerCodexTransport implements CodexTransport {
         if (refusal) return yield* finish(mapper.closeQuietly(refusal));
         turnId = (await process.client.request('turn/start', params)).turn.id;
       } catch (err) {
-        yield* finish(failedStart(mapper, err));
+        yield* finish(failedStart(mapper, err, request));
         return;
       }
       if (this.isKnownOpenTurn(turnId, turn)) {

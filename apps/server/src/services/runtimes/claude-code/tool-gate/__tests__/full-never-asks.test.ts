@@ -20,6 +20,7 @@ import {
 } from '../../messaging/interactive-handlers.js';
 import type { PendingInteraction } from '../../messaging/interaction-wait.js';
 import { chosenFullAutonomy } from '../../turn-permission.js';
+import { heldTestTurn } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 
 const FOLDERS = { cwd: '/agents/ana', roots: ['/agents/ana'] };
 const noopLog = { debug: () => {}, info: () => {} };
@@ -67,11 +68,14 @@ async function hookSays(
   session: { permissionMode: PermissionModeId; turnPermissionCeiling?: TurnPermissionCeiling },
   input: HookInput
 ) {
+  const live = { ...session };
   const hook = createHeldTurnHook(
-    session,
+    live,
     async () => ({ identity: { agentPath: FOLDERS.cwd } }),
     noopLog,
-    FOLDERS
+    FOLDERS,
+    undefined,
+    heldTestTurn(live)
   );
   return hook(input, 't', { signal: new AbortController().signal });
 }
@@ -90,6 +94,27 @@ function gateSession(
   };
 }
 
+/** Whether the chat is set to Full, read while its turn holds a rules object (C16). */
+function fullAsHeld(session: Parameters<typeof chosenFullAutonomy>[0]): boolean {
+  const live = { ...session };
+  return chosenFullAutonomy(live, heldTestTurn(live));
+}
+
+/** The live gate of a session whose turn holds its rules object, as every sent turn does. */
+function canUseAsHeld(session: ReturnType<typeof gateSession>, identity?: () => Promise<unknown>) {
+  const sent = heldTestTurn(session);
+  return createCanUseTool(
+    session,
+    noopLog,
+    undefined,
+    identity,
+    undefined,
+    undefined,
+    undefined,
+    sent
+  );
+}
+
 function context(toolUseID: string, mcp = false): ToolApprovalContext {
   return {
     signal: new AbortController().signal,
@@ -100,16 +125,16 @@ function context(toolUseID: string, mcp = false): ToolApprovalContext {
 
 describe('a chat set to Full autonomy never asks', () => {
   it('is read from what the chat is set to, never from a ceiling', () => {
-    expect(chosenFullAutonomy({ permissionMode: 'bypassPermissions' })).toBe(true);
+    expect(fullAsHeld({ permissionMode: 'bypassPermissions' })).toBe(true);
     // The agent's level a chat that follows its agent up starts from is what it is set to.
-    expect(
-      chosenFullAutonomy({ permissionMode: 'default', turnLevelMode: 'bypassPermissions' })
-    ).toBe(true);
-    expect(
-      chosenFullAutonomy({ permissionMode: 'bypassPermissions', turnLevelMode: 'default' })
-    ).toBe(false);
+    expect(fullAsHeld({ permissionMode: 'default', turnLevelMode: 'bypassPermissions' })).toBe(
+      true
+    );
+    expect(fullAsHeld({ permissionMode: 'bypassPermissions', turnLevelMode: 'default' })).toBe(
+      false
+    );
     for (const mode of ['default', 'acceptEdits', 'auto', 'plan', 'dontAsk']) {
-      expect(chosenFullAutonomy({ permissionMode: mode }), mode).toBe(false);
+      expect(fullAsHeld({ permissionMode: mode }), mode).toBe(false);
     }
   });
 
@@ -127,7 +152,7 @@ describe('a chat set to Full autonomy never asks', () => {
 
     it(`canUseTool allows without a card under ${label}, even with nobody watching`, async () => {
       const session = gateSession('bypassPermissions', { turnPermissionCeiling, unattended: true });
-      const canUseTool = createCanUseTool(session, noopLog, undefined, async () => ({
+      const canUseTool = canUseAsHeld(session, async () => ({
         identity: { agentPath: FOLDERS.cwd },
       }));
       for (const [index, [tool, input]] of ASKED.entries()) {
@@ -167,7 +192,7 @@ describe('below Full the asks stay', () => {
 
   it('an attended turn raises the card', async () => {
     const session = gateSession('acceptEdits', { turnPermissionCeiling: 'runtime-default' });
-    void createCanUseTool(session, noopLog)('Bash', { command: 'git push' }, context('card'));
+    void canUseAsHeld(session)('Bash', { command: 'git push' }, context('card'));
     await vi.waitFor(() => expect(session.pendingInteractions.has('card')).toBe(true));
     expect(session.eventQueue[0]?.type).toBe('approval_required');
   });
@@ -179,9 +204,7 @@ describe('below Full the asks stay', () => {
       'runtime-default',
       AGENT_AT_ASK,
     ] as unknown as TurnPermissionCeiling;
-    expect(chosenFullAutonomy({ permissionMode: 'bypassPermissions', turnPermissionCeiling })).toBe(
-      false
-    );
+    expect(fullAsHeld({ permissionMode: 'bypassPermissions', turnPermissionCeiling })).toBe(false);
     const said = await hookSays(
       { permissionMode: 'bypassPermissions', turnPermissionCeiling },
       call('Bash', { command: 'git push' })
@@ -191,7 +214,7 @@ describe('below Full the asks stay', () => {
     });
     const session = gateSession('bypassPermissions', { turnPermissionCeiling, unattended: true });
     expect(
-      await createCanUseTool(session, noopLog)('Bash', { command: 'git push' }, context('ask'))
+      await canUseAsHeld(session)('Bash', { command: 'git push' }, context('ask'))
     ).toMatchObject({ behavior: 'deny' });
     expect(session.pendingInteractions.size).toBe(0);
     expect(session.eventQueue[0]?.data).toMatchObject({ reasonType: NO_APPROVAL_SURFACE });
@@ -202,11 +225,7 @@ describe('below Full the asks stay', () => {
       turnPermissionCeiling: 'runtime-default',
       unattended: true,
     });
-    const result = await createCanUseTool(session, noopLog)(
-      'Bash',
-      { command: 'git push' },
-      context('nobody')
-    );
+    const result = await canUseAsHeld(session)('Bash', { command: 'git push' }, context('nobody'));
     expect(result).toMatchObject({ behavior: 'deny' });
     expect(session.pendingInteractions.size).toBe(0);
     expect(session.eventQueue.map((event) => event.type)).toEqual(['permission_denied']);

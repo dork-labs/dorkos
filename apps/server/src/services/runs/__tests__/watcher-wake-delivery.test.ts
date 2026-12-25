@@ -16,7 +16,8 @@ import type { MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runt
 import { READ_ONLY_LEVEL, resolveCeilingLevel } from '@dorkos/shared/permission-semantics';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { scheduleCeilingOfChat } from '../../tasks/session/schedule-chat-ceiling.js';
-import { isFullLevel, ownLevelBounds } from '../../core/turn-power/full-autonomy.js';
+import { ownLevelBounds } from '@dorkos/shared/turn-rules';
+import { isFullLevel } from '../../core/turn-power/full-autonomy.js';
 import { EFFECT_LEASE_MS } from '../effects/worker.js';
 import { wakeChatHandler } from '../effects/handlers/wake-chat.js';
 import { TurnStartRefusedError } from '../turn-port.js';
