@@ -64,6 +64,7 @@ import {
   runMarksOf,
 } from '../../services/runs/remote-runs/run-bounds.js';
 import { createRunBackgroundWork } from '../../services/runs/run-background-work.js';
+import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
@@ -392,6 +393,7 @@ function remoteHandOver(
   return {
     queue: new RemoteChatQueue(db),
     leases: remoteRunLeases,
+    stopRun: stopRemoteRun,
     bindings,
     bindingOf: (sessionId) => bindings.get(sessionId),
     boundHere: (sessionId) => {

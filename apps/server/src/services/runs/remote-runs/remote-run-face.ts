@@ -4,6 +4,9 @@
  * face's stop and answer paths (the Stop button, a task stop, a pause, a
  * person's answer) ask here first: a run another computer owns goes to that
  * computer's remote face, and only a run of this Mac reaches this Mac's face.
+ * The port's stop and a pause are on the computer entry's import list, so they
+ * reach {@link stopRemoteRun} as `RemoteQueueSources.stopRun`, which a home's
+ * startup supplies (`startup/computers/remote-hand-over.ts`).
  *
  * - **Routed by the run's owner** (`host:<hostId>:<bootId>`), the home's own
  *   record, never by anything a computer says. A run whose computer the home

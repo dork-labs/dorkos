@@ -158,6 +158,8 @@ it('every in-process listener is a reviewed one, and none picks out a read curso
     'services/core/approvals/approval-verdict-delivery.ts',
     // Notifications, to know when to send the daily shift report.
     'services/notifications/emitters/shift-report.ts',
+    // One approval's verdict, matched by its id, only to note who decided it.
+    'startup/computers/native-card-approvals.ts',
   ]);
   expect(listeners.filter(({ named }) => named.length > 0)).toEqual([]);
   // It reads every server source file, which took about 6 s on a loaded CI shard.
