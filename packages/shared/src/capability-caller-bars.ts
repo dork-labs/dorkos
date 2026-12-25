@@ -293,6 +293,14 @@ export interface PersonAtThisComputerCopy {
  *   `how DorkOS is set up`: an Owner-only front-door setting in a settings patch, by its stake
  *   (`FRONT_DOOR_STAKES`, `front-door-settings.ts`), as `PATCH /api/config` held it. Its
  *   statement names one per call (`StepUpStatement.subject`, from `subjects`).
+ * - `which sources DorkOS trusts`: trusting code from one more place
+ *   (`POST /api/extensions/trusted-sources`).
+ * - `which extensions run`: turning on an extension that runs code here
+ *   (`PUT /api/extensions/:id/enabled`).
+ * - `which code runs here`: a package's code starting to run here: an install, an update, a dev
+ *   link and a yes to a held-back package (`routes/marketplace/`).
+ * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
+ * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -304,6 +312,11 @@ export const STEP_UP_SUBJECTS = [
   'the accounts and keys DorkOS uses',
   'which code DorkOS runs',
   'how DorkOS is set up',
+  'which sources DorkOS trusts',
+  'which extensions run',
+  'which code runs here',
+  'where packages come from',
+  'chatting from the web',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
