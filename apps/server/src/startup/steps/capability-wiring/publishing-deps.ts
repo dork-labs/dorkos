@@ -14,6 +14,7 @@ import { clampPublishingLimits } from '@dorkos/shared/config-schema';
 import type { MeshCore } from '@dorkos/mesh';
 import type { PublishingDeps } from '../../../services/publishing/publishing-deps.js';
 import type { WireRoomsResult } from '../rooms.js';
+import { pageRoomsFor } from './publishing/page-room.js';
 
 import type { CapabilityDeps } from '../../../services/core/capabilities/capability-definition.js';
 import {
@@ -21,6 +22,7 @@ import {
   verifyDevChildBundle,
 } from '../../../services/core/child-bundle/child-bundle.js';
 import { markCallerTurnOutsider } from '../../../services/core/capabilities/mark-caller-turn.js';
+import { getSessionStartedByStore } from '../../../services/conversations/chat-origin/session-started-by-store.js';
 import { captureCloudV1Context } from '../../../services/core/cloud/v1-client.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import { EncryptedFileCredentialStore } from '../../../services/core/credential-provider.js';
@@ -67,7 +69,7 @@ function readCopyLimits(read: (key: string) => unknown): PublishCopyLimits {
  * the agent registry.
  *
  * @param meshCore - The agent registry, read per call; absent before mesh starts.
- * @param roomStore - This computer's rooms, for the room a page's chat sat in.
+ * @param roomStore - This computer's rooms, for the room a page counts for.
  */
 export function publishingDepsFor(
   meshCore: () => MeshCore | undefined,
@@ -102,16 +104,7 @@ export function publishingDepsFor(
       const agent = meshCore()?.get(agentId);
       return agent?.displayName ?? agent?.name;
     },
-    // What a person calls the room: `#slug` for a channel, the title otherwise (`roomDisplayTitle`).
-    roomOfChat: (chatId) => {
-      const roomId = roomStore.sessionLedger.bindingForSession(chatId)?.roomId;
-      const room = roomId ? roomStore.getRoom(roomId) : undefined;
-      if (!room) return undefined;
-      return {
-        roomId: room.id,
-        name: room.kind === 'channel' && room.slug ? `#${room.slug}` : room.title,
-      };
-    },
+    ...pageRoomsFor({ rooms: roomStore, starts: getSessionStartedByStore }),
     // A page outsiders read is an outside send: a gate the Outside text switch never lifts (D9).
     turnReadOutsideWords: (context) =>
       keptGateHolds(context.sessionId, context.identity?.agentPath),
