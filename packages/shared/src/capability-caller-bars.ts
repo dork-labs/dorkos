@@ -4,6 +4,7 @@
  *
  * @module capability-caller-bars
  */
+export * from './capability-decision-subjects.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -57,7 +58,8 @@
  *   holder of an approval token; with login on, a signed-in person, else `401 unauthenticated`),
  *   then `requireOperatorCookieUnderLogin` (with login on, a browser session, never an API key),
  *   each refused in {@link DECISION_AUTHORITY_REFUSAL}. Its pass carries the posture it rests on,
- *   which the write records as who made it.
+ *   which the write records as who made it. A surface that is not a permission write names what it
+ *   guards (`HttpSurface.decisionSubject`) and runs that hand route's own check instead.
  */
 export type HttpCallerBar =
   | 'account-decision'
