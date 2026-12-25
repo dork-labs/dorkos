@@ -97,6 +97,7 @@ import {
   type CredentialHeaders,
 } from '../../../lib/http/program-credential.js';
 import { isProgramsOwnCall } from '../../../lib/http/program-call.js';
+import { mayReachAllChats } from '../../../lib/program-reach/program-reach.js';
 
 /** The identity resolved from a request's credentials, set on the request as `c.var.user`. */
 export interface RequestUser {
@@ -121,6 +122,13 @@ export interface RequestUser {
    * a key user without one is named as nobody, never by its owner's id.
    */
   credentialId?: string;
+  /**
+   * Present when a key may have reached all chats as it was verified, for what it goes
+   * on to hold open (`./programs/live-program-connections.ts`). A record of
+   * that moment, never an authority: a door reads the reach itself
+   * (`lib/program-reach`).
+   */
+  readonly reachedAll?: true;
   /** The Better Auth session id, present only for a cookie credential. */
   readonly sessionId?: string;
   /**
@@ -284,6 +292,7 @@ async function verifyApiKeyBearer(
         userId: result.key.referenceId,
         credential: 'api-key',
         credentialId: result.key.id,
+        ...(mayReachAllChats(result.key.id) && { reachedAll: true as const }),
       };
     }
   } catch (error) {
