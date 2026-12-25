@@ -7348,6 +7348,34 @@ export interface paths {
         patch: operations["space-computers.rename"];
         trace?: never;
     };
+    "/api/agents/{agentId}/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See where an agent runs
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The computer an agent runs on, by its id in `space-computers.list`, and its move to another computer while one is under way.
+         */
+        get: operations["agents.placement"];
+        /**
+         * Move an agent to another computer
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Move an agent to one of this space’s computers, or back to the home. Refused while the agent is working. The old computer gives the agent up first, which takes a few seconds, or about six minutes when that computer is away; messages wait until then. Chats the agent already had stay on the old computer. Only a person may: agents can’t move an agent.
+         */
+        put: operations["agents.place"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/runs": {
         parameters: {
             query?: never;
@@ -15155,6 +15183,13 @@ export interface components {
             restored?: boolean;
             /** @enum {boolean} */
             packageCommandRestored?: true;
+            restoredFrom?: {
+                /** @enum {string} */
+                why: "lost_contact" | "computer_restarted";
+                computerName?: string;
+            };
+            /** @enum {boolean} */
+            answeredLate?: true;
         };
         QueuedWaitingOn: {
             /** @enum {string} */
@@ -17745,6 +17780,7 @@ export interface components {
             waitingOnPerson: boolean;
             ending: components["schemas"]["RunEnding"];
             notice: components["schemas"]["RunNotice"];
+            computerName?: string;
             runtimeTurnRef: number | null;
             warnings: components["schemas"]["SessionLaunchWarning"][];
             createdAt: string;
@@ -17758,7 +17794,7 @@ export interface components {
         /** @enum {string|null} */
         RunEnding: "completed" | "failed" | "stopped" | "limited" | "refused" | "shutdown" | "process_died" | "lost_contact" | null;
         /** @enum {string|null} */
-        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | null;
+        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | "lost_contact_unknown" | "computer_restarted" | "waiting_on_computer" | null;
         ChatWakes: {
             watching: {
                 id: string;
@@ -20960,11 +20996,29 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused" | "clock-ahead" | "no-runner-lease";
                 /** Format: date-time */
                 at: string;
                 count?: number;
             }[];
+        };
+        AgentPlacement: {
+            /** @description The agent’s id. */
+            agentId: string;
+            /** @description The computer the agent runs on; the home when placed nowhere. */
+            hostId: string;
+            /** @description The move under way, or null. */
+            move: {
+                /** @description The computer it goes to. */
+                toHostId: string;
+                /**
+                 * @description `draining`: the old computer is giving the agent up, and nothing of the agent starts. `placed`: it runs on the new computer as soon as that computer says it is ready.
+                 * @enum {string}
+                 */
+                phase: "draining" | "placed";
+                /** @description When a person asked for the move. ISO 8601. */
+                askedAt: string;
+            } | null;
         };
         TaskRunPage: {
             runs: components["schemas"]["TaskRun"][];
@@ -74476,6 +74530,263 @@ export interface operations {
                 };
             };
             /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "agents.placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s id. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See where an agent runs result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPlacement"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `agent_not_found`: no agent on this space has that id. `not_found`: the space has no such computer, or it was unlinked.
+             *
+             *     Says:
+             *
+             *     - `agent_not_found` (`AGENT_NOT_FOUND`): “No agent has that id.”
+             *     - `not_found` (`COMPUTER_NOT_LINKED`): “That computer isn’t linked.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "agents.place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The agent’s id. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The computer the agent goes to, by its id; the home’s own id moves it back to the home. */
+                    hostId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Move an agent to another computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPlacement"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `agent_not_found`: no agent on this space has that id. `not_found`: the space has no such computer, or it was unlinked.
+             *
+             *     Says:
+             *
+             *     - `agent_not_found` (`AGENT_NOT_FOUND`): “No agent has that id.”
+             *     - `not_found` (`COMPUTER_NOT_LINKED`): “That computer isn’t linked.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `conflict`: running agents on other computers is off in settings. `conflict`: the agent already runs on that computer. `conflict`: a move of the agent is under way. `conflict`: the agent is working. `conflict`: the computer already has as many agents as one can run.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`OTHER_COMPUTERS_OFF`): “Turn on other computers in settings first.”
+             *     - `conflict` (`AGENT_ALREADY_THERE`): “This agent already runs there.”
+             *     - `conflict` (`AGENT_MOVING`): “This agent is already moving.”
+             *     - `conflict` (`AGENT_WORKING`): “Wait for its current work to finish, or stop it, then move it.”
+             *     - `conflict` (`COMPUTER_FULL`): “That computer has all the agents it can run.”
+             */
             409: {
                 headers: {
                     [name: string]: unknown;

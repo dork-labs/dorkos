@@ -214,6 +214,49 @@ describe('a move from one computer to another', () => {
     await settle();
     expect(placements.placement(AGENT)?.hostId).toBe(b);
   });
+
+  it('takes no answer to an earlier move off the same computer, once the agent is back there', async () => {
+    onA();
+    const answers: ((bootId: string) => void)[] = [];
+    released = () => new Promise((resolve) => answers.push(resolve));
+    const agentMoves = build();
+    const go = async (hostId: string) => {
+      expect(agentMoves.ask({ agentId: AGENT, hostId })).toMatchObject({ ok: true });
+      await settle();
+    };
+    await go(b);
+    now += RUNNER_LEASE_VIEW_MS;
+    agentMoves.tick();
+    await go(a);
+    now += RUNNER_LEASE_VIEW_MS;
+    agentMoves.tick();
+    expect(grants(a)).toEqual([AGENT]);
+    await go(b);
+    // The same boot's word, but for the first time it was asked.
+    answers[0]!(BOOT);
+    await settle();
+    expect(placements.placement(AGENT)?.hostId).toBe(a);
+    expect(leases.out(a, AGENT)).toBe(true);
+  });
+
+  it('asks the old computer once at a time, however often it looks', async () => {
+    onA();
+    released = () => new Promise(() => undefined);
+    const agentMoves = build();
+    agentMoves.ask({ agentId: AGENT, hostId: b });
+    agentMoves.tick();
+    agentMoves.tick();
+    await settle();
+    expect(told).toEqual(['drop A', 'remove A']);
+  });
+
+  it('takes each step once, and only from the step before it', () => {
+    const { id } = moves.begin({ agentId: AGENT, fromHostId: a, toHostId: b, askedBy: PERSON });
+    expect(moves.done(id)).toBe(false);
+    expect([moves.placed(id), moves.placed(id)]).toEqual([true, false]);
+    expect([moves.done(id), moves.done(id)]).toEqual([true, false]);
+    expect(moves.placed(id)).toBe(false);
+  });
 });
 
 describe('a home that restarts in the middle', () => {

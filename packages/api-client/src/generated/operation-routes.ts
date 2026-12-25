@@ -19,6 +19,8 @@ export const OPERATION_ROUTES = {
   "agents.create": { method: "POST", path: "/agents" },
   "agents.createLookups": { method: "POST", path: "/agents/lookups" },
   "agents.getInstructions": { method: "GET", path: "/agents/{agentId}/instructions" },
+  "agents.place": { method: "PUT", path: "/agents/{agentId}/placement" },
+  "agents.placement": { method: "GET", path: "/agents/{agentId}/placement" },
   "agents.set_owner_made": { method: "PUT", path: "/agents/{agentId}/owner-made" },
   "agents.updateCurrent": { method: "PATCH", path: "/agents/current" },
   "agents.updatePermissions": { method: "PATCH", path: "/agents/{agentId}/permissions" },
