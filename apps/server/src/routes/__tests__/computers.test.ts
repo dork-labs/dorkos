@@ -72,14 +72,11 @@ const service: ComputerRoutesService = {
   release: vi.fn(async () => {}),
   input: vi.fn(async () => {}),
 };
-/**
- * The computer's groups as `http/hono-api.ts` mounts them: the reads' capability doors (their
- * REST paths and `/invoke`, DOR-4978), then the hand routes.
- */
 /** The port the doors reach the fake computer through, as `mountComputerRoutes` hands it over. */
 function mountFakeComputer(): void {
   mountComputerRoutes(new Hono<ApiEnv>(), service);
 }
+/** The computer's doors as `http/hono-api.ts` mounts them, then the guard on their group. */
 function computerGroups(): MountedGroup[] {
   mountFakeComputer();
   const registry = composeRegistry([computerDoorDomain], { logger: noopLogger });
@@ -91,7 +88,7 @@ function computerGroups(): MountedGroup[] {
       routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities, ports }),
     },
     { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry, ports) },
-    { path: '/api/computers', routes: createComputerRoutes(service) },
+    { path: '/api/computers', routes: createComputerRoutes() },
   ];
 }
 const server = listeningServer(
@@ -275,6 +272,7 @@ describe('computer owner routes', () => {
     ['POST', '/api/computers/sign-in-window', 'computers.open_sign_in_window'],
     ['POST', '/api/computers/sessions', 'computers.start_chat'],
     ['POST', '/api/computers/control', 'computers.take_control'],
+    ['DELETE', '/api/computers/control', 'computers.return_control'],
     ['POST', '/api/computers/input', 'computers.send_input'],
   ])('%s %s refuses a program key with login on or off', async (method, url, id) => {
     for (const login of [true, false]) {
@@ -305,6 +303,79 @@ describe('computer owner routes', () => {
       'That isn’t a desktop action.',
     ]);
     expect(response.body.issues).toBeDefined();
+  });
+  // Returning control: the hand route's order (the owner, the window, then the body), its words,
+  // and the same answers when the action is run by id.
+  describe.each([
+    ['REST path', '/api/computers/control', 'delete'],
+    ['/invoke', '/api/capabilities/computers.return_control/invoke', 'post'],
+  ] as const)('returning control on the %s', (_door, url, method) => {
+    const send = (headers: Record<string, string>, body: object = { leaseId: 'lease' }) =>
+      request(server)[method](url).set(headers).send(body);
+    const says = (response: { status: number; body: { code?: string; detail?: string } }) => [
+      response.status,
+      response.body.code,
+      response.body.detail,
+    ];
+
+    it('returns the lease as the signed-in owner in this window', async () => {
+      const response = await send(ownerHeaders);
+      expect([response.status, response.body]).toEqual([200, { ok: true }]);
+      expect(service.release).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify(['owner', 'web-tab-a']),
+        'lease'
+      );
+    });
+
+    it('refuses an agent and another member before the window and the body', async () => {
+      const sentence = 'Only the owner can use this computer.';
+      expect(says(await send({ 'x-fixture-user': 'member' }, {}))).toEqual([
+        403,
+        'owner_only',
+        sentence,
+      ]);
+      expect(says(await send({ ...ownerHeaders, 'X-DorkOS-Agent': 'unresolved-agent' }))).toEqual([
+        403,
+        'person_only',
+        sentence,
+      ]);
+      expect(service.release).not.toHaveBeenCalled();
+    });
+
+    it('asks for the window before the body, then for the lease alone', async () => {
+      expect(says(await send({ 'x-fixture-user': 'owner' }, {}))).toEqual([
+        400,
+        'invalid_request',
+        'Open this from the DorkOS app.',
+      ]);
+      for (const body of [{}, { leaseId: '' }, { leaseId: 'lease', url: 'http://host' }]) {
+        const response = await send(ownerHeaders, body);
+        expect(says(response)).toEqual([
+          400,
+          'invalid_request',
+          'Send the control lease to return.',
+        ]);
+        expect(response.body.issues).toBeDefined();
+      }
+      expect(service.release).not.toHaveBeenCalled();
+    });
+
+    it('answers a lost lease in its own words, and any other failure as unavailable', async () => {
+      vi.mocked(service.release).mockRejectedValueOnce(new ComputerRefusal('control-lost'));
+      expect(says(await send(ownerHeaders))).toEqual([
+        409,
+        'computer_control_lost',
+        'Another window took control. Take control again.',
+      ]);
+      vi.mocked(service.release).mockRejectedValueOnce(new Error('private password secret'));
+      const failed = await send(ownerHeaders);
+      expect(says(failed)).toEqual([
+        503,
+        'temporarily_unavailable',
+        'The agent computer isn’t available. Try again.',
+      ]);
+      expect(JSON.stringify(failed.body)).not.toContain('secret');
+    });
   });
   // Security's condition 2 (DOR-4978): control taken and returned, and a lease's first action,
   // each leave a row naming the computer; never a keystroke's content, never one per keystroke.

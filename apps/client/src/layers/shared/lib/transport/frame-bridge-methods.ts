@@ -18,7 +18,7 @@ export function createFrameBridgeMethods(baseUrl: string) {
     getFrameBridgeStatus(
       target: WorkbenchBridgeStatusRequest
     ): Promise<WorkbenchBridgeStatusResponse> {
-      return api.call('workbench.createBridge', { body: target });
+      return api.call('workbench.check_frame_scripts', { body: target });
     },
   };
 }

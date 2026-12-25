@@ -44,11 +44,9 @@ vi.mock('../../services/core/config-manager.js', () => ({
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { workbenchTokenSigner } from '../../services/workbench-serve/index.js';
-import workbenchRoutes from '../workbench-serve.js';
+import workbenchRoutes, { workbenchDoorDeps } from '../workbench-serve.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
-import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
-import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { createFileRoutes } from '../files.js';
 import uploadRoutes from '../uploads.js';
 import { servesInlineHere } from '../../lib/file-route-guards.js';
@@ -62,7 +60,7 @@ const server = listeningServer(
   honoGroupListener([
     // The port check is `workbench.check_port` on the capability mount (DOR-4978).
     capabilityGroup(workbenchPortCheckDomain, {
-      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      portCheckDeps: workbenchDoorDeps,
     }),
     { path: '/api/workbench', routes: workbenchRoutes },
     { path: '/api/files', routes: createFileRoutes() },

@@ -55,6 +55,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/computers/sign-in-window',
     'person',
   ],
+  ['computers.return_control', 'handler-rules', 'delete', '/api/computers/control', 'person'],
   ['computers.send_input', 'handler-rules', 'post', '/api/computers/input', 'person'],
   ['computers.start', 'handler-rules', 'put', '/api/computers/running', 'person'],
   ['computers.start_chat', 'handler-rules', 'post', '/api/computers/sessions', 'person'],
@@ -240,6 +241,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
   ['todos.confirm_promise', 'person-held', 'put', '/api/todo-promises/{id}/confirmation', 'person'],
   ['todos.run_again_as_person', 'person-held', 'post', '/api/todos/{id}/runs', 'person'],
   ['wakes.cancel', 'lowers-power', 'delete', '/api/wakes/{registrationId}', undefined],
+  ['workbench.check_frame_scripts', 'handler-rules', 'post', '/api/workbench/bridge', undefined],
   ['workbench.check_port', 'handler-rules', 'post', '/api/workbench/port-checks', undefined],
   ['workspaces.read_ports', 'handler-rules', 'post', '/api/workspaces/ports', undefined],
 ];

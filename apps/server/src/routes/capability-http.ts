@@ -278,6 +278,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'POST /api/computers/sign-in-window',
       'POST /api/computers/sessions',
       'POST /api/computers/control',
+      'DELETE /api/computers/control',
       'POST /api/computers/input',
     ].map((door) => [
       `${door} skips ALL /api/computers/*`,

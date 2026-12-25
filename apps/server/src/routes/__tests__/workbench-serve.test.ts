@@ -34,11 +34,10 @@ import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
-import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { workbenchDoorDeps } from '../workbench-serve.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { WORKBENCH } from '../../config/constants.js';
 import {
-  probeLoopbackPort,
   previewListeners,
   PreviewPortExhaustedError,
   workbenchTokenSigner,
@@ -56,11 +55,11 @@ let outside: string;
 const admission = new MainRequestAdmission();
 // Routed as the running server routes: the moved groups answer from Hono.
 const testServer = listeningServer(composedListener(admission));
-// The port check is `workbench.check_port` on the capability mount (DOR-4978).
-const portCheckServer = listeningServer(
+// The port check and the frame-scripts answer are on the capability mount (DOR-4978).
+const questionServer = listeningServer(
   honoGroupListener(
     capabilityGroup(workbenchPortCheckDomain, {
-      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      portCheckDeps: workbenchDoorDeps,
     })
   )
 );
@@ -143,7 +142,7 @@ describe('POST /api/workbench/port-checks', () => {
   });
 
   it('reports a port with a server on it as listening', async () => {
-    const res = await request(portCheckServer)
+    const res = await request(questionServer)
       .post('/api/workbench/port-checks')
       .send({ port: upstreamPort });
     expect(res.status).toBe(200);
@@ -158,7 +157,7 @@ describe('POST /api/workbench/port-checks', () => {
     const deadPort = (probe.address() as AddressInfo).port;
     await new Promise<void>((resolve) => probe.close(() => resolve()));
 
-    const res = await request(portCheckServer)
+    const res = await request(questionServer)
       .post('/api/workbench/port-checks')
       .send({ port: deadPort });
     expect(res.status).toBe(200);
@@ -182,7 +181,7 @@ describe('POST /api/workbench/port-checks', () => {
     }
     try {
       const port = (v6.address() as AddressInfo).port;
-      const res = await request(portCheckServer).post('/api/workbench/port-checks').send({ port });
+      const res = await request(questionServer).post('/api/workbench/port-checks').send({ port });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ listening: true });
     } finally {
@@ -191,16 +190,10 @@ describe('POST /api/workbench/port-checks', () => {
   });
 
   it('rejects a port outside the valid range (400)', async () => {
-    expect(
-      (await request(portCheckServer).post('/api/workbench/port-checks').send({ port: 70000 }))
-        .status
-    ).toBe(400);
-    expect(
-      (await request(portCheckServer).post('/api/workbench/port-checks').send({ port: 0 })).status
-    ).toBe(400);
-    expect(
-      (await request(portCheckServer).post('/api/workbench/port-checks').send({})).status
-    ).toBe(400);
+    for (const body of [{ port: 70000 }, { port: 0 }, {}]) {
+      const res = await request(questionServer).post('/api/workbench/port-checks').send(body);
+      expect(res.status).toBe(400);
+    }
   });
 });
 
@@ -528,7 +521,9 @@ describe('POST /api/workbench/sign — dev-server preview', () => {
 describe('POST /api/workbench/bridge — why a served page has no frame scripts (DOR-3131)', () => {
   const token = () => workbenchTokenSigner.mint({ kind: 'serve', cwd: root });
   const ask = (filePath: string, cwd = root) =>
-    request(testServer).post('/api/workbench/bridge').send({ kind: 'serve', cwd, path: filePath });
+    request(questionServer)
+      .post('/api/workbench/bridge')
+      .send({ kind: 'serve', cwd, path: filePath });
 
   it('says the scripts went into a page whose body is hundreds of inline SVG icons', async () => {
     const icons = Array.from({ length: 300 }, (_, n) => `<svg><path d="M${n} 0"/></svg>`).join('');
@@ -571,10 +566,16 @@ describe('POST /api/workbench/bridge — why a served page has no frame scripts 
   });
 
   it('rejects a malformed request (400)', async () => {
-    const res = await request(testServer)
-      .post('/api/workbench/bridge')
-      .send({ kind: 'proxy', port: 0, path: '/' });
-    expect(res.status).toBe(400);
+    for (const body of [
+      { kind: 'proxy', port: 0, path: '/' },
+      { kind: 'proxy', path: '/' },
+      { kind: 'serve', path: 'icons.html' },
+      {},
+    ]) {
+      const res = await request(questionServer).post('/api/workbench/bridge').send(body);
+      expect([res.status, res.body.code]).toEqual([400, 'invalid_request']);
+      expect(res.body.issues).toBeDefined();
+    }
   });
 });
 

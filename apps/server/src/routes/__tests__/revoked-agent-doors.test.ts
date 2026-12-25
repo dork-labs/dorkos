@@ -63,7 +63,7 @@ const server = listeningServer(
       }),
       capabilityGroup(clientErrorDomain, { clientErrorDeps: { capture: ran } }),
       capabilityGroup(workbenchPortCheckDomain, {
-        portCheckDeps: { probe: ran, personalComputer: () => true },
+        portCheckDeps: { probe: ran, personalComputer: () => true, frameScripts: ran as never },
       }),
       capabilityGroup(chatWindowDomain),
       capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
@@ -103,6 +103,7 @@ describe('a revoked agent on the moved doors', () => {
     ['post', '/api/push/subscriptions', { endpoint: 'https://push.example/1', keys: {} }],
     ['post', '/api/errors', { name: 'TypeError' }],
     ['post', '/api/workbench/port-checks', { port: 5173 }],
+    ['post', '/api/workbench/bridge', { kind: 'proxy', port: 5173, path: '/' }],
     // A window's missed-turn report (the chats train, t3).
     [
       'post',

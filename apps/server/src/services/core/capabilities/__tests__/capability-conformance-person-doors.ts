@@ -105,11 +105,15 @@ export const conformancePersonDoorDeps: Pick<
   },
   // `GET /api/sessions/{id}/continue-options`: person-only; no chat ran out.
   continueOptionsDeps: { read: async () => 'no-limit' },
-  // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
+  // `/api/errors` drops every report, and `/api/workbench` finds nothing listening and no page.
   clientErrorDeps: { capture: async () => undefined },
   // `/api/feedback/mine`: this install sent no reports.
   feedbackHistoryDeps: { list: async () => [] },
-  portCheckDeps: { probe: async () => false, personalComputer: () => true },
+  portCheckDeps: {
+    probe: async () => false,
+    personalComputer: () => true,
+    frameScripts: async () => ({ bridge: 'unknown' }),
+  },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },
   // `/api/harness/status`: no project folder is there.
