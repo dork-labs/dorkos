@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { LocalBrowserTransport } from '@dorkos/shared/transport-local-browser';
 import {
   LocalBrowserCapabilitiesSchema,
@@ -11,6 +12,9 @@ import { LIST_PAGE_LIMIT, readAllPages } from '../read-all-pages';
 import { fetchJSON } from './http-client';
 import { createBrowserViewerMethods } from './browser-viewer-methods';
 import { resolveStableClientId } from './client-id';
+
+/** What clearing sign-ins or deleting a profile answers once it is done. */
+const RemovedSchema = z.object({ success: z.literal(true) });
 
 /**
  * Local browser human controls, using the same authenticated origin as every app action.
@@ -51,7 +55,7 @@ export function createLocalBrowserMethods(
         })
       ),
     getLocalBrowserHandoffState: async () =>
-      LocalBrowserPersonStateSchema.parse(await api.call('localBrowser.getHandoffState', {})),
+      LocalBrowserPersonStateSchema.parse(await api.call('local-browser.get_handoff_state', {})),
     getLocalBrowserCapabilities: async () =>
       LocalBrowserCapabilitiesSchema.parse(await api.call('local-browser.get_modes', {})),
     // The list comes in pages (DOR-4982); the browser panel shows it whole.
@@ -78,64 +82,67 @@ export function createLocalBrowserMethods(
       LocalBrowserProfileSchema.parse(
         await api.call('local-browser.stop_profile_share', { path: { id, agentId } })
       ),
-    forgetLocalBrowserSignIns: (id) =>
-      api.call('localBrowser.createProfilesForgetSignIns', { path: { id: id ?? 'default' } }),
-    deleteLocalBrowserProfile: (id) => api.call('localBrowser.deleteProfiles', { path: { id } }),
+    forgetLocalBrowserSignIns: async (id) =>
+      RemovedSchema.parse(
+        await api.call('local-browser.forget_sign_ins', { path: { id: id ?? 'default' } })
+      ),
+    deleteLocalBrowserProfile: async (id) =>
+      RemovedSchema.parse(await api.call('local-browser.delete_profile', { path: { id } })),
     openLocalBrowser: async (input) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.open_window', { body: input })
+        await api.call('local-browser.open_window', { body: input })
       ),
     selectLocalBrowserTab: async (id, sessionId) =>
       LocalBrowserStateSchema.parse(
-        await api.call('localBrowser.createTabsSelect', { path: { id }, query: chat(sessionId) })
+        await api.call('local-browser.select_tab', { path: { id }, query: chat(sessionId) })
       ),
     navigateLocalBrowser: async (url, options) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.createNavigate', {
+        await api.call('local-browser.navigate', {
           query: chat(options?.sessionId),
           body: options?.httpFallback ? { url, httpFallback: true } : { url },
         })
       ),
     stepLocalBrowserHistory: async (direction, sessionId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.createHistory', {
+        await api.call('local-browser.step_history', {
           query: chat(sessionId),
           body: { direction },
         })
       ),
     takeOverLocalBrowser: async (sessionId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.createTakeOver', { query: chat(sessionId) })
+        await api.call('local-browser.take_over', { query: chat(sessionId) })
       ),
     pauseLocalBrowser: async (sessionId) =>
       LocalBrowserStateSchema.parse(
-        await api.call('localBrowser.pause', { query: chat(sessionId) })
+        await api.call('local-browser.pause', { query: chat(sessionId) })
       ),
     resumeLocalBrowser: async (sessionId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.resume', { query: chat(sessionId) })
+        await api.call('local-browser.resume', { query: chat(sessionId) })
       ),
     disconnectLocalBrowser: async (sessionId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.createDisconnect', { query: chat(sessionId) })
+        await api.call('local-browser.disconnect', { query: chat(sessionId) })
       ),
     signInLocalBrowser: async (input, sessionId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.open_sign_in_window', { query: chat(sessionId), body: input })
+        await api.call('local-browser.open_sign_in_window', { query: chat(sessionId), body: input })
       ),
     finishLocalBrowserSignIn: async (handoffId, sessionId) => {
-      await api.call('localBrowser.close_sign_in_window', {
+      await api.call('local-browser.finish_sign_in', {
         query: chat(sessionId),
         body: handoffId ? { handoffId } : {},
       });
     },
     handBackLocalBrowser: async (handoffId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.createHandoffHandBack', { body: { handoffId } })
+        await api.call('local-browser.hand_back', { body: { handoffId } })
       ),
     stopLocalBrowserHandoff: async (handoffId) =>
       LocalBrowserPersonStateSchema.parse(
-        await api.call('localBrowser.stop_handoff', { body: { handoffId } })
+        await api.call('local-browser.stop_handoff', { body: { handoffId } })
       ),
   };
 }

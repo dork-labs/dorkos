@@ -54,12 +54,10 @@ function setup(overrides: Partial<LocalBrowserProfileRouteDeps> = {}) {
     ...overrides,
   });
   const post = (url: string, body: unknown) =>
-    app.request(
-      url.includes('/agents')
-        ? `${url}?sessionId=chat-${(body as { agentId: string }).agentId}`
-        : url,
-      { method: 'POST', body: JSON.stringify(body) }
-    );
+    app.request(`${url}?sessionId=chat-${(body as { agentId: string }).agentId}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
   return { profiles, app, post };
 }
 
@@ -166,17 +164,6 @@ describe('browser profile routes', () => {
     expect((await t.post(`/profiles/${profile.id}/agents`, { agentId: 'nobody' })).status).toBe(
       404
     );
-  });
-
-  it('refuses to create a profile, for everyone, and stores nothing (DOR-4105)', async () => {
-    const before = t.profiles.list().length;
-    const res = await t.post('/profiles', { label: 'Work' });
-    expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({
-      code: 'forbidden',
-      detail: 'New browser profiles aren’t available.',
-    });
-    expect(t.profiles.list()).toHaveLength(before);
   });
 });
 

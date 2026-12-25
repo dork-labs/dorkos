@@ -13,7 +13,7 @@ import type { CapabilityDeps } from '../../capabilities/capability-definition.js
 import { localBrowserPassed } from '../../capabilities/context/owner-authority.js';
 import { createLocalBrowserProfileStore } from '../../../session/local-browser/profile-store.js';
 import { profileLeaseFixture } from '../../../session/local-browser/__tests__/agent-profile-fixture.js';
-import { localBrowserDoorDomain } from '../local-browser-doors.js';
+import { localBrowserDoorDomain } from '../local-browser/local-browser-doors.js';
 
 /** What the doors read from the composition root. */
 type LocalBrowserDoorDeps = NonNullable<CapabilityDeps['localBrowserDoorDeps']>;
@@ -30,7 +30,14 @@ function doors(
 ) {
   return composeRegistry([localBrowserDoorDomain], {
     logger: noopLogger,
-    localBrowserDoorDeps: { modes, profiles },
+    localBrowserDoorDeps: {
+      modes,
+      profiles,
+      controls: {} as never,
+      removal: {} as never,
+      refusalOf: () => undefined,
+      audit: () => undefined,
+    },
   });
 }
 
@@ -83,9 +90,18 @@ describe('where the Agent browser did not start', () => {
       'local-browser.get_modes': {},
       'local-browser.list_profiles': {},
       'local-browser.stop_profile_share': { id: 'default', agentId: 'atlas' },
+      'local-browser.forget_sign_ins': { id: 'default' },
+      'local-browser.delete_profile': { id: '00000000-0000-4000-8000-000000000000' },
+      'local-browser.open_window': { mode: 'embedded' },
+      'local-browser.select_tab': { id: 'tab-1' },
+      'local-browser.navigate': { url: 'https://example.com' },
+      'local-browser.step_history': { direction: 'back' },
+      'local-browser.open_sign_in_window': { url: 'https://example.com' },
+      'local-browser.hand_back': { handoffId: 'handoff-1' },
+      'local-browser.stop_handoff': { handoffId: 'handoff-1' },
     };
     for (const id of localBrowserDoorDomain.capabilities.map((capability) => capability.id)) {
-      await expect(registry.invoke(id, inputs[id], PASS)).rejects.toMatchObject({
+      await expect(registry.invoke(id, inputs[id] ?? {}, PASS), id).rejects.toMatchObject({
         payload: { code: 'LOCAL_BROWSER_OFF' },
       });
     }
@@ -101,6 +117,41 @@ describe('local-browser.get_modes', () => {
     await expect(doors(store()).invoke('local-browser.get_modes', {}, PASS)).rejects.toMatchObject({
       payload: { code: 'LOCAL_BROWSER_FAILED' },
     });
+  });
+});
+
+describe('local-browser.create_profile', () => {
+  it('refuses to create a profile, for everyone, and stores nothing (DOR-4105)', async () => {
+    const profiles = store();
+    await expect(
+      doors(profiles).invoke('local-browser.create_profile', { label: 'Work' }, PASS)
+    ).rejects.toMatchObject({ payload: { code: 'PROFILES_CLOSED' } });
+    expect(profiles.list()).toEqual([]);
+  });
+});
+
+describe('the sign-in window’s input', () => {
+  /** Whether the door takes `input`, read from its own schema. */
+  const takes = (id: string, input: unknown) =>
+    localBrowserDoorDomain.capabilities.find((c) => c.id === id)!.input.safeParse(input).success;
+
+  it('takes a url or a handoff, never both, and ignores the chat beside a handoff', () => {
+    const open = 'local-browser.open_sign_in_window';
+    const url = 'https://example.com';
+    expect(takes(open, { url, profileId: 'default', sessionId: 'chat-a' })).toBe(true);
+    expect(takes(open, { handoffId: 'h', sessionId: '' })).toBe(true);
+    for (const refused of [
+      {},
+      [],
+      null,
+      { url, handoffId: 'h' },
+      { handoffId: 'h', profileId: 'default' },
+      { url, sessionId: '' },
+      { url, extra: true },
+    ])
+      expect(takes(open, refused), JSON.stringify(refused)).toBe(false);
+    expect(takes('local-browser.finish_sign_in', { handoffId: 'h', sessionId: '' })).toBe(true);
+    expect(takes('local-browser.finish_sign_in', { sessionId: '' })).toBe(false);
   });
 });
 

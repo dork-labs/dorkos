@@ -367,6 +367,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send `agentsMayPick` as true or false.',
   // Keeping DorkOS credits out of a chat's project (`runtimes.keep_credits_out_of_project`).
   'Send the chat as `sessionId`.',
+  // The Agent browser's human controls (`local-browser.*`, DOR-4978).
+  'Check your browser choice and try again.',
   // Saving settings with a body that is not an object (`config.update`, DOR-4978).
   'Request body must be a JSON object',
 ] as const;

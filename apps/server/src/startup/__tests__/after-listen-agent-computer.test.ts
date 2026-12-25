@@ -44,7 +44,7 @@ vi.mock('../../services/runtimes/claude-code/credits-root.js', () => ({
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: () => undefined, onChange: () => () => {} },
 }));
-vi.mock('../../services/core/remote/managed-remote-coordinator.js', () => ({
+vi.mock('../../services/core/remote/live/managed-remote.js', () => ({
   managedRemoteCoordinator: { withdrawOnUnlink: vi.fn() },
 }));
 vi.mock('../../services/core/cloud/credits-runtimes.js', () => ({

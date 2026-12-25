@@ -1,14 +1,14 @@
 /**
- * Named Agent browser profiles. These sit behind the owner-on-this-computer
- * check in `local-browser.ts`, and adding an agent also waits on "Confirm it's you".
- * Listing them and stopping an agent using one are capabilities on the mount
- * (`services/core/runtime-doors/local-browser-doors.ts`), behind the same bar.
+ * Letting an agent use a named Agent browser profile. It sits behind the owner-on-this-computer
+ * check in `local-browser.ts`, and waits on "Confirm it’s you". Every other profile control
+ * (listing, stopping a share, clearing sign-ins, deleting, the refused new profile) is a capability on the mount
+ * (`services/core/runtime-doors/local-browser/local-browser-doors.ts`), behind the same bar.
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { LocalBrowserProfileBindSchema } from '@dorkos/shared/local-browser';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, problemBody, readJsonBody, sendProblem } from '@dorkos/http-kit';
+import { problemBody, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import {
   isLocalBrowserPerson,
@@ -49,11 +49,6 @@ export function mountLocalBrowserProfileRoutes(
   deps: LocalBrowserProfileRouteDeps
 ): void {
   const { profiles } = deps;
-  // Named profiles are cut for launch (DOR-4105): the panel can't show one, so no one may
-  // make one. A hidden sign-in store is access the person can't see or remove.
-  router.post('/profiles', (c) =>
-    problem(c, 'forbidden', { detail: 'New browser profiles aren’t available.' })
-  );
   router.post('/profiles/:id/agents', async (c) => {
     const refused = refuseLocalBrowserNonPerson(
       honoRequestFacts(c),

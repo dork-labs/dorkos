@@ -48,6 +48,10 @@ export const conformancePersonDoorDeps: Pick<
       throw new Error('no Agent browser runs in conformance');
     },
     profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+    controls: {} as never,
+    removal: {} as never,
+    refusalOf: () => undefined,
+    audit: () => undefined,
   },
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).

@@ -183,10 +183,8 @@ router.put('/', async (c) => {
  * runs, now `tunnel.close_tunnel` on the capability mount with no bar, since stopping only ever
  * narrows exposure (DOR-574, DOR-4978). It stops the OWN tunnel only; DorkOS managed remote access
  * has its own close (DOR-2086). Rejects when either step fails; the capability answers that.
- *
- * @internal Exported for testing.
  */
-export async function closeOwnTunnel(): Promise<void> {
+async function closeOwnTunnel(): Promise<void> {
   await tunnelManager.stopOwnTunnel();
   const tunnelConfig = configManager.get('tunnel');
   configManager.set('tunnel', { ...tunnelConfig, enabled: false });

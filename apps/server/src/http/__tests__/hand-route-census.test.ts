@@ -72,7 +72,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 272 -> 264: remote access setup, mode and close, turning off the own tunnel, and a connection's
 // notification reads and remove moved onto the mount (DOR-4978, DOR-5520).
 // 264 -> 263: saving settings (`PATCH /api/config`) moved onto the mount (DOR-4978).
-const PENDING_CEILING = 263;
+// 263 -> 247: the Agent browser's page and handoff controls, its refused new profile and its two removals moved onto the mount, behind the local-browser bar (DOR-4978).
+const PENDING_CEILING = 247;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

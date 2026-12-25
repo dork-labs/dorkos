@@ -9555,46 +9555,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/local-browser/profiles/{id}/forget-sign-ins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Forget every site in a browser profile
-         * @description Only the owner, in person, can call this route: no agent, API key or approval token. Refused while a window, sign-in, handoff or unfinished close holds the profile. Removes all cookies and site storage. The profile and its agent bindings remain. The default profile also clears the embedded browser and older CLI state and source profile. This can’t be undone.
-         */
-        post: operations["localBrowser.createProfilesForgetSignIns"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/profiles/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete a browser profile
-         * @description Only the owner, in person, can call this route: no agent, API key or approval token. Refused while a window, sign-in, handoff or unfinished close holds the profile. Removes the whole profile folder and all its agent bindings before dropping its record. This can’t be undone.
-         */
-        delete: operations["localBrowser.deleteProfiles"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/local-browser/state": {
         parameters: {
             query?: never;
@@ -9609,170 +9569,6 @@ export interface paths {
         get: operations["localBrowser.getState"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/windows": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open a browser
-         * @description Only the owner on this computer can call this route. Choose the embedded DorkOS browser or a separate visible browser window. A sessionId shares the chosen page with that chat; leaving it out keeps human controls only.
-         */
-        post: operations["localBrowser.open_window"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/tabs/{id}/select": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Choose the tab shared with the agent
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Invalidates earlier observations before sharing the selected tab. During a handoff, only the tab already selected can be chosen.
-         */
-        post: operations["localBrowser.createTabsSelect"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/navigate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open a web address in the selected tab
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Accepts HTTP or HTTPS addresses and invalidates earlier observations. Refused during a handoff. Takes the page from a chat sharing it first, as take-over does. A bare host may ask for one HTTP fallback when the HTTPS page cannot connect; a timeout never falls back.
-         */
-        post: operations["localBrowser.createNavigate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/take-over": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Take the page from the agent
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Pauses the chat sharing the page and refuses its every browser call, reads included, until a person resumes, opens or disconnects the browser. Does nothing when no chat shares it or during a handoff.
-         */
-        post: operations["localBrowser.createTakeOver"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move the selected tab back or forward through its own history
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Goes to the nearest page that way the address rules still allow, skipping refused ones. Every load on the way, a redirect included, runs the same rules; a refused one leaves the person on the page they were on (`history_refused`). Takes the page from a chat sharing it first, as take-over does, so that agent stays shut out even when the step is refused. Refused during a handoff.
-         */
-        post: operations["localBrowser.createHistory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/pause": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Pause agent browser actions
-         * @description Only the owner on this computer can call this route. Immediately refuses new and queued agent actions. An action already sent may still finish. Human browser controls remain available.
-         */
-        post: operations["localBrowser.pause"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resume agent browser actions
-         * @description Only the owner on this computer can call this route. The agent must read a fresh observation before its next action. During a handoff this hands the browser back, and after a take-over it gives the page back to the agent.
-         */
-        post: operations["localBrowser.resume"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/profiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List named browser profiles
-         * @description Lists each named browser profile and the agents a person let use it, oldest first. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one. Only the owner, at this computer.
-         */
-        get: operations["local-browser.list_profiles"];
-        put?: never;
-        /**
-         * Create a named browser profile (refused)
-         * @description Named profiles are cut for launch: the app can’t show one, so this always refuses with `profiles_closed`. Listing and deleting existing profiles still work.
-         */
-        post: operations["localBrowser.createProfiles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9794,110 +9590,6 @@ export interface paths {
          */
         post: operations["localBrowser.createProfilesAgents"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/disconnect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Disconnect the browser
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Stops sharing immediately. Closes DorkOS-owned pages and windows, keeping their saved sign-ins. A pending close blocks new opens. During a handoff it ends the agent’s task, as Stop task does.
-         */
-        post: operations["localBrowser.createDisconnect"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/handoff/state": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the current browser handoff
-         * @description Only the owner on this computer can call this route. Reads this computer’s current handoff independently of the selected chat page. This owner view does not grant an agent access to another chat’s page.
-         */
-        get: operations["localBrowser.getHandoffState"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/sign-in-window": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open the plain sign-in window
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Opens installed Chrome, or managed Chromium, without a debugging channel on the chosen profile. An embedded handoff keeps its native view detached; a separate window uses the handoff’s saved page. Otherwise takes a page the person typed. A handoffId selects its own chat and ignores the sessionId query. Accepts https, or http on this computer only. Password saving is off in that window.
-         */
-        post: operations["localBrowser.open_sign_in_window"];
-        /**
-         * Finish the open sign-in window
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Quits the sign-in window DorkOS opened, so its sign-in saves. Names the handoff it answers, or none for a window no handoff waits on. Answers at once; the state says when it saved or failed, and a saved one is handed back to the handoff named. A handoffId selects its own chat and ignores the sessionId query. Without one, the query selects the chat’s sign-in window, or Your browser when omitted.
-         */
-        delete: operations["localBrowser.close_sign_in_window"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/handoff/hand-back": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Hand the browser back to the agent
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Ends the handoff and resumes the agent’s browser, reopening its window if a sign-in closed it.
-         */
-        post: operations["localBrowser.createHandoffHandBack"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/local-browser/handoff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Stop the task that asked for a person
-         * @description Only the owner on this computer can call this route. Only the owner, in person, can call this route: no agent, API key or approval token. Ends the handoff and keeps the browser paused. That chat can’t read or use the browser until a person opens or resumes it again. The app stops the chat itself.
-         */
-        delete: operations["localBrowser.stop_handoff"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13708,6 +13400,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/local-browser/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List named browser profiles
+         * @description Lists each named browser profile and the agents a person let use it, oldest first. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one. Only the owner, at this computer.
+         */
+        get: operations["local-browser.list_profiles"];
+        put?: never;
+        /**
+         * Create a named browser profile (refused)
+         * @description Named profiles are cut for launch: the app can’t show one, so this always refuses with `forbidden`. Listing and deleting existing profiles still work. Only the owner, at this computer, reaches the refusal.
+         */
+        post: operations["local-browser.create_profile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/local-browser/profiles/{id}/agents/{agentId}": {
         parameters: {
             query?: never;
@@ -13723,6 +13439,290 @@ export interface paths {
          * @description The agent’s next browser call in that profile is refused. The path names both the profile and the agent. It works during any turn and asks no step-up: it only takes access away. Only the owner, in person, at this computer.
          */
         delete: operations["local-browser.stop_profile_share"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/profiles/{id}/forget-sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget every site in a browser profile
+         * @description Removes all cookies and site storage; the profile and its agent bindings remain. The default profile also clears the embedded browser and older saved browser state. Refused while a window, sign-in, handoff or unfinished close holds the profile. This can’t be undone. Only the owner, in person, at this computer.
+         */
+        post: operations["local-browser.forget_sign_ins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a browser profile
+         * @description Removes the whole profile folder and all its agent bindings before dropping its record. Refused while a window, sign-in, handoff or unfinished close holds the profile. This can’t be undone. Only the owner, in person, at this computer.
+         */
+        delete: operations["local-browser.delete_profile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/handoff/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the current browser handoff
+         * @description Reads this computer’s current handoff, whichever chat’s page is selected. It grants no agent access to another chat’s page. Only the owner on this computer.
+         */
+        get: operations["local-browser.get_handoff_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a browser
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Opens the embedded DorkOS browser or a separate visible window. A sessionId shares the chosen page with that chat; leaving it out keeps human controls only.
+         */
+        post: operations["local-browser.open_window"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/tabs/{id}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose the tab shared with the agent
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Shares the chosen tab, so earlier reads of the page no longer count. During a handoff, only the tab already chosen can be chosen.
+         */
+        post: operations["local-browser.select_tab"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/navigate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a web address in the selected tab
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Takes an http or https address, and takes the page from a chat sharing it first, as taking over does. Refused during a handoff. A bare host may ask for one http fallback when the https page can’t connect; a timeout never falls back.
+         */
+        post: operations["local-browser.navigate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the page from the agent
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Pauses the chat sharing the page and refuses its every browser call, reads included, until a person resumes, opens or disconnects the browser. Does nothing when no chat shares it, or during a handoff.
+         */
+        post: operations["local-browser.take_over"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back or forward in the selected tab
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Goes to the nearest page that way the address rules still allow, skipping refused ones; a refused load leaves the person on the page they were on (`history_refused`). Takes the page from a chat sharing it first, as taking over does. Refused during a handoff.
+         */
+        post: operations["local-browser.step_history"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause agent browser actions
+         * @description Refuses new and queued agent actions at once; an action already sent may still finish. It only stops, so it takes no person check. Only the owner, at this computer.
+         */
+        post: operations["local-browser.pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume agent browser actions
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. The agent reads the page again before its next action. During a handoff this hands the browser back, and after a take-over it gives the page back to the agent.
+         */
+        post: operations["local-browser.resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/sign-in-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the plain sign-in window
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Opens installed Chrome, or managed Chromium, on the chosen profile with no debugging channel and password saving off. Send a `url` (https, or http on this computer only), with an optional `profileId`; or a `handoffId`, which opens that handoff’s own page and ignores the sessionId query.
+         */
+        post: operations["local-browser.open_sign_in_window"];
+        /**
+         * Finish the open sign-in window
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Quits the sign-in window DorkOS opened, so its sign-in saves. Names the handoff it answers, or none for a window no handoff waits on; a handoffId ignores the sessionId query. Answers at once: the state says when it saved or failed.
+         */
+        delete: operations["local-browser.finish_sign_in"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/handoff/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand the browser back to the agent
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Ends the handoff and resumes the agent’s browser, reopening its window if a sign-in closed it.
+         */
+        post: operations["local-browser.hand_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop the task that asked for a person
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Ends the handoff and keeps the browser paused: that chat can’t read or use the browser until a person opens or resumes it again. The app stops the chat itself.
+         */
+        delete: operations["local-browser.stop_handoff"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/local-browser/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect the browser
+         * @description Only the owner, in person, at this computer: no agent, API key or approval token. Stops sharing at once and closes the pages and windows DorkOS opened, keeping their saved sign-ins. During a handoff it ends the agent’s task, as Stop task does.
+         */
+        post: operations["local-browser.disconnect"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -88895,146 +88895,6 @@ export interface operations {
             };
         };
     };
-    "localBrowser.createProfilesForgetSignIns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: "default" | string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed and recorded in Activity */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-            /** @description The profile id is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the owner in person on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: the browser profile no longer exists */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A writer still holds the profile, or removal was incomplete */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The profile data could not be removed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.deleteProfiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed and recorded in Activity */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-            /** @description The profile id is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the owner in person on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: the browser profile no longer exists */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A writer still holds the profile, or removal was incomplete */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The profile data could not be removed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "localBrowser.getState": {
         parameters: {
             query?: {
@@ -89155,997 +89015,6 @@ export interface operations {
             };
         };
     };
-    "localBrowser.open_window": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    mode: "embedded" | "new-window";
-                    sessionId?: string;
-                    /** Format: uri */
-                    url?: string;
-                    profileId?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description The browser choice is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.createTabsSelect": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current browser state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                    };
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.createNavigate": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uri */
-                    url: string;
-                    /** @description Ask for one HTTP fallback for a bare host. */
-                    httpFallback?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description The web address or HTTP fallback choice is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser cannot complete the navigation (`navigation_timed_out`, `navigation_unreachable`, or `navigation_uncertain`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.createTakeOver": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.createHistory": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    direction: "back" | "forward";
-                };
-            };
-        };
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description The direction is not back or forward */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.pause": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current browser state */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                    };
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.resume": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "local-browser.list_profiles": {
-        parameters: {
-            query?: {
-                /** @description The `nextCursor` of the page before; leave it out for the first page. */
-                cursor?: string;
-                /** @description How many this page holds, 1 to 200. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List named browser profiles result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profiles: {
-                            id: string;
-                            label: string;
-                            createdAt: string;
-                            agentIds: string[];
-                        }[];
-                        /** @description Pass as `cursor` for the next page; null on the last one. */
-                        nextCursor: string | null;
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `unknown_capability`: the Agent browser did not start on this computer
-             *
-             *     Says:
-             *
-             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
-             */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `internal_error`: the browser could not be used
-             *
-             *     Says:
-             *
-             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
-             */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.createProfiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description `forbidden`: new browser profiles aren’t available */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "localBrowser.createProfilesAgents": {
         parameters: {
             query?: {
@@ -90200,714 +89069,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.createDisconnect": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.getHandoffState": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.open_sign_in_window": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uri */
-                    url: string;
-                    profileId?: string;
-                } | {
-                    handoffId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description The request is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.close_sign_in_window": {
-        parameters: {
-            query?: {
-                /** @description Select this chat’s browser page. Omit it for Your browser. */
-                sessionId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    handoffId?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The window was asked to quit */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        accepted: true;
-                    };
-                };
-            };
-            /** @description The request is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No sign-in window of this handoff can be finished */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.createHandoffHandBack": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    handoffId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description The request is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The browser operation failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "localBrowser.stop_handoff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    handoffId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Current browser state, with its handoff and sign-in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        profile?: {
-                            id: string;
-                            label: string;
-                            agentId: string | null;
-                            agentName: string | null;
-                        };
-                        preparation: {
-                            /** @enum {string} */
-                            stage: "checking" | "downloading" | "launching";
-                            /** @enum {string|null} */
-                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
-                            percent: number | null;
-                        } | null;
-                        connectionId: string | null;
-                        sessionId: string | null;
-                        /** @enum {string|null} */
-                        mode: "embedded" | "new-window" | null;
-                        /** @enum {string} */
-                        status: "disconnected" | "connected" | "closed";
-                        paused: boolean;
-                        tabs: {
-                            id: string;
-                            url: string;
-                            title: string;
-                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
-                            openedOverHttp?: boolean;
-                            canGoBack?: boolean;
-                            canGoForward?: boolean;
-                        }[];
-                        selectedTabId: string | null;
-                        revision: number;
-                        viewerAddress?: {
-                            receipt: string;
-                            navigationGeneration: number;
-                        };
-                        handoff: {
-                            id: string;
-                            sessionId: string;
-                            agentName: string | null;
-                            agentId: string | null;
-                            agentFolder: string | null;
-                            profileId: string | null;
-                            /** @enum {string} */
-                            reason: "wall" | "password";
-                            site: string;
-                            askedAt: string;
-                            refused?: boolean;
-                            /** @enum {string|null} */
-                            outcome: "handed-back" | "stopped" | "window-closed" | null;
-                        } | null;
-                        signIn: {
-                            profileId: string | null;
-                            site: string;
-                            /** @enum {string} */
-                            status: "open" | "saving" | "saved" | "failed";
-                            startedAt: string;
-                            /** @enum {boolean} */
-                            needsQuit?: true;
-                        } | null;
-                        takenOver: boolean;
-                    };
-                };
-            };
-            /** @description The request is invalid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only` (not at this computer), `owner_only`, or `person_only`: the caller is not the owner on this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signing_in` (finish signing in first), `history_refused`, or `conflict`: the browser cannot do this now */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the page changed since it was read */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description The browser operation failed */
@@ -111343,6 +109504,264 @@ export interface operations {
             };
         };
     };
+    "local-browser.list_profiles": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List named browser profiles result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profiles: {
+                            id: string;
+                            label: string;
+                            createdAt: string;
+                            agentIds: string[];
+                        }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.create_profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Create a named browser profile (refused) result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `forbidden`: new browser profiles aren’t available
+             *
+             *     Says:
+             *
+             *     - `forbidden` (`PROFILES_CLOSED`): “New browser profiles aren’t available.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "local-browser.stop_profile_share": {
         parameters: {
             query?: never;
@@ -111431,6 +109850,3529 @@ export interface operations {
                 };
             };
             /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.forget_sign_ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forget every site in a browser profile result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: the browser profile no longer exists; `unknown_capability`: no Agent browser here
+             *
+             *     Says:
+             *
+             *     - `not_found` (`PROFILE_NOT_FOUND`): “That browser profile no longer exists. Refresh and try again.”
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.delete_profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a browser profile result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: the browser profile no longer exists; `unknown_capability`: no Agent browser here
+             *
+             *     Says:
+             *
+             *     - `not_found` (`PROFILE_NOT_FOUND`): “That browser profile no longer exists. Refresh and try again.”
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.get_handoff_state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the current browser handoff result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.open_window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "embedded" | "new-window";
+                    sessionId?: string;
+                    /** Format: uri */
+                    url?: string;
+                    profileId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Open a browser result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.select_tab": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Choose the tab shared with the agent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.navigate": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    url: string;
+                    /** @description Ask for one http fallback for a bare host. */
+                    httpFallback?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Open a web address in the selected tab result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.take_over": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Take the page from the agent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.step_history": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    direction: "back" | "forward";
+                };
+            };
+        };
+        responses: {
+            /** @description Go back or forward in the selected tab result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.pause": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pause agent browser actions result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.resume": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resume agent browser actions result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.open_sign_in_window": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    url?: string;
+                    profileId?: string;
+                    handoffId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Open the plain sign-in window result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.finish_sign_in": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    handoffId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Finish the open sign-in window result */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        accepted: true;
+                    };
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.hand_back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    handoffId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Hand the browser back to the agent result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.stop_handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    handoffId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stop the task that asked for a person result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the browser could not be used
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`LOCAL_BROWSER_FAILED`): “Couldn’t use the browser. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "local-browser.disconnect": {
+        parameters: {
+            query?: {
+                /** @description Select this chat’s browser page. Omit it for Your browser. */
+                sessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnect the browser result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile?: {
+                            id: string;
+                            label: string;
+                            agentId: string | null;
+                            agentName: string | null;
+                        };
+                        preparation: {
+                            /** @enum {string} */
+                            stage: "checking" | "downloading" | "launching";
+                            /** @enum {string|null} */
+                            component: "chromium" | "headless-shell" | "ffmpeg" | null;
+                            percent: number | null;
+                        } | null;
+                        connectionId: string | null;
+                        sessionId: string | null;
+                        /** @enum {string|null} */
+                        mode: "embedded" | "new-window" | null;
+                        /** @enum {string} */
+                        status: "disconnected" | "connected" | "closed";
+                        paused: boolean;
+                        tabs: {
+                            id: string;
+                            url: string;
+                            title: string;
+                            /** @description True while this tab is on a site DorkOS opened over plain http because https failed. The page is not secure: never type a password or payment details. */
+                            openedOverHttp?: boolean;
+                            canGoBack?: boolean;
+                            canGoForward?: boolean;
+                        }[];
+                        selectedTabId: string | null;
+                        revision: number;
+                        viewerAddress?: {
+                            receipt: string;
+                            navigationGeneration: number;
+                        };
+                        handoff: {
+                            id: string;
+                            sessionId: string;
+                            agentName: string | null;
+                            agentId: string | null;
+                            agentFolder: string | null;
+                            profileId: string | null;
+                            /** @enum {string} */
+                            reason: "wall" | "password";
+                            site: string;
+                            askedAt: string;
+                            refused?: boolean;
+                            /** @enum {string|null} */
+                            outcome: "handed-back" | "stopped" | "window-closed" | null;
+                        } | null;
+                        signIn: {
+                            profileId: string | null;
+                            site: string;
+                            /** @enum {string} */
+                            status: "open" | "saving" | "saved" | "failed";
+                            startedAt: string;
+                            /** @enum {boolean} */
+                            needsQuit?: true;
+                        } | null;
+                        takenOver: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the browser choice is not one the browser takes
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`BROWSER_INPUT`): “Check your browser choice and try again.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `unknown_capability`: the Agent browser did not start on this computer
+             *
+             *     Says:
+             *
+             *     - `unknown_capability` (`LOCAL_BROWSER_OFF`): “This isn't available on this computer.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signing_in`, `history_refused` or `conflict`: the browser cannot do this now
+             *
+             *     Says:
+             *
+             *     - `conflict` (`BROWSER_LOAD_FAILED`): “The page didn’t load. Read the page again.”
+             *     - `conflict` (`BROWSER_SITE_CHANGED`): “The page moved to another site. Check the browser, then try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_NAVIGATION_UNREACHABLE`): “Couldn’t reach that site. Check the address and try again.”
+             *     - `conflict` (`BROWSER_NAVIGATION_TIMED_OUT`): “That site didn’t respond. Try again in a moment.”
+             *     - `conflict` (`BROWSER_UNCERTAIN`): “Check what happened before continuing.”
+             *     - `conflict` (`BROWSER_PAUSED`): “Agent paused. Resume when ready.”
+             *     - `conflict` (`BROWSER_PROFILE_BUSY`): “Close the Agent browser and finish signing in, then try again.”
+             *     - `conflict` (`BROWSER_PROFILE_NOT_FOUND`): “Those sign-ins are already gone. Refresh and try again.”
+             *     - `conflict` (`BROWSER_SIGN_INS_PARTIAL`): “Some sign-ins couldn’t be cleared. Try again.”
+             *     - `conflict` (`BROWSER_BROWSER_DOWNLOAD`): “Couldn’t download the browser. Check your connection and try again.”
+             *     - `conflict` (`BROWSER_CANCELLED`): “Browser setup stopped. Open it again to continue.”
+             *     - `conflict` (`BROWSER_FOCUS_UNAVAILABLE`): “This tab stopped responding. Choose it again.”
+             *     - `conflict` (`BROWSER_HANDOFF_OPEN`): “An agent is waiting on you in this browser. Answer its card first.”
+             *     - `history_refused` (`BROWSER_HISTORY_REFUSED`): “DorkOS doesn’t open that page here, so you stayed on this one.”
+             *     - `conflict` (`BROWSER_NO_HISTORY`): “There’s no page to go to that way.”
+             *     - `conflict` (`BROWSER_BUSY`): “The browser is still closing. Wait, then try again.”
+             *     - `conflict` (`BROWSER_BUSY_2`): “Restart DorkOS to finish closing this browser.”
+             *     - `conflict` (`BROWSER_BUSY_3`): “Browser is busy. Wait a moment.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE`): “Free some space, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_2`): “Check folder permissions, then open the browser again.”
+             *     - `conflict` (`BROWSER_BROWSER_STORAGE_3`): “Couldn’t save the browser. Check free space and folder permissions.”
+             *     - `conflict` (`BROWSER_HANDOFF_ENDED`): “This handoff already ended.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN`): “Finish the sign-in that’s already open.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_2`): “Close the sign-in window first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_3`): “Finish signing in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_4`): “Finish the other sign-in first.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_5`): “A sign-in window is still open. Ask the person to finish it.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED`): “Couldn’t save your sign-in. Open the sign-in window again.”
+             *     - `conflict` (`BROWSER_SIGN_IN_FAILED_2`): “Couldn’t open the sign-in window. Try again.”
+             *     - `conflict` (`BROWSER_NO_TAB`): “Choose the tab your agent should use.”
+             *     - `conflict` (`BROWSER_NO_TAB_2`): “Open the website first, then try again.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED`): “Choose where the Agent browser opens: in DorkOS or in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_2`): “This browser opens in its own window.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_3`): “Opening the Agent browser in DorkOS needs the desktop app.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_4`): “Open DorkOS on a computer with a display.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_5`): “Available on your DorkOS computer.”
+             *     - `conflict` (`BROWSER_UNSUPPORTED_6`): “Restart DorkOS before clearing browser sign-ins.”
+             *     - `conflict` (`BROWSER_WINDOW_UNLABELLED`): “Couldn’t open the agent’s window with its orange frame. Try again.”
+             *     - `conflict` (`BROWSER_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `signing_in` (`BROWSER_SIGNING_IN_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             *     - `history_refused` (`BROWSER_HISTORY_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the page or the profiles folder changed since it was read
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`BROWSER_STALE_PAGE`): “Page changed. Read it again before continuing.”
+             *     - `precondition_failed` (`BROWSER_HISTORY_CHANGED`): “The page’s history changed. Try again.”
+             *     - `precondition_failed` (`BROWSER_PROFILES_FOLDER_CHANGED`): “Sign-ins weren’t forgotten. Their folder was changed outside DorkOS, so DorkOS left it alone.”
+             *     - `precondition_failed` (`BROWSER_CHANGED_UNREACHABLE`): “Couldn’t reach the browser. Try again.”
+             */
             412: {
                 headers: {
                     [name: string]: unknown;

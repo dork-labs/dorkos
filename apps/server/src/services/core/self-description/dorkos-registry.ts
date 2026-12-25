@@ -249,7 +249,7 @@ async function readLanAccessStatus() {
 
 /** Where remote access stands, late-imported too: its coordinator is built on load (DOR-4978). */
 async function readRemoteAccessReport() {
-  const { managedRemoteCoordinator } = await import('../remote/managed-remote-coordinator.js');
+  const { managedRemoteCoordinator } = await import('../remote/live/managed-remote.js');
   return managedRemoteCoordinator.report();
 }
 

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { CapabilityDefinition } from './capability-definition.js';
 import { assertRefusalSentences } from './declarations/refusal-sentences.js';
+import { httpReadsBody } from './declarations/http-reads-body.js';
 
 /** Outer preprocess pipes validate at invocation; their output describes the public object. */
 export function capabilityInputObject(
@@ -60,16 +61,16 @@ export function splitPathParams(
 }
 
 /**
- * Refuse an HTTP surface whose input a caller could not send: a `get` or
- * `delete` has no body, so when its surface names `query`, every input field
- * must be either a path segment's or on that list.
+ * Refuse an HTTP surface whose input a caller could not send: a `get`, or a
+ * `delete` that declares no `deleteBody`, has no body, so when its surface names
+ * `query`, every input field must be either a path segment's or on that list.
  *
  * @param capability - The capability being composed.
  * @throws Naming the fields no request could carry.
  */
 function assertHttpInputReachable(capability: CapabilityDefinition): void {
   const http = capability.surfaces.http;
-  if (!http?.query || (http.method !== 'get' && http.method !== 'delete')) return;
+  if (!http?.query || httpReadsBody(http)) return;
   const carried = [...http.path.matchAll(/\{([^}]+)\}/g)].map(
     (match) => http.params?.[match[1]!] ?? match[1]!
   );

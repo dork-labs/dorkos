@@ -52,6 +52,7 @@ import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispa
 import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
 import { readQuery } from '../http/request-query.js';
+import { LOCAL_BROWSER_MOUNT_DOORS } from './local-browser-mount-doors.js';
 import { httpReadsBody } from '../services/core/capabilities/declarations/http-reads-body.js';
 
 /**
@@ -282,11 +283,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // The Agent browser's human controls on the mount (DOR-4978) declare the `local-browser` bar,
   // which runs the same function (`refuseLocalBrowserCaller`) the group's middleware runs.
   ...Object.fromEntries(
-    [
-      'GET /api/local-browser/capabilities',
-      'GET /api/local-browser/profiles',
-      'DELETE /api/local-browser/profiles/:id/agents/:agentId',
-    ].map((door) => [
+    LOCAL_BROWSER_MOUNT_DOORS.map((door) => [
       `${door} skips ALL /api/local-browser/*`,
       'Its `local-browser` bar runs the same check, `refuseLocalBrowserCaller`, first.',
     ])

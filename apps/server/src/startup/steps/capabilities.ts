@@ -108,7 +108,7 @@ import { agentDoorDeps } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
-import { localBrowserDoorDepsOf } from '../../services/core/runtime-doors/local-browser-doors.js';
+import { wireLocalBrowserDoors } from './capability-wiring/local-browser/local-browser-door-wiring.js';
 
 /** What {@link composeCapabilities} reads from the startup steps before it. */
 export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
@@ -260,7 +260,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       },
       localBrowserDeps: localBrowserService,
       // The Agent browser's human controls on the mount (DOR-4978), where its hand routes ran.
-      ...localBrowserDoorDepsOf(localBrowserService, deps.localBrowserProfiles),
+      ...wireLocalBrowserDoors(localBrowserService, deps.localBrowserProfiles),
       connectorExecutionDeps: {
         authorization: connectorAuthorization,
         broker: connectorBroker,

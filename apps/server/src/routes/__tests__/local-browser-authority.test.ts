@@ -27,7 +27,7 @@ vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
 }));
 
 import '../../__tests__/wire-computer-owner.js';
-import { createLocalBrowserRoutes } from '../local-browser.js';
+import { localBrowserGroups } from './local-browser-groups.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -87,27 +87,24 @@ let user = { userId: 'user_owner', credential: 'cookie' as 'cookie' | 'api-key' 
 let managed = false;
 let network = false;
 const listener = honoGroupListener(
-  {
-    path: '/api/local-browser',
-    routes: createLocalBrowserRoutes(service as unknown as LocalBrowserService, {
-      profiles: {
-        get: vi.fn(() => ({
-          id: '11111111-1111-4111-8111-111111111111',
-          label: 'Example',
-          createdAt: 'now',
-          agentIds: [],
-        })),
-        list: vi.fn(() => []),
-        create: vi.fn(),
-        ensure: vi.fn(),
-        isBound: vi.fn(),
-        bind: vi.fn(),
-        unbind: vi.fn(),
-        remove: vi.fn(),
-      },
-      agent: vi.fn(),
-    }),
-  },
+  localBrowserGroups(service as unknown as LocalBrowserService, {
+    profiles: {
+      get: vi.fn(() => ({
+        id: '11111111-1111-4111-8111-111111111111',
+        label: 'Example',
+        createdAt: 'now',
+        agentIds: [],
+      })),
+      list: vi.fn(() => []),
+      create: vi.fn(),
+      ensure: vi.fn(),
+      isBound: vi.fn(),
+      bind: vi.fn(),
+      unbind: vi.fn(),
+      remove: vi.fn(),
+    },
+    agent: vi.fn(),
+  }),
   {
     before: async (c, next) => {
       c.set('user', user);

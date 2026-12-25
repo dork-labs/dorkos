@@ -25,7 +25,7 @@ import cloudRoutes from '../cloud.js';
 import { debugReader } from '../debug.js';
 import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
 import { setDebugReader } from '../../services/core/runtime-doors/debug-read-capabilities.js';
-import { localBrowserDoorDomain } from '../../services/core/runtime-doors/local-browser-doors.js';
+import { localBrowserDoorDomain } from '../../services/core/runtime-doors/local-browser/local-browser-doors.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { globalMcpPersonDomain } from '../../services/mesh/global-mcp/global-mcp-person-capabilities.js';
 
@@ -74,6 +74,10 @@ describe('with login off, a key is refused where only the person reads', () => {
     const localBrowserDoorDeps = {
       modes: () => ({ browsers: [] }) as never,
       profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+      controls: {} as never,
+      removal: {} as never,
+      refusalOf: () => undefined,
+      audit: () => undefined,
     };
     target.mount(
       honoGroupListener(capabilityGroup(localBrowserDoorDomain, { localBrowserDoorDeps }))

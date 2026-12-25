@@ -43,22 +43,19 @@ type RemoteAccessCoordinatorPort = RemoteAccessWithdrawPort &
 
 /** The running server's coordinator, late-imported: it is built when its module loads. */
 async function liveCoordinator(): Promise<RemoteAccessCoordinatorPort> {
-  const { managedRemoteCoordinator } = await import('../managed-remote-coordinator.js');
+  const { managedRemoteCoordinator } = await import('../live/managed-remote.js');
   return managedRemoteCoordinator;
 }
 
 /**
  * The remote access read and its four actions: start setup, choose a mode, withdraw, close.
  *
- * @param report - Where remote access stands right now; read on each call.
- * @param coordinator - The actions' coordinator; the running server's by default.
- * @param host - The login check and the own tunnel for setup and mode; the installed one by default.
- * @internal Exported for testing.
+ * Each parameter is {@link createRemoteAccessDomains}'s.
  */
-export function createRemoteAccessDomain(
+function createRemoteAccessDomain(
   report: () => Promise<RemoteAccessReport>,
-  coordinator: () => Promise<RemoteAccessCoordinatorPort> = liveCoordinator,
-  host?: () => RemoteAccessHost | undefined
+  coordinator: () => Promise<RemoteAccessCoordinatorPort>,
+  host: (() => RemoteAccessHost | undefined) | undefined
 ): CapabilityDomain {
   return {
     name: 'remote-access',
@@ -89,10 +86,14 @@ export function createRemoteAccessDomain(
  * The remote access domain and the person's own tunnel's, as the running server serves them.
  *
  * @param report - Where remote access stands right now; read on each call.
+ * @param coordinator - The actions' coordinator; the running server's by default.
+ * @param host - The login check and the own tunnel for setup and mode; the installed one by default.
  * @returns Both domains, remote access first.
  */
 export function createRemoteAccessDomains(
-  report: () => Promise<RemoteAccessReport>
-): CapabilityDomain[] {
-  return [createRemoteAccessDomain(report), createTunnelDomain()];
+  report: () => Promise<RemoteAccessReport>,
+  coordinator: () => Promise<RemoteAccessCoordinatorPort> = liveCoordinator,
+  host?: () => RemoteAccessHost | undefined
+): [remoteAccess: CapabilityDomain, tunnel: CapabilityDomain] {
+  return [createRemoteAccessDomain(report, coordinator, host), createTunnelDomain()];
 }

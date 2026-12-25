@@ -36,7 +36,7 @@ import type {
 } from '../../services/session/browser-viewers/viewer-contract.js';
 import { browserViewerBodyRule, createBrowserViewerRoutes } from '../browser-viewers.js';
 import { createPersonSessionRoutes } from '../person-session.js';
-import { createLocalBrowserRoutes } from '../local-browser.js';
+import { localBrowserGroups } from './local-browser-groups.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
 import '../../startup/__tests__/wire-person-gate.js';
 
@@ -161,30 +161,28 @@ beforeEach(async () => {
     beforeBodyParsing: (early) => mountBetterAuth(early, { auth, maxAttempts: 1000 }),
   });
   app.route('/api/person-session', createPersonSessionRoutes());
-  app.route(
-    '/api/local-browser',
-    createLocalBrowserRoutes(
-      {
-        personState: (chatId: string | null) => activeService!.personState(chatId),
-        personSession: (chatId: string | null) => {
-          if (activeService) return activeService.personSession(chatId);
-          expect(chatId).toBe('fixture-chat');
-          return {
-            handover: {
-              navigate: async () => {
-                navigation.abort();
-                navigation = new AbortController();
-                page = { ...page, signal: navigation.signal };
-                return { ok: true };
-              },
+  const groups = localBrowserGroups(
+    {
+      personState: (chatId: string | null) => activeService!.personState(chatId),
+      personSession: (chatId: string | null) => {
+        if (activeService) return activeService.personSession(chatId);
+        expect(chatId).toBe('fixture-chat');
+        return {
+          handover: {
+            navigate: async () => {
+              navigation.abort();
+              navigation = new AbortController();
+              page = { ...page, signal: navigation.signal };
+              return { ok: true };
             },
-          };
-        },
-      } as unknown as LocalBrowserService,
-      undefined,
-      registry
-    )
+          },
+        };
+      },
+    } as unknown as LocalBrowserService,
+    {} as never,
+    registry
   );
+  for (const group of groups) app.route(group.path, group.routes);
   // The real session/proof gate runs first; only the router's transport facts change.
   app.use('/api/browser-viewers/*', async (c, next) => {
     if (tunnelFacts) {
