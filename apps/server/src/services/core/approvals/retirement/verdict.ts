@@ -8,6 +8,18 @@ export function isApprovalExpired(row: ApprovalRow): boolean {
   return Date.now() > new Date(row.expiresAt).getTime();
 }
 
+/**
+ * Whether a card still waits for an answer: nobody decided it and its window is open, whether or
+ * not the call that asked is still running. Undefined when the id is no card's.
+ *
+ * @param db - The database.
+ * @param approvalId - The card.
+ */
+export function approvalStillOpen(db: Db, approvalId: string): boolean | undefined {
+  const row = db.select().from(approvals).where(eq(approvals.id, approvalId)).get();
+  return row && row.state === 'pending' && row.consumedAt === null && !isApprovalExpired(row);
+}
+
 /** Read the stored decision, or the end of a permission explicitly retired by a rename. */
 export function approvalVerdictDelivery(
   db: Db,
