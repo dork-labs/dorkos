@@ -27,12 +27,16 @@ let db: Db;
 let store: RunStore;
 let sent: ComputerRecord[];
 let actor = AGENT;
+let runId: string;
+let ended: { ended?: true };
 const markRefused = vi.fn();
 
 beforeEach(() => {
   db = createTestDb();
   store = new RunStore(db, { epoch: EPOCH });
   const run = store.create({ chatKey: CHAT, status: 'queued', openedBy: 'caller', origin: null });
+  runId = run.id;
+  ended = {};
   db.update(turnRuns)
     .set({ status: 'running', agentId: AGENT, runtime: 'claude-code', ownerEpoch: EPOCH })
     .where(eq(turnRuns.id, run.id))
@@ -48,7 +52,7 @@ beforeEach(() => {
     },
   });
   setLiveRunRead((chat) =>
-    chat === CHAT ? { runId: run.id, actor: { kind: 'agent', agentId: actor } } : undefined
+    chat === CHAT ? { runId, actor: { kind: 'agent', agentId: actor }, ...ended } : undefined
   );
   setRecordPorts({ agentOf: () => ({ name: 'Demo', path: '/agents/demo' }), markRefused });
 });
@@ -69,6 +73,16 @@ describe('a refusal a mark caused', () => {
         'never-ask',
       ],
     ]);
+  });
+
+  it('is written for work the turn left running, after its stream ended', () => {
+    db.update(turnRuns).set({ status: 'settled' }).where(eq(turnRuns.id, runId)).run();
+    ended = { ended: true };
+    reportMarkRefused(CHAT, 'Write', 'held-folders');
+    expect(markRefused).toHaveBeenCalledOnce();
+    actor = OTHER_AGENT;
+    reportMarkRefused(CHAT, 'Write', 'held-folders');
+    expect(markRefused).toHaveBeenCalledOnce();
   });
 
   it('carries a digest for a tool name that is not an id, never its words', () => {

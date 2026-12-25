@@ -4,6 +4,7 @@
  * the run's state never keeps a mark out, another computer's claims of trust are dropped, and a mark
  * that was not placed is an error its caller turns into a refusal.
  */
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -18,6 +19,9 @@ import {
   reportOutsideRead,
   reportReadEnded,
 } from '../../../runtimes/shared/policy/mark-report.js';
+import { setOutsideTextPort } from '../../../core/turn-power/mark-record/outside-text-switch.js';
+import { markRunningTurnOutsider, marksOf } from '../../../core/turn-power/turn-levels.js';
+import { noteRoomChainOrigin } from '../../../core/turn-power/turn-start-marks.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
@@ -79,6 +83,40 @@ describe('a runtime’s own read', () => {
       expect(clearedRead.mock.calls).toEqual([[CHAT, HOME]]);
     }
   );
+
+  it('goes by the agent whose folder an owner’s chat runs in, by this Mac’s record alone', () => {
+    const chatFolderAgent = vi.fn(() => ({ path: HOME }));
+    setRecordPorts({ chatFolderAgent });
+    set({ agentId: null });
+    setLiveRunRead(() => ({ runId, actor: { kind: 'runtime', runtime: 'claude-code' } }));
+    reportOutsideRead(CHAT, WEB);
+    reportClearedRead(CHAT);
+    expect(chatFolderAgent).toHaveBeenCalledWith(CHAT);
+    expect(outsider.mock.calls).toEqual([[CHAT, HOME, WEB, undefined]]);
+    expect(clearedRead.mock.calls).toEqual([[CHAT, HOME]]);
+    from = mintComputerRecordFrom(HOST, BOOT);
+    set({ ownerEpoch: remoteRunOwner(HOST, BOOT) });
+    reportOutsideRead(CHAT, WEB);
+    expect(outsider.mock.calls.at(-1)![1]).toBeUndefined();
+  });
+
+  it('follows that agent’s own Outside text setting, as when the launch passed its home', () => {
+    const chat = randomUUID();
+    db.update(turnRuns).set({ sessionId: chat, agentId: null }).where(eq(turnRuns.id, runId)).run();
+    setLiveRunRead(() => ({ runId, actor: { kind: 'runtime', runtime: 'claude-code' } }));
+    setRecordPorts({ outsider: markRunningTurnOutsider, chatFolderAgent: () => ({ path: HOME }) });
+    setOutsideTextPort({ stopAt: (home) => (home === HOME ? 'off' : 'ask') });
+    try {
+      noteRoomChainOrigin(chat, 'team');
+      reportOutsideRead(chat, WEB);
+      expect(marksOf(chat, undefined).outsider).toBeUndefined();
+      setOutsideTextPort({ stopAt: () => 'ask' });
+      reportOutsideRead(chat, WEB);
+      expect(marksOf(chat, undefined).outsider).toBe(true);
+    } finally {
+      setOutsideTextPort(undefined);
+    }
+  });
 
   it('keeps this Mac’s own claims, and drops the ones another computer makes', () => {
     const claims = { ...WEB, soleHost: true } as ReadMarkSource;

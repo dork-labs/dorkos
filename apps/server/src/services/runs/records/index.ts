@@ -216,10 +216,12 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
 }
 
 /**
- * Whether a record is a read's mark, which its run takes in any state: it only adds, the tool it guards
- * must not run without it, and work a turn left running may read after its stream is over.
+ * Whether a run takes a record in any state, since work a turn left running calls tools after its
+ * stream is over: a read's mark, which only adds and which the tool it guards must not run without,
+ * and a refusal a mark caused, which decides nothing.
  */
-function isRead(record: ComputerRecordOf<CheckedKind>): boolean {
+function outlivesTheStream(record: ComputerRecordOf<CheckedKind>): boolean {
+  if (record.kind === 'mark_refused') return true;
   return record.kind === 'mark_raised' && READ_MARKS.has(record.raised.mark);
 }
 
@@ -330,7 +332,11 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       // A live run another process or another computer holds is not this source's to report on.
       if (!run || !ownsRun(run, from)) return 'no such run on this computer';
       const live = run.status === 'started' || run.status === 'running';
-      if (!live && !(run.status === 'starting' && reportsAtLaunch(record)) && !isRead(record)) {
+      if (
+        !live &&
+        !(run.status === 'starting' && reportsAtLaunch(record)) &&
+        !outlivesTheStream(record)
+      ) {
         return 'a run that is not live';
       }
       if (!actsFor(record, run)) return 'an actor that is not the run’s';

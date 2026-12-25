@@ -101,7 +101,7 @@ export interface ChatRun {
   runId: string;
   /** Who acts in it: the record's actor. */
   actor: ComputerRecordActor;
-  /** The run has ended and nothing has replaced it: only a chat's rename still names it. */
+  /** The run has ended and nothing has replaced it: only a chat's rename, and what the work it left running does, still name it. */
   ended?: true;
 }
 

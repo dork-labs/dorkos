@@ -1,10 +1,11 @@
 /**
  * A tool call a computer-side gate refused because the turn is marked, as a
- * `mark_refused` record on the chat's live run (spec
+ * `mark_refused` record on the chat's run, the one that ended last included
+ * until the chat's next turn: work it left running still calls tools (spec
  * `computer-side-starts-alone` §5.5, C23b part 3): the space side writes the
  * `turn.mark_refused` row, naming the run's own agent.
  *
- * The gate's answer never waits on it. With no live run nothing is sent, and
+ * The gate's answer never waits on it. With no run nothing is sent, and
  * that is logged once per chat.
  *
  * @module services/runtimes/shared/policy/mark-refusal-report
@@ -21,8 +22,12 @@ import {
 const MARK_REFUSALS = 'mark-refusals';
 recordProducer(MARK_REFUSALS, ['mark_refused']);
 
-const report = runRecordProducer(MARK_REFUSALS, ['mark_refused'], (line, data) =>
-  logger.warn(line, data)
+const report = runRecordProducer(
+  MARK_REFUSALS,
+  ['mark_refused'],
+  (line, data) => logger.warn(line, data),
+  undefined,
+  { ended: true }
 );
 
 /** A tool's name when it is an id, else its digest: a name can come from anyone's MCP server. */

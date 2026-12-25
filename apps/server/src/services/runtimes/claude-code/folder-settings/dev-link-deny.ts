@@ -34,7 +34,7 @@ import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
 import { readDevLinks } from '../../../marketplace/dev-links/registry.js';
-import { turnSetupHold } from '../../shared/policy/turn-marks-held.js';
+import { turnSetupHold, type StagedLaunch } from '../../shared/policy/turn-marks-held.js';
 import {
   ceilingCarriesOutsider,
   ceilingHoldsForOutsider,
@@ -56,6 +56,7 @@ import {
 type CeilingedSession = Parameters<typeof heldToACeiling>[0] & {
   turnRunId?: string;
   sdkSessionId?: string;
+  staged?: StagedLaunch;
 };
 
 /**
@@ -147,7 +148,11 @@ export function folderHold(session: CeilingedSession, sessionId: string): Folder
   }
   if (session.backgroundPermissionCeiling !== undefined) return 'background';
   // Setup folders: a gate the Outside text switch never lifts (D9).
-  return turnSetupHold({ ids: heldTurnIds(session, sessionId), runId: session.turnRunId });
+  return turnSetupHold({
+    ids: heldTurnIds(session, sessionId),
+    runId: session.turnRunId,
+    staged: session.staged,
+  });
 }
 
 /**

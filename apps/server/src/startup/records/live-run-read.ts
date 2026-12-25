@@ -22,7 +22,7 @@ export function liveRunReadOf(
   storeOf: () => RunStore | undefined
 ): (chatId: string) => ChatRun | undefined {
   return (chatId) => {
-    // An ended run's marker says so: every producer but a chat's rename leaves it alone.
+    // An ended run's marker says so: only a producer that asked for ended runs reports on it.
     const entry = chatTurnRunOf(chatId);
     if (entry === undefined) return undefined;
     const { runId } = entry;

@@ -989,7 +989,7 @@ export class PersistentDispatch {
    *   reaching this refusal at all means the server asked when it should not
    *   have.
    *
-   * Unlike {@link steer}, this takes the `session` and the sender/message options,
+   * Unlike {@link steer}, this takes the `session` and the sender options,
    * because warming a cold session needs the launch plan that a bare
    * {@link DeliverIntoTurnOpts} cannot carry. On the warm fast path they go
    * unused — there is nothing to launch.
@@ -1004,7 +1004,6 @@ export class PersistentDispatch {
    * @param opts - The mode, correlation id, and the neutral context bag
    * @param session - The session record, for a cold warm-up
    * @param senderOpts - The runtime ports a launch needs
-   * @param messageOpts - Per-turn options a launch reads (cwd, settings)
    * @returns Whether the staged message reached the process, and why not when not
    */
   async stage(
@@ -1012,8 +1011,7 @@ export class PersistentDispatch {
     content: string,
     opts: DeliverIntoTurnOpts,
     session: AgentSession,
-    senderOpts: MessageSenderOpts,
-    messageOpts?: MessageOpts
+    senderOpts: MessageSenderOpts
   ): Promise<RuntimeDeliveryResult> {
     const key = this.sessionKeyOf(sessionId);
     const enriched = enrichDeliveredContent(content, opts.additionalContext);
@@ -1035,7 +1033,7 @@ export class PersistentDispatch {
       if (!this.shouldDispatch(key)) {
         return { delivered: false, reason: 'unsupported' };
       }
-      const effectiveCwd = resolveEffectiveCwd(senderOpts, messageOpts);
+      const effectiveCwd = resolveEffectiveCwd(senderOpts);
       try {
         // Warming boots a process in this cwd, so the boundary that gates the
         // turn path gates this too — a staged note is not a reason to start a
@@ -1055,8 +1053,8 @@ export class PersistentDispatch {
           content,
           session,
           opts: senderOpts,
-          ...(messageOpts !== undefined ? { messageOpts } : {}),
           effectiveCwd,
+          staged: true,
         });
       } catch (err) {
         // A credits session with no live token boots nothing, staging included;

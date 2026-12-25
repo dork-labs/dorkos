@@ -6,7 +6,7 @@
  * @module services/runs/records/chat
  */
 import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
-import { agentOfRecord } from './audit.js';
+import { agentOfRecord, folderAgentOfRun } from './audit.js';
 import { portOf, type RecordContext, type RecordPorts } from './ports.js';
 import type { ReadMarkSource } from '../../core/turn-power/mark-record/mark-source.js';
 
@@ -52,7 +52,7 @@ export function writeMark(
     const given = raised.source;
     const source = (given?.kind === 'tool' ? { ...given, kind: 'unknown' } : given) as
       ReadMarkSource | undefined;
-    const agentPath = agentOfRecord(record, ports)?.path;
+    const agentPath = readerHome(record, ports, ctx);
     // What makes a read trusted, or ties it to a room's post, is only this Mac's own to say.
     outsider(chatId, agentPath, ctx.local ? source : claimless(source), raised.callId);
     return true;
@@ -66,13 +66,22 @@ export function writeMark(
   if (raised.mark === 'cleared_read') {
     const clearedRead = portOf(ports, 'clearedRead', kind);
     if (chatId === undefined) return false;
-    clearedRead(chatId, agentOfRecord(record, ports)?.path);
+    clearedRead(chatId, readerHome(record, ports, ctx));
     return true;
   }
   const roomWords = portOf(ports, 'roomWords', kind);
   if (chatId === undefined) return false;
   roomWords(chatId);
   return true;
+}
+
+/** Whose trusted sources and "Outside text" setting a read goes by: its run's agent, else its folder's. */
+function readerHome(
+  record: ComputerRecordOf<'mark_raised'>,
+  ports: RecordPorts,
+  ctx: RecordContext
+): string | undefined {
+  return (agentOfRecord(record, ports) ?? folderAgentOfRun(record, ports, ctx))?.path;
 }
 
 /** A source without what the trusted-source check reads: another computer's read always marks. */

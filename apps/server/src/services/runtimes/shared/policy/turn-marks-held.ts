@@ -8,6 +8,7 @@
  *
  * @module services/runtimes/shared/policy/turn-marks-held
  */
+import type { TurnRules } from '@dorkos/shared/turn-rules';
 import { heldRulesOf } from './turn-chosen-mode.js';
 
 /** A turn, as a gate knows it: every id its chat may go by, and its run. */
@@ -16,6 +17,23 @@ export interface MarkedTurn {
   readonly ids: readonly (string | undefined)[];
   /** The turn's run record (`MessageOpts.runId`). */
   readonly runId: string | undefined;
+  /** Set for a launch that only stages a note, which has no run: read this instead of a held object. */
+  readonly staged?: StagedLaunch;
+}
+
+/** What the space says of a launch with no run ({@link stagedLaunch}). */
+export interface StagedLaunch {
+  /** The rules the chat's next turn would start with; none when the space could not say. */
+  readonly rules: TurnRules | undefined;
+}
+
+/**
+ * The rules one turn, or one launch that only stages a note, is read from right now.
+ *
+ * @param turn - The turn.
+ */
+export function rulesOfTurn(turn: MarkedTurn): TurnRules | undefined {
+  return turn.staged ? turn.staged.rules : heldRulesOf(turn.ids, turn.runId);
 }
 
 /**
@@ -24,7 +42,7 @@ export interface MarkedTurn {
  * @param turn - The turn.
  */
 export function turnIsMarked(turn: MarkedTurn): boolean {
-  return heldRulesOf(turn.ids, turn.runId)?.marks.outsider !== false;
+  return rulesOfTurn(turn)?.marks.outsider !== false;
 }
 
 /**
@@ -34,7 +52,7 @@ export function turnIsMarked(turn: MarkedTurn): boolean {
  * @param turn - The turn.
  */
 export function turnChatReadOutsideWords(turn: MarkedTurn): boolean {
-  const rules = heldRulesOf(turn.ids, turn.runId);
+  const rules = rulesOfTurn(turn);
   return rules === undefined || rules.marks.outsider || rules.outsideText.chatRead;
 }
 
@@ -46,30 +64,28 @@ export function turnChatReadOutsideWords(turn: MarkedTurn): boolean {
  * @param turn - The turn.
  */
 export function turnSetupHold(turn: MarkedTurn): 'mark' | 'note' | undefined {
-  const rules = heldRulesOf(turn.ids, turn.runId);
+  const rules = rulesOfTurn(turn);
   if (rules === undefined || rules.marks.outsider) return 'mark';
   if (rules.outsideText.note) return 'note';
   return rules.outsideText.letThrough ? 'mark' : undefined;
 }
 
-/**
- * Whether a process launched now is launched as a marked turn's. A turn is read from its object
- * ({@link turnIsMarked}). A process started only to stage a note has no run, so its chat answers
- * ({@link chatIsMarkedNow}); the gates of the turn that runs in it later read that turn's own object.
- *
- * @param turn - The launch's turn.
- * @param sessionId - The chat.
- */
-export function launchIsMarked(turn: MarkedTurn, sessionId: string): boolean {
-  return turn.runId === undefined ? chatIsMarkedNow(sessionId) : turnIsMarked(turn);
+/** A process started only to stage a note, as the space is asked about it. */
+export interface StagedLaunchRequest {
+  /** Every id the chat may go by; the one it was addressed by is last. */
+  readonly ids: readonly (string | undefined)[];
+  /** Where the chat stands, for whose identity its tools carry. */
+  readonly cwd: string;
 }
 
-/** What the turn port's holder answers about a chat, handed in at boot. */
+/** What the turn port's holder and the space answer about a chat, handed in at boot. */
 interface TurnMarkReads {
   /** Hears a chat's object take the outsider mark; answers how to stop. */
   watch: (sessionId: string, onMarked: () => void) => () => void;
   /** Whether a chat's words are a marked turn's now: what it holds, else what it last held. */
   chatMarked: (sessionId: string) => boolean;
+  /** The rules the chat's next turn would start with, for a launch with no run. */
+  staged: (launch: StagedLaunchRequest) => Promise<TurnRules | undefined>;
 }
 
 let reads: TurnMarkReads | undefined;
@@ -81,6 +97,19 @@ let reads: TurnMarkReads | undefined;
  */
 export function setTurnMarkReads(next: TurnMarkReads | undefined): void {
   reads = next;
+}
+
+/**
+ * What a process started only to stage a note is launched with. It has no run, so it holds no
+ * object; but the chat's next message runs in it, and a launch one relaunch pin apart from that
+ * message's replaces the process and loses the note (NOTES.md, `toolSurface`). So the space builds
+ * the rules that message would start with. Used for the launch only: nothing holds them, and the
+ * next turn's gates read its own object. With no answer the launch shows no tool and is held.
+ *
+ * @param launch - The chat and where it stands.
+ */
+export async function stagedLaunch(launch: StagedLaunchRequest): Promise<StagedLaunch> {
+  return { rules: await reads?.staged(launch).catch(() => undefined) };
 }
 
 /**

@@ -9,6 +9,7 @@
  *
  * @module startup/runtimes/turn-rules-wiring
  */
+import { raisedRules, type TurnRules } from '@dorkos/shared/turn-rules';
 import {
   setTurnRulesAttach,
   type TurnRulesAttach,
@@ -27,7 +28,10 @@ import {
   type TurnRulesInput,
 } from '../../services/core/turn-power/turn-rules/builder.js';
 import { setTurnRulesReader } from '../../services/runtimes/shared/policy/turn-chosen-mode.js';
-import { setTurnMarkReads } from '../../services/runtimes/shared/policy/turn-marks-held.js';
+import {
+  setTurnMarkReads,
+  type StagedLaunchRequest,
+} from '../../services/runtimes/shared/policy/turn-marks-held.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { onDurableSessionRekey } from '../../services/session/turn-identity/durable-rekey.js';
 import {
@@ -76,6 +80,29 @@ const attachTurn: TurnRulesAttach = async (request) => {
   return holdFollowedTurn({ ...request, ...(tools ? { tools } : {}) });
 };
 
+/**
+ * The rules a chat's next turn would start with, for a process started only to stage a note: built
+ * from the same list and marks, and nothing holds it. Marks under any id the chat goes by count, and
+ * one that cannot be read counts as marked.
+ */
+async function stagedRules({ ids, cwd }: StagedLaunchRequest): Promise<TurnRules> {
+  const known = ids.filter((id): id is string => id !== undefined);
+  const sessionId = known.at(-1)!;
+  const anchor = resolveAgentHome(cwd);
+  const home = homeOf(anchor);
+  const tools = await turnToolList(anchor, sessionId);
+  const now = marksNow(known, home);
+  return raisedRules(
+    buildTurnRules({
+      computerId: 'local',
+      sessionId,
+      ...(home !== undefined ? { home } : {}),
+      ...(tools ? { tools } : {}),
+    }),
+    { ...now, heldTools: [] }
+  );
+}
+
 let stopAliasing: (() => void) | undefined;
 
 /**
@@ -91,6 +118,7 @@ export function wireTurnRules(): { hold: typeof holdFollowedTurn } {
     watch: onTurnRulesMarked,
     // A chat no turn of this process has run in yet (a new one, or after a restart) is the space's to say.
     chatMarked: (chatId) => chatIsMarked(chatId) ?? marksOf(chatId, undefined).outsider === true,
+    staged: stagedRules,
   });
   setLateMarkListener(noteLateMark);
   stopAliasing?.();

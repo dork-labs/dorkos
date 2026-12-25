@@ -216,6 +216,10 @@ sorted; `mcp-tools/tool-surface.ts`) against the instance, and the `toolSurface`
 The five connector tools count, listed on a session-long fact (the runtime has the connector
 boundary and the agent is registered) rather than on the per-turn connector context, so a process
 warmed for a staged note lists what the turn after it lists.
+That process has no run, so no rules object is held for it: the space builds the rules the chat's next
+turn would start with (`stagedLaunch` in `shared/policy/turn-marks-held.ts`), for the launch alone. The
+folder deny rules are read from the same answer, since `permissionsDeny` is a relaunch pin too. A pin
+that differs replaces the process, and the new one resumes from before the note, so the note is lost.
 
 **LIVE-VERIFY, resolved toward relaunch.** `setMcpServers` handed an `sdk` server under the
 SAME name might replace its tool list in place, but no run has shown the CLI doing that, and

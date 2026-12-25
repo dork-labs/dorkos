@@ -81,7 +81,7 @@ import { classifierContextMatcher, isClassifierContextEnabled } from './classifi
 import { buildSystemPromptAppend } from './context-builder.js';
 import { toolDocGates } from './tool-doc-gates.js';
 import { createCanUseTool, handleElicitation } from './interactive-handlers.js';
-import { launchIsMarked } from '../../shared/policy/turn-marks-held.js';
+import { stagedLaunch, turnIsMarked } from '../../shared/policy/turn-marks-held.js';
 import { turnShownTools } from '../../shared/policy/turn-tools-held.js';
 import { prepareClaudeLaunchPermission } from '../tool-turn/launch-permission.js';
 import { resolveThinkingOptions } from './thinking-config.js';
@@ -151,6 +151,8 @@ export async function resolveLaunch(args: {
   opts: MessageSenderOpts;
   messageOpts?: MessageOpts;
   effectiveCwd: string;
+  /** The launch only stages a note: it has no run, whatever run the session last had. */
+  staged?: true;
 }): Promise<ResolvedLaunch> {
   const { sessionId, content, session, opts, messageOpts, effectiveCwd } = args;
   const statusEvents: StreamEvent[] = [];
@@ -242,9 +244,16 @@ export async function resolveLaunch(args: {
   // D15) and what its level refuses (member-checks §7.4), as the space computed
   // both for this run (`shared/policy/turn-tools-held.ts`). The list and the one
   // context line per Blocked area come from one answer, so the prompt never names
-  // an area the tools disagree with. A launch with no run is shown no DorkOS tool.
+  // an area the tools disagree with. A launch that only stages a note asks for what the
+  // chat's next turn would be shown, so that turn keeps the process and the note.
   const resolveIdentity = inSessionIdentity(toolIdentity);
-  const heldTurn = { ids: [session.sdkSessionId, sessionId], runId: session.turnRunId };
+  const ids = [session.sdkSessionId, sessionId];
+  const staged = args.staged
+    ? await stagedLaunch({ ids, cwd: session.cwd ?? effectiveCwd })
+    : undefined;
+  const heldTurn = { ids, runId: session.turnRunId, staged };
+  // The session as this launch's folder rules read it.
+  const launching = staged ? { ...session, staged } : session;
   const shown = turnShownTools(heldTurn);
   // The four switchable tool-doc blocks follow the same resolution: a Blocked
   // area's docs go with its tools.
@@ -546,7 +555,7 @@ export async function resolveLaunch(args: {
   // This turn's folder grants, merged into the same settings object, and the CLAUDE.md variable
   // stripped from the env (spec `agent-home-desk` §4.2). Throws on an invalid set, before launch.
   const outsideChecks = turnOutsideChecks(session, sessionId);
-  const marked = launchIsMarked(heldTurn, sessionId);
+  const marked = turnIsMarked(heldTurn);
   const turnGrants = marked ? undefined : messageOpts?.additionalDirectories;
   // None for a marked turn (DOR-2956), whatever a caller passed: a grant widens what the turn may
   // touch, which a mark still holds back (Security, #3280); every later step takes `turnGrants`.
@@ -555,7 +564,7 @@ export async function resolveLaunch(args: {
   const ownFolder = await prepareOwnFolder(sdkOptions, {
     home: turnAgentPath ?? undefined,
     turnMode: effectivePermissionMode,
-    session,
+    session: launching,
     sessionId,
     accountRoot,
     grants: turnGrants,
@@ -576,7 +585,7 @@ export async function resolveLaunch(args: {
   // trust (DOR-3068); a marked or ceilinged turn is kept out of its own too.
   // A held turn is kept out of every dev-linked folder too, whose edits run with no click (DOR-4896).
   await applyLaunchHeldFolderDeny(sdkOptions, {
-    session,
+    session: launching,
     sessionId,
     agentHome: turnAgentPath ?? undefined,
     registry: opts.meshCore,

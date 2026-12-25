@@ -50,6 +50,8 @@ import {
   copyCaptureMarks,
   type RecordedTurn,
   type RecordedTurnView,
+  markedNow,
+  stricterTurn,
 } from './handoff-transfer-capture.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { noteTurnHold } from './continuation-hold.js';
@@ -66,7 +68,7 @@ import {
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 
-import { advanceTurnSerial, aliasTurnSerial } from './turn-serials.js';
+import { advanceTurnSerial, aliasTurnSerial, isLaterTurn, turnsAtStart } from './turn-serials.js';
 import { recordTurnStartMarks } from './mark-record/mark-record.js';
 import { readLeavesTurnUnmarked } from './mark-record/unmarked-reads.js';
 import { noteCarriedStart } from './carried-sources.js';
@@ -360,10 +362,7 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
       record.capture.marks === null
         ? null
         : copyCaptureMarks(mergeMarks(record.capture.marks, marks));
-    remember(turnLevels, sessionId, {
-      level: withMarks(record.level, marks),
-      capture: record.capture,
-    });
+    remember(turnLevels, sessionId, markedNow(record, marks));
   }
   const handOff = handOffLevels.get(sessionId);
   if (handOff !== undefined) remember(handOffLevels, sessionId, withMarks(handOff, marks));
@@ -420,7 +419,7 @@ export function markRunningTurnOutsider(
         record.capture.marks === null
           ? null
           : copyCaptureMarks(mergeMarks(record.capture.marks, marks));
-      remember(turnLevels, id, { level: withMarks(record.level, marks), capture: record.capture });
+      remember(turnLevels, id, markedNow(record, marks));
     }
     const handOff = handOffLevels.get(id);
     if (handOff !== undefined) remember(handOffLevels, id, withMarks(handOff, marks));
@@ -528,12 +527,19 @@ export function entryHeldToDefault(entryId: string, roomId?: string): boolean {
  * Carry a conversation's level to the id a runtime renamed it to mid-turn, so
  * a post made under the new id finds the turn it belongs to.
  *
+ * A chat still sent under its first id reports the rename on every turn. The later turn's level
+ * then replaces the one the new id holds, as a turn sent under the new id would, but only when the
+ * space's own serials say it is a later turn of the same chat, sent after every mark the new id
+ * holds. Anything else, a late report or another chat's id, only makes the new id stricter: a
+ * rename never lifts a limit or a mark by itself (Security B3).
+ *
  * @param from - The id the turn was sent under.
  * @param to - The id the runtime renamed the session to.
  */
 export function aliasTurnLevel(from: string, to: string): void {
   const record = turnLevels.get(from);
   const target = turnLevels.get(to);
+  const later = target === undefined || isLaterTurn(record?.turns, target.turns);
   if (record !== undefined && from !== to) {
     if (target !== undefined && target.capture !== record.capture) {
       // Any distinct target needs positive ownership equivalence; ineligible/absent
@@ -541,22 +547,20 @@ export function aliasTurnLevel(from: string, to: string): void {
       target.capture.eligible = false;
       record.capture.eligible = false;
     }
-    // Only ever stricter: a rename never lifts a limit or a mark the new id holds (Security B3).
-    const level = target ? stricterLevel(target.level, record.level) : record.level;
-    remember(turnLevels, to, { level, capture: record.capture });
+    remember(turnLevels, to, later ? { ...record } : stricterTurn(record, target));
   }
   noteCarriedOutsider(from, to, record?.level);
   turnStarts.aliasTurnStart(from, to);
   turnStarts.aliasChainOrigin(from, to);
   const handOff = handOffLevels.get(from);
   if (handOff !== undefined && from !== to) {
-    const theirs = handOffLevels.get(to);
+    const theirs = later ? undefined : handOffLevels.get(to);
     remember(handOffLevels, to, theirs ? stricterLevel(theirs, handOff) : handOff);
   }
   if (strangerHeld.has(from) && from !== to) strangerHeld.add(to);
   aliasTurnSerial(from, to);
   // Like the level: only a turn this process recorded under `from` replaces what `to` holds.
-  if (record !== undefined) aliasChosenTurn(from, to);
+  if (record !== undefined) aliasChosenTurn(from, to, later);
   // The room turn's outside words go with it, or every check reading the new id sees none (DOR-4023).
   aliasRoomTurnWords(from, to);
   followTurnRename(from, to);
@@ -833,6 +837,7 @@ function recordLevels(
           const recorded = turnLevels.get(sessionId);
           if (recorded?.level === level) {
             recorded.capture.serial = serial;
+            recorded.turns = turnsAtStart(primaryOf(sessionId), serial);
             recorded.capture.eligible = recorded.capture.marks !== null;
           }
           return start(sessionId, content, opts);

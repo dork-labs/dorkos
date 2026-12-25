@@ -12,12 +12,15 @@ import {
   entryLevelOf,
   lastTurnLevelOf,
   aliasTurnLevel,
+  markRunningTurn,
+  markRunningTurnOutsider,
   noteEntryHeldToDefault,
   noteEntryLevel,
   postLevelFor,
   recordTurnLevels,
   TURN_LEVEL_MEMORY,
 } from '../turn-levels.js';
+import { linkSessionId } from '../../../session/resolution/session-key-registry.js';
 import { ceilingForEntries, ceilingForEntry } from '../../../rooms/limits/turn-ceiling.js';
 import {
   ceilingForContinuation,
@@ -124,6 +127,63 @@ describe('the level a turn runs at', () => {
     for (let i = 0; i <= TURN_LEVEL_MEMORY; i += 1) await send(runtime, `${prefix}-${i}`);
     expect(lastTurnLevelOf(`${prefix}-0`)).toBeUndefined();
     expect(lastTurnLevelOf(`${prefix}-${TURN_LEVEL_MEMORY}`)).toEqual(DEFAULT);
+  });
+});
+
+describe('a chat still sent under its first id, reported renamed on every turn (Security B3)', () => {
+  const MARKED: MessageOpts = { permissionCeiling: 'runtime-default' };
+  /** The chat's first and second id, after a marked first turn that was renamed. */
+  async function markedThenRenamed() {
+    const [sent, canonical] = [fresh('sent'), fresh('canonical')];
+    const runtime = wrapped({ [sent]: 'bypassPermissions', [canonical]: 'bypassPermissions' });
+    await send(runtime, sent, MARKED);
+    aliasTurnLevel(sent, canonical);
+    expect(lastTurnLevelOf(canonical)).toEqual(DEFAULT_OUTSIDER);
+    return { sent, canonical, runtime };
+  }
+
+  it('gives the new id a clean later turn’s level', async () => {
+    const { sent, canonical, runtime } = await markedThenRenamed();
+    await send(runtime, sent);
+    aliasTurnLevel(sent, canonical);
+    expect(lastTurnLevelOf(canonical)).toEqual(FULL);
+  });
+
+  it('never clears a newer turn’s mark with a late report of an older one', async () => {
+    const [sent, canonical] = [fresh('sent'), fresh('canonical')];
+    const runtime = wrapped({ [sent]: 'bypassPermissions', [canonical]: 'bypassPermissions' });
+    await send(runtime, sent);
+    aliasTurnLevel(sent, canonical);
+    linkSessionId(sent, canonical);
+    await send(runtime, canonical, MARKED);
+    aliasTurnLevel(sent, canonical);
+    expect(lastTurnLevelOf(canonical)).toEqual(DEFAULT_OUTSIDER);
+  });
+
+  it('never clears a mark that landed on the new id after the later turn started', async () => {
+    const { sent, canonical, runtime } = await markedThenRenamed();
+    await send(runtime, sent);
+    // Both kinds land on the id in hand; nothing told the old id.
+    markRunningTurnOutsider(canonical);
+    markRunningTurn(canonical, { teammate: [{ roomId: 'r', authorId: 'a' }] });
+    aliasTurnLevel(sent, canonical);
+    aliasTurnLevel(sent, canonical);
+    expect(lastTurnLevelOf(canonical)).toMatchObject({
+      outsider: true,
+      teammate: [{ roomId: 'r', authorId: 'a' }],
+    });
+  });
+
+  it('never clears another chat’s mark, or one a carry left on the new id', async () => {
+    const { canonical, runtime } = await markedThenRenamed();
+    const other = fresh('other');
+    await send(runtime, other);
+    aliasTurnLevel(other, canonical);
+    expect(lastTurnLevelOf(canonical)?.outsider).toBe(true);
+    // The merge is of two chats now: no later turn of either replaces it by a rename.
+    await send(runtime, other);
+    aliasTurnLevel(other, canonical);
+    expect(lastTurnLevelOf(canonical)?.outsider).toBe(true);
   });
 });
 

@@ -32,6 +32,7 @@ import {
   type ComputerRecordOf,
 } from '@dorkos/shared/computer-records';
 import type { UserConfig } from '@dorkos/shared/config-schema';
+import { runAgentForDisplay } from '@dorkos/shared/run-schemas';
 import {
   cleanFacts,
   cleanResourceId,
@@ -278,10 +279,51 @@ function actsForAgentlessRun(record: ComputerRecord, { run }: RecordContext): bo
 }
 
 /**
+ * The agent whose folder an agentless run's chat runs in, by this Mac's own record of the chat
+ * (`RecordPorts.chatFolderAgent`), for this Mac's own record. An owner's chat in an agent's folder
+ * runs as nobody, and its reads and lines still go by that agent, as they did when the launch passed
+ * its home. `undefined` for a run with an agent, another computer's record, or a chat in no agent's
+ * folder.
+ *
+ * @param record - A checked record.
+ * @param ports - The registered ports.
+ * @param ctx - The run it was checked against, and whether it came from this Mac's own sink.
+ */
+export function folderAgentOfRun(
+  record: ComputerRecord,
+  ports: RecordPorts,
+  ctx: RecordContext
+): ReturnType<NonNullable<RecordPorts['chatFolderAgent']>> {
+  if (ctx.local !== true || !ctx.run || !actsForAgentlessRun(record, ctx)) return undefined;
+  return ports.chatFolderAgent?.(ctx.run.sessionId);
+}
+
+/**
+ * What an agentless run's line calls its actor: the agent whose folder it runs in, by the run's own
+ * row, or by its chat's while the run is still starting. A label only: it decides nothing.
+ */
+function folderLabel(
+  record: ComputerRecord,
+  ports: RecordPorts,
+  ctx: RecordContext
+): { agentPath?: string; agentName?: string } {
+  const shown = ctx.run ? runAgentForDisplay(ctx.run) : null;
+  const byRun = shown !== null ? ports.agentOf?.(shown) : undefined;
+  const byChat = folderAgentOfRun(record, ports, ctx);
+  const named = byRun ?? byChat;
+  const agentName = named?.displayName ?? named?.name;
+  return {
+    ...(byChat ? { agentPath: byChat.path } : {}),
+    ...(agentName !== undefined ? { agentName } : {}),
+  };
+}
+
+/**
  * One Full-autonomy action's Activity line, by the record's agent, called
  * what a person named it (`displayName`), else its name. A runtime may act
  * only on its own run that has no agent, as the space's run record says: the
- * line then reads "An agent", never a person.
+ * line is then called by the agent whose folder it runs in, else "An agent",
+ * never a person.
  *
  * @param record - The checked record; its chat is the action's chat.
  * @param ports - The registered ports.
@@ -306,7 +348,9 @@ export function writeFullAction(
     did,
     limit,
     ...(action.summary !== undefined ? { summary } : {}),
-    ...(agent ? { agentPath: agent.path, agentName: agent.displayName ?? agent.name } : {}),
+    ...(agent
+      ? { agentPath: agent.path, agentName: agent.displayName ?? agent.name }
+      : folderLabel(record, ports, ctx)),
     ...(chatId !== undefined ? { sessionId: chatId } : {}),
   });
   return true;

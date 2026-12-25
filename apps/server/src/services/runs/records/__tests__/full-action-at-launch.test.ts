@@ -110,6 +110,27 @@ describe('a Full line on a run with no agent (Security B1)', () => {
     expect(written).not.toHaveProperty('agentPath');
   });
 
+  it('is called by the agent whose folder its run ran in, which it still does not act as', () => {
+    const run = runOf('chat-in-a-folder', 'started', null);
+    db.update(turnRuns).set({ folderAgentId: AGENT }).where(eq(turnRuns.id, run.id)).run();
+    const record = { ...line('started'), runId: run.id, chatId: run.sessionId, actor: runtime };
+    expect(write(record as ComputerRecord)).toBe(true);
+    expect(fullAction).toHaveBeenCalledWith(expect.objectContaining({ agentName: 'Demo' }));
+    // The folder never lets a record act as that agent.
+    const asAgent = { ...record, actor: { kind: 'agent', agentId: AGENT } };
+    expect(write(asAgent as ComputerRecord)).toBe(false);
+  });
+
+  it('is called by its chat’s own folder record while the launch is still starting', () => {
+    setRecordPorts({ chatFolderAgent: () => ({ name: 'demo', path: '/agents/demo' }) });
+    const run = runOf('chat-starting', 'starting', null);
+    const record = { ...line('started'), runId: run.id, chatId: run.sessionId, actor: runtime };
+    expect(write(record as ComputerRecord)).toBe(true);
+    expect(fullAction).toHaveBeenCalledWith(
+      expect.objectContaining({ agentName: 'demo', agentPath: '/agents/demo' })
+    );
+  });
+
   it('is refused on a run that has an agent, and from another runtime', () => {
     expect(write({ ...line('started'), actor: runtime } as ComputerRecord)).toBe(false);
     const run = runOf('chat-other-runtime', 'started', null);

@@ -198,13 +198,17 @@ export function otherAgentsExtensionsDenyRules(
  * raise, which a mark still holds back (Security S1 on #3280). It lowers
  * nothing else.
  *
- * @param session - The session's ceilings, its run and the runtime's id once known.
+ * @param session - The session's ceilings, its run or staged launch, and the runtime's id once known.
  * @param sessionId - The launching session.
  * @param ownHome - The turn's agent's home, when it runs as one.
  * @returns The home to leave writable, or undefined for none.
  */
 export function ownExtensionsWritable(
-  session: Parameters<typeof heldToACeiling>[0] & { turnRunId?: string; sdkSessionId?: string },
+  session: Parameters<typeof heldToACeiling>[0] & {
+    turnRunId?: string;
+    sdkSessionId?: string;
+    staged?: StagedLaunch;
+  },
   sessionId: string,
   ownHome: string | undefined
 ): string | undefined {
@@ -212,7 +216,11 @@ export function ownExtensionsWritable(
   // The outsider mark or the outside-words note, as every held-folder rule reads it (DOR-5023,
   // `folderHold` in `dev-link-deny.ts`): the mark alone let a turn with only the note write here.
   // The extensions folder is a gate the Outside text switch never lifts (D9).
-  const held = turnSetupHold({ ids: [session.sdkSessionId, sessionId], runId: session.turnRunId });
+  const held = turnSetupHold({
+    ids: [session.sdkSessionId, sessionId],
+    runId: session.turnRunId,
+    staged: session.staged,
+  });
   return held === undefined ? ownHome : undefined;
 }
 

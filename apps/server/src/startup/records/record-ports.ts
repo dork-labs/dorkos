@@ -12,7 +12,10 @@
  */
 import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
-import { chatAgentStateOf } from '../../services/core/agent-identity/session-agent.js';
+import {
+  chatAgentStateOf,
+  sessionAgentOf,
+} from '../../services/core/agent-identity/session-agent.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
 import { recordFullAction } from '../../services/core/turn-power/full-autonomy.js';
 import { accountAdvisorOwner } from '../../services/core/usage/account-advisor.js';
@@ -104,6 +107,21 @@ export function chatAgentOf(db: Db, chatId: string): 'agent' | 'none' | 'unknown
     return state.kind === 'nobody' ? 'none' : 'unknown';
   } catch {
     return 'unknown';
+  }
+}
+
+/**
+ * The home of the agent whose folder a chat runs in, from the chat's own session record
+ * ({@link chatAgentOf}'s `'agent'`), or `undefined` when it names none or cannot be read.
+ *
+ * @param db - The DorkOS database.
+ * @param chatId - The chat.
+ */
+function chatHomeOf(db: Db, chatId: string): string | undefined {
+  try {
+    return sessionAgentOf(db, chatId);
+  } catch {
+    return undefined;
   }
 }
 
@@ -287,6 +305,12 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
         : undefined;
     },
     chatAgent: (chatId) => chatAgentOf(db, chatId),
+    chatFolderAgent: (chatId) => {
+      const home = chatHomeOf(db, chatId);
+      if (home === undefined) return undefined;
+      const { name, displayName } = meshCore()?.getByPath(home) ?? {};
+      return { path: home, ...(name ? { name } : {}), ...(displayName ? { displayName } : {}) };
+    },
     notice: writeComputerNotice,
     configWrite: logConfigWrite,
     audit: (input) => recordAudit(input) !== undefined,

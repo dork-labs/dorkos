@@ -97,6 +97,12 @@ export interface RecordPorts {
    * from this Mac's own sink (C11 K5, Security S-A on C13-3, `agentless.ts`).
    */
   chatAgent?: (chatId: string) => ChatAgentState;
+  /**
+   * The agent whose folder the chat runs in, by the space's own record of the chat, for a run that
+   * names no agent: whose trusted sources and "Outside text" setting its reads go by, and what its
+   * Activity line calls it. Never the record's word, and never who the run acts as.
+   */
+  chatFolderAgent?: (chatId: string) => (Partial<RecordAgent> & { path: string }) | undefined;
   /** The agent directory: a record's agent actor by its id, or `undefined` when unknown. */
   agentOf?: (agentId: string) => RecordAgent | undefined;
   /** The Activity feed. */

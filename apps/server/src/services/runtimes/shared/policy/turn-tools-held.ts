@@ -10,8 +10,7 @@
  */
 import { PERMISSION_AREA_IDS, type PermissionAreaId } from '@dorkos/shared/permissions';
 import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
-import { heldRulesOf } from './turn-chosen-mode.js';
-import type { MarkedTurn } from './turn-marks-held.js';
+import { rulesOfTurn, type MarkedTurn } from './turn-marks-held.js';
 
 /** A test for a tool name. Not a set: a missing list hides names nobody can enumerate. */
 export type ToolNameTest = Pick<ReadonlySet<string>, 'has'>;
@@ -55,10 +54,10 @@ export function shownTools(tools: Omit<TurnRulesTools, 'held'> | undefined): Sho
 }
 
 /**
- * What a turn is shown, from the object it holds.
+ * What a turn is shown, from the object it holds, or a staged launch from what the space said.
  *
  * @param turn - The turn.
  */
 export function turnShownTools(turn: MarkedTurn): ShownTools {
-  return shownTools(heldRulesOf(turn.ids, turn.runId)?.tools);
+  return shownTools(rulesOfTurn(turn)?.tools);
 }
