@@ -110,7 +110,53 @@ describe('on both doors', () => {
       expect(res.status).toBe(403);
       expect(res.body.heldActionId).toBeUndefined();
     }
+    // By id, trusting a source meets its own front-door bar before the mount's network line.
+    const byId = await bothDoors(row, 'lan')[1]!();
+    expect(byId.body).toMatchObject(
+      'source' in row[3]
+        ? {
+            code: 'operator_only',
+            detail: 'Change which sources DorkOS trusts on the computer DorkOS runs on.',
+          }
+        : { code: 'not_from_network' }
+    );
     expect(row[4]).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['enable_extension', 'extension_installed', 'Installed extension Northwind Tool'],
+    ['disable_extension', 'extension_removed', 'Removed extension Northwind Tool'],
+    [
+      'revoke_run_approval',
+      'extension_updated',
+      'Stopped Northwind Tool from running code inside DorkOS',
+    ],
+    ['trust_source', 'extension_updated', 'Trusted every extension from northwind/tools'],
+    [
+      'stop_trusting_source',
+      'extension_updated',
+      'Stopped trusting every extension from northwind/tools',
+    ],
+  ] as const)('%s records one Activity row, as the person', async (name, event, summary) => {
+    const row = door(name);
+    const source = 'source' in row[3] ? row[3].source : undefined;
+    for (const ask of bothDoors(row)) {
+      emit.mockClear();
+      broadcastReloaded.mockClear();
+      expect((await settle(ask)).status).toBe(200);
+      expect(emit).toHaveBeenCalledExactlyOnceWith({
+        actorType: 'user',
+        actorLabel: 'You',
+        category: 'config',
+        eventType: `config.${event}`,
+        resourceType: 'extension',
+        resourceId: source ?? 'northwind-tool',
+        resourceLabel: source ?? 'Northwind Tool',
+        summary,
+      });
+      // Open windows reload a mini app that changed; a source alone changes none.
+      expect(broadcastReloaded.mock.calls).toEqual(source ? [] : [[['northwind-tool']]]);
+    }
   });
 
   it.each([

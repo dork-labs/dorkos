@@ -76,13 +76,19 @@ function riskInputs() {
   };
 }
 
+const emit = vi.fn(async () => undefined);
+const broadcastReloaded = vi.fn();
+
 function app() {
   // Both are on the capability mount (DOR-4978): the list, and `extensions.move_out`.
   return target.mount(
     honoGroupListener([
       {
         path: '/',
-        routes: extensionDoorRoutes({ listRecords: () => records, reload }, { dorkHome }),
+        routes: extensionDoorRoutes(
+          { listRecords: () => records, reload },
+          { dorkHome, broadcastReloaded, activity: { emit } as never }
+        ),
       },
     ])
   );
@@ -98,6 +104,8 @@ beforeEach(() => {
   records = [record('social-queue', folder)];
   setStepUpExtensionRiskInputs(riskInputs);
   reload.mockClear();
+  emit.mockClear();
+  broadcastReloaded.mockClear();
 });
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
@@ -129,6 +137,21 @@ describe('POST /api/extensions/:id/move-out', () => {
       true
     );
     expect(reload).toHaveBeenCalledTimes(1);
+    expect(res.body).toEqual({
+      ok: true,
+      movedTo: path.join(dorkHome, 'extensions', 'social-queue'),
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith({
+      actorType: 'user',
+      actorLabel: 'You',
+      category: 'config',
+      eventType: 'config.extension_moved',
+      resourceType: 'extension',
+      resourceId: 'social-queue',
+      resourceLabel: 'Social queue',
+      summary: 'Moved Social queue out of dorkos-marketing’s folder',
+    });
+    expect(broadcastReloaded).toHaveBeenCalledExactlyOnceWith(['social-queue']);
   });
 
   it('refuses an agent, and moves nothing', async () => {

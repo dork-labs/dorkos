@@ -319,6 +319,35 @@ describe('who may turn an extension on or off', () => {
     });
   });
 
+  describe('a program with a key, login off', () => {
+    const KEY = 'Bearer made-up-key';
+
+    it('CANNOT turn one on: that also asks for the owner at the front door', async () => {
+      const res = await request(fixtureServer)
+        .put('/api/extensions/my-ext/enabled')
+        .set('Authorization', KEY)
+        .send({});
+
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        code: 'operator_only',
+        detail: 'Only the owner can change which extensions run, in the app.',
+      });
+      expect(manager.enable).not.toHaveBeenCalled();
+      expect(emitted).toEqual([]);
+    });
+
+    it('turns one off, the documented residual, recorded as it always was', async () => {
+      const res = await request(fixtureServer)
+        .delete('/api/extensions/my-ext/enabled')
+        .set('Authorization', KEY)
+        .send({});
+
+      expect(res.status).toBe(200);
+      expect(emitted).toMatchObject([{ actorType: 'user', actorLabel: 'You' }]);
+    });
+  });
+
   describe('a person in the app', () => {
     it('turns an extension on with one click while login is off', async () => {
       const res = await request(fixtureServer).put('/api/extensions/my-ext/enabled').send({});

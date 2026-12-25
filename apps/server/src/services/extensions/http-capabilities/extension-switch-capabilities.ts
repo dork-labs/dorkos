@@ -23,8 +23,9 @@
  * whether that extension exists is answered once the person confirmed.
  *
  * Every refusal is the hand route's own sentence ({@link ownRefusals}); the id it
- * names is the one the input schema accepted. Activity names the person: the
- * bar let no agent through.
+ * names is the one the input schema accepted. Activity names the person, as the
+ * hand routes did for any caller with no agent header: the bar lets no agent
+ * through, and with login off a program with a key reads as the person here.
  *
  * @module services/extensions/http-capabilities/extension-switch-capabilities
  */
