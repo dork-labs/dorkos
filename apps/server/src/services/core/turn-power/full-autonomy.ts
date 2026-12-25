@@ -280,17 +280,18 @@ export interface FullAction {
    */
   summary?: string;
   /**
-   * The whole sentence for a change DorkOS found afterwards and can't say who made. The row is then
-   * DorkOS's own, like {@link recordSetupObservation}'s, and names no agent or chat as its source.
+   * The whole sentence for something DorkOS noticed itself and can't put down to an agent. The row
+   * is then DorkOS's own, like {@link recordSetupObservation}'s, and names no agent or chat as its
+   * source.
    */
-  unseen?: string;
+  byDorkOS?: string;
   /** Extra facts for the row, never secrets and never command text. */
   facts?: Record<string, unknown>;
 }
 
 /** The Activity row for one {@link FullAction}. */
 function fullActionRow(action: FullAction): Parameters<ActivityService['emit']>[0] {
-  if (action.unseen) {
+  if (action.byDorkOS) {
     return {
       actorType: 'system',
       actorLabel: 'DorkOS',
@@ -299,7 +300,7 @@ function fullActionRow(action: FullAction): Parameters<ActivityService['emit']>[
       resourceType: 'action',
       resourceId: action.actionId,
       resourceLabel: action.did,
-      summary: action.unseen,
+      summary: action.byDorkOS,
       metadata: {
         ...action.facts,
         actionId: action.actionId,

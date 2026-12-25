@@ -36,7 +36,24 @@ let rows: ActivityItem[];
 /** How many of the next writes fail, as a locked database would. */
 let failing: number;
 const watch = () => ({ home, agentName: 'Media Manager', sessionId: 'chat-1' });
-const did = () => rows.map((row) => row.resourceLabel);
+const STARTED = 'started watching folder setup';
+/** Every row but the one a first look writes. */
+const changes = () => rows.filter((row) => row.resourceLabel !== STARTED);
+const did = () => changes().map((row) => row.resourceLabel);
+/** The row for a first look, by DorkOS. */
+const startedRow = (agentPath: string) =>
+  expect.objectContaining({
+    eventType: 'agent.setup_changed',
+    resourceId: 'files.own-folder',
+    actorType: 'system',
+    actorId: null,
+    actorLabel: 'DorkOS',
+    summary:
+      'DorkOS started watching Media Manager’s folder setup. Earlier changes may not be listed.',
+    resourceLabel: STARTED,
+    linkPath: null,
+    metadata: expect.objectContaining({ agentPath }),
+  });
 
 function write(rel: string, body: string): void {
   const file = path.join(home, rel);
@@ -73,9 +90,24 @@ afterEach(() => {
 });
 
 describe('noteOwnFolderChanges', () => {
-  it('only remembers the first look', async () => {
+  it('says once that it started watching, at the first look whose line is saved', async () => {
+    failing = 1;
     await noteOwnFolderChanges(watch(), 'launch');
     expect(rows).toEqual([]);
+    write('.mcp.json', '{}');
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    await noteOwnFolderChanges(watch(), 'launch');
+    expect(rows).toEqual([startedRow(home)]);
+  });
+
+  it('calls it an agent’s folder when the agent has no name', async () => {
+    await noteOwnFolderChanges({ home, sessionId: 'chat-1' }, 'launch');
+    write('.mcp.json', '{}');
+    await noteOwnFolderChanges({ home, sessionId: 'chat-1' }, 'launch');
+    expect(rows.map((row) => row.summary)).toEqual([
+      'DorkOS started watching an agent’s folder setup. Earlier changes may not be listed.',
+      'An agent’s folder setup changed. DorkOS can’t tell who changed it.',
+    ]);
   });
 
   it('keeps separate setup selections in one home and recognizes its other spelling', async () => {
@@ -85,19 +117,20 @@ describe('noteOwnFolderChanges', () => {
       observeOwnFolder(
         { home: at, sessionId: 'chat-1' },
         ['other.txt'],
-        async (changed) => other.push(changed) > 0
+        'launch',
+        async ({ changed }) => other.push(changed) > 0
       );
     fs.symlinkSync(home, alias, 'junction');
     write('.mcp.json', '{}');
     write('other.txt', 'before');
     await noteOwnFolderChanges(watch(), 'launch');
     await lookAtOther(alias);
-    expect(other).toEqual([]);
+    expect(other).toEqual([[]]);
     write('other.txt', 'after');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(rows).toEqual([]);
+    expect(changes()).toEqual([]);
     await lookAtOther(home);
-    expect(other).toEqual([['other.txt']]);
+    expect(other).toEqual([[], ['other.txt']]);
     fs.rmSync(path.join(home, '.mcp.json'));
     await noteOwnFolderChanges(watch(), 'turn-end');
     expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
@@ -108,7 +141,7 @@ describe('noteOwnFolderChanges', () => {
     write('.claude/hooks/source-guard.py', 'print(1)');
     write('.claude/settings.json', '{"hooks":{}}');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(rows).toEqual([
+    expect(changes()).toEqual([
       expect.objectContaining({
         eventType: 'agent.full_action',
         resourceId: 'files.own-folder',
@@ -126,10 +159,10 @@ describe('noteOwnFolderChanges', () => {
     write('.mcp.json', '{}');
     failing = 1;
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(rows).toEqual([]);
+    expect(changes()).toEqual([]);
     await noteOwnFolderChanges(watch(), 'launch');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+    expect(did()).toEqual(['folder setup changed: .mcp.json']);
   });
 
   it('keeps a change seen before startup hands in the writer, or whose writer throws', async () => {
@@ -152,15 +185,42 @@ describe('noteOwnFolderChanges', () => {
       noteOwnFolderChanges(watch(), 'turn-end'),
       noteOwnFolderChanges({ ...watch(), sessionId: 'chat-2' }, 'launch'),
     ]);
-    expect(rows).toHaveLength(1);
+    expect(changes()).toHaveLength(1);
   });
 
-  it('logs a change made between turns at the next launch, then nothing while it holds still', async () => {
+  it('names no agent for a change found at a launch, and the agent for one its turn made', async () => {
     await noteOwnFolderChanges(watch(), 'turn-end');
     write('.mcp.json', '{"mcpServers":{}}');
-    await noteOwnFolderChanges(watch(), 'launch');
-    await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(did()).toEqual(['changed its own folder setup: .mcp.json']);
+    // The line is not saved at the launch, so the turn's end finds the change: still not the agent's.
+    failing = 1;
+    await noteOwnFolderChanges({ ...watch(), sessionId: 'chat-2' }, 'launch');
+    await noteOwnFolderChanges({ ...watch(), sessionId: 'chat-2' }, 'turn-end');
+    write('.mcp.json', '{}');
+    await noteOwnFolderChanges({ ...watch(), sessionId: 'chat-3' }, 'launch');
+    write('.claude/settings.json', '{"hooks":{}}');
+    await noteOwnFolderChanges({ ...watch(), sessionId: 'chat-3' }, 'turn-end');
+    const byDorkOS = (lastLookSessionId: string) =>
+      expect.objectContaining({
+        eventType: 'agent.setup_changed',
+        actorType: 'system',
+        actorId: null,
+        actorLabel: 'DorkOS',
+        summary: 'Media Manager’s folder setup changed. DorkOS can’t tell who changed it.',
+        resourceLabel: 'folder setup changed: .mcp.json',
+        linkPath: null,
+        metadata: expect.objectContaining({ agentPath: home, lastLookSessionId }),
+      });
+    expect(changes()).toEqual([
+      byDorkOS('chat-1'),
+      byDorkOS('chat-2'),
+      expect.objectContaining({
+        actorType: 'agent',
+        actorId: home,
+        resourceLabel: 'changed its own folder setup: .claude/settings.json',
+        metadata: expect.objectContaining({ sessionId: 'chat-3' }),
+      }),
+    ]);
+    expect(changes()[0]!.metadata).not.toHaveProperty('sessionId');
   });
 
   it('logs a removed file, and names at most five', async () => {
@@ -193,13 +253,13 @@ describe('after a restart', () => {
     restart();
     failing = 1;
     await look();
-    expect(rows).toEqual([]);
+    expect(changes()).toEqual([]);
     // The line was not saved, so the next look finds the change again and still can't tell who.
     await look();
     restart();
     await noteChangesSinceLastRun();
     await noteOwnFolderChanges(watch(), 'launch');
-    expect(rows).toEqual([
+    expect(changes()).toEqual([
       expect.objectContaining({
         eventType: 'agent.setup_changed',
         actorType: 'system',
@@ -214,7 +274,7 @@ describe('after a restart', () => {
       }),
     ]);
     // The audit log takes a row's chat as the source of the action.
-    expect(rows[0]!.metadata).not.toHaveProperty('sessionId');
+    expect(changes()[0]!.metadata).not.toHaveProperty('sessionId');
   });
 
   it('names the agent again for a change after this run’s first look', async () => {
@@ -223,7 +283,7 @@ describe('after a restart', () => {
     await noteChangesSinceLastRun();
     write('.mcp.json', '{}');
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(rows).toEqual([
+    expect(changes()).toEqual([
       expect.objectContaining({
         actorType: 'agent',
         actorId: home,
@@ -270,7 +330,7 @@ describe('after a restart', () => {
     vi.spyOn(logger, 'info').mockImplementation(() => {});
     await Promise.all(
       Array.from({ length: 1_000 }, (_, i) =>
-        observeOwnFolder(watch(), [`p${i}`], async () => true)
+        observeOwnFolder(watch(), [`p${i}`], 'launch', async () => true)
       )
     );
     write('.mcp.json', '{}');
@@ -285,7 +345,7 @@ describe('after a restart', () => {
     write('.mcp.json', '{}');
     restart();
     await noteChangesSinceLastRun();
-    expect(rows.map((row) => row.metadata?.agentPath)).toEqual([alias]);
+    expect(changes().map((row) => row.metadata?.agentPath)).toEqual([alias]);
   });
 
   it('names the chat that looked last, though nothing had changed when it looked', async () => {
@@ -294,7 +354,7 @@ describe('after a restart', () => {
     write('.mcp.json', '{}');
     restart();
     await noteChangesSinceLastRun();
-    expect(rows.map((row) => row.metadata?.lastLookSessionId)).toEqual(['chat-2']);
+    expect(changes().map((row) => row.metadata?.lastLookSessionId)).toEqual(['chat-2']);
   });
 
   it('repeats a line rather than losing it when the server ends before the look is saved', async () => {
@@ -336,21 +396,49 @@ describe('after a restart', () => {
     restart();
     await expect(noteChangesSinceLastRun()).resolves.toBeUndefined();
     await noteOwnFolderChanges(watch(), 'launch');
-    expect(rows).toEqual([]);
+    // No look to compare with, so it says so again, once.
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(rows).toEqual([startedRow(home), startedRow(home)]);
     write('.mcp.json', '{}');
     restart();
     await noteChangesSinceLastRun();
     expect(did()).toEqual(['folder setup changed: .mcp.json']);
   });
 
-  it('writes nothing on a first start, or on one where nothing changed', async () => {
+  it('says it started watching when the saved look was deleted while off', async () => {
+    await noteOwnFolderChanges(watch(), 'launch');
+    fs.rmSync(lookFiles()[0]!);
+    write('.mcp.json', '{}');
+    restart();
     await noteChangesSinceLastRun();
+    await noteOwnFolderChanges(watch(), 'launch');
+    await noteOwnFolderChanges(watch(), 'turn-end');
+    expect(rows).toEqual([startedRow(home), startedRow(home)]);
+  });
+
+  it('says it started watching when the home’s link points elsewhere since', async () => {
+    const alias = path.join(dorkHome, 'alias');
+    const elsewhere = path.join(dorkHome, 'elsewhere');
+    fs.mkdirSync(elsewhere);
+    fs.symlinkSync(home, alias, 'junction');
+    await noteOwnFolderChanges({ ...watch(), home: alias }, 'launch');
+    fs.rmSync(alias);
+    fs.symlinkSync(elsewhere, alias, 'junction');
+    restart();
+    await noteChangesSinceLastRun();
+    await noteOwnFolderChanges({ ...watch(), home: alias }, 'launch');
+    expect(rows).toEqual([startedRow(alias), startedRow(alias)]);
+  });
+
+  it('writes one line on a first start, and none on one where nothing changed', async () => {
+    await noteChangesSinceLastRun();
+    expect(rows).toEqual([]);
     await noteOwnFolderChanges(watch(), 'launch');
     await noteOwnFolderChanges(watch(), 'turn-end');
     restart();
     await noteChangesSinceLastRun();
     await noteOwnFolderChanges(watch(), 'launch');
-    expect(rows).toEqual([]);
+    expect(rows).toEqual([startedRow(home)]);
   });
 
   it('leaves a home that is not there alone, and looks again once it is back', async () => {
@@ -359,7 +447,7 @@ describe('after a restart', () => {
     fs.renameSync(home, away);
     restart();
     await noteChangesSinceLastRun();
-    expect(rows).toEqual([]);
+    expect(changes()).toEqual([]);
     fs.renameSync(away, home);
     write('.mcp.json', '{}');
     await noteChangesSinceLastRun();

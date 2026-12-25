@@ -109,6 +109,27 @@ interface LastLook {
   onDisk: boolean;
   /** Set when an earlier run of DorkOS took it, so nobody was watching since. */
   fromEarlierRun?: true;
+  /** Set when a launch already found a change since, so the turn's end can't call it the turn's. */
+  changedBeforeTurn?: true;
+}
+
+/** When a look is taken: at a launch, at a turn's end, or at DorkOS's own start. */
+export type LookTime = 'launch' | 'turn-end' | 'startup';
+
+/** What a look has to say, handed to the caller to save. */
+export interface LookFinding {
+  /**
+   * - `first-look`: there was no usable look to compare with.
+   * - `while-off`: changed since an earlier run's look.
+   * - `before-turn`: changed by the time of a launch, since a look from this run. A person may have
+   *   done it between turns, or another chat's turn still under way.
+   * - `in-turn`: changed by a turn's end, since a look from this run.
+   */
+  kind: 'first-look' | 'while-off' | 'before-turn' | 'in-turn';
+  /** The changed paths, sorted; none for a first look. */
+  changed: string[];
+  /** The chat the compared look was taken for; none for a first look. */
+  lastLookSessionId?: string;
 }
 
 /** The last look at each home and selection, by real path and watched names. */
@@ -402,10 +423,25 @@ let looks = 0;
 /** The save under way at each home and selection, so saves for one home take turns. */
 const saving = new Map<string, Promise<void>>();
 
+/** What this look found against the one before, or nothing to say. */
+function findingOf(
+  before: LastLook | undefined,
+  now: OwnFolderSnapshot,
+  when: LookTime
+): LookFinding | undefined {
+  if (!before) return { kind: 'first-look', changed: [] };
+  const changed = changedPaths(before.snapshot, now);
+  if (changed.length === 0) return undefined;
+  const lastLookSessionId = before.owner.sessionId;
+  if (before.fromEarlierRun) return { kind: 'while-off', changed, lastLookSessionId };
+  const inTurn = when === 'turn-end' && !before.changedBeforeTurn;
+  return { kind: inTurn ? 'in-turn' : 'before-turn', changed, lastLookSessionId };
+}
+
 /**
- * Compare the setup with the last look at these same names, and hand any change to `record`. The
- * new look is remembered only once `record` says the change was saved, so one that was not is
- * found again at the next look. Saves for one home take turns, so two chats never record the same
+ * Compare the setup with the last look at these same names, and hand a change, or a first look, to
+ * `record`. The new look is remembered only once `record` says that was saved, so one that was not
+ * is found again at the next look. Saves for one home take turns, so two chats never record the same
  * change twice; reading the files does not, so a read that hangs holds up only its own look.
  * The look is saved to disk after `record`, so a crash between the two repeats a change and never
  * loses one.
@@ -413,17 +449,15 @@ const saving = new Map<string, Promise<void>>();
  *
  * @param owner - The agent home, and the agent and chat the look is taken for.
  * @param parts - Fixed setup names relative to this home, supplied by the runtime.
- * @param record - Saves the changed paths and answers whether they were saved. Its second argument
- *   is set when the look compared with came from an earlier run: whose that look was. Nobody was
- *   watching since, so who made the change is not known.
- * @param unlessSeenThisRun - Do nothing when this run already looked here, for the startup check:
- *   its `owner` is the earlier run's, and the change belongs to the chat that looked since.
+ * @param when - When the look is taken. At startup it does nothing where this run already looked:
+ *   its `owner` is the earlier run's, and a change is for the chat that looked since to find.
+ * @param record - Saves what the look found and answers whether it was saved.
  */
 export async function observeOwnFolder(
   owner: LookOwner,
   parts: readonly string[],
-  record: (changed: string[], earlierRun?: LookOwner) => Promise<boolean>,
-  unlessSeenThisRun = false
+  when: LookTime,
+  record: (found: LookFinding) => Promise<boolean>
 ): Promise<void> {
   const look = (looks += 1);
   const { home } = owner;
@@ -435,13 +469,14 @@ export async function observeOwnFolder(
     // A look that started later was remembered first: this one is out of date.
     if (before && before.look > look) return;
     // Asked here, in the save's turn, so a launch that looked meanwhile is seen.
-    if (unlessSeenThisRun && before && !before.fromEarlierRun) return;
-    const changed = before ? changedPaths(before.snapshot, now) : [];
-    const earlierRun = before?.fromEarlierRun ? before.owner : undefined;
-    if (changed.length > 0 && !(await record(changed, earlierRun))) return;
+    if (when === 'startup' && before && !before.fromEarlierRun) return;
+    const found = findingOf(before, now, when);
+    // Kept on the old look, which stays the one to compare with if the line isn't saved.
+    if (before && found?.kind === 'before-turn') before.changedBeforeTurn = true;
+    if (found && !(await record(found))) return;
     const same =
       before?.onDisk === true &&
-      changed.length === 0 &&
+      !found &&
       before.owner.home === owner.home &&
       before.owner.sessionId === owner.sessionId &&
       before.owner.agentName === owner.agentName;
