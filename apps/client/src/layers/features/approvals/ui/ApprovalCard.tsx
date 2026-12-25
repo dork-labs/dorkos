@@ -19,9 +19,9 @@ import {
   formatTimeLeft,
   NETWORK_ALWAYS_ALLOW_LINE,
 } from '@/layers/features/ask';
-import { useConfig, useOnNetwork } from '@/layers/entities/config';
 import { PaidActionMarker } from '@/layers/entities/connectors';
 import { agentLabelFrom } from '../lib/agent-label';
+import { receiptFor, suggestionLine } from '../lib/answer-words';
 import { useGrantApproval, useDenyApproval } from '../model/use-approval-decision';
 import { useDismissSuggestion, useSuggestionDismissed } from '../model/use-dismiss-suggestion';
 import {
@@ -30,6 +30,7 @@ import {
   useRecordedApprovalDecision,
   type ApprovalDecision,
 } from '../model/settling-approvals';
+import { useChatCardNames, useSettledCard, type SettledCard } from '../model/use-settled-card';
 import { breakAtDots, SettingsLines } from './ApprovalDetailText';
 import { ApprovalMarkReasonLine } from './ApprovalMarkReasonLine';
 import { ApprovalMarketplaceSummary } from './ApprovalMarketplaceSummary';
@@ -75,33 +76,6 @@ const ANSWER_BUTTON = 'h-11 w-full px-2.5 text-xs md:h-7 md:w-auto';
 
 /** The line a floor-area card shows in place of Always allow. */
 export const FLOOR_AREA_LINE = 'Always allow isn’t offered here. This always needs your yes.';
-
-/**
- * The line a card suggesting Always allow shows: the true count, from the
- * server.
- *
- * @param count - One-time Allows for this agent and action in the last week.
- */
-function suggestionLine(count: number): string {
-  return `You’ve allowed this ${count} ${count === 1 ? 'time' : 'times'} this week.`;
-}
-
-/**
- * The receipt line after an answer.
- *
- * @param decision - What the person answered.
- * @param agentLabel - Who asked, as the card names them.
- * @param title - The action, as the card names it.
- */
-function receiptFor(
-  decision: NonNullable<ReturnType<typeof useRecordedApprovalDecision>>,
-  agentLabel: string,
-  title: string
-): string {
-  if (decision === 'granted-always') return `Always allowed for ${agentLabel}: ${title}`;
-  if (decision === 'spend-refused') return 'Not allowed';
-  return decision === 'granted' ? 'Allowed once' : 'Not allowed';
-}
 
 export interface ApprovalCardProps {
   /** The approval waiting on a decision. */
@@ -192,23 +166,36 @@ export interface ApprovalCardProps {
  * the service marks high risk, one line saying so (DOR-2504). That block takes the
  * summary's place: the summary says the same thing in one sentence for the
  * surfaces that have no card.
+ *
+ * ## Once it can be answered, nothing moves
+ *
+ * What arrives late can add a line above the answers, and a tap aimed at one
+ * would land on another. So the answers stay hidden, keeping their place, until
+ * everything late is in, and the card then holds still (`useSettledCard`).
  */
 export function ApprovalCard(props: ApprovalCardProps) {
-  const context = useConfig().data?.approvalAnswerContext;
-  // Stream and transcript cards are neutral. Server config classifies this
-  // browser without another list read replacing the arriving request.
-  const approval =
-    props.approval.answerNeedsStepUp === undefined && context
-      ? {
-          ...props.approval,
-          answerNeedsStepUp: context.answerNeedsStepUp,
-          answeringFrom: context.answeringFrom,
-        }
-      : props.approval;
-  return approval.capabilityId === 'harness.project_hooks' ? (
-    <HookApprovalCard {...props} approval={approval} />
+  // Keyed: a card settles once, for one approval.
+  const key = props.approval.approvalId;
+  return props.inChat && props.approval.markReason?.kind === 'reads' ? (
+    <NamedInChatCard key={key} {...props} />
   ) : (
-    <CapabilityApprovalCard {...props} approval={approval} />
+    <SettlingCard key={key} {...props} namesReady />
+  );
+}
+
+/** A chat's card whose reads have names to find in the person's own list. */
+function NamedInChatCard(props: ApprovalCardProps) {
+  const { approval, ready } = useChatCardNames(props.approval);
+  return <SettlingCard {...props} approval={approval} namesReady={ready} />;
+}
+
+/** The card, drawn from facts that hold still once it can be answered. */
+function SettlingCard({ namesReady, ...props }: ApprovalCardProps & { namesReady: boolean }) {
+  const facts = useSettledCard(props.approval, namesReady);
+  return facts.approval.capabilityId === 'harness.project_hooks' ? (
+    <HookApprovalCard {...props} {...facts} />
+  ) : (
+    <CapabilityApprovalCard {...props} {...facts} />
   );
 }
 
@@ -237,7 +224,13 @@ function waitsForServer(approval: PendingApproval, kind: ApprovalDecision): bool
   );
 }
 
-function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardProps) {
+function CapabilityApprovalCard({
+  approval,
+  onNetwork,
+  settled,
+  onDecided,
+  inChat,
+}: ApprovalCardProps & SettledCard) {
   const now = useNow(30_000);
   const grant = useGrantApproval();
   const deny = useDenyApproval();
@@ -302,7 +295,6 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
   const floor = approval.area !== null && isFloorArea(approval.area);
   // From the network an answer is Allow once or Deny (DOR-2969): Always allow is
   // neither offered nor suggested, and one line says where it lives.
-  const onNetwork = useOnNetwork();
   const offersAlways = approval.alwaysOffered && !onNetwork && !approval.cannotAllow && !spend;
   const suggest =
     offersAlways && approval.suggestAlways === true && !suggestionDismissed && !decision;
@@ -519,7 +511,7 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
             <ApprovalMarkReasonLine
               approval={approval}
               reason={approval.markReason}
-              inChat={inChat}
+              settled={settled}
             />
           )}
           {/* One shape per width, never per name (DOR-5711): on a phone, who asked
@@ -589,8 +581,13 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                   </button>
                 </p>
               )}
-              <ApprovalStepUpNote approval={approval} />
-              <AskCard.Actions className="w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center">
+              <ApprovalStepUpNote approval={approval} onNetwork={onNetwork} />
+              <AskCard.Actions
+                className={cn(
+                  'w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center',
+                  !settled && 'invisible'
+                )}
+              >
                 {/* A device on the network may only deny: the detail above stays, so the person sees what they refuse. */}
                 {!approval.cannotAllow && !onNetwork && (
                   <Button
