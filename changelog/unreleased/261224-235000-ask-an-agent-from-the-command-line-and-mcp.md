@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(runs): send to an agent from the command line and from MCP (DOR-5322, DOR-5323)'
+  - "fix(cli): dorkos ask says when it is the agent's token that was refused (DOR-5322)"
 ---
 
 ### Added

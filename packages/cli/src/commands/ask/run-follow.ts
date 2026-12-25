@@ -16,7 +16,7 @@
 import type { RunRead, RunStreamEvent } from '@dorkos/shared/agent-send-schemas';
 import type { RunEnding, RunStatus } from '@dorkos/shared/run-schemas';
 import { ApiError, apiCall, apiRequest } from '../../lib/api-client.js';
-import { printError } from '../../lib/operator-output.js';
+import { printSendError } from './send-error.js';
 
 /** A run id, as `runs.get` takes it: a ULID. */
 const RUN_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/u;
@@ -319,7 +319,7 @@ export async function followRun(run: string, options: FollowOptions): Promise<nu
       if (signal.aborted) return interrupted();
       if (!isRetryable(err)) {
         state.endLine();
-        printError(err);
+        printSendError(err);
         return 1;
       }
     }

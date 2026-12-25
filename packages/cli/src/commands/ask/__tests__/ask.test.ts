@@ -201,6 +201,38 @@ describe('dorkos ask', () => {
     expect(posts[1].idempotencyKey).toBe(posts[0].idempotencyKey);
   });
 
+  it.each([
+    [
+      'expired',
+      {
+        code: 'forbidden',
+        approvable: false,
+        detail: 'This caller’s permissions block this action.',
+      },
+      'may have expired or been turned off',
+    ],
+    [
+      'unknown',
+      { code: 'caller_unidentified', detail: 'Make an API key for this program in Settings.' },
+      "did not accept this agent's token",
+    ],
+  ])('fails on an %s agent token, and never sends without it', async (_kind, problem, says) => {
+    writeFileSync(path.join(home, 'api-key'), 'saved-key-made-up\n');
+    vi.stubEnv('DORKOS_AGENT_TOKEN', 'agent-token-made-up');
+    // The server refuses the token; a send without it would go through on the saved key.
+    await serve((req, res) => {
+      if (req.headers['x-dorkos-agent'] === undefined) return sendThenEnd()(req, res);
+      json(res, 403, { title: 'Refused', status: 403, ...problem });
+    });
+
+    expect(await ask(['nightly-bot', 'go'])).toBe(2);
+
+    expect(heard.map((r) => r.headers['x-dorkos-agent'])).toEqual(['agent-token-made-up']);
+    expect(err.join('\n')).toContain(says);
+    expect(err.join('\n')).not.toContain('API key');
+    expect(out).toBe('');
+  });
+
   it('says the first-run line once per key, by which key it is, and never stores the key', async () => {
     const program = { kind: 'program', name: 'Nightly report', level: PROGRAM_LEVELS.Act };
     await serve(sendThenEnd(program));

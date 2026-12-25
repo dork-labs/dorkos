@@ -18,6 +18,7 @@ import { apiCall } from '../../lib/api-client.js';
 import { rethrowUnknownOption } from '../../lib/parse-args-error.js';
 import { sayFirstRunLine } from './first-run-line.js';
 import { followRun, isRetryable, pause, retryDelayMs } from './run-follow.js';
+import { printSendError } from './send-error.js';
 
 /** Help text for `dorkos ask`. `--key` comes first: without it, every ask opens a new chat. */
 export const ASK_HELP = `Usage: dorkos ask <agent> [words] [options]
@@ -178,7 +179,7 @@ export async function runAsk(args: AskArgs, options: AskOptions = {}): Promise<n
   try {
     answer = await send(input, retryDelay);
   } catch (err) {
-    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+    printSendError(err);
     return NOT_SENT_EXIT;
   }
   sayFirstRunLine(answer.caller);

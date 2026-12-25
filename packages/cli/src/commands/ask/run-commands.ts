@@ -8,9 +8,10 @@
 import { parseArgs } from 'node:util';
 import type { RunHaltAnswer, RunRead } from '@dorkos/shared/agent-send-schemas';
 import { apiCall } from '../../lib/api-client.js';
-import { printError, printJson } from '../../lib/operator-output.js';
+import { printJson } from '../../lib/operator-output.js';
 import { rethrowUnknownOption } from '../../lib/parse-args-error.js';
 import { runIdOf } from './run-follow.js';
+import { printSendError } from './send-error.js';
 
 /** Help text for `dorkos run`. */
 export const RUN_HELP = `Usage: dorkos run <show|stop> <run> [options]
@@ -116,7 +117,7 @@ export async function runRunDispatcher(subArgs: string[]): Promise<number> {
   try {
     return sub === 'show' ? await runShow(args) : await runStop(args);
   } catch (err) {
-    printError(err);
+    printSendError(err);
     return 1;
   }
 }
