@@ -11,7 +11,7 @@
  * hands before the mark is, and a send the model makes after reading it is already held. The hook
  * only marks: it never asks or changes the call. A later hook may still refuse the call; the mark
  * stays, which is the safer side. A mark that cannot be placed refuses the call instead, since a
- * hook that throws would let the tool run unmarked.
+ * hook that throws would let the tool run unmarked, and the refusal leaves its own row.
  *
  * Each mark is a record on the chat's run (`shared/policy/mark-report.ts`); the space places it. A read
  * of a room's posted file stands for its post's sources there (spec `fewer-asks` §8.2.1). The file
@@ -26,6 +26,7 @@ import {
   reportOutsideRead,
   reportReadEnded,
 } from '../../shared/policy/mark-report.js';
+import { reportMarkRefused } from '../../shared/policy/mark-refusal-report.js';
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   clearedReadSources,
@@ -112,8 +113,9 @@ export function outsideTextHookMatcher(
           // A call that could not be read counts as one that reads outside text.
           reads = true;
         }
+        let id = hookInput.session_id;
         try {
-          const id = sessionId();
+          id = sessionId();
           // A chat cleared of its launcher's mark owes the launcher's sources on a changed file.
           const owed = clearedReadSources('claude-code', id, hookInput.tool_name, input, place.cwd);
           if (!reads && owed.length === 0) return {};
@@ -132,6 +134,7 @@ export function outsideTextHookMatcher(
           if (owed.length > 0) reportClearedRead(id);
           return {};
         } catch {
+          reportMarkRefused(id, hookInput.tool_name, 'unmarked-read');
           return {
             hookSpecificOutput: {
               hookEventName: 'PreToolUse' as const,

@@ -325,11 +325,24 @@ export function noticeProducer(
 const CHAT_RENAMES = 'chat-renames';
 recordProducer(CHAT_RENAMES, ['chat_renamed']);
 
+/** Carries a rename of a chat with no known run; none until startup hands it in. */
+let carryRunless: ((from: string, to: string) => void) | undefined;
+
+/**
+ * Hand in how a rename is carried when its chat has no known run; `undefined` takes it back.
+ *
+ * @param next - Carries the old id's level and marks to the new id, and writes their row.
+ */
+export function setRunlessRenameWriter(next: typeof carryRunless): void {
+  carryRunless = next;
+}
+
 /**
  * The function a runtime's chat rename is reported through (C23b part 3, Security B3): the turn's
  * level and marks follow to the new id through a `chat_renamed` record on the chat's run. The space
  * decides whether the new id may take them and merges only stricter. A late rename still names the
- * run that ended last, so a stopped turn's marks are not left behind. Reporting never throws.
+ * run that ended last, so a stopped turn's marks are not left behind; with no known run it goes
+ * straight to startup's writer ({@link setRunlessRenameWriter}). Reporting never throws.
  *
  * @param warn - Where a rename that cannot be sent is said.
  * @returns Report that a chat goes by a new id now.
@@ -340,16 +353,22 @@ export function chatRenameReporter(warn: NoticeWarn): (from: string, to: string)
   });
   return (from, to) => {
     if (from === to) return;
-    const build = ({ runId, actor, at }: ChatRun & { at: number }): ComputerRecord => ({
-      kind: 'chat_renamed',
-      actor,
-      at,
-      runId,
-      fromChatId: from,
-      toChatId: to,
-    });
+    let run = false;
+    const build = ({ runId, actor, at }: ChatRun & { at: number }): ComputerRecord => {
+      run = true;
+      return { kind: 'chat_renamed', actor, at, runId, fromChatId: from, toChatId: to };
+    };
     // With no run, each new id is said once: a second rename is never lost behind the first's line.
     report(from, build, undefined, to);
+    if (run) return;
+    try {
+      carryRunless?.(from, to);
+    } catch (error) {
+      warn('[record-producer] a rename with no run could not be carried', {
+        producer: CHAT_RENAMES,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   };
 }
 

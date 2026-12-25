@@ -78,6 +78,7 @@ import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js'
 import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { liveRunReadOf } from './live-run-read.js';
+import { wireRunlessMarks } from './runless-marks.js';
 // declares the tool-call producer at boot so requireRecordSink covers it; W20 replaces this with the real install
 import '../../services/core/record-producer/tool-call-records.js';
 import {
@@ -268,7 +269,10 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     recordAudit(row);
   });
   // A computer-side record names its chat’s live run and that run’s own actor (W14).
-  setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
+  const storeOf = () => getRunRecord()?.store;
+  setLiveRunRead(liveRunReadOf(storeOf));
+  // And what a refusal or a rename leaves in a chat with no known run.
+  wireRunlessMarks(storeOf);
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
   setTurnMarkedSink(writeTurnMarkedRow);
   // What memory context every turn starts with, marked or not (W4).

@@ -123,11 +123,14 @@ export const MarkRaisedRecordSchema = z.strictObject({
   required: z.literal(true).optional(),
 });
 
-/** The gates that run on the computer and refuse because a turn is marked. */
-const ComputerMarkGateSchema = z.enum(['never-ask', 'held-folders']);
+/**
+ * The gates that run on the computer and refuse because a turn is marked, or, for `unmarked-read`,
+ * because its turn could not be marked for what the call would read.
+ */
+const ComputerMarkGateSchema = z.enum(['never-ask', 'held-folders', 'unmarked-read']);
 
 /**
- * One tool call a computer-side gate refused because the turn is marked, for a
+ * One tool call a computer-side gate refused because of a mark, for a
  * `turn.mark_refused` row. It names the gate from a closed list and the tool by
  * its id, or a digest when its name is not one: never its input, a path or a
  * sentence. The agent is the run's, so a record names a run.

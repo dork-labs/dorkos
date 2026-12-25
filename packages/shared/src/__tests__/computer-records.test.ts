@@ -122,7 +122,7 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     ['chatId'],
   ],
   mark_refused: [
-    { kind: 'mark_refused', ...by, runId: RUN, gate: 'held-folders', toolRef: 'Write' },
+    { kind: 'mark_refused', ...by, runId: RUN, gate: 'unmarked-read', toolRef: 'WebFetch' },
     ['toolRef'],
   ],
   chat_renamed: [

@@ -74,7 +74,7 @@ let gatePathEntries = #"""
 ^packages/shared/src/chat-origin\.ts$
 ^apps/server/src/startup/space-views\.ts$
 ^apps/server/src/services/core/record-producer/
-^apps/server/src/startup/records/(record-ports|live-run-read)\.ts$
+^apps/server/src/startup/records/(record-ports|live-run-read|runless-marks)\.ts$
 ^apps/server/src/services/runtimes/claude-code/sessions/identity/sdk-session-rebind\.ts$
 ^apps/server/src/startup/records/relay-audit-writer\.ts$
 ^packages/shared/src/(package-runtime-state|file-digest|path-refusal|tree-disclosures)\.ts$
@@ -82,6 +82,8 @@ let gatePathEntries = #"""
 ^apps/server/src/services/notifications/computer-records/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
 ^apps/server/src/services/session/turn-port/live-runs\.ts$
+^apps/server/src/services/session/resolution/session-key-registry\.ts$
+^apps/server/src/services/runtimes/codex/(tool-turn/outside-text-reads|app-server/background-work|transport/app-server-turn-failures)\.ts$
 ^scripts/in-session-direct/
 ^scripts/__tests__/check-in-session-direct\.test\.ts$
 ^apps/server/src/services/session/package-commands/

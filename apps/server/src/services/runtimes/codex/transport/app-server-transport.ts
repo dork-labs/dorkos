@@ -94,7 +94,7 @@ import type {
 } from './codex-transport.js';
 import { prepareCodexFilePolicy } from './prepare-file-policy.js';
 import { acquireCodexProcess, personalProcessCurrent } from './acquire-codex-process.js';
-import { failedCompaction, failedSetup, failedStart } from './app-server-turn-failures.js';
+import { failedCompaction, failedSetup, failedStart, mapTurn } from './app-server-turn-failures.js';
 import { threadKeyTurn } from './thread-key-turn.js';
 import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../../shared/timing/stop-ack.js';
 
@@ -518,7 +518,7 @@ export class AppServerCodexTransport implements CodexTransport {
         }
         if (bound && !turn.abandoned)
           modelChoice.observe(notification, loaded.threadId, sink.turnId);
-        queue.push(mapper.map(notification));
+        queue.push(mapTurn(mapper, notification, turn, () => this.interrupt(sessionId)));
         if (mapper.isFinished) queue.end();
       },
       closed: (close) => {

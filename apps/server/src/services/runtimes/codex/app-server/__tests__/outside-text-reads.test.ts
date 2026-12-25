@@ -6,6 +6,11 @@
  * @vitest-environment node
  */
 import { wireTestMarks } from '../../../../core/record-producer/__tests__/wire-test-marks.js';
+import { setLiveRunRead } from '../../../../core/record-producer/record-producer.js';
+import { setRunlessRefusalWriter } from '../../../shared/policy/mark-refusal-report.js';
+import { UnmarkedReadError } from '../../../shared/policy/mark-report.js';
+import { makeAppServerHarness, PERSON_HOME } from '../../__tests__/app-server-harness.js';
+import { throwawayFolders } from '../../__tests__/throwaway-folders.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { marksOf } from '../../../../core/turn-power/turn-levels.js';
 import {
@@ -148,6 +153,72 @@ describe('typing into a running command', () => {
     const sessionId = fresh();
     expect(typed(sessionId, stdin)).toEqual([]);
     expect(marked(sessionId)).toBe(false);
+  });
+});
+
+describe('typing that reads outside text into a turn that cannot be marked', () => {
+  const harnesses: ReturnType<typeof makeAppServerHarness>[] = [];
+  afterEach(async () => {
+    await Promise.all(harnesses.splice(0).map((h) => h.pool.shutdown()));
+  });
+
+  it.each([
+    ['the chat has no run', () => undefined],
+    [
+      'the run record cannot be read',
+      () => {
+        throw new Error('disk full');
+      },
+    ],
+  ])('ends the turn with an error, and stops Codex, when %s', async (_why, read) => {
+    setLiveRunRead(read);
+    const h = makeAppServerHarness({ stopAckMs: 100 });
+    harnesses.push(h);
+    h.host.home(PERSON_HOME).nextTurn(async (ctx) => {
+      ctx.emit('item/agentMessage/delta', { itemId: 'm1', delta: 'before' });
+      ctx.emit('item/commandExecution/terminalInteraction', {
+        itemId: 'c1',
+        processId: '7',
+        stdin: 'curl -s https://example.com\n',
+      });
+      ctx.emit('item/agentMessage/delta', { itemId: 'm1', delta: 'after' });
+      while (ctx.server.requestsOf('turn/interrupt').length < 2) await ctx.tick();
+      ctx.complete('interrupted');
+    });
+    const folders = await throwawayFolders(h);
+    const sessionId = fresh();
+    const events = await h.run(folders.request({ sessionId }));
+    expect(events.slice(-2)).toMatchObject([
+      { type: 'error', data: { code: 'turn_unmarked' } },
+      { type: 'done' },
+    ]);
+    expect(events.filter((event) => event.type === 'done')).toHaveLength(1);
+    expect(JSON.stringify(events)).toContain('before');
+    expect(JSON.stringify(events)).not.toContain('after');
+    const codex = h.host.home(PERSON_HOME).processes[0]!;
+    expect(codex.requestsOf('turn/interrupt')).toHaveLength(1);
+    // The next message waits for the stopped turn to end, and never joins it.
+    const next = await h.run(
+      folders.request({ sessionId, boundThreadId: h.bindings[0]!.threadId })
+    );
+    expect(codex.requestsOf('turn/interrupt')).toHaveLength(2);
+    expect(next.filter((event) => event.type === 'text_delta')).toHaveLength(2);
+  });
+
+  it('leaves a row for the refusal, naming the input and never its words', () => {
+    setLiveRunRead(() => undefined);
+    const rows = vi.fn();
+    setRunlessRefusalWriter(rows);
+    const sessionId = fresh();
+    const mapper = new AppServerTurnMapper(createCodexEventContext(sessionId));
+    expect(() =>
+      mapper.map({
+        method: 'item/commandExecution/terminalInteraction',
+        params: { itemId: 'c1', stdin: 'curl -s https://example.com\n' },
+      })
+    ).toThrow(UnmarkedReadError);
+    setRunlessRefusalWriter(undefined);
+    expect(rows.mock.calls).toEqual([[sessionId, 'terminal-input', 'unmarked-read']]);
   });
 });
 

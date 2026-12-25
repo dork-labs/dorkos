@@ -31,6 +31,15 @@ const report = runRecordProducer(
   { ended: true }
 );
 
+/** A read's turn could not be marked for it, so what it reads must not reach the turn. */
+export class UnmarkedReadError extends Error {
+  /** The one line it says; it names nothing that was read. */
+  constructor() {
+    super('This turn could not be marked as one that read outside text.');
+    this.name = 'UnmarkedReadError';
+  }
+}
+
 type Raised = ComputerRecordOf<'mark_raised'>['raised'];
 
 /** Report one mark on a chat's run, or throw when it was not placed. */
@@ -49,7 +58,7 @@ function raise(chatId: string, raised: Raised): void {
     if (raised.mark !== 'outsider' || ComputerRecordSchema.safeParse(record).success) return record;
     return { ...record, raised: { mark: 'outsider', source: { kind: 'unknown' } } };
   });
-  if (!placed) throw new Error('This turn could not be marked as one that read outside text.');
+  if (!placed) throw new UnmarkedReadError();
 }
 
 /**

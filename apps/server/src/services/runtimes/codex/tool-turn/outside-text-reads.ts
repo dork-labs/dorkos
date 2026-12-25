@@ -14,6 +14,7 @@ import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, turnAgentOf } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../../agent-facts.js';
+import { reportMarkRefused } from '../../shared/policy/mark-refusal-report.js';
 import { reportOutsideRead } from '../../shared/policy/mark-report.js';
 import { scriptTextFetches } from '../../shared/tools/shell-network-commands.js';
 import { commandReadsOutsideText } from '../../shared/tools/shell-outside-text.js';
@@ -54,6 +55,20 @@ function reads(command: string, place: CallPlace): boolean {
   }
 }
 
+/** Mark the turn for a read, or record the refusal and throw: the caller keeps the read from it. */
+function markOrRefuse(
+  sessionId: string,
+  source: Parameters<typeof reportOutsideRead>[1],
+  tool: string
+): void {
+  try {
+    reportOutsideRead(sessionId, source);
+  } catch (error) {
+    reportMarkRefused(sessionId, tool, 'unmarked-read');
+    throw error;
+  }
+}
+
 /**
  * Mark the session's running turn when a finished background command read outside words: its
  * output is what that turn, or the wake it starts, now hands the model.
@@ -65,7 +80,7 @@ export function markFinishedCommand(sessionId: string, finished: FinishedCommand
   if (finished.kind !== 'bash') return;
   const place = placeOf(finished.context);
   if (!reads(finished.label, place)) return;
-  reportOutsideRead(sessionId, shellOutsideSource(finished.label, 'Shell', place.cwd));
+  markOrRefuse(sessionId, shellOutsideSource(finished.label, 'Shell', place.cwd), 'Shell');
 }
 
 /**
@@ -74,10 +89,11 @@ export function markFinishedCommand(sessionId: string, finished: FinishedCommand
  *
  * @param sessionId - The session the command runs in.
  * @param stdin - What was typed.
+ * @throws When the turn could not be marked: the transport ends it (`endUnmarkedTurn`).
  */
 function markTerminalInput(sessionId: string, stdin: string): void {
   if (reads(stdin, {}) || scriptTextFetches(stdin)) {
-    reportOutsideRead(sessionId, shellOutsideSource(stdin, 'terminal-input'));
+    markOrRefuse(sessionId, shellOutsideSource(stdin, 'terminal-input'), 'terminal-input');
   }
 }
 

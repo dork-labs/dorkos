@@ -279,6 +279,26 @@ const pairs = [
     (p) => [`packages/${p}/x.ts`, `packages/${p}x/x.ts`]
   ),
   ['scripts/security-paths-check.mjs', 'scripts/other-security-paths-check.mjs'],
+  [
+    'apps/server/src/services/session/resolution/session-key-registry.ts',
+    'apps/server/src/services/session/resolution/session-key-registryx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/codex/tool-turn/outside-text-reads.ts',
+    'apps/server/src/services/runtimes/codex/tool-turn/outside-text-readsx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/codex/app-server/background-work.ts',
+    'apps/server/src/services/runtimes/codex/app-server/background-workx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/codex/transport/app-server-turn-failures.ts',
+    'apps/server/src/services/runtimes/codex/transport/app-server-turn-failuresx.ts',
+  ],
+  [
+    'apps/server/src/startup/records/runless-marks.ts',
+    'apps/server/src/startup/records/runless-marksx.ts',
+  ],
   // The whole turn-port folder is listed too, so the miss sits beside the folder, not in it.
   [
     'apps/server/src/services/session/turn-port/live-runs.ts',

@@ -1,12 +1,12 @@
 /**
- * A tool call a computer-side gate refused because the turn is marked, as a
- * `mark_refused` record on the chat's run, or with none live on the one that
+ * A tool call a computer-side gate refused because the turn is marked, or could
+ * not be, as a `mark_refused` record on the chat's run, or with none live on the one that
  * ended last, since work it left running still calls tools (spec
  * `computer-side-starts-alone` §5.5, C23b part 3): the space side writes the
  * `turn.mark_refused` row, naming the run's own agent.
  *
- * The gate's answer never waits on it. Only a chat whose record knows no run
- * sends nothing, and that is logged once per chat.
+ * The gate's answer never waits on it. A refusal in a chat with no known run is
+ * written directly, through the writer startup hands in ({@link setRunlessRefusalWriter}).
  *
  * @module services/runtimes/shared/policy/mark-refusal-report
  */
@@ -30,6 +30,20 @@ const report = runRecordProducer(
   { ended: 'stored' }
 );
 
+type Gate = ComputerRecordOf<'mark_refused'>['gate'];
+
+/** Writes the row of a refusal with no known run; none until startup hands it in. */
+let writeRunless: ((chatId: string, toolRef: string, gate: Gate) => void) | undefined;
+
+/**
+ * Hand in the writer of a refusal in a chat with no known run; `undefined` takes it back.
+ *
+ * @param next - Writes one row, by the chat, the tool's id and the gate.
+ */
+export function setRunlessRefusalWriter(next: typeof writeRunless): void {
+  writeRunless = next;
+}
+
 /** A tool's name when it is an id, else its digest: a name can come from anyone's MCP server. */
 function toolRefOf(toolName: string): string {
   return /^[A-Za-z0-9._:-]{1,160}$/u.test(toolName)
@@ -44,18 +58,19 @@ function toolRefOf(toolName: string): string {
  * @param toolName - The tool refused, by name; never its input.
  * @param gate - The gate that refused it.
  */
-export function reportMarkRefused(
-  chatId: string,
-  toolName: string,
-  gate: ComputerRecordOf<'mark_refused'>['gate']
-): void {
-  report(chatId, ({ runId, actor, at }) => ({
-    kind: 'mark_refused',
-    actor,
-    at,
-    runId,
-    chatId,
-    gate,
-    toolRef: toolRefOf(toolName),
-  }));
+export function reportMarkRefused(chatId: string, toolName: string, gate: Gate): void {
+  const toolRef = toolRefOf(toolName);
+  let run = false;
+  report(chatId, ({ runId, actor, at }) => {
+    run = true;
+    return { kind: 'mark_refused', actor, at, runId, chatId, gate, toolRef };
+  });
+  if (run) return;
+  try {
+    writeRunless?.(chatId, toolRef, gate);
+  } catch (error) {
+    logger.warn('[mark-refusals] a refusal could not be recorded', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }

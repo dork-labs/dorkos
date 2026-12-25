@@ -3,12 +3,21 @@
  * part 3), through the ports boot wires: the `turn.mark_refused` row, and the `turn.marked` rows of
  * a read, a cleared chat's read, a read whose file changed and a chat's rename. Each is still
  * written with no live run, with no agent named and in a turn the agent started itself, and a write
- * that fails never fails the work that caused it. The lines that need no run are proven beside this
+ * that fails never fails the work that caused it. In a chat with no known run at all, a refusal and
+ * a rename write theirs as DorkOS, and a read is refused, which is a row too. The lines that need no run are proven beside this
  * file (`own-folder-rows.test.ts`, `full-load-rows.test.ts`).
  */
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asc, activityEvents, auditEvents, eq, turnRuns, type Db } from '@dorkos/db';
+import {
+  asc,
+  activityEvents,
+  auditEvents,
+  eq,
+  sessionMetadata,
+  turnRuns,
+  type Db,
+} from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -18,11 +27,14 @@ import { registerTestHomes } from '../../../services/core/agent-identity/__tests
 import {
   chatRenameReporter,
   setLiveRunRead,
+  setRunlessRenameWriter,
 } from '../../../services/core/record-producer/record-producer.js';
+import { setContinuationHoldDb } from '../../../services/core/turn-power/continuation-hold.js';
 import { setMarkedFullActivity } from '../../../services/core/turn-power/full-autonomy.js';
 import { setRoomAttachmentReadSources } from '../../../services/core/turn-power/mark-record/own-room-words.js';
 import { markRunningTurnOutsider, marksOf } from '../../../services/core/turn-power/turn-levels.js';
 import { ActivityService } from '../../../services/record/activity/activity-service.js';
+import { runWithAuditActor } from '../../../services/record/audit/audit-context.js';
 import { AccountIds } from '../../../services/record/audit/account-ids.js';
 import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
@@ -35,7 +47,11 @@ import { mintLocalRecordFrom } from '../../../services/runs/records/from.js';
 import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
 import { createRunFactsSink } from '../../../services/runs/run-facts-sink.js';
 import { RunStore } from '../../../services/runs/run-store.js';
-import { reportMarkRefused } from '../../../services/runtimes/shared/policy/mark-refusal-report.js';
+import { outsideTextHookMatcher } from '../../../services/runtimes/claude-code/tool-gate/outside-text-hook.js';
+import {
+  reportMarkRefused,
+  setRunlessRefusalWriter,
+} from '../../../services/runtimes/shared/policy/mark-refusal-report.js';
 import {
   reportClearedRead,
   reportOutsideRead,
@@ -48,6 +64,7 @@ import { setTurnFactsSink } from '../../../services/session/turn-port/facts.js';
 import { forgetLiveRuns, holdLiveRun } from '../../../services/session/turn-port/live-runs.js';
 import { liveRunReadOf } from '../live-run-read.js';
 import { wireRecordPorts } from '../record-ports.js';
+import { wireRunlessMarks } from '../runless-marks.js';
 
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const HOME = '/agents/demo';
@@ -140,8 +157,6 @@ const ROWS = {
 } as const;
 type RowName = keyof typeof ROWS;
 const NAMES = Object.keys(ROWS) as RowName[];
-/** The row only a chat with some run on record writes; the others' reports are refused, loudly. */
-const SAID_ONLY: RowName[] = ['a refusal a mark caused'];
 const READS: RowName[] = [
   'an outside read',
   'a cleared chat’s read',
@@ -168,6 +183,7 @@ beforeEach(() => {
   });
   // The run record this file composed, not one boot installs.
   setLiveRunRead(liveRunReadOf(() => store));
+  setContinuationHoldDb(db);
 });
 
 afterEach(() => {
@@ -177,6 +193,9 @@ afterEach(() => {
   setAgentHomeRegistry(undefined);
   setTurnFactsSink(undefined);
   setLiveRunRead(undefined);
+  setContinuationHoldDb(undefined);
+  setRunlessRefusalWriter(undefined);
+  setRunlessRenameWriter(undefined);
   resetRecordPorts();
   resetAuditTrail();
   resetMessageDispatcher();
@@ -243,7 +262,8 @@ describe('a row a computer-side crossing ends in', () => {
 });
 
 describe('a chat this process has run no turn of', () => {
-  it.each(SAID_ONLY)('%s: is kept on an earlier boot’s last run', async (name) => {
+  it('a refusal a mark caused: is kept on an earlier boot’s last run', async () => {
+    const name = 'a refusal a mark caused';
     startRun()();
     forgetLiveRuns();
     boot(LATER_EPOCH);
@@ -251,25 +271,91 @@ describe('a chat this process has run no turn of', () => {
     await expectWrittenOnce(name);
   });
 
-  it.each(SAID_ONLY)('%s: is only logged, once, when no run was ever known', (name) => {
-    const said = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
-    ROWS[name].report();
-    ROWS[name].report();
-    expect(ROWS[name].written()).toBe(0);
-    expect(said.mock.calls.filter(([line]) => line.includes('no live run'))).toHaveLength(1);
+  /** Report inside a person's request, as a hook its launch started runs; the row is never theirs. */
+  const inARequest = (report: () => void) =>
+    runWithAuditActor(
+      { actor: { accountId: 'acct-made-up', kind: 'user', name: 'Robin Vale' }, surface: 'http' },
+      report
+    );
+  const DORKOS = { id: 'system', name: 'DorkOS' };
+
+  it('a refusal a mark caused: is written each time, as DorkOS, when no run was ever known', () => {
+    inARequest(ROWS['a refusal a mark caused'].report);
+    ROWS['a refusal a mark caused'].report();
+    const rows = rowsOf('turn.mark_refused');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        actorId: DORKOS.id,
+        actorName: DORKOS.name,
+        sessionId: chat,
+      });
+      expect(JSON.stringify(row)).toContain('held-folders');
+    }
   });
 
-  it.each(READS)('%s: is refused, so the text never reaches the turn', (name) => {
+  it.each(READS)('%s: is refused before it runs, with no mark row', (name) => {
     expect(ROWS[name].report).toThrow('could not be marked');
     expect(ROWS[name].written()).toBe(0);
   });
 
-  it('logs a rename once for each pair of ids', () => {
-    const rename = chatRenameReporter(warn);
-    const [first, second] = [randomUUID(), randomUUID()];
-    for (const to of [first, first, second, second]) rename(chat, to);
-    expect(warn.mock.calls.map(([, data]) => data.about)).toEqual([first, second]);
+  it('a read the Claude Code hook refuses: writes the refusal’s row, as DorkOS', async () => {
+    const [hook] = outsideTextHookMatcher(() => chat).hooks;
+    const answer = await hook!(
+      {
+        hook_event_name: 'PreToolUse',
+        session_id: chat,
+        transcript_path: '',
+        cwd: '/work',
+        tool_name: 'WebFetch',
+        tool_input: { url: 'https://example.com/private-plan' },
+        tool_use_id: 'call-1',
+      },
+      'call-1',
+      { signal: new AbortController().signal }
+    );
+    expect(answer).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
+    const rows = rowsOf('turn.mark_refused');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actorName: DORKOS.name, sessionId: chat });
+    const text = JSON.stringify(rows);
+    expect(text).toContain('unmarked-read');
+    expect(text).toContain('WebFetch');
+    expect(text).not.toContain('private-plan');
+    expect(rowsOf('turn.marked')).toEqual([]);
   });
+
+  it('a marked chat’s rename: writes the new id’s row, as DorkOS, and carries the mark', () => {
+    inARequest(ROWS['a marked chat’s rename'].report);
+    expect(ROWS['a marked chat’s rename'].written()).toBe(1);
+    const row = rowsOf('turn.marked').find((r) => r.sessionId === renamedTo);
+    expect(row).toMatchObject({ actorId: DORKOS.id, actorName: DORKOS.name });
+    expect(marksOf(renamedTo!, undefined).outsider).toBe(true);
+  });
+
+  it('an unmarked chat’s rename: writes nothing', () => {
+    chatRenameReporter(warn)(chat, randomUUID());
+    expect(rowsOf('turn.marked')).toEqual([]);
+  });
+
+  it.each(['a run', 'a chat record'])(
+    'a marked chat’s rename onto an id with %s of its own: writes nothing there',
+    (has) => {
+      const mine = chat;
+      const theirs = (chat = randomUUID());
+      if (has === 'a run') {
+        startRun()();
+        wireRunlessMarks(() => store);
+      } else
+        db.insert(sessionMetadata)
+          .values({ sessionId: theirs, createdAt: '2026-01-01T00:00:00.000Z' })
+          .run();
+      markRunningTurnOutsider(mine, HOME, { kind: 'web', tool: 'WebFetch', host: 'example.com' });
+      chatRenameReporter(warn)(mine, theirs);
+      expect(marksOf(theirs, undefined).outsider).not.toBe(true);
+      expect(rowsOf('turn.marked').filter((r) => r.sessionId === theirs)).toEqual([]);
+    }
+  );
 });
 
 describe('the file a read names', () => {
