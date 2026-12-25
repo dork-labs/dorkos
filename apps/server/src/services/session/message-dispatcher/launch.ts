@@ -58,6 +58,7 @@ import type { DispatcherRunFeed } from '../turn-port/facts.js';
 import { forgetHeldRuns, holdRun, releaseRun } from '../turn-port/facts.js';
 import {
   putBackForPause,
+  NEVER_STARTED,
   recordTurnDelivered,
   recordTurnSettled,
   takeSelectedCommandRow,
@@ -418,6 +419,8 @@ export function launchDispatch(
         // go, and a message refused in between would otherwise wait out its
         // whole wait bound behind a free session.
         rearmLockWaiters(sessionKey);
+        // Its start was not saved: the chat showed that, so its words do not go back in line.
+        if (reason === NEVER_STARTED) turnStarted = true;
         // Ended before it began: the row stays queued, so this counts as a failed
         // start, and the next adoption gives it up once it has failed enough.
         if (turnOutcome === 'failed' && !turnStarted) countRecoveredFailure(plan);

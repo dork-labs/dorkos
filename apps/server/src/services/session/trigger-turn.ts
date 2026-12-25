@@ -1040,7 +1040,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     });
     // The trigger content rides the turn_start (userMessage) so the EventLog is a
     // self-sufficient history source for log-backed runtimes (ADR-0263).
-    const turn = feedProjector(projector, guarded, {
+    const fields = {
       ...(deps.liveHelperIds !== undefined
         ? { stillLive: () => deps.liveHelperIds!(sessionId) }
         : {}),
@@ -1052,7 +1052,10 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
         ? { roomMessage: { roomId: roomContext.room.id, entryId: roomContext.triggerEntryId } }
         : {}),
       onTurnStart: gate.onTurnStart,
-    })
+    };
+    const feed = (): Promise<void> => feedProjector(projector, guarded, fields);
+    const turn = feed()
+      .catch((err) => (gate.openingFailed(err) ? feed() : Promise.reject(err)))
       // guardTurnErrors already swallows source throws; this is the last line of defense, for
       // feedProjector's own rejection. The lock still releases below.
       .catch((err) => {

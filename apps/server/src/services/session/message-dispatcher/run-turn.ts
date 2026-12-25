@@ -14,11 +14,11 @@
  *
  * @module services/session/message-dispatcher/run-turn
  */
-import { logger } from '../../../lib/logger.js';
+import { logError, logger } from '../../../lib/logger.js';
 import { PackageCommandUnavailableError } from '@dorkos/shared/agent-runtime';
 import { getMessageQueueStore } from '../message-queue-store.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
-import { TURN_NO_ANSWER } from '../launch/turn-not-started.js';
+import { TURN_NO_ANSWER, type TurnRefusal } from '../launch/turn-not-started.js';
 import { runAgentOf } from '../turn-port/index.js';
 import { restoreDraftRow } from '../turn-port/restart-rows.js';
 import { folderAgentField } from '../turn-port/facts.js';
@@ -37,8 +37,11 @@ function together(fn: () => void): void {
   else fn();
 }
 
-/** Turns whose start could not be saved: they never ran, so their run is cancelled at settle. */
-const neverStarted = new WeakSet<DispatchPlan>();
+/** How a turn whose start could not be saved settles: it never ran, so its run is cancelled. */
+export const NEVER_STARTED: TurnRefusal = 'start-not-recorded';
+
+/** Their rows, when the full disk refused the delete too: removed with the next turn's start. */
+const neverStartedRows = new Set<string>();
 
 /**
  * `turn_start`: the run is `started` (7, or 4 and 7 for a run still
@@ -49,16 +52,6 @@ const neverStarted = new WeakSet<DispatchPlan>();
  * @throws When the start could not be saved, so the turn must not run.
  */
 export function recordTurnStart(plan: DispatchPlan, seq: number): void {
-  try {
-    saveTurnStart(plan, seq);
-  } catch (err) {
-    neverStarted.add(plan);
-    throw err;
-  }
-}
-
-/** The one transaction of {@link recordTurnStart}. */
-function saveTurnStart(plan: DispatchPlan, seq: number): void {
   together(() => {
     if (plan.runId !== undefined) {
       // The same folder the turn's DorkOS tools are bound to (`tools.agentPath`), so the run's
@@ -82,7 +75,9 @@ function saveTurnStart(plan: DispatchPlan, seq: number): void {
       });
     }
     getMessageQueueStore()?.markInTurn(plan.messageId);
+    for (const id of neverStartedRows) getMessageQueueStore()?.remove(id);
   });
+  neverStartedRows.clear();
 }
 
 /**
@@ -137,10 +132,18 @@ export function recordTurnSettled(
   reason: string | undefined,
   restoreCommand = false
 ): void {
-  if (neverStarted.has(plan)) {
+  if (reason === NEVER_STARTED) {
     // The chat already said so. Its row goes too, or it would run later unasked.
     if (plan.runId !== undefined) startNotSaved(plan.runId);
-    getMessageQueueStore()?.remove(plan.messageId);
+    try {
+      getMessageQueueStore()?.remove(plan.messageId);
+    } catch (err) {
+      neverStartedRows.add(plan.messageId);
+      logger.warn('[MessageDispatcher] a message whose start was not saved is still queued', {
+        messageId: plan.messageId,
+        ...logError(err),
+      });
+    }
     return;
   }
   const refused = reason !== undefined && reason !== TURN_NO_ANSWER && reason.length > 0;

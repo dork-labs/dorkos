@@ -169,6 +169,13 @@ export interface StartGate {
   readonly refused: boolean;
   /** Record the start. Never throws. @param seq - The `turn_start`'s seq. */
   onTurnStart(seq: number): void;
+  /**
+   * The turn could not even be opened in the chat, so nothing was read.
+   *
+   * @param err - Why.
+   * @returns True once: {@link stream} is now the refusal, so open the turn again to show it.
+   */
+  openingFailed(err: unknown): boolean;
   /** End the runtime's stream, read or not. Safe to call after the turn ended. */
   close(): void;
 }
@@ -187,6 +194,14 @@ export function startGate(
 ): StartGate {
   const events = source[Symbol.asyncIterator]();
   let failure: string | undefined;
+  let opened = false;
+  const refuse = (err: unknown): void => {
+    failure = err instanceof Error ? err.message : String(err);
+    logger.error('[start-gate] a turn’s start was not recorded; it does not run', {
+      sessionId,
+      ...logError(err),
+    });
+  };
   const close = (): void => {
     void Promise.resolve(events.return?.()).catch(() => undefined);
   };
@@ -204,15 +219,18 @@ export function startGate(
       return failure !== undefined;
     },
     onTurnStart: (seq) => {
+      opened = true;
+      if (failure !== undefined) return;
       try {
         onTurnStart?.(seq);
       } catch (err) {
-        failure = err instanceof Error ? err.message : String(err);
-        logger.error('[start-gate] a turn’s start was not recorded; it does not run', {
-          sessionId,
-          ...logError(err),
-        });
+        refuse(err);
       }
+    },
+    openingFailed: (err) => {
+      if (opened || failure !== undefined) return false;
+      refuse(err);
+      return true;
     },
     close,
   };
