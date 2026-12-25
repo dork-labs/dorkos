@@ -39,7 +39,11 @@ import type {
   NativeCards,
 } from '../../services/core/hub-relay/native-cards/native-cards.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
-import { currentAuditActor, runWithAuditActor } from '../../services/record/audit/audit-context.js';
+import {
+  type AuditActorContext,
+  currentAuditActor,
+  runWithAuditActor,
+} from '../../services/record/audit/audit-context.js';
 import { personWhoDecided } from '../../services/record/audit/audit-trail.js';
 
 /** The action id a native ask's card names: an ask, never a capability anyone can invoke. */
