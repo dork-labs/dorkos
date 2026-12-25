@@ -71,7 +71,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 276 -> 272: which Claude accounts work in which projects (four person-bar writes, a widening held behind "Confirm it's you") moved onto the mount (DOR-4978).
 // 272 -> 264: remote access setup, mode and close, turning off the own tunnel, and a connection's
 // notification reads and remove moved onto the mount (DOR-4978, DOR-5520).
-const PENDING_CEILING = 264;
+// 264 -> 263: saving settings (`PATCH /api/config`) moved onto the mount (DOR-4978).
+const PENDING_CEILING = 263;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

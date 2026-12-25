@@ -19,6 +19,9 @@ import { loadCeilingMs } from '@dorkos/shared/test-budget';
 import type { ApiEnv } from '../../../http/api-chain.js';
 import { preloadConfigRouteModules } from '../fixtures/config-cold-imports.js';
 import { confirmFixtureRequest, FIXTURE_BROWSER_HEADER } from '../step-up-fixture.js';
+import { configGroups } from '../config-doors.js';
+
+export { configGroups };
 
 /**
  * The budget for a hook or case that imports a FRESH module graph. About a
@@ -98,22 +101,14 @@ export const asPerson = (ask: Test): Promise<TestResponse> =>
 
 /**
  * The config routes behind the `/api` chain, with the caller this file set, and
- * the default agent, which the capability mount serves (DOR-4978).
+ * the default agent and the settings write, which the capability mount serves (DOR-4978).
  */
 export async function configApp(configRouter: Hono<ApiEnv>) {
   const { honoGroupListener } = await import('../../../http/__tests__/hono-group-listener.js');
-  const { capabilityGroup } = await import('../../../http/__tests__/capability-group.js');
-  const { defaultAgentDomain } =
-    await import('../../../services/core/config/default-agent/default-agent-capability.js');
   caller.signedInUser = { userId: 'user_cockpit', credential: 'cookie' };
   caller.agentHeader = undefined;
   caller.arrivedVia = undefined;
-  const { writeDefaultAgent } = await import('../../config.js');
-  const groups = [
-    capabilityGroup(defaultAgentDomain, { defaultAgentDeps: { write: writeDefaultAgent } }),
-    { path: '/api/config', routes: configRouter },
-    await stepUpGroup(),
-  ];
+  const groups = [...(await configGroups(configRouter)), await stepUpGroup()];
   return honoGroupListener(groups, {
     before: async (c, next) => {
       if (caller.signedInUser)

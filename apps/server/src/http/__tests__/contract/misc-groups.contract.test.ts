@@ -236,15 +236,13 @@ contractSuite(
       expect: { status: 404, body: NOT_FOUND },
     },
     // config: the write
+    // On the capability mount (DOR-4978) no body reads as `{}`: nothing to save, so it answers
+    // the settings as they are. The hand route failed it 500.
     {
-      name: 'PATCH /api/config with no body fails as it always has',
+      name: 'PATCH /api/config with no body saves nothing',
       method: 'PATCH',
       path: '/api/config',
-      expect: {
-        status: 500,
-        headers: PROBLEM_TYPE,
-        body: problemBody('internal_error', { detail: 'The settings weren’t saved. Try again.' }),
-      },
+      expect: { status: 200, headers: JSON_TYPE },
     },
     {
       name: 'PATCH /api/config refuses a body that is not an object',

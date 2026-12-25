@@ -9,6 +9,7 @@
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { localSpaceId } from '../../../../lib/identity/space-id.js';
+import type { ConfigWriteAuthority } from '../../operator/config-write.js';
 
 /**
  * The space a call acts in (spec `member-checks` §5.2, M8). `registry.invoke`
@@ -226,4 +227,10 @@ export interface CapabilityRequestFacts {
    * without one before it runs, so a handler finds it absent only below the mount, and fails closed.
    */
   readonly clientId?: string;
+  /**
+   * The settings write's bars for this request (`requestConfigWriteAuthority`,
+   * `routes/config-write-authority.ts`), only for a capability that declares the `configWrite`
+   * request fact. Nothing is asked until a handler asks it about `operator-only` settings.
+   */
+  readonly configWrite?: ConfigWriteAuthority;
 }

@@ -69,6 +69,7 @@
   "computers.take_control tier=act area=- audience=person mcp=-",
   "config.list_backups tier=observe area=- audience=person mcp=-",
   "config.set_default_agent tier=act area=- audience=- mcp=-",
+  "config.update tier=act area=- audience=- mcp=-",
   "connector.list_toolkits tier=observe area=- audience=- mcp=in-session,external",
   "connector.recommend tier=observe area=- audience=- mcp=in-session,external",
   "connectors.allow_agent_writes tier=act area=- audience=person mcp=-",

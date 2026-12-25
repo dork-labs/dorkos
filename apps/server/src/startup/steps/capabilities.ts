@@ -96,7 +96,7 @@ import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
 import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
 import { experimentOn } from '../../services/core/config/describe-experiments.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
-import { writeDefaultAgent } from '../../routes/config.js';
+import { configDoorDeps } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
 import { relaySetupReadDepsFrom } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
@@ -243,8 +243,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       readStateDoorDeps,
       // `templates.list` reads the data directory the template routes write.
       ...(deps.templates && { templateDeps: { dorkHome: deps.templates.dorkHome } }),
-      // The default agent's writer, on `/api/config/agents/defaultAgent` on every server (DOR-4978).
-      defaultAgentDeps: { write: writeDefaultAgent },
+      // The config doors' writers (default agent, settings write) on every server (DOR-4978).
+      defaultAgentDeps: configDoorDeps,
       ...(refs.mcpToolDeps && { operatorDeps: refs.mcpToolDeps }),
       preparedStarts: wirePreparedStarts(refs, db),
       ...(connectorRuntimePrincipals && nativeToolTurns(connectorRuntimePrincipals, refs)),

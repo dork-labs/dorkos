@@ -426,6 +426,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The default agent (DOR-4978) rides here too, with no words of its own: no MCP tool,
       // reached through `dorkos call`.
       'config.set_default_agent',
+      // The settings write (DOR-4978): the app's own door; agents use `config_patch`.
+      'config.update',
       // Settings → Backups' list (DOR-4978): person-only, no MCP tool.
       'config.list_backups',
     ],

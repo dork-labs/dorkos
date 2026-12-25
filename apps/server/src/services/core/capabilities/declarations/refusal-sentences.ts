@@ -15,6 +15,12 @@
  * placeholder whose field holds no string or number, or that empties out,
  * leaves the refusal to the mount's table, as if nothing were declared.
  *
+ * One route kept its own answers whole when it moved (`PATCH /api/config`, DOR-4978): sentences
+ * the server builds from its own state (the settings a bar refused, the first field a settings
+ * check failed on), never from the handler's error text. Its declaration names a reader for
+ * each such refusal ({@link CapabilityHttpError.rebuilds}), which takes the refusal's `problem`
+ * member through its own schema, so nothing else of the refusal is sent.
+ *
  * @module services/core/capabilities/declarations/refusal-sentences
  */
 import { z } from 'zod';
@@ -45,6 +51,21 @@ export interface CapabilityHttpError {
    * text stays on MCP; HTTP sends this sentence, filled from the validated input.
    */
   readonly says?: Readonly<Record<string, CapabilityRefusalSentence>>;
+  /**
+   * By tool code, the reader for a refusal the server built in full, as the route sent it before
+   * it moved (`PATCH /api/config`): the code, the status (one this declaration documents) and
+   * the sentence, with its extension members. It reads only what its own schema accepts;
+   * `undefined` leaves the refusal to the mount's table.
+   */
+  readonly rebuilds?: Readonly<Record<string, (payload: unknown) => RebuiltRefusal | undefined>>;
+}
+
+/** A refusal a {@link CapabilityHttpError.rebuilds} reader read back, ready to send. */
+export interface RebuiltRefusal {
+  readonly status: CapabilityHttpErrorStatus;
+  readonly code: ProblemCode;
+  readonly detail: string;
+  readonly extensions?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -95,6 +116,8 @@ export interface DeclaredRefusal {
   readonly status: CapabilityHttpErrorStatus;
   readonly code: ProblemCode;
   readonly detail: string;
+  /** A rebuilt refusal's extension members. */
+  readonly extensions?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -122,6 +145,14 @@ export function declaredRefusal(
       : undefined;
   if (typeof raw !== 'string' || !capability.httpErrors) return undefined;
   const code = raw.toUpperCase().replace(/-/g, '_');
+  for (const error of Object.values(capability.httpErrors)) {
+    const reader =
+      error?.rebuilds && Object.hasOwn(error.rebuilds, code) ? error.rebuilds[code] : undefined;
+    if (!reader) continue;
+    const rebuilt = reader(payload);
+    // Only a status this declaration documents; anything else is the mount's table.
+    return rebuilt && Object.hasOwn(capability.httpErrors, rebuilt.status) ? rebuilt : undefined;
+  }
   for (const [status, error] of Object.entries(capability.httpErrors)) {
     const sentence = error?.says && Object.hasOwn(error.says, code) ? error.says[code] : undefined;
     if (!sentence) continue;
@@ -181,6 +212,12 @@ export function assertRefusalSentences(
   while (schema instanceof z.ZodPipe) schema = schema.out;
   const shape = schema instanceof z.ZodObject ? schema.shape : {};
   for (const [status, error] of Object.entries(capability.httpErrors ?? {})) {
+    for (const tool of Object.keys(error?.rebuilds ?? {})) {
+      const where = `Capability registry: "${capability.id}" httpErrors.${status}.rebuilds.${tool}`;
+      if (!TOOL_CODE.test(tool)) throw new Error(`${where}: a tool code is spelled in upper case.`);
+      if (seen.has(tool)) throw new Error(`${where}: declared twice.`);
+      seen.add(tool);
+    }
     for (const [tool, sentence] of Object.entries(error?.says ?? {})) {
       const where = `Capability registry: "${capability.id}" httpErrors.${status}.says.${tool}`;
       if (!TOOL_CODE.test(tool)) throw new Error(`${where}: a tool code is spelled in upper case.`);

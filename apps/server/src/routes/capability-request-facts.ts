@@ -22,7 +22,9 @@ import {
 } from '@dorkos/shared/capabilities';
 
 import type { RequestFacts } from '../http/request-facts.js';
+import type { ConfigWriteAuthority } from '../services/core/operator/config-write.js';
 import type { CallerBarCheck } from './capability-person-bars.js';
+import { requestConfigWriteAuthority } from './config-write-authority.js';
 
 /**
  * The request's app window id (`X-Client-Id`), when it has a valid one.
@@ -37,18 +39,27 @@ function clientIdOf(facts: Pick<RequestFacts, 'headers'>): string | undefined {
 
 /**
  * The declared request facts' values for one request, for `context.request`: only the facts the
- * surface declares, and only those the request carried.
+ * surface declares, and only those the request carried. `configWrite` asks nothing of the
+ * request until the handler asks it about a setting, as `PATCH /api/config` asked.
  *
  * @param facts - The real inbound request's facts.
  * @param http - The capability's HTTP surface, if it has one.
  */
 export function requestFactValues(
-  facts: Pick<RequestFacts, 'headers'>,
+  facts: RequestFacts,
   http: Pick<HttpSurface, 'requestFacts'> | undefined
-): { readonly clientId?: string } {
-  if (!http?.requestFacts?.includes('clientId')) return {};
-  const clientId = clientIdOf(facts);
-  return clientId === undefined ? {} : { clientId };
+): { readonly clientId?: string; readonly configWrite?: ConfigWriteAuthority } {
+  const declared = http?.requestFacts ?? [];
+  const clientId = declared.includes('clientId') ? clientIdOf(facts) : undefined;
+  const configWrite: ConfigWriteAuthority | undefined = declared.includes('configWrite')
+    ? {
+        refuseOperatorOnly: (paths) => requestConfigWriteAuthority(facts).refuseOperatorOnly(paths),
+      }
+    : undefined;
+  return {
+    ...(clientId === undefined ? {} : { clientId }),
+    ...(configWrite ? { configWrite } : {}),
+  };
 }
 
 /**
