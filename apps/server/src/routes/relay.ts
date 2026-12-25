@@ -39,6 +39,7 @@ import {
 import {
   relayChatPlaceRefusal,
   relayChatReach,
+  relayChatUnseated,
   relayNewChatPlace,
   type RelayChatMesh,
 } from './relay-chat-place.js';
@@ -124,6 +125,12 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
       return problem(c, 'reserved_subject', { detail: RESERVED_SUBJECT_REFUSAL });
     }
 
+    // DOR-5325: a key reaches its own chats only; any other answers as no chat at all.
+    const facts = honoRequestFacts(c);
+    if (relayChatUnseated(facts, result.data, deps.agentSessions?.())) {
+      return problem(c, 'session_not_found', { detail: 'No chat with that id.' });
+    }
+
     // DOR-3088 (G2): a room's conversation takes its turns from the room, which holds what an
     // unproven caller says there. Publishing to its session id straight from here would skip that,
     // so it is refused, as the session relay and an extension's agent-send refuse it.
@@ -133,7 +140,6 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     }
 
     // DOR-5200: a verified agent's message into a chat follows the chat route's place rule.
-    const facts = honoRequestFacts(c);
     const sources = { mesh: deps.chatMesh?.(), agentSessions: deps.agentSessions?.() };
     const reach = await relayChatReach(facts, result.data, sources);
     const placeRefused = await relayChatPlaceRefusal(facts, reach, sources);

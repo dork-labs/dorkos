@@ -34,6 +34,7 @@ import { validateMcpOrigin } from '../middleware/mcp-origin.js';
 import { buildMcpRateLimiter } from '../middleware/mcp-rate-limit.js';
 import type { AgentIdentity } from '../services/core/agent-identity/agent-identity-service.js';
 import { logger } from '../lib/logger.js';
+import { outsideSeatScopeOf, type SeatScope } from '../lib/program-reach/program-reach.js';
 import { recordRemoteMcpSession } from '../services/core/auth/remote-mcp-audit.js';
 import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
@@ -66,6 +67,11 @@ export interface McpCaller {
   agentIdentityPresented?: boolean;
   /** The signed-in person behind the call, when login is on and one was verified. */
   userId?: string;
+  /**
+   * Whose seats bound this caller's chat reads: a key with `own` reach, or a
+   * peer credential (spec `send-to-an-agent` §8.7). Absent for anyone else.
+   */
+  seatScope?: SeatScope;
 }
 
 /** Builds a fresh MCP server per request, specialized to whoever is calling. */
@@ -148,10 +154,13 @@ export function createMcpEndpoint(serverFactory: McpServerFactory): Hono<ApiEnv>
       // session gate once login is on; absent on every tokenless path, which
       // is exactly the fact downstream must keep.
       const user = c.get('user');
+      // A live agent has its own read rules; otherwise a key with `own` reach and a peer are seat-bound.
+      const seatScope = outsideSeatScopeOf({ identity, user, peer: c.get('mcpPeer') });
       const server = await serverFactory({
         ...(identity ? { identity } : {}),
         ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
         ...sessionAccountFacts(user),
+        ...(seatScope ? { seatScope } : {}),
       });
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined, // stateless

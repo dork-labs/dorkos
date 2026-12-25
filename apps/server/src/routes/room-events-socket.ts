@@ -14,6 +14,7 @@ import { STREAM_RESUME_PARAM } from '@dorkos/shared/stream-socket';
 import { getRoomService, RoomError } from '../services/rooms/index.js';
 import { deliverRoomStream } from '../services/core/streams/screen/room-stream-delivery.js';
 import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
+import { seatScopeOf } from '../lib/program-reach/program-reach.js';
 import { resolveCallerViewer } from './room-caller.js';
 import { roomErrorStatus } from './room-error-response.js';
 import { DurableStreamSocket } from '../services/core/streams/stream-socket.js';
@@ -47,6 +48,11 @@ export const roomEventsRoute: UpgradeRoute = {
       deliver: 'close-frame',
     });
 
+    // Rooms are the person's only for a key with `own` reach (DOR-5325), as the reach gate
+    // answers it on the route; asked before the room, so it learns nothing about one.
+    const caller = upgradeCaller(headers, locals);
+    if (seatScopeOf(caller)) return refuse(403, 'Only the person can open this.');
+
     let viewer: RoomViewer;
     let service: ReturnType<typeof getRoomService>;
     try {
@@ -54,7 +60,7 @@ export const roomEventsRoute: UpgradeRoute = {
       // The identity the chain's session gate and agent-identity step resolve
       // for a request was resolved by `authorizeStreamUpgrade` instead, because
       // no chain runs for an upgrade.
-      viewer = resolveCallerViewer(upgradeCaller(headers, locals), 'read', 'room-route').viewer();
+      viewer = resolveCallerViewer(caller, 'read', 'room-route').viewer();
       // Refuse BEFORE any frame is sent. `getRoom` is membership-scoped, so this
       // refuses an unknown room and a room the caller is not in identically —
       // subscribing to somebody else's DM by id is the same leak as reading it.

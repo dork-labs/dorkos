@@ -70,6 +70,14 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   { table: 'agent_connector_attachments', columns: [id('agent_id')] },
   { table: 'agent_pauses', columns: [id('agent_id'), id('paused_by', "paused_by_kind = 'agent'")] },
   { table: 'agent_send_policies', columns: [id('agent_id')] },
+  {
+    table: 'agent_send_seats',
+    columns: [id('agent_id'), { column: 'caller_key', form: 'agent-prefixed' }],
+  },
+  {
+    table: 'agent_sends',
+    columns: [id('agent_id'), { column: 'caller_key', form: 'agent-prefixed' }],
+  },
   { table: 'agent_work_queues', columns: [id('agent_id')] },
   {
     table: 'approvals',

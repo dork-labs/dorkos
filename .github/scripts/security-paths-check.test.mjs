@@ -73,6 +73,7 @@ const pairs = [
     'apps/server/src/services/record/activity/runtime-config-activity.ts',
     'apps/server/src/services/record/activity/runtime-config-activityx.ts',
   ],
+  ['packages/shared/src/send-policy-schemas.ts', 'packages/shared/src/send-policy-schemasx.ts'],
   [
     'apps/server/src/startup/records/relay-audit-writer.ts',
     'apps/server/src/startup/records/relay-audit-writerx.ts',

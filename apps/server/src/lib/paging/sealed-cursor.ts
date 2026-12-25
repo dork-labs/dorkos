@@ -29,15 +29,16 @@ const TAG_BYTES = 16;
 export const PAGE_CURSOR_BYTES = 512;
 
 /**
- * The key a reader's cursors are bound to: the owner, or an agent's account
- * id (an `AuditReader`, `services/record/audit/visibility.ts`).
+ * The key a reader's cursors are bound to: the owner, an agent's account id,
+ * or a seat-bound caller's key (an `AuditReader`, `services/record/audit/visibility.ts`).
  *
  * @param reader - Who is reading.
  */
 export function readerKey(
-  reader: { readonly kind: 'owner' } | { readonly kind: 'agent'; readonly accountId: string }
+  reader:
+    { readonly kind: 'owner' } | { readonly kind: 'agent' | 'seat'; readonly accountId: string }
 ): string {
-  return reader.kind === 'owner' ? 'owner' : `agent:${reader.accountId}`;
+  return reader.kind === 'owner' ? 'owner' : `${reader.kind}:${reader.accountId}`;
 }
 
 /**

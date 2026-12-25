@@ -113,8 +113,10 @@ function plainText(value: string, max: number, idField = false): string {
 /**
  * The app's name: the built-in list's when DorkOS ships one for it, otherwise
  * read from its id the way every other surface does.
+ *
+ * @param toolkit - The app's service id, from a stored connection.
  */
-function serviceName(toolkit: string): string {
+export function serviceName(toolkit: string): string {
   return (
     BUILT_IN_APPS.find((app) => app.serviceSlug === toolkit)?.displayName ??
     serviceNameFromToolkit(toolkit)

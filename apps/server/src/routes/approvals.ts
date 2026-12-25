@@ -152,6 +152,8 @@ import {
   validationProblem,
 } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
+import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { NETWORK_DENY_REASON_REFUSAL } from './session-answer-network.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
@@ -521,7 +523,8 @@ export function createApprovalsRoutes(
       // §6.2), so every card this read builds carries its project.
       read: async () => {
         await projectsOfFolders(approvals.pendingFolders());
-        return approvals.listPending();
+        // Names in a card's reason, only for a reader the live event sends them to.
+        return approvals.listPending(operatorAudience(readCallerPrincipal(facts)));
       },
       keyOf: (card) => oldestFirstKey([card.requestedAt, card.approvalId]),
       show: (card) => {

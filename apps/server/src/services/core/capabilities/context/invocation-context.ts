@@ -7,6 +7,7 @@
  * @module services/core/capabilities/context/invocation-context
  */
 import type { CapabilityRequestFacts } from './request-facts.js';
+import type { SeatScope } from '../../../../lib/program-reach/program-reach.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import type { McpServerId } from '@dorkos/shared/capabilities';
 import type { ApprovalServiceAction, ApprovalSubject } from '@dorkos/shared/approval-schemas';
@@ -207,6 +208,15 @@ export interface CapabilityInvocationContext {
    * reads the context, preflight included.
    */
   space?: SpaceInCall;
+  /**
+   * Whose seats bound this caller's chat reads: a program key with `own`
+   * reach, or a peer on `/mcp`, unless an agent token resolved to a live
+   * agent (spec `send-to-an-agent` §8.7, DOR-5325). Set only by the HTTP
+   * dispatcher and the outside MCP server, from what the server verified.
+   * Every chat read asks it through the reader (`readerFor`), and the
+   * registry refuses a chat capability past the caller's seats.
+   */
+  seatScope?: SeatScope;
   /**
    * A person's confirmation of a confirm-first call (`confirmFirst`), minted
    * only by the HTTP mount once their step-up passed (`personConfirmed`), for

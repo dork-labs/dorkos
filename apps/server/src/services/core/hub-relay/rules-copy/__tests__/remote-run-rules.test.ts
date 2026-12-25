@@ -46,9 +46,12 @@ let home: HomeRules;
 let kept: RemoteRunRules;
 /** The home's steady clock. */
 let now: number;
+/** The agents the space holds paused (W19). */
+let pausedAgents: Set<string>;
 
 beforeEach(() => {
   now = 0;
+  pausedAgents = new Set();
   levels = new Map([
     [AGENT, FULL],
     [OTHER, FULL],
@@ -81,6 +84,7 @@ beforeEach(() => {
       if (tools === 'unreadable') throw new Error('The permissions could not be read.');
       return tools;
     },
+    paused: (agentId) => pausedAgents.has(agentId),
   });
   home = new HomeRules(
     {
@@ -229,6 +233,34 @@ describe('a run whose marks the home cannot read', () => {
     } finally {
       setSwitchReadDrafts(undefined);
     }
+  });
+});
+
+describe('a pause on the copy (W19)', () => {
+  it('rides each live run’s copy as paused, pushed as a stricter change', async () => {
+    await startRun(1);
+    await startRun(2, OTHER);
+    expect(putsFor(1)[0]?.rules.paused).toBeUndefined();
+    pausedAgents.add(AGENT);
+    expect(await kept.pauseChanged(AGENT, true)).toEqual([runId(1)]);
+    expect(putsFor(1).at(-1)?.rules.paused).toBe(true);
+    expect(putsFor(2)).toHaveLength(1);
+    const told: UnacknowledgedPut[] = [];
+    home.onUnacknowledged((put) => told.push(put));
+    const refused: RelayError = { status: 409, code: 'conflict', message: 'Refused.' };
+    channel = { computerId: COMPUTER, sendControl: async () => ({ ok: false, error: refused }) };
+    pausedAgents.delete(AGENT);
+    expect(await kept.pauseChanged(AGENT, false)).toEqual([]);
+    expect(told).toEqual([expect.objectContaining({ runId: runId(1), stricter: false })]);
+  });
+
+  it('is gone from the copy a resume pushes', async () => {
+    pausedAgents.add(AGENT);
+    await startRun(1);
+    expect(putsFor(1)[0]?.rules.paused).toBe(true);
+    pausedAgents.delete(AGENT);
+    expect(await kept.pauseChanged(AGENT, false)).toEqual([runId(1)]);
+    expect(putsFor(1).at(-1)?.rules.paused).toBeUndefined();
   });
 });
 

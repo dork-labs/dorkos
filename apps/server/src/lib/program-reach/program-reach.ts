@@ -1,0 +1,306 @@
+/**
+ * A program's reach and level, as every door reads them (spec
+ * `send-to-an-agent` §7.3, §8.7 and §12.1, DOR-5325).
+ *
+ * A key's reach is `own` (its own conversations) or `all` (all chats), set by
+ * its owner beside its level in `program_callers`. For a key with `own` reach,
+ * and for every peer, a door that takes a chat id or carries a chat's content
+ * either checks the seat (the chat's `agent_send_seats` row holds the caller's
+ * key) or is the person's only. This module answers the two facts those doors
+ * need: whose seats bound this caller, and whether a chat is seated under it.
+ * The table of doors is `chat-doors.ts`.
+ *
+ * Closed by default: until boot installs the store, and for a key with no row,
+ * a key reads as `own` reach at the lowest level with its words marked, and no
+ * chat is seated under anyone.
+ *
+ * @module lib/program-reach/program-reach
+ */
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { ProgramLevelSchema, PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { agentSendSeats, and, eq, inArray, programCallers, type Db } from '@dorkos/db';
+import { readCallerPrincipal } from '../caller-principal.js';
+import { chatCapabilityAnswer } from './chat-doors.js';
+import type { RequestFacts } from '../../http/request-facts.js';
+
+/** What a key may read: its own conversations, or all chats. */
+type ProgramReach = 'own' | 'all';
+
+/** The lowest level, `{ asks: 'always', reach: 'read' }`: every action past reading waits. */
+export const LOWEST_LEVEL: TurnPermissionLevel = PROGRAM_LEVELS['Read only'];
+
+/** What the owner set for one key, as the doors read it. */
+interface ProgramSetting {
+  /** Its reach; `own` for a key with no row. */
+  readonly reach: ProgramReach;
+  /** Its level, or null for the lowest. */
+  readonly level: TurnPermissionLevel | null;
+  /** Whether its words count as the owner's own. */
+  readonly wordsTrusted: boolean;
+}
+
+/** Where the doors read programs and seats from; boot installs the database's. */
+export interface ProgramReachStore {
+  /** The key's row, or `undefined` for a key with none. */
+  setting(keyId: string): ProgramSetting | undefined;
+  /** Which of these chats hold a seat under this caller key. */
+  seated(callerKey: string, sessionIds: readonly string[]): Set<string>;
+  /** The command line's saved key's record id, when known (§7.4). */
+  savedKeyId(): string | undefined;
+}
+
+let store: ProgramReachStore | null = null;
+
+/**
+ * Install where programs and seats are read, or `null` to read nothing (tests).
+ *
+ * @param next - The store; {@link programReachStoreFor} builds the database's.
+ */
+export function installProgramReach(next: ProgramReachStore | null): void {
+  store = next;
+}
+
+/** A stored level, or null for the lowest: anything that does not parse is the lowest. */
+function levelOf(json: string | null): TurnPermissionLevel | null {
+  if (json === null) return null;
+  try {
+    const parsed = ProgramLevelSchema.safeParse(JSON.parse(json));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The store over the server's database.
+ *
+ * @param db - The server's database, which holds `program_callers` and `agent_send_seats`.
+ * @param savedKeyId - The command line's saved key's id as last read.
+ */
+export function programReachStoreFor(
+  db: Db,
+  savedKeyId: () => string | undefined
+): ProgramReachStore {
+  return {
+    setting(keyId) {
+      const row = db
+        .select({
+          reach: programCallers.reach,
+          levelJson: programCallers.levelJson,
+          wordsTrusted: programCallers.wordsTrusted,
+        })
+        .from(programCallers)
+        .where(eq(programCallers.keyId, keyId))
+        .get();
+      if (!row) return undefined;
+      return { reach: row.reach, level: levelOf(row.levelJson), wordsTrusted: row.wordsTrusted };
+    },
+    seated(callerKey, sessionIds) {
+      if (sessionIds.length === 0) return new Set();
+      const rows = db
+        .select({ sessionId: agentSendSeats.sessionId })
+        .from(agentSendSeats)
+        .where(
+          and(
+            eq(agentSendSeats.callerKey, callerKey),
+            inArray(agentSendSeats.sessionId, [...sessionIds])
+          )
+        )
+        .all();
+      return new Set(rows.map((row) => row.sessionId));
+    },
+    savedKeyId,
+  };
+}
+
+/** The caller key a program's seats are written under (§6.2). */
+function programCallerKey(keyId: string): string {
+  return `program:${keyId}`;
+}
+
+/**
+ * A program's reach: its row's, else `own`. A store that fails reads `own`.
+ *
+ * @param keyId - The key's record id.
+ */
+function programReachOf(keyId: string): ProgramReach {
+  try {
+    return store?.setting(keyId)?.reach ?? 'own';
+  } catch {
+    return 'own';
+  }
+}
+
+/**
+ * The bound and mark a program's turn carries (§7.3, §12.1): its own level as
+ * a bound (the lowest when unset), and the outside mark unless its owner
+ * trusted its words. The command line's saved key is always the lowest level
+ * and marked, whatever its row says (§7.4). A store that fails reads as the
+ * lowest, marked.
+ *
+ * @param keyId - The key's record id.
+ */
+export function programTurnOf(keyId: string): {
+  readonly bound: TurnPermissionLevel;
+  readonly marked: boolean;
+} {
+  try {
+    if (!store || store.savedKeyId() === keyId) return { bound: LOWEST_LEVEL, marked: true };
+    const setting = store.setting(keyId);
+    return { bound: setting?.level ?? LOWEST_LEVEL, marked: !(setting?.wordsTrusted ?? false) };
+  } catch {
+    return { bound: LOWEST_LEVEL, marked: true };
+  }
+}
+
+/**
+ * Whose seats bound a caller: the caller key a chat's seat must hold, and the
+ * two answers every door asks of it. It carries its answers so the readers and
+ * the registry's gate ask them without reaching into this module.
+ */
+export interface SeatScope {
+  /** `program:<key id>` or `peer:<credential>`. */
+  readonly callerKey: string;
+  /** Which of these chats are seated under this caller. */
+  seated(sessionIds: readonly string[]): Set<string>;
+  /** Why this caller may not make this capability call, or `undefined` when it may. */
+  refusal(capabilityId: string, input: unknown): SeatRefusal | undefined;
+}
+
+/**
+ * A chat a seat-bound caller may not reach answers as one that does not exist:
+ * the chat doors' own answer (`readableChatId`), unless the row names its own.
+ */
+const NO_SUCH_CHAT = { error: 'No chat with that id.', code: 'SESSION_NOT_FOUND' };
+
+/** What a person-only chat capability tells a seat-bound caller. */
+const PERSON_ONLY = {
+  error: 'Only the person can read this. This key reaches its own chats only.',
+  code: 'person_only',
+};
+
+/** A capability call a seat-bound caller may not make, as the tool error it answers. */
+interface SeatRefusal {
+  /** A sentence for the caller. */
+  readonly error: string;
+  /** `NOT_FOUND` for a chat past its seats, `person_only` for the person's own. */
+  readonly code: string;
+}
+
+/**
+ * The scope for one caller key.
+ *
+ * @param callerKey - `program:<key id>` or `peer:<credential>`.
+ */
+function scopeFor(callerKey: string): SeatScope {
+  const scope: SeatScope = {
+    callerKey,
+    seated: (sessionIds) => seatedChats(scope, sessionIds),
+    refusal(capabilityId, input) {
+      const answer = chatCapabilityAnswer(capabilityId);
+      if (answer === undefined) return undefined;
+      if (answer === 'person') return PERSON_ONLY;
+      const chatId = (input as Record<string, unknown> | null | undefined)?.[answer.seat];
+      if (answer.ifNamed && chatId === undefined) return undefined;
+      if (typeof chatId === 'string' && holdsSeat(scope, chatId)) return undefined;
+      return answer.missing ?? NO_SUCH_CHAT;
+    },
+  };
+  return scope;
+}
+
+/**
+ * Whether an agent token resolved to a live agent: the one case where an
+ * agent's own read rules replace a credential's seats. A token that did not
+ * resolve, or one that is revoked or expired, leaves the credential's seats.
+ *
+ * @param identity - What the agent-identity step resolved, if anything.
+ */
+function isLiveAgent(identity: { readonly inactive?: unknown } | undefined): boolean {
+  return identity !== undefined && identity.inactive === undefined;
+}
+
+/**
+ * Whose seats bound this HTTP caller, or `undefined` when none do: a program
+ * key with `own` reach is bound to its own seats, whatever else the request
+ * carries, unless an agent token beside it resolved to a live agent (who has
+ * its own read rules). A key with `all` reach and the person are not bound.
+ *
+ * @param facts - The request's facts.
+ */
+export function seatScopeOf(
+  facts: Pick<RequestFacts, 'headers' | 'user' | 'agentIdentity'>
+): SeatScope | undefined {
+  if (isLiveAgent(facts.agentIdentity)) return undefined;
+  // Read with no agent claim: an agent header alone never moves a key off its seats.
+  const principal = readCallerPrincipal({ ...facts, headers: {}, agentIdentity: undefined });
+  if (principal.kind !== 'program') return undefined;
+  return programReachOf(principal.keyId) === 'all'
+    ? undefined
+    : scopeFor(programCallerKey(principal.keyId));
+}
+
+/**
+ * Whose seats bound a caller on the outside MCP server (`/mcp`): a program key
+ * with `own` reach, and every peer, which always has `own` (§8.7).
+ *
+ * @param caller - What the `/mcp` gate decided: the key's id, or the peer credential.
+ *
+ * @internal Exported for testing.
+ */
+export function mcpSeatScopeOf(caller: {
+  readonly keyId?: string;
+  readonly peer?: string;
+}): SeatScope | undefined {
+  if (caller.keyId !== undefined) {
+    return programReachOf(caller.keyId) === 'all'
+      ? undefined
+      : scopeFor(programCallerKey(caller.keyId));
+  }
+  return caller.peer !== undefined ? scopeFor(`peer:${caller.peer}`) : undefined;
+}
+
+/**
+ * Whose seats bound a caller on the outside MCP and A2A servers, from what
+ * their credential check resolved: none for a live agent, else the key's or
+ * the peer's (`mcpSeatScopeOf`).
+ *
+ * @param caller - The resolved agent, the session gate's user and the peer credential.
+ */
+export function outsideSeatScopeOf(caller: {
+  readonly identity?: { readonly inactive?: unknown };
+  readonly user?: { readonly credential?: string; readonly credentialId?: string | undefined };
+  readonly peer?: string;
+}): SeatScope | undefined {
+  if (isLiveAgent(caller.identity)) return undefined;
+  const { user, peer } = caller;
+  return mcpSeatScopeOf({
+    ...(user?.credential === 'api-key' && user.credentialId ? { keyId: user.credentialId } : {}),
+    ...(peer ? { peer } : {}),
+  });
+}
+
+/**
+ * Which of these chats a seat-bound caller may reach. A store that fails, or
+ * none installed, seats nothing.
+ *
+ * @param scope - Whose seats bound the caller.
+ * @param sessionIds - The chats asked about.
+ */
+export function seatedChats(scope: SeatScope, sessionIds: readonly string[]): Set<string> {
+  try {
+    return store?.seated(scope.callerKey, sessionIds) ?? new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Whether a seat-bound caller may reach this chat.
+ *
+ * @param scope - Whose seats bound the caller.
+ * @param sessionId - The chat.
+ */
+export function holdsSeat(scope: SeatScope, sessionId: string): boolean {
+  return seatedChats(scope, [sessionId]).has(sessionId);
+}

@@ -19,6 +19,9 @@
  *   any read, hold the run to the strictest level (`READ_ONLY_LEVEL`: read
  *   only, always asking), never the runtime's default: missing never means
  *   looser.
+ * - **A pause** rides the copy as `paused: true` while the space holds the
+ *   agent paused (W19): a pause pushes it to every live run as a stricter
+ *   change, and a resume pushes a copy without it, not as a stricter one.
  * - **The end.** A run the home no longer counts as live is forgotten, and its
  *   copy dropped, before the next renewals are signed ({@link RemoteRunRules.prune}).
  *
@@ -83,6 +86,8 @@ export interface RemoteRunRulesDeps {
   levelOf: RemoteLevelOf;
   /** The tools the run is shown, as the home reads them now; none, or a throw, shows it none. */
   toolsOf?(inputs: RemoteRunInputs): Promise<ToolList | undefined>;
+  /** Whether the space holds the agent paused now (W19); none, never. */
+  paused?(agentId: string): boolean;
 }
 
 /** One kept run: its inputs and the agent levels that hold it. */
@@ -147,7 +152,7 @@ export class RemoteRunRules {
     const ceiling = ceilingOf(kept);
     const { permissionCeiling: _own, ...inputs } = kept.inputs;
     try {
-      return toCopyRules(
+      const rules = toCopyRules(
         this.deps.build({
           ...inputs,
           runId: run.runId,
@@ -155,6 +160,7 @@ export class RemoteRunRules {
           ...(kept.tools ? { tools: kept.tools } : {}),
         })
       );
+      return this.deps.paused?.(kept.inputs.agentId) ? { ...rules, paused: true } : rules;
     } catch (error) {
       logger.warn('[HubRelay] A run’s rules could not be built, so no copy is signed', {
         error: (error as Error).name,
@@ -186,6 +192,30 @@ export class RemoteRunRules {
       const put = await this.deps
         .rules()
         .putRules(channel, view.run, undefined, { stricter: true });
+      if (put.ok) pushed.push(runId);
+    }
+    return pushed;
+  }
+
+  /**
+   * The agent was paused or resumed (W19): push every live run of it a new
+   * copy, which carries `paused` from the space's pause now. A pause is a
+   * stricter change; a resume, the one change that loosens a copy, is not.
+   *
+   * @param agentId - The agent.
+   * @param paused - Whether it is paused now.
+   * @returns The runs a new copy was sent for.
+   */
+  async pauseChanged(agentId: string, paused: boolean): Promise<string[]> {
+    const pushed: string[] = [];
+    for (const [runId, kept] of [...this.kept]) {
+      if (kept.inputs.agentId !== agentId) continue;
+      const view = this.deps.rules().views.live(runId);
+      const channel = view ? this.deps.channel(view.run.computerId) : null;
+      if (!view || channel === null) continue;
+      const put = await this.deps
+        .rules()
+        .putRules(channel, view.run, undefined, { stricter: paused });
       if (put.ok) pushed.push(runId);
     }
     return pushed;

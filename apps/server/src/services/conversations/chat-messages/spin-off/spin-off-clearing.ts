@@ -240,7 +240,7 @@ function mayAsk(caller: ClearCaller, marked: StartBound): boolean {
  * @param capMs - How long to hold (tests); the in-session hold by default.
  */
 export async function askToStartClean(
-  services: Pick<StartServices, 'launcherSourceNames'>,
+  services: Pick<StartServices, 'launcherSourceNames' | 'launcherMarkReason'>,
   start: { caller: ClearCaller; marked: StartBound; chat: string; binding: SpinOffBinding },
   capMs = CAPABILITY_APPROVAL_HOLD_CAP_MS
 ): Promise<SpinOffClearHeld | undefined> {
@@ -266,6 +266,7 @@ export async function askToStartClean(
       requestedByPath: start.caller.agentPath,
       area: null,
       raisesPermissions: true,
+      markReason: services.launcherMarkReason(launcher),
       requestingSession: { sessionId: launcher },
     });
     asked = true;

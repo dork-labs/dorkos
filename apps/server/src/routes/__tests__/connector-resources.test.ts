@@ -1,7 +1,7 @@
 import type { RequestListener } from 'node:http';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import {
   createConnectorResourcesRoutes,
   type ConnectorResourcesRouterDeps,
@@ -17,6 +17,13 @@ import { ConnectorSessionAccessError } from '../../services/connectors/resources
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
 import { logger } from '../../lib/logger.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Keys here are from before the reach, which keep all chats (spec `send-to-an-agent` §8.5,
+// DOR-5325): this file pins each door's own answer to a key.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install. The routes' own

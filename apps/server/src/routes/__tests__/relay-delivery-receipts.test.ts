@@ -22,6 +22,7 @@ import { decideSessionGate } from '../../services/core/auth/session-gate.js';
 import { initConfigManager, configManager } from '../../services/core/config-manager.js';
 import type { AdapterManager } from '../../services/relay/adapter-manager.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 
 // The real session gate, so one case can stand in for an identity it proved.
 vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => {
@@ -55,6 +56,8 @@ let auth: ReturnType<typeof initAuth>;
 let store: { ensureReady(): void };
 
 beforeEach(() => {
+  // Spec right, setup changes (§8.7): receipts are the subject here, so a key reaches all chats.
+  everyKeyReachesAll();
   dir = mkdtempSync(join(tmpdir(), 'http-receipts-'));
   initConfigManager(dir);
   configManager.set('auth', { enabled: false });
@@ -139,12 +142,7 @@ function mount(
 ) {
   target.mount(
     relayRoutesListener(
-      {
-        relayCore: core,
-        ...(manager && { adapterManager: manager }),
-        activity,
-        chatMesh: receiptMesh,
-      },
+      { relayCore: core, adapterManager: manager, activity, chatMesh: receiptMesh },
       { before }
     )
   );

@@ -48,6 +48,8 @@ export function surfaceContext(supplied: CapabilityInvocationContext) {
       : {}),
     ...(supplied.request ? { request: supplied.request } : {}),
     ...(supplied.serverPrincipal ? { serverPrincipal: supplied.serverPrincipal } : {}),
+    // Every chat read inside the handler meets the caller's seats (`readerFor`).
+    ...(supplied.seatScope ? { seatScope: supplied.seatScope } : {}),
     ...(supplied.mcpServer ? { mcpServer: supplied.mcpServer } : {}),
     ...(supplied.signal ? { signal: supplied.signal } : {}),
     ...(supplied.subCall ? { subCall: supplied.subCall } : {}),

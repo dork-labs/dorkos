@@ -34,7 +34,11 @@ import {
   McpSignInEvidenceRecordSchema,
   ToolUseRecordSchema,
 } from './computer-records/audit.js';
-import { ComputerRecordActorSchema, ComputerTimeSchema } from './computer-records/base.js';
+import {
+  ComputerRecordActorSchema,
+  ComputerTimeSchema,
+  RecordIdSchema,
+} from './computer-records/base.js';
 import {
   BeatNotedRecordSchema,
   ChatRekeyedRecordSchema,
@@ -97,6 +101,29 @@ const BackgroundWorkRegisteredSchema = z.strictObject({
   toolUseId: z.string().min(1).max(200).optional(),
 });
 
+/**
+ * A trigger the computer's pause held back (step W19; C17's `turn_held`). It
+ * says what happened and where, never who: its actor is a runtime, and no
+ * field names an agent or a person (Security Must 2 on C17). The space side
+ * stamps the agent from its own run record, and only from a run of that chat
+ * on the reporting computer; otherwise it writes the agent as unknown.
+ */
+const TurnHeldRecordSchema = z.strictObject({
+  kind: z.literal('turn_held'),
+  actor: z.strictObject({
+    kind: z.literal('runtime'),
+    runtime: z
+      .string()
+      .max(64)
+      .regex(/^[a-z0-9][a-z0-9-]{0,63}$/u),
+  }),
+  /** For display only: the home writes its own time. */
+  at: ComputerTimeSchema,
+  via: z.enum(['message', 'schedule', 'room', 'turn']),
+  chatId: RecordIdSchema,
+  runId: RunIdSchema.optional(),
+});
+
 /** Every record a computer reports, discriminated on `kind`. */
 export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   BackgroundWorkRegisteredSchema,
@@ -117,6 +144,7 @@ export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   ChatCarriedOverRecordSchema,
   LaunchChangeRecordSchema,
   ProjectConfigSeenRecordSchema,
+  TurnHeldRecordSchema,
 ]);
 
 /** One record. See {@link ComputerRecordSchema}. */

@@ -1,7 +1,8 @@
 /**
  * Every named action (spec `member-checks` §8.5): for each of the 51 class (a)
- * sites, the action it asks once its step moves it, the area and tier it is asked
- * at, whether it needs a person member, the caller rule the site keeps beside the
+ * sites, and for a check written on `memberMay` from the start (`pages.use`),
+ * the action it asks once its step moves it, the area and tier it is asked at,
+ * whether it needs a person member, the caller rule the site keeps beside the
  * member check, and today's refusal code and words.
  *
  * Pure data, read only by `member-gate.ts`, which `memberMay` lives in: other
@@ -48,6 +49,7 @@ type TodaysAnswer =
 /** Every named action's name. */
 export type NamedActionName =
   | 'work_queue.owner_action'
+  | 'pages.use'
   | 'search.all_sessions'
   | 'rooms.see_error_detail'
   | 'relay.see_all_receipts'
@@ -146,6 +148,18 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
     person: false,
     rule: 'account',
     today: { code: 'OWNER_ONLY', words: 'Only the owner can do this.' },
+  },
+  {
+    name: 'pages.use',
+    sites: [check('services/publishing/page-caller-check.ts:32')],
+    area: 'pages',
+    tier: 'act',
+    person: false,
+    rule: 'account',
+    today: {
+      code: 'PAGE_NOT_FOUND',
+      words: 'the sentence of a missing page; page.list answers an empty list',
+    },
   },
   {
     name: 'search.all_sessions',

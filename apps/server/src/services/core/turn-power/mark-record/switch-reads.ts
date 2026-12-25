@@ -158,6 +158,33 @@ export function readSwitchLetThrough(
   return agentPath === undefined ? false : agentHasSwitchRead(path.resolve(agentPath));
 }
 
+/**
+ * Whether the switch let a read through in another chat of this agent, by a row that names the
+ * agent: for the line on a card (spec `fewer-asks` §8.4), never for a gate. `false` when this
+ * chat holds one itself, when only a row naming no agent counts, and when the record cannot be
+ * read: none of those says it was another chat of this agent.
+ *
+ * @param sessionId - The chat raising the card, by its first id.
+ * @param agentPath - The agent's home, from its verified identity.
+ */
+export function otherChatLetReadThrough(sessionId: string, agentPath: string): boolean {
+  if (entryOf(sessionId) !== undefined) return false;
+  const key = path.resolve(agentPath);
+  for (const entry of reads.values()) if (entry.agent === key) return true;
+  if (!db) return false;
+  try {
+    const row = db
+      .select({ id: sessionSwitchReads.sessionId })
+      .from(sessionSwitchReads)
+      .where(eq(sessionSwitchReads.agentPath, key))
+      .get();
+    return row !== undefined;
+  } catch (err) {
+    warn('could not read which chat of an agent has a read the switch let through', key, err);
+    return false;
+  }
+}
+
 function agentHasSwitchRead(key: string): boolean | 'unreadable' {
   for (const entry of reads.values()) {
     if (entry.agent === key || entry.agent === null) return true;
