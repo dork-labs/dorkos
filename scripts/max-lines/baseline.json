@@ -70,7 +70,7 @@
     "apps/server/src/services/rooms/room-capabilities.ts": 998,
     "apps/server/src/services/rooms/room-store.ts": 932,
     "apps/server/src/services/runtimes/claude-code/claude-code-runtime.ts": 1033,
-    "apps/server/src/services/runtimes/claude-code/sessions/persistent-dispatch.ts": 685,
+    "apps/server/src/services/runtimes/claude-code/sessions/persistent-dispatch.ts": 680,
     "apps/server/src/services/runtimes/claude-code/sessions/session-turn-windows.ts": 601,
     "apps/server/src/services/runtimes/claude-code/sessions/transcript-reader.ts": 538,
     "apps/server/src/services/runtimes/codex/app-server/notification-mapper.ts": 524,

@@ -37,10 +37,7 @@ import {
   type RepoConfigTurn,
 } from '../launch-repo-config.js';
 import { forgetRepoConfigActivity } from '../repo-config-activity.js';
-import {
-  captureActivityRecords,
-  stopCapturingRecords,
-} from '../../../../session/turn-port/__tests__/record-capture.js';
+import * as capture from '../../../../session/turn-port/__tests__/record-capture.js';
 import { _internal, askForRepoConfig } from '../repo-config-approval.js';
 import { _internal as cardWait } from '../../../../core/approvals/computer-asks/repo-config-card-ask.js';
 import { isRepoConfigApproved, isRepoConfigRefused } from '../repo-config-consent.js';
@@ -101,7 +98,7 @@ let restoreEnv: () => void;
 let cards: { capabilityId: string; summary: string; detail?: string; inputHash: string }[];
 let denied: { approvalId: string; reason?: string }[];
 let answer: { outcome: 'pending' | 'granted' | 'denied' };
-let activity: Parameters<typeof captureActivityRecords>[0];
+let activity: Parameters<typeof capture.captureActivityRecords>[0];
 let gateway: FolderAllowApprovalGateway & { deny: (id: string, reason?: string) => void };
 
 const turn = (cwd: string, extra: Partial<RepoConfigTurn> = {}): RepoConfigTurn => ({
@@ -163,7 +160,7 @@ beforeEach(async () => {
     },
   };
   wireTestAsks(gateway);
-  captureActivityRecords(activity);
+  capture.captureActivityRecords(activity);
 });
 
 afterEach(async () => {
@@ -171,7 +168,7 @@ afterEach(async () => {
   answer.outcome = 'denied';
   await new Promise((resolve) => setTimeout(resolve, 100));
   wireTestAsks(null);
-  stopCapturingRecords();
+  capture.stopCapturingRecords();
   vi.restoreAllMocks();
   repo.cleanup();
   restoreEnv();

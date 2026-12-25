@@ -795,31 +795,25 @@ runtimeConformance(
     // The `agent-home-desk` §4.6 gate. Claude Code reads its folder grants from
     // the launch's `settings.permissions` and has no live setter for them, so a
     // changed set must REPLACE a warm process (`PIN_DISPOSITIONS
-    // .additionalDirectories: 'relaunch'`). Read off what each process was
-    // launched with, exactly as the append gate above does, with the warmth
-    // asserted so two cold launches cannot pass for it.
+    // .additionalDirectories: 'relaunch'`). Read off each process's launch, as the append gate
+    // does, with the warmth asserted. Through the seam, since a marked turn gets no grants.
     directoryGrantTurns: async (bare: AgentRuntime, sessionId, [first, second]) => {
-      // A turn with no rules object counts as marked, and a marked turn gets no grants.
       const runtime = throughTestSeam(bare);
       persistent.on = true;
       warmCli = new FakeCli();
       mockedQuery.mockImplementation(warmCli.query as unknown as typeof query);
-      for await (const _event of runtime.sendMessage(sessionId, 'the first turn', {
-        cwd: '/projects/conformance',
-        additionalDirectories: first,
-      })) {
-        // Drained: what the LAUNCH carried is the observation.
-      }
+      const send = async (content: string, additionalDirectories: typeof first) => {
+        const turn = { cwd: '/projects/conformance', additionalDirectories };
+        for await (const _event of runtime.sendMessage(sessionId, content, turn)) {
+          // Drained: what the LAUNCH carried is the observation.
+        }
+      };
+      await send('the first turn', first);
       expect(
         runtime.getSessionWarmth?.(sessionId),
         'the second turn was supposed to meet a WARM process — a cold one would prove nothing about grants leaving a live session'
       ).toBe('warm');
-      for await (const _event of runtime.sendMessage(sessionId, 'the second turn', {
-        cwd: '/projects/conformance',
-        additionalDirectories: second,
-      })) {
-        // Drained for the same reason.
-      }
+      await send('the second turn', second);
       const handed = (index: number): HandedGrants => {
         const grants = grantsFromSettings(warmCli?.processes.at(index)?.options.settings);
         return {
