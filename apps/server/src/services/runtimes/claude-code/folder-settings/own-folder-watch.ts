@@ -67,38 +67,43 @@ export async function noteOwnFolderChanges(
   when: 'launch' | 'turn-end' | 'startup'
 ): Promise<void> {
   try {
-    await observeOwnFolder(watch, CLAUDE_SETUP, async (changed, earlierRun) => {
-      const files = describe(changed);
-      const saved = await writeLine?.({
-        actionId: 'files.own-folder',
-        did: earlierRun
-          ? `folder setup changed: ${files}`
-          : `changed its own folder setup: ${files}`,
-        limit:
-          "its file tools can't change these, and a changed hook or MCP server waits for a person",
-        agentPath: watch.home,
-        ...(watch.agentName ? { agentName: watch.agentName } : {}),
-        ...(earlierRun
-          ? {
-              unseen:
-                `${watch.agentName ?? 'An agent'}’s folder setup changed while DorkOS wasn’t ` +
-                'watching. DorkOS can’t tell who changed it.',
-            }
-          : { sessionId: watch.sessionId }),
-        facts: {
-          changed: changed.slice(0, 50),
-          changedCount: changed.length,
-          seenAt: when,
-          ...(earlierRun ? { lastLookSessionId: earlierRun.sessionId } : {}),
-        },
-      });
-      if (!saved) {
-        logger.warn('[OwnFolder] A change was not recorded; the next look tries again', {
-          home: watch.home,
+    await observeOwnFolder(
+      watch,
+      CLAUDE_SETUP,
+      async (changed, earlierRun) => {
+        const files = describe(changed);
+        const saved = await writeLine?.({
+          actionId: 'files.own-folder',
+          did: earlierRun
+            ? `folder setup changed: ${files}`
+            : `changed its own folder setup: ${files}`,
+          limit:
+            "its file tools can't change these, and a changed hook or MCP server waits for a person",
+          agentPath: watch.home,
+          ...(watch.agentName ? { agentName: watch.agentName } : {}),
+          ...(earlierRun
+            ? {
+                unseen:
+                  `${watch.agentName ?? 'An agent'}’s folder setup changed while DorkOS wasn’t ` +
+                  'watching. DorkOS can’t tell who changed it.',
+              }
+            : { sessionId: watch.sessionId }),
+          facts: {
+            changed: changed.slice(0, 50),
+            changedCount: changed.length,
+            seenAt: when,
+            ...(earlierRun ? { lastLookSessionId: earlierRun.sessionId } : {}),
+          },
         });
-      }
-      return saved === true;
-    });
+        if (!saved) {
+          logger.warn('[OwnFolder] A change was not recorded; the next look tries again', {
+            home: watch.home,
+          });
+        }
+        return saved === true;
+      },
+      when === 'startup'
+    );
   } catch (err) {
     logger.warn("[OwnFolder] Could not check an agent's own folder setup for changes", {
       home: watch.home,
@@ -109,8 +114,8 @@ export async function noteOwnFolderChanges(
 
 /**
  * Compare every home an earlier run looked at with its saved look, and write one Activity line for
- * each that changed, saying whose folder it is. One home at a time, so a start with many agents
- * stays quick. Never throws.
+ * each that changed, saying whose folder it is. A home this run already looked at is left to its
+ * own looks. One home at a time, so a start with many agents stays quick. Never throws.
  */
 export async function noteChangesSinceLastRun(): Promise<void> {
   try {

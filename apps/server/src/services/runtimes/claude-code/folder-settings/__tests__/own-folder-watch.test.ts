@@ -25,6 +25,7 @@ import {
   noteChangesSinceLastRun,
   noteOwnFolderChanges,
   setOwnFolderWriter,
+  type OwnFolderLine,
 } from '../own-folder-watch.js';
 
 let home: string;
@@ -227,6 +228,38 @@ describe('after a restart', () => {
         actorType: 'agent',
         actorId: home,
         resourceLabel: 'changed its own folder setup: .mcp.json',
+      }),
+    ]);
+  });
+
+  it('leaves a home to its own chat when an agent launches there before the startup check', async () => {
+    const other = path.join(dorkHome, 'other-home');
+    fs.mkdirSync(other);
+    await noteOwnFolderChanges(watch(), 'launch');
+    // The check goes newest look first, so it reaches the other home before this one.
+    fs.utimesSync(lookFiles()[0]!, 1, 1);
+    await noteOwnFolderChanges({ home: other, sessionId: 'chat-other' }, 'launch');
+    fs.writeFileSync(path.join(other, '.mcp.json'), '{}');
+    restart();
+    const current = { ...watch(), sessionId: 'chat-2' };
+    const lines: OwnFolderLine[] = [];
+    setOwnFolderWriter(async (line) => {
+      if (line.agentPath === home) return lines.push(line) > 0;
+      // While the check is at the other home, an agent launches in this one and changes a file.
+      await noteOwnFolderChanges(current, 'launch');
+      write('.mcp.json', '{}');
+      return true;
+    });
+    await noteChangesSinceLastRun();
+    expect(lines).toEqual([]);
+    // The look on disk still belongs to the chat that launched.
+    const owners = lookFiles().map((file) => JSON.parse(fs.readFileSync(file, 'utf8')).sessionId);
+    expect(owners.sort()).toEqual(['chat-2', 'chat-other']);
+    await noteOwnFolderChanges(current, 'turn-end');
+    expect(lines).toEqual([
+      expect.objectContaining({
+        did: 'changed its own folder setup: .mcp.json',
+        sessionId: 'chat-2',
       }),
     ]);
   });

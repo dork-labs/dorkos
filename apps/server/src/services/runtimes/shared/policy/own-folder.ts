@@ -416,11 +416,14 @@ const saving = new Map<string, Promise<void>>();
  * @param record - Saves the changed paths and answers whether they were saved. Its second argument
  *   is set when the look compared with came from an earlier run: whose that look was. Nobody was
  *   watching since, so who made the change is not known.
+ * @param unlessSeenThisRun - Do nothing when this run already looked here, for the startup check:
+ *   its `owner` is the earlier run's, and the change belongs to the chat that looked since.
  */
 export async function observeOwnFolder(
   owner: LookOwner,
   parts: readonly string[],
-  record: (changed: string[], earlierRun?: LookOwner) => Promise<boolean>
+  record: (changed: string[], earlierRun?: LookOwner) => Promise<boolean>,
+  unlessSeenThisRun = false
 ): Promise<void> {
   const look = (looks += 1);
   const { home } = owner;
@@ -431,6 +434,8 @@ export async function observeOwnFolder(
     const before = await lastLookAt(key);
     // A look that started later was remembered first: this one is out of date.
     if (before && before.look > look) return;
+    // Asked here, in the save's turn, so a launch that looked meanwhile is seen.
+    if (unlessSeenThisRun && before && !before.fromEarlierRun) return;
     const changed = before ? changedPaths(before.snapshot, now) : [];
     const earlierRun = before?.fromEarlierRun ? before.owner : undefined;
     if (changed.length > 0 && !(await record(changed, earlierRun))) return;
