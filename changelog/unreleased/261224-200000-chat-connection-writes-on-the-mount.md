@@ -8,6 +8,7 @@ covers:
   - 'refactor(api): a capability may declare what its answer varies on'
   - "refactor(api): a capability's refusal may say how long to wait"
   - 'refactor(api): a capability may ask for a sign-in first'
+  - "refactor(api): a capability's path segment may hold slashes"
 ---
 
 ### Changed

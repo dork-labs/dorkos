@@ -328,11 +328,20 @@ type ServedCapability = CapabilityDefinition & { surfaces: { http: HttpSurface }
  * (`/api/agents/:agentId/pause`).
  *
  * @param path - The surface's path.
+ * @param spanning - Its segments that may hold slashes (`http.spanningParams`), each written
+ *   `:name{.+}`.
  * @returns The Hono path.
  * @internal Exported for testing.
  */
-export function honoPath(path: string): string {
-  return path.replace(/\{([^}]+)\}/g, ':$1');
+export function honoPath(path: string, spanning: readonly string[] = []): string {
+  return path.replace(/\{([^}]+)\}/g, (_, name: string) =>
+    spanning.includes(name) ? `:${name}{.+}` : `:${name}`
+  );
+}
+
+/** A surface's own Hono path. */
+function surfacePath(surface: HttpSurface): string {
+  return honoPath(surface.path, surface.spanningParams);
 }
 
 /**
@@ -383,17 +392,18 @@ export interface CapabilityHttpDeps {
 export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
   const claimed = new Map<string, string>();
+  const routes: { id: string; route: string }[] = [];
   // Static before param, so a fixed path is never answered by a sibling's `:id`.
   // Only the served ones are sorted, so the comparator sees no surface-less entry.
   const ordered = deps.capabilities
     .filter((capability): capability is ServedCapability => capability.surfaces.http !== undefined)
     .sort((a, b) =>
-      compareRouteSpecificity(honoPath(a.surfaces.http.path), honoPath(b.surfaces.http.path))
+      compareRouteSpecificity(surfacePath(a.surfaces.http), surfacePath(b.surfaces.http))
     );
   for (const capability of ordered) {
     const surface = capability.surfaces.http;
     assertHttpShape(capability.id, surface);
-    const path = honoPath(surface.path);
+    const path = surfacePath(surface);
     const key = routeKey(surface.method, path);
     const other = claimed.get(key);
     if (other) {
@@ -402,6 +412,14 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
       );
     }
     claimed.set(key, capability.id);
+    const route = `${surface.method.toUpperCase()} ${path}`;
+    const rival = routes.find((taken) => spanTogether(taken.route, route));
+    if (rival) {
+      throw new Error(
+        `Capabilities "${rival.id}" and "${capability.id}" both let a segment hold slashes on ${key}; give one another path.`
+      );
+    }
+    routes.push({ id: capability.id, route });
     const served = capability as ServedCapability;
     const handler = (c: Context<ApiEnv>) => {
       const hidden = experimentOffProblem(surface); // an experiment that is off hides the path
@@ -508,6 +526,17 @@ function patternsOverlap(a: readonly PatternSegment[], b: readonly PatternSegmen
   return patternsOverlap(a.slice(1), b.slice(1));
 }
 
+/**
+ * Whether two `METHOD /path` routes each have a segment that holds slashes and could both match
+ * one request. Hono's router then answers with either, whatever the order they were registered
+ * in (`/a/:x{.+}` takes `/a/b/inbox` from `/a/:x{.+}/inbox`), so no app may hold both.
+ */
+function spanTogether(a: string, b: string): boolean {
+  const [x, y] = [a.split(' '), b.split(' ')];
+  if (x[0] !== y[0] || !a.includes('{.+}') || !b.includes('{.+}')) return false;
+  return patternsOverlap(patternSegments(x[1]!), patternSegments(y[1]!));
+}
+
 /** How specific one segment is: a fixed word, then the end of the path, then a param, then `*`. */
 function segmentRank(segment: PatternSegment | undefined): number {
   if (!segment) return 2;
@@ -569,7 +598,7 @@ export function assertNoCapabilityRouteCollisions(
     const surface = capability.surfaces.http;
     if (!surface) return [];
     const method = surface.method.toUpperCase();
-    const path = honoPath(surface.path);
+    const path = surfacePath(surface);
     const shape = routeKey(method, path);
     // The mount's own route on this METHOD + path, if the app mounted it.
     const own = routes.find((route) => route.mounted && route.shape === shape);
@@ -597,7 +626,9 @@ export function assertNoCapabilityRouteCollisions(
       }
       if (route.method !== method || !patternsOverlap(segments, route.segments)) continue;
       if (route.shape === shape) conflicts.push(`${name} is claimed by ${route.label}`);
-      else if (route.index < at) conflicts.push(`${name} is shadowed by ${route.label}`);
+      else if (spanTogether(route.label, `${method} ${path}`)) {
+        conflicts.push(`${name} and ${route.label} both let a segment hold slashes`);
+      } else if (route.index < at) conflicts.push(`${name} is shadowed by ${route.label}`);
       else if (compareRouteSpecificity(route.path, path) <= 0) {
         conflicts.push(`${name} shadows ${route.label}`);
       }

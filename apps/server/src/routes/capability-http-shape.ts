@@ -20,6 +20,9 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
     throw new Error(`Capability "${id}" ${why}.`);
   };
   if (http.successes?.length === 0) fail('declares per-call statuses, so it names at least one');
+  if (http.spanningParams?.some((name) => !http.path.includes(`{${name}}`))) {
+    fail('lets a segment hold slashes, so its path has that segment');
+  }
   const headers = http.answerHeaders;
   if (headers) {
     if (http.noStore) fail('declares its answer headers and no-store: not both');

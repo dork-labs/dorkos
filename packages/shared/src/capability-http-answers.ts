@@ -106,4 +106,6 @@ export interface HttpAnswerSurface {
    * in as nobody gets the gate's own `401`, before any bar and before the input is read.
    */
   signInFirst?: true;
+  /** The path's `{name}` segments that may hold slashes. Any other segment stops at the next slash. */
+  spanningParams?: readonly string[];
 }
