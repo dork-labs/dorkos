@@ -15,7 +15,7 @@ import { installRunRecord, uninstallRunRecord } from '../../services/runs/index.
 import type { RunStore } from '../../services/runs/run-store.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
 import { remoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
-import { reconcileRemoteRuns } from '../space-computers.js';
+import { reconcileRemoteRuns } from '../computers/remote-reconcile.js';
 
 const RECORD = '01KJXYKJYW4N8QGQ5W4GB6YH71';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB71';

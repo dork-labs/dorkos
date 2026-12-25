@@ -26,7 +26,11 @@
  */
 import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
 import type { RunStore } from '../run-store.js';
-import { decideLeftoverRun, type LeftoverDecision } from '../recovery/decide-leftover.js';
+import {
+  decideLeftoverRun,
+  stopLeftoverRun,
+  type LeftoverDecision,
+} from '../recovery/decide-leftover.js';
 import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
 import type { RemoteLeases } from './remote-lease.js';
 import { reconcileSameBoot, type SameBootReconciliation } from './same-boot.js';
@@ -44,6 +48,10 @@ export interface RemoteStatusDeps {
    * is a new attempt and renders fresh.
    */
   release(runId: string): void;
+  /** The runs written down as awaiting their computer, so each is told once (W17). */
+  readonly awaiting?: Set<string>;
+  /** Told when a run starts awaiting its computer, once per run. */
+  onAwaiting?(runId: string, hostId: string): void;
 }
 
 /**
@@ -118,11 +126,19 @@ export function decideEarlierBoots(
   const owed = new Set(status.owed);
   for (const run of hosted) {
     if (run.openedBy === 'runtime' || isOwnedBy(run.ownerEpoch, hostId, status.bootId)) continue;
-    if (status.owedMore || owed.has(run.id)) {
+    // A person's stop is final: it never waits for what the earlier boot still owes (W17).
+    const stopped = run.endingDetail.stopRequests?.length
+      ? stopLeftoverRun(deps.runs, run.id, run.ownerEpoch!)
+      : 'none';
+    if (stopped === 'none' && (status.owedMore || owed.has(run.id))) {
+      if (!deps.awaiting?.has(run.id)) deps.onAwaiting?.(run.id, hostId);
+      deps.awaiting?.add(run.id);
       deps.leases.renew([run.id], arrivedAt);
       continue;
     }
-    const decision = decideLeftoverRun(deps.runs, run.id, run.ownerEpoch!);
+    const decision =
+      stopped !== 'none' ? stopped : decideLeftoverRun(deps.runs, run.id, run.ownerEpoch!);
+    deps.awaiting?.delete(run.id);
     if (decision === 'none') continue;
     deps.leases.drop(run.id);
     deps.release(run.id);

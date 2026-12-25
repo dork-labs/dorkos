@@ -79,10 +79,7 @@ import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js
 import { notify } from '../services/notifications/notification-service.js';
 import { getRunRecord } from '../services/runs/index.js';
 import { remoteRunLeases } from '../services/runs/remote-runs/remote-lease.js';
-import {
-  applyRemoteStatus,
-  decideEarlierBoots,
-} from '../services/runs/remote-runs/status-handler.js';
+import { reconcileRemoteRuns } from './computers/remote-reconcile.js';
 import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
 import { RemoteChatQueue } from '../services/runs/remote-runs/remote-chat-queue.js';
 import { ChatComputerBindings } from '../services/runs/remote-runs/chat-bindings.js';
@@ -327,39 +324,6 @@ export function watchPlacedAgentChanges(mesh: Pick<MeshCore, 'onAgentsChanged'> 
         });
       });
   });
-}
-
-/**
- * Reconcile the runs this home sent a computer with the status it just
- * applied (step W15, `status-handler.ts`): only runs this home sent to that
- * very boot are acted on.
- *
- * @param recordId - The computer's record, by the join rule; `null` when none.
- * @param computerId - The computer's channel id.
- * @internal Exported for testing.
- */
-export function reconcileRemoteRuns(recordId: string | null, computerId: string): void {
-  const record = getRunRecord();
-  const report = homeComputers.reports.latest(computerId);
-  if (!record || !report || recordId === null) return;
-  try {
-    const deps = {
-      runs: record.store,
-      leases: remoteRunLeases,
-      // A run back in line or decided is let go on its face: its next start renders fresh.
-      release: (runId: string) => computerFaces()?.release(computerId, runId),
-    };
-    applyRemoteStatus(deps, hostRefOf(recordId), report.runs);
-    const decided = decideEarlierBoots(deps, hostRefOf(recordId), report.runs);
-    if (decided.length > 0) {
-      logger.info('[SpaceComputers] decided runs of a computer’s earlier boot', { decided });
-    }
-  } catch (error) {
-    // The next status reconciles again; nothing here is lost by waiting for it.
-    logger.warn('[SpaceComputers] could not reconcile a computer’s runs', {
-      error: (error as Error).name,
-    });
-  }
 }
 
 /**
