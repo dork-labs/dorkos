@@ -1,0 +1,1812 @@
+<!doctype html>
+<!--
+  The daily CI report's template. The engine (packages/ci-steward/src/html.ts
+  and daily-report.ts) fills the {{slots}} below and writes the result to
+  reports/YYYY-MM-DD.html on the ci-steward-data branch.
+
+  RESTYLE THIS FILE, NOT THE ENGINE. All the CSS is right here, inline, and the
+  engine only emits elements that carry the class names this stylesheet
+  defines. There is no build step and no network: no web fonts, no CDN, no
+  script, and the favicon is an inline data URI, so the page opens from a
+  file:// URL with no internet and makes no request at all.
+
+  LAYOUT CONTRACT, in order of importance:
+    1. The page NEVER scrolls sideways, at any width. `.scroll-x` is the
+       last-resort guard: a table too wide to fit scrolls inside its own panel
+       instead of dragging the document with it.
+    2. Prose stays readable: `main` is 960px. A section that earns more room
+       goes in `.wide`, which breaks out to min(1440px, 100vw - 2rem) and stays
+       centred. The SLO table and the trigger list use it.
+    3. Under 720px the table becomes cards, with no script: the header row is
+       hidden and each cell prints its own label from `data-label`.
+
+  The slots:
+    {{name}}    a value, HTML-escaped when it is filled in
+    {{{name}}}  a block of markup the engine built (already escaped inside)
+
+  An unknown slot is left alone rather than silently emptied, so a typo here
+  shows up on the page instead of deleting a section.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CI report for 2026-12-24</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%233f4ea8'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --bg: #fbfbfa;
+        --panel: #ffffff;
+        --ink: #1d1d1f;
+        --muted: #6b6b70;
+        --line: #e4e4e2;
+        --green: #2f7d4f;
+        --amber: #9a6400;
+        --red: #b3261e;
+        --accent: #3f4ea8;
+        --radius: 10px;
+        --prose: 960px;
+        --wide: 1440px;
+        --gutter: 1.5rem;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16171a;
+          --panel: #1e2024;
+          --ink: #ececee;
+          --muted: #9fa0a6;
+          --line: #2e3137;
+          --green: #6ddc9b;
+          --amber: #ecb44a;
+          --red: #ff8f85;
+          --accent: #9aa7f5;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        max-width: 100%;
+      }
+      body {
+        margin: 0;
+        padding: 32px var(--gutter) 72px;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.55 ui-sans-serif,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      main {
+        max-width: var(--prose);
+        margin: 0 auto;
+      }
+      /* Break out of the prose column, stay centred, and keep the SAME gutter
+         as the narrow column: a wide block flush to the window edge while the
+         prose above it starts 240px in reads as two different pages. Each
+         section's heading sits inside its own .wide block, so a heading always
+         lines up with the panel it belongs to. */
+      .wide {
+        width: min(var(--wide), calc(100vw - var(--gutter) * 2));
+        margin-left: 50%;
+        transform: translateX(-50%);
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin: 36px 0 12px;
+      }
+      p {
+        margin: 0 0 10px;
+      }
+      a {
+        color: var(--accent);
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 24px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+      }
+      /* The guard: a table wider than its panel scrolls here, not on the page. */
+      .scroll-x {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      .headline {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        border-left: 4px solid var(--line);
+      }
+      .headline.green {
+        border-left-color: var(--green);
+      }
+      .headline.amber {
+        border-left-color: var(--amber);
+      }
+      .headline.red {
+        border-left-color: var(--red);
+      }
+      .lamp {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        margin-top: 5px;
+        flex: none;
+        background: var(--muted);
+      }
+      .green .lamp {
+        background: var(--green);
+      }
+      .amber .lamp {
+        background: var(--amber);
+      }
+      .red .lamp {
+        background: var(--red);
+      }
+      .headline-text {
+        font-size: 17px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .headline-why {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 4px;
+        overflow-wrap: anywhere;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+        color: var(--muted);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      td.num {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      td.measure {
+        min-width: 11rem;
+      }
+      code,
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        border: 1px solid currentColor;
+        white-space: nowrap;
+      }
+      .tag.met,
+      .tag.ok,
+      .tag.green,
+      .tag.verified {
+        color: var(--green);
+      }
+      .tag.amber,
+      .tag.partial,
+      .tag.insufficient,
+      .tag.unmeasured,
+      .tag.pending,
+      .tag.inconclusive {
+        color: var(--amber);
+      }
+      .tag.red,
+      .tag.breach,
+      .tag.failed {
+        color: var(--red);
+      }
+      .trend.better {
+        color: var(--green);
+      }
+      .trend.worse {
+        color: var(--red);
+      }
+      .trend.flat {
+        color: var(--muted);
+      }
+      svg.spark {
+        display: block;
+      }
+      svg.spark path {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .trigger {
+        border-left: 3px solid var(--line);
+        padding: 2px 0 2px 12px;
+        margin: 0 0 16px;
+      }
+      .trigger.red {
+        border-left-color: var(--red);
+      }
+      .trigger.amber {
+        border-left-color: var(--amber);
+      }
+      .trigger-head {
+        font-weight: 600;
+      }
+      .trigger div {
+        overflow-wrap: anywhere;
+      }
+      .trigger-meta,
+      .note {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      ul.plain {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      ul.plain li {
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      ul.plain li:last-child {
+        border-bottom: none;
+      }
+      .days {
+        columns: 240px;
+      }
+      footer {
+        margin-top: 48px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      /* A laptop still fits the table: tighter padding, a narrower name column.
+         Past that it scrolls inside .scroll-x rather than on the page. */
+      @media (max-width: 1100px) {
+        th,
+        td {
+          padding: 6px 7px;
+        }
+        td.measure {
+          min-width: 9rem;
+        }
+      }
+
+      /* A phone gets cards, not a table. CSS only. */
+      @media (max-width: 720px) {
+        :root {
+          --gutter: 1.5rem;
+        }
+        body {
+          padding: 20px var(--gutter) 56px;
+        }
+        .wide {
+          width: 100%;
+          margin-left: 0;
+          transform: none;
+        }
+        table.cards,
+        table.cards tbody,
+        table.cards tr,
+        table.cards td {
+          display: block;
+          width: 100%;
+        }
+        table.cards thead {
+          display: none;
+        }
+        table.cards tr {
+          border: 1px solid var(--line);
+          border-radius: var(--radius);
+          padding: 10px 12px;
+          margin-bottom: 12px;
+        }
+        table.cards td {
+          border-bottom: none;
+          padding: 3px 0;
+          white-space: normal;
+        }
+        table.cards td[data-label]::before {
+          content: attr(data-label) ': ';
+          color: var(--muted);
+          font-size: 12px;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+        table.cards td.measure::before {
+          content: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>CI report for 2026-12-24</h1>
+      <p class="sub">Computed by ci-steward from real runs. Daily run. 17 red, 240 amber open. Collected 2026-12-25T11:55:52.982Z.</p>
+
+      <div class="panel headline red">
+        <span class="lamp"></span>
+        <div>
+          <div class="headline-text">Collector unhealthy 3 of 3 days (2026-12-22, 2026-12-23, 2026-12-24): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.</div>
+          <div class="headline-why">Fix this first. Every other number comes from the same run.</div>
+        </div>
+      </div>
+
+      <h2>Merge to release</h2>
+      <div class="panel">
+        <p><strong>p50 18.1 h</strong> · p90 28 h from merge to release.</p>
+        <p class="note">297 merged PRs shipped in 7 releases, 7 days to 2026-12-24. A PR counts once, in the first release that holds it.</p>
+      </div>
+
+      <h2>What to work on</h2>
+      <div class="panel">
+        <p><strong class="mono">collector-health</strong></p>
+        <p>The collector&#39;s own health failed (1 problem); no other number can be trusted until it is fixed. First: Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.</p>
+        <p class="note">Tripwires outrank everything: nothing else is trustworthy while this is true.</p>
+      </div>
+
+      <div class="wide">
+        <h2>How the pipeline is doing</h2>
+        <div class="panel">
+      <div class="scroll-x"><table class="cards">
+        <thead><tr>
+          <th>Measure</th><th>Now</th><th>Standing</th><th>Floor</th><th>Goal</th><th>Trend</th><th>14 days</th>
+        </tr></thead>
+        <tbody><tr>
+          <td class="measure">
+            <div>Jobs finish well inside their timeouts</div>
+            <div class="note mono">headroom · %</div>
+          </td>
+          <td class="num" data-label="Now">78.9%</td>
+          <td data-label="Standing"><span class="tag ok" title="ok, short of goal">ok</span></td>
+          <td class="num" data-label="Floor">≤ 90%</td>
+          <td class="num" data-label="Goal">≤ 60%</td>
+          <td class="num trend better" data-label="Trend" title="better than a week ago">better: 96.2% → 78.9%</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="Jobs finish well inside their timeouts, last 14 days"><path d="M1.0 2.1 L8.2 3.3 L15.5 3.4 L22.7 2.8 L29.9 2.6 L37.2 1.0 L44.4 1.2 L51.6 1.9 L58.8 1.2 L66.1 1.0 L73.3 1.6 L80.5 3.7 L87.8 20.5 L95.0 21.0" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>Merge-queue builds come back green</div>
+            <div class="note mono">queue-green · %</div>
+          </td>
+          <td class="num" data-label="Now">89.4%</td>
+          <td data-label="Standing"><span class="tag ok" title="ok, short of goal">ok</span></td>
+          <td class="num" data-label="Floor">≥ 86%</td>
+          <td class="num" data-label="Goal">≥ 97%</td>
+          <td class="num trend better" data-label="Trend" title="better than a week ago">better: 83.3% → 89.4%</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="Merge-queue builds come back green, last 14 days"><path d="M1.0 14.2 L8.2 14.7 L15.5 21.0 L22.7 19.1 L29.9 14.0 L37.2 15.2 L44.4 14.7 L51.6 16.2 L58.8 18.2 L66.1 8.9 L73.3 8.3 L80.5 7.5 L87.8 1.0 L95.0 5.0" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>Queue builds are not thrown away on flakes</div>
+            <div class="note mono">wasted-queue-builds · %</div>
+          </td>
+          <td class="num" data-label="Now">8.3%</td>
+          <td data-label="Standing"><span class="tag breach" title="under floor">breach</span></td>
+          <td class="num" data-label="Floor">≤ 7.2%</td>
+          <td class="num" data-label="Goal">≤ 3%</td>
+          <td class="num trend better" data-label="Trend" title="better than a week ago">better: 11.3% → 8.3%</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="Queue builds are not thrown away on flakes, last 14 days"><path d="M1.0 14.5 L8.2 14.4 L15.5 12.6 L22.7 10.0 L29.9 12.1 L37.2 6.8 L44.4 9.1 L51.6 3.8 L58.8 1.2 L66.1 1.0 L73.3 2.2 L80.5 5.9 L87.8 21.0 L95.0 16.1" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>Tests pass without needing a retry</div>
+            <div class="note mono">flaky-test-runs · %</div>
+          </td>
+          <td class="num" data-label="Now">0% · failed_jobs 19 · unreported_failed_jobs 0</td>
+          <td data-label="Standing"><span class="tag met" title="at goal">met</span></td>
+          <td class="num" data-label="Floor">none</td>
+          <td class="num" data-label="Goal">≤ 1.5%</td>
+          <td class="num trend flat" data-label="Trend" title="nothing to compare with yet">no prior week</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="Tests pass without needing a retry, last 14 days"><path d="M1.0 21.0 L8.2 21.0 M66.1 21.0 L73.3 21.0 L80.5 21.0 L87.8 21.0 L95.0 21.0" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>main stays green</div>
+            <div class="note mono">main-green · count per 28d</div>
+          </td>
+          <td class="num" data-label="Now">spells 79 · fix p90 170.7</td>
+          <td data-label="Standing"><span class="tag breach" title="under floor">breach</span></td>
+          <td class="num" data-label="Floor">spells ≤ 3</td>
+          <td class="num" data-label="Goal">spells ≤ 1 · fix p90 &lt; 30</td>
+          <td class="num trend worse" data-label="Trend" title="worse than a week ago">worse: 76 → 79</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="main stays green, last 14 days"><path d="M1.0 3.9 L8.2 3.9 L15.5 1.0 L22.7 12.4 L29.9 15.3 L37.2 9.6 L44.4 15.3 L51.6 12.4 L58.8 21.0 L66.1 18.1 L73.3 15.3 L80.5 12.4 L87.8 12.4 L95.0 6.7" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>The automated review finishes the first time</div>
+            <div class="note mono">review-completes · %</div>
+          </td>
+          <td class="num" data-label="Now">94.9%</td>
+          <td data-label="Standing"><span class="tag ok" title="ok, short of goal">ok</span></td>
+          <td class="num" data-label="Floor">≥ 94.5%</td>
+          <td class="num" data-label="Goal">≥ 99%</td>
+          <td class="num trend better" data-label="Trend" title="better than a week ago">better: 93.8% → 94.9%</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="The automated review finishes the first time, last 14 days"><path d="M1.0 8.1 L8.2 2.7 L15.5 1.0 L22.7 1.8 L29.9 3.2 L37.2 8.4 L44.4 10.6 L51.6 10.4 L58.8 14.3 L66.1 21.0 L73.3 20.3 L80.5 19.3 L87.8 11.0 L95.0 6.9" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>A failed review is re-run quickly</div>
+            <div class="note mono">review-recovery · minutes</div>
+          </td>
+          <td class="num" data-label="Now">p90 35.5</td>
+          <td data-label="Standing"><span class="tag insufficient" title="too few runs">insufficient</span></td>
+          <td class="num" data-label="Floor">p90 ≤ 120</td>
+          <td class="num" data-label="Goal">p90 ≤ 30</td>
+          <td class="num trend flat" data-label="Trend" title="nothing to compare with yet">no prior week</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="A failed review is re-run quickly, last 14 days"><path d="M1.0 1.0 L8.2 21.0 L15.5 21.0 L22.7 20.8 L29.9 20.8 L37.2 20.8" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>A PR hears back from CI fast</div>
+            <div class="note mono">pr-feedback · minutes</div>
+          </td>
+          <td class="num" data-label="Now">-</td>
+          <td data-label="Standing"><span class="tag insufficient" title="too few runs">insufficient</span></td>
+          <td class="num" data-label="Floor">p90 ≤ 26</td>
+          <td class="num" data-label="Goal">p50 ≤ 7 · p90 ≤ 12</td>
+          <td class="num trend flat" data-label="Trend" title="nothing measured yet">no data</td>
+          <td data-label="14 days"><span class="note">not enough days yet</span></td>
+        </tr><tr>
+          <td class="measure">
+            <div>A clean queue build is quick</div>
+            <div class="note mono">queue-build · minutes</div>
+          </td>
+          <td class="num" data-label="Now">p50 24.4 · p90 32.4</td>
+          <td data-label="Standing"><span class="tag ok" title="ok, short of goal">ok</span></td>
+          <td class="num" data-label="Floor">p90 ≤ 36.5</td>
+          <td class="num" data-label="Goal">p50 ≤ 12 · p90 ≤ 18</td>
+          <td class="num trend worse" data-label="Trend" title="worse than a week ago">worse: 23.4 → 24.4</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="A clean queue build is quick, last 14 days"><path d="M1.0 18.3 L8.2 21.0 L15.5 19.7 L22.7 21.0 L29.9 21.0 L37.2 15.7 L44.4 14.3 L51.6 13.0 L58.8 10.3 L66.1 11.7 L73.3 11.7 L80.5 9.0 L87.8 6.3 L95.0 1.0" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>A PR merges soon after it opens</div>
+            <div class="note mono">lead-time · minutes</div>
+          </td>
+          <td class="num" data-label="Now">p50 70.1 · p90 462.3</td>
+          <td data-label="Standing"><span class="tag breach" title="under floor">breach</span></td>
+          <td class="num" data-label="Floor">p90 ≤ 180</td>
+          <td class="num" data-label="Goal">p50 ≤ 30 · p90 ≤ 60</td>
+          <td class="num trend better" data-label="Trend" title="better than a week ago">better: 71.1 → 70.1</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="A PR merges soon after it opens, last 14 days"><path d="M1.0 1.0 L8.2 2.8 L15.5 2.5 L22.7 7.3 L29.9 8.7 L37.2 6.6 L44.4 14.3 L51.6 12.1 L58.8 18.6 L66.1 20.7 L73.3 21.0 L80.5 20.4 L87.8 20.4 L95.0 14.9" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>git commit is quick</div>
+            <div class="note mono">local-commit · seconds</div>
+          </td>
+          <td class="num" data-label="Now">p90 7 · killed 0%</td>
+          <td data-label="Standing"><span class="tag met" title="at goal">met</span></td>
+          <td class="num" data-label="Floor">p90 ≤ 115</td>
+          <td class="num" data-label="Goal">p90 ≤ 20</td>
+          <td class="num trend worse" data-label="Trend" title="worse than a week ago">worse: 6 → 7</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="git commit is quick, last 14 days"><path d="M1.0 21.0 L8.2 21.0 L15.5 21.0 L22.7 21.0 L29.9 21.0 L37.2 11.0 L44.4 11.0 L51.6 11.0 L58.8 21.0 L66.1 11.0 L73.3 21.0 L80.5 11.0 L87.8 1.0 L95.0 1.0" /></svg></td>
+        </tr><tr>
+          <td class="measure">
+            <div>git push is quick and never killed</div>
+            <div class="note mono">local-push · seconds</div>
+          </td>
+          <td class="num" data-label="Now">p90 50 · killed 0.3%</td>
+          <td data-label="Standing"><span class="tag ok" title="ok, short of goal">ok</span></td>
+          <td class="num" data-label="Floor">p90 ≤ 240 · killed ≤ 3.8%</td>
+          <td class="num" data-label="Goal">p90 ≤ 120 · killed ≤ 0%</td>
+          <td class="num trend worse" data-label="Trend" title="worse than a week ago">worse: 42 → 50</td>
+          <td data-label="14 days"><svg class="spark" width="96" height="22" viewBox="0 0 96 22" role="img" aria-label="git push is quick and never killed, last 14 days"><path d="M1.0 18.8 L8.2 14.5 L15.5 12.3 L22.7 11.2 L29.9 11.2 L37.2 11.2 L44.4 11.2 L51.6 11.2 L58.8 14.5 L66.1 19.9 L73.3 21.0 L80.5 6.9 L87.8 1.0 L95.0 2.5" /></svg></td>
+        </tr></tbody>
+      </table></div>
+      <p class="note">7 days to 2026-12-24. p50 is the middle run, p90 the slow end: 9 in 10 are faster. The floor is the line we promise not to fall below; it tightens after four good weeks. Too few runs judges nothing.</p><p class="note">The machine running these hooks: 1.52 runnable processes per core at the slow end, as little as 305 MB of memory free, 4173 MB of swap in use. A slow gate here is mostly a fact about the box, not about the pipeline. Of 2711 hook runs, 3 were killed by the operating system and 0 ran without waiting for a free slot.</p></div>
+
+        <h2>Open triggers</h2>
+        <div class="panel"><div class="trigger red">
+          <div class="trigger-head">Collector unhealthy 3 of 3 days (2026-12-22, 2026-12-23, 2026-12-24): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.</div>
+          <div>Fix: Fix this first. Every other number comes from the same run.</div>
+          <div class="trigger-meta mono">collector-health · since 2026-11-20 · open 34d</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">main canary red on cc5a19b since 2026-12-24 07:13Z: browser-test.yml ×1.</div>
+          <div>Fix: Fix main first. Everything merging behind it inherits the red, and the queue will eject PRs that did nothing wrong.</div>
+          <div class="trigger-meta mono">main-canary:cc5a19b47bb4 · main-green · since 2026-12-24 · proposed: 260919-175509</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">The machine running the hooks is saturated — RAM: 305 MB free p10; swap: 4173 MB in use p50.</div>
+          <div>Fix: Run fewer suites at once (ci/config.yaml local.heavy_run_slots), or close what is holding the memory. No pipeline change helps.</div>
+          <div class="trigger-meta mono">machine-saturated · since 2026-12-21</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">main-green under floor: red_episodes 79, restore_p90 170.7 (n=1100, 2026-11-27 to 2026-12-24).</div>
+          <div>Fix: Take its path from ci/slos.yaml.</div>
+          <div class="trigger-meta mono">slo-floor:main-green · main-green · since 2026-09-20 · open 95d · proposed: 260919-175509</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">wasted-queue-builds under floor: 8.3% (n=349, 2026-12-18 to 2026-12-24).</div>
+          <div>Fix: Take its path from ci/slos.yaml.</div>
+          <div class="trigger-meta mono">slo-floor:wasted-queue-builds · wasted-queue-builds · since 2026-12-24 · proposed: 261031-091500</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">260923-220553 failed: gate.wf.test.community-pg.failure_rate@pull_request 0.0363 vs target 0.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:260923-220553 · 260923-220553 · since 2026-10-08 · open 77d</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261005-201839 failed: tracked.desktop-release-wall-clock 25 vs target 18.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261005-201839 · 261005-201839 · since 2026-11-02 · open 52d</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261016-194918 failed: gate.wf.publish-docker.build-and-push-hub.failure_rate 0.125 vs target 0.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261016-194918 · 261016-194918 · since 2026-11-21 · open 33d</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261031-091500 failed: wasted-queue-builds 0.1056 vs target 0.03.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261031-091500 · 261031-091500 · since 2026-11-21 · open 33d</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261115-173750 failed: tracked.job-minutes-per-merged-pr 1062.2 vs target 25.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261115-173750 · 261115-173750 · since 2026-11-23 · open 31d</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261116-024324 failed: local-commit 118 vs target 95.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261116-024324 · 261116-024324 · since 2026-12-17</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261123-010539 failed: gate.wf.credential-free-build.credential-free-build.duration_p90@pull_request 18.3 vs target 18.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261123-010539 · 261123-010539 · since 2026-12-17</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261130-230317 failed: tracked.repeat-ejections 9.7 vs target 0.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261130-230317 · 261130-230317 · since 2026-12-23</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261201-140129 failed: tracked.time-to-detect 1670.1 vs target 0.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261201-140129 · 261201-140129 · since 2026-12-23</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261201-161111 failed: gate.wf.pr-gates.pr-gates.failure_rate@pull_request 0.5285 vs target 0.1.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261201-161111 · 261201-161111 · since 2026-12-23</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261216-123440 failed: gate.wf.check-thin-pr-shadow.unit.duration_p50@pull_request 30.8 vs target 12.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261216-123440 · 261216-123440 · since 2026-12-19</div>
+        </div><div class="trigger red">
+          <div class="trigger-head">261216-130117 failed: gate.wf.test.test-shard.duration_p90@pull_request 31.5 vs target 24.</div>
+          <div>Fix: Revert it (status: reverted, name the PR), or re-state the hypothesis.</div>
+          <div class="trigger-meta mono">verdict:261216-130117 · 261216-130117 · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main canary silent over 40h: test.yml.</div>
+          <div>Fix: Check the schedule still exists and GitHub is still delivering it. A silent canary reads green.</div>
+          <div class="trigger-meta mono">main-canary-silent · tracked.time-to-detect · since 2026-12-23 · proposed: 261201-140129</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 26 min (07e5e85).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:07e5e854aae1 · main-green · since 2026-12-23 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 104 min (1b55f09).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:1b55f0957cff · main-green · since 2026-12-19 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 13 min (1e55c67).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:1e55c6787db6 · main-green · since 2026-12-23 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 49 min (2ca6ad1).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:2ca6ad1b0a48 · main-green · since 2026-12-20 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 90 min (48246b9).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:48246b9dc65a · main-green · since 2026-12-24 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 46 min (508a8ca).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:508a8ca900a5 · main-green · since 2026-12-23 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 25 min (6473d17).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:6473d178e22a · main-green · since 2026-12-18 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 55 min (7001dfa).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:7001dfa634ba · main-green · since 2026-12-24 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 140 min (9022abf).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:9022abfb1dc3 · main-green · since 2026-12-18 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 21 min (9eca76c).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:9eca76c2d8d1 · main-green · since 2026-12-23 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 771 min (a561fed).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:a561fed08981 · main-green · since 2026-12-24 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 264 min (bf030c3).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:bf030c3b007c · main-green · since 2026-12-20 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 24 min (c181785).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:c1817851f098 · main-green · since 2026-12-23 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 159 min (c1de757).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:c1de757a843f · main-green · since 2026-12-23 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 114 min (c4e9d4d).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:c4e9d4dcf65e · main-green · since 2026-12-23 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">main red 91 min (e6c8ba1).</div>
+          <div>Fix: Why did the queue miss it? If nothing did, this one is history.</div>
+          <div class="trigger-meta mono">main-red:e6c8ba1e3081 · main-green · since 2026-12-21 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">lead-time under floor: p50 70.1, p90 462.3 (n=312, 2026-12-18 to 2026-12-24).</div>
+          <div>Fix: Take its path from ci/slos.yaml.</div>
+          <div class="trigger-meta mono">slo-floor:lead-time · lead-time · since 2026-09-20 · open 95d · proposed: 261030-233825</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175501 partial: gate.wf.credential-free-build.credential-free-build.failure_rate@merge_group 0.0227 vs target 0.015.</div>
+          <div>Fix: Worth another change? If not, close it with a follow-up entry.</div>
+          <div class="trigger-meta mono">verdict:260919-175501 · 260919-175501 · since 2026-09-30 · open 85d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175503 partial: headroom 0.908 vs target 0.8.</div>
+          <div>Fix: Worth another change? If not, close it with a follow-up entry.</div>
+          <div class="trigger-meta mono">verdict:260919-175503 · 260919-175503 · since 2026-10-04 · open 81d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.browser-test.browser-shard failed 3%, was 0.5% (5.7x). 7d vs 7d, n=1266/950.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.browser-test.browser-shard · wf.browser-test.browser-shard · since 2026-12-23 · proposed: 261013-144138</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.browser-test.browser-test failed 14.7%, was 14.4% (1.02x). 7d vs 7d, n=1281/950.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.browser-test.browser-test · wf.browser-test.browser-test · since 2026-12-06 · open 18d · proposed: 261107-203000</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.changelog-fragment-check.fragment-present failed 4.7%, was 3.1% (1.53x). 7d vs 7d, n=1790/1648.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.changelog-fragment-check.fragment-present · wf.changelog-fragment-check.fragment-present · since 2026-12-24 · proposed: 260929-131703</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.codex-binary-macos.codex-binary-macos failed 3.8%, was 1.1% (3.56x). 7d vs 7d, n=160/95.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.codex-binary-macos.codex-binary-macos · wf.codex-binary-macos.codex-binary-macos · since 2026-12-19 · proposed: 261203-213357</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.codex-binary-macos.codex-sandbox-macos failed 0.8%, was 0.3% (2.67x). 7d vs 7d, n=1358/988.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.codex-binary-macos.codex-sandbox-macos · wf.codex-binary-macos.codex-sandbox-macos · since 2026-12-18</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.credential-free-build.credential-free-build failed 3.3%, was 1.5% (2.25x). 7d vs 7d, n=960/675.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.credential-free-build.credential-free-build · wf.credential-free-build.credential-free-build · since 2026-12-20 · proposed: 261031-012000</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.db-check.db-check failed 0.4%, was 0.1% (4.37x). 7d vs 7d, n=1354/986.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.db-check.db-check · wf.db-check.db-check · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.desktop-renderer.renderer-defines failed 2.4%, was 0.7% (3.66x). 7d vs 7d, n=246/150.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.desktop-renderer.renderer-defines · wf.desktop-renderer.renderer-defines · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.lint.lint failed 1.1%, was 0.7% (1.53x). 7d vs 7d, n=993/690.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.lint.lint · wf.lint.lint · since 2026-12-18 · proposed: 261125-065516</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.not-held.not-held failed 12.5%, was 27% (0.46x). 7d vs 7d, n=1173/1058.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.not-held.not-held · wf.not-held.not-held · since 2026-12-06 · open 18d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.pr-gates.pr-gates failed 39.7%, was 32.9% (1.21x). 7d vs 7d, n=1810/1482.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.pr-gates.pr-gates · wf.pr-gates.pr-gates · since 2026-12-02 · open 22d · proposed: 261201-134200</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.release-watch.report failed 24%, against none at all the week before. 7d vs 7d, n=100/74.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.release-watch.report · wf.release-watch.report · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.scripts-test.harness failed 4.4%, was 1.9% (2.36x). 7d vs 7d, n=819/537.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.scripts-test.harness · wf.scripts-test.harness · since 2026-12-23 · proposed: 261112-185148</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.security-gate.security-gate failed 14.9%, was 6.3% (2.34x). 7d vs 7d, n=202/1168.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.security-gate.security-gate · wf.security-gate.security-gate · since 2026-12-20</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.security-review-initialize.initialize failed 0.5%, was 0.2% (2.98x). 7d vs 7d, n=183/1089.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.security-review-initialize.initialize · wf.security-review-initialize.initialize · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.test.codex-sandbox failed 2.8%, was 0.3% (8.94x). 7d vs 7d, n=1291/962.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.test.codex-sandbox · wf.test.codex-sandbox · since 2026-12-23 · proposed: 261103-214142</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.test.community-packaged failed 1.8%, was 0.6% (2.91x). 7d vs 7d, n=1302/988.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.test.community-packaged · wf.test.community-packaged · since 2026-12-23 · proposed: 261018-131608</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.test.community-pg failed 1.8%, was 0.6% (3.14x). 7d vs 7d, n=219/172.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.test.community-pg · wf.test.community-pg · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.test.test failed 27.6%, was 26.6% (1.04x). 7d vs 7d, n=1314/993.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.test.test · wf.test.test · since 2026-09-23 · open 92d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.typecheck.policy failed 5.6%, was 2.8% (1.99x). 7d vs 7d, n=1065/779.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.typecheck.policy · wf.typecheck.policy · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.typecheck.typecheck failed 13.4%, was 10% (1.34x). 7d vs 7d, n=1015/722.</div>
+          <div>Fix: What changed for it in 7 days? Usually one flaky test or one new step.</div>
+          <div class="trigger-meta mono">gate-failure-spike:wf.typecheck.typecheck · wf.typecheck.typecheck · since 2026-12-18 · proposed: 260919-175502</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.browser-test.browser-test failed on 5 of 34 queue ejections in 7d; 0 real.</div>
+          <div>Fix: Quarantine or fix what fails without the code being wrong. The rest are wasted builds.</div>
+          <div class="trigger-meta mono">repeat-ejection:wf.browser-test.browser-test · wf.browser-test.browser-test · since 2026-09-20 · open 95d · proposed: 261107-203000</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.pr-gates.pr-gates failed on 6 of 34 queue ejections in 7d; 0 real.</div>
+          <div>Fix: Quarantine or fix what fails without the code being wrong. The rest are wasted builds.</div>
+          <div class="trigger-meta mono">repeat-ejection:wf.pr-gates.pr-gates · wf.pr-gates.pr-gates · since 2026-12-18 · proposed: 261201-134200</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.scripts-test.harness failed on 3 of 34 queue ejections in 7d; 1 real.</div>
+          <div>Fix: Quarantine or fix what fails without the code being wrong. The rest are wasted builds.</div>
+          <div class="trigger-meta mono">repeat-ejection:wf.scripts-test.harness · wf.scripts-test.harness · since 2026-12-23 · proposed: 261112-185148</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.security-gate.security-gate failed on 3 of 34 queue ejections in 7d; 0 real.</div>
+          <div>Fix: Quarantine or fix what fails without the code being wrong. The rest are wasted builds.</div>
+          <div class="trigger-meta mono">repeat-ejection:wf.security-gate.security-gate · wf.security-gate.security-gate · since 2026-12-18</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">wf.test.test (with wf.test.codex-sandbox and wf.test.test-shard) failed on 29 of 34 queue ejections in 7d; 4 real.</div>
+          <div>Fix: Quarantine or fix what fails without the code being wrong. The rest are wasted builds.</div>
+          <div class="trigger-meta mono">repeat-ejection:wf.test.test · wf.test.test · since 2026-09-20 · open 95d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175500 proposed 30+ days ago, untouched: Quarantine lane: a test data has classified flaky runs and reports, but cannot eject a queue build</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175500 · queue-green · since 2026-10-20 · open 65d · proposed: 260919-175500</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175502 proposed 30+ days ago, untouched: Turbo remote cache through Vercel Remote Cache</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175502 · pr-feedback · since 2026-10-20 · open 65d · proposed: 260919-175502</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175504 proposed 30+ days ago, untouched: Affected-only PR typecheck and lint, and a single prettier check</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175504 · pr-feedback · since 2026-10-20 · open 65d · proposed: 260919-175502</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175507 proposed 30+ days ago, untouched: Cache-scope fix for the Windows pnpm store and the Playwright browsers</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175507 · tracked.cache-hit-rate · since 2026-10-20 · open 65d · proposed: 260919-175507</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175508 proposed 30+ days ago, untouched: The six CI-only checks join pnpm verify</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175508 · gate.wf.typecheck.typecheck.failure_rate · since 2026-10-20 · open 65d · proposed: 260919-175508</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175509 proposed 30+ days ago, untouched: Retire push-to-main legs that re-test the queue tree</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175509 · main-green · since 2026-10-20 · open 65d · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175510 proposed 30+ days ago, untouched: Homebrew tap token, and a release-publishing token that triggers the cask</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175510 · gate.wf.update-homebrew.update-formula.failure_rate · since 2026-10-20 · open 65d · proposed: 260919-175510</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175511 proposed 30+ days ago, untouched: The automated review becomes a blocking review-gate (plan §5.3)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175511 · tracked.review-findings-unfixed-share · since 2026-10-20 · open 65d · proposed: 260919-175511</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175512 proposed 30+ days ago, untouched: A zero-cost second-opinion reviewer, only if escape data calls for it</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175512 · tracked.escaped · since 2026-10-20 · open 65d · proposed: 260919-175512</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260919-175513 proposed 30+ days ago, untouched: Visual and runtime checks for the escapes a diff review cannot see</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260919-175513 · tracked.escaped · since 2026-10-20 · open 65d · proposed: 260919-175512</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260920-175925 proposed 30+ days ago, untouched: The automated review finishes the first time (plan §5.3 reliability half)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260920-175925 · review-completes · since 2026-10-21 · open 64d · proposed: 260920-175925</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260920-180654 proposed 30+ days ago, untouched: Fix or delete rooms/canvas/room-follow.spec.ts › moves this window onto the document the person you follow is on</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260920-180654 · since 2026-10-21 · open 64d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260921-011949 proposed 30+ days ago, untouched: Client tests that never touch the DOM run on node, not jsdom</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260921-011949 · queue-build · since 2026-10-22 · open 63d · proposed: 260921-011949</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260921-023128 proposed 30+ days ago, untouched: Two relay tests are deadline-sensitive under in-run contention</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260921-023128 · since 2026-10-22 · open 63d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260925-225053 proposed 30+ days ago, untouched: The banned-words guard reads the operating skills</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260925-225053 · since 2026-10-26 · open 59d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260926-165100 proposed 30+ days ago, untouched: Session start keeps the main checkout&#39;s main level with origin/main</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260926-165100 · since 2026-10-27 · open 58d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260928-162613 proposed 30+ days ago, untouched: check-vocab-gate.ts covers docs/**/*.mdx prose</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260928-162613 · since 2026-10-29 · open 56d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">260929-130905 proposed 30+ days ago, untouched: The executed-suite gate knows the Connections session-access browser module</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:260929-130905 · since 2026-10-30 · open 55d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261001-083006 proposed 30+ days ago, untouched: check-vocab-gate.ts scans the space server&#39;s copy (apps/community/src)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261001-083006 · since 2026-11-01 · open 53d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261001-130114 proposed 30+ days ago, untouched: Close the failed four-shard queue sweep verdict, keep the shards, and keep withdrawn merges as confounders</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261001-130114 · since 2026-11-01 · open 53d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261002-161720 proposed 30+ days ago, untouched: The desktop build gets a heap ceiling its Vite builds fit under</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261002-161720 · gate.wf.desktop-smoke.packaged-runtime.failure_rate · since 2026-11-02 · open 52d · proposed: 261002-161720</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261003-181424 proposed 30+ days ago, untouched: Allow sleep and read-only gh commands in the repo allowlist</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261003-181424 · since 2026-11-03 · open 51d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261004-203003 proposed 30+ days ago, untouched: Run the isolated-extension suite on the Windows runner</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261004-203003 · gate.wf.check-harness-windows.harness-windows.failure_rate@pull_request · since 2026-11-04 · open 50d · proposed: 261004-203003</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261005-010857 proposed 30+ days ago, untouched: Build connector-providers before shared wherever shared is built standalone</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261005-010857 · since 2026-11-05 · open 49d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261005-151421 proposed 30+ days ago, untouched: Rerun the runtime capabilities census when its generated doc changes</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261005-151421 · since 2026-11-05 · open 49d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261005-194801 proposed 30+ days ago, untouched: Rerun the chat capabilities census when its doc or any test title changes</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261005-194801 · since 2026-11-05 · open 49d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261005-233000 proposed 30+ days ago, untouched: Package the original native browser workers with the CLI</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261005-233000 · since 2026-11-05 · open 49d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261005-235000 proposed 30+ days ago, untouched: Bind the Mac browser observer to the Linux-built CLI</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261005-235000 · since 2026-11-05 · open 49d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261010-125652 proposed 30+ days ago, untouched: A 500-line ratchet in the typecheck job: no file over the limit may grow</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261010-125652 · gate.wf.typecheck.typecheck.duration_p90 · since 2026-11-10 · open 44d · proposed: 261010-125652</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261011-050222 proposed 30+ days ago, untouched: The typecheck step gets an 8 GB Node heap, so the server tsc stops running out of memory</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261011-050222 · gate.wf.typecheck.typecheck.failure_rate · since 2026-11-11 · open 43d · proposed: 260919-175508</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261012-212337 proposed 30+ days ago, untouched: The one-minute first run gates the merge queue, so a broken first run cannot land silently</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261012-212337 · gate.wf.browser-test.first-run.failure_rate@merge_group · since 2026-11-12 · open 42d · proposed: 261012-212337</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261013-144138 proposed 30+ days ago, untouched: Browser legs stop rebuilding the workspace because VITE_PORT was in the build hash</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261013-144138 · headroom · since 2026-11-13 · open 41d · proposed: 261013-144138</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261015-131044 proposed 30+ days ago, untouched: Keep local browser proof output out of root lint</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261015-131044 · since 2026-11-15 · open 39d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261016-192347 proposed 30+ days ago, untouched: The hub image boots in CI against a stand-in for Cloud</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261016-192347 · headroom · since 2026-11-16 · open 38d · proposed: 261013-144138</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261016-194918 proposed 30+ days ago, untouched: The hub image is published and attested with each release</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261016-194918 · gate.wf.publish-docker.build-and-push-hub.failure_rate · since 2026-11-16 · open 38d · proposed: 261016-194918</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261018-131608 proposed 30+ days ago, untouched: Where the space server lives is one file, read by CI</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261018-131608 · gate.wf.test.community-packaged.duration_p50@pull_request · since 2026-11-18 · open 36d · proposed: 261018-131608</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261018-141736 proposed 30+ days ago, untouched: The CLI and the release manifest compute the migration compatibility id with one function</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261018-141736 · since 2026-11-18 · open 36d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261018-161426 proposed 30+ days ago, untouched: The space server&#39;s code runs in the server package; caches see both halves</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261018-161426 · since 2026-11-18 · open 36d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261018-175703 proposed 30+ days ago, untouched: The packaged Community proof also runs for the shared space-page module</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261018-175703 · since 2026-11-18 · open 36d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261019-110109 proposed 30+ days ago, untouched: The space&#39;s web pages build from apps/client; the gates see them there</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261019-110109 · since 2026-11-19 · open 35d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261019-123526 proposed 30+ days ago, untouched: The space image is the root Dockerfile&#39;s space target, and installs no machine store</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261019-123526 · since 2026-11-19 · open 35d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261019-135749 proposed 30+ days ago, untouched: The space server&#39;s package folder is apps/space</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261019-135749 · since 2026-11-19 · open 35d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261020-185026 proposed 30+ days ago, untouched: The executed-suite gate knows the sidebar&#39;s renamed browser module</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261020-185026 · since 2026-11-20 · open 34d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261022-080201 proposed 30+ days ago, untouched: Track main-sourced security workflow and org-rule drift</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261022-080201 · since 2026-11-22 · open 32d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261022-083317 proposed 30+ days ago, untouched: Bind Security approval to a dedicated GitHub App</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261022-083317 · since 2026-11-22 · open 32d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261022-084338 proposed 30+ days ago, untouched: Cover approval and remote trust paths in the security preflight</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261022-084338 · since 2026-11-22 · open 32d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261024-185346 proposed 30+ days ago, untouched: The executed-suite gate knows the canvas browser&#39;s page-channel modules</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261024-185346 · since 2026-11-26 · open 28d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261028-231741 proposed 30+ days ago, untouched: A pull request that changes only changelog, docs or version lines skips the test shards</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261028-231741 · gate.wf.test.test-shard.duration_p50@pull_request · since 2026-11-28 · open 26d · proposed: 261028-231741</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261029-011938 proposed 30+ days ago, untouched: The no-code scope rule is read from the base commit and compares package.json as parsed JSON</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261029-011938 · gate.wf.test.test-shard.ejections_caused · since 2026-12-02 · open 22d · proposed: 261029-011938</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261030-001500 proposed 30+ days ago, untouched: The browser suite keeps its own pnpm store, keyed on the runner image</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261030-001500 · gate.wf.browser-test.browser-shard.ejections_caused · since 2026-12-02 · open 22d · proposed: 261030-001500</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261030-180408 proposed 30+ days ago, untouched: Ban overshoot curves in the design-token gate, and base it on the queue</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261030-180408 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261030-180518 proposed 30+ days ago, untouched: A design-token gate in the typecheck job: scrims and z-indexes are tokens, literals may only fall</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261030-180518 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261030-221104 proposed 30+ days ago, untouched: the merge queue takes back out a head that already failed the same required check twice</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261030-221104 · queue-green · since 2026-12-02 · open 22d · proposed: 260919-175500</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261030-230941 proposed 30+ days ago, untouched: A push refuses an unedited seeded fragment, and the commit hook stops seeding beside a real one</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261030-230941 · gate.wf.changelog-fragment-check.fragment-present.failure_rate@pull_request · since 2026-12-02 · open 22d · proposed: 260929-131703</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261030-233825 proposed 30+ days ago, untouched: a pull request push runs two test shards and no community Postgres suite, so queue builds get runners</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261030-233825 · lead-time · since 2026-12-02 · open 22d · proposed: 261030-233825</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-003729 proposed 30+ days ago, untouched: The design-token gate learns four hard rules for cards and rows</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-003729 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-010716 proposed 30+ days ago, untouched: Heavy local runs take a host-wide slot held by flock</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-010716 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-012000 proposed 30+ days ago, untouched: credential-free-build and test.yml key their pnpm store on the runner image</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-012000 · gate.wf.credential-free-build.credential-free-build.ejections_caused · since 2026-12-02 · open 22d · proposed: 261031-012000</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-020633 proposed 30+ days ago, untouched: Superseded PR runs cancel themselves in the four PR workflows that had no concurrency group</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-020633 · queue.queue_wait · since 2026-12-02 · open 22d · proposed: 261031-020633</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-071000 proposed 30+ days ago, untouched: The pnpm store key reads ImageOS in a step, since env.ImageOS was always empty</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-071000 · gate.wf.credential-free-build.credential-free-build.ejections_caused · since 2026-12-02 · open 22d · proposed: 261031-012000</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-072224 proposed 30+ days ago, untouched: A bare turbo run takes a heavy slot, and the lock only uses a directory it owns</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-072224 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-090000 proposed 30+ days ago, untouched: Queue runs of test-shard, community-pg and credential-free-build may use an opt-in runner label</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-090000 · queue-build · since 2026-12-02 · open 22d · proposed: 260921-011949</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-091500 proposed 30+ days ago, untouched: The merge queue merges a group on its last entry&#39;s build (HEADGREEN), to stop flake ejections</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-091500 · wasted-queue-builds · since 2026-12-02 · open 22d · proposed: 261031-091500</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-091600 proposed 30+ days ago, untouched: The file-size ratchet compares a queue build against main, not the previous queue entry</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-091600 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-121500 proposed 30+ days ago, untouched: Headroom reads the browser shards against when Playwright&#39;s deadline really ends the job</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-121500 · headroom · since 2026-12-02 · open 22d · proposed: 261013-144138</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-122045 proposed 30+ days ago, untouched: The steward judges red by what main enforces, and one silent clone no longer turns it red</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-122045 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-132058 proposed 30+ days ago, untouched: The dir-size pre-commit gate does not count a merged parent&#39;s files as growth</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-132058 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-150702 proposed 30+ days ago, untouched: a pull request that changes apps/server or packages/shared runs six test shards again, so it finishes inside the 30-minute ceiling</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-150702 · pr-feedback · since 2026-12-02 · open 22d · proposed: 260919-175502</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-163500 proposed 30+ days ago, untouched: @dorkos/ci-steward#test declares the files outside its package that its suites read</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-163500 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-164008 proposed 30+ days ago, untouched: a pull request runs the test suites whose turbo hash it moved, not turbo test --affected</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-164008 · pr-feedback · since 2026-12-02 · open 22d · proposed: 260919-175502</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-170302 proposed 30+ days ago, untouched: eight more suites declare the files outside their package that their tests read</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-170302 · gate.wf.test.test-shard.failure_rate@merge_group · since 2026-12-02 · open 22d · proposed: 261031-170302</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261031-184500 proposed 30+ days ago, untouched: Ratchet inline spring numbers, and let the baseline check seed a new rule</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261031-184500 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261101-063000 proposed 30+ days ago, untouched: The design-token gate refuses a removed or changed rule, unless a fresh guard-rule-change label covers it</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261101-063000 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261101-144629 proposed 30+ days ago, untouched: The security gate counts the design-token guard</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261101-144629 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261101-180834 proposed 30+ days ago, untouched: Refuse bare @mentions in release notes and changelog fragments</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261101-180834 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261101-191731 proposed 30+ days ago, untouched: Catch file-size and pipeline-ledger failures before push</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261101-191731 · tracked.first-try-pr-pass-rate · since 2026-12-02 · open 22d · proposed: 261101-191731</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261101-195139 proposed 30+ days ago, untouched: Vercel previews only for main and */site-* branches, so scratch branches stop making Neon databases</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261101-195139 · tracked.neon-preview-branches · since 2026-12-02 · open 22d · proposed: 260925-230012</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261101-210815 proposed 30+ days ago, untouched: The design-token gate learns four rules for the sidebar&#39;s tint ramp, text contrast, icon sizes and orange ink</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261101-210815 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261101-232823 proposed 30+ days ago, untouched: The count rules&#39; one allowed home moves with CountPill to packages/ui</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261101-232823 · since 2026-12-02 · open 22d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261102-020445 proposed 30+ days ago, untouched: Security gate covers the code that decides who a turn or a schedule runs as, and the P0 identity paths need a deep review</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261102-020445 · since 2026-12-03 · open 21d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261102-072625 proposed 30+ days ago, untouched: Pre-push max-lines compares with the branch point, not today&#39;s main</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261102-072625 · since 2026-12-03 · open 21d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261102-172123 proposed 30+ days ago, untouched: core/operator and the other unmatched server folders join the security lists, as Security ruled</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261102-172123 · since 2026-12-03 · open 21d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261102-204900 proposed 30+ days ago, untouched: Pin that escaped @mentions pass the fragment lint, and escape the one on main</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261102-204900 · since 2026-12-03 · open 21d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261103-103045 proposed 30+ days ago, untouched: A gate PR&#39;s own tests run in the required fixtures job, and the gate doc says how to recover from a bad gate</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261103-103045 · since 2026-12-04 · open 20d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261103-142230 proposed 30+ days ago, untouched: The design-token gate learns seven rules that hold every overlay to one surface</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261103-142230 · since 2026-12-04 · open 20d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261104-040000 proposed 30+ days ago, untouched: duration-aware-shards — balance unit test work across six runners</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261104-040000 · headroom · since 2026-12-05 · open 19d · proposed: 261013-144138</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261104-060500 proposed 30+ days ago, untouched: Process guard advice finds PIDs without printing command arguments</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261104-060500 · since 2026-12-05 · open 19d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261104-091350 proposed 30+ days ago, untouched: Packaged shell guard smoke proves heap and timeout refusals</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261104-091350 · since 2026-12-05 · open 19d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261107-203000 proposed 30+ days ago, untouched: Run the browser smoke subset before PRs enter the merge queue</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261107-203000 · gate.wf.browser-test.browser-test.ejections_caused · since 2026-12-08 · open 16d · proposed: 261107-203000</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261108-081234 proposed 30+ days ago, untouched: The executed-suite gate knows the Connections MCP servers browser module</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261108-081234 · since 2026-12-09 · open 15d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261108-090213 proposed 30+ days ago, untouched: Native Codex rows carry Claude Code sign-in backups (DOR-3949)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261108-090213 · since 2026-12-09 · open 15d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261108-095540 proposed 30+ days ago, untouched: The executed-suite gate knows the Connections mini-app-access browser module</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261108-095540 · since 2026-12-09 · open 15d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261108-105818 proposed 30+ days ago, untouched: pnpm install no longer downloads the ffmpeg binary; capture fetches it on first use</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261108-105818 · since 2026-12-09 · open 15d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261108-111800 proposed 30+ days ago, untouched: Native Codex job runs the default-permissions rebuild rows</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261108-111800 · since 2026-12-09 · open 15d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261108-170022 proposed 30+ days ago, untouched: Retire ui-smoke.yml, a duplicate of browser-test&#39;s browser-smoke</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261108-170022 · since 2026-12-09 · open 15d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261109-060757 proposed 30+ days ago, untouched: Desktop Release fetches the icons toolset itself, and can re-run an existing tag</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261109-060757 · gate.wf.desktop-release.build-macos.failure_rate · since 2026-12-10 · open 14d · proposed: 261109-060757</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261109-095000 proposed 30+ days ago, untouched: Raise the browser shard timeout ladder from queue-run tail timings</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261109-095000 · queue-green · since 2026-12-10 · open 14d · proposed: 260919-175500</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261109-150820 proposed 30+ days ago, untouched: Partial PRs say Refs, never Fixes or Closes; security PRs name only what&#39;s fixed</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261109-150820 · since 2026-12-10 · open 14d</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261111-080500 proposed 30+ days ago, untouched: The existing macOS desktop smoke proves native guest identity and debugger detachment</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261111-080500 · since 2026-12-12</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261111-084457 proposed 30+ days ago, untouched: Release jobs wait for the npm tarball and never hash a non-gzip download</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261111-084457 · gate.wf.publish-docker.build-and-push.failure_rate · since 2026-12-12 · proposed: 261111-084457</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261111-085826 proposed 30+ days ago, untouched: The Docker and Homebrew release jobs refuse a version that isn&#39;t a plain release, and pass every run: value through env</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261111-085826 · since 2026-12-12</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261111-181542 proposed 30+ days ago, untouched: Hold production knip findings to a shrinking baseline</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261111-181542 · pr-feedback · since 2026-12-12 · proposed: 260919-175502</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261111-184639 proposed 30+ days ago, untouched: An own-module mock ratchet: no package may add vi.mock calls on our own code</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261111-184639 · gate.wf.test.test-shard.duration_p90@merge_group · since 2026-12-12 · proposed: 260921-011949</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261111-193622 proposed 30+ days ago, untouched: Browser legs skip the build CI already ran</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261111-193622 · gate.wf.browser-test.browser-shard.duration_p90@merge_group · since 2026-12-12 · proposed: 261013-144138</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261112-184845 proposed 30+ days ago, untouched: Desktop Smoke fetches the icons toolset itself, like Desktop Release</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261112-184845 · gate.wf.desktop-smoke.packaged-runtime.failure_rate · since 2026-12-13 · proposed: 261002-161720</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261112-185148 proposed 30+ days ago, untouched: Repo-wide guard tests run in the merge queue</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261112-185148 · main-green · since 2026-12-13 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261112-190000 proposed 30+ days ago, untouched: Browser jobs install Chromium OS packages from a cache, without an Ubuntu server</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261112-190000 · gate.wf.browser-test.browser-smoke.failure_rate · since 2026-12-13 · proposed: 261112-190000</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261112-215525 proposed 30+ days ago, untouched: check-own-mocks and playwright-apt-debs run in the merge queue</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261112-215525 · since 2026-12-13</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261113-004733 proposed 30+ days ago, untouched: Three test files wait on a fake clock instead of a real one</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261113-004733 · queue-build · since 2026-12-15 · proposed: 260921-011949</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261113-010636 proposed 30+ days ago, untouched: A Codex native row and a repo-wide copy guard pin what keep-from reaches (DOR-3837)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261113-010636 · since 2026-12-15</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261113-011220 proposed 30+ days ago, untouched: Browser shards balanced again with fresh spec times, chat-mock in four files and the CPU logged</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261113-011220 · queue-build · since 2026-12-15 · proposed: 260921-011949</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261113-012626 proposed 30+ days ago, untouched: A dispatch-only lever to trial two cockpit workers per browser shard</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261113-012626 · since 2026-12-15</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261113-194550 proposed 30+ days ago, untouched: Desktop Release notarizes and staples the DMG, and checks it</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261113-194550 · gate.wf.desktop-release.build-macos.failure_rate · since 2026-12-15 · proposed: 261109-060757</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261114-001242 proposed 30+ days ago, untouched: scripts-test runs the open-PR cap and PR age list fixtures</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261114-001242 · since 2026-12-15</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-083454 proposed 30+ days ago, untouched: One more real-Codex case in app-server.binary.test.ts for a cloned repo&#39;s own MCP server (DOR-4408)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-083454 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-111519 proposed 30+ days ago, untouched: The DOR-4408 real-Codex case in app-server.binary.test.ts also expects the Activity line&#39;s new files field (DOR-4410)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-111519 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-143124 proposed 30+ days ago, untouched: The macOS desktop smoke proves the native page steps aside only for app layers over it</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-143124 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-151842 proposed 30+ days ago, untouched: The real Codex binary suites also run on a hosted macOS runner, path-filtered and never required</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-151842 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-164021 proposed 30+ days ago, untouched: Run the app frame&#39;s cross-app page spec in real Chromium on PRs that touch the frame</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-164021 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-173444 proposed 30+ days ago, untouched: Require local verification proof before opening a PR</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-173444 · tracked.first-try-pr-pass-rate · since 2026-12-16 · proposed: 261101-191731</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-173750 proposed 30+ days ago, untouched: Refuse a push that would cancel CI still running from the last push</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-173750 · tracked.job-minutes-per-merged-pr · since 2026-12-16 · proposed: 261115-173750</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-174645 proposed 30+ days ago, untouched: The open-PR cap default is 30</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-174645 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-200656 proposed 30+ days ago, untouched: The executed-suite gate knows the project add-ons notice browser module</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-200656 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-203006 proposed 30+ days ago, untouched: the real-CLI binary suites run in their own job beside the test shards</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-203006 · queue-build · since 2026-12-16 · proposed: 260921-011949</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-205154 proposed 30+ days ago, untouched: docs-only pull requests skip the test shards, as the no-code scope check intended</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-205154 · gate.wf.test.test-shard.duration_p50@pull_request · since 2026-12-16 · proposed: 261028-231741</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-230512 proposed 30+ days ago, untouched: Reuse the same raw source snapshot for the credential-name guard</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-230512 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-232537 proposed 30+ days ago, untouched: Bound the turn-boundary source scan reads</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-232537 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261115-232712 proposed 30+ days ago, untouched: Wait for real I/O readiness in verification fixtures</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261115-232712 · since 2026-12-16</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-024006 proposed 30+ days ago, untouched: Keep folder ownership independent of server configuration</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-024006 · since 2026-12-17</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-024324 proposed 30+ days ago, untouched: A heavy job waits for the load to drop, then refuses</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-024324 · local-commit · since 2026-12-17 · proposed: 261116-024324</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-024325 proposed 30+ days ago, untouched: pnpm verify leaves host-binary tests to CI</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-024325 · tracked.verify-proof-share · since 2026-12-17 · proposed: 261116-024325</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-035326 proposed 30+ days ago, untouched: CLI Smoke runs for every package the CLI bundles</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-035326 · since 2026-12-17</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-043911 proposed 30+ days ago, untouched: Keep cold config imports outside per-test setup</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-043911 · since 2026-12-17</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-045943 proposed 30+ days ago, untouched: Observe scheduled test turns before reading provenance</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-045943 · since 2026-12-17</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-053724 proposed 30+ days ago, untouched: Isolate verify scheduling fixture lock files</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-053724 · since 2026-12-17</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-084733 proposed 30+ days ago, untouched: Give the file-cap dispatch fixture an explicit UTC schedule</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-084733 · since 2026-12-17</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-114302 proposed 30+ days ago, untouched: the heavy-run slot leaves the root, so a root package.json edit no longer changes every build hash</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-114302 · tracked.cache-hit-rate · since 2026-12-17 · proposed: 260919-175507</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261116-214202 proposed 30+ days ago, untouched: research-only pull requests skip the test shards too</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261116-214202 · gate.wf.test.test-shard.duration_p50@pull_request · since 2026-12-17 · proposed: 261028-231741</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-141554 proposed 30+ days ago, untouched: caches only main saves, and closed PRs&#39; caches are deleted, so main&#39;s build cache stops being evicted</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-141554 · tracked.cache-hit-rate · since 2026-12-18 · proposed: 260919-175507</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-142230 proposed 30+ days ago, untouched: each test shard saves and restores its own turbo build cache, because its --shard argument is in every build hash</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-142230 · queue-build · since 2026-12-18 · proposed: 260921-011949</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-143945 proposed 30+ days ago, untouched: credential-free-build&#39;s PR leg, now always cold, must not slow past a ceiling</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-143945 · gate.wf.credential-free-build.credential-free-build.duration_p90@pull_request · since 2026-12-18 · proposed: 261117-143945</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-170155 proposed 30+ days ago, untouched: only main saves the Playwright Chromium cache, and a weekly main run keeps the Windows pnpm store warm</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-170155 · tracked.cache-hit-rate · since 2026-12-18 · proposed: 260919-175507</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-173045 proposed 30+ days ago, untouched: a root README-only pull request skips the test shards too</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-173045 · gate.wf.test.test-shard.duration_p50@pull_request · since 2026-12-18 · proposed: 261028-231741</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-175500 proposed 30+ days ago, untouched: release image builds stop writing Docker layer cache from tag pushes</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-175500 · tracked.cache-hit-rate · since 2026-12-18 · proposed: 260919-175507</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-184500 proposed 30+ days ago, untouched: the browser workflows restore a main-saved turbo build cache</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-184500 · tracked.cache-hit-rate · since 2026-12-18 · proposed: 260919-175507</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-194143 proposed 30+ days ago, untouched: A multi-file local test run waits while the load is over 16</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-194143 · local-commit · since 2026-12-18 · proposed: 261116-024324</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-211123 proposed 30+ days ago, untouched: List the deprecation-deadline scripts suite as repo-wide</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-211123 · since 2026-12-18</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261117-233253 proposed 30+ days ago, untouched: Lint tasks hash the root VERSION, so a cached lint can&#39;t hide a reached deprecation deadline</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261117-233253 · since 2026-12-18</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261118-065705 proposed 30+ days ago, untouched: The browser-test gate finds a quarantined test that ran, however long the run&#39;s id list</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261118-065705 · gate.wf.scripts-test.fixtures.failure_rate@pull_request · since 2026-12-19 · proposed: 261118-065705</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261118-130941 proposed 30+ days ago, untouched: The heavy-run-lock test proves a nested call never queues by its output, not a 2s clock</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261118-130941 · since 2026-12-19</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261118-140000 proposed 30+ days ago, untouched: test jobs build with no test arguments, then run their suites with --only</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261118-140000 · tracked.cache-hit-rate · since 2026-12-19 · proposed: 260919-175507</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261118-141016 proposed 30+ days ago, untouched: Pull requests into release/v* run the full gate and only take cherry-picks from main</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261118-141016 · gate.wf.changelog-fragment-check.fragment-present.failure_rate@pull_request · since 2026-12-19 · proposed: 260929-131703</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261118-142611 proposed 30+ days ago, untouched: Release Publish workflow publishes a release/vX.Y.Z tip from main&#39;s proofs</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261118-142611 · since 2026-12-19</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-002145 proposed 30+ days ago, untouched: pnpm verify:preopen, a lighter local check before a PR opens</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-002145 · tracked.first-run-green-share · since 2026-12-20 · proposed: 261119-002145</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-003412 proposed 30+ days ago, untouched: agents are told only Security&#39;s label-pr.sh adds or removes security-* labels</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-003412 · since 2026-12-20</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-011400 proposed 30+ days ago, untouched: label-at-head checks are timed by the PR&#39;s latest typecheck run, not the committer date</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-011400 · since 2026-12-20</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-063706 proposed 30+ days ago, untouched: The repo&#39;s heavy local runs wait in the same line as agents&#39; heavy jobs</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-063706 · local-commit · since 2026-12-20 · proposed: 261116-024324</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-095530 proposed 30+ days ago, untouched: the native release artifact build installs cold, with no dependency cache restored or saved</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-095530 · tracked.cache-hit-rate · since 2026-12-20 · proposed: 260919-175507</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-131000 proposed 30+ days ago, untouched: arming moves to a launchd sweep that runs arm.sh every 5 minutes; merge-tail stays off for arming</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-131000 · lead-time · since 2026-12-20 · proposed: 261030-233825</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-140000 proposed 30+ days ago, untouched: Verdicts anchor a ledger entry with no prs on the PR that added its file</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-140000 · since 2026-12-20</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-163437 proposed 30+ days ago, untouched: Warm the native tooltip witness capture before measuring hover</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-163437 · main-green · since 2026-12-20 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261119-165508 proposed 30+ days ago, untouched: The executed-suite gate knows the Git refusal heading browser module</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261119-165508 · since 2026-12-20</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-043306 proposed 30+ days ago, untouched: a change that only rewrites text runs vitest related and the specs that quote it, not the full suite</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-043306 · tracked.job-minutes-per-merged-pr · since 2026-12-21 · proposed: 261115-173750</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-090000 proposed 30+ days ago, untouched: PRs open through scripts/open-pr.sh, a hook refuses a bare gh pr create, and an advisory check flags a hold with no reason</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-090000 · since 2026-12-21</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-111426 proposed 30+ days ago, untouched: Codex&#39;s sandbox starts in the product image only with the opt-in seccomp profile</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-111426 · main-green · since 2026-12-21 · proposed: 260919-175509</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-111849 proposed 30+ days ago, untouched: pnpm verify records a proof only for a run that finished</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-111849 · tracked.unfinished-verify-proofs · since 2026-12-21 · proposed: 261120-111849</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-144920 proposed 30+ days ago, untouched: Worktree janitor never prunes the shared pnpm store</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-144920 · since 2026-12-21</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-174504 proposed 30+ days ago, untouched: Recheck the runtime matrix when the room witness changes</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-174504 · since 2026-12-21</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-182110 proposed 30+ days ago, untouched: Run the private Windows custody witnesses on explicitly selected draft PRs</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-182110 · gate.wf.check-windows-custody-witness.x64-producer.duration_p90@pull_request · since 2026-12-21 · proposed: 261120-182110</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-201356 proposed 30+ days ago, untouched: Label edits no longer cancel the newest changelog-fragment-check run</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-201356 · tracked.expected-context-blocks · since 2026-12-21 · proposed: 261120-201356</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261120-223425 proposed 30+ days ago, untouched: Browser tests never wait on Google Fonts</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261120-223425 · gate.wf.browser-test.browser-shard.failure_rate@merge_group · since 2026-12-21 · proposed: 260923-234648</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261121-181823 proposed 30+ days ago, untouched: DorkOS&#39;s load gate becomes the one line for heavy local runs, with the coordinator&#39;s order line and a raw-command guard</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261121-181823 · local-commit · since 2026-12-23 · proposed: 261116-024324</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261122-032540 proposed 30+ days ago, untouched: Hold the OpenAPI document and the route census to an API lint ratchet</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261122-032540 · gate.wf.typecheck.typecheck.duration_p50@pull_request · since 2026-12-23 · proposed: 261122-032540</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261122-034215 proposed 30+ days ago, untouched: Honor a smaller requested worker pool during local verification</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261122-034215 · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261122-043021 proposed 30+ days ago, untouched: a change outside every package suite takes the text-only lane as a no-op instead of failing it</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261122-043021 · gate.wf.test.test-shard.failure_rate@pull_request · since 2026-12-23 · proposed: 261001-004758</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261122-043318 proposed 30+ days ago, untouched: The outbound-destination census runs in the merge queue</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261122-043318 · gate.wf.typecheck.typecheck.duration_p90 · since 2026-12-23 · proposed: 261010-125652</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261122-133015 proposed 30+ days ago, untouched: The release tag and npm publish steps run the QA-GO check themselves (DOR-5050)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261122-133015 · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261122-175223 proposed 30+ days ago, untouched: Prettier skips the SKILL.md files in the task skill roots</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261122-175223 · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261122-215702 proposed 30+ days ago, untouched: The committed order line lets the second label start while the machine is healthy</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261122-215702 · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261122-233124 proposed 30+ days ago, untouched: The API document carries the product version; the release rule and the export follow it</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261122-233124 · since 2026-12-23</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-015032 proposed 30+ days ago, untouched: The committed order line takes its write commands, so the coordinator&#39;s script can be retired</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-015032 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-200000 proposed 30+ days ago, untouched: A not-held check fails while a PR carries hold, so hold stops a merge without the arm script</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-200000 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-210000 proposed 30+ days ago, untouched: A release-window check enforces freezes and releases in the cloud, replacing the arm script&#39;s FREEZE and release rules</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-210000 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-214759 proposed 30+ days ago, untouched: not-held and release-window become required checks</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-214759 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-215243 proposed 30+ days ago, untouched: The cloud Security verdict counts as Security&#39;s sign-off, and the Claude review runs on every push</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-215243 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-220000 proposed 30+ days ago, untouched: The Claude review also reviews as DorkOS Security and posts a fixed-shape verdict, read by an advisory security-verdict check</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-220000 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-224438 proposed 30+ days ago, untouched: Fix main&#39;s red fixtures and harness checks by listing not-held and build-cache-workflow</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-224438 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-224453 proposed 30+ days ago, untouched: Agent PR guidance matches the retired-arming flow (DOR-5124)</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-224453 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-224801 proposed 30+ days ago, untouched: The evals workflow&#39;s rooms comment stops naming case counts</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-224801 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-230000 proposed 30+ days ago, untouched: A pr-gates check runs arm-door&#39;s sign-off decision on the PR, so auto-merge can wait for the labels</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-230000 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-232545 proposed 30+ days ago, untouched: An --insert with no position goes where its ticket ranks in the work order</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-232545 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-232937 proposed 30+ days ago, untouched: watch-prs.sh exits when a PR needs action, so a background watcher wakes its agent</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-232937 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-235000 proposed 30+ days ago, untouched: open-pr.sh turns on auto-merge at open, once main requires not-held, release-window and pr-gates</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-235000 · since 2026-12-24</div>
+        </div><div class="trigger amber">
+          <div class="trigger-head">261123-235500 proposed 30+ days ago, untouched: pr-gates checks Security only, and a cloud Security pass re-runs it</div>
+          <div>Fix: Do it, or withdraw it. A proposal nobody will do is noise in every report.</div>
+          <div class="trigger-meta mono">stale-ledger:261123-235500 · since 2026-12-24</div>
+        </div>
+      <p class="note">Computed from the data, never written by a model. Nothing here opens a pull request or changes anything; a person or an agent decides, and proposes the narrowest change that could move the number.</p><p class="note">Cleared: slo-floor:review-completes, main-red:43f12c262fe1, gate-failure-spike:wf.claude-code-review.review, repeat-ejection:unattributed, gate-cost:wf.publish-community.community-pg-green, gate-cost:wf.rolling-bisect.find, gate-cost:wf.rolling-bisect.next.</p></div>
+      </div>
+
+      <h2>That day (2026-12-24)</h2>
+      <div class="panel"><ul class="plain"><li><strong>71</strong> pull requests merged.</li><li><strong>119</strong> queue builds, 77 green.</li><li><strong>15</strong> thrown out of the queue on a failed check; 13 passed next time unchanged, so that work was wasted.</li><li><strong>96787</strong> job minutes, 1363.2 per merged PR.</li><li><strong>26</strong> red commits on main (7001dfa634ba, a561fed08981, e6c680a253ad, 205adaddaff9, 7941dbcee4ff, cc5a19b47bb4, 93792fc0ce0d, f01fa5ea74ce, 2febf8e1d4bf, 555c7d4bd015, bf2181a1a49d, 78a8d201ee2c, 27bda8a0d602, 029782b002ad, 1fa048a50d11, 179b02d82a61, 11f4489ef539, 1996cf75c4ca, 287be9786681, c39e7fb720f4, 57ce6fbb1e2e, 49bb094bd49c, 0ada1bb1bc72, 97624b7d7f4f, 5f1fd606e6ae, 48246b9dc65a).</li><li><strong>3</strong> main-canary runs against main, 1 red (browser-test.yml); 0 job minutes, not charged to a merged PR.</li></ul><p>Failing on those 15:</p>
+        <ul class="plain"><li><span class="mono">wf.test.test (with wf.test.codex-sandbox and wf.test.test-shard)</span>: <strong>15</strong> of 15, 2 a real problem in the code.</li></ul>
+        <p class="note">A pull request usually fails more than one check, so these add up to more than 15. A fan-in job is red whenever a job it waits on is red, so it is shown with those folded in, not counted twice.</p></div>
+
+      <h2>Experiments</h2>
+      <div class="panel">
+      <div class="scroll-x"><table class="cards">
+        <thead><tr><th>Change</th><th>Result</th><th>Why</th></tr></thead>
+        <tbody><tr>
+            <td class="measure name"><div>Browser suite runs in three shards behind one browser-test gate (#1135)</div><div class="note mono">260819-235925 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260824-121951 changed the same gate inside the after-window (2026-08-19T23:59:25Z to…</td>
+          </tr><tr>
+            <td class="measure name"><div>Heavy suites run once per PR in the merge queue, and the queue batches up to 5 (#1246)</div><div class="note mono">260824-121951 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260830-213616 changed the same gate inside the after-window (2026-08-24T12:19:51Z to…</td>
+          </tr><tr>
+            <td class="measure name"><div>credential-free-build stops re-running the unit suites, keeping build, typecheck and boot</div><div class="note mono">260919-175501 · active</div></td>
+            <td data-label="Result"><span class="tag partial">partial</span></td>
+            <td data-label="Why">gate.wf.credential-free-build.credential-free-build.failure_rate@merge_gro…<div class="note">wasted-queue-builds better: 0.1782 → 0.0942.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Browser suite to six shards</div><div class="note mono">260919-175503 · active</div></td>
+            <td data-label="Result"><span class="tag partial">partial</span></td>
+            <td data-label="Why">headroom moved from 1.159 to 0.908, 70% of the way to the target of 0.8, but did not…<div class="note">queue-build better: 29.7 → 24.1.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>The test gate leaves pre-push</div><div class="note mono">260919-175505 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260919-175506, 260921-022119 changed the same gate inside the after-window…<div class="note">local-push better: 1410 → 4.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Typecheck leaves pre-commit, staying in pnpm verify and CI</div><div class="note mono">260919-175506 · active</div></td>
+            <td data-label="Result"><span class="tag verified">verified</span></td>
+            <td data-label="Why">hook.pre-commit.duration_p90 reached 131.2 against a target of 150 (baseline 282.3).<div class="note">local-commit better: 246 → 140.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>A main canary — the required suites run against main HEAD four times a day</div><div class="note mono">260920-184120 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260919-175503, 260921-011949, 260921-023128, 260921-040000, 260921-051500, 260923-095643, 260923-220553,…</td>
+          </tr><tr>
+            <td class="measure name"><div>Local vitest runs capped at four workers</div><div class="note mono">260921-022119 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260919-175505, 260919-175506 changed the same gate inside the after-window…<div class="note">local-commit better: 327 → 161.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>openapi-fresh and scripts-test fixtures become required, so a red on either stops merging</div><div class="note mono">260923-094812 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260924-003842, 261007-085018, 261018-193709 changed the same gate inside the after-window…</td>
+          </tr><tr>
+            <td class="measure name"><div>merge-tail stops re-arming a PR the queue rejected twice for the same check</div><div class="note mono">260923-095512 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260923-165836 changed the same gate inside the after-window…<div class="note">wasted-queue-builds better: 0.1782 → 0.0885.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Cut the browser shards by measured duration</div><div class="note mono">260923-095643 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260919-175503, 260927-094251 changed the same gate inside the after-window…<div class="note">headroom better: 1.171 → 1.119.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>merge-tail refuses a GraphQL error body instead of reading it as a clean answer</div><div class="note mono">260923-165836 · reverted</div></td>
+            <td data-label="Result"><span class="tag verified">verified</span></td>
+            <td data-label="Why">gate.wf.merge-tail.arm.failure_rate@schedule reached 0 against a target of 0 (baseline…<div class="note">lead-time better: 110.6 → 70.2.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Build shared UI before Community browser and image checks</div><div class="note mono">260923-220553 · active</div></td>
+            <td data-label="Result"><span class="tag failed">failed</span></td>
+            <td data-label="Why">gate.wf.test.community-pg.failure_rate@pull_request is 0.0363 against a target of…<div class="note">queue-green better: 0.6392 → 0.7692.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>The packaged Community proof runs on pull requests that touch the community slice</div><div class="note mono">260924-003842 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260923-220553 changed the same gate inside the after-window…<div class="note">queue-green better: 0.6392 → 0.7285.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Six browser shards must not slow the queue build</div><div class="note mono">260927-170236 · active</div></td>
+            <td data-label="Result"><span class="tag verified">verified</span></td>
+            <td data-label="Why">queue-build reached 24.1 against a target of 29.7 (baseline 29.7).<div class="note">queue-build better: 29.7 → 24.1.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Boot the marketing-site leg on one browser shard, and print leg output</div><div class="note mono">260928-075416 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260928-075417 changed the same gate inside the after-window…<div class="note">queue-green better: 0.715 → 0.7803.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Site leg on one shard must not slow the browser shards</div><div class="note mono">260928-075417 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 260928-075416 changed the same gate inside the after-window…<div class="note">queue-build better: 29.7 → 24.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Desktop Release: verify and publish inside the build jobs</div><div class="note mono">261005-201839 · active</div></td>
+            <td data-label="Result"><span class="tag failed">failed</span></td>
+            <td data-label="Why">tracked.desktop-release-wall-clock is 25 against a target of 18, less than halfway from the baseline of 19.6.</td>
+          </tr><tr>
+            <td class="measure name"><div>community-pg gets a 25-minute limit, so its browser leg stops timing out</div><div class="note mono">261016-150940 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261018-131608, 261018-161426, 261019-110109, 261019-135749 changed the same…<div class="note">headroom worse: 1.02 → 1.039.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>The typecheck step runs at most three tasks at once, so it fits in the runner&#39;s memory</div><div class="note mono">261019-173057 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261022-080201 changed the same gate inside the after-window…<div class="note">queue-green worse: 0.7358 → 0.6056.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Pull requests that touch the UI run the @smoke browser set</div><div class="note mono">261030-180020 · reverted</div></td>
+            <td data-label="Result"><span class="tag verified">verified</span></td>
+            <td data-label="Why">gate.wf.browser-test.browser-shard.failure_rate@merge_group reached 0.0386 against a target of 0.1 (baseline 0.1362).</td>
+          </tr><tr>
+            <td class="measure name"><div>Two advisory workflows stop starting on pull requests that can&#39;t reach them</div><div class="note mono">261030-193801 · active</div></td>
+            <td data-label="Result"><span class="tag verified">verified</span></td>
+            <td data-label="Why">tracked.job-minutes-per-merged-pr reached 1100.1 against a target of 1140 (baseline…<div class="note">pr-feedback worse: 25.9 → 26.2.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>test-shard gets a 45-minute limit, so a slow checkout stops cutting finished shards</div><div class="note mono">261103-182757 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261103-193614, 261103-214142, 261104-040000, 261111-163545, 261111-184639,…<div class="note">headroom better: 5.716 → 0.815.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Test shards and openapi-fresh stop fetching every branch and tag</div><div class="note mono">261103-193614 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261103-214142, 261104-040000 changed the same gate inside the after-window…<div class="note">headroom better: 5.716 → 0.865.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>CI archive checks use installed readers without Ubuntu mirrors</div><div class="note mono">261111-163545 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261115-201939, 261116-091832, 261116-114104 changed the same…<div class="note">wasted-queue-builds better: 0.1458 → 0.0413.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>security-gate waits instead of failing while a PR only waits for a label</div><div class="note mono">261115-180313 · reverted</div></td>
+            <td data-label="Result"><span class="tag partial">partial</span></td>
+            <td data-label="Why">gate.wf.security-gate.security-gate.failure_rate moved from 0.4541 to 0.078, 93% of the way to the target of 0.05, but…</td>
+          </tr><tr>
+            <td class="measure name"><div>test shards restore the main canary&#39;s turbo builds instead of rebuilding 19 packages each</div><div class="note mono">261115-201939 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261113-194600, 261115-205154, 261116-091832, 261116-114104, 261116-114302,…<div class="note">queue-build better: 30 → 25.6.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>queue shards restore main&#39;s newest build cache even after a lockfile change</div><div class="note mono">261116-091832 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261115-201939, 261115-205154, 261116-114104, 261116-114302, 261116-214202,…<div class="note">queue-build better: 30 → 26.8.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>merge-tail: ask GitHub again when mergeability is still being computed</div><div class="note mono">261117-174608 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Too little data: n=0 in the after-window (2026-11-18T14:18:12Z to 2026-11-25T14:18:12Z), below the minimum of 10.</td>
+          </tr><tr>
+            <td class="measure name"><div>security-gate lists every file of a 300+ file queued commit instead of refusing it</div><div class="note mono">261118-163235 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261125-171409, 261126-010304, 261126-040759, 261128-060109 changed the same gate inside the after-window…</td>
+          </tr><tr>
+            <td class="measure name"><div>the merge queue takes out an entry whose head lacks Security&#39;s label or a verify proof, whoever queued it</div><div class="note mono">261118-183332 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261121-191243 changed the same gate inside the after-window (2026-11-19T00:19:05Z to…</td>
+          </tr><tr>
+            <td class="measure name"><div>the merge queue takes out a config or migration head queued without QA&#39;s real-data label after it</div><div class="note mono">261121-191243 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Too little data: n=0 in the after-window (2026-11-22T01:32:28Z to 2026-12-06T01:32:28Z), below the minimum of 10.</td>
+          </tr><tr>
+            <td class="measure name"><div>credential-free-build stops running out of memory mid-build</div><div class="note mono">261123-005727 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-012610 changed the same gate inside the after-window…<div class="note">queue-green worse: 0.8638 → 0.7879.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>credential-free-build, two tasks at a time, must not slow past its ceiling</div><div class="note mono">261123-010539 · active</div></td>
+            <td data-label="Result"><span class="tag failed">failed</span></td>
+            <td data-label="Why">gate.wf.credential-free-build.credential-free-build.duration_p90@pull_request is 18.3 against a target of 18, less…</td>
+          </tr><tr>
+            <td class="measure name"><div>Queue and canary unit tests run in ten shards</div><div class="note mono">261123-194400 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261123-194610, 261123-195020, 261123-195117, 261124-015041,…<div class="note">queue-build better: 26.8 → 20.9.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>main saves the test and browser build caches after every merge, not only from the scheduled canary</div><div class="note mono">261123-194610 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261123-194400, 261123-194934, 261123-195020, 261123-195117,…<div class="note">queue-build better: 26.8 → 22.3.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>a pull request whose diff no browser leg loads skips the four PR smoke shards</div><div class="note mono">261123-194934 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261123-194610, 261123-195020, 261123-232545, 261124-001240, 261124-012610, 261124-014413, 261124-122114,…</td>
+          </tr><tr>
+            <td class="measure name"><div>main&#39;s scheduled canary runs once a day, not four times, now that every merge saves the build caches</div><div class="note mono">261123-195020 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261122-032540, 261123-194400, 261123-194610, 261123-194934, 261123-195117, 261123-220533, 261124-003000,…</td>
+          </tr><tr>
+            <td class="measure name"><div>a pull request runs the test files that import its change, not every file of every planned suite</div><div class="note mono">261123-195117 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-015041, 261124-131757, 261124-133558, 261125-184450, 261201-031027 changed the same gate inside the…</td>
+          </tr><tr>
+            <td class="measure name"><div>A per-package test budget, and pass-count floors that never charge for a deliberate deletion</div><div class="note mono">261123-220533 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-003748, 261124-121336, 261124-125357, 261124-140450, 261125-025648, 261125-065516, 261125-191359,…</td>
+          </tr><tr>
+            <td class="measure name"><div>The 500-line ratchet holds test files too, in their own baseline</div><div class="note mono">261124-003748 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261125-233242, 261126-024020, 261126-032354, 261126-033340, 261126-045353, 261126-090338, 261128-184355,…</td>
+          </tr><tr>
+            <td class="measure name"><div>a PR the merge queue took out goes back in by itself once it is green and mergeable</div><div class="note mono">261124-152032 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-201138, 261125-005206, 261201-134200 changed the same gate…<div class="note">queue-green worse: 0.8275 → 0.7761.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>Timed workflows fire: daily slots off minute 0 with an after-push backstop, event triggers for review-redispatch and release-window-refresh</div><div class="note mono">261124-161126 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261124-173653, 261130-202508, 261201-024639, 261201-121013, 261201-134200 changed the same gate inside the…</td>
+          </tr><tr>
+            <td class="measure name"><div>Check the private inbox on each Windows custody runner</div><div class="note mono">261124-184623 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261202-201524, 261203-120505, 261204-060845, 261208-074515 changed the same gate inside the after-window…</td>
+          </tr><tr>
+            <td class="measure name"><div>a PR waiting on auto-merge that conflicts with main gets told why nothing runs</div><div class="note mono">261124-201138 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261125-005206, 261201-134200 changed the same gate inside the after-window (2026-11-24T21:07:43Z to…</td>
+          </tr><tr>
+            <td class="measure name"><div>A label change re-runs the required workflows&#39; runs on the pull request&#39;s head</div><div class="note mono">261201-181215 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261201-214938 changed the same gate inside the after-window (2026-12-01T19:00:49Z to…</td>
+          </tr><tr>
+            <td class="measure name"><div>The label re-run holds its concurrency group at the job, so a skipped run never cancels a real one</div><div class="note mono">261201-214938 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Too little data: n=0 in the after-window (2026-12-01T22:41:09Z to 2026-12-15T22:41:09Z), below the minimum of 10.</td>
+          </tr><tr>
+            <td class="measure name"><div>Split the Dependabot npm job into three shards on the root so each finishes and opens its group PR</div><div class="note mono">261207-170538 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Too little data: n=0 in the after-window (2026-12-07T18:45:49Z to 2026-12-14T18:45:49Z), below the minimum of 10.</td>
+          </tr><tr>
+            <td class="measure name"><div>security-review starts on workflow_run, since GitHub no longer starts pull_request_target here</div><div class="note mono">261208-100255 · reverted</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261212-180649 changed the same gate inside the after-window (2026-12-08T11:56:21Z to…</td>
+          </tr><tr>
+            <td class="measure name"><div>Desktop Smoke times the Updating your data window during a real backup</div><div class="note mono">261212-213524 · active</div></td>
+            <td data-label="Result"><span class="tag pending">pending</span></td>
+            <td data-label="Why">The after-window runs to 2026-12-27T00:42:39Z; the verdict is computed on 2026-12-28.</td>
+          </tr><tr>
+            <td class="measure name"><div>community-packaged pulls Docker Hub base images through a mirror</div><div class="note mono">261216-211828 · active</div></td>
+            <td data-label="Result"><span class="tag inconclusive">inconclusive</span></td>
+            <td data-label="Why">Confounded: 261222-213252 changed the same gate inside the after-window…<div class="note">wasted-queue-builds better: 0.0921 → 0.0872.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>credential-free-build runs the built CLI&#39;s config round-trip and import check</div><div class="note mono">261219-230118 · active</div></td>
+            <td data-label="Result"><span class="tag pending">pending</span></td>
+            <td data-label="Why">The after-window runs to 2027-01-03T00:08:35Z; the verdict is computed on 2027-01-04.<div class="note">main-green better: 74 → 42.</div></td>
+          </tr><tr>
+            <td class="measure name"><div>CI warns once per failure, naming the PR, the check and an owner</div><div class="note mono">261223-132842 · active</div></td>
+            <td data-label="Result"><span class="tag pending">pending</span></td>
+            <td data-label="Why">The after-window runs to 2026-12-30T16:46:54Z; the verdict is computed on 2026-12-31.</td>
+          </tr></tbody>
+      </table></div>
+      <p class="note">Pending means the wait after the change is not over; the reason says when it will be judged. Computed from the recorded data, never written by hand.</p></div>
+
+      <h2>Data health</h2>
+      <div class="panel">
+        <p>The collector found a problem with its own numbers. Treat everything above with suspicion until it is fixed.</p>
+        <ul class="plain">
+          <li><strong>387</strong> of 700 GitHub requests used (GitHub allows 1,000 an hour).</li>
+          <li><strong>7</strong> of 7 days recorded.</li>
+          <li>Machines sending hook timings: clone-040654d45a (retired, 2026-10-26), clone-2c3dde293a (retired, 2026-10-25), clone-71ebf1f648 (fresh, 2026-12-25), clone-b07d4e241e (retired, 2026-10-31), clone-f76554a380 (retired, 2026-11-17).</li>
+          <li>Data-branch protections: in place.</li>
+        </ul>
+        <p><strong>Problems:</strong></p><ul class="plain"><li>Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the…</li></ul>
+        <p class="note">Also: Required workflow live comparison failed: Command failed: gh api orgs/dork-labs/rulesets?per_page=100&amp;page=1
+gh:… Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD,… Thin sample: review-recovery (n=2 &lt; 5), pr-feedback (n=0 &lt; 30); those SLOs read as insufficient, not as a breach or a…</p>
+        <p class="note">Blind spot: <span class="mono">--no-verify</span> commits and pushes skip the local timer, so they never show up here.</p>
+      </div>
+
+      <footer>Rendered 2026-12-25T11:55:52.982Z by ci-steward from the ci-steward-data branch. Machine-readable: latest.json, triggers.json, verdicts/*.json, and the Monday deep summary reports/YYYY-Www.md.</footer>
+    </main>
+  </body>
+</html>
