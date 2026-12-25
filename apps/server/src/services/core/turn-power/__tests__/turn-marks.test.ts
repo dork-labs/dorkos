@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentRuntime, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import {
-  ceilingOnlyRecords,
   clampModeToCeiling,
   READ_ONLY_LEVEL,
   ceilingOnlyRecords,
