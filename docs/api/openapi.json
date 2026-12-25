@@ -7461,6 +7461,21 @@
                   "kind": {
                     "type": "string",
                     "enum": [
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
                       "unknown"
                     ]
                   }

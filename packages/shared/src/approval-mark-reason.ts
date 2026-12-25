@@ -85,6 +85,8 @@ export const ApprovalMarkReasonSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('outside-start') }),
   /** A change to team work asked for one of the fixed reasons. */
   z.strictObject({ kind: z.literal('team-write'), why: z.enum(TEAM_WRITE_WHY) }),
+  /** A rule asked for a reason this list doesn't hold: the card says only that it needs a yes. */
+  z.strictObject({ kind: z.literal('other') }),
   /** DorkOS can't tell what the agent read. */
   z.strictObject({ kind: z.literal('unknown') }),
 ]);

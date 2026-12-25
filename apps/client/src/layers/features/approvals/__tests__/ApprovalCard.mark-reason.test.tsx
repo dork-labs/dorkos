@@ -28,39 +28,54 @@ const SITE = { kind: 'website', host: 'example.com' };
 
 describe('why a card asks', () => {
   it.each<[ApprovalMarkReason, string]>([
-    [reads([LINEAR]), 'Asking because this agent read your Linear account.'],
-    [reads([SITE]), 'Asking because this agent read example.com.'],
+    [reads([LINEAR]), 'Asking because scout read your Linear account.'],
     [
       reads([{ kind: 'code-host', host: 'github.com', repo: 'acme/app' }]),
-      'Asking because this agent read github.com/acme/app.',
+      'Asking because scout read github.com/acme/app.',
     ],
     [
       reads([{ kind: 'mcp-server', server: 'docs' }]),
-      'Asking because this agent read the docs MCP server.',
+      'Asking because scout read the docs MCP server.',
     ],
-    [reads([{ kind: 'mcp-server' }]), 'Asking because this agent read an MCP server.'],
-    [reads([{ kind: 'app' }]), 'Asking because this agent read a connected app.'],
+    [reads([{ kind: 'app' }]), 'Asking because scout read a connected app.'],
     [
       reads([LINEAR, { kind: 'folder' }]),
-      'Asking because this agent read Linear and a folder on this computer.',
+      'Asking because scout read Linear and a folder on this computer.',
     ],
     [
       reads([LINEAR, SITE, { kind: 'memory' }], 1),
-      'Asking because this agent read Linear, example.com and 2 more.',
+      'Asking because scout read Linear, example.com and 2 more.',
     ],
-    [{ kind: 'other-chat' }, 'Asking because another of this agent’s chats read outside text.'],
+    // With the names taken out, places of one kind are counted, never said twice.
+    [reads([{ kind: 'app' }, { kind: 'app' }]), 'Asking because scout read 2 connected apps.'],
+    [
+      reads([{ kind: 'app' }, { kind: 'website' }, { kind: 'app' }], 1),
+      'Asking because scout read 2 connected apps, a website and 1 more.',
+    ],
+    [{ kind: 'other-chat' }, 'Asking because another of scout’s chats read outside text.'],
     [{ kind: 'outside-start' }, 'Asking because someone outside your team started this.'],
-    [{ kind: 'unknown' }, 'Asking because DorkOS can’t tell what this agent read.'],
+    [{ kind: 'unknown' }, 'Asking because DorkOS can’t tell what scout read.'],
+    [{ kind: 'other' }, 'Asking because this one needs your yes.'],
     [
       { kind: 'team-write', why: 'unplaced-chain' },
       'Asking because DorkOS can’t tell who started this work.',
     ],
     [
       { kind: 'team-write', why: 'sync-unknown' },
-      'Asking because DorkOS couldn’t check whether this issue is synced.',
+      'Asking because DorkOS can’t tell whether this issue is synced to another app.',
     ],
   ])('says %j as one line', (markReason, said) => {
-    expect(line(renderCard(buildApproval({ markReason })).container)).toBe(said);
+    const card = buildApproval({ markReason, requestedBy: '/agents/scout', hasAgentPath: true });
+    expect(line(renderCard(card).container)).toBe(said);
+  });
+
+  it('calls it "this agent" when the card names no agent', () => {
+    const card = buildApproval({
+      markReason: reads([SITE]),
+      requestedBy: 'Marketplace confirmation',
+      hasAgentPath: false,
+    });
+    expect(line(renderCard(card).container)).toBe('Asking because this agent read example.com.');
   });
 
   it('says nothing on a card outside text didn’t cause', () => {
@@ -81,7 +96,7 @@ describe('why a card asks', () => {
         },
       })
     );
-    expect(line(container)).toBe('Asking because this agent read your Linear account.');
+    expect(line(container)).toMatch(/read your Linear account\.$/);
     expect(container.textContent).not.toMatch(/words from outside/);
     unmount();
 

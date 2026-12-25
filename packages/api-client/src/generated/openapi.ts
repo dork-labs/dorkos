@@ -16659,6 +16659,9 @@ export interface components {
                 why: "synced" | "sync-unknown" | "unplaced-chain" | "stranger-chain" | "unlisted-argument" | "sources-not-saved";
             } | {
                 /** @enum {string} */
+                kind: "other";
+            } | {
+                /** @enum {string} */
                 kind: "unknown";
             };
             requestedAt: string;

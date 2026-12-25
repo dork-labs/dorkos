@@ -253,7 +253,7 @@ it('takes a team-write reason only from the fixed list', async () => {
     why: 'sync-unknown',
   });
   const madeUp = { teamWriteWhy: 'issue ABC-1 is synced' } as unknown as Partial<CallPermission>;
-  expect(await reasonOnCard(chat, madeUp)).toEqual(UNKNOWN);
+  expect(await reasonOnCard(chat, madeUp)).toEqual({ kind: 'other' });
 });
 
 describe('a reason never costs the card', () => {

@@ -173,11 +173,11 @@ function ownHoldReason(chat: string, agentPath: string | undefined): ApprovalMar
   return readsReason(chatReadSources(chat));
 }
 
-/** Why a change to team work asks: one of the fixed words, or `unknown` for anything else. */
+/** Why a change to team work asks: one of the fixed words, or `other` for anything else. */
 function teamWriteReason(why: unknown): ApprovalMarkReason {
   return (TEAM_WRITE_WHY as readonly unknown[]).includes(why)
     ? { kind: 'team-write', why: why as TeamWriteWhy }
-    : UNKNOWN;
+    : { kind: 'other' };
 }
 
 /**
