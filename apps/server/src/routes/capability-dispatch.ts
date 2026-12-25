@@ -517,7 +517,7 @@ async function invokeAs(
 export function capabilityRequestFacts(
   facts: RequestFacts,
   personOnRestPath = false,
-  http?: Pick<HttpSurface, 'requestFacts'>
+  http?: Pick<HttpSurface, 'requestFacts' | 'callerFacts'>
 ): CapabilityRequestFacts {
   let agentBar: boolean | undefined;
   let accountOwner: boolean | undefined;

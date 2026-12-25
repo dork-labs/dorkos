@@ -7,6 +7,7 @@
  * @module routes/capability-http-shape
  */
 import {
+  HTTP_CALLER_FACTS,
   HTTP_RATE_LIMIT_SENTENCES,
   HTTP_ROOM_CALLER_DOORS,
   HTTP_VARY_HEADERS,
@@ -44,6 +45,9 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
     if (!HTTP_ROOM_CALLER_DOORS.includes(http.roomCallerDoor)) {
       fail('names a room caller door off the closed list');
     }
+  }
+  if (http.callerFacts?.some((name) => !HTTP_CALLER_FACTS.includes(name))) {
+    fail('asks for a caller fact off the closed list');
   }
   const rate = http.rateLimit;
   if (rate) {

@@ -132,4 +132,6 @@ export interface HttpAnswerSurface {
   rateLimit?: HttpRateLimit;
   /** With `roomCaller`, the hand route's name the caller is resolved under. Absent, the room routes'. */
   roomCallerDoor?: HttpRoomCallerDoor;
+  /** The answers about its caller the handler may read. See {@link HTTP_CALLER_FACTS}. */
+  callerFacts?: readonly HttpCallerFact[];
 }
