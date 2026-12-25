@@ -37,10 +37,11 @@
  * The builder hands back a {@link CallerPass}, an instance of a class this
  * module keeps, frozen. `registry.invoke` hands the handler the caller inside
  * only a genuine pass ({@link callerContext}), so a look-alike object built by
- * hand, read off an input or a tool argument, is dropped. Only the HTTP
- * dispatcher builds one today (`routes/capability-caller.ts`); the outside
- * MCP projection and A2A set theirs in their own steps (D11, D12). In-session
- * and in-process calls carry none.
+ * hand, read off an input or a tool argument, is dropped. The HTTP
+ * dispatcher builds one with {@link buildCaller} (`routes/capability-caller.ts`)
+ * and the outside MCP server with {@link buildMcpCaller}, from its own gate's
+ * decision (D11); A2A sets its own in its step (D12). In-session and
+ * in-process calls carry none.
  *
  * Member-checks G3 adds the space in a call beside this module.
  *
@@ -197,6 +198,65 @@ export function identifyCaller<F extends CallerFacts>(
     kind: 'person',
     accountId: user?.credential === 'cookie' ? user.userId : ports.ownerAccountId(),
   };
+}
+
+/** What the outside `/mcp` gate decided about one call: what {@link buildMcpCaller} reads. */
+export interface McpCallerFacts {
+  /** The agent its `X-DorkOS-Agent` token resolved to, if any. */
+  readonly agentIdentity?: Pick<
+    NonNullable<RequestFacts['agentIdentity']>,
+    'agentPath' | 'inactive'
+  >;
+  /** Whether an `X-DorkOS-Agent` header was there at all, resolved or not. */
+  readonly agentIdentityPresented: boolean;
+  /** Who a credential proved (`decideMcpAuth`'s acceptor 2). */
+  readonly user?: Pick<NonNullable<RequestFacts['user']>, 'credential' | 'userId' | 'credentialId'>;
+  /** The peer credential that admitted the call (acceptors 1 and 3). */
+  readonly peer?: PeerCredential;
+}
+
+/**
+ * Who is calling the outside `/mcp` server, by the same order as
+ * {@link buildCaller}, from the `/mcp` gate's decision rather than the session
+ * gate's: an agent's token (one that does not resolve to a live agent makes no
+ * caller), then a verified per-user key as its program, then a peer credential.
+ *
+ * It names no person. Nothing of DorkOS's own calls `/mcp` as one (the app has
+ * its own routes, `dorkos ask` its HTTP ones), and the readers that act for a
+ * person caller (`isPersonCalling`, the page list) are built for the HTTP
+ * dispatcher's person, who carries `ownerProven`; a cookie or a tokenless call
+ * here stays unnamed, as it was before this builder.
+ *
+ * @param facts - What the `/mcp` gate decided.
+ * @param ports - Resolves an agent's home to its id.
+ * @returns The minted caller, or `undefined` when there is none to name.
+ */
+export function buildMcpCaller(
+  facts: McpCallerFacts,
+  ports: Pick<CallerBuilderPorts, 'agentIdAt'>
+): CallerPass | undefined {
+  const identity = identifyMcpCaller(facts, ports);
+  return identity ? new CallerPassMarker(identity) : undefined;
+}
+
+/** {@link buildMcpCaller}'s order, as a plain value. */
+function identifyMcpCaller(
+  facts: McpCallerFacts,
+  ports: Pick<CallerBuilderPorts, 'agentIdAt'>
+): CallerIdentity | undefined {
+  const agent = facts.agentIdentity;
+  if (agent !== undefined || facts.agentIdentityPresented) {
+    if (!agent || agent.inactive) return undefined;
+    const agentId = ports.agentIdAt(agent.agentPath);
+    return agentId ? { kind: 'agent', agentId } : undefined;
+  }
+  const user = facts.user;
+  if (user?.credential === 'api-key') {
+    return user.credentialId
+      ? { kind: 'program', accountId: user.userId, keyId: user.credentialId }
+      : undefined;
+  }
+  return facts.peer ? { kind: 'peer', credential: facts.peer } : undefined;
 }
 
 /**

@@ -11,8 +11,10 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { personSessionRequired } from '../services/core/auth/gate-policy.js';
 import {
   buildCaller,
+  buildMcpCaller,
   type CallerOptions,
   type CallerPass,
+  type McpCallerFacts,
 } from '../services/core/capabilities/context/caller.js';
 import { resolveAgentIdForPath } from '../services/mesh/agent-path-lookup.js';
 
@@ -78,4 +80,15 @@ export function callerOfRequest(
     },
     options
   );
+}
+
+/**
+ * Who is calling the outside `/mcp` server, as its tools' handlers will see
+ * it: from the `/mcp` gate's decision (`routes/mcp.ts`), by the same order.
+ *
+ * @param facts - What the `/mcp` gate decided about the call.
+ * @returns The minted caller, or `undefined` when there is none to name.
+ */
+export function callerOfMcpRequest(facts: McpCallerFacts): CallerPass | undefined {
+  return buildMcpCaller(facts, { agentIdAt: resolveAgentIdForPath });
 }
