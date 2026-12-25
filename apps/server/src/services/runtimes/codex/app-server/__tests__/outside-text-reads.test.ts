@@ -11,7 +11,7 @@ import { setRunlessRefusalWriter } from '../../../shared/policy/mark-refusal-rep
 import { UnmarkedReadError } from '../../../shared/policy/mark-report.js';
 import { makeAppServerHarness, PERSON_HOME } from '../../__tests__/app-server-harness.js';
 import { throwawayFolders } from '../../__tests__/throwaway-folders.js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { marksOf } from '../../../../core/turn-power/turn-levels.js';
 import {
   resetLiveOutsiderTurns,
@@ -170,7 +170,12 @@ describe('typing that reads outside text into a turn that cannot be marked', () 
         throw new Error('disk full');
       },
     ],
-  ])('ends the turn with an error, and stops Codex, when %s', async (_why, read) => {
+  ])('ends the turn with an error, and the process lives on, when %s', async (_why, read) => {
+    const fatal = vi.fn();
+    for (const event of ['uncaughtException', 'unhandledRejection']) process.on(event, fatal);
+    onTestFinished(() => {
+      for (const event of ['uncaughtException', 'unhandledRejection']) process.off(event, fatal);
+    });
     setLiveRunRead(read);
     const h = makeAppServerHarness({ stopAckMs: 100 });
     harnesses.push(h);
@@ -203,6 +208,9 @@ describe('typing that reads outside text into a turn that cannot be marked', () 
     );
     expect(codex.requestsOf('turn/interrupt')).toHaveLength(2);
     expect(next.filter((event) => event.type === 'text_delta')).toHaveLength(2);
+    expect(h.host.home(PERSON_HOME).processes).toHaveLength(1);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(fatal).not.toHaveBeenCalled();
   });
 
   it('leaves a row for the refusal, naming the input and never its words', () => {

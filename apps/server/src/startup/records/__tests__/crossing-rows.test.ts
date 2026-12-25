@@ -274,7 +274,7 @@ describe('a chat this process has run no turn of', () => {
   /** Report inside a person's request, as a hook its launch started runs; the row is never theirs. */
   const inARequest = (report: () => void) =>
     runWithAuditActor(
-      { actor: { accountId: 'acct-made-up', kind: 'user', name: 'Robin Vale' }, surface: 'http' },
+      { actor: { accountId: 'acct-made-up', kind: 'person', name: 'Robin Vale' }, surface: 'http' },
       report
     );
   const DORKOS = { id: 'system', name: 'DorkOS' };
@@ -299,30 +299,93 @@ describe('a chat this process has run no turn of', () => {
     expect(ROWS[name].written()).toBe(0);
   });
 
-  it('a read the Claude Code hook refuses: writes the refusal’s row, as DorkOS', async () => {
-    const [hook] = outsideTextHookMatcher(() => chat).hooks;
-    const answer = await hook!(
+  /** What the Claude Code hook answers a read, launched by a caller that claims to be an agent. */
+  const hookAnswer = (tool: string, input: Record<string, unknown>) =>
+    outsideTextHookMatcher(() => chat, '/agents/claimed').hooks[0]!(
       {
         hook_event_name: 'PreToolUse',
         session_id: chat,
         transcript_path: '',
         cwd: '/work',
-        tool_name: 'WebFetch',
-        tool_input: { url: 'https://example.com/private-plan' },
+        tool_name: tool,
+        tool_input: input,
         tool_use_id: 'call-1',
       },
       'call-1',
       { signal: new AbortController().signal }
     );
-    expect(answer).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } });
+  const DENIED = { hookSpecificOutput: { permissionDecision: 'deny' } };
+
+  it('a read the Claude Code hook refuses: writes the refusal’s row, as DorkOS', async () => {
+    expect(await hookAnswer('WebFetch', { url: 'https://example.com/a' })).toMatchObject(DENIED);
     const rows = rowsOf('turn.mark_refused');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ actorName: DORKOS.name, sessionId: chat });
-    const text = JSON.stringify(rows);
-    expect(text).toContain('unmarked-read');
-    expect(text).toContain('WebFetch');
-    expect(text).not.toContain('private-plan');
+    expect(JSON.stringify(rows)).toContain('unmarked-read');
+    expect(JSON.stringify(rows)).toContain('WebFetch');
     expect(rowsOf('turn.marked')).toEqual([]);
+  });
+
+  it('holds no path, tool input or odd tool name in any row', async () => {
+    const odd = 'mcp__notes__read secret-plan at /work/private';
+    await hookAnswer('WebFetch', { url: 'https://example.com/secret-plan' });
+    await hookAnswer('Bash', { command: 'curl https://example.com/secret-plan > /work/private' });
+    await hookAnswer(odd, { path: '/work/private/secret-plan.txt' });
+    reportMarkRefused(chat, odd, 'held-folders');
+    ROWS['a marked chat’s rename'].report();
+    expect(rowsOf('turn.mark_refused')).toHaveLength(4);
+    const text = JSON.stringify([auditRows(), lines()]);
+    for (const word of ['secret-plan', '/work', 'curl', 'mcp__notes']) {
+      expect(text).not.toContain(word);
+    }
+    // The odd name goes in by its digest, whose hex the audit log hides as it hides any long token.
+    expect(text.match(/sha256:/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('names the agent the chat’s own record holds, never the caller’s claim', async () => {
+    db.insert(sessionMetadata)
+      .values({ sessionId: chat, createdAt: '2026-01-01T00:00:00.000Z', agentPath: HOME })
+      .run();
+    inARequest(ROWS['a refusal a mark caused'].report);
+    await hookAnswer('WebFetch', { url: 'https://example.com/a' });
+    inARequest(ROWS['a marked chat’s rename'].report);
+    const carried = rowsOf('turn.marked').filter((row) => row.sessionId === renamedTo);
+    const rows = [...rowsOf('turn.mark_refused'), ...carried];
+    expect(rows).toHaveLength(2 + carried.length);
+    expect(carried).not.toHaveLength(0);
+    expect(rows.map((row) => [row.actorKind, row.actorName])).toEqual(
+      rows.map(() => ['agent', 'demo'])
+    );
+    expect(JSON.stringify(rows)).not.toContain('claimed');
+  });
+
+  it.each([
+    [
+      'the row cannot be saved',
+      () => db.$client.exec('DROP TABLE audit_events; DROP TABLE session_metadata;'),
+    ],
+    [
+      'the writer throws',
+      () =>
+        setRunlessRefusalWriter(() => {
+          throw new Error('disk full');
+        }),
+    ],
+    ['there is no writer', () => setRunlessRefusalWriter(undefined)],
+  ])('still refuses the call when %s', async (_why, lose) => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    lose();
+    expect(await hookAnswer('WebFetch', { url: 'https://example.com/a' })).toMatchObject(DENIED);
+    expect(ROWS['a refusal a mark caused'].report).not.toThrow();
+    expect(ROWS['an outside read'].report).toThrow('could not be marked');
+  });
+
+  it('a marked chat’s rename: keeps the mark when its row cannot be saved', () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    db.$client.exec('DROP TABLE audit_events; DROP TABLE session_metadata;');
+    setContinuationHoldDb(undefined);
+    expect(ROWS['a marked chat’s rename'].report).not.toThrow();
+    expect(marksOf(renamedTo!, undefined).outsider).toBe(true);
   });
 
   it('a marked chat’s rename: writes the new id’s row, as DorkOS, and carries the mark', () => {
@@ -345,7 +408,7 @@ describe('a chat this process has run no turn of', () => {
       const theirs = (chat = randomUUID());
       if (has === 'a run') {
         startRun()();
-        wireRunlessMarks(() => store);
+        wireRunlessMarks(db, () => store);
       } else
         db.insert(sessionMetadata)
           .values({ sessionId: theirs, createdAt: '2026-01-01T00:00:00.000Z' })

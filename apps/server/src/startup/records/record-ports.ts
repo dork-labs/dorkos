@@ -305,7 +305,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   const storeOf = () => getRunRecord()?.store;
   setLiveRunRead(liveRunReadOf(storeOf));
   // And what a refusal or a rename leaves in a chat with no known run.
-  wireRunlessMarks(storeOf);
+  wireRunlessMarks(db, storeOf);
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
   setTurnMarkedSink(writeTurnMarkedRow);
   // What memory context every turn starts with, marked or not (W4).

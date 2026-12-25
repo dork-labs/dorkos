@@ -1,24 +1,45 @@
 /**
  * What a computer-side mark crossing leaves when its chat has no known run (spec
  * `computer-side-starts-alone` §5.5, C23b part 3): the `turn.mark_refused` row of a refusal, and a
- * rename's level and marks with their `turn.marked` row. With no run there is no agent to name, so
- * each row names DorkOS, never whoever's request the call happened to run in.
+ * rename's level and marks with their `turn.marked` row. Each row names the agent the space's own
+ * chat record holds, or DorkOS when it holds none: never who the computer side says it is, and never
+ * whoever's request the call happened to run in.
  *
  * @module startup/records/runless-marks
  */
+import type { Db } from '@dorkos/db';
+import { sessionAgentOf } from '../../services/core/agent-identity/session-agent.js';
 import { setRunlessRenameWriter } from '../../services/core/record-producer/record-producer.js';
 import { chatRecordKnown } from '../../services/core/turn-power/continuation-hold.js';
 import { recordMarkRefused } from '../../services/core/turn-power/mark-record/mark-outcomes.js';
 import { aliasTurnLevel } from '../../services/core/turn-power/turn-levels.js';
-import { runWithAuditActor } from '../../services/record/audit/audit-context.js';
+import {
+  runWithAuditActor,
+  type AuditActorContext,
+} from '../../services/record/audit/audit-context.js';
 import { auditTrail } from '../../services/record/audit/audit-trail.js';
 import type { RunStore } from '../../services/runs/run-store.js';
 import { setRunlessRefusalWriter } from '../../services/runtimes/shared/policy/mark-refusal-report.js';
-import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
+import { everyIdOf, primaryOf } from '../../services/session/resolution/session-key-registry.js';
 
-/** Run a write as DorkOS itself; with no audit trail there is no row to name anyone in. */
-function asDorkos(write: () => void): void {
-  const actor = auditTrail()?.accounts.system();
+/** Who the space's record of a chat says acts in it: its agent, else DorkOS. */
+function actorOf(db: Db, chatId: string): AuditActorContext['actor'] | undefined {
+  const accounts = auditTrail()?.accounts;
+  if (!accounts) return undefined;
+  try {
+    for (const id of everyIdOf(chatId)) {
+      const home = sessionAgentOf(db, id);
+      if (home !== undefined) return accounts.agentAtHome(home);
+    }
+  } catch {
+    // A record that cannot be read names nobody.
+  }
+  return accounts.system();
+}
+
+/** Run a write as the chat's own actor; with no audit trail there is no row to name anyone in. */
+function asChatActor(db: Db, chatId: string, write: () => void): void {
+  const actor = actorOf(db, chatId);
   if (actor) runWithAuditActor({ actor, surface: 'system' }, write);
   else write();
 }
@@ -32,13 +53,14 @@ function isAnotherChats(from: string, to: string, store: RunStore | undefined): 
 /**
  * Hand the computer side its writers for a crossing in a chat with no known run.
  *
+ * @param db - The DorkOS database, for the space's record of a chat.
  * @param storeOf - The run store, once startup installed it.
  */
-export function wireRunlessMarks(storeOf: () => RunStore | undefined): void {
+export function wireRunlessMarks(db: Db, storeOf: () => RunStore | undefined): void {
   setRunlessRefusalWriter((chatId, toolRef, gate) =>
-    asDorkos(() => recordMarkRefused({ sessionId: chatId }, toolRef, gate))
+    asChatActor(db, chatId, () => recordMarkRefused({ sessionId: chatId }, toolRef, gate))
   );
   setRunlessRenameWriter((from, to) => {
-    if (!isAnotherChats(from, to, storeOf())) asDorkos(() => aliasTurnLevel(from, to));
+    if (!isAnotherChats(from, to, storeOf())) asChatActor(db, from, () => aliasTurnLevel(from, to));
   });
 }
