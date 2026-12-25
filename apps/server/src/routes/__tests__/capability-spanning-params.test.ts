@@ -36,6 +36,18 @@ describe('http.spanningParams', () => {
     expect(res.body).toEqual({ name: 'inbox', input: { subject: 'a/b' } });
   });
 
+  it('leaves a more specific path of the same method to its own capability', async () => {
+    const at = (name: string, path: string) =>
+      probe(`probe.${name}`, { method: 'get', path: `/api/probe-items/${path}` }, echo(name));
+    const { call } = serve([one, at('fixed', 'fixed'), at('deep', '{id}/deep')]);
+    const named = async (path: string) =>
+      (await call('get', `/api/probe-items/${path}`)).body.name as string;
+    expect(await named('fixed')).toBe('fixed');
+    expect(await named('a/deep')).toBe('deep');
+    expect(await named('a/b/deep')).toBe('one');
+    expect(await named('fixed/more')).toBe('one');
+  });
+
   it('refuses two of one method that could match one request, since the router cannot tell them apart', () => {
     const readsInbox = probe('probe.reads', { ...inbox.surfaces.http!, method: 'get' });
     expect(() => serve([one, readsInbox])).toThrow(/both let a segment hold slashes/);

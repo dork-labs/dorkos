@@ -40,6 +40,10 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
     if (http.bodyMustMatchPath)
       fail('takes its body as a field or matches it to the path: not both');
   }
+  // The mount matches the body to the path before the dispatcher, where these two answer first.
+  if (http.bodyMustMatchPath && (http.rateLimit || http.signInFirst)) {
+    fail('matches its body to the path, so it has no rate limit and asks for no sign-in first');
+  }
   if (http.roomCallerDoor !== undefined) {
     if (http.roomCaller === undefined) fail('names a room caller door, so it asks for the caller');
     if (!HTTP_ROOM_CALLER_DOORS.includes(http.roomCallerDoor)) {

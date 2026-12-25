@@ -481,10 +481,11 @@ async function invokeAs(
         invokeAs(c, registry, next, confirming, confirmation)
       );
     }
+    // Before the input was accepted this sets nothing; after it, the refusal is the handler's own.
+    setRefusalHeaders(c, call, capability?.surfaces.http, answer);
     if (err instanceof z.ZodError) {
       return inputRefusalProblem(c, err, capability?.surfaces.http?.inputRefusal);
     }
-    setRefusalHeaders(c, call, capability?.surfaces.http, answer);
     // The capability refused (agent not found, system agent protected, …): the
     // sentence its declaration gives that refusal, filled only from the input its
     // schema accepts (`declarations/refusal-sentences.ts`), else a problem from

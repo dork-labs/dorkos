@@ -14,10 +14,11 @@ const answerHeaders = {
   vary: ['Origin', 'x-dorkos-catalog-auth-setup'],
   cacheControl: 'private, no-store',
 } as const;
-const Query = z.object({ fail: z.enum(['refused', 'broken']).optional() });
+const Query = z.object({ fail: z.enum(['refused', 'broken', 'unread']).optional() });
 const read = (input: unknown) => {
   const { fail } = input as z.infer<typeof Query>;
   if (fail === 'refused') throw new CapabilityToolError({ code: 'NOT_FOUND', error: 'Not here.' });
+  if (fail === 'unread') z.string().parse(5);
   if (fail === 'broken') throw new Error('made-up fault');
   return { ok: true };
 };
@@ -44,6 +45,9 @@ describe('http.answerHeaders', () => {
     expect([refused.status, ...shown(refused)]).toEqual([404, ...DRESSED]);
     const broken = await call('get', '/api/probe-dressed?fail=broken');
     expect([broken.status, ...shown(broken)]).toEqual([500, ...DRESSED]);
+    // What the handler could not read is its own refusal, not the input's.
+    const unread = await call('get', '/api/probe-dressed?fail=unread');
+    expect([unread.status, ...shown(unread)]).toEqual([400, ...DRESSED]);
     const invalid = await call('get', '/api/probe-dressed?fail=nonsense');
     expect([invalid.status, ...shown(invalid)]).toEqual([400, ...undressed]);
   });

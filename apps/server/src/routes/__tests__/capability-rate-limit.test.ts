@@ -81,6 +81,14 @@ describe('http.rateLimit', () => {
     expect((await asAgent()).status).toBe(429);
   });
 
+  it.each([{}, { rateLimit: undefined, signInFirst: true }])(
+    'refuses to build a mount that would read the body first, with %o',
+    (extra) => {
+      const early = limited('probe.limited', { bodyMustMatchPath: true, ...extra });
+      expect(() => serve([early])).toThrow(/matches its body to the path/);
+    }
+  );
+
   it.each([
     ['no window', { windowMs: 0 }, /whole numbers above zero/],
     ['no calls', { limit: 0 }, /whole numbers above zero/],
