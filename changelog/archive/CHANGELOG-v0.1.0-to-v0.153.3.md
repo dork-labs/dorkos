@@ -1,7 +1,47 @@
-# Changelog archive: v0.1.0 – v0.153.2
+# Changelog archive: v0.1.0 – v0.153.3
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.153.3] - 2026-12-15
+
+> **This release removes or changes something you may rely on.** Read the notes below before you update.
+
+### Note for people upgrading
+
+- An agent's Work queue retires and its to-dos take over. Work waiting in a Work queue moves into that agent's to-dos when you update, in the same order. The Work queue's item list, its HTTP API and the agent tools that added, removed, reordered or re-queued items are gone: give an agent work as a to-do instead. (DOR-5704)
+- An agent you had switched off keeps that setting only if work was waiting for it. "Stop every agent's to-dos" starts cleared; any agent it was holding work for is switched off instead, so nothing starts until you say so. (DOR-5704)
+
+### Added
+
+- Give an agent's to-do a folder to work in and a longer brief: under More when you make one, or from an agent's to-do tool. Only you, or an agent whose chat read nothing from outside your team, can pick the folder. (DOR-5704)
+- When an agent finishes working on a to-do and leaves it open, whoever gave it is asked once what happens next: mark it done, run it again, or drop it. Your own to-dos, ones from people outside your team, and ones that carry words from outside your team come to your Inbox. An agent that gave the to-do hears it in a message. Nothing runs again until someone answers. (DOR-5703)
+- A Run again button on a to-do in your list, once its agent has finished and it is still open. (DOR-5703)
+- An agent can mark a to-do it gave another agent done or dropped. (DOR-5703)
+- The Publish MCP contract gains three share tools, for a key that can share: turn a page's password or link on, make a new password, and add an address or domain to its list.
+- The Publish contract's open log can say a page was opened by its link, without naming who opened it, the same as an open by password.
+
+### Changed
+
+- A to-do you give an agent now waits its turn: the agent works one at a time by default, in your To-dos order, and starts the next when the last one's chat ends. Raise "To-dos at once" on the agent's To-dos page to run more. (DOR-5701, DOR-5702)
+- The Work queue's on/off switch and "stop every agent" now hold to-dos too. A paused agent's to-dos start when you resume it. (DOR-5701)
+- Work waiting in an agent's Work queue becomes to-dos when you update, in the same order, with its full instructions and folder kept. Each starts when the agent has room, except work an agent queued for itself: that becomes its own to-do and waits for it. (DOR-5704)
+- An agent's Work queue page is now part of its To-dos page: one list, in the order its to-dos start. Each open to-do says why it is or isn't starting: running, waiting its turn, held, already ran, or the agent's own. Drag them into the order you want. The switches sit on top: turn its to-dos on or off and set how many run at once. Stopping every agent's to-dos sits apart, below them. An old link to the Work queue opens To-dos. (DOR-5705)
+- Through the Publish MCP server, a key that can share may share, as it can through the API. A key that can't is told in plain words to get a new key or share the page itself.
+
+### Removed
+
+- The Work queue's "Starts per day" limit. There is no daily cap on an agent's to-dos. (DOR-5701)
+- The Work queue's own list of items, and the agent tools that added, removed, reordered or re-queued them. Give an agent work as a to-do instead. (DOR-5704)
+- The switch that turned to-dos off. To-dos are always on, and `DORKOS_TODOS_ENABLED` does nothing now. (DOR-5704)
+
+### Fixed
+
+- When an agent's run on your to-do ends and the to-do is still open, your Inbox now shows one item, the question about what happens next, instead of two.
+- Without the owner's sign-in, the To-dos page no longer offers Run again or the check on an agent's to-do, since both would be refused. It says only the owner can run it again.
+- On a phone, the Mark kept and Drop buttons on an agent's to-dos now line up under the to-do's title.
+- An old link to an agent's Work queue page now changes the address to its To-dos page.
+- DorkOS now accepts the new sign-in settings that connected services like PostHog send. Connecting them works again once DorkOS Cloud picks up this update.
 
 ## [0.153.2] - 2026-12-13
 
@@ -10204,6 +10244,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.153.3]: https://github.com/dork-labs/dorkos/compare/v0.153.2...v0.153.3
 [0.153.2]: https://github.com/dork-labs/dorkos/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/dork-labs/dorkos/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/dork-labs/dorkos/compare/v0.152.0...v0.153.0
