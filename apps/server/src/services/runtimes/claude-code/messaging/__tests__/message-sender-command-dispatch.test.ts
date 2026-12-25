@@ -131,7 +131,14 @@ async function dispatchAndCaptureMessage(
   const bare = {
     type: 'claude-code',
     sendMessage: (sessionId: string, words: string, sent?: MessageOpts) =>
-      executeSdkQuery(sessionId, words, makeSession(sessionId), opts, sent),
+      executeSdkQuery(
+        sessionId,
+        words,
+        // The runtime names the send's run on its session, as every gate reads it.
+        { ...makeSession(sessionId), turnRunId: sent?.runId },
+        opts,
+        sent
+      ),
   } as unknown as AgentRuntime;
   const runtime = recordTurnLevels(throughTestSeam(bare), () => undefined);
   chats += 1;

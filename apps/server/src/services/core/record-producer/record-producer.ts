@@ -176,7 +176,7 @@ export function runRecordProducer(
       });
       return false;
     }
-    const named = run !== undefined && (!run.ended || !!opts.ended);
+    const named = run && (!run.ended || opts.ended) ? run : undefined;
     if (!named && runless !== undefined && liveRunRead !== undefined) {
       try {
         report(runless(now()));
@@ -202,7 +202,7 @@ export function runRecordProducer(
       return false;
     }
     try {
-      report(build({ ...run, at: now() }));
+      report(build({ ...named, at: now() }));
       return true;
     } catch (error) {
       warn('[record-producer] a record could not be recorded', {

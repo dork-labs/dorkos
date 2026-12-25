@@ -195,6 +195,46 @@ describe('a note staged into a cold chat', () => {
   });
 });
 
+/** What the process's own gates answer for a write into the agent's mini apps, asked now. */
+async function gateOnOwnMiniApp(): Promise<'held' | 'passed'> {
+  const input = {
+    hook_event_name: 'PreToolUse' as const,
+    session_id: cli.latest!.sdkSessionId,
+    transcript_path: '',
+    cwd: home,
+    tool_name: 'Write',
+    tool_input: { file_path: path.join(home, '.dork/extensions/demo/index.ts'), content: 'x' },
+    tool_use_id: randomUUID(),
+  };
+  const signal = new AbortController().signal;
+  for (const { matcher, hooks } of cli.latest!.options.hooks?.PreToolUse ?? []) {
+    if (matcher && !new RegExp(`^(?:${matcher})$`).test('Write')) continue;
+    for (const hook of hooks) {
+      const answer = await hook(input as never, input.tool_use_id, { signal });
+      const said = (answer as { hookSpecificOutput?: { permissionDecision?: string } })
+        .hookSpecificOutput?.permissionDecision;
+      if (said === 'deny') return 'held';
+    }
+  }
+  return 'passed';
+}
+
+describe('a turn in a process a note started', () => {
+  it('holds its next held call once a mark lands while it runs', async () => {
+    const chat = coldChat('bypassPermissions');
+    await stage(chat);
+    cli.latest!.goSilent();
+    const turn = send(chat);
+    await vi.waitFor(() => expect(cli.latest!.inbox).toHaveLength(1));
+    expect(await gateOnOwnMiniApp()).toBe('passed');
+    markRunningTurnOutsider(chat, home);
+    expect(await gateOnOwnMiniApp()).toBe('held');
+    cli.latest!.answer(cli.latest!.inbox[0]!.uuid);
+    await turn;
+    expectNoteThenMessage(1);
+  });
+});
+
 describe('a process started only to stage a note', () => {
   it('is shown and may write what a marked turn may, in a chat that read outside words', async () => {
     permissions = { areas: { rooms: 'blocked' } };

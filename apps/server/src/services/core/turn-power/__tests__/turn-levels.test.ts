@@ -17,6 +17,7 @@ import {
   noteEntryHeldToDefault,
   noteEntryLevel,
   postLevelFor,
+  passedOnLevelOf,
   recordTurnLevels,
   TURN_LEVEL_MEMORY,
 } from '../turn-levels.js';
@@ -184,6 +185,31 @@ describe('a chat still sent under its first id, reported renamed on every turn (
     await send(runtime, other);
     aliasTurnLevel(other, canonical);
     expect(lastTurnLevelOf(canonical)?.outsider).toBe(true);
+  });
+
+  it('drops the level a held turn handed on once a later turn with no hold is reported', async () => {
+    const { sent, canonical, runtime } = await markedThenRenamed();
+    // The held turn hands on the chat's own power, never the stranger's hold.
+    expect(passedOnLevelOf(canonical)).toEqual(FULL);
+    await send(runtime, sent, { permissionMode: 'acceptEdits' });
+    aliasTurnLevel(sent, canonical);
+    expect(passedOnLevelOf(canonical)).toEqual(ACCEPT_EDITS);
+  });
+
+  it('merges a late report’s hand-off with the new id’s own level', async () => {
+    const [sent, canonical] = [fresh('sent'), fresh('canonical')];
+    const runtime = wrapped({ [sent]: 'bypassPermissions', [canonical]: 'acceptEdits' });
+    await send(runtime, sent, MARKED);
+    await send(runtime, canonical);
+    aliasTurnLevel(sent, canonical);
+    expect(passedOnLevelOf(canonical)).toEqual(ACCEPT_EDITS);
+    // And the other way round: only the new id's turn was held.
+    const [low, held] = [fresh('sent'), fresh('canonical')];
+    const other = wrapped({ [low]: 'acceptEdits', [held]: 'bypassPermissions' });
+    await send(other, low);
+    await send(other, held, MARKED);
+    aliasTurnLevel(low, held);
+    expect(passedOnLevelOf(held)).toEqual(ACCEPT_EDITS);
   });
 });
 

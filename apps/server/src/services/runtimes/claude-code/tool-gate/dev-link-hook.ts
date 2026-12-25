@@ -44,6 +44,8 @@ interface DevLinkHookTurn {
   sessionId: string;
   /** The folder the turn stands in, for relative paths. */
   cwd: string;
+  /** The session as the launch read it, when that is not `session`: a launch only to stage a note. */
+  launchedAs?: HookSession;
   /** Every spelling of every dev-linked folder, read at each call. */
   devLinkFolders: () => Promise<readonly string[]>;
 }
@@ -62,9 +64,9 @@ export function createDevLinkHook(
   recordRefusal?: FileRefusalRecorder
 ): HookCallback {
   /** What holds the turn now, under either id it is known by, or `'unreadable'`. */
-  const readHold = (): FolderHold | 'unreadable' | undefined => {
+  const readHold = (of = session): FolderHold | 'unreadable' | undefined => {
     try {
-      return folderHold(session, turn.sessionId);
+      return folderHold(of, turn.sessionId);
     } catch {
       return 'unreadable';
     }
@@ -74,10 +76,11 @@ export function createDevLinkHook(
     const hold = readHold();
     return hold === 'unreadable' ? undefined : hold;
   };
+  const holdAtLaunch = readHold(turn.launchedAs);
   // Unreadable counts as held: it is asked only for a write into a dev-linked folder, so refuse it.
   const heldNow = (): boolean => readHold() !== undefined;
-  const heldAtLaunch = heldNow();
-  const launchHold = holdNow();
+  const heldAtLaunch = holdAtLaunch !== undefined;
+  const launchHold = holdAtLaunch === 'unreadable' ? undefined : holdAtLaunch;
   // The folders linked when a held launch began: the ones its deny rules name. Those rules
   // normally keep the process from carrying an unheld turn (a changed rule set relaunches), so
   // the launch's hold covers these for the process's life; a folder linked since is refused while

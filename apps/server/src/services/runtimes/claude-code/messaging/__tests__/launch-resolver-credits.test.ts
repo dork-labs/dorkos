@@ -22,6 +22,7 @@ import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import type { ModelOption, StreamEvent } from '@dorkos/shared/types';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { executeSdkQuery, type MessageSenderOpts } from '../message-sender.js';
+import { heldTestTurn } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import type { AgentSession } from '../../agent-types.js';
 import { createCloudApiClient } from '@dork-labs/cloud-api/client';
 import { __setCreditsStateForTests } from '../../../../core/cloud/credits-inference.js';
@@ -115,6 +116,8 @@ async function launch(
     options = args.options;
     return { [Symbol.asyncIterator]: async function* () {} } as unknown as ReturnType<typeof query>;
   });
+  // As the registry holds one for each send: a launch with no rules object counts as marked.
+  heldTestTurn(session, 's1');
   const events: StreamEvent[] = [];
   for await (const event of executeSdkQuery('s1', 'hello', session, opts, messageOpts)) {
     events.push(event);

@@ -189,6 +189,20 @@ const pairs = [
   ],
   ['packages/shared/src/cloud-origin.ts', 'packages/shared/src/cloud-originx.ts'],
   ['packages/shared/src/turn-rules.ts', 'packages/shared/src/turn-rulesx.ts'],
+  ['packages/shared/src/mark-source.ts', 'packages/shared/src/mark-sourcex.ts'],
+  ['packages/shared/src/send-policy-schemas.ts', 'packages/shared/src/send-policy-schemasx.ts'],
+  [
+    'apps/server/src/startup/runtimes/turn-tool-list.ts',
+    'apps/server/src/startup/runtimes/turn-tool-listx.ts',
+  ],
+  [
+    'apps/server/src/startup/records/live-run-read.ts',
+    'apps/server/src/startup/records/live-run-readx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/identity/sdk-session-rebind.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/identity/sdk-session-rebindx.ts',
+  ],
   ['apps/desktop/src/preload/index.ts', 'apps/desktopx/src/preload/index.ts'],
   ['apps/server/src/services/core/approvals/x.ts', 'apps/server/src/services/core/approvalsx/x.ts'],
   [

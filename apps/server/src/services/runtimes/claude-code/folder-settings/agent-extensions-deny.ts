@@ -37,7 +37,7 @@ import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { configReader } from '../../../core/config-port.js';
 import { heldToACeiling } from '../turn-permission.js';
-import { turnSetupHold } from '../../shared/policy/turn-marks-held.js';
+import { turnSetupHold, type StagedLaunch } from '../../shared/policy/turn-marks-held.js';
 import { relativeOnDisk } from '../tool-gate/held-turn-reads.js';
 import {
   addLaunchDenyRules,

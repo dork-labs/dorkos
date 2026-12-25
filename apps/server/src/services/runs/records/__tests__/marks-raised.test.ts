@@ -104,7 +104,10 @@ describe('a runtime’s own read', () => {
     const chat = randomUUID();
     db.update(turnRuns).set({ sessionId: chat, agentId: null }).where(eq(turnRuns.id, runId)).run();
     setLiveRunRead(() => ({ runId, actor: { kind: 'runtime', runtime: 'claude-code' } }));
-    setRecordPorts({ outsider: markRunningTurnOutsider, chatFolderAgent: () => ({ path: HOME }) });
+    setRecordPorts({
+      outsider: (id, home, source) => markRunningTurnOutsider(id, home, source),
+      chatFolderAgent: () => ({ path: HOME }),
+    });
     setOutsideTextPort({ stopAt: (home) => (home === HOME ? 'off' : 'ask') });
     try {
       noteChainOriginAtStart(chat, undefined, { asks: 'never', reach: 'everything' });

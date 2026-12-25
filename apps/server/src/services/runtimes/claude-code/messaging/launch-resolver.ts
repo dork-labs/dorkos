@@ -717,7 +717,7 @@ export async function resolveLaunch(args: {
       // the deny rules' refusal, with the rule and, for mini apps, the route that works named.
       ...heldFolderMatchers(
         session,
-        { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath },
+        { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath, launchedAs: launching },
         createFileRefusalRecorder(auditTurn)
       ),
       // The shell's route to protected files (DOR-3300): reads ask below Full,
@@ -739,7 +739,12 @@ export async function resolveLaunch(args: {
       // per-call decision. Answers nothing in any other mode. Every guard here fails closed.
       neverAskMatcher(session, resolveIdentity, logger, ...outsideChecks, auditTurn),
       // Who wrote a mini app's files, so path trust runs only its author's unheld edits (DOR-4528).
-      noteWritesBefore(session, { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath }),
+      noteWritesBefore(session, {
+        sessionId,
+        cwd: effectiveCwd,
+        agentHome: turnAgentPath,
+        launchedAs: launching,
+      }),
       editBaselineMatcher(editBaselineCapture),
       // A heavy shell job waits its turn while the computer is busy (DOR-4209). It answers
       // nothing, so the hooks above still decide; the CLI may run them all side by side, so

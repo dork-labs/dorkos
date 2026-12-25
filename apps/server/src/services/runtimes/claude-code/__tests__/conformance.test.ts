@@ -1,4 +1,5 @@
 import type { Db } from '@dorkos/db';
+import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import {
   composeClaudeConformanceRuntime,
   registerClaudeTurnPermissionConformance,
@@ -797,7 +798,9 @@ runtimeConformance(
     // .additionalDirectories: 'relaunch'`). Read off what each process was
     // launched with, exactly as the append gate above does, with the warmth
     // asserted so two cold launches cannot pass for it.
-    directoryGrantTurns: async (runtime: AgentRuntime, sessionId, [first, second]) => {
+    directoryGrantTurns: async (bare: AgentRuntime, sessionId, [first, second]) => {
+      // A turn with no rules object counts as marked, and a marked turn gets no grants.
+      const runtime = throughTestSeam(bare);
       persistent.on = true;
       warmCli = new FakeCli();
       mockedQuery.mockImplementation(warmCli.query as unknown as typeof query);
