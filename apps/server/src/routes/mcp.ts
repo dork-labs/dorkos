@@ -34,7 +34,7 @@ import { validateMcpOrigin } from '../middleware/mcp-origin.js';
 import { buildMcpRateLimiter } from '../middleware/mcp-rate-limit.js';
 import type { AgentIdentity } from '../services/core/agent-identity/agent-identity-service.js';
 import { logger } from '../lib/logger.js';
-import { isLiveAgent, mcpSeatScopeOf, type SeatScope } from '../lib/program-reach/program-reach.js';
+import { outsideSeatScopeOf, type SeatScope } from '../lib/program-reach/program-reach.js';
 import { recordRemoteMcpSession } from '../services/core/auth/remote-mcp-audit.js';
 import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
@@ -155,14 +155,7 @@ export function createMcpEndpoint(serverFactory: McpServerFactory): Hono<ApiEnv>
       // is exactly the fact downstream must keep.
       const user = c.get('user');
       // A live agent has its own read rules; otherwise a key with `own` reach and a peer are seat-bound.
-      const seatScope = isLiveAgent(identity)
-        ? undefined
-        : mcpSeatScopeOf({
-            ...(user?.credential === 'api-key' && user.credentialId
-              ? { keyId: user.credentialId }
-              : {}),
-            ...(c.get('mcpPeer') ? { peer: c.get('mcpPeer') } : {}),
-          });
+      const seatScope = outsideSeatScopeOf({ identity, user, peer: c.get('mcpPeer') });
       const server = await serverFactory({
         ...(identity ? { identity } : {}),
         ...(agentIdentityPresented ? { agentIdentityPresented } : {}),

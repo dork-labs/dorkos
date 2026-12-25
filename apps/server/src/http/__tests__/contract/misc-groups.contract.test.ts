@@ -118,6 +118,10 @@ const DOC_METRICS = z
 const DOC_METRICS_PERSON_ONLY = problemBody('person_only', {
   detail: 'Programs and agents can’t make account decisions.',
 });
+// A new key reaches its own chats only (spec `send-to-an-agent` §8.7): the program reach gate's refusal.
+const KEY_REACH = problemBody('person_only', {
+  detail: 'Only the person can open this. This key reaches its own chats only.',
+});
 const DOC_NOT_FOUND = problemBody('not_found', { detail: 'The document is not available.' });
 const DOC_EVENT_TOO_LARGE = problemBody('request_too_large', {
   detail: 'The document event is too large. Send a smaller one.',
@@ -1670,21 +1674,14 @@ describe('contract: the same groups with login on', () => {
   });
 
   it('keeps document metrics and setup to the owner’s cookie', async () => {
-    await check(server, {
-      path: '/api/debug/doc-channels',
-      headers: apiKey,
-      expect: { status: 403, body: DOC_METRICS_PERSON_ONLY },
-    });
+    // A new key reaches its own chats only (spec `send-to-an-agent` §8.7): debug reads are the person's.
+    for (const path of ['/api/debug/doc-channels', '/api/debug/dispatches']) {
+      await check(server, { path, headers: apiKey, expect: { status: 403, body: KEY_REACH } });
+    }
     await check(server, {
       path: '/api/debug/doc-channels',
       headers: cookie,
       expect: { status: 200, schema: DOC_METRICS },
-    });
-    // A new key reaches its own chats only (spec `send-to-an-agent` §8.7): debug reads are the person's.
-    await check(server, {
-      path: '/api/debug/dispatches',
-      headers: apiKey,
-      expect: { status: 403 },
     });
     await check(server, {
       method: 'POST',

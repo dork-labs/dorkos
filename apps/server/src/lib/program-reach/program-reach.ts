@@ -20,7 +20,7 @@ import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { ProgramLevelSchema, PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { agentSendSeats, and, eq, inArray, programCallers, type Db } from '@dorkos/db';
 import { readCallerPrincipal } from '../caller-principal.js';
-import { CHAT_CAPABILITIES } from './chat-doors.js';
+import { chatCapabilityAnswer } from './chat-doors.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 
 /** What a key may read: its own conversations, or all chats. */
@@ -167,8 +167,11 @@ export interface SeatScope {
   refusal(capabilityId: string, input: unknown): SeatRefusal | undefined;
 }
 
-/** A chat a seat-bound caller may not reach answers as one that does not exist. */
-const NO_SUCH_CHAT = { error: 'No session with that id could be read.', code: 'NOT_FOUND' };
+/**
+ * A chat a seat-bound caller may not reach answers as one that does not exist:
+ * the chat doors' own answer (`readableChatId`), unless the row names its own.
+ */
+const NO_SUCH_CHAT = { error: 'No chat with that id.', code: 'SESSION_NOT_FOUND' };
 
 /** What a person-only chat capability tells a seat-bound caller. */
 const PERSON_ONLY = {
@@ -194,13 +197,13 @@ function scopeFor(callerKey: string): SeatScope {
     callerKey,
     seated: (sessionIds) => seatedChats(scope, sessionIds),
     refusal(capabilityId, input) {
-      const answer = CHAT_CAPABILITIES[capabilityId];
+      const answer = chatCapabilityAnswer(capabilityId);
       if (answer === undefined) return undefined;
       if (answer === 'person') return PERSON_ONLY;
       const chatId = (input as Record<string, unknown> | null | undefined)?.[answer.seat];
       if (answer.ifNamed && chatId === undefined) return undefined;
       if (typeof chatId === 'string' && holdsSeat(scope, chatId)) return undefined;
-      return NO_SUCH_CHAT;
+      return answer.missing ?? NO_SUCH_CHAT;
     },
   };
   return scope;
@@ -213,7 +216,7 @@ function scopeFor(callerKey: string): SeatScope {
  *
  * @param identity - What the agent-identity step resolved, if anything.
  */
-export function isLiveAgent(identity: { readonly inactive?: unknown } | undefined): boolean {
+function isLiveAgent(identity: { readonly inactive?: unknown } | undefined): boolean {
   return identity !== undefined && identity.inactive === undefined;
 }
 
@@ -242,6 +245,8 @@ export function seatScopeOf(
  * with `own` reach, and every peer, which always has `own` (§8.7).
  *
  * @param caller - What the `/mcp` gate decided: the key's id, or the peer credential.
+ *
+ * @internal Exported for testing.
  */
 export function mcpSeatScopeOf(caller: {
   readonly keyId?: string;
@@ -253,6 +258,26 @@ export function mcpSeatScopeOf(caller: {
       : scopeFor(programCallerKey(caller.keyId));
   }
   return caller.peer !== undefined ? scopeFor(`peer:${caller.peer}`) : undefined;
+}
+
+/**
+ * Whose seats bound a caller on the outside MCP and A2A servers, from what
+ * their credential check resolved: none for a live agent, else the key's or
+ * the peer's (`mcpSeatScopeOf`).
+ *
+ * @param caller - The resolved agent, the session gate's user and the peer credential.
+ */
+export function outsideSeatScopeOf(caller: {
+  readonly identity?: { readonly inactive?: unknown };
+  readonly user?: { readonly credential?: string; readonly credentialId?: string | undefined };
+  readonly peer?: string;
+}): SeatScope | undefined {
+  if (isLiveAgent(caller.identity)) return undefined;
+  const { user, peer } = caller;
+  return mcpSeatScopeOf({
+    ...(user?.credential === 'api-key' && user.credentialId ? { keyId: user.credentialId } : {}),
+    ...(peer ? { peer } : {}),
+  });
 }
 
 /**

@@ -1003,11 +1003,12 @@ describe('contract: the same groups with login on', () => {
       headers: apiKey,
       expect: { status: 403, schema: PROBLEM_CODE('person_only') },
     });
+    // Marking the Inbox read is the person's too: the registry refuses the key before the door's own bar.
     await check(server, {
       method: 'PATCH',
       path: '/api/notifications',
       headers: apiKey,
-      expect: { status: 403, body: NOTIFICATIONS_OPERATOR_ONLY },
+      expect: { status: 403, schema: PROBLEM_CODE('person_only') },
     });
     await check(server, {
       path: '/api/push/subscriptions',

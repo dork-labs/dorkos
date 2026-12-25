@@ -103,6 +103,7 @@ import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { createSessionRoutes } from '../sessions.js';
 import { mountSessionRoutes } from './chat-read-routes.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { programReachGate } from '../../middleware/program-reach-gate.js';
 import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/program-fixture.js';
 import { recordTurnLevels } from '../../services/core/turn-power/turn-levels.js';
 import {
@@ -364,5 +365,39 @@ describe('a program’s message, as the runtime receives it (DOR-5325)', () => {
       'and this',
       expect.objectContaining({ mode: 'steer' })
     );
+  });
+});
+
+describe('a chat past a key’s seats (DOR-5325)', () => {
+  afterEach(() => installProgramReach(null));
+
+  /** GET a chat's messages as `user`, through the reach gate and the session routes. */
+  async function readMessages(user: RequestUser, chatId: string) {
+    const app = new Hono<ApiEnv>().use('*', async (c, next) => {
+      c.set('user', user);
+      await next();
+    });
+    app.use(programReachGate);
+    mountSessionRoutes(
+      app,
+      createSessionRoutes({ meshCore: { listWithPaths: () => [] } as never })
+    );
+    const headers = { host: 'localhost:4242' };
+    const res = await app.request(`/api/sessions/${chatId}/messages`, { method: 'GET', headers }, {
+      incoming: { headers, socket: { remoteAddress: '127.0.0.1' } },
+    } as never);
+    return { status: res.status, body: await res.json() };
+  }
+
+  it('answers a chat it holds no seat in exactly as one that does not exist', async () => {
+    installPrograms([{ id: 'key-own', row: { reach: 'own' } }]);
+    // The chat exists: its runtime has it.
+    fakeRuntime.getSession.mockImplementation(async (_dir, id) =>
+      id === SESSION_ID ? createMockSession({ id: SESSION_ID }) : null
+    );
+    const unseated = await readMessages(keyUser('key-own'), SESSION_ID);
+    const missing = await readMessages(keyUser('key-own'), '00000000-0000-4000-8000-00000000dead');
+    expect(unseated.status).toBe(404);
+    expect(unseated).toEqual(missing);
   });
 });

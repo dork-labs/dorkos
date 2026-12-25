@@ -24,6 +24,8 @@ import {
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { defineCapability } from '../../services/core/capabilities/capability-definition.js';
 import { programReachGate } from '../program-reach-gate.js';
+import { readableChatId } from '../../services/core/runtime-doors/chat-detail-capabilities.js';
+import { CapabilityToolError } from '../../services/core/capabilities/mcp-envelope.js';
 
 const OWN_CHAT = '11111111-1111-4111-8111-111111111111';
 const OTHER_CHAT = '22222222-2222-4222-8222-222222222222';
@@ -93,6 +95,24 @@ describe('the lists of every chat', () => {
   );
 });
 
+describe('a chat past a key’s seats on /invoke', () => {
+  it('answers sessions.get exactly as the chat doors answer a chat that does not exist', () => {
+    install();
+    const missing = () =>
+      readableChatId('00000000-0000-4000-8000-00000000dead', {} as never, {
+        mayReadChat: () => false,
+      });
+    expect(missing).toThrow(CapabilityToolError);
+    let payload: unknown;
+    try {
+      missing();
+    } catch (err) {
+      payload = (err as CapabilityToolError).payload;
+    }
+    expect(scope().refusal('sessions.get', { id: OTHER_CHAT })).toEqual(payload);
+  });
+});
+
 describe('the reader a seat-bound call reads chats as', () => {
   it('reads only the chats seated under it, whatever their class', () => {
     install();
@@ -124,6 +144,7 @@ describe('a chat capability on every door', () => {
         name: 'audit',
         capabilities: [capability('audit.transcript_read'), capability('audit.running_chats')],
       },
+      { name: 'rooms', capabilities: [capability('rooms.read_history')] },
     ],
     { logger: noopLogger }
   );
@@ -141,5 +162,23 @@ describe('a chat capability on every door', () => {
     // Without a seat scope (the person, a key with all reach), nothing here holds it.
     await registry.invoke('audit.running_chats', {}, {});
     expect(ran).toEqual(['audit.transcript_read', 'audit.running_chats']);
+  });
+
+  it('holds a person-only domain to a seat-bound key, and leaves the person and a live agent alone', async () => {
+    install();
+    ran.length = 0;
+    await expect(
+      registry.invoke('rooms.read_history', {}, { seatScope: scope() })
+    ).rejects.toMatchObject({ payload: { code: 'person_only' } });
+    await registry.invoke('rooms.read_history', {}, {});
+    await registry.invoke(
+      'rooms.read_history',
+      {},
+      {
+        identity: { agentId: 'agent-1', agentPath: '/agents/a', displayName: 'A' } as never,
+        agentIdentityPresented: true,
+      }
+    );
+    expect(ran).toEqual(['rooms.read_history', 'rooms.read_history']);
   });
 });

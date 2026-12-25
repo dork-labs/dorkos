@@ -58,7 +58,6 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'GET /api/approvals/pending', answer: 'person' },
   { door: 'GET /api/approvals/declined-hooks', answer: 'person' },
   { door: 'ALL /api/approvals/:id/*', answer: 'person' },
-  { door: 'GET /api/rooms/:id/sessions', answer: 'person' },
   { door: 'GET /api/debug/sessions/:sessionId', answer: 'person', asMissingChat: true },
   // Lists and views of chats the table's rule closes too: none is seat-checked.
   { door: 'GET /api/sessions/recent', answer: 'person' },
@@ -73,13 +72,34 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'ALL /api/session-locations/*', answer: 'person' },
   { door: 'ALL /api/hub/computers/:computerId/sessions/:sessionId/*', answer: 'person' },
   { door: 'GET /api/hub/computers/:computerId/agents/:agentId/chats', answer: 'person' },
-  { door: 'GET /api/relay/adapters/:id/chats', answer: 'person' },
-  { door: 'ALL /api/relay/unclaimed-chats/*', answer: 'person' },
   { door: 'GET /api/feedback/room-transcript', answer: 'person' },
   // Excerpts and outputs from every chat, none seat-checked.
   { door: 'GET /api/search', answer: 'person' },
   { door: 'GET /api/tasks/runs', answer: 'person' },
   { door: 'GET /api/tasks/runs/:id', answer: 'person' },
+  // Rooms (direct messages among them) and the relay bus: a key's own chats live in neither.
+  { door: 'ALL /api/rooms', answer: 'person' },
+  { door: 'ALL /api/rooms/*', answer: 'person' },
+  { door: 'ALL /api/relay/*', answer: 'person' },
+  { door: 'ALL /api/communities/:ref/rooms', answer: 'person' },
+  { door: 'ALL /api/communities/:ref/rooms/*', answer: 'person' },
+  { door: 'ALL /api/extensions/:id/rooms', answer: 'person' },
+  { door: 'ALL /api/extensions/:id/rooms/*', answer: 'person' },
+  { door: 'GET /api/team/:memberId/rooms', answer: 'person' },
+  // Traces of every chat, and the history of what was allowed in them.
+  { door: 'ALL /api/debug/*', answer: 'person' },
+  { door: 'ALL /api/permissions/history', answer: 'person' },
+  { door: 'ALL /api/permissions/history/*', answer: 'person' },
+  { door: 'POST /api/local-browser/history', answer: 'person' },
+];
+
+/**
+ * Doors whose route checks the caller's seats itself, asked before the person
+ * doors: `POST /api/relay/messages` reads its chat from the subject
+ * (`routes/relay-chat-place.ts`).
+ */
+const ROUTE_SEAT_DOORS: readonly ChatDoor[] = [
+  { door: 'POST /api/relay/messages', answer: 'seat' },
 ];
 
 /**
@@ -112,7 +132,14 @@ const UPGRADE_DOORS: readonly ChatDoor[] = [
  * when the call names one, for a capability that also works on no chat); or
  * it is the person's only.
  */
-export type ChatCapabilityAnswer = { readonly seat: string; readonly ifNamed?: true } | 'person';
+export type ChatCapabilityAnswer =
+  | {
+      readonly seat: string;
+      readonly ifNamed?: true;
+      /** The capability's own answer for a chat that does not exist, when it is not the default's. */
+      readonly missing?: { readonly error: string; readonly code: string };
+    }
+  | 'person';
 
 /** Reads one chat, named by its `id` input, as its route under `/api/sessions/:chat` does. */
 const SEAT_BY_ID = { seat: 'id' } as const;
@@ -128,10 +155,15 @@ const SEAT_IF_NAMED = { seat: 'sessionId', ifNamed: true } as const;
  * how a seat-bound caller meets each, on every door that runs it: its own REST
  * path, `POST /api/capabilities/:id/invoke` and the outside MCP server.
  * Enforced inside the registry's gate, by the caller's `SeatScope.refusal` (`program-reach.ts`).
+ *
+ * @internal Exported for testing.
  */
 export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> = {
   // One chat, as its route under `/api/sessions/:chat` answers.
-  'audit.transcript_read': SEAT_BY_SESSION,
+  'audit.transcript_read': {
+    seat: 'sessionId',
+    missing: { error: 'No session with that id could be read.', code: 'NOT_FOUND' },
+  },
   'sessions.get': SEAT_BY_ID,
   'sessions.get_limit_history': SEAT_BY_ID,
   'sessions.get_runtime_type': SEAT_BY_ID,
@@ -145,11 +177,11 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.links': SEAT_BY_ID,
   'sessions.continue_on_runtime': SEAT_BY_ID,
   'sessions.get_continue_options': SEAT_BY_SESSION,
-  'sessions.get_chat_activity': SEAT_BY_SESSION,
+  'sessions.get_chat_activity': SEAT_BY_ID,
   'runs.chat_runs': SEAT_BY_ID,
-  'subagents.list': SEAT_BY_SESSION,
   // A folder's or a runtime's answer, narrowed to a chat when one is named.
   'models.get': SEAT_IF_NAMED,
+  'subagents.list': SEAT_IF_NAMED,
   'commands.list': SEAT_IF_NAMED,
   'diff.baseline': SEAT_IF_NAMED,
   'diff.advance_baseline': SEAT_IF_NAMED,
@@ -165,23 +197,11 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.list_pending_interactions': 'person',
   'work-graph.agent_chats': 'person',
   'work-graph.work_item_chats': 'person',
-  'tasks.view_runs': 'person',
-  'tasks.view_run': 'person',
-  'rooms.list_agent_chats': 'person',
-  'rooms.list_entries': 'person',
-  'notifications.list': 'person',
   'wakes.list': 'person',
   'wakes.cancel': 'person',
   'keep-awake.status': 'person',
-  'heartbeat.view_page': 'person',
   'permissions.view_history': 'person',
   'permissions.undo_change': 'person',
-  'debug.chat_spine': 'person',
-  'debug.dispatches': 'person',
-  'debug.refusals': 'person',
-  'debug.phantom_cancellations': 'person',
-  'debug.projectors': 'person',
-  'debug.room_bindings': 'person',
   // A chat's connections, and the asks agents raise from their chats.
   'connectors.list_session_connections': 'person',
   'connectors.set_chat_connection': 'person',
@@ -189,27 +209,116 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'connectors.get_agent_request': 'person',
   'connectors.answer_agent_request': 'person',
   'connectors.get_connection': 'person',
-  // Chat platforms' chats and the bindings that send their messages into chats.
-  'relay.create_binding': 'person',
-  'relay.update_binding': 'person',
-  'relay.widen_binding': 'person',
-  'relay.list_chat_routes': 'person',
-  'relay.get_chat_route': 'person',
-  'relay.list_unclaimed_chats': 'person',
-  'relay.list_exchanges': 'person',
-  'relay.list_connection_chats': 'person',
-  // A chat's own tools, for the chat that calls them: a key has no chat to call from.
-  'chat.send': 'person',
-  'chat.read': 'person',
-  'chat.stop': 'person',
-  'work-claims.claim': 'person',
-  'work-claims.check': 'person',
-  'work-claims.release': 'person',
-  'local_browser.state': 'person',
-  'local_browser.act': 'person',
   // Starts a chat by a lease outside `agent.send`, which a key's seats never hold.
   'runtime-control.prepare': 'person',
+  // Views across chats and rooms, in domains that are otherwise no chat door.
+  'operator.activity_list': 'person',
+  'operator.agents_recent_activity': 'person',
+  'operator.count_agent_chats': 'person',
+  'sessions.list_daily_counts': 'person',
+  'team.member_rooms': 'person',
+  'cloud.check_move_room': 'person',
+  'cloud.get_move': 'person',
+  'permissions.view_outside_text': 'person',
+  'permissions.view_agent_outside_text': 'person',
+  'work-graph.record-pr': 'person',
 };
+
+/**
+ * Whole domains a seat-bound caller meets as the person's only, each with why:
+ * every capability in them reads or acts on chats, rooms or what was said in
+ * them, and none is seat-checked. A row of {@link CHAT_CAPABILITIES} wins.
+ *
+ * @internal Exported for testing.
+ */
+export const PERSON_DOMAINS: Readonly<Record<string, string>> = {
+  rooms: 'rooms, their direct messages, canvases and files',
+  relay: 'the relay bus, its mailboxes, dead letters and chat platforms',
+  canvas: 'documents and events of chats and rooms',
+  ui: 'the person’s own window and its canvases',
+  chat: 'a chat’s own tools, for the chat that calls them',
+  todos: 'to-dos, each tied to the chat that works it',
+  todo_promises: 'promises made in chats',
+  tasks: 'schedules and their runs’ output',
+  notifications: 'the person’s Inbox',
+  'read-cursors': 'how far the person read each chat',
+  session: 'the calling chat’s own tools',
+  heartbeat: 'an agent’s beats and the chats they run',
+  'work-queue': 'queued work and the chats it names',
+  'work-claims': 'claims made from chats',
+  memory: 'an agent’s memory, read in its chats',
+  local_browser: 'the agent browser of a chat',
+  debug: 'traces of every chat',
+  documents: 'documents shared in chats and rooms',
+  runs: 'runs of every chat',
+  approvals: 'asks raised in chats',
+};
+
+/** Why a domain is no chat door. */
+const SETUP = 'setup and settings, with no chat ids or content';
+const FOLDERS = 'folders and files on this computer; protected files stay refused';
+const DIRECTORY = 'agents and their homes, with no chat ids or content';
+
+/**
+ * Whole domains that are no chat door for a seat-bound caller, each with why.
+ * A row of {@link CHAT_CAPABILITIES} wins over the domain.
+ *
+ * @internal Exported for testing.
+ */
+export const NOT_CHAT_DOMAINS: Readonly<Record<string, string>> = {
+  marketplace: SETUP,
+  mcp: SETUP,
+  extensions: SETUP,
+  capabilities: 'the catalog of what a caller may call',
+  connector: SETUP,
+  connectors: 'connections and their actions; chat-scoped ones are rows, owner doors bar a key',
+  cloud: 'the account’s cloud plan, seats and communities',
+  page: 'published pages',
+  permissions: SETUP,
+  profile: 'the person’s profile, behind its own bar',
+  push: SETUP,
+  team: DIRECTORY,
+  templates: SETUP,
+  shapes: SETUP,
+  system: 'this computer’s status',
+  harness: SETUP,
+  instructions: SETUP,
+  'lan-access': SETUP,
+  'remote-access': SETUP,
+  tunnel: SETUP,
+  'runtime-control': 'a start lease’s own calls, by its secret',
+  runtimes: 'runtime sign-ins and account usage',
+  'space-computers': DIRECTORY,
+  'session-relay': SETUP,
+  errors: 'a crash report',
+  config: SETUP,
+  audit: 'the audit trail, read as the caller’s reader',
+  agents: DIRECTORY,
+  agent: 'pausing and naming agents, with no chat ids or content',
+  mesh: DIRECTORY,
+  operator: DIRECTORY,
+  files: FOLDERS,
+  git: FOLDERS,
+  workspaces: FOLDERS,
+  directory: FOLDERS,
+  projects: FOLDERS,
+  terminal: FOLDERS,
+  workbench: FOLDERS,
+  feedback: 'the person’s own feedback',
+};
+
+/**
+ * How a seat-bound caller meets a capability: its row, else its domain's
+ * person answer, else `undefined` (no chat door).
+ *
+ * @param capabilityId - The capability.
+ */
+export function chatCapabilityAnswer(capabilityId: string): ChatCapabilityAnswer | undefined {
+  const row = CHAT_CAPABILITIES[capabilityId];
+  if (row !== undefined) return row;
+  const domain = capabilityId.split('.')[0]!;
+  return PERSON_DOMAINS[domain] === undefined ? undefined : 'person';
+}
 
 /**
  * The outside MCP server's resources that list or read chats, with their
@@ -265,6 +374,12 @@ export const NOT_CHAT_DOORS: Readonly<Record<string, string>> = {
   'GET /api/extensions/pending-approvals': 'extension installs waiting for a yes',
   'GET /api/extensions/stale-approvals': 'extension installs waiting for a yes',
   'POST /api/test/fake-inference/v1/chat/completions': 'a test stand-in for a model',
+  'ALL /relay/computer': 'the link to your own DorkOS on the web, not a chat',
+  'ALL /relay/link': 'the link to your own DorkOS on the web, not a chat',
+  'GET /relay-passkey': 'the passkey page of that link',
+  'GET /relay-passkey.js': 'the passkey page of that link',
+  'POST /api/hub/relay-challenges': 'the hub signing that link in',
+  'POST /api/hub/relay-secrets': 'the hub signing that link in',
 };
 
 /** Whether a door segment `:chat` is met: a chat id, or a param in the route census. */
@@ -302,6 +417,7 @@ export function doorMatches(door: ChatDoor, method: string, path: string): boole
  */
 export function chatDoorOf(method: string, path: string): ChatDoor | undefined {
   return (
+    ROUTE_SEAT_DOORS.find((door) => doorMatches(door, method, path)) ??
     PERSON_DOORS.find((door) => doorMatches(door, method, path)) ??
     SEAT_DOORS.find((door) => doorMatches(door, method, path))
   );

@@ -22,7 +22,9 @@ import {
   NEW_CHAT_DOOR,
   doorMatches,
   NOT_CHAT_CAPABILITIES,
+  NOT_CHAT_DOMAINS,
   NOT_CHAT_DOORS,
+  PERSON_DOMAINS,
   PERSON_DOORS,
   SEAT_DOORS,
 } from '../chat-doors.js';
@@ -30,7 +32,8 @@ import {
 const BASELINE = path.resolve(__dirname, '../../../http/__tests__/route-census.baseline.json');
 
 /** A route that looks like a chat door by what its path names. */
-const LOOKS_LIKE_A_CHAT = /session|chat|transcript|approvals|^GET \/api\/events$/i;
+const LOOKS_LIKE_A_CHAT =
+  /session|chat|transcript|approvals|rooms|relay|inbox|messages|history|^GET \/api\/events$/i;
 
 /** A field that names a chat or carries one: in a capability's input or anywhere in its output. */
 const NAMES_A_CHAT = /^(sessionId|sessionIds|chatId|chatIds|session|sessions|chats|transcript)$/;
@@ -104,26 +107,68 @@ describe('chat doors census', () => {
     expect(unused.map((door) => door.door)).toEqual([]);
   });
 
-  it('answers every capability that names a chat or carries one, on every door', () => {
-    const registry = composeCapabilityRegistryForDocs();
-    const chatCapabilities = registry.capabilities
-      .filter(
-        (capability) =>
-          capability.surfaces.http?.path.includes('{sessionId}') ||
-          [
-            ...fieldNames(capability.input, 'input'),
-            ...fieldNames(capability.output, 'output'),
-          ].some((key) => NAMES_A_CHAT.test(key))
-      )
-      .map((capability): string => capability.id)
-      .sort();
+  const registry = composeCapabilityRegistryForDocs();
+  const domainOf = (id: string) => id.split('.')[0]!;
+  const namesAChat = (capability: (typeof registry.capabilities)[number]) =>
+    capability.surfaces.http?.path.includes('{sessionId}') ||
+    [...fieldNames(capability.input, 'input'), ...fieldNames(capability.output, 'output')].some(
+      (key) => NAMES_A_CHAT.test(key)
+    );
+
+  it('answers every capability a key can reach, on every door', () => {
+    const reachable = registry.capabilities.filter((c) => c.surfaces.http?.audience !== 'person');
+    expect(reachable.length).toBeGreaterThan(100);
+    const answered = (id: string) =>
+      CHAT_CAPABILITIES[id] !== undefined ||
+      NOT_CHAT_CAPABILITIES[id] !== undefined ||
+      PERSON_DOMAINS[domainOf(id)] !== undefined ||
+      NOT_CHAT_DOMAINS[domainOf(id)] !== undefined;
+    expect(reachable.map((c) => c.id).filter((id) => !answered(id))).toEqual([]);
+    // A capability that names a chat needs a row or a person domain, never a no-chat domain alone.
     expect(
-      chatCapabilities.filter(
-        (id) => CHAT_CAPABILITIES[id] === undefined && NOT_CHAT_CAPABILITIES[id] === undefined
-      )
+      reachable
+        .filter(namesAChat)
+        .map((c) => c.id)
+        .filter(
+          (id) =>
+            CHAT_CAPABILITIES[id] === undefined &&
+            NOT_CHAT_CAPABILITIES[id] === undefined &&
+            PERSON_DOMAINS[domainOf(id)] === undefined
+        )
     ).toEqual([]);
+  });
+
+  it('checks each seat row on a field its input declares, and names only what exists', () => {
+    const byId = new Map<string, (typeof registry.capabilities)[number]>(
+      registry.capabilities.map((c) => [c.id, c])
+    );
+    const misread = Object.entries(CHAT_CAPABILITIES).flatMap(([id, answer]) => {
+      if (answer === 'person') return [];
+      const schema = z.toJSONSchema(byId.get(id)!.input, {
+        io: 'input',
+        unrepresentable: 'any',
+      }) as {
+        properties?: Record<string, unknown>;
+        required?: string[];
+      };
+      const declared = schema.properties?.[answer.seat] !== undefined;
+      const required = schema.required?.includes(answer.seat) ?? false;
+      return declared && (required || answer.ifNamed) ? [] : [id];
+    });
+    expect(misread).toEqual([]);
+    const ids = new Set<string>(byId.keys());
+    const domains = new Set([...ids].map(domainOf));
     const named = [...Object.keys(CHAT_CAPABILITIES), ...Object.keys(NOT_CHAT_CAPABILITIES)];
-    expect(named.filter((id) => !chatCapabilities.includes(id))).toEqual([]);
+    expect(named.filter((id) => !ids.has(id))).toEqual([]);
+    const domainNames = [...Object.keys(PERSON_DOMAINS), ...Object.keys(NOT_CHAT_DOMAINS)];
+    expect(domainNames.filter((d) => !domains.has(d))).toEqual([]);
+    expect(new Set(domainNames).size).toBe(domainNames.length);
+    // A person row inside a person domain says nothing the domain does not.
+    expect(
+      Object.entries(CHAT_CAPABILITIES)
+        .filter(([id, answer]) => answer === 'person' && PERSON_DOMAINS[domainOf(id)] !== undefined)
+        .map(([id]) => id)
+    ).toEqual([]);
   });
 
   it('answers every outside MCP resource that lists or reads a chat', () => {

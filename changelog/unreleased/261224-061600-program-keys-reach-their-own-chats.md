@@ -3,6 +3,7 @@ covers:
   - "feat(sessions): a program's key holds its level and reach on every chat door (DOR-5325)"
   - 'feat(sessions): a key holds its own level and reach on every chat door (DOR-5325)'
   - "fix(sessions): hardening for a key's reach (DOR-5325)"
+  - "fix(sessions): hardening for a key's reach, round two (DOR-5325)"
 ---
 
 ### Changed
