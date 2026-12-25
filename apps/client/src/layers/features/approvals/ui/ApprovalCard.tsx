@@ -3,7 +3,11 @@ import { HookApprovalCard } from './HookApprovalCard';
 import { useId, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Lock } from 'lucide-react';
-import { approvalHeading, type PendingApproval } from '@dorkos/shared/approval-schemas';
+import {
+  approvalHeading,
+  OUTSIDE_WORDS_SUMMARY_NOTE,
+  type PendingApproval,
+} from '@dorkos/shared/approval-schemas';
 import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
 import { getPermissionArea, isFloorArea } from '@dorkos/shared/permissions';
 import { Badge, Button, RequestCode } from '@/layers/shared/ui';
@@ -26,6 +30,7 @@ import {
   useRecordedApprovalDecision,
   type ApprovalDecision,
 } from '../model/settling-approvals';
+import { ApprovalMarkReasonLine } from './ApprovalMarkReasonLine';
 import { ApprovalMarketplaceSummary } from './ApprovalMarketplaceSummary';
 import { ApprovalServiceAction } from './ApprovalServiceAction';
 import { ApprovalSpendLine, SPEND_LIMIT_CODE, spendReceipt } from './ApprovalSpend';
@@ -285,6 +290,11 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
         : approval.marketplaceSummary
           ? `Review what’s in ${approval.marketplaceSummary.packages.map((pkg) => revealHiddenCharacters(JSON.stringify(pkg.name))).join(', ')}`
           : (approval.serviceAction?.actionName ?? approval.capabilityTitle);
+  // A card that says why it asks says it once: the note a package card's summary opens with goes.
+  const summary =
+    approval.markReason && approval.summary.startsWith(OUTSIDE_WORDS_SUMMARY_NOTE)
+      ? approval.summary.slice(OUTSIDE_WORDS_SUMMARY_NOTE.length)
+      : approval.summary;
   const areaLabel = approval.area ? (getPermissionArea(approval.area)?.label ?? null) : null;
   // A floor area never offers Always allow, and says why; every other reason it
   // is absent needs no sentence (see the component docblock).
@@ -434,10 +444,10 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
             it: its own block above already says everything the sentence would. */}
               {(!approval.serviceAction || approval.answerNeedsStepUp) &&
                 (approval.answerNeedsStepUp
-                  ? approval.summary
+                  ? summary
                   : approval.subject
                     ? approval.otherArguments
-                    : approval.summary) !== undefined && (
+                    : summary) !== undefined && (
                   <p
                     className={cn(
                       'text-muted-foreground mt-0.5 text-xs break-words',
@@ -451,10 +461,10 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                     )}
                   >
                     {approval.answerNeedsStepUp
-                      ? approval.summary
+                      ? summary
                       : approval.subject
                         ? approval.otherArguments
-                        : approval.summary}
+                        : summary}
                   </p>
                 )}
               {/* The one argument that IS the decision, shown whole (DOR-1698).
@@ -502,6 +512,14 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                 </p>
               )}
             </>
+          )}
+          {/* Why it asks, on every card outside text caused (spec `fewer-asks` §8.4). */}
+          {approval.markReason && (
+            <ApprovalMarkReasonLine
+              approval={approval}
+              reason={approval.markReason}
+              inChat={inChat}
+            />
           )}
           {/* One shape per width, never per name (DOR-5711): on a phone, who asked
           on one line and the time under it; from md up, one line, where only
