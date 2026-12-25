@@ -189,6 +189,24 @@ describe('RunnerLeases', () => {
     ]);
   });
 
+  it('ends every lease when the pin names another home, or none (C12)', () => {
+    const m = machine(true);
+    const grant = () => m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], m.leases.now());
+    m.leases.homeIs('home-a');
+    grant();
+    m.leases.homeIs('home-a');
+    expect(m.leases.holds(AGENT)).toBe(true);
+    m.leases.homeIs('home-b');
+    expect(m.leases.holds(AGENT)).toBe(false);
+    grant();
+    m.leases.homeIs(null);
+    expect(m.leases.holds(AGENT)).toBe(false);
+    expect(m.ended).toEqual([
+      [AGENT, 'cleared'],
+      [AGENT, 'cleared'],
+    ]);
+  });
+
   it('says a grant is new only for an agent that held no lease', () => {
     const m = machine(true);
     expect(m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], m.leases.now())).toBe(true);

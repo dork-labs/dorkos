@@ -25,7 +25,14 @@ import { AGENT } from '../../rules-copy/__tests__/rules-fixture.js';
 import { leaseClock } from '../lease-clock.js';
 import { RunnerLeases } from '../runner-leases.js';
 import { endChatsUnder } from '../end-chats.js';
-import { computerRunnerLeases, wireSessionRelay, type SessionRelayWiring } from '../../index.js';
+import type { AgentSyncServer } from '../../agent-sync/agent-sync-server.js';
+import type { ComputerRules } from '../../rules-copy/computer-rules.js';
+import {
+  computerRunnerLeases,
+  createSessionRelayDialer,
+  wireSessionRelay,
+  type SessionRelayWiring,
+} from '../../index.js';
 
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 const LIFE = 300_000;
@@ -148,6 +155,66 @@ describe('the composed entry', () => {
     leases.release(AGENT);
     expect(ended).toHaveLength(1);
     expect(ended[0]!.endsWith(path.join('agent-computer', 'agents', AGENT))).toBe(true);
+  });
+});
+
+describe('the composed entry’s copies and pin', () => {
+  let home: string;
+  beforeAll(() => {
+    home = mkdtempSync(path.join(os.tmpdir(), 'lease-copies-'));
+    vi.stubEnv('DORK_HOME', home);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  /** The stores the production dialer was composed with. */
+  function composed() {
+    const dialer = createSessionRelayDialer(() => {
+      throw new Error('this test never dials');
+    });
+    return (
+      dialer as unknown as {
+        deps: { rules: ComputerRules; agents: AgentSyncServer; readPin: () => unknown };
+      }
+    ).deps;
+  }
+
+  it('drops the agent’s copies in the tick its lease ends (C14)', () => {
+    const { rules } = composed();
+    const drop = vi.spyOn(rules, 'dropAgent');
+    const leases = computerRunnerLeases();
+    leases.apply([{ agentId: AGENT, lifeMs: LIFE }], leases.now());
+    leases.release(AGENT);
+    expect(drop.mock.calls).toEqual([[AGENT]]);
+  });
+
+  it('gives the lease up on a remove only when it holds no copy of the agent', async () => {
+    const { rules, agents } = composed();
+    const leases = computerRunnerLeases();
+    const remove = { op: 'agents.sync' as const, agentId: AGENT, remove: true as const };
+    const holds = vi.spyOn(rules, 'holdsCopyOf').mockReturnValue(true);
+    leases.apply([{ agentId: AGENT, lifeMs: LIFE }], leases.now());
+    expect(await agents.apply(remove, false, true)).toEqual({
+      ok: true,
+      body: { agentId: AGENT, released: false },
+    });
+    expect(leases.holds(AGENT)).toBe(true);
+    holds.mockReturnValue(false);
+    expect(await agents.apply(remove, false, true)).toEqual({
+      ok: true,
+      body: { agentId: AGENT, released: true },
+    });
+    expect(leases.holds(AGENT)).toBe(false);
+  });
+
+  it('ends every lease when it reads no pin to dial (C12)', () => {
+    const leases = computerRunnerLeases();
+    leases.apply([{ agentId: AGENT, lifeMs: LIFE }], leases.now());
+    expect(composed().readPin()).toBeNull();
+    expect(leases.holds(AGENT)).toBe(false);
   });
 });
 
