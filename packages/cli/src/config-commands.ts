@@ -2,7 +2,12 @@ import { childEnvironment } from '@dorkos/shared/child-environment';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { execFileSync } from 'child_process';
-import { runsInAgentShell, USE_PERMISSIONS_API_CODE, writeOrExplain } from './config-write.js';
+import {
+  refuseInAgentShell,
+  runsInAgentShell,
+  USE_PERMISSIONS_API_CODE,
+  writeOrExplain,
+} from './config-write.js';
 import type { CliConfigWriter } from './config-write.js';
 import { env } from './env.js';
 
@@ -278,8 +283,8 @@ export function handleConfigList(store: ConfigStore): void {
 /**
  * Reset config to defaults (all or specific key).
  *
- * No write policy, no consent door and no audit line, unlike
- * {@link handleConfigSet}, and the asymmetry is deliberate rather than a gap
+ * From a person's terminal: no write policy, no consent door and no audit line,
+ * unlike {@link handleConfigSet}, and the asymmetry is deliberate rather than a gap
  * left over from DOR-1247. Reset can only move a setting TO the value a fresh
  * install carries, and a fresh install's value is the protective one by rule
  * (ADR 260727-181825) — a whole-config reset additionally keeps the protections
@@ -291,16 +296,21 @@ export function handleConfigList(store: ConfigStore): void {
  * line, with this reasoning, so nobody reads the silence as an oversight.
  *
  * A one-section reset is literal, though: it keeps no protection a person
- * moved. So in an agent's shell a reset that reaches `runtimes` is refused
- * (DOR-5752): it would put back a chat cap or load limit a person lowered.
+ * moved. So an agent's shell may reset only what an agent may write, and never
+ * the whole config: a person's own choices are theirs to put back.
  *
  * @param store - Config storage instance
  * @param key - Optional specific key to reset; omit to reset all
+ * @param writer - Answers whether an agent may reset this key.
  */
-export function handleConfigReset(store: ConfigStore, key?: string): void {
-  if (key && runsInAgentShell() && (key === 'runtimes' || key.startsWith('runtimes.'))) {
+export async function handleConfigReset(
+  store: ConfigStore,
+  key: string | undefined,
+  writer: CliConfigWriter
+): Promise<void> {
+  if (runsInAgentShell() && !(await writer.agentMayReset(key))) {
     console.error(
-      `An agent can't reset ${key}: it could raise a limit a person lowered. Ask the person to do it.`
+      `An agent can't reset ${key ?? 'every setting'}: only a person can change some of what it covers. Ask the person to do it.`
     );
     process.exit(1);
   }
@@ -317,9 +327,11 @@ export function handleConfigReset(store: ConfigStore, key?: string): void {
 /**
  * Open config file in $EDITOR.
  *
- * Falls back to platform defaults (notepad on Windows, nano elsewhere).
+ * Falls back to platform defaults (notepad on Windows, nano elsewhere). Refused
+ * in an agent's shell: the raw file has no write policy.
  */
 export function handleConfigEdit(store: ConfigStore): void {
+  refuseInAgentShell('dorkos config edit');
   const editor = env.EDITOR || (process.platform === 'win32' ? 'notepad' : 'nano');
   try {
     execFileSync(editor, [store.path], { stdio: 'inherit', env: childEnvironment('project-work') });
@@ -405,7 +417,7 @@ export async function handleConfigCommand(
       handleConfigList(store);
       break;
     case 'reset':
-      handleConfigReset(store, args[1]);
+      await handleConfigReset(store, args[1], writer);
       break;
     case 'edit':
       handleConfigEdit(store);

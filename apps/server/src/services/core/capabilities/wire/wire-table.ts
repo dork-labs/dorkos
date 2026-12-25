@@ -101,6 +101,7 @@ export const WIRE_BUCKET_2: ReadonlySet<string> = new Set([
 export const WIRE_BUCKET_3: ReadonlySet<string> = new Set([
   'permissions.change',
   'mesh_register',
+  'mesh_discover',
   'mesh_deny',
   'create_extension',
   'reload_extensions',
@@ -140,9 +141,15 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'relay.turn_on_connection',
   'relay.turn_off_connection',
   'relay.reload_connections',
-  'relay.add_mailbox',
   'relay.remove_connection',
   'relay.remove_dead_letters',
+  'diff.revert',
+  'relay.add_mailbox',
+  'config.set_default_agent',
+  'templates.create',
+  'templates.delete',
+  'remote-access.close',
+  'tunnel.close_tunnel',
 ]);
 
 /** What the home does with one call from an agent computer. */

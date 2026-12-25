@@ -16611,6 +16611,49 @@ export interface components {
                 id: string;
                 name: string;
             };
+            markReason?: {
+                /** @enum {string} */
+                kind: "reads";
+                reads: ({
+                    /** @enum {string} */
+                    kind: "app";
+                    app?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "code-host";
+                    host?: string;
+                    repo?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "website";
+                    host?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "mcp-server";
+                    server?: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "folder" | "room" | "chat" | "memory" | "dorkos-tool";
+                })[];
+                more: number;
+            } | {
+                /** @enum {string} */
+                kind: "other-chat";
+            } | {
+                /** @enum {string} */
+                kind: "outside-start";
+            } | {
+                /** @enum {string} */
+                kind: "team-write";
+                /** @enum {string} */
+                why: "synced" | "sync-unknown" | "unplaced-chain" | "stranger-chain" | "unlisted-argument" | "sources-not-saved";
+            } | {
+                /** @enum {string} */
+                kind: "other";
+            } | {
+                /** @enum {string} */
+                kind: "unknown";
+            };
             requestedAt: string;
             expiresAt: string;
             detail?: string;

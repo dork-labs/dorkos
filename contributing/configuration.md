@@ -1539,6 +1539,8 @@ dorkos config reset
 # Reset all settings to defaults
 ```
 
+In an agent's shell, only a key that agents may change can be reset. A section that holds a setting only a person can change is refused, and so is a full reset.
+
 ### `dorkos config edit`
 
 Open the config file in your `$EDITOR`. Falls back to `notepad` on Windows or `nano` on other platforms.
@@ -1546,6 +1548,8 @@ Open the config file in your `$EDITOR`. Falls back to `notepad` on Windows or `n
 ```bash
 dorkos config edit
 ```
+
+`dorkos config edit` and `dorkos init` are refused in an agent's shell.
 
 ### `dorkos config path`
 
@@ -1826,6 +1830,7 @@ Two kinds of writer, and the difference decides what each one owes you.
 | ------------------------------ | -------------------------- | ------------------------------------------------------- | ---------------------------------------------- |
 | `PATCH /api/config`            | built from the request     | the cookie bar once an owner exists, then the agent bar | `[Config] Patched by PATCH /api/config: …`     |
 | `dorkos config set`            | `LOCAL_OPERATOR_AUTHORITY` | no — the caller is the person at their own terminal     | `[Config] Patched by dorkos config set: …`     |
+| …the same, in an agent's shell | `OPERATOR_TOOL_AUTHORITY`  | always, as for `config_patch` below                     | the same line                                  |
 | `config_patch` (operator tool) | `OPERATOR_TOOL_AUTHORITY`  | always, with no approval that could unlock it           | `[Config] Patched by the config_patch tool: …` |
 
 **Why the CLI clears the operator bar.** It runs under the person's own shell, on the data directory they own — the same trust the app has in the default login-off posture, where the server admits it cannot tell the app from any other local process. Refusing the terminal what the browser is allowed would add no guarantee; it would move the person to `dorkos config edit`, which hands them the raw file with no policy and no log.

@@ -85,9 +85,20 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.turn_on_connection', 'connections'],
   ['relay.turn_off_connection', 'connections'],
   ['relay.reload_connections', 'connections'],
-  ['relay.add_mailbox', 'connections'],
   ['relay.remove_connection', 'connections'],
   ['relay.remove_dead_letters', 'connections'],
+  // The home's own agents, chat edits, mailboxes, settings, templates, usage history and remote
+  // access: an agent on an agent computer leaves them alone. The scan registers the agents it
+  // finds, and is named as the gate names it (`gateActionId`).
+  ['mesh_discover', 'agents'],
+  ['diff.revert', 'reviewed edits'],
+  ['relay.add_mailbox', 'connections'],
+  ['config.set_default_agent', 'settings'],
+  ['templates.create', 'agent templates'],
+  ['templates.delete', 'agent templates'],
+  ['runs.clear_turn_usage', 'usage history'],
+  ['remote-access.close', 'remote access'],
+  ['tunnel.close_tunnel', 'remote access'],
 ]);
 
 /**

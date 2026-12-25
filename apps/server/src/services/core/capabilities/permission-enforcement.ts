@@ -73,6 +73,7 @@ export { fullPersonSettingRefusal, FULL_PERSON_SETTING_REFUSAL } from './person-
 // The id a stored permission is keyed by, for a capability gated by an old one (C9a).
 export { gateViewOf } from './declarations/gate-action.js';
 import type { CapabilitySource } from '@dorkos/shared/capabilities';
+import type { TeamWriteWhy } from '@dorkos/shared/approval-schemas';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -117,6 +118,8 @@ export interface CallPermission extends ResolvedPermission {
   keeperRefusal?: string;
   /** Set when the call asks because its turn read words from outside the team (DOR-3969). */
   forOutsideWords?: true;
+  /** With `forOutsideWords`, for a change to team work: which rule asked, for the card's words. */
+  teamWriteWhy?: TeamWriteWhy;
 }
 
 /**
@@ -607,40 +610,48 @@ export async function resolveCallPermission(
 
   // Held in a marked turn, or for these arguments (a merge into a room with a guest).
   const heldWhenMarked = markedTurnAsksInArea(action.id, request, { strangerTurn, outwardAtFull });
-  const [own, ...reached] = areas.map((area, index) =>
-    resolvePermission({
-      area,
-      // The action's own entries belong to its own area only.
-      ...(index === 0 ? { actionId: action.id } : {}),
-      // An area the input reaches beyond the action's own is a setting only a
-      // person may change (`areasForInput`, used by `config_patch`), so it always
-      // asks, whatever the preset: Trusted allows Permissions for our agents'
-      // own changes, never for a person's settings.
-      ...((index === 0 &&
-        (action.permissionDirectionForInput?.(request.input) === 'widen' ||
-          (action.describeApprovalChange &&
-            action.permissionDirectionForInput?.(request.input) !== 'narrow') ||
-          isAlwaysAskingExtensionTool(action) ||
-          action.alwaysAsksForInput?.(request.input) === true ||
-          heldWhenMarked)) ||
-      index > 0
-        ? { alwaysAsks: true }
-        : {}),
-      tier: action.tier,
-      ...(action.consent ? { consent: action.consent } : {}),
-      // No identity: the defaults decide (spec D11), but a destructive action
-      // or a change to permissions still asks, because trust by default is for
-      // our own agents. A turn that read a stranger's words is held the same
-      // way: trust never extends to strangers.
-      ...(identity ? {} : { unidentified: true }),
-      ...(strangerTurn ? { strangerTurn: true } : {}),
-      config,
-      ...(agent ? { agent } : {}),
-      ...(identity?.inactive ? { inactive: true } : {}),
-    })
-  );
-  const resolved: CallPermission = reached.reduce(stricter, own!);
-  if (resolved.state === 'ask' && heldWhenMarked) {
+  const decide = (stranger: boolean, held: boolean): CallPermission => {
+    const [own, ...reached] = areas.map((area, index) =>
+      resolvePermission({
+        area,
+        // The action's own entries belong to its own area only.
+        ...(index === 0 ? { actionId: action.id } : {}),
+        // An area the input reaches beyond the action's own is a setting only a
+        // person may change (`areasForInput`, used by `config_patch`), so it always
+        // asks, whatever the preset: Trusted allows Permissions for our agents'
+        // own changes, never for a person's settings.
+        ...((index === 0 &&
+          (action.permissionDirectionForInput?.(request.input) === 'widen' ||
+            (action.describeApprovalChange &&
+              action.permissionDirectionForInput?.(request.input) !== 'narrow') ||
+            isAlwaysAskingExtensionTool(action) ||
+            action.alwaysAsksForInput?.(request.input) === true ||
+            held)) ||
+        index > 0
+          ? { alwaysAsks: true }
+          : {}),
+        tier: action.tier,
+        ...(action.consent ? { consent: action.consent } : {}),
+        // No identity: the defaults decide (spec D11), but a destructive action
+        // or a change to permissions still asks, because trust by default is for
+        // our own agents. A turn that read a stranger's words is held the same
+        // way: trust never extends to strangers.
+        ...(identity ? {} : { unidentified: true }),
+        ...(stranger ? { strangerTurn: true } : {}),
+        config,
+        ...(agent ? { agent } : {}),
+        ...(identity?.inactive ? { inactive: true } : {}),
+      })
+    );
+    return reached.reduce(stricter, own!);
+  };
+  const resolved = decide(strangerTurn, heldWhenMarked);
+  // The mark asked: it holds this action, or, with the turn unmarked, the call would have run (a
+  // destructive action the settings allow).
+  if (
+    resolved.state === 'ask' &&
+    (heldWhenMarked || (strangerTurn && decide(false, false).state === 'allowed'))
+  ) {
     resolved.forOutsideWords = true;
   }
   if (resolved.state === 'ask' && action.permissionDirectionForInput?.(request.input) === 'narrow')

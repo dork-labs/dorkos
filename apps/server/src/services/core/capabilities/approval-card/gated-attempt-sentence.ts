@@ -1,5 +1,6 @@
 /**
- * The sentence on an approval card: who asked and what they want to run.
+ * What an approval card says about a call: the sentence naming who asked and what they want to
+ * run, the label for who asked, and the one value shown verbatim beside it.
  * Split out of `tier-enforcement.ts`, which re-exports it and is the gate that
  * calls it.
  *
@@ -14,6 +15,7 @@ import type { AgentIdentity } from '../../agent-identity/agent-identity-service.
 import {
   extensionSourcePhrase,
   joinSummaryFields,
+  readApprovalInputPath,
   redactSecretsInText,
   renderRequesterLabel,
   subjectDisplayFields,
@@ -133,4 +135,40 @@ export function describeGatedAttempt(
     );
   }
   return redactSecretsInText(`${who}wants to run "${action.title}"${detail}`);
+}
+
+/**
+ * The verbatim value the card shows beside the summary, when the action declares
+ * a detail field and the input actually carries a string there. Otherwise the
+ * action's own `approvalViewDetail`, when it declares one and it says anything
+ * (DOR-4775: the full list of settings a config patch changes).
+ *
+ * Only a string qualifies. An object or a number rendered into a card would be
+ * `[object Object]` or a bare digit sitting under a heading promising the full
+ * text, which is worse than showing nothing — and the conformance suite already
+ * requires the declared field to be a real one, so a non-string here means the
+ * caller simply did not send it (every detail field is optional today).
+ *
+ * Not swept or capped here: `ApprovalService.request` owns both, so every
+ * producer of a detail passes through one place, exactly as summaries do.
+ *
+ * @param action - The action being gated.
+ * @param input - The parsed input the approval binds to.
+ * @returns The value to store, or `undefined`.
+ */
+export function detailFor(action: GatedAction, input: unknown): string | undefined {
+  const value = action.approvalDetailField
+    ? readApprovalInputPath(input, action.approvalDetailField)
+    : undefined;
+  return typeof value === 'string' ? value : action.approvalViewDetail?.(input) || undefined;
+}
+
+/**
+ * The label an approval records for who asked, or its absence for an anonymous one.
+ *
+ * @param identity - The calling agent, when one was verified.
+ */
+export function requesterLabel(identity?: AgentIdentity): string | undefined {
+  if (!identity) return undefined;
+  return renderRequesterLabel(identity.displayName || identity.agentPath);
 }

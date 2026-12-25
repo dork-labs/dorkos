@@ -42,7 +42,7 @@ describe('the wire table', () => {
     for (const home of homes) {
       for (const id of home) expect(HUB_OWNED_ACTIONS.has(id)).toBe(true);
     }
-    expect([WIRE_BUCKET_1.size, WIRE_BUCKET_2.size, WIRE_BUCKET_3.size]).toEqual([5, 10, 9]);
+    expect([WIRE_BUCKET_1.size, WIRE_BUCKET_2.size, WIRE_BUCKET_3.size]).toEqual([5, 10, 10]);
   });
 
   it.each([
@@ -58,6 +58,8 @@ describe('the wire table', () => {
     ['mesh.register_agent', 'act', 'refused', 'refused'],
     ['tasks_create', 'act', 'as-local', 'refused'],
     ['permissions.request_access', 'act', 'as-local', 'refused'],
+    ['mesh_discover', 'act', 'refused', 'refused'],
+    ['diff.revert', 'act', 'refused', 'refused'],
     ['mcp.add', 'act', 'as-local', 'refused'],
     ['connectors.execute_write', 'act', 'as-local', 'always-card'],
     ['cloud.usage', 'observe', 'as-local', 'refused'],

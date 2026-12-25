@@ -35,7 +35,7 @@ const { initConfigManager } = await import('../../config-manager.js');
 const { relaySettingsAgentToolsDomain } =
   await import('../../../relay/agent-tools/relay-settings-capabilities.js');
 
-/** Relay's connection, mailbox and dead letter writes, each with input its schema takes. */
+/** Relay's connection and dead letter writes, each with input its schema takes. */
 const RELAY_WRITES: [string, Record<string, unknown>][] = [
   ['relay.test_connection', { type: 'webhook', config: {} }],
   ['relay.add_connection', { type: 'webhook', id: 'c-1', config: {} }],
@@ -45,7 +45,6 @@ const RELAY_WRITES: [string, Record<string, unknown>][] = [
   ['relay.turn_on_connection', { id: 'c-1' }],
   ['relay.turn_off_connection', { id: 'c-1' }],
   ['relay.reload_connections', {}],
-  ['relay.add_mailbox', { subject: 'made.up' }],
   ['relay.remove_connection', { id: 'c-1' }],
   ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
 ];
@@ -67,6 +66,31 @@ beforeAll(() => {
   initConfigManager(home);
 });
 afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+type HomeOwnedRow = [id: string, input: Record<string, unknown>, what: string];
+
+/** What the home keeps to itself, by the action's own id: id, input, what it changes. */
+const HOME_OWNED: HomeOwnedRow[] = [
+  ['diff.revert', { cwd: '/made-up', path: 'a.ts', sessionId: 'made-up-chat' }, 'reviewed edits'],
+  ['relay.add_mailbox', { subject: 'made-up.mailbox' }, 'connections'],
+  ['config.set_default_agent', { value: 'scout' }, 'settings'],
+  [
+    'templates.create',
+    {
+      id: 'made-up',
+      name: 'Made up',
+      description: 'A made-up template.',
+      source: 'example/made-up',
+      category: 'custom',
+      tags: [],
+    },
+    'agent templates',
+  ],
+  ['templates.delete', { id: 'made-up' }, 'agent templates'],
+  ['runs.clear_turn_usage', {}, 'usage history'],
+  ['remote-access.close', {}, 'remote access'],
+  ['tunnel.close_tunnel', {}, 'remote access'],
+];
 
 beforeEach(() => {
   role.value = 'agent-computer';
@@ -164,6 +188,7 @@ describe('the gates that run actions', () => {
     ['relay.enable_adapter', 'relay_enable_adapter', 'connections'],
     ['relay.disable_adapter', 'relay_disable_adapter', 'connections'],
     ['relay.reload_adapters', 'relay_reload_adapters', 'connections'],
+    ['mesh.discover_agents', 'mesh_discover', 'agents'],
     ['mesh.register_folder', 'mesh_register', 'agents'],
     ['mesh.deny_path', 'mesh_deny', 'agents'],
     ['mesh.unregister_agent', 'mesh_unregister', 'agents'],
@@ -198,12 +223,14 @@ describe('the gates that run actions', () => {
     // Changing and widening a chat route (A1 ruling R6): the hub's connections.
     ['relay.update_binding', { id: 'b-1', label: 'Renamed' }, 'connections'],
     ['relay.widen_binding', { bindingId: 'b-1', canInitiate: true }, 'connections'],
-    // Relay's connection, mailbox and dead letter writes.
+    // Relay's connection and dead letter writes.
     ...RELAY_WRITES.map(([id, input]): [string, Record<string, unknown>, string] => [
       id,
       input,
       'connections',
     ]),
+    // An agent on an agent computer leaves what its home owns alone.
+    ...HOME_OWNED,
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();
@@ -242,6 +269,25 @@ describe('the gates that run actions', () => {
     // permission to start conversations still decides. A new relay write fails here until
     // someone decides on it.
     expect(open).toEqual(['relay.notify_user']);
+  });
+
+  it.each<HomeOwnedRow>([
+    ...HOME_OWNED,
+    ['mesh.discover_agents', { roots: ['/made-up'] }, 'agents'],
+  ])('runs %s on a normal computer, for a person and an agent', async (id, input) => {
+    role.value = 'computer';
+    const real = composeCapabilityRegistryForDocs().get(id)!;
+    const run = vi.fn(async () => ({ ran: id }));
+    const registry = composeRegistry(
+      [{ name: id.split('.')[0]!, capabilities: [{ ...real, invoke: run }] }],
+      { logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } as never }
+    );
+    const agent = { agentPath: '/projects/made-up', displayName: 'Made Up' };
+    await expect(registry.invoke(id, input)).resolves.toEqual({ ran: id });
+    await expect(
+      registry.invoke(id, input, { identity: agent, agentIdentityPresented: true } as never)
+    ).resolves.toEqual({ ran: id });
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   // A service being off is a fact about this server, like the hub's rule, and comes after it:

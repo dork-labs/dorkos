@@ -1,4 +1,7 @@
 /** Live dependencies from other domains, supplied by startup to the shared chat start. */
+import type { ApprovalMarkReason } from '@dorkos/shared/approval-schemas';
+
+/** What a chat start asks of the other domains, each read when it is used. */
 export interface StartServices {
   runtimeRegistry: Pick<
     typeof import('../../../core/runtime-registry.js').runtimeRegistry,
@@ -24,6 +27,8 @@ export interface StartServices {
   aliasClearedSpinOff: typeof import('../../../core/turn-power/chat-outside-words.js').aliasClearedSpinOff;
   /** Where a chat's words came from, by name (an app, a host; never what was read), for a card. */
   launcherSourceNames: (chat: string) => string[];
+  /** Why the card asks: where the launching chat's words came from (spec `fewer-asks` §8.4). */
+  launcherMarkReason: (chat: string) => ApprovalMarkReason;
   /**
    * Whether no file a runtime loads on its own changed since the launcher took outside words,
    * the Claude config folder the launch runs on included when it runs on Claude Code.

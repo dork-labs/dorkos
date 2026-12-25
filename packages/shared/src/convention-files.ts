@@ -309,17 +309,43 @@ export const TRAIT_SECTION_END = '<!-- TRAITS:END -->';
  * below their text do not survive a save, which is why composing is idempotent:
  * the second pass has nothing left to trim.
  *
+ * **The frame is what prettier would write**: a blank line on both sides of each
+ * marker, and one newline at the end. An agent can live in somebody's repo, and
+ * a file that fails that repo's format check turns its CI red (DOR-3025).
+ *
  * @param traitBlock - Rendered trait directives (from `renderTraits()`)
  * @param customProse - User-written prose (everything after the trait section)
  */
 export function buildSoulContent(traitBlock: string, customProse: string): string {
-  const parts = [TRAIT_SECTION_START, '## Personality Traits\n', traitBlock, TRAIT_SECTION_END];
+  const parts = [TRAIT_SECTION_START, '## Personality Traits', traitBlock, TRAIT_SECTION_END];
 
   if (customProse.trim()) {
-    parts.push('', customProse.trim());
+    parts.push(customProse.trim());
   }
 
-  return parts.join('\n');
+  return `${parts.join('\n\n')}\n`;
+}
+
+/** A `---` header at the top of a file, and the blank lines after it. */
+const HEADER = /^(---\n(?:[\s\S]*?\n)?---)[ \t]*\n(?:[ \t]*\n)*/;
+
+/**
+ * `HEARTBEAT.md` as a save writes it: the frame prettier expects around the
+ * person's words, which a text box rarely sends (DOR-3025). No blank lines
+ * above or below, one blank line after the `---` header, and one newline at the
+ * end. The words themselves are never reformatted.
+ *
+ * Nothing but blank space is saved as an empty file. Text the frame would push
+ * past the limit is left as it is, because the next save of the same words
+ * would be refused.
+ *
+ * @param content - The text to save.
+ */
+export function frameHeartbeatFile(content: string): string {
+  const text = content.replace(/^(?:[ \t]*\r?\n)+/, '').trimEnd();
+  if (text === '') return '';
+  const framed = `${text}\n`.replace(HEADER, '$1\n\n').trimEnd() + '\n';
+  return framed.length > HEARTBEAT_MAX_CHARS ? content : framed;
 }
 
 /**
@@ -424,7 +450,7 @@ export function composeSoulFile(
  */
 export function soulProseBudget(traits?: Partial<Record<TraitName, number>>): number {
   // One character of prose, so the blank line that separates it from the block
-  // is counted; subtract that character back off.
+  // and the newline that ends the file are counted; subtract that character back off.
   const frame = composeSoulFile('x', traits).length - 1;
   return Math.max(0, SOUL_MAX_CHARS - frame);
 }
@@ -472,5 +498,6 @@ export function defaultNopeTemplate(): string {
     '- Always create a new branch for changes',
     '- Always run tests before committing',
     '- Always preserve existing functionality when refactoring',
+    '',
   ].join('\n');
 }

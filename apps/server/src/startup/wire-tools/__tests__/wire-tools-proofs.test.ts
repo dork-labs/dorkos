@@ -10,7 +10,7 @@
  * @vitest-environment node
  */
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { z } from 'zod';
 import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
@@ -34,6 +34,7 @@ import {
   initPermissionGate,
   resetPermissionGate,
 } from '../../../services/core/capabilities/permission-enforcement.js';
+import { HELD_IN_A_MARKED_TURN } from '../../../services/core/capabilities/marked-turn-holds.js';
 import { handComputerRecordRule } from '../../../services/core/capabilities/wire/wire-table.js';
 import { ApprovalService } from '../../../services/core/approvals/index.js';
 import {
@@ -73,6 +74,16 @@ const computerKey = generateKeyPairSync('ed25519').privateKey;
 // As startup does, once per process: the record's own rule for the wire table's first row.
 handComputerRecordRule(writesComputerRecord);
 
+/** A made-up action, on the hold list for this file only and never hub-owned. */
+const HELD_ONLY = 'probe.held';
+const holdList = HELD_IN_A_MARKED_TURN as Set<string>;
+beforeAll(() => {
+  holdList.add(HELD_ONLY);
+});
+afterAll(() => {
+  holdList.delete(HELD_ONLY);
+});
+
 let db: Db;
 let approvals: ApprovalService;
 let ran: string[];
@@ -110,6 +121,8 @@ const registry = composeRegistry(
         tool('probe.read', 'probe_read', 'observe'),
         // Any other destructive action: held for a card on both kinds of computer.
         tool('probe.wipe', 'probe_wipe', 'destructive'),
+        // On the hold list, not hub-owned: as local when the owner linked it, else always a card.
+        tool(HELD_ONLY, 'probe_held', 'act'),
       ],
     },
     {
@@ -136,8 +149,6 @@ const registry = composeRegistry(
     // Under its real area; the real one is also destructive with third-party consent, so it asks
     // unmarked too. Kept at `act` here so only the mark decides (G11).
     { name: 'mcp', capabilities: [tool('mcp.add', 'probe_mcp_add', 'act', 'packages')] },
-    // On the hold list, not hub-owned: as local when the owner linked it, else always a card.
-    { name: 'runs', capabilities: [tool('runs.clear_turn_usage', 'probe_clear_usage', 'act')] },
   ],
   { logger: noopLogger }
 );
@@ -226,9 +237,9 @@ describe('an agent computer’s tools list (W12: lists no tool it would be refus
   it('leaves out every tool refused on a computer the owner linked, and keeps the rest', async () => {
     linkAndRun(OWNER);
     expect((await listedNames()).sort()).toEqual([
-      'probe_clear_usage',
       'probe_config_get',
       'probe_config_patch',
+      'probe_held',
       'probe_mcp_add',
       'probe_read',
       'probe_request_access',
@@ -240,8 +251,8 @@ describe('an agent computer’s tools list (W12: lists no tool it would be refus
   it('leaves out every tool refused on a computer someone else linked, and keeps the rest', async () => {
     linkAndRun(SOMEONE_ELSE);
     expect((await listedNames()).sort()).toEqual([
-      'probe_clear_usage',
       'probe_config_get',
+      'probe_held',
       'probe_read',
       'probe_wipe',
     ]);
