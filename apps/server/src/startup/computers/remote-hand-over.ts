@@ -57,6 +57,7 @@ import { getRunRecord } from '../../services/runs/index.js';
 import type { RemoteStartDeps } from '../../services/runs/effects/handlers/start-remote.js';
 import { ChatComputerBindings } from '../../services/runs/remote-runs/chat-bindings.js';
 import { RemoteChatQueue } from '../../services/runs/remote-runs/remote-chat-queue.js';
+import { sendLateStop } from '../../services/runs/remote-runs/late-stops.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
 import {
   keepRunBounds,
@@ -394,6 +395,7 @@ function remoteHandOver(
     queue: new RemoteChatQueue(db),
     leases: remoteRunLeases,
     stopRun: stopRemoteRun,
+    sendLateStop,
     bindings,
     bindingOf: (sessionId) => bindings.get(sessionId),
     boundHere: (sessionId) => {

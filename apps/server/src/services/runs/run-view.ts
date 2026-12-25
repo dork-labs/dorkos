@@ -20,8 +20,8 @@ import { chatKeyOf, emitRunUpdate, waitingRowOrder } from '../session/turn-port/
 import type { EffectStore } from './effects/effect-store.js';
 import { hasPendingExtensionStop } from './run-stops.js';
 import type { RestartDecision, RunStore, TurnRun } from './run-store.js';
-import { remoteRunLiveness } from './remote-runs/remote-run-face.js';
-import { hostOfRemoteOwner } from './wire-receipts/remote-owner.js';
+import type { remoteRunLiveness } from './remote-runs/remote-run-face.js';
+import { hostOfRemoteOwner, isRemoteRunOwner } from './wire-receipts/remote-owner.js';
 
 /** The name the home gave a computer, by its `dork:host:` reference, or `undefined`. */
 let computerNameOf: (hostRef: string) => string | undefined = () => undefined;
@@ -34,6 +34,23 @@ let computerNameOf: (hostRef: string) => string | undefined = () => undefined;
  */
 export function installRunComputerNames(names: (hostRef: string) => string | undefined): void {
   computerNameOf = names;
+}
+
+/** With no read supplied, a run another computer owns is one the home cannot hear about. */
+const UNHEARD: typeof remoteRunLiveness = (runs, runId) =>
+  isRemoteRunOwner(runs.get(runId)?.ownerEpoch ?? null) ? 'unknown' : undefined;
+
+let livenessOf = UNHEARD;
+
+/**
+ * Install how a run's line asks whether a run on another computer is live
+ * there (`remoteRunLiveness`, W17). A home's startup supplies it, so the view
+ * loads no routing code; `null` withdraws it.
+ *
+ * @param read - The home's read of a run's liveness.
+ */
+export function installRunLiveness(read: typeof remoteRunLiveness | null): void {
+  livenessOf = read ?? UNHEARD;
 }
 
 const LIVE: ReadonlySet<string> = new Set(LIVE_RUN_STATUSES);
@@ -158,7 +175,7 @@ export function chatRunsOf(runs: RunStore, effects: EffectStore, chatId: string)
   const pendingStop = (run: TurnRun): RunNotice | null =>
     hasPendingExtensionStop(runs, run)
       ? 'extension_stop_pending'
-      : LIVE.has(run.status) && remoteRunLiveness(runs, run.id) === 'unknown'
+      : LIVE.has(run.status) && livenessOf(runs, run.id) === 'unknown'
         ? 'waiting_on_computer'
         : null;
   const shown = open.map((run) => viewOf(run, placeOf(run), pendingStop(run)));

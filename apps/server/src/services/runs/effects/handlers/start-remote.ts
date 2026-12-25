@@ -32,7 +32,7 @@ import {
   remoteComputerWait,
   type RemoteComputerState,
 } from '../../remote-runs/remote-admission.js';
-import { sendLateStop } from '../../remote-runs/late-stops.js';
+import type { sendLateStop } from '../../remote-runs/late-stops.js';
 import type { RemoteLeases } from '../../remote-runs/remote-lease.js';
 import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/remote-outcome.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
@@ -70,6 +70,8 @@ export interface RemoteStartDeps extends RemoteQueueSources {
   startOf(run: TurnRun, request: TurnStartRequest, computerId: string): RemoteStart;
   /** The home's leases of remote runs. */
   readonly leases: RemoteLeases;
+  /** Send a held run's stop no door has sent (`late-stops.ts`), supplied so a start loads none of it. */
+  readonly sendLateStop: typeof sendLateStop;
 }
 
 /**
@@ -198,7 +200,8 @@ async function stopLateStops(
   const now = deps.runs.get(run.id);
   if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return;
   if (!remote.leases.isCurrentSend(run.id, send)) return;
-  await sendLateStop({ runs: deps.runs, leases: remote.leases }, run.id, (id) => face.stop(id));
+  const home = { runs: deps.runs, leases: remote.leases };
+  await remote.sendLateStop(home, run.id, (id) => face.stop(id));
 }
 
 /** One send; a throw is no answer, since the start may have left. */

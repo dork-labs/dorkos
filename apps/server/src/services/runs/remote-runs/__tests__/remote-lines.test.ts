@@ -12,10 +12,10 @@ import type { QueuedMessage } from '@dorkos/shared/schemas';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { EffectStore } from '../../effects/effect-store.js';
 import { RunStore } from '../../run-store.js';
-import { chatRunsOf, installRunComputerNames } from '../../run-view.js';
+import { chatRunsOf, installRunComputerNames, installRunLiveness } from '../../run-view.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { withDraftLines } from '../remote-drafts.js';
-import { installRemoteRunRouting } from '../remote-run-face.js';
+import { installRemoteRunRouting, remoteRunLiveness } from '../remote-run-face.js';
 
 const HOST = 'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH';
 const BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WK';
@@ -32,6 +32,7 @@ beforeEach(() => {
   effects = new EffectStore(db);
   liveness = 'live';
   installRunComputerNames((hostRef) => (hostRef === HOST ? 'Studio box' : undefined));
+  installRunLiveness(remoteRunLiveness);
   installRemoteRunRouting({
     leases: { currentSend: () => undefined },
     controlsOf: () => ({
@@ -43,6 +44,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   installRunComputerNames(() => undefined);
+  installRunLiveness(null);
   installRemoteRunRouting(null);
 });
 
@@ -79,6 +81,14 @@ describe('a run on another computer’s line, naming it as the home does', () =>
     liveness = 'unknown';
     expect(shown()?.notice).toBe('waiting_on_computer');
     liveness = 'live';
+    expect(shown()?.notice).toBeNull();
+  });
+
+  it('D14: waits on its computer too while startup has supplied no read of it, and this Mac’s run does not', () => {
+    installRunLiveness(null);
+    const away = remoteRun({ status: 'running' });
+    expect(shown()?.notice).toBe('waiting_on_computer');
+    db.update(turnRuns).set({ ownerEpoch: 'home-boot' }).where(eq(turnRuns.id, away)).run();
     expect(shown()?.notice).toBeNull();
   });
 

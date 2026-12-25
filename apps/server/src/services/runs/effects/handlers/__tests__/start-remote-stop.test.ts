@@ -14,6 +14,7 @@ import { RemoteComputerFace } from '../../../../core/hub-relay/remote-face/remot
 import { HomeRules, type RulesChannel } from '../../../../core/hub-relay/rules-copy/home-rules.js';
 import { RULES } from '../../../../core/session-relay/rules-copy/__tests__/rules-fixture.js';
 import { createRunRecord, type RunRecord } from '../../../index.js';
+import { sendLateStop } from '../../../remote-runs/late-stops.js';
 import { RemoteLeases } from '../../../remote-runs/remote-lease.js';
 import { ChatComputerBindings } from '../../../remote-runs/chat-bindings.js';
 import { writeStopReceipt, writeStopRequest } from '../../../run-stops.js';
@@ -114,6 +115,7 @@ function depsOver(face: RemoteComputerFace): StartTurnDeps {
         },
       }),
       leases: new RemoteLeases(() => 0),
+      sendLateStop,
     },
   } as unknown as StartTurnDeps;
 }

@@ -32,6 +32,7 @@ import {
   uninstallRunRecord,
 } from '../../../services/runs/index.js';
 import { ChatComputerBindings } from '../../../services/runs/remote-runs/chat-bindings.js';
+import { sendLateStop } from '../../../services/runs/remote-runs/late-stops.js';
 import { remoteRunLeases } from '../../../services/runs/remote-runs/remote-lease.js';
 import { reconcileRemoteRuns } from '../remote-reconcile.js';
 
@@ -148,6 +149,7 @@ async function startUnanswered(): Promise<string> {
         },
       }),
       leases: remoteRunLeases,
+      sendLateStop,
     },
   } as unknown as StartTurnDeps;
   const answer = await remoteHandTo(
