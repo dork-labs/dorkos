@@ -69,6 +69,20 @@ const scripted: Array<(res: http.ServerResponse, body: string) => void> = [];
 let networkHits = 0;
 const roots: string[] = [];
 
+/**
+ * A fresh folder for one row, removed after it. On CI a Full start gets one
+ * outside /tmp: a command below Full in a parallel suite can make a short-lived
+ * /tmp/.git, which a Full start under /tmp would read as its own Git files and
+ * fail on when it goes. Below Full stays in the temp folder those levels may
+ * write, so their protected rows prove something.
+ */
+function rowRoot(prefix: string, mode?: (typeof MODES)[number]): string {
+  const outside = mode === 'bypassPermissions' ? process.env.RUNNER_TEMP : undefined;
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(outside ?? os.tmpdir(), prefix)));
+  roots.push(root);
+  return root;
+}
+
 const nativeSuite = describe.skipIf(BINARY === null);
 nativeSuite('the protected profile without the request’s selection', { timeout: 90_000 }, () => {
   beforeAll(async () => {
@@ -91,8 +105,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
   afterAll(() => provider.close());
 
   it.each(MODES)('Codex applies the DorkOS profile at %s from the config alone', async (mode) => {
-    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-default-perms-')));
-    roots.push(root);
+    const root = rowRoot('codex-default-perms-', mode);
     const [home, data, codexHome, account, project] = [
       'home',
       'data',
@@ -772,16 +785,10 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
 
   afterAll(() => provider.close());
 
-  function tempRoot(): string {
-    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-git-meta-')));
-    roots.push(root);
-    return root;
-  }
-
   it.each(MODES)(
     'a repository named `site [old]` starts at %s with its Git files protected (Linux: Full only)',
     async (mode) => {
-      const root = tempRoot();
+      const root = rowRoot('codex-git-meta-', mode);
       const project = path.join(root, 'site [old]');
       fs.mkdirSync(project);
       const git = (...args: string[]) =>
@@ -834,7 +841,7 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
   );
 
   it.each(MODES)('a worktree whose git folder is gone starts at %s', async (mode) => {
-    const root = tempRoot();
+    const root = rowRoot('codex-git-meta-', mode);
     const tree = path.join(root, 'tree');
     // From a subfolder: Codex guards a writable root's own `.git`, not one above it.
     const cwd = path.join(tree, 'subfolder');
@@ -865,7 +872,7 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
   it.each(MODES)(
     'refuses a folder with a backslash at %s; its `ab` look-alike starts protected',
     async (mode) => {
-      const root = tempRoot();
+      const root = rowRoot('codex-git-meta-', mode);
       const named = { slashed: path.join(root, 'a\\b'), lookalike: path.join(root, 'ab') };
       for (const [name, dir] of Object.entries(named)) {
         fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
@@ -903,7 +910,7 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
 
   // Why DorkOS refuses: each spelling, measured on this platform's binary.
   it('measures how Codex reads a backslash in a glob key', async () => {
-    const root = tempRoot();
+    const root = rowRoot('codex-git-meta-');
     const slashed = path.join(root, 'a\\b');
     const lookalike = path.join(root, 'ab');
     for (const dir of [slashed, lookalike]) {
@@ -943,7 +950,7 @@ gitSuite('Codex Git files in folders it once refused', { timeout: 90_000 }, () =
   // An escaped glob, and a scoped exact key beside a glob, each measured at
   // Edit on this platform's binary: does the deny key hide the file?
   it('measures escaped and scoped keys below Full', async () => {
-    const root = tempRoot();
+    const root = rowRoot('codex-git-meta-');
     const bracketed = path.join(root, 'site [old]');
     const plain = path.join(root, 'plain');
     for (const dir of [bracketed, plain]) {

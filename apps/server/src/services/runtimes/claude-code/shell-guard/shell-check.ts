@@ -45,7 +45,7 @@ import {
 import { gitOutputWords, heldGitReach } from './command-writes/git-work-tree.js';
 import type { ShellSegment } from './shell-words.js';
 import type { ShellWriteVerdict } from './verdict.js';
-import type { UnclearWhy } from './word-exactness.js';
+import type { EnvPart, UnclearWhy } from './word-exactness.js';
 
 /** Whether a command's text names one of the desktop app's data folders (DOR-3613). */
 const namesDesktopAppData = desktopDataTest(DESKTOP_APP_DATA_FOLDERS);
@@ -659,6 +659,8 @@ export interface ShellCheckAnswer {
   reaches: boolean;
   /** For `unclear`: why a write target can't be read exactly (`refusal-words.ts`). */
   why?: UnclearWhy;
+  /** For `unclear`: the part of an `env` call that couldn't be read, when that is why. */
+  part?: EnvPart;
   /**
    * What a refused write is about, when its words say more: DorkOS's own database, or a folder a
    * held turn may not write (DOR-5023).

@@ -40,6 +40,7 @@
  *
  * @module http/api-chain
  */
+import { programReachGate } from '../middleware/program-reach-gate.js';
 import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
 import type { HttpBindings } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
@@ -271,6 +272,8 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
   // one code the app steps up on (DOR-3330).
   app.use(personSessionRefusal());
   app.use(enterAuditScope);
+  // A key with `own` reach meets every chat door here, before any route (DOR-5325).
+  app.use(programReachGate);
   app.use(async (c, next) => {
     const record = auditFallbackFor(c.req.method, rawUrl(c), c.get('auditScope'));
     if (record) {

@@ -1,10 +1,11 @@
 /**
- * OpenAPI entries for a mini app's declared secrets and settings
- * (`routes/extensions.ts`): the lists Settings → Extensions draws, and
- * removing a secret, saving a setting and putting one back to its default.
+ * OpenAPI entries for a mini app's secret and setting writes
+ * (`routes/extensions.ts`): removing a secret, saving a setting and putting one
+ * back to its default. The two lists Settings → Extensions draws are capabilities
+ * on the mount, which documents them (`extension-store-capabilities.ts`, DOR-4978).
  * Saving a secret (`PUT /api/extensions/{id}/secrets/{key}`) is documented
  * with the front-door writes. These entries describe what the routes answer;
- * they validate nothing. The routes move onto capabilities in DOR-5549.
+ * they validate nothing.
  *
  * @module services/core/openapi/extensions/extension-settings-openapi
  */
@@ -45,44 +46,7 @@ const keyParams = extensionIdParam.extend({
 
 const SettingValueSchema = z.union([z.string(), z.number(), z.boolean()]);
 
-const ExtensionSecretStatusSchema = z
-  .object({
-    key: z.string(),
-    label: z.string(),
-    description: z.string().optional(),
-    required: z.boolean(),
-    isSet: z.boolean().describe('Whether a value is saved. The value itself is never returned.'),
-  })
-  .openapi('ExtensionSecretStatus');
-
-const ExtensionSettingValueSchema = z
-  .object({
-    key: z.string(),
-    type: z.enum(['text', 'number', 'boolean', 'select']),
-    label: z.string(),
-    description: z.string().optional(),
-    placeholder: z.string().optional(),
-    group: z.string().optional(),
-    value: SettingValueSchema.nullable().describe(
-      'The saved value, else the manifest’s default, else null.'
-    ),
-    isDefault: z.boolean().describe('True when nothing is saved for this key.'),
-    options: z
-      .array(z.object({ label: z.string(), value: z.union([z.string(), z.number()]) }))
-      .optional(),
-    min: z.number().optional(),
-    max: z.number().optional(),
-  })
-  .openapi('ExtensionSettingValue');
-
 const OkSchema = z.object({ ok: z.literal(true) });
-
-/** The refusals every read here gives. */
-const readRefusals = {
-  400: error('`invalid_request`: not a valid mini app id'),
-  404: error('`not_found`: no such mini app is installed'),
-  500: error('`internal_error`: the saved values could not be read'),
-};
 
 /** The refusals every write here gives. */
 const writeRefusals = {
@@ -96,26 +60,8 @@ const writeRefusals = {
   500: error('`internal_error`: the change could not be saved'),
 };
 
-/** The secret routes this file documents: the list, and removing one. */
+/** The secret route this file documents: removing one. */
 function registerSecretsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/extensions/{id}/secrets',
-    tags: TAGS,
-    summary: 'List a mini app’s secrets and whether each is set',
-    description:
-      'The secrets the mini app’s manifest declares, in manifest order, each with whether a ' +
-      'value is saved. Never returns a value.',
-    request: { params: extensionIdParam },
-    responses: {
-      200: {
-        description: 'The declared secrets',
-        content: json(z.array(ExtensionSecretStatusSchema)),
-      },
-      ...readRefusals,
-    },
-  });
-
   registry.registerPath({
     method: 'delete',
     path: '/api/extensions/{id}/secrets/{key}',
@@ -132,26 +78,8 @@ function registerSecretsOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** The setting routes: the list, saving one, and putting one back to its default. */
+/** The setting routes: saving one, and putting one back to its default. */
 function registerSettingsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/extensions/{id}/settings',
-    tags: TAGS,
-    summary: 'List a mini app’s settings with their values',
-    description:
-      'The settings the mini app’s manifest declares, in manifest order, each with its saved ' +
-      'value or its default.',
-    request: { params: extensionIdParam },
-    responses: {
-      200: {
-        description: 'The declared settings',
-        content: json(z.array(ExtensionSettingValueSchema)),
-      },
-      ...readRefusals,
-    },
-  });
-
   registry.registerPath({
     method: 'put',
     path: '/api/extensions/{id}/settings/{key}',

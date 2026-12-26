@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { agents, type Db } from '@dorkos/db';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { agentPause, resetAgentPause } from '../agent-pause.js';
 import { wireAgentPause } from '../wire-agent-pause.js';
 
@@ -31,6 +33,19 @@ function seededDb(): Db {
 
 describe('wireAgentPause', () => {
   afterEach(() => resetAgentPause());
+
+  it('ends the agent’s chats on other computers too, through their forwarding runtimes (O20)', async () => {
+    const type = 'remote:01KJXYKJYW4N8QGQ5W4GB6YH01:claude-code';
+    const endSessionsWhere = vi.fn(async () => ['0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b']);
+    runtimeRegistry.registerForwarding({ type, endSessionsWhere } as unknown as AgentRuntime);
+    try {
+      const pauses = wireAgentPause(seededDb(), () => null);
+      await expect(pauses.pause(SCOUT_ID, PERSON)).resolves.toMatchObject({ stoppedTurns: 1 });
+      expect(endSessionsWhere).toHaveBeenCalledWith(expect.any(Function), 'pause');
+    } finally {
+      runtimeRegistry.unregisterForwarding(type);
+    }
+  });
 
   it('registers the service, and stops no runs before the scheduler exists', async () => {
     const pauses = wireAgentPause(seededDb(), () => null);

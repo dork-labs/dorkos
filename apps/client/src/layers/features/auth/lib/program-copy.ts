@@ -36,7 +36,8 @@ function stopPromise(stop: PermissionStop): string {
  * added or renamed fails to compile here rather than showing nothing.
  */
 const LEVEL_PROMISES: Record<ProgramLevelName, string> = {
-  'Read only': 'Reads and answers. Every change waits for you.',
+  'Read only':
+    'In chats, it reads and answers, and any change waits for you. Through MCP and dorkos call, it can only read.',
   'Ask first': stopPromise('ask'),
   Act: stopPromise('act'),
   'Full autonomy': stopPromise('autonomy'),

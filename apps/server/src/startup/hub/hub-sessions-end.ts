@@ -17,6 +17,7 @@ import {
   endSession,
   noteAllSessionsEnded,
 } from '../../services/core/auth/sessions/live-connections.js';
+import { closeForEveryProgram } from '../../services/core/auth/programs/live-program-connections.js';
 import { configManager } from '../../services/core/config-manager.js';
 import type { HubSessionsEndDeps } from '../../services/core/hub/hub-assignment-sync.js';
 import {
@@ -130,6 +131,7 @@ export function liveHubSessionsEndSteps(dorkHome: string): HubSessionsEndSteps {
     voidLinkCodes: () => hubLinkCodes.voidAll(),
     recordAudit: recordSessionsEndAudit,
     committed: (endedSessionIds, epoch) => {
+      closeForEveryProgram(); // first, and it never throws
       setBrowserDeviceGeneration(epoch);
       noteAllSessionsEnded();
       for (const id of endedSessionIds) endSession(id);

@@ -19,6 +19,13 @@ const NEEDED = {
   turn: 'turn.start.run',
 } as const satisfies Record<ServedRequest['kind'], AgentComputerFeature>;
 
+/** The feature a turn request names: a start's, each W16 operation's own, or W19's. */
+function neededFor(read: ServedRequest): AgentComputerFeature {
+  if (read.kind !== 'turn' || read.frame.request.op === 'turn.start') return NEEDED[read.kind];
+  const op = read.frame.request.op;
+  return op === 'agent.resume' ? 'agent.pause' : op;
+}
+
 /**
  * Serve one request from its store.
  *
@@ -43,6 +50,6 @@ export function serveFromStore(
     deps.turns.handle(read.frame, emit);
     return;
   }
-  const error = wireFeatureRefusal(NEEDED[read.kind]);
+  const error = wireFeatureRefusal(neededFor(read));
   emit({ type: 'error', id: read.frame.id, ok: false, error });
 }

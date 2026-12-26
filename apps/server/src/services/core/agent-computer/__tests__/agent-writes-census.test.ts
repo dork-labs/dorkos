@@ -422,8 +422,8 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PATCH /api/agents/:agentId/permissions',
       'PUT /api/agents/:agentId/send-policy',
       'PATCH /api/agents/current',
-      // Pausing stays open (anyone may stop any agent); resuming one a person
-      // paused is that person's call, never an agent's.
+      // Whether an agent is paused is the home's to say; an agent here asks its home.
+      'POST /api/agents/:agentId/pause',
       'POST /api/agents/:agentId/resume',
       'PATCH /api/mesh/agents/:id',
       'POST /api/agents',

@@ -106,6 +106,7 @@ describe('the boot registers the record writers’ ports', () => {
       'roomWords',
       'seatFailed',
       'toolCall',
+      'turnHeld',
     ]);
   });
 
@@ -119,6 +120,16 @@ describe('the boot registers the record writers’ ports', () => {
     );
     expect(coreStores).toMatch(/\bwireRecordPorts\(db, /u);
     expect(harness).toMatch(/\bwireRecordPorts\(db, /u);
+  });
+
+  it('hands the own-folder watch the Activity log, once it is built', () => {
+    const step = fs.readFileSync(
+      path.join(SRC, 'startup/steps/connector-events-approvals.ts'),
+      'utf8'
+    );
+    expect(step).toMatch(
+      /\bsetOwnFolderWriter\(\(line\) => saveFullAction\(activityService, line\)\);[^;]*\bnoteChangesSinceLastRun\(\)/u
+    );
   });
 });
 

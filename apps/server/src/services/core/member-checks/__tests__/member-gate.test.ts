@@ -250,11 +250,11 @@ describe('the named-action table (§8.5)', () => {
     }
   });
 
-  it('holds all 51 sites once each, and each name agrees on its area, tier, person and rule', () => {
+  it('holds all 52 sites once each, and each name agrees on its area, tier, person and rule', () => {
     // Purpose: fails if a site were dropped, listed twice, or one name asked at two levels.
     const sites = NAMED_ACTIONS.flatMap((row) => row.sites);
     const count = sites.reduce((sum, site) => sum + (site.checks ?? 1), 0);
-    expect(count).toBe(51);
+    expect(count).toBe(52);
     // Each site's file exists; its line moves as the G steps land, so only the file is held.
     for (const { at } of sites) expect(existsSync(serverFile(at)), at).toBe(true);
     expect(new Set(sites.map((site) => site.at)).size).toBe(sites.length);
@@ -264,6 +264,6 @@ describe('the named-action table (§8.5)', () => {
       expect(byName.get(row.name) ?? shape, row.name).toBe(shape);
       byName.set(row.name, shape);
     }
-    expect(NAMED_ACTIONS).toHaveLength(30);
+    expect(NAMED_ACTIONS).toHaveLength(31);
   });
 });

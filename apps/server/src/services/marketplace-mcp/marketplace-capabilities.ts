@@ -39,7 +39,11 @@ import {
 } from '../core/capabilities/capability-definition.js';
 import type { CapabilityDeps, CapabilityHandlerContext } from '../core/capabilities/index.js';
 import { unwrapMcpEnvelope } from '../core/capabilities/mcp-envelope.js';
-import { recordMarkCard, keptGateHolds } from '../core/turn-power/outsider-turn.js';
+import {
+  keptGateHolds,
+  markReasonOf,
+  recordMarkCard,
+} from '../core/turn-power/mark-record/card-reason.js';
 import { quoteSummaryValue } from '../core/approvals/index.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
 
@@ -124,10 +128,35 @@ function callerContext(
     // The verified home, so the agent that raised a card can take it back (DOR-4965).
     ...(context.identity ? { requestedByPath: context.identity.agentPath } : {}),
     ...(outsideWords ? { outsideWords: true } : {}),
+    // The card says why only when the turn's outside text is what raised it (spec `fewer-asks`
+    // §8.4); a card for package contents is raised whatever the turn read.
+    ...(outsideWords && !requiresContentApproval && standingYes(context, runsWhenTrusted)
+      ? {
+          markReason: markReasonOf({
+            sessionIds: [context.sessionId],
+            agentPath: context.identity?.agentPath,
+          }),
+        }
+      : {}),
     // Package contents need their own digest-bound yes. Other operations
     // retain the existing permission and trusted-caller decisions.
     ...(preApproved ? { preApproved: true } : {}),
   };
+}
+
+/**
+ * Whether a standing Allowed would let this call run with no card, were its turn unmarked.
+ *
+ * @param context - The verified caller.
+ * @param runsWhenTrusted - As {@link callerContext} reads it.
+ */
+function standingYes(context: CapabilityHandlerContext, runsWhenTrusted: boolean): boolean {
+  return (
+    !context.trusted &&
+    context.approval?.via !== 'approval' &&
+    (personAlreadySaidYes(context.approval) ||
+      (runsWhenTrusted && allowedUnderTrusted(context.approval)))
+  );
 }
 
 /**
@@ -152,12 +181,11 @@ function withMarkCard<T>(
     return result;
   }
   const agentPath = context.identity?.agentPath;
-  const standingYes =
-    !context.trusted &&
-    context.approval?.via !== 'approval' &&
-    (personAlreadySaidYes(context.approval) ||
-      (runsWhenTrusted && allowedUnderTrusted(context.approval)));
-  if (agentPath && standingYes && keptGateHolds(context.sessionId, agentPath)) {
+  if (
+    agentPath &&
+    standingYes(context, runsWhenTrusted) &&
+    keptGateHolds(context.sessionId, agentPath)
+  ) {
     recordMarkCard({ sessionId: context.sessionId, agentPath }, action, card.approvalId);
   }
   return result;

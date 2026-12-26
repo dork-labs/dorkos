@@ -4,32 +4,70 @@
  *
  * @module features/permissions/ui/TrustedSourcesSection
  */
+import { toast } from 'sonner';
 import { trustedSourceLabel, type TrustedSource } from '@dorkos/shared/permissions';
 import { useConnectorConnections } from '@/layers/entities/connectors';
-import { useRemoveTrustedSource, useTrustedSources } from '@/layers/entities/permissions';
-import { awayFromTheComputerSentence, shortenHomePath } from '@/layers/shared/lib';
+import {
+  useRemoveTrustedSource,
+  useTrustedSources,
+  useUndoPermission,
+} from '@/layers/entities/permissions';
+import { awayFromTheComputerSentence, cn, shortenHomePath } from '@/layers/shared/lib';
 import { Button, FieldCard, FieldCardContent, Skeleton } from '@/layers/shared/ui';
 import { reportPermissionFailure } from '../lib/report-failure';
+import { narrowableToolkit } from '../lib/trusted-source-form';
 import {
   MCP_ENTRY_UNBOUND,
   OUTSIDE_WRITERS_CONNECTION,
   OUTSIDE_WRITERS_HOST,
   OUTSIDE_WRITERS_MCP,
+  REPO_SCOPE_COVERS,
+  SCOPE_OTHER_WRITERS,
   TRUSTED_SOURCE_REMOVE,
+  TRUSTED_SOURCE_TRY_AGAIN,
+  TRUSTED_SOURCE_UNDO,
   TRUSTED_SOURCES_DESCRIPTION,
   TRUSTED_SOURCES_EMPTY,
   TRUSTED_SOURCES_LOAD_ERROR,
   TRUSTED_SOURCES_TITLE,
+  trustedSourceRemoved,
   trustedSourceRemoveLabel,
 } from '../lib/trusted-sources-copy';
 import { TrustedSourceAddForm } from './TrustedSourceAddForm';
 
-/** Whether a source can take text from people outside the team, and the line that says so. */
-function outsideWritersLine(entry: TrustedSource): string | null {
-  if (entry.kind === 'host') return OUTSIDE_WRITERS_HOST;
-  if (entry.kind === 'connection') return OUTSIDE_WRITERS_CONNECTION;
-  if (entry.kind === 'mcp-server') return OUTSIDE_WRITERS_MCP;
-  return null;
+/**
+ * Who else can write in a source, as lines. A narrowed account says who else writes in that one
+ * team, repo or channel (and, for a repo, what still asks first).
+ */
+function outsideWritersLines(entry: TrustedSource): string[] {
+  if (entry.kind === 'host') return [OUTSIDE_WRITERS_HOST];
+  if (entry.kind === 'mcp-server') return [OUTSIDE_WRITERS_MCP];
+  if (entry.kind !== 'connection') return [];
+  const app = entry.scope ? narrowableToolkit(entry.toolkit) : undefined;
+  if (!app) return [OUTSIDE_WRITERS_CONNECTION];
+  return app === 'github'
+    ? [SCOPE_OTHER_WRITERS.github, REPO_SCOPE_COVERS]
+    : [SCOPE_OTHER_WRITERS[app]];
+}
+
+/** What more names an entry, under its label, and whether it reads as code. */
+function rowDetail(
+  entry: TrustedSource,
+  accounts: ReadonlyMap<string, string>
+): { text: string; mono?: boolean } | null {
+  switch (entry.kind) {
+    case 'connection': {
+      const account = accounts.get(entry.connectionId);
+      return account ? { text: account } : null;
+    }
+    case 'local-path':
+      return { text: shortenHomePath(entry.path) };
+    case 'mcp-server':
+      if (!entry.endpoint) return { text: MCP_ENTRY_UNBOUND };
+      return entry.endpointLabel ? { text: entry.endpointLabel, mono: true } : null;
+    case 'host':
+      return null;
+  }
 }
 
 /** The account a connection entry names, as Connections shows it, when it is still there. */
@@ -45,7 +83,7 @@ function useAccountNames(): ReadonlyMap<string, string> {
   );
 }
 
-/** One entry's row: its name, what more names it, a warning when outsiders can write there. */
+/** One entry's row: its name, what more names it, and who else can write there. */
 function TrustedSourceRow({
   entry,
   detail,
@@ -53,12 +91,11 @@ function TrustedSourceRow({
   onRemove,
 }: {
   entry: TrustedSource;
-  detail: string | null;
+  detail: { text: string; mono?: boolean } | null;
   pending: boolean;
   onRemove: () => void;
 }) {
   const label = trustedSourceLabel(entry);
-  const warning = outsideWritersLine(entry);
   return (
     <li
       className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2"
@@ -66,8 +103,22 @@ function TrustedSourceRow({
     >
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="truncate text-sm">{label}</p>
-        {detail ? <p className="text-muted-foreground truncate text-xs">{detail}</p> : null}
-        {warning ? <p className="text-muted-foreground text-xs">{warning}</p> : null}
+        {detail ? (
+          <p
+            className={cn(
+              'text-muted-foreground text-xs',
+              detail.mono ? 'font-mono [overflow-wrap:anywhere]' : 'truncate'
+            )}
+            data-testid="trusted-source-detail"
+          >
+            {detail.text}
+          </p>
+        ) : null}
+        {outsideWritersLines(entry).map((line) => (
+          <p key={line} className="text-muted-foreground text-xs">
+            {line}
+          </p>
+        ))}
       </div>
       <Button
         type="button"
@@ -83,10 +134,15 @@ function TrustedSourceRow({
   );
 }
 
-/** The list: what the server's read says, and nothing else. */
+/**
+ * The list: what the server's read says, and nothing else. A remove says so in a toast with an
+ * Undo; the Undo runs through `mutateAsync` and catches its own failure, since the row is gone by
+ * the time anyone presses it.
+ */
 function TrustedSourceList() {
-  const { data, isLoading, error } = useTrustedSources();
+  const { data, isLoading, error, refetch } = useTrustedSources();
   const remove = useRemoveTrustedSource();
+  const { mutateAsync: undo } = useUndoPermission();
   const accounts = useAccountNames();
 
   if (isLoading) return <Skeleton className="h-16 w-full" />;
@@ -94,30 +150,46 @@ function TrustedSourceList() {
     // Asked from the network: the server's own calm sentence, not a fault.
     const away = awayFromTheComputerSentence(error);
     return (
-      <p className="text-muted-foreground py-2 text-sm">{away ?? TRUSTED_SOURCES_LOAD_ERROR}</p>
+      <div className="flex flex-wrap items-center gap-x-2 py-2">
+        <p className="text-muted-foreground text-sm">{away ?? TRUSTED_SOURCES_LOAD_ERROR}</p>
+        {away ? null : (
+          <Button type="button" variant="ghost" size="sm" onClick={() => void refetch()}>
+            {TRUSTED_SOURCE_TRY_AGAIN}
+          </Button>
+        )}
+      </div>
     );
   }
   const entries = data ?? [];
   if (entries.length === 0) {
     return <p className="text-muted-foreground py-2 text-sm">{TRUSTED_SOURCES_EMPTY}</p>;
   }
+  const stopTrusting = (entry: TrustedSource) =>
+    remove.mutate(entry.id, {
+      onSuccess: ({ eventId }) => {
+        toast.success(
+          trustedSourceRemoved(trustedSourceLabel(entry)),
+          eventId
+            ? {
+                action: {
+                  label: TRUSTED_SOURCE_UNDO,
+                  onClick: () => void undo({ eventId }).catch(reportPermissionFailure),
+                },
+              }
+            : {}
+        );
+      },
+      onError: reportPermissionFailure,
+    });
   return (
-    <ul className="divide-border divide-y" data-testid="trusted-source-list">
+    <ul className="space-y-1" data-testid="trusted-source-list">
       {entries.map((entry) => (
         <TrustedSourceRow
           key={entry.id}
           entry={entry}
-          detail={
-            entry.kind === 'connection'
-              ? (accounts.get(entry.connectionId) ?? null)
-              : entry.kind === 'local-path'
-                ? shortenHomePath(entry.path)
-                : entry.kind === 'mcp-server' && !entry.endpoint
-                  ? MCP_ENTRY_UNBOUND
-                  : null
-          }
+          detail={rowDetail(entry, accounts)}
           pending={remove.isPending && remove.variables === entry.id}
-          onRemove={() => remove.mutate(entry.id, { onError: reportPermissionFailure })}
+          onRemove={() => stopTrusting(entry)}
         />
       ))}
     </ul>
@@ -133,7 +205,7 @@ export function TrustedSourcesSection() {
       <FieldCard>
         <FieldCardContent className="space-y-4">
           <TrustedSourceList />
-          <div className="border-border border-t pt-4">
+          <div className="pt-2">
             <TrustedSourceAddForm />
           </div>
         </FieldCardContent>

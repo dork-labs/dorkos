@@ -1,4 +1,6 @@
+import { OUTSIDE_WORDS_SUMMARY_NOTE } from '@dorkos/shared/approval-schemas';
+
 /** Server-owned context shown on package cards when the request is made. */
 export function withOutsideWordsNote(summary: string, outsideWords: boolean | undefined): string {
-  return outsideWords ? `This request followed words from outside your team.\n${summary}` : summary;
+  return outsideWords ? `${OUTSIDE_WORDS_SUMMARY_NOTE}${summary}` : summary;
 }

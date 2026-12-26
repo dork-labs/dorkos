@@ -37,6 +37,15 @@ export function redactAuditText(text: string): string {
 }
 
 /**
+ * Text as SQLite stores it: UTF-8, with half of a two-part character replaced.
+ *
+ * @param text - Any string.
+ */
+export function storableText(text: string): string {
+  return Buffer.from(text, 'utf8').toString('utf8');
+}
+
+/**
  * Redact every string inside a JSON-compatible value, and empty the value of
  * any member whose name says it is a secret (unless it is a number or a
  * yes/no, which no secret is).

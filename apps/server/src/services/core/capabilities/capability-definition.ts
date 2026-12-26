@@ -483,7 +483,7 @@ export interface CapabilityDefinition<
    * runs it in place of the gate, and it resolves with the `hold` approval the
    * handler runs on once nobody cancelled, or throws when somebody did.
    * `{ keptCardBecause }` means it would have been, but for that one reason,
-   * which the card then says (DOR-3242).
+   * which the card then says (DOR-3242, or the turn's outside text, spec `fewer-asks` §8.4).
    */
   cancelWindow?: (
     deps: CapabilityDeps,
@@ -492,7 +492,7 @@ export interface CapabilityDefinition<
     preflight: CapabilityPreflightResult
   ) => Promise<
     | (() => Promise<Extract<GrantedApproval, { via: 'hold' | 'allowance' }>>)
-    | { readonly keptCardBecause: 'network-open' }
+    | { readonly keptCardBecause: 'network-open' | 'outside-words' }
     | undefined
   >;
   /**

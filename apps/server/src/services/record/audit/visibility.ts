@@ -18,16 +18,32 @@
 import { and, eq, or, sql, type SQL } from '@dorkos/db';
 import { auditEvents } from '@dorkos/db';
 import type { AuditEvent } from '@dorkos/shared/audit-schemas';
+import type { SeatScope } from '../../../lib/program-reach/program-reach.js';
 
 /** Who is reading. */
 export type AuditReader =
   /** The person who owns this install: reads every row. */
   | { readonly kind: 'owner' }
   /** An agent (or an unidentified caller): reads what the space may, and its own private rows. */
-  | { readonly kind: 'agent'; readonly accountId: string };
+  | { readonly kind: 'agent'; readonly accountId: string }
+  /**
+   * A program key with `own` reach, or a peer (spec `send-to-an-agent` §8.7):
+   * reads rows as an agent does, under its caller key, and only the chats
+   * seated under it (`session-visibility.ts`).
+   */
+  | { readonly kind: 'seat'; readonly accountId: string; readonly scope: SeatScope };
 
 /** The owner, who reads everything. */
 export const OWNER_READER: AuditReader = { kind: 'owner' };
+
+/**
+ * The reader for a caller bound to its own seats.
+ *
+ * @param scope - Whose seats bound the caller.
+ */
+export function seatReader(scope: SeatScope): AuditReader {
+  return { kind: 'seat', accountId: scope.callerKey, scope };
+}
 
 /**
  * Whether `reader` may read `event`.

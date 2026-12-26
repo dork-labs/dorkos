@@ -279,21 +279,37 @@ export interface FullAction {
    * through, outside any chat (a package's hooks, DOR-3422).
    */
   summary?: string;
+  /**
+   * The whole sentence for something DorkOS noticed itself and can't put down to an agent. The row
+   * is then DorkOS's own, like {@link recordSetupObservation}'s, and names no agent or chat as its
+   * source.
+   */
+  byDorkOS?: string;
   /** Extra facts for the row, never secrets and never command text. */
   facts?: Record<string, unknown>;
 }
 
-/**
- * Write the one Activity line for something a chat at Full autonomy did that a chat below Full
- * is held or refused for (the owner's rule: Full has no limits, and the record is how a person
- * finds it afterwards). Never throws.
- *
- * @param action - What it did, the limit it went past, and who did it.
- */
-export function recordFullAction(action: FullAction): void {
-  if (!activity) return;
+/** The Activity row for one {@link FullAction}. */
+function fullActionRow(action: FullAction): Parameters<ActivityService['emit']>[0] {
+  if (action.byDorkOS) {
+    return {
+      actorType: 'system',
+      actorLabel: 'DorkOS',
+      category: 'agent',
+      eventType: 'agent.setup_changed',
+      resourceType: 'action',
+      resourceId: action.actionId,
+      resourceLabel: action.did,
+      summary: action.byDorkOS,
+      metadata: {
+        ...action.facts,
+        actionId: action.actionId,
+        ...(action.agentPath ? { agentPath: action.agentPath } : {}),
+      },
+    };
+  }
   const who = action.agentName ?? 'An agent';
-  void activity.emit({
+  return {
     actorType: 'agent',
     ...(action.agentPath ? { actorId: action.agentPath } : {}),
     actorLabel: who,
@@ -313,5 +329,31 @@ export function recordFullAction(action: FullAction): void {
       ...(action.agentPath ? { agentPath: action.agentPath } : {}),
       ...(action.sessionId ? { sessionId: action.sessionId } : {}),
     },
-  });
+  };
+}
+
+/**
+ * Write the one Activity line for something a chat at Full autonomy did that a chat below Full
+ * is held or refused for (the owner's rule: Full has no limits, and the record is how a person
+ * finds it afterwards). Never throws.
+ *
+ * @param action - What it did, the limit it went past, and who did it.
+ */
+export function recordFullAction(action: FullAction): void {
+  void activity?.emit(fullActionRow(action));
+}
+
+/**
+ * Write the same line as {@link recordFullAction} and say whether it was saved, for a caller
+ * that tries again when it was not. Never throws.
+ *
+ * @param log - The Activity log.
+ * @param action - What it did, the limit it went past, and who did it.
+ * @returns Whether the line was written.
+ */
+export function saveFullAction(
+  log: Pick<ActivityService, 'tryEmit'>,
+  action: FullAction
+): Promise<boolean> {
+  return log.tryEmit(fullActionRow(action));
 }

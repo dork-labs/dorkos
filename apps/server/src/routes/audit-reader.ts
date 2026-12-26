@@ -2,7 +2,8 @@
  * Who is reading, for an HTTP request, and the session read check every
  * transcript route applies (spec `audit-trail` §3.4).
  *
- * A request that presented an agent token reads as that agent, or as
+ * A key with `own` reach reads only its seated chats, whatever header came
+ * beside it (spec `send-to-an-agent` §8.7). A request that presented an agent token reads as that agent, or as
  * `unidentified` when the token resolved to nobody: a revoked token still says
  * a machine is calling. Anything else is the owner of this one-person install,
  * who reads everything. The rule itself is `canRead` (`services/record/audit/visibility.ts`);
@@ -14,15 +15,16 @@
  * @module routes/audit-reader
  */
 import { auditTrail } from '../services/record/audit/audit-trail.js';
-import { OWNER_READER, type AuditReader } from '../services/record/audit/visibility.js';
+import { OWNER_READER, seatReader, type AuditReader } from '../services/record/audit/visibility.js';
+import { seatScopeOf } from '../lib/program-reach/program-reach.js';
 import { readableSessionIds } from '../services/record/audit/session-visibility.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
 import type { RequestFacts } from '../http/request-facts.js';
 
-/** What {@link readerOfRequest} reads: the raw agent header and the resolved identity. */
-type ReaderFacts = Pick<RequestFacts, 'headers' | 'agentIdentity'>;
+/** What {@link readerOfRequest} reads: the raw agent header, the resolved identity and the key. */
+type ReaderFacts = Pick<RequestFacts, 'headers' | 'agentIdentity' | 'user'>;
 
 /**
  * Who is reading, from the request. The same answer `readerFor`
@@ -33,6 +35,8 @@ type ReaderFacts = Pick<RequestFacts, 'headers' | 'agentIdentity'>;
  *   `upgradeCaller(headers, locals)`.
  */
 export function readerOfRequest(facts: ReaderFacts): AuditReader {
+  const scope = seatScopeOf(facts);
+  if (scope) return seatReader(scope);
   if (!presentsAgentIdentity(facts)) return OWNER_READER;
   const identity = facts.agentIdentity;
   const accounts = auditTrail()?.accounts;

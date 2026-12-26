@@ -23,5 +23,11 @@ the release's own parser before it reaches main.
 
 Revert, or drop the skip, once no open PR predates #6218.
 
+Follow-up (Dec 25). #6234 merged Dec 24 23:54Z. With a one-time OK from the coordinator, `ci-rerun` was
+toggled once on #6235 (23:55:27Z) and #6232 (23:55:34Z). #6214 and #6221 were already green, and #6224 had
+merged. #6235's run still used the old step: GitHub had not rebuilt the PR's merge ref, so a label toggle
+soon after a workflow fix can run the old workflow. #6232 failed on an uncovered commit of its own. Proof:
+on Dec 25 at 03:17Z, #6243, whose head has no checker, skipped the step with the notice.
+
 Evaluate Jan 7: no `fragment-present` failure with "Cannot find module" on any PR, and no fragment the
 release parser rejects reaches main.

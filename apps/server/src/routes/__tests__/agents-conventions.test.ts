@@ -217,7 +217,7 @@ describe('Agent Convention File Operations', () => {
       expect(file).toBe('SOUL.md');
       expect(written.startsWith('<!-- TRAITS:START -->')).toBe(true);
       expect(written).toContain('<!-- TRAITS:END -->');
-      expect(written.endsWith('## My custom soul')).toBe(true);
+      expect(written.endsWith('## My custom soul\n')).toBe(true);
     });
 
     // Red when: the write branch is missing. Accepting the field on the wire and
@@ -358,7 +358,7 @@ describe('Agent Convention File Operations', () => {
       // The block above the prose is rendered, not carried over from the
       // request (`renderTraits` is stubbed to this string at the top of the file).
       expect(soulWrite[2]).toContain('rendered-traits');
-      expect(soulWrite[2].endsWith('## Updated soul content')).toBe(true);
+      expect(soulWrite[2].endsWith('## Updated soul content\n')).toBe(true);
       expect(mockWriteConventionFile).toHaveBeenCalledWith(
         '/home/user/project',
         'NOPE.md',

@@ -5,10 +5,11 @@
  *
  * | Route                                                 | Bar                  |
  * | ----------------------------------------------------- | -------------------- |
- * | `GET /api/extensions/:id/decisions`                   | normal API auth      |
  * | `POST /api/extensions/:id/decisions/:decisionId/action` | `refuseIfNotAPerson` |
- * | `GET /api/extensions/:id/project-settings?project=`   | normal API auth      |
  * | `PUT /api/extensions/:id/project-settings`            | `refuseIfNotAPerson` |
+ *
+ * The two reads beside them, `extensions.list_decisions` and
+ * `extensions.get_project_settings`, are on the capability mount (DOR-4978).
  *
  * **Scoped to `:id`.** The client host fills `:id` with the calling
  * extension's own id, and the server answers only that extension's rows: a
@@ -33,7 +34,6 @@ import type { StepUpCommitResult } from '../services/core/auth/step-up/step-up-h
 import type { Hono } from 'hono';
 import {
   DecisionActionRequestSchema,
-  ProjectSettingsQuerySchema,
   PutProjectSettingsRequestSchema,
 } from '@dorkos/shared/extension-decision-schemas';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
@@ -48,7 +48,6 @@ import type { ActivityService } from '../services/record/activity/activity-servi
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import { readQuery } from '../http/request-query.js';
 import { DECISION_BAR, recordSettingsChange } from './extension-decisions.js';
 import { answerOutcome, decisionRefusal } from './extension-decision-problems.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
@@ -80,14 +79,8 @@ export function registerExtensionInboxRoutes(
   safeExtId: RegExp,
   activity?: Pick<ActivityService, 'emit'>
 ): void {
-  router.get('/:id/decisions', (c) => {
-    const id = c.req.param('id');
-    if (!safeExtId.test(id))
-      return problem(c, 'invalid_request', { detail: 'Use a valid extension ID.' });
-    const inbox = getExtensionInbox();
-    if (!inbox) return problem(c, 'temporarily_unavailable', { detail: INBOX_NOT_READY });
-    return c.json({ decisions: inbox.listOpen(id), offers: [] });
-  });
+  // GET /:id/decisions and /:id/project-settings are `extensions.list_decisions` and
+  // `extensions.get_project_settings` on the capability mount (DOR-4978).
 
   router.post('/:id/decisions/:decisionId/action', async (c) => {
     try {
@@ -124,32 +117,6 @@ export function registerExtensionInboxRoutes(
     } catch (err) {
       logger.error('[Extensions] Failed to answer a decision from an extension page', err);
       return problem(c, 'internal_error', { detail: 'The answer wasn’t saved. Try again.' });
-    }
-  });
-
-  router.get('/:id/project-settings', async (c) => {
-    try {
-      const id = c.req.param('id');
-      if (!safeExtId.test(id))
-        return problem(c, 'invalid_request', { detail: 'Use a valid extension ID.' });
-      const query = ProjectSettingsQuerySchema.safeParse(readQuery(c));
-      if (!query.success)
-        return validationProblem(c, query.error, { detail: 'Send ?project=<folder>.' });
-      const resolved = await projectRegistry.resolveWithin(query.data.project, id);
-      if (resolved === 'outside')
-        return problem(c, 'outside_boundary', {
-          detail: 'Pick a folder DorkOS may read.',
-        });
-      if (!resolved) return c.json({ value: null, updatedAt: null, updatedBy: null });
-      const stored = await projectSettingsStore(dorkHome).read(id, resolved.root);
-      return c.json({
-        value: stored?.value ?? null,
-        updatedAt: stored?.updatedAt ?? null,
-        updatedBy: stored?.updatedBy ?? null,
-      });
-    } catch (err) {
-      logger.error('[Extensions] Failed to read project settings', err);
-      return problem(c, 'internal_error', { detail: 'Couldn’t read project settings. Try again.' });
     }
   });
 

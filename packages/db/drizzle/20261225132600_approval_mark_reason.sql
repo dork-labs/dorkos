@@ -1,0 +1,1 @@
+ALTER TABLE `approvals` ADD `mark_reason` text;

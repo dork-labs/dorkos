@@ -30,6 +30,7 @@ import {
   publishingKeyStatusCapability,
   publishingSetKeyCapability,
 } from './publishing-key-capabilities.js';
+import { withPageCallerCheck } from './page-caller-check.js';
 import { publishingDepsOf } from './publishing-deps.js';
 import { pageViewTokenCapability } from './page-view-token-capability.js';
 
@@ -37,7 +38,7 @@ export { createPageRecordStore } from './page-records.js';
 export { createPublishingKeyStore } from './publishing-key.js';
 export { cachedCopyFile, findOwnPageByOrigin, pageViewTokenSigner } from './page-owner-view.js';
 
-/** The page capabilities (§8.1). */
+/** The page capabilities (§8.1), each behind the one caller check (`page-caller-check.ts`). */
 export const pageDomain: CapabilityDomain = {
   name: 'page',
   assertDeps: publishingDepsOf,
@@ -55,7 +56,7 @@ export const pageDomain: CapabilityDomain = {
     pageListAddCapability,
     pageUnshareCapability,
     pageViewTokenCapability,
-  ],
+  ].map(withPageCallerCheck),
 };
 
 /** The DorkOS Publish key setting, a person's alone (§13). */

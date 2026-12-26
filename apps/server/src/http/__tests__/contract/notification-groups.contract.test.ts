@@ -996,17 +996,19 @@ describe('contract: the same groups with login on', () => {
     }
   });
 
-  it('lets an API key read the Inbox but not mark it read, nor touch push devices', async () => {
+  it('keeps the Inbox and push devices from a new API key', async () => {
+    // A new key reaches its own chats only (spec `send-to-an-agent` §8.7): the Inbox is the person's.
     await check(server, {
       path: '/api/notifications',
       headers: apiKey,
-      expect: { status: 200, schema: ListNotificationsResponseSchema },
+      expect: { status: 403, schema: PROBLEM_CODE('person_only') },
     });
+    // Marking the Inbox read is the person's too: the registry refuses the key before the door's own bar.
     await check(server, {
       method: 'PATCH',
       path: '/api/notifications',
       headers: apiKey,
-      expect: { status: 403, body: NOTIFICATIONS_OPERATOR_ONLY },
+      expect: { status: 403, schema: PROBLEM_CODE('person_only') },
     });
     await check(server, {
       path: '/api/push/subscriptions',
@@ -1030,8 +1032,9 @@ describe('contract: the same groups with login on', () => {
   it('refuses an API key a decision on a card, and lets the owner’s cookie make it', async () => {
     const grantId = await seedApprovalSignedIn();
     const denyId = await seedApprovalSignedIn();
+    // Spec right, expectation changes (§8.7): a new key has `own` reach, so the reach gate refuses first, same 403 person_only.
     const cookieRefusal = problemBody('person_only', {
-      detail: 'Answer this inside DorkOS, signed in. An API key can’t answer for you.',
+      detail: 'Only the person can open this. This key reaches its own chats only.',
     });
     for (const id of [grantId, denyId]) {
       for (const verb of ['decision', 'dismiss-suggestion']) {

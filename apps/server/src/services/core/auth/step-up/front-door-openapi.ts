@@ -10,7 +10,6 @@ import {
 import { z } from 'zod';
 import { CommunityShortNameSchema } from '@dork-labs/cloud-api';
 import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
-import { AdapterTestRequestSchema } from '@dorkos/shared/relay-schemas';
 
 import { problemResponse } from '../../openapi/problem-openapi.js';
 
@@ -160,18 +159,15 @@ const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
   'put /api/tunnel': 'tunnel.open_tunnel',
   'put /api/extensions/{id}/enabled': 'extensions.enable_extension',
   'post /api/runtimes/opencode/openrouter/oauth-flows': 'runtimes.start_openrouter_sign_in',
-  'post /api/relay/adapters/config-tests': 'relay.test_adapter_config',
   'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
 };
 
 /**
- * The bodies the connection and key routes read (`routes/relay-adapter-setting-routes.ts`,
- * `routes/runtimes.ts`,
+ * The bodies the key routes read (`routes/runtimes.ts`,
  * `routes/runtimes-doe-setup.ts`), documented as they are sent. The key bodies
  * mirror the routes' own schemas, which the routes keep.
  */
 const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
-  '/api/relay/adapters/config-tests': AdapterTestRequestSchema,
   '/api/runtimes/opencode/openrouter/key': z.object({ key: z.string().min(1) }),
   '/api/runtimes/opencode/provider/credential': z.object({
     providerId: z.string().min(1),

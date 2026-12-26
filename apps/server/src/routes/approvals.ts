@@ -152,11 +152,14 @@ import {
   validationProblem,
 } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
+import { readCallerPrincipal } from '../lib/caller-principal.js';
+import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { NETWORK_DENY_REASON_REFUSAL } from './session-answer-network.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { refusePaidRunAnswer } from './approval-spend-guard.js';
 import { deskGoesOnWithoutSheet, holdForStepUp } from './step-up-guard.js';
+import { cardDecisionEffect } from '../services/core/approvals/model/runtime-tool-asks.js';
 import { CHANGE_PERMISSION_ID } from '../services/core/permissions/permission-capabilities.js';
 import {
   CONFIG_PATCH_CAPABILITY,
@@ -520,7 +523,8 @@ export function createApprovalsRoutes(
       // §6.2), so every card this read builds carries its project.
       read: async () => {
         await projectsOfFolders(approvals.pendingFolders());
-        return approvals.listPending();
+        // Names in a card's reason, only for a reader the live event sends them to.
+        return approvals.listPending(operatorAudience(readCallerPrincipal(facts)));
       },
       keyOf: (card) => oldestFirstKey([card.requestedAt, card.approvalId]),
       show: (card) => {
@@ -590,8 +594,10 @@ export function createApprovalsRoutes(
         // An agent's front-door raise meets the bar the person's own write meets.
         isAgentRaiseCard(first?.capabilityId) ||
         (first?.capabilityId === CONFIG_PATCH_CAPABILITY && configPatchCardTouchesFrontDoor(id)));
+    // Gated on what the answer grants: a one-time answer to a runtime tool ask grants
+    // nothing lasting, so it needs no confirmation from away, as in the chat (W16).
     if (
-      !grantsPower({ kind: 'capability-approve' }) ||
+      !grantsPower({ kind: cardDecisionEffect(first?.capabilityId, answer) }) ||
       (isAtThisComputer(authority.facts) && !holdsAtDesk)
     ) {
       const result = await apply(authority);

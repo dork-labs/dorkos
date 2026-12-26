@@ -104,10 +104,6 @@ export function ownerGrantReason(
   return added.length > 0 ? `${open} ${addedListReason(added, connection)}` : open;
 }
 
-/** What anything but the owner is told when it adds to one of those lists (`owner_only`). */
-export const OWNER_ADDS_LIST_ID_REFUSAL =
-  'Only the owner can let someone approve or message agents here.';
-
 /**
  * The stored owner lists and DM rule, as one comparable value. An agent's card
  * is judged on this, and its write lands only while it still matches.

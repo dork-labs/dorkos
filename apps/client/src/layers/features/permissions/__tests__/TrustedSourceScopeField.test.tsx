@@ -7,11 +7,12 @@
  * teams an agent with access can see, and the add sends that team as the entry's scope.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ConnectorConnectionDetail } from '@dorkos/shared/connector-resource-schemas';
+import type { TrustedSource } from '@dorkos/shared/permissions';
 import { createMockTransport, MOCK_ALLOWANCE_TEAMS } from '@dorkos/test-utils';
 import { TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
@@ -31,12 +32,9 @@ const ACCOUNTS = [
   { connectionId: 'c-mail', toolkit: 'gmail', label: 'Mail' },
 ].map((account) => ({ ...account, lifecycle: 'connected', identityHint: null }));
 
-function renderForm() {
+function renderForm(trustedSources: TrustedSource[] = []) {
   const transport = createMockTransport();
-  vi.mocked(transport.listTrustedSources).mockResolvedValue({
-    trustedSources: [],
-    nextCursor: null,
-  });
+  vi.mocked(transport.listTrustedSources).mockResolvedValue({ trustedSources, nextCursor: null });
   vi.mocked(transport.getConnectorConnections).mockResolvedValue({
     connections: ACCOUNTS,
   } as never);
@@ -85,12 +83,12 @@ describe('narrowing a trusted account', () => {
 
     await pickAccount(user, 'Slack');
     expect(screen.getByTestId('trusted-source-scope')).toHaveTextContent(
-      'Slack Connect and external members can post in a channel too.'
+      'Guests and people from other companies (Slack Connect) can post in a channel too.'
     );
 
     await pickAccount(user, 'Linear');
     expect(await screen.findByTestId('trusted-source-scope')).toHaveTextContent(
-      'Guests and intake apps can write in a team too.'
+      'Guests and apps that file issues, like support tools, can write in a team too.'
     );
   });
 
@@ -99,7 +97,7 @@ describe('narrowing a trusted account', () => {
     const transport = renderForm();
     await pickAccount(user, 'Linear');
     await user.click(await screen.findByRole('combobox', { name: 'Team (optional)' }));
-    await user.click(await screen.findByRole('option', { name: 'Borealis (BOR)' }));
+    await user.click(await screen.findByRole('option', { name: 'Borealis BOR' }));
     expect(transport.listConnectorAllowanceTeams).toHaveBeenCalledWith('c-linear', 'pip');
     await user.click(screen.getByRole('button', { name: 'Trust source' }));
     await waitFor(() =>
@@ -115,17 +113,22 @@ describe('narrowing a trusted account', () => {
     );
   });
 
-  it('checks a typed repo before sending it, as the reads compare it', async () => {
+  it('checks a typed repo under its field, and takes a pasted link', async () => {
     const user = userEvent.setup();
     const transport = renderForm();
     await pickAccount(user, 'GitHub');
-    await user.type(screen.getByLabelText('Repo (optional)'), 'not a repo');
+    const repo = screen.getByLabelText('Repo (optional)');
+    await user.type(repo, 'not a repo');
     await user.click(screen.getByRole('button', { name: 'Trust source' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a repo like owner/name.');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Enter a repo like owner/name, or paste its link.');
+    expect(repo).toHaveAttribute('aria-invalid', 'true');
+    expect(repo.getAttribute('aria-describedby')).toContain(alert.id);
     expect(transport.addTrustedSource).not.toHaveBeenCalled();
 
-    await user.clear(screen.getByLabelText('Repo (optional)'));
-    await user.type(screen.getByLabelText('Repo (optional)'), 'Acme/Garden');
+    await user.clear(repo);
+    await user.click(repo);
+    await user.paste('https://github.com/Acme/Garden.git');
     await user.click(screen.getByRole('button', { name: 'Trust source' }));
     await waitFor(() =>
       expect(transport.addTrustedSource).toHaveBeenCalledWith({
@@ -138,5 +141,79 @@ describe('narrowing a trusted account', () => {
         surface: 'settings',
       })
     );
+  });
+
+  it('takes a pasted Slack channel link as its ID', async () => {
+    const user = userEvent.setup();
+    const transport = renderForm();
+    await pickAccount(user, 'Slack');
+    expect(screen.getByTestId('trusted-source-scope')).toHaveTextContent(
+      'In Slack, open the channel’s details. The ID is at the bottom.'
+    );
+    await user.click(screen.getByLabelText('Channel ID (optional)'));
+    await user.paste('https://acme.slack.com/archives/C0123ABCDE');
+    await user.click(screen.getByRole('button', { name: 'Trust source' }));
+    await waitFor(() =>
+      expect(transport.addTrustedSource).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entry: expect.objectContaining({ scope: { kind: 'channel', value: 'C0123ABCDE' } }),
+        })
+      )
+    );
+  });
+
+  it('says why there is no team list: no reader, a failed read, or no teams', async () => {
+    const user = userEvent.setup();
+    const transport = renderForm();
+    vi.mocked(transport.getConnectorConnection).mockResolvedValueOnce({
+      connection: {
+        connectionId: 'c-linear',
+        toolkit: 'linear',
+        everyAgent: null,
+        readiness: { reason: null },
+      },
+      agents: [],
+    } as unknown as ConnectorConnectionDetail);
+    await pickAccount(user, 'Linear');
+    const field = await screen.findByTestId('trusted-source-scope');
+    expect(
+      await within(field).findByText(
+        'No agent can see this account’s teams, so trust the whole account.'
+      )
+    ).toBeInTheDocument();
+    // With no control, the label names nothing.
+    expect(within(field).getByText('Team (optional)')).not.toHaveAttribute('for');
+
+    vi.mocked(transport.listConnectorAllowanceTeams).mockRejectedValueOnce(new Error('down'));
+    await pickAccount(user, 'GitHub');
+    await pickAccount(user, 'Linear');
+    expect(await screen.findByText('Couldn’t load teams.')).toBeInTheDocument();
+    vi.mocked(transport.listConnectorAllowanceTeams).mockResolvedValueOnce({
+      connectionId: 'c-linear',
+      agentId: 'pip',
+      available: true,
+      teams: [],
+      nextCursor: null,
+    });
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('This account has no teams.')).toBeInTheDocument();
+  });
+
+  it('lists a narrowed account with who else can write in that one place', async () => {
+    renderForm([
+      {
+        id: 'ts_gggggggggg',
+        kind: 'connection',
+        connectionId: 'c-github',
+        toolkit: 'github',
+        scope: { kind: 'repo', value: 'acme/garden' },
+        addedAt: '2026-12-04T00:00:00.000Z',
+      },
+    ]);
+    const row = await screen.findByTestId('trusted-source-ts_gggggggggg');
+    expect(row).toHaveTextContent('GitHub · acme/garden');
+    expect(row).toHaveTextContent('Outside collaborators can push to a repo too.');
+    expect(row).toHaveTextContent('Issues, pull requests and comments still ask first.');
+    expect(row).not.toHaveTextContent('Shared teams and channels');
   });
 });

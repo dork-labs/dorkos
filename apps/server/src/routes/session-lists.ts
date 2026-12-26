@@ -33,6 +33,7 @@ import {
   sessionOriginResolvers,
 } from '../services/session/index.js';
 import { readableSessions, readerOfRequest } from './audit-reader.js';
+import { seatedChats, seatScopeOf } from '../lib/program-reach/program-reach.js';
 import type { SessionRouteDeps } from './sessions.js';
 
 /** The refusal a cursor another list or reader got answers with, as on every paged route. */
@@ -88,7 +89,17 @@ export function mountSessionListRoutes(router: Hono<ApiEnv>, deps: SessionRouteD
     const { sessions, warnings } = await aggregateSessionList({ runtimes, projectDir });
     // An agent lists agent work only, never a person's own chat (spec
     // `audit-trail` §3.4). Filtered before the page is cut, so the page is full.
-    const { items: page, nextCursor } = sessionListPage(readableSessions(facts, sessions), options);
+    // A key with `own` reach lists only the chats seated under it (DOR-5325).
+    const scope = seatScopeOf(facts);
+    const readable = readableSessions(facts, sessions);
+    const seated = scope
+      ? seatedChats(
+          scope,
+          readable.map((session) => session.id)
+        )
+      : undefined;
+    const listed = seated ? readable.filter((session) => seated.has(session.id)) : readable;
+    const { items: page, nextCursor } = sessionListPage(listed, options);
     // Overlay persisted settings (ADR-0260) through the ONE shared resolver that
     // `GET /:id` also uses, so the two endpoints cannot report different modes
     // for one session (DOR-463).

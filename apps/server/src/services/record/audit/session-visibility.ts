@@ -276,6 +276,8 @@ export function canReadSession(
   visibility: SessionVisibility,
   involvedBy?: SessionInvolvement
 ): boolean {
+  // A seat reader reads a chat by its seat alone (`readableSessionIds`), never by its class.
+  if (reader.kind === 'seat') return false;
   const row =
     typeof visibility === 'string'
       ? { visibility, participants: undefined }
@@ -297,6 +299,7 @@ export function readableSessionIds(
   const reserved = resolver?.reserved?.(sessionIds);
   if (reserved?.size) sessionIds = sessionIds.filter((id) => !reserved.has(id));
   if (reader.kind === 'owner') return new Set(sessionIds);
+  if (reader.kind === 'seat') return reader.scope.seated(sessionIds);
   const readable = new Set<string>();
   for (const [id, visibility] of readSessionVisibilities(sessionIds)) {
     if (canReadSession(reader, visibility)) readable.add(id);

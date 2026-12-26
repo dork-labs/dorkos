@@ -29,6 +29,12 @@ const VersionProvenanceSchema = z.object({
   savedBy: z.string().nullable(),
   /** The chat whose turn saved it, as a `dork:chat:` reference, or null for none. */
   chat: z.string().nullable(),
+  /**
+   * The room it counts for, as a `dork:room:` reference, or null for none. Absent on a version
+   * saved before this was kept. Any string is taken here, and the reference is checked when it
+   * is read: a strict pattern would let one bad value set the whole file aside.
+   */
+  room: z.string().nullable().optional(),
   /** Whether that turn had read words from outside the team. */
   readOutsideWords: z.boolean(),
   /** When it was saved, ISO 8601. */

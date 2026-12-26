@@ -101,6 +101,9 @@ describe('POST /:id/messages from an agent whose turn holds a network mark', () 
 
     const { carriedMarks: _dropped, ...unmarked } = launch;
     expect(await startedMayRaise('api-mark-dropped', unmarked)).toBe(true);
+
+    // A chat the person opens themselves starts clean, even while that agent's turn is marked.
+    expect(launcherTurnCeiling({ kind: 'person' }, {} as never)).toEqual({});
   });
 
   it('starts a clean chat from a clean turn, and it may raise', async () => {

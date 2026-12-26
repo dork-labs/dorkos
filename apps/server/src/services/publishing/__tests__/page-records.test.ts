@@ -71,6 +71,19 @@ describe('a pages.json the store cannot read as its own', () => {
   });
 });
 
+describe('the room on a version', () => {
+  it('is kept as written, absent or malformed, and sets no file aside', async () => {
+    const store = createPageRecordStore(home, () => AT);
+    const odd = saved(2);
+    await store.saveVersion('pg_1', saved(1));
+    await store.saveVersion('pg_1', { ...odd, provenance: { ...odd.provenance, room: 'odd' } });
+    const versions = (await store.get('pg_1'))?.versions;
+    expect(versions?.['1']).not.toHaveProperty('room');
+    expect(versions?.['2']?.room).toBe('odd');
+    expect(await readdir(folder)).toEqual(['pages.json']);
+  });
+});
+
 describe('writes made at once', () => {
   it('all land, each after the one before', async () => {
     const store = createPageRecordStore(home, () => AT);

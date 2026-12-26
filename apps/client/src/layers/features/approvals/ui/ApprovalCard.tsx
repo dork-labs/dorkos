@@ -1,9 +1,13 @@
 import { ApprovalStepUpNote } from './ApprovalStepUpNote';
 import { HookApprovalCard } from './HookApprovalCard';
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Lock } from 'lucide-react';
-import { approvalHeading, type PendingApproval } from '@dorkos/shared/approval-schemas';
+import {
+  approvalHeading,
+  OUTSIDE_WORDS_SUMMARY_NOTE,
+  type PendingApproval,
+} from '@dorkos/shared/approval-schemas';
 import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
 import { getPermissionArea, isFloorArea } from '@dorkos/shared/permissions';
 import { Badge, Button, RequestCode } from '@/layers/shared/ui';
@@ -15,9 +19,9 @@ import {
   formatTimeLeft,
   NETWORK_ALWAYS_ALLOW_LINE,
 } from '@/layers/features/ask';
-import { useConfig, useOnNetwork } from '@/layers/entities/config';
 import { PaidActionMarker } from '@/layers/entities/connectors';
 import { agentLabelFrom } from '../lib/agent-label';
+import { receiptFor, suggestionLine } from '../lib/answer-words';
 import { useGrantApproval, useDenyApproval } from '../model/use-approval-decision';
 import { useDismissSuggestion, useSuggestionDismissed } from '../model/use-dismiss-suggestion';
 import {
@@ -26,6 +30,9 @@ import {
   useRecordedApprovalDecision,
   type ApprovalDecision,
 } from '../model/settling-approvals';
+import { useChatCardNames, useSettledCard, type SettledCard } from '../model/use-settled-card';
+import { breakAtDots, SettingsLines } from './ApprovalDetailText';
+import { ApprovalMarkReasonLine } from './ApprovalMarkReasonLine';
 import { ApprovalMarketplaceSummary } from './ApprovalMarketplaceSummary';
 import { ApprovalServiceAction } from './ApprovalServiceAction';
 import { ApprovalSpendLine, SPEND_LIMIT_CODE, spendReceipt } from './ApprovalSpend';
@@ -69,33 +76,6 @@ const ANSWER_BUTTON = 'h-11 w-full px-2.5 text-xs md:h-7 md:w-auto';
 
 /** The line a floor-area card shows in place of Always allow. */
 export const FLOOR_AREA_LINE = 'Always allow isn’t offered here. This always needs your yes.';
-
-/**
- * The line a card suggesting Always allow shows: the true count, from the
- * server.
- *
- * @param count - One-time Allows for this agent and action in the last week.
- */
-function suggestionLine(count: number): string {
-  return `You’ve allowed this ${count} ${count === 1 ? 'time' : 'times'} this week.`;
-}
-
-/**
- * The receipt line after an answer.
- *
- * @param decision - What the person answered.
- * @param agentLabel - Who asked, as the card names them.
- * @param title - The action, as the card names it.
- */
-function receiptFor(
-  decision: NonNullable<ReturnType<typeof useRecordedApprovalDecision>>,
-  agentLabel: string,
-  title: string
-): string {
-  if (decision === 'granted-always') return `Always allowed for ${agentLabel}: ${title}`;
-  if (decision === 'spend-refused') return 'Not allowed';
-  return decision === 'granted' ? 'Allowed once' : 'Not allowed';
-}
 
 export interface ApprovalCardProps {
   /** The approval waiting on a decision. */
@@ -186,23 +166,36 @@ export interface ApprovalCardProps {
  * the service marks high risk, one line saying so (DOR-2504). That block takes the
  * summary's place: the summary says the same thing in one sentence for the
  * surfaces that have no card.
+ *
+ * ## Once it can be answered, nothing moves
+ *
+ * What arrives late can add a line above the answers, and a tap aimed at one
+ * would land on another. So the answers stay hidden, keeping their place, until
+ * everything late is in, and the card then holds still (`useSettledCard`).
  */
 export function ApprovalCard(props: ApprovalCardProps) {
-  const context = useConfig().data?.approvalAnswerContext;
-  // Stream and transcript cards are neutral. Server config classifies this
-  // browser without another list read replacing the arriving request.
-  const approval =
-    props.approval.answerNeedsStepUp === undefined && context
-      ? {
-          ...props.approval,
-          answerNeedsStepUp: context.answerNeedsStepUp,
-          answeringFrom: context.answeringFrom,
-        }
-      : props.approval;
-  return approval.capabilityId === 'harness.project_hooks' ? (
-    <HookApprovalCard {...props} approval={approval} />
+  // Keyed: a card settles once, for one approval.
+  const key = props.approval.approvalId;
+  return props.inChat && props.approval.markReason?.kind === 'reads' ? (
+    <NamedInChatCard key={key} {...props} />
   ) : (
-    <CapabilityApprovalCard {...props} approval={approval} />
+    <SettlingCard key={key} {...props} namesReady />
+  );
+}
+
+/** A chat's card whose reads have names to find in the person's own list. */
+function NamedInChatCard(props: ApprovalCardProps) {
+  const { approval, ready } = useChatCardNames(props.approval);
+  return <SettlingCard {...props} approval={approval} namesReady={ready} />;
+}
+
+/** The card, drawn from facts that hold still once it can be answered. */
+function SettlingCard({ namesReady, ...props }: ApprovalCardProps & { namesReady: boolean }) {
+  const facts = useSettledCard(props.approval, namesReady);
+  return facts.approval.capabilityId === 'harness.project_hooks' ? (
+    <HookApprovalCard {...props} {...facts} />
+  ) : (
+    <CapabilityApprovalCard {...props} {...facts} />
   );
 }
 
@@ -231,7 +224,13 @@ function waitsForServer(approval: PendingApproval, kind: ApprovalDecision): bool
   );
 }
 
-function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardProps) {
+function CapabilityApprovalCard({
+  approval,
+  onNetwork,
+  settled,
+  onDecided,
+  inChat,
+}: ApprovalCardProps & SettledCard) {
   const now = useNow(30_000);
   const grant = useGrantApproval();
   const deny = useDenyApproval();
@@ -285,13 +284,17 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
         : approval.marketplaceSummary
           ? `Review what’s in ${approval.marketplaceSummary.packages.map((pkg) => revealHiddenCharacters(JSON.stringify(pkg.name))).join(', ')}`
           : (approval.serviceAction?.actionName ?? approval.capabilityTitle);
+  // A card that says why it asks says it once: the note a package card's summary opens with goes.
+  const summary =
+    approval.markReason && approval.summary.startsWith(OUTSIDE_WORDS_SUMMARY_NOTE)
+      ? approval.summary.slice(OUTSIDE_WORDS_SUMMARY_NOTE.length)
+      : approval.summary;
   const areaLabel = approval.area ? (getPermissionArea(approval.area)?.label ?? null) : null;
   // A floor area never offers Always allow, and says why; every other reason it
   // is absent needs no sentence (see the component docblock).
   const floor = approval.area !== null && isFloorArea(approval.area);
   // From the network an answer is Allow once or Deny (DOR-2969): Always allow is
   // neither offered nor suggested, and one line says where it lives.
-  const onNetwork = useOnNetwork();
   const offersAlways = approval.alwaysOffered && !onNetwork && !approval.cannotAllow && !spend;
   const suggest =
     offersAlways && approval.suggestAlways === true && !suggestionDismissed && !decision;
@@ -434,10 +437,10 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
             it: its own block above already says everything the sentence would. */}
               {(!approval.serviceAction || approval.answerNeedsStepUp) &&
                 (approval.answerNeedsStepUp
-                  ? approval.summary
+                  ? summary
                   : approval.subject
                     ? approval.otherArguments
-                    : approval.summary) !== undefined && (
+                    : summary) !== undefined && (
                   <p
                     className={cn(
                       'text-muted-foreground mt-0.5 text-xs break-words',
@@ -451,10 +454,10 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                     )}
                   >
                     {approval.answerNeedsStepUp
-                      ? approval.summary
+                      ? summary
                       : approval.subject
                         ? approval.otherArguments
-                        : approval.summary}
+                        : summary}
                   </p>
                 )}
               {/* The one argument that IS the decision, shown whole (DOR-1698).
@@ -502,6 +505,14 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                 </p>
               )}
             </>
+          )}
+          {/* Why it asks, on every card outside text caused (spec `fewer-asks` §8.4). */}
+          {approval.markReason && (
+            <ApprovalMarkReasonLine
+              approval={approval}
+              reason={approval.markReason}
+              settled={settled}
+            />
           )}
           {/* One shape per width, never per name (DOR-5711): on a phone, who asked
           on one line and the time under it; from md up, one line, where only
@@ -570,8 +581,13 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
                   </button>
                 </p>
               )}
-              <ApprovalStepUpNote approval={approval} />
-              <AskCard.Actions className="w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center">
+              <ApprovalStepUpNote approval={approval} onNetwork={onNetwork} />
+              <AskCard.Actions
+                className={cn(
+                  'w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center',
+                  !settled && 'invisible'
+                )}
+              >
                 {/* A device on the network may only deny: the detail above stays, so the person sees what they refuse. */}
                 {!approval.cannotAllow && !onNetwork && (
                   <Button
@@ -678,42 +694,4 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
       </div>
     </motion.div>
   );
-}
-
-/**
- * A detail with a chance to wrap after every dot, so a long setting name on a
- * phone breaks between its parts (`runtimes.claudeCode.` then `projectAccounts`)
- * rather than mid-word (DOR-4775). Adds no characters, so a copy is the text.
- */
-function breakAtDots(text: string): ReactNode {
-  return text.split(/(?<=\.)/).flatMap((part, i) => (i === 0 ? [part] : [<wbr key={i} />, part]));
-}
-
-/** What the server ends a line a person must decide with (`config-patch-card.ts`). */
-const NEEDS_YOU_MARK = ' (needs you)';
-
-/**
- * A settings card's detail, one setting per block with a hanging indent, so a
- * long one that wraps on a phone sits under its own name and the next one
- * plainly starts fresh. The "(needs you)" mark never splits across lines.
- * Each block keeps its newline, so a copy is still the text (DOR-4775).
- */
-function SettingsLines({ detail }: { detail: string }) {
-  const lines = detail.split('\n');
-  return lines.map((line, i) => {
-    const marked = line.endsWith(NEEDS_YOU_MARK);
-    const text = marked ? line.slice(0, -NEEDS_YOU_MARK.length) : line;
-    return (
-      <span key={i} className="block pl-4 -indent-4">
-        {breakAtDots(text)}
-        {marked && (
-          <>
-            {' '}
-            <span className="whitespace-nowrap">{NEEDS_YOU_MARK.trim()}</span>
-          </>
-        )}
-        {i < lines.length - 1 && '\n'}
-      </span>
-    );
-  });
 }

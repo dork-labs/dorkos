@@ -185,28 +185,6 @@ function registerAppLifecycleOpenApi(registry: OpenAPIRegistry): void {
   });
 
   registry.registerPath({
-    method: 'post',
-    path: '/api/extensions/{id}/init-server',
-    operationId: 'extensions.init_server',
-    tags: TAGS,
-    summary: 'Start an extension’s server half',
-    description:
-      'The app asks this for every extension with a server half when a page loads. Asking again ' +
-      'is not a restart: one already running from the same source is left alone. The yes to run ' +
-      'code is checked here as everywhere server code starts. Refused from another device on ' +
-      'your network.',
-    request: { params: extensionIdParam },
-    responses: {
-      200: { description: 'Running', content: { 'application/json': { schema: OkSchema } } },
-      400: error(BAD_ID),
-      403: error(FROM_THE_NETWORK),
-      404: error(NO_SUCH),
-      500: error('`internal_error`: the server half could not be started; try again'),
-      502: error('`upstream_unavailable`: its server half did not start'),
-    },
-  });
-
-  registry.registerPath({
     method: 'delete',
     path: '/api/extensions/{id}/run-approval',
     operationId: 'extensions.revoke_run_approval',

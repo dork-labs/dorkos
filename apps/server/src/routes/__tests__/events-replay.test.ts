@@ -22,6 +22,13 @@ import { frontDoorReadAudience, type CallerPrincipal } from '../../lib/caller-pr
 import { tunnelManager } from '../../services/core/tunnel-manager.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { roomAudience } from '../../services/rooms/service/room-audience.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Keys here are from before the reach, which keep all chats (spec `send-to-an-agent` §8.5,
+// DOR-5325): this file pins each door's own answer to a key.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 const AGENT = { 'x-dorkos-agent': 'tok_revoked' };
 const operatorOnly = (principal: CallerPrincipal): boolean => principal.kind === 'operator';

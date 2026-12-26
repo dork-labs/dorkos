@@ -55,6 +55,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAdapterRoutes } from '../relay-adapters.js';
+import { relayConnectionWritesGroup } from './relay-connection-writes-group.js';
 import {
   chatRouteChangedRecorder,
   chatRouteRemovedRecorder,
@@ -196,7 +197,9 @@ describe('who the Activity feed says changed a connection or a chat route', () =
           recordChatRouteRemoved: chatRouteRemovedRecorder(activity),
           recordChatRouteChanged: chatRouteChangedRecorder(activity),
         }),
-        { path: '/api/relay', routes: createAdapterRoutes({ adapterManager, activity }) },
+        // Adding a connection is on the mount too, with its Activity row (DOR-4978).
+        relayConnectionWritesGroup(adapterManager, activity),
+        { path: '/api/relay', routes: createAdapterRoutes({ adapterManager }) },
       ])
     );
   });
