@@ -324,7 +324,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/sessions/:id/devtools/ingest',
       'POST /api/sessions/:id/devtools/recording',
       'POST /api/sessions/:id/fork',
-      'POST /api/sessions/:id/mcp-app/resource',
+      'POST /api/sessions/:sessionId/mcp-app/resource',
       'POST /api/sessions/:id/opened',
       'POST /api/sessions/:id/process/switch',
       'POST /api/sessions/:id/queue/:messageId/steer',

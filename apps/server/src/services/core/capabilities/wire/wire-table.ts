@@ -138,8 +138,13 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'config.set_default_agent',
   'templates.create',
   'templates.delete',
+  'workbench.check_frame_scripts',
+  'shapes.fork',
   'remote-access.close',
   'tunnel.close_tunnel',
+  'rooms.save_file',
+  'rooms.repair_files',
+  'sessions.read_app_resource',
 ]);
 
 /** What the home does with one call from an agent computer. */

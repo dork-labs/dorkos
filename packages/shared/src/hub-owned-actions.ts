@@ -85,9 +85,17 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['config.set_default_agent', 'settings'],
   ['templates.create', 'agent templates'],
   ['templates.delete', 'agent templates'],
+  ['shapes.fork', 'Shapes'],
   ['runs.clear_turn_usage', 'usage history'],
+  // What DorkOS recorded about a page it previewed: the hub's previews, as on its REST path.
+  ['workbench.check_frame_scripts', 'previews'],
   ['remote-access.close', 'remote access'],
   ['tunnel.close_tunnel', 'remote access'],
+  // A room's own copy of its files: an agent has a working copy, and brings work back by merging.
+  ['rooms.save_file', 'room files'],
+  ['rooms.repair_files', 'room files'],
+  // Opening a tool server for its app: the REST path is refused to agents on an agent computer.
+  ['sessions.read_app_resource', 'MCP servers'],
 ]);
 
 /**
@@ -110,6 +118,7 @@ export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
   'cloud.list_hosted_communities',
   'cloud.check_move_room',
   'cloud.get_move',
+  'cloud.get_account_link',
 ]);
 
 /** The facts about an action both lists are read against. */

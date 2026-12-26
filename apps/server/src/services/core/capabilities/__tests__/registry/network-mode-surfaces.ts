@@ -222,6 +222,13 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
   ],
   ['sessions.interrupt', 'lowers-power', 'post', '/api/sessions/{sessionId}/interrupt', 'person'],
   [
+    'sessions.read_app_resource',
+    'handler-rules',
+    'post',
+    '/api/sessions/{sessionId}/mcp-app/resource',
+    undefined,
+  ],
+  [
     'sessions.report_stream_health',
     'handler-rules',
     'post',
@@ -235,6 +242,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/sessions/{sessionId}/tasks/{taskId}',
     'person',
   ],
+  ['shapes.fork', 'handler-rules', 'post', '/api/shapes/{name}/fork', undefined],
   ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
   ['todos.change_as_person', 'person-held', 'patch', '/api/todos/{id}', 'person'],
   ['todos.change_promise', 'person-held', 'patch', '/api/todo-promises/{id}', 'person'],

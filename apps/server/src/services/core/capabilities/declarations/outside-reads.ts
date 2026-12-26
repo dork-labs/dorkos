@@ -42,6 +42,12 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.read_canvas_diff': 'outside',
   // A person's too: on a conflict it answers the file as an agent left it.
   'rooms.update_canvas_diff': 'outside',
+  // A person's too: each answers the last commit, or on a conflict who last touched the file,
+  // in an author's own words.
+  'rooms.save_file': 'outside',
+  'rooms.update_file': 'outside',
+  'rooms.delete_file': 'outside',
+  'rooms.create_file_from_attachment': 'outside',
   // ── Text a third party wrote ───────────────────────────────────────────────
   // A watch's label and its app's name are the mini app's words (one-wake §6.3, K4).
   'wakes.list': 'outside',
@@ -54,8 +60,11 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A source's listing, a newer version's disclosure and a held-back package's effects are
   // the package's own text (DOR-4978).
   'marketplace.browse': 'outside',
+  'marketplace.read_package': 'outside',
   'marketplace.check_updates': 'outside',
   'marketplace.list_held_back': 'outside',
+  // The full list behind a waiting package card quotes the package's own text (DOR-4978).
+  'approvals.get_full_detail': 'outside',
   // "Check now" answers the source's whole listing, as `marketplace.browse` does (DOR-4978).
   'marketplace.create_source_refresh': 'outside',
   // The provider's live catalog: service names and descriptions its publisher wrote.
@@ -97,6 +106,9 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A chat and the latest chats: titles, which a chat's own words may set (DOR-4978).
   'sessions.get': 'outside',
   'sessions.list_recent': 'outside',
+  'sessions.list': 'outside',
+  // An app a tool server wrote: that server's own page.
+  'sessions.read_app_resource': 'outside',
   // ── Files in a folder the caller names ─────────────────────────────────────
   // Any file's text inside it, a cloned repo's included; a doc's title too.
   'diff.baseline': 'outside',
