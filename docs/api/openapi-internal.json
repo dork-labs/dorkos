@@ -28668,21 +28668,19 @@
         "x-stability": "internal"
       },
       "put": {
-        "operationId": "extensions.set_project_settings",
         "tags": [
           "Extensions"
         ],
-        "summary": "Change a mini app’s settings for one project",
-        "description": "What `api.projectSettings.set()` calls: the only writer of a mini app’s per-project settings, which its server half can read and never write. The project must hold a copy of the mini app or have been reported by it. The value is any JSON, at most 16 KB. Recorded as written from the mini app’s page, with an Activity entry. From another device it waits until the person confirms it’s them (`428`). Only a person.",
+        "summary": "Change an extension’s settings for one project",
+        "description": "The only writer of an extension’s per-project settings (an autonomy dial lives here): the extension’s server half can read them and never write them. The project must hold a copy of the extension or have been reported by it. The value is any JSON, at most 16 KiB. Recorded as written from the extension's page, with an Activity entry. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]*$",
-              "description": "The extension’s id."
+              "description": "The extension id."
             },
             "required": true,
-            "description": "The extension’s id.",
+            "description": "The extension id.",
             "name": "id",
             "in": "path"
           }
@@ -28691,50 +28689,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "project": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Any folder inside the project."
-                  },
-                  "value": {
-                    "description": "Any JSON, at most 16 KB."
-                  }
-                },
-                "required": [
-                  "project"
-                ]
+                "$ref": "#/components/schemas/PutProjectSettingsRequest"
               }
             }
           }
         },
         "responses": {
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
           "204": {
-            "description": "Change a mini app’s settings for one project result"
+            "description": "Saved"
           },
           "400": {
-            "description": "`invalid_request`: the value is not JSON.\n\nSays:\n\n- `invalid_request` (`PROJECT_SETTINGS_NOT_JSON`): “Send project settings as plain JSON.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "description": "`invalid_request`: not `{ project, value }`, or the value is not JSON",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28744,7 +28709,7 @@
             }
           },
           "403": {
-            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`person_only`: not a person",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28754,27 +28719,7 @@
             }
           },
           "404": {
-            "description": "`not_found`: no such extension, it is not set up in that project, or the project went away.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `not_found` (`PROJECT_SETTINGS_NO_EXTENSION`): “No extension named {id}.”\n- `not_found` (`PROJECT_SETTINGS_PROJECT_GONE`): “That project is no longer available.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
+            "description": "`not_found`: no such extension, or it is not set up in that project",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28784,37 +28729,7 @@
             }
           },
           "413": {
-            "description": "`request_too_large`: the value is larger than 16 KB.\n\nSays:\n\n- `request_too_large` (`PROJECT_SETTINGS_TOO_LARGE`): “Keep project settings under 16 KB.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the settings could not be saved; try again.\n\nSays:\n\n- `internal_error` (`PROJECT_SETTINGS_SAVE_FAILED`): “Couldn’t save project settings. Try again.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "description": "`request_too_large`: the value is larger than 16 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28824,6 +28739,7 @@
             }
           }
         },
+        "operationId": "extensions.updateProjectSettings",
         "x-stability": "internal"
       }
     },
@@ -54115,6 +54031,19 @@
         },
         "required": [
           "accept"
+        ]
+      },
+      "PutProjectSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {}
+        },
+        "required": [
+          "project"
         ]
       },
       "StartWorkResponse": {

@@ -12561,10 +12561,10 @@ export interface paths {
          */
         get: operations["extensions.get_project_settings"];
         /**
-         * Change a mini app’s settings for one project
-         * @description What `api.projectSettings.set()` calls: the only writer of a mini app’s per-project settings, which its server half can read and never write. The project must hold a copy of the mini app or have been reported by it. The value is any JSON, at most 16 KB. Recorded as written from the mini app’s page, with an Activity entry. From another device it waits until the person confirms it’s them (`428`). Only a person.
+         * Change an extension’s settings for one project
+         * @description The only writer of an extension’s per-project settings (an autonomy dial lives here): the extension’s server half can read them and never write them. The project must hold a copy of the extension or have been reported by it. The value is any JSON, at most 16 KiB. Recorded as written from the extension's page, with an Activity entry. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.
          */
-        put: operations["extensions.set_project_settings"];
+        put: operations["extensions.updateProjectSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -23848,6 +23848,10 @@ export interface components {
         };
         DecisionOfferRequest: {
             accept: boolean;
+        };
+        PutProjectSettingsRequest: {
+            project: string;
+            value?: unknown;
         };
         StartWorkResponse: {
             sessionId: string;
@@ -105055,50 +105059,30 @@ export interface operations {
             };
         };
     };
-    "extensions.set_project_settings": {
+    "extensions.updateProjectSettings": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The extension’s id. */
+                /** @description The extension id. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: {
             content: {
-                "application/json": {
-                    /** @description Any folder inside the project. */
-                    project: string;
-                    /** @description Any JSON, at most 16 KB. */
-                    value?: unknown;
-                };
+                "application/json": components["schemas"]["PutProjectSettingsRequest"];
             };
         };
         responses: {
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description Change a mini app’s settings for one project result */
+            /** @description Saved */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /**
-             * @description `invalid_request`: the value is not JSON.
-             *
-             *     Says:
-             *
-             *     - `invalid_request` (`PROJECT_SETTINGS_NOT_JSON`): “Send project settings as plain JSON.”
-             */
+            /** @description `invalid_request`: not `{ project, value }`, or the value is not JSON */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -105107,23 +105091,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.
-             *
-             *     Says:
-             *
-             *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
-             */
+            /** @description `person_only`: not a person */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -105132,14 +105100,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /**
-             * @description `not_found`: no such extension, it is not set up in that project, or the project went away.
-             *
-             *     Says (each `{field}` is that request field, cut to 64 characters):
-             *
-             *     - `not_found` (`PROJECT_SETTINGS_NO_EXTENSION`): “No extension named {id}.”
-             *     - `not_found` (`PROJECT_SETTINGS_PROJECT_GONE`): “That project is no longer available.”
-             */
+            /** @description `not_found`: no such extension, or it is not set up in that project */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -105148,65 +105109,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `request_too_large`: the value is larger than 16 KB.
-             *
-             *     Says:
-             *
-             *     - `request_too_large` (`PROJECT_SETTINGS_TOO_LARGE`): “Keep project settings under 16 KB.”
-             */
+            /** @description `request_too_large`: the value is larger than 16 KiB */
             413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `internal_error`: the settings could not be saved; try again.
-             *
-             *     Says:
-             *
-             *     - `internal_error` (`PROJECT_SETTINGS_SAVE_FAILED`): “Couldn’t save project settings. Try again.”
-             */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
