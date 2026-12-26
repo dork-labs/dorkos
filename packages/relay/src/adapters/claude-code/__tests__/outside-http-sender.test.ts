@@ -4,6 +4,10 @@
  * held to the runtime's default, marked as an outsider's, its words defused,
  * and nothing in its payload shapes the turn or names who is talking.
  *
+ * `POST /api/relay/messages` no longer takes such a message for an agent's address
+ * (spec `send-to-an-agent` §12.2); the handler keeps these holds for any other path
+ * that delivers one, so they stay under test here.
+ *
  * The envelope carries what the server stamps on it (`sealTurnLimits`), so the
  * mark is read from the server's stamp, as it is in production.
  */

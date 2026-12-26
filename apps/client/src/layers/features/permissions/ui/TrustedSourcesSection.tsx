@@ -196,17 +196,25 @@ function TrustedSourceList() {
   );
 }
 
-/** The "Trusted sources" section: its heading, its one line, the list and the add control. */
-export function TrustedSourcesSection() {
+/**
+ * The "Trusted sources" section: its heading, its one line, the list and the add control.
+ *
+ * @param props.accountId - The connected account the add control starts on, from a card.
+ */
+export function TrustedSourcesSection({ accountId }: { accountId?: string | undefined }) {
   return (
-    <section className="space-y-2" data-testid="permission-trusted-sources">
+    <section
+      className="space-y-2"
+      data-section="trusted-sources"
+      data-testid="permission-trusted-sources"
+    >
       <h3 className="text-sm font-semibold">{TRUSTED_SOURCES_TITLE}</h3>
       <p className="text-muted-foreground text-sm">{TRUSTED_SOURCES_DESCRIPTION}</p>
       <FieldCard>
         <FieldCardContent className="space-y-4">
           <TrustedSourceList />
           <div className="pt-2">
-            <TrustedSourceAddForm />
+            <TrustedSourceAddForm key={accountId} accountId={accountId} />
           </div>
         </FieldCardContent>
       </FieldCard>

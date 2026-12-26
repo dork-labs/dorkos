@@ -104,6 +104,7 @@ import {
   projectComputerPlacementById,
 } from '../../routes/computer-placement.js';
 import { agentDoorDeps } from './agent-persona-deps.js';
+import { directSendDepsFor } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
@@ -323,6 +324,11 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       agentPauseDeps: { pauses: agentPauses },
       // A persona move finds its agent (DOR-4978); who may send to it directly (DOR-5314).
       ...agentDoorDeps(db, () => refs.meshCore),
+      ...directSendDepsFor(
+        db,
+        () => refs.meshCore,
+        chatTurnCapabilityDeps(() => refs.meshCore).chatTurnDeps
+      ), // agent.send and its runs (DOR-5319)
       // `approvals.withdraw`: an agent takes back its own waiting request (DOR-4586).
       approvalWithdrawDeps: { db },
       // `link.resolve`: what a `/r/<dork-uri>` link opens, for the caller (DOR-5046).

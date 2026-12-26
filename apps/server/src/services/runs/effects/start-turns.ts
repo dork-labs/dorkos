@@ -202,6 +202,16 @@ export class StartTurns implements HandedStarts {
   }
 
   /**
+   * Whether a run is a direct send whose caller's key no longer holds, as the
+   * space face answers it (`SpaceTurnPort.callerRevoked`).
+   *
+   * @param run - The run, `queued`.
+   */
+  callerRevoked(run: TurnRun): boolean {
+    return this.port()?.callerRevoked(run) === true;
+  }
+
+  /**
    * A chat's busy state may have ended: each protected run of it waiting
    * `chat_busy` is handed over again now, not at its backoff (T11b).
    *

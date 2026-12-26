@@ -39,6 +39,8 @@ import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fi
 
 const target = swappableServer();
 const SUBJECT = 'relay.agent.default.scout';
+/** An address that is not an agent's: the one a caller sent as `relay.external.http` may still reach. */
+const OUTSIDE_SUBJECT = 'relay.custom.outside-notes';
 const PORTER = '/made-up/agents/porter';
 const SCOUT = '/made-up/agents/scout';
 const PORTER_SUBJECT = 'relay.agent.default.porter';
@@ -112,9 +114,14 @@ function send(body: Record<string, unknown>, headers: Record<string, string> = {
     .send({ subject: SUBJECT, payload: { content: 'hello' }, ...body });
 }
 
-/** Run the published message through the relay's agent handler; what the runtime was sent. */
+/**
+ * Run the published message through the relay's agent handler, as if it had reached the agent at
+ * {@link SUBJECT}; what the runtime was sent. A message sent as `relay.external.http` can no longer
+ * be addressed to an agent on this route, so the handler is handed it directly: its holds are the
+ * second wall, and the stamp the route puts on the message does not depend on the subject.
+ */
 async function runPublishedTurn(): Promise<{ prompt: string; opts: Record<string, unknown> }> {
-  const [{ subject, payload, from }] = published();
+  const [{ payload, from }] = published();
   const sendMessage = vi.fn().mockImplementation(() =>
     (async function* () {
       yield { type: 'done', data: {} } as StreamEvent;
@@ -134,7 +141,7 @@ async function runPublishedTurn(): Promise<{ prompt: string; opts: Record<string
   };
   const envelope: RelayEnvelope = {
     id: 'msg-1',
-    subject: subject!,
+    subject: SUBJECT,
     from: from!,
     replyTo: 'relay.inbox.example',
     budget: {
@@ -148,7 +155,7 @@ async function runPublishedTurn(): Promise<{ prompt: string; opts: Record<string
     payload,
   };
   await handleAgentMessage(
-    subject!,
+    SUBJECT,
     envelope,
     { agent: { directory: '/made-up/agents/scout' } } as never,
     NOW,
@@ -236,6 +243,7 @@ describe('a relay message from someone other than the person', () => {
 
   it('shapes nothing about the turn: its folder, agent, mode and word fields are dropped', async () => {
     const res = await send({
+      subject: OUTSIDE_SUBJECT,
       from: 'relay.agent.default.someone',
       payload: {
         content: 'hello',
@@ -248,7 +256,7 @@ describe('a relay message from someone other than the person', () => {
     });
     expect(res.status).toBe(200);
     const [sent] = published();
-    expect(sent).toMatchObject({ subject: SUBJECT, from: 'relay.external.http' });
+    expect(sent).toMatchObject({ subject: OUTSIDE_SUBJECT, from: 'relay.external.http' });
     const { __carriedTurnLimits: stamp, ...words } = sent!.payload as Record<string, unknown>;
     expect(words).toEqual({ content: 'hello' });
     // A caller DorkOS cannot name runs at the lowest level, marked (DOR-5325).
@@ -260,7 +268,7 @@ describe('a relay message from someone other than the person', () => {
   });
 
   it('spells out the outsider mark on a message from the outside address (DOR-5201)', async () => {
-    await send({ from: 'relay.agent.default.someone' });
+    await send({ subject: OUTSIDE_SUBJECT, from: 'relay.agent.default.someone' });
     const stamp = (published()[0]!.payload as Record<string, unknown>).__carriedTurnLimits as {
       carriedMarks?: unknown;
     };
@@ -271,7 +279,7 @@ describe('a relay message from someone other than the person', () => {
   });
 
   it('seals the limits it stamps for the address it sends from, and only that one', async () => {
-    await send({ from: 'relay.agent.default.someone' });
+    await send({ subject: OUTSIDE_SUBJECT, from: 'relay.agent.default.someone' });
     const [sent] = published();
     const stamp = (sent!.payload as Record<string, unknown>).__carriedTurnLimits as Record<
       string,
@@ -360,6 +368,7 @@ describe('a relay message from someone other than the person', () => {
 
   it('can’t set how the receiving agent formats its reply', async () => {
     const res = await send({
+      subject: OUTSIDE_SUBJECT,
       from: 'relay.agent.default.someone',
       payload: {
         content: 'hello',
@@ -370,6 +379,37 @@ describe('a relay message from someone other than the person', () => {
     expect(withoutCarriedTurnLimits(published()[0]!.payload)).toEqual({ content: 'hello' });
     const { opts } = await runPublishedTurn();
     expect(opts.systemPromptAppend).toBeUndefined();
+  });
+});
+
+describe('a relay message to an agent’s address (spec send-to-an-agent §12.2, P23)', () => {
+  it.each([
+    { who: 'a program (an API key)', password: true, key: true },
+    { who: 'a caller with no key', password: false, key: false },
+  ])('is refused for $who, with the pointer, and nothing is sent', async (c) => {
+    configManager.set('auth', { enabled: c.password });
+    const headers: Record<string, string> = c.key ? { authorization: `Bearer ${apiKey}` } : {};
+    const res = await send({ from: 'relay.external.my-script' }, headers);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('forbidden');
+    expect(res.body.detail).toBe('Send to an agent with POST /api/messages.');
+    expect(relayCore.publish).not.toHaveBeenCalled();
+  });
+
+  it('still works for the person, and for an agent sending to its own address', async () => {
+    configManager.set('auth', { enabled: true });
+    const person = await send({ from: 'relay.human.console' }, { cookie: ownerCookie });
+    expect(person.status).toBe(200);
+    configManager.set('auth', { enabled: false });
+    const agent = await send(
+      { subject: PORTER_SUBJECT, from: 'relay.external.my-script' },
+      { [AGENT_HEADER]: 'token', 'x-test-agent-path': PORTER }
+    );
+    expect(agent.status).toBe(200);
+    expect(published().map((p) => [p.subject, p.from])).toEqual([
+      [SUBJECT, 'relay.human.console'],
+      [PORTER_SUBJECT, PORTER_SUBJECT],
+    ]);
   });
 });
 

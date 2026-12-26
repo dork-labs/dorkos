@@ -40,6 +40,7 @@
  *
  * @module http/api-chain
  */
+import { keyLevelGate } from '../lib/program-reach/key-level-gate.js';
 import { programReachGate } from '../middleware/program-reach-gate.js';
 import type { PeerCredential } from '../services/core/capabilities/context/caller.js';
 import type { HttpBindings } from '@hono/node-server';
@@ -274,6 +275,8 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
   app.use(enterAuditScope);
   // A key with `own` reach meets every chat door here, before any route (DOR-5325).
   app.use(programReachGate);
+  // Then its level, on the routes that can't ask a person (`key-level-gate.ts`).
+  app.use(keyLevelGate);
   app.use(async (c, next) => {
     const record = auditFallbackFor(c.req.method, rawUrl(c), c.get('auditScope'));
     if (record) {

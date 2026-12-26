@@ -3,6 +3,16 @@
  *
  * @module features/permissions/lib/trusted-sources-copy
  */
+import { TRUST_SOURCE_ACTION } from '@dorkos/shared/permissions';
+
+// Said when a source is confirmed too, so they live with the confirm's words.
+export {
+  OUTSIDE_WRITERS_CONNECTION,
+  OUTSIDE_WRITERS_HOST,
+  OUTSIDE_WRITERS_MCP,
+  REPO_SCOPE_COVERS,
+  SCOPE_OTHER_WRITERS,
+} from '@dorkos/shared/permissions';
 
 /** The section's heading. */
 export const TRUSTED_SOURCES_TITLE = 'Trusted sources';
@@ -23,9 +33,6 @@ export const TRUSTED_SOURCE_KIND_LABEL = {
   'local-path': 'Folder on this computer',
   'mcp-server': 'MCP server',
 } as const;
-
-/** An MCP server can hand back text from anyone. */
-export const OUTSIDE_WRITERS_MCP = 'An MCP server can return text other people wrote.';
 
 /** An MCP entry stored with no endpoint: it matches nothing. */
 export const MCP_ENTRY_UNBOUND = 'Added before addresses were checked. Remove it and add it again.';
@@ -78,13 +85,6 @@ export const MCP_ORIGIN_LABEL = {
   other: 'Settings outside DorkOS',
 } as const;
 
-/** A host or a code host's repos can take text from outside the team. */
-export const OUTSIDE_WRITERS_HOST = 'Public repos and pages accept text from anyone.';
-
-/** A connected account can take text from outside the team. */
-export const OUTSIDE_WRITERS_CONNECTION =
-  'Shared teams and channels in an app may include people outside your team.';
-
 /** The kind picker's accessible name. */
 export const TRUSTED_SOURCE_KIND_PICKER = 'Kind of source';
 
@@ -119,6 +119,9 @@ export const TRUSTED_SOURCE_SCOPE_LABEL = {
 /** The team picker's choice that narrows nothing. */
 export const TRUSTED_SOURCE_WHOLE_ACCOUNT = 'Whole account';
 
+/** The team picker opened from a card: nothing is picked for the person. */
+export const TRUSTED_SOURCE_SCOPE_PLACEHOLDER = 'Pick a team or the whole account';
+
 /** No agent can read the account, so its teams can't be listed. */
 export const TRUSTED_SOURCE_TEAMS_NO_READER =
   'No agent can see this account’s teams, so trust the whole account.';
@@ -132,17 +135,6 @@ export const TRUSTED_SOURCE_TEAMS_EMPTY = 'This account has no teams.';
 /** Where to find a Slack channel's ID. */
 export const TRUSTED_SOURCE_SLACK_CHANNEL_HELP =
   'In Slack, open the channel’s details. The ID is at the bottom.';
-
-/** Who else can write in a narrowed place. A Security Must: said plainly. */
-export const SCOPE_OTHER_WRITERS = {
-  linear: 'Guests and apps that file issues, like support tools, can write in a team too.',
-  github: 'Outside collaborators can push to a repo too.',
-  slack: 'Guests and people from other companies (Slack Connect) can post in a channel too.',
-} as const;
-
-/** What a narrowed repo covers. A Security Must: said plainly. */
-export const REPO_SCOPE_COVERS =
-  'Only code, commits and branches count. Issues, pull requests and comments still ask first.';
 
 /** A typed repo that isn't one. */
 export const TRUSTED_SOURCE_BAD_REPO = 'Enter a repo like owner/name, or paste its link.';
@@ -164,7 +156,7 @@ export const TRUSTED_SOURCE_PATH_LABEL = 'Owner or repo (optional)';
 export const TRUSTED_SOURCE_FOLDER_LABEL = 'Folder path';
 
 /** The add button. */
-export const TRUSTED_SOURCE_ADD = 'Trust source';
+export const TRUSTED_SOURCE_ADD = TRUST_SOURCE_ACTION;
 
 /** The remove button. */
 export const TRUSTED_SOURCE_REMOVE = 'Stop trusting';

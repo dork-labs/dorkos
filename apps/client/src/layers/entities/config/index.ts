@@ -9,6 +9,7 @@
 
 export { configKeys, CONFIG_STALE_TIME_MS } from './api/query-keys';
 export { useConfig } from './model/use-config';
+export { desktopUpdateInfo, installUpdateInfo } from './lib/install-update';
 export {
   useExperimentEnabledState,
   useSpacesEnabled,
