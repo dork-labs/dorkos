@@ -1,5 +1,5 @@
 /**
- * A person's yes to a mini app's code, its project settings and its saved data, by path and by id
+ * A person's yes to a mini app's code, and its saved data, by path and by id
  * (DOR-4978): the same bar, the same hold and the same refusals whichever door is used, and
  * nothing runs when what the person confirmed changed under the sheet. What each path answers in
  * full is covered beside its route (`routes/__tests__/extensions-load-approval.test.ts`,
@@ -29,12 +29,10 @@ import { extensionDoorRoutes } from './extension-doors-fixture.js';
 
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
 const COPY = { path: '/made-up/ext', version: '1.0.0', expectedDigest: 'digest-1' };
-const VALUE = { autonomy: 'always' };
 
 const target = swappableServer();
 let home: string;
 let digest: string;
-let root: string;
 let via: 'lan' | 'own-tunnel' | undefined;
 let sessionId: string | undefined;
 let broken: boolean;
@@ -47,18 +45,6 @@ const DOORS = {
     ['put', '/api/extensions/my-ext/run-approval', COPY],
     ['post', '/api/capabilities/extensions.approve_run/invoke', { id: 'my-ext', ...COPY }],
   ],
-  settings: [
-    [
-      'put',
-      '/api/extensions/my-ext/project-settings',
-      { project: '/made-up/project/src', value: VALUE },
-    ],
-    [
-      'post',
-      '/api/capabilities/extensions.set_project_settings/invoke',
-      { id: 'my-ext', project: '/made-up/project/src', value: VALUE },
-    ],
-  ],
 } as const;
 
 type Door = readonly [method: 'put' | 'post', url: string, body: object];
@@ -67,13 +53,11 @@ const call = ([method, url, body]: Door, headers: Record<string, string> = {}) =
     [method](url)
     .set({ Origin: ORIGIN, ...headers })
     .send(body);
-const savedSettings = () => fs.existsSync(path.join(home, 'extension-data', 'my-ext'));
 
 beforeEach(() => {
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ext-moved-doors-')));
   initConfigManager(home);
   digest = 'digest-1';
-  root = '/made-up/project';
   via = undefined;
   sessionId = 'made-up';
   broken = false;
@@ -104,8 +88,6 @@ beforeEach(() => {
           routes: extensionDoorRoutes(manager, {
             dorkHome: home,
             activity: { emit } as never,
-            resolveProject: async () => ({ root, name: 'project' }),
-            projectsOf: async () => [{ root: '/made-up/project' }, { root: '/made-up/other' }],
           }),
         },
         { path: '/api/step-up', routes: approvalConfirmationRoutes(ORIGIN) },
@@ -131,45 +113,36 @@ afterEach(() => {
 });
 
 describe('every door', () => {
-  it.each([...DOORS.approve, ...DOORS.settings])('refuses an agent on %s %s', async (...door) => {
+  it.each(DOORS.approve)('refuses an agent on %s %s', async (...door) => {
     const refused = await call(door, { 'x-dorkos-agent': 'made-up-agent' });
     expect(refused.status).toBe(403);
     expect(refused.body.code).toBe('person_only');
     expect(approveToRun).not.toHaveBeenCalled();
-    expect(savedSettings()).toBe(false);
   });
 
-  it.each([...DOORS.approve, ...DOORS.settings])(
-    'refuses the network on %s %s',
-    async (...door) => {
-      via = 'lan';
-      setTestOwner('owner');
-      const refused = await call(door);
-      expect(refused.status).toBe(403);
-      expect(refused.body.heldActionId).toBeUndefined();
-      expect(approveToRun).not.toHaveBeenCalled();
-      expect(savedSettings()).toBe(false);
-    }
-  );
+  it.each(DOORS.approve)('refuses the network on %s %s', async (...door) => {
+    via = 'lan';
+    setTestOwner('owner');
+    const refused = await call(door);
+    expect(refused.status).toBe(403);
+    expect(refused.body.heldActionId).toBeUndefined();
+    expect(approveToRun).not.toHaveBeenCalled();
+  });
 });
 
 describe('from another device with no signed-in session', () => {
-  it.each([...DOORS.approve, ...DOORS.settings])(
-    'holds nothing on %s %s and asks for a sign-in',
-    async (...door) => {
-      via = 'own-tunnel';
-      sessionId = undefined;
-      setTestOwner('owner');
-      const refused = await call(door);
-      expect(refused.status).toBe(403);
-      expect(refused.body).toMatchObject({
-        code: 'person_only',
-        detail: 'Sign in to DorkOS to decide an approval.',
-      });
-      expect(approveToRun).not.toHaveBeenCalled();
-      expect(savedSettings()).toBe(false);
-    }
-  );
+  it.each(DOORS.approve)('holds nothing on %s %s and asks for a sign-in', async (...door) => {
+    via = 'own-tunnel';
+    sessionId = undefined;
+    setTestOwner('owner');
+    const refused = await call(door);
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({
+      code: 'person_only',
+      detail: 'Sign in to DorkOS to decide an approval.',
+    });
+    expect(approveToRun).not.toHaveBeenCalled();
+  });
 });
 
 describe('a yes to its code', () => {
@@ -205,29 +178,6 @@ describe('a yes to its code', () => {
     expect(failed.body.detail).toBe('Couldn’t allow the extension. Try again.');
     expect(JSON.stringify(failed.body)).not.toContain('made-up-raw-marker');
   });
-});
-
-describe('its settings for one project', () => {
-  it.each(DOORS.settings)('saves at once at this computer on %s %s', async (...door) => {
-    setTestOwner('owner');
-    expect((await call(door)).status).toBe(door[0] === 'put' ? 204 : 200);
-    expect(savedSettings()).toBe(true);
-  });
-
-  it.each(DOORS.settings)(
-    'saves nothing when the folder moved project on %s %s',
-    async (...door) => {
-      via = 'own-tunnel';
-      setTestOwner('owner');
-      const held = await call(door);
-      expect(held.status).toBe(428);
-      root = '/made-up/other';
-      const refused = await finishApprovalForTest(target.server, held, ORIGIN);
-      expect(refused.status).toBe(404);
-      expect(refused.body).toMatchObject({ detail: 'That project is no longer available.' });
-      expect(savedSettings()).toBe(false);
-    }
-  );
 });
 
 describe('what it saved', () => {

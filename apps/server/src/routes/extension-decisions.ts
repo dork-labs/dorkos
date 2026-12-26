@@ -38,7 +38,6 @@ import {
 } from '@dorkos/shared/extension-decision-schemas';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { readActivityActor } from '../services/record/activity/activity-actor.js';
-import { recordSettingsChange } from '../services/extensions/inbox/settings-change-record.js';
 import { getExtensionInbox } from '../services/extensions/inbox/extension-inbox.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
@@ -61,6 +60,34 @@ export const DECISION_BAR: PersonBarCopy = {
 
 /** What a caller is told while the inbox is not up. */
 const INBOX_NOT_READY = 'The inbox isn’t ready yet. Try again in a moment.';
+
+/**
+ * Record that a person's "Yes" changed an extension's per-project settings.
+ *
+ * @param activity - The Activity feed, when the server has one.
+ * @param caller - The request's facts, for who acted.
+ * @param changed - What was changed.
+ */
+export async function recordSettingsChange(
+  activity: Pick<ActivityService, 'emit'> | undefined,
+  caller: Pick<RequestFacts, 'headers' | 'agentIdentity'>,
+  changed: { extensionId: string; extensionName: string; projectName: string }
+): Promise<void> {
+  if (!activity) return;
+  try {
+    await activity.emit({
+      ...readActivityActor(caller),
+      category: 'config',
+      eventType: 'config.extension_project_settings_updated',
+      resourceType: 'extension',
+      resourceId: changed.extensionId,
+      resourceLabel: changed.extensionName,
+      summary: `${changed.extensionName} settings for ${changed.projectName} changed`,
+    });
+  } catch (err) {
+    logger.warn('[Extensions] Could not record a project settings change', err);
+  }
+}
 
 /** What the `/api/extension-decisions` routes read. */
 export interface ExtensionDecisionsRouterDeps {
@@ -155,11 +182,7 @@ export function createExtensionDecisionsRoutes(
         const outcome = await inbox.answerOffer(id, body.data.accept);
         if (!outcome.ok) return decisionRefusal(outcome);
         if (outcome.settingsChanged)
-          await recordSettingsChange(
-            deps.activity,
-            readActivityActor(facts),
-            outcome.settingsChanged
-          );
+          await recordSettingsChange(deps.activity, facts, outcome.settingsChanged);
         return { status: 200, body: { message: outcome.message } };
       };
       if (grantsPower({ kind: body.data.accept ? 'offer-accept' : 'dismiss' })) {

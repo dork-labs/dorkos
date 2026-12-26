@@ -69,7 +69,6 @@ export function extensionPersonDoorDeps(
           personActor: personActivityActor,
           ...(stores && { dorkHome: stores.dorkHome, getCwd: stores.getCwd }),
           resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
-          projectsOf: (id) => projectRegistry.listForExtension(id),
           broadcastReloaded: broadcastExtensionReloaded,
           trustedSources: () => configManager.get('extensions').trustedSources ?? [],
           approvalRequestCode: (id) => approvalRequestCode(manager, id),
