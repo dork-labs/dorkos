@@ -21,9 +21,10 @@ import { httpReadsBody } from '../services/core/capabilities/declarations/http-r
  *
  * @param id - The capability's id, for the message.
  * @param http - Its HTTP surface.
+ * @param holds - Whether it holds a call for "Confirm it's you" (`confirmFirst`, `stepUpHold`).
  * @throws Naming what the declaration may not have.
  */
-export function assertHttpShape(id: string, http: HttpSurface): void {
+export function assertHttpShape(id: string, http: HttpSurface, holds = false): void {
   const fail = (why: string): never => {
     throw new Error(`Capability "${id}" ${why}.`);
   };
@@ -49,6 +50,16 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
     if (!HTTP_ROOM_CALLER_DOORS.includes(http.roomCallerDoor)) {
       fail('names a room caller door off the closed list');
     }
+  }
+  if (http.sessionReadGuard !== undefined) {
+    const filled = [...http.path.matchAll(/\{([^}]+)\}/g)].map(([, name]) => name!);
+    if (!filled.map((name) => http.params?.[name] ?? name).includes(http.sessionReadGuard)) {
+      fail('guards the chat it names, so its path fills that field');
+    }
+    // With no room caller (MCP, in-process) the handler refuses, so no door goes around the guard.
+    if (http.roomCaller === undefined) fail('guards the chat it names, so it asks for the caller');
+    // A held call runs from the confirming request, which the guard never sees.
+    if (holds) fail('guards the chat it names, so it holds no call');
   }
   if (http.callerFacts?.some((name) => !HTTP_CALLER_FACTS.includes(name))) {
     fail('asks for a caller fact off the closed list');

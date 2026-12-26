@@ -28,6 +28,7 @@ covers:
   - "fix(api): a capability's declared headers go out on every refusal its handler gives"
   - 'refactor(server): give package sources a caller bar of their own'
   - 'refactor(server): the shared mount pieces pass the import and person-bar checks'
+  - 'feat(api): a mounted chat route can ask who may read the chat first'
 ---
 
 ### Changed

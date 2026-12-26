@@ -410,7 +410,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
     );
   for (const capability of ordered) {
     const surface = capability.surfaces.http;
-    assertHttpShape(capability.id, surface);
+    assertHttpShape(capability.id, surface, !!(capability.confirmFirst ?? capability.stepUpHold));
     const path = surfacePath(surface);
     const key = routeKey(surface.method, path);
     const other = claimed.get(key);

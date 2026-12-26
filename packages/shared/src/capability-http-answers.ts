@@ -132,6 +132,12 @@ export interface HttpAnswerSurface {
   rateLimit?: HttpRateLimit;
   /** With `roomCaller`, the hand route's name the caller is resolved under. Absent, the room routes'. */
   roomCallerDoor?: HttpRoomCallerDoor;
+  /**
+   * With `roomCaller`, the input field whose path segment names a chat: a caller that may not read
+   * that chat gets the chat routes' own `404 session_not_found`, right after the prechecks and
+   * before anything else is asked, on this path and on `/invoke` alike. Never with a hold.
+   */
+  sessionReadGuard?: string;
   /** The answers about its caller the handler may read. See {@link HTTP_CALLER_FACTS}. */
   callerFacts?: readonly HttpCallerFact[];
   /**

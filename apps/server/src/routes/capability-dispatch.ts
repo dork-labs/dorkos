@@ -15,6 +15,7 @@
  * | The capability ran | the route's success status (`200` unless declared), or the declared one its handler picked (`http.successes`) |
  * | A person must approve first | `202`, the approval payload (not an error) |
  * | Its experiment is off (`http.experiment`), or a declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | the `/api` 404, or its problem (`503`, `404`, `409`), first |
+ * | The caller may not read the chat it names (`http.sessionReadGuard`) | the chat routes' `404`, `session_not_found` |
  * | Its own rate limit is spent (`http.rateLimit`) | `429` problem, `rate_limited` |
  * | A caller signed in as nobody where the gate asks for a sign-in (`http.signInFirst`) | the session gate's `401` |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
@@ -101,6 +102,7 @@ import { notificationEntitlement } from '../services/notifications/notification-
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { rateLimitAnswer } from './capability-rate-limit.js';
 import { doorPrecheck, signInFirstAnswer } from './capability-prechecks.js';
+import { sessionGuardAnswer } from './capability-session-guard.js';
 import { frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
@@ -238,8 +240,11 @@ export async function dispatchCapability(
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);
+  // A chat the caller may not read answers first of all, as the chat routes' guard did.
   const first =
-    rateLimitAnswer(c, registry, capability, facts) ?? signInFirstAnswer(c, http, facts);
+    sessionGuardAnswer(c, capability, dispatch, facts) ??
+    rateLimitAnswer(c, registry, capability, facts) ??
+    signInFirstAnswer(c, http, facts);
   if (first) return first;
   // Behind the permission writes' bar the network line comes first, so a write the network may not
   // reach (an Undo) says `not_from_network` to every network caller, whoever it is (DOR-4978).
