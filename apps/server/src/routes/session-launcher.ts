@@ -106,20 +106,26 @@ function callerBoundOf(
 const LIMITED_TURN_QUEUE_EDIT_MESSAGE =
   'A turn under limits can’t change a waiting message. Send a new message instead.';
 
+/** The refusal for a change to a waiting message from a key, or a caller DorkOS cannot name. */
+const OTHER_CALLER_QUEUE_EDIT_MESSAGE =
+  'Only the person or the chat’s own agent can change a waiting message. Send a new message instead.';
+
 /**
- * Why an agent may not change a message waiting in a chat right now, or `null`
+ * Why a caller may not change a message waiting in a chat right now, or `null`
  * when it may (DOR-5039). A waiting message runs with the limits it was queued
  * with, while a send carries its sender's limits ({@link launcherTurnCeiling}).
- * So an agent whose turns carry limits may not reword, move or remove one: it
- * sends a new message, which carries them. Moving and removing are held too,
- * because they change what runs in the person's name and when. A person is
- * never refused here.
+ * So a caller whose turns carry limits may not reword, move or remove one: it
+ * sends a new message, which carries them. That is an agent under limits, and
+ * always a program's key, whatever its level, and an unidentified caller.
+ * Moving and removing are held too, because they change what runs in the
+ * person's name and when. A person is never refused here.
  *
  * @param facts - The request's facts.
  */
 export function limitedTurnQueueRefusal(facts: RequestFacts): string | null {
   const launcher = sessionLauncherOf(facts);
-  if (launcher.kind !== 'agent') return null;
+  if (launcher.kind === 'person') return null;
+  if (launcher.kind !== 'agent') return OTHER_CALLER_QUEUE_EDIT_MESSAGE;
   const limits = launcherTurnCeiling(launcher, facts);
   return limits.permissionCeiling !== undefined || limits.carriedMarks
     ? LIMITED_TURN_QUEUE_EDIT_MESSAGE

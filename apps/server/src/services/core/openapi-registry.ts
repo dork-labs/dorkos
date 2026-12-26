@@ -949,11 +949,9 @@ registry.registerPath({
   summary: 'Edit or move a waiting message',
   description:
     "Changes a waiting message's words, its place in the queue, or both. A move names " +
-    'another message to land before or after rather than an index, because an index ' +
-    'means something different to every window the moment anybody else edits the ' +
-    'queue. The queue belongs to the SESSION: any client may edit any message on it, ' +
-    'whichever client enqueued it — except that a message another chat sent may be ' +
-    'moved but never reworded (409).',
+    'another message to land before or after rather than an index, because an index changes ' +
+    'whenever anybody else edits the queue. Any window the person has open may edit any ' +
+    'message, but one another chat sent may be moved, never reworded (409).',
   request: {
     params: z.object({ sessionId: z.string().uuid(), messageId: z.string() }),
     body: {
@@ -966,6 +964,7 @@ registry.registerPath({
       content: { 'application/json': { schema: UpdateQueuedMessageResponseSchema } },
     },
     400: problemResponse('Invalid ids, or a body that asks for no change'),
+    403: problemResponse('Not the person or the chat’s own agent, or under limits'),
     404: problemResponse('No such message on this queue (dispatched, removed, or never here)'),
     409: problemResponse('The edit tried to reword a message another chat sent'),
   },
@@ -977,9 +976,8 @@ registry.registerPath({
   tags: ['Sessions'],
   summary: 'Remove a waiting message',
   description:
-    'Takes a waiting message off the queue; it will not run. Any client may remove any ' +
-    "message on the session's queue. A message another chat sent is marked not delivered, " +
-    'naming the person who removed it, so its sender sees why.',
+    'Takes a waiting message off the queue; it will not run. A message another chat sent is ' +
+    'marked not delivered, naming the person who removed it, so its sender sees why.',
   request: { params: z.object({ sessionId: z.string().uuid(), messageId: z.string() }) },
   responses: {
     200: {
@@ -987,6 +985,7 @@ registry.registerPath({
       content: { 'application/json': { schema: SessionQueueResponseSchema } },
     },
     400: problemResponse('Invalid ids'),
+    403: problemResponse('Not the person or the chat’s own agent, or under limits'),
     404: problemResponse('No such message on this queue'),
     409: problemResponse('The message is being sent into the running turn right now'),
   },
