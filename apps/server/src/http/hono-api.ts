@@ -523,7 +523,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // and the permissions group its PATCH, so the methods keep them apart. The agents group's
   // paths are all fixed words (`/current`, `/lookups`, `/create`), never an `:id`.
   if (deps.mcpOAuth) app.route('/api/agents/mcp-oauth', createMcpOAuthRoutes(deps.mcpOAuth));
-  // What the app's `/signed-in` page reads after any sign-in's callback.
+  // What the app's `/signed-in` page reads is on the mount; this is the group's place check.
   app.route('/api/sign-in-landings', createSignInLandingRoutes());
   if (deps.agents) app.route('/api/agents', createAgentsRoutes(deps.agents));
   // Two groups share this prefix with the runtime matrix (`capabilities.get`, a

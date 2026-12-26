@@ -103,6 +103,7 @@ import { auditTrail } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.js';
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
+import { createSignInLandingDomain } from '../sign-in-landing/sign-in-landing-capabilities.js';
 import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS } from '../cloud/cloud-read-capabilities.js';
@@ -472,6 +473,8 @@ export function composeDorkOsCapabilityRegistry(
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
   // themselves before the runtimes start.
   domains.push(runtimeReadsDomain, ...computerReadsDomains, projectsDomain, teamDomain);
+  // The page a sign-in ends on, on every server as its hand routes were (DOR-4978).
+  domains.push(createSignInLandingDomain());
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Where remote access stands, and its two closes, on every server as before (DOR-4978).
@@ -631,6 +634,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     ...computerReadsDomains,
     projectsDomain,
     teamDomain,
+    createSignInLandingDomain(),
     createLanAccessReadDomain(readLanAccessStatus),
     ...createRemoteAccessDomains(readRemoteAccessReport),
     turnControlDomain,

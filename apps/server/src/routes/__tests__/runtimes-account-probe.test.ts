@@ -5,7 +5,9 @@ import path from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
-import { createRuntimesRoutes } from '../runtimes.js';
+import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
+import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import type { AccountUsageStore } from '../../services/core/usage/account-usage-store.js';
@@ -14,9 +16,9 @@ import type { RuntimeAccount } from '../../services/core/usage/runtime-accounts.
 import { resetAccountProbeState } from '../../services/runtimes/claude-code/accounts/account-probe.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 
-const server = listeningServer(
-  honoGroupListener({ path: '/api/runtimes', routes: createRuntimesRoutes() })
-);
+// A capability the mount serves (`runtimes.check_account_usage`, DOR-4978).
+wireRuntimeSettingsDoors();
+const server = listeningServer(honoGroupListener(capabilityGroup(runtimeReadsDomain)));
 
 const usage = { runtime: 'claude-code', accountId: 'work', state: 'unknown' } as AccountUsage;
 

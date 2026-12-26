@@ -17,7 +17,6 @@ import { personBarPassed } from '../../services/core/capabilities/context/owner-
 import { createAgentInstructionsRoutes } from '../agent-instructions.js';
 import { createHarnessRoutes } from '../harness.js';
 import { createMarketplaceRoutes } from '../marketplace.js';
-import { createRuntimesRoutes } from '../runtimes.js';
 import {
   barParityHarness,
   barredCapability,
@@ -25,12 +24,14 @@ import {
   expectParity,
   type HandRoute,
 } from './bar-parity-harness.js';
+import { retiredRuntimeBars } from './retired-runtime-bars.js';
 
 const harnessRoutes = () => createHarnessRoutes({ dorkHome: '/nowhere' });
 const marketplace = () =>
   createMarketplaceRoutes({ dorkHome: '/nowhere', heldBackCards: {} } as never);
 const AT_MARKETPLACE = { at: '/api/marketplace', routes: marketplace } as const;
-const AT_RUNTIMES = { at: '/api/runtimes', routes: createRuntimesRoutes } as const;
+// The routes are capabilities now, so their own checks are written out for this test.
+const AT_RUNTIMES = { at: '/api/runtimes', routes: retiredRuntimeBars } as const;
 const AT_HARNESS = { at: '/api/harness', routes: harnessRoutes } as const;
 
 /** Each subject's hand route, and what it answers an agent and an API key with login on. */

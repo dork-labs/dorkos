@@ -6,10 +6,16 @@
 import { describe, it, expect, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { createSignInLandingRoutes } from '../sign-in-landings.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createSignInLandingDomain } from '../../services/core/sign-in-landing/sign-in-landing-capabilities.js';
 import { SignInLandingStore } from '../../services/core/sign-in-landing/sign-in-landings.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { SKIPPABLE_MIDDLEWARE, honoPath, mountedCapabilities } from '../capability-http.js';
+import { createSignInLandingRoutes } from '../sign-in-landings.js';
 
 // The `/api` chain reads config (login, the host allowlist); nothing is set.
 vi.mock('../../services/core/config-manager.js', () => ({
@@ -38,10 +44,19 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => {
 
 const fixtureTarget = swappableServer();
 
+/** Both doors, the page's own paths and `/invoke` by id, then the group's own check. */
+function doors(store: SignInLandingStore) {
+  const domain = createSignInLandingDomain(store);
+  const registry = composeRegistry([domain], { logger: noopLogger });
+  return honoGroupListener([
+    capabilityGroup(domain),
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+    { path: '/api/sign-in-landings', routes: createSignInLandingRoutes() },
+  ]);
+}
+
 function serve(store: SignInLandingStore) {
-  return fixtureTarget.mount(
-    honoGroupListener({ path: '/api/sign-in-landings', routes: createSignInLandingRoutes(store) })
-  );
+  return fixtureTarget.mount(doors(store));
 }
 
 describe('/api/sign-in-landings', () => {
@@ -101,6 +116,22 @@ describe('/api/sign-in-landings', () => {
     expect(JSON.stringify(res.body)).not.toContain('raw upstream detail');
   });
 
+  it('answers the same by id: the record, Try again, and a record that is gone', async () => {
+    const store = new SignInLandingStore();
+    const retry = vi.fn(async () => ({ kind: 'connected' as const }));
+    const id = store.record({ service: 'mcp', serviceName: 'Linear', connected: false, retry });
+    const server = serve(store);
+    const invoke = (capability: string, input: object) =>
+      request(server).post(`/api/capabilities/${capability}/invoke`).send(input);
+    expect((await invoke('sign-in-landings.get', { id })).body).toMatchObject({ id });
+    expect((await invoke('sign-in-landings.retry', { id })).body).toEqual({
+      kind: 'connected',
+    });
+    const none = await invoke('sign-in-landings.get', { id: 'nope' });
+    expect(none.status).toBe(404);
+    expect(none.body).toMatchObject({ code: 'expired', detail: 'This sign-in page expired.' });
+  });
+
   it('refuses managed remote access even with a session, on the routes themselves', async () => {
     // Every chain step passes (a loopback peer, a local Host, a person session);
     // the request is only marked as having come through the managed ingress, so
@@ -108,10 +139,7 @@ describe('/api/sign-in-landings', () => {
     const store = new SignInLandingStore();
     const retry = vi.fn(async () => ({ kind: 'connected' as const }));
     const id = store.record({ service: 'mcp', serviceName: 'Linear', connected: false, retry });
-    const listener = honoGroupListener({
-      path: '/api/sign-in-landings',
-      routes: createSignInLandingRoutes(store),
-    });
+    const listener = doors(store);
     const server = fixtureTarget.mount((req, res) => {
       markIngress(req, 'managed');
       listener(req, res);
@@ -123,8 +151,41 @@ describe('/api/sign-in-landings', () => {
       .post(`/api/sign-in-landings/${id}/retries`)
       .set('Cookie', PERSON_SESSION)
       .send({});
-    expect(read.status).toBe(403);
-    expect(again.status).toBe(403);
+    const byId = await request(server)
+      .post('/api/capabilities/sign-in-landings.retry/invoke')
+      .set('Cookie', PERSON_SESSION)
+      .send({ id });
+    // A path the group does not serve is refused too, not named as missing.
+    const unserved = await request(server)
+      .post(`/api/sign-in-landings/${id}/retry`)
+      .set('Cookie', PERSON_SESSION)
+      .send({});
+    for (const refused of [read, again, byId, unserved]) {
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({
+        code: 'operator_only',
+        detail: 'Open this on the computer DorkOS runs on.',
+      });
+    }
     expect(retry).not.toHaveBeenCalled();
+  });
+
+  it('has each door that skips the group’s check run the same one as its bar', () => {
+    const skips = Object.keys(SKIPPABLE_MIDDLEWARE)
+      .map((key) => key.split(' skips ALL ') as [string, string])
+      .filter(([, pattern]) => pattern.startsWith('/api/sign-in-landings'))
+      .map(([door]) => door);
+    const barred = mountedCapabilities()
+      .map((capability) => capability.surfaces.http!)
+      .filter((http) => http.path.startsWith('/api/sign-in-landings/'))
+      .map((http) => [
+        `${http.method.toUpperCase()} ${honoPath(http.path)}`,
+        http.callerBar,
+        http.placeSentence,
+      ]);
+    expect(barred).toEqual(
+      skips.map((door) => [door, 'place', 'Open this on the computer DorkOS runs on.'])
+    );
+    expect(skips).toHaveLength(2);
   });
 });

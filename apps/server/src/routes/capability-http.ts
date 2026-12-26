@@ -319,6 +319,13 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   // path no route serves, and its body rule is the chain's own, which runs before the mount.
   'GET /api/feedback/mine skips ALL /api/feedback/*':
     'The feedback catch-all answers only a path no route serves; its body rule runs in the chain, before the mount.',
+  // The page a sign-in ends on (DOR-4978): both doors declare the `place` bar.
+  ...Object.fromEntries(
+    ['GET /api/sign-in-landings/:id', 'POST /api/sign-in-landings/:id/retries'].map((door) => [
+      `${door} skips ALL /api/sign-in-landings/*`,
+      'Its `place` bar runs the same check, `isAtThisComputer`, in the same words, first.',
+    ])
+  ),
 });
 
 /**

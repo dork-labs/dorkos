@@ -73,7 +73,7 @@ vi.mock('../../services/runtimes/connect/credentials.js', async (orig) => {
   };
 });
 
-// Preserve LOGIN_RUNTIME_TYPES; mock the login action.
+// Mock the login action only.
 vi.mock('../../services/runtimes/connect/delegated-login.js', async (orig) => {
   const actual = await orig<typeof import('../../services/runtimes/connect/delegated-login.js')>();
   return { ...actual, delegateRuntimeLogin: vi.fn() };

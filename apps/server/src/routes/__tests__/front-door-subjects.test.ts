@@ -46,14 +46,15 @@ const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>>
   "a runtime's sign-in": {
     method: 'POST',
     at: '/api/runtimes',
-    url: '/made-up/login',
+    // Saving a runtime's key, which runs the same check as its sign-in did.
+    url: '/made-up/credential',
     routes: createRuntimesRoutes,
     agent: "Only the owner can change a runtime's sign-in, in the app.",
   },
   'model settings': {
-    method: 'PUT',
+    method: 'POST',
     at: '/api/runtimes',
-    url: '/doe/inference',
+    url: '/doe/credential',
     routes: createRuntimesRoutes,
     agent: 'Only the owner can change model settings.',
   },
