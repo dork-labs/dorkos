@@ -88,7 +88,10 @@ check 'moving a PM page out still counts' "privacy-telemetry apps/site/src/app/(
 # --- what an agent can call, read from the changed rows of the pin census ---
 census=apps/server/src/services/core/capabilities/__tests__/capability-pin-census.json
 # row <id> <tier> <mcp> [<area> [<audience>]]: one row as the census holds it.
-row() { printf '  "%s tier=%s area=%s audience=%s mcp=%s",' "$1" "$2" "${4:--}" "${5:--}" "$3"; }
+row() {
+  local id=$1 level=$2 mcp=$3 area=${4:--} audience=${5:--}
+  printf '  "%s tier=%s area=%s audience=%s mcp=%s",' "$id" "$level" "$area" "$audience" "$mcp"
+}
 # census_of <-|+><row>...: the hits of a patch of the census with those lines.
 census_of() {
   local patch='@@ -1,3 +1,3 @@
