@@ -23,7 +23,10 @@ import {
 } from '@dorkos/shared/marketplace-install-telemetry';
 import { bucketDuration } from '@dorkos/shared/telemetry-snapshot';
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
-import { getOrCreateTelemetryId, trackTelemetrySend } from '../../../lib/identity/telemetry-id.js';
+import {
+  getOrCreateTelemetryId,
+  sendUnderTelemetryId,
+} from '../../../lib/identity/telemetry-id.js';
 import type { DeliverTelemetry } from '../../telemetry/sink/telemetry-kinds.js';
 import {
   DIRECT_SOURCE_LABEL,
@@ -178,10 +181,11 @@ export function registerDorkosCommunityTelemetry(options: DorkosCommunityTelemet
       debug ? printDrop : undefined
     );
     if (!checked) return;
-    // Read right before the send: a person may have said no since boot.
-    if (!readLiveConsent(isConsentLive)) return;
-    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
-    await trackTelemetrySend(deliver('install', [checked]));
+    // A forget waits for a send under way, and this waits for a forget that is asking.
+    await sendUnderTelemetryId(installId, async () => {
+      // Read right before the send: a person may have said no since boot.
+      if (readLiveConsent(isConsentLive)) await deliver('install', [checked]);
+    });
   };
 
   registerTelemetryReporter(reporter);
