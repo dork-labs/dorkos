@@ -7,6 +7,8 @@ import { CONFIRM_FIRST_ROUTES, exportedHandler, unguardedWrites } from './front-
 import { HELD_WRITES } from '../../services/core/auth/step-up/front-door-openapi.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 import { patchSettingsCapability } from '../../services/core/config/settings-patch/settings-patch-capability.js';
+import { extensionSwitchCapabilities } from '../../services/extensions/http-capabilities/extension-switch-capabilities.js';
+import { extensionTrustCapabilities } from '../../services/extensions/http-capabilities/extension-trust-capabilities.js';
 
 const ROUTES = path.resolve(__dirname, '..');
 /** The groups DOR-4355 M3 held, each write route judged on its own. */
@@ -43,7 +45,6 @@ const M3_GROUPS = [
 const GROUPS = [
   'tunnel',
   'lan-access',
-  'extensions-trusted-sources',
   'cloud',
   'cloud-communities',
   'devices',
@@ -65,7 +66,6 @@ const EXCEPTIONS: Record<string, string> = {
   'tasks POST /:id/trigger':
     'Runs once under its existing owner bar without changing any lasting credits choice.',
   'tasks PATCH /runs/:id': 'Stops a run.',
-  'extensions-trusted-sources DELETE /trusted-sources': 'Removes trust.',
   'permissions DELETE /permissions/trusted-sources/:entryId': 'Removes trust.',
   'cloud DELETE /account-link': 'Removes the account link.',
   'session-relay-passkeys POST /registrations':
@@ -82,7 +82,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
-  'connector-providers DELETE /:provider/credential': 'Removes a saved provider key.',
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
@@ -91,7 +90,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/dev-links POST /dev-links/previews': 'Shows what a link would run; links nothing.',
   'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
   'marketplace/sources DELETE /sources': 'Removes a package source.',
-  'shapes POST /:name/fork': 'Copies a Shape to edit; applies nothing.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -120,7 +118,6 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions PUT /:id/settings/:key':
     'An extension’s own non-secret settings; its secrets are held separately.',
   'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
-  'extensions DELETE /:id/enabled': 'Turns an extension off.',
   'relay-adapters POST /bindings/:id/tests': 'Sends a test message on a saved chat route.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
@@ -191,7 +188,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
   'extensions-start-work.ts':
     'Starts one chat, capped from the network; grants nothing lasting (N).',
-  'extensions-step-up.ts': 'Moves an extension out; the moved copy is never re-trusted (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
   'read-cursors.ts': 'Moves a read marker (N).',
   'remote-communities.ts':
@@ -523,7 +519,6 @@ describe('front-door write census', () => {
   });
   it('documents every guarded census row with a 428 response', () => {
     const prefixes: Record<string, string> = {
-      'extensions-trusted-sources': '/api/extensions',
       'cloud-communities': '/api/cloud/communities',
       'session-relay-passkeys': '/api/session-relay/passkeys',
       // DOR-4355 M3: where each group is mounted.
@@ -639,6 +634,9 @@ describe('front-door write census', () => {
     // The general settings write is `config.update` on the capability mount (DOR-4978): its
     // `http.stepUp` setting hold is served by `runFrontDoorWrite` (`capability-step-up.ts`).
     expect(patchSettingsCapability.surfaces.http?.stepUp?.kind).toBe('setting');
+    // Turning a mini app on and trusting a code source, held the same way.
+    expect(extensionSwitchCapabilities[0].surfaces.http?.stepUp?.kind).toBe('setting');
+    expect(extensionTrustCapabilities[0].surfaces.http?.stepUp?.kind).toBe('setting');
     expect(callsFrom(parse('capability-step-up'), new Map())).toContain('runFrontDoorWrite');
     const auth = fs.readFileSync(path.join(ROUTES, '../http/better-auth.ts'), 'utf8');
     const authSource = ts.createSourceFile('auth', auth, ts.ScriptTarget.Latest, true);

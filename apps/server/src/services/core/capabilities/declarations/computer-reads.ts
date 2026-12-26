@@ -40,7 +40,10 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'computers.open_sign_in_window': 'local',
   'computers.start_chat': 'local',
   'computers.take_control': 'local',
+  'computers.return_control': 'local',
   'computers.send_input': 'local',
+  // Whether a framed page has DorkOS's scripts (DOR-4978): one of DorkOS's own fixed words.
+  'workbench.check_frame_scripts': 'local',
   // A person's room controls and removing dead letters (DOR-4978): each answers a count, a yes
   // or nothing, which DorkOS made; no agent reaches the dead-letter removal.
   'rooms.remove_member': 'local',
@@ -48,6 +51,9 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.halt_agent': 'local',
   'rooms.promote_hold': 'local',
   'relay.remove_dead_letters': 'local',
+  // Dealing with changes made to a room's files outside DorkOS: an action, a count and a commit
+  // id, and a person's alone.
+  'rooms.repair_files': 'local',
   // Where a room's work runs (DOR-4978): chat ids and agent names, and a person's alone.
   'rooms.list_agent_chats': 'local',
 };

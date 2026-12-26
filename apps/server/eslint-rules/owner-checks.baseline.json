@@ -310,6 +310,13 @@
       ]
     },
     "routes/cloud.ts": {
+      "accountOwner": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: link/unlink the DorkOS account"
+        }
+      ],
       "problemRefusalUnlessOwner": [
         {
           "class": "b",
@@ -318,13 +325,6 @@
         }
       ],
       "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: link/unlink the DorkOS account"
-        }
-      ],
-      "refuseUnlessAccountOwner": [
         {
           "class": "b",
           "n": 1,
@@ -413,15 +413,6 @@
           "class": "e",
           "n": 1,
           "reason": "who is calling, or names the owner: a mini app forwards a request as the owner"
-        }
-      ]
-    },
-    "routes/extensions-trusted-sources.ts": {
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: change trusted extension sources"
         }
       ]
     },

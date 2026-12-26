@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import { V1_ROUTES } from '@dork-labs/cloud-api';
 import { createCloudApiClient } from '@dork-labs/cloud-api/client';
+import { LINKED_FORGET_ENABLED } from '@dorkos/shared/telemetry-forget';
 
 import { INSTANCE_ID_FILENAME } from '../../../../lib/instance-id.js';
 import {
@@ -44,6 +45,8 @@ function depsWith(overrides: Partial<ForgetInstallDeps> = {}): ForgetInstallDeps
     linkSendsId: () => true,
     audit: vi.fn(),
     available: true,
+    // On, for the account path's own tests; off has its own block below.
+    linkedAvailable: true,
     fetchImpl: answering(202, { accepted: true }),
     now: () => new Date('2026-12-18T15:00:00.000Z'),
     ...overrides,
@@ -208,6 +211,49 @@ describe('forgetInstall', () => {
     const [a, b] = await Promise.all([forgetInstall(deps), forgetInstall(deps)]);
     expect(a).toEqual(b);
     expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('forgetInstall while linked computers can’t be forgotten (DOR-5797)', () => {
+  const off = { linkedAvailable: false };
+
+  it('follows the build’s switch when nothing overrides it', async () => {
+    const status = await forgetInstallStatus(depsWith({ linkedAvailable: undefined }));
+    expect(status.linkedAvailable).toBe(LINKED_FORGET_ENABLED);
+  });
+
+  it.each([
+    ['linked', 'linked'],
+    ['linked once, not now', 'none'],
+    ['waiting for approval', 'linking'],
+  ] as const)(
+    'refuses a computer that is %s, keeps its id and asks nobody',
+    async (_label, state) => {
+      const before = await getOrCreateTelemetryId(dorkHome);
+      await noteLinkCarriesTelemetryId(dorkHome, before);
+      await completeAccountLink(dorkHome, before);
+      const deps = depsWith({ ...off, linkState: () => state, hasLinkHistory: () => true });
+
+      expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+
+      expect(deps.askAccount).not.toHaveBeenCalled();
+      expect(deps.fetchImpl).not.toHaveBeenCalled();
+      expect(deps.audit).not.toHaveBeenCalled();
+      expect(await forgetInstallStatus(deps)).toMatchObject({
+        linkedAvailable: false,
+        forgottenAt: null,
+      });
+      resetTelemetryIdForTests();
+      expect(await getOrCreateTelemetryId(dorkHome)).toBe(before);
+    }
+  );
+
+  it('still forgets a computer that was never linked', async () => {
+    const before = await getOrCreateTelemetryId(dorkHome);
+    const deps = depsWith(off);
+    expect((await forgetInstall(deps)).ok).toBe(true);
+    expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await getOrCreateTelemetryId(dorkHome)).not.toBe(before);
   });
 });
 

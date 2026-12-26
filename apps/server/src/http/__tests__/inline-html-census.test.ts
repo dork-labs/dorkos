@@ -165,9 +165,9 @@ const REVIEWED: Record<string, { why: Why; note: string }> = {
     why: 'not-served',
     note: 'Returns an MCP app as JSON; the client renders it in a srcdoc sandbox.',
   },
-  'services/core/openapi-registry.ts': {
+  'services/core/runtime-doors/chat-doors/chat-app-resource-capability.ts': {
     why: 'not-served',
-    note: 'Names text/html in a route description only.',
+    note: 'Names text/html in a description only; it answers JSON.',
   },
   'routes/test-control.ts': {
     why: 'test-runtime-only',

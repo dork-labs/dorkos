@@ -1,12 +1,11 @@
 /**
  * The route a PERSON uses to allow one extension to run its code inside the
- * DorkOS server process (DOR-516), and the one that takes that yes back. The
- * list the Activity inbox asks with (DOR-2517) is `extensions.list_pending_approvals`
+ * DorkOS server process (DOR-516). The list the Activity inbox asks with (DOR-2517) is `extensions.list_pending_approvals`
  * on the capability mount; this file hands it the request code. Approving stays a hand
  * route because a remote yes waits on "Confirm it's you"
- * (`holdExtensionPowerChange`); revoking stays one for now (its path's verb is
- * an API-lint ratchet). "Not now" is a person-only capability the mount serves
- * behind the same person bar (`extensions.dismiss_approval`,
+ * (`holdExtensionPowerChange`). Taking the yes back and "Not now" are person-only
+ * capabilities the mount serves behind the same person bar
+ * (`extensions.revoke_run_approval`, `extensions.dismiss_approval`,
  * `services/extensions/http-capabilities/`, DOR-4978).
  *
  * The record they write is `extensions.approvedToRun` in `~/.dork/config.json`,
@@ -14,7 +13,7 @@
  * approval, and what the gate buys in each posture: see
  * `services/extensions/extension-load-policy.ts`.
  *
- * There is deliberately no MCP tool twin for these. Every other extension
+ * There is deliberately no MCP tool twin for any of them. Every other extension
  * operation has one; approving does not, because the agent surface is exactly the
  * surface that must not be able to approve its own code. "Not now" has none
  * either: it answers the same consent question, and an agent that could answer
@@ -43,7 +42,10 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { logger } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';
-import { readActivityActor } from '../services/record/activity/activity-actor.js';
+import {
+  personActivityActor,
+  readActivityActor,
+} from '../services/record/activity/activity-actor.js';
 import { broadcastExtensionReloaded } from './extensions.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import { APPROVAL_BAR } from '../services/extensions/http-capabilities/extension-door-words.js';
@@ -70,6 +72,7 @@ export function extensionPersonDoorDeps(
         extensionPersonDeps: {
           manager,
           activity,
+          personActor: personActivityActor,
           ...(dorkHome !== undefined && { dorkHome }),
           resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
           broadcastReloaded: broadcastExtensionReloaded,
@@ -121,8 +124,8 @@ const SEND_SHOWN = 'Send the path and version of the extension you were shown.';
 const CHANGED = 'This extension changed since you saw it. Nothing was turned on.';
 
 /**
- * Mount the approve and revoke routes, and the list of extensions waiting for
- * a yes, onto the extensions router.
+ * Mount the approve route, and "Allow all" for a plugin's set, onto the
+ * extensions router.
  *
  * @param router - The extensions router to mount onto.
  * @param extensionManager - ExtensionManager instance for lifecycle operations.
@@ -259,45 +262,8 @@ export function registerExtensionApprovalRoutes(
     }
   });
 
-  // DELETE /api/extensions/:id/run-approval -- Withdraw that approval and stop the
-  // extension's server-side code immediately.
-  router.delete('/:id/run-approval', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!safeExtId.test(id)) return invalidId(c);
-      const refused = refusedNotAPerson(c, APPROVAL_BAR);
-      if (refused) return refused;
-
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-      if (record.origin === 'core') {
-        return problem(c, 'conflict', { detail: `${id} ships with DorkOS. Turn it off instead.` });
-      }
-
-      const extension = await extensionManager.revokeRunApproval(id);
-      if (!extension) return noSuchExtension(c, id);
-
-      await activity?.emit({
-        // Always the person — the bar above refuses any caller naming itself an
-        // agent — and read from the caller anyway, so every Activity entry on
-        // this router derives who acted rather than asserting it (DOR-1801).
-        ...readActivityActor(honoRequestFacts(c)),
-        category: 'config',
-        eventType: 'config.extension_updated',
-        resourceType: 'extension',
-        resourceId: id,
-        resourceLabel: extension.manifest.name,
-        summary: `Stopped ${extension.manifest.name} from running code inside DorkOS`,
-      });
-
-      broadcastExtensionReloaded([id]);
-
-      return c.json({ extension });
-    } catch (err) {
-      logger.error(`[Extensions] Failed to revoke approval for ${id}`, err);
-      return problem(c, 'internal_error', { detail: 'Couldn’t stop the extension. Try again.' });
-    }
-  });
+  // DELETE /api/extensions/:id/run-approval is `extensions.revoke_run_approval` on the
+  // capability mount (DOR-4978).
 
   // "Allow all" for a plugin's extensions, behind this same bar (DOR-3583).
   registerExtensionApprovalSetRoutes(router, extensionManager, APPROVAL_BAR, activity);

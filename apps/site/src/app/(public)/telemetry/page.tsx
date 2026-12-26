@@ -58,7 +58,7 @@ export default function TelemetryPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Telemetry</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 23, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 26, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. From version 0.148.0, the builds we publish share
             a little anonymous data by default, after telling you first, so we can see roughly how
@@ -469,8 +469,7 @@ export default function TelemetryPage() {
             one: its usage events, daily pings and install counts. It never deletes feedback you
             sent, and it does not cover crash reports. It sends only the old id, only to dorkos.ai,
             and only when you press it. Deleting can take several days or more. It is not available
-            yet for a computer that is or was linked to a DorkOS account; deleting the account
-            removes that data.
+            yet for a computer that is or was linked to a DorkOS account.
           </p>
         </section>
 

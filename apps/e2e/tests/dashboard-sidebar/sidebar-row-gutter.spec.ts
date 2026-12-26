@@ -252,6 +252,37 @@ test.describe('SidebarRow — the reserved right gutter @smoke', { tag: SOLE_SID
     ).toBeGreaterThanOrEqual(7.5);
   });
 
+  for (const width of [1280, 390]) {
+    test(`lines a group up with a one-to-one at ${width}, with Block Buddies on`, async ({
+      page,
+    }) => {
+      // The playground has no config to read, so the flag is the one the app
+      // remembers per device (`STORAGE_KEYS.BLOCK_BUDDIES_ON`).
+      await page.addInitScript(() => localStorage.setItem('dorkos-block-buddies-on', '1'));
+      await page.setViewportSize({ width, height: 844 });
+      await openShowcase(page);
+
+      const geometry = page.locator('[data-slot="sidebar-geometry-frame"]');
+      const group = geometry.locator('[data-slot="sidebar-geometry-sidebar-stack-row"]');
+      const solo = geometry.locator('[data-slot="sidebar-geometry-solo-row"]');
+      // Drawn, not still loading: an empty tile would line up too.
+      await expect(group.locator('[data-slot="avatar-view"] svg')).toHaveCount(2);
+      await expect(solo.locator('[data-slot="avatar-view"] svg')).toHaveCount(1);
+
+      const height = (row: Locator) => row.evaluate((node) => node.getBoundingClientRect().height);
+      expect(await height(group)).toBe(await height(solo));
+      const groupLabel = await box(group.getByText('Ana, Kai', { exact: true }));
+      const soloLabel = await box(solo.getByText('Ana', { exact: true }));
+      expect(groupLabel.x).toBeCloseTo(soloLabel.x, 1);
+
+      // The front face ends where the slot does, so the name keeps its gap.
+      const slot = await box(solo.locator('[data-slot="identity-avatar"]'));
+      const front = await box(group.locator('[data-slot="identity-avatar"]').last());
+      expect(front.x + front.width).toBeCloseTo(slot.x + slot.width, 1);
+      expect(front.width).toBeCloseTo(slot.width - 2, 1);
+    });
+  }
+
   test('keeps the gutter even when a caller passes padding of its own', async ({ page }) => {
     await openShowcase(page);
 

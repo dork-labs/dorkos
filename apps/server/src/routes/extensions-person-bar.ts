@@ -13,13 +13,16 @@
  *
  * | Route                                       | Writes                             |
  * | ------------------------------------------- | ---------------------------------- |
- * | `PUT /api/extensions/:id/enabled`           | `extensions.enabled` / `.disabled` |
- * | `DELETE /api/extensions/:id/enabled`        | `extensions.enabled` / `.disabled` |
+ * | `PUT …/:id/enabled` (mount)                 | `extensions.enabled` / `.disabled` |
+ * | `DELETE …/:id/enabled` (mount)              | `extensions.enabled` / `.disabled` |
  * | `PUT /api/extensions/:id/run-approval`      | `extensions.approvedToRun`         |
- * | `DELETE /api/extensions/:id/run-approval`   | `extensions.approvedToRun`         |
+ * | `DELETE …/:id/run-approval` (mount)         | `extensions.approvedToRun`         |
  * | `…/:id/dismiss-approval` (mount)            | `extensions.dismissedApprovals`    |
- * | `POST /api/extensions/trusted-sources`      | `extensions.trustedSources`        |
- * | `DELETE /api/extensions/trusted-sources`    | `extensions.trustedSources`        |
+ * | `POST …/trusted-sources` (mount)            | `extensions.trustedSources`        |
+ * | `DELETE …/trusted-sources` (mount)          | `extensions.trustedSources`        |
+ *
+ * The two trusted-source rows run it first inside the `front-door` bar
+ * (`lib/http/front-door-bar.ts`), which then asks for the owner at this computer.
  *
  * The `ExtensionManager` writes those leaves straight through `configManager`,
  * as a **purpose-built writer** is licensed to (`config-write.ts` argues the

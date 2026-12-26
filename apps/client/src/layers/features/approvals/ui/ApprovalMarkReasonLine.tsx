@@ -26,7 +26,7 @@ export function ApprovalMarkReasonLine({ approval, reason, settled }: ApprovalMa
     <p
       data-slot="approval-mark-reason"
       className={cn(
-        'text-muted-foreground mt-1.5 text-xs [overflow-wrap:anywhere]',
+        'text-muted-foreground mt-1.5 text-xs text-pretty [overflow-wrap:anywhere]',
         !settled && 'invisible'
       )}
     >
