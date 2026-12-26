@@ -1,12 +1,14 @@
 /**
  * An agent's setup, for a key with `own` reach and for a peer (spec
  * `send-to-an-agent` §8.7, DOR-5325), on a real server: the person's only on
- * every surface, with the files unchanged. A key with `all` reach and the agent
- * itself keep it.
+ * every surface, with the files unchanged. A key with `all` reach at Full
+ * autonomy and the agent itself keep it.
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { createDb } from '@dorkos/db';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { writeProgramKey } from '../program-keys.js';
 import {
@@ -77,7 +79,15 @@ beforeAll(async () => {
   server = await bootComposedServer();
   const dbPath = path.join(server.dorkHome, 'dork.db');
   await writeProgramKey(dbPath, 'made-up-own');
-  await writeProgramKey(dbPath, 'made-up-all', 'all');
+  await writeProgramKey(dbPath, 'made-up-all');
+  const db = createDb(dbPath);
+  db.$client
+    .prepare(
+      `INSERT INTO program_callers (key_id, level_json, words_trusted, reach, updated_at)
+       VALUES ('key-made-up-all', ?, 0, 'all', 'now')`
+    )
+    .run(JSON.stringify(PROGRAM_LEVELS['Full autonomy']));
+  db.$client.close();
   const seeded = await send('POST', '/api/test/seed-agent', {
     slot: 'shared',
     instance: `setup-${randomUUID().slice(0, 8)}`,

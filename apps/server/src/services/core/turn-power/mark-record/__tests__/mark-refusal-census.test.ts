@@ -137,8 +137,6 @@ const NOT_GATES: Record<string, string> = {
   'services/conversations/chat-messages/report-back/durable-report-back.ts':
     'stamps outside words on a report',
   'services/conversations/chat-messages/spin-off/facts.ts': 'computes what a start carries',
-  'services/conversations/chat-messages/spin-off/spin-off-clearing.ts':
-    'offers a card to start a spin-off unmarked; a no starts it marked, never refused',
   'services/rooms/handoff/seat-carry.ts': 'carries the drafting chat’s marks',
   'services/rooms/messages/room-entry-writer.ts': 'carries the mark onto the room row',
   'services/todos/todo-turn-power.ts': 'carries a to-do turn’s marks',

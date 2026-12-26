@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
+import { format } from 'prettier';
 import {
   readManifest,
   writeManifest,
@@ -120,6 +121,38 @@ describe('writeManifest', () => {
 
     const dorkContents = await fs.readdir(path.join(projectDir, '.dork'));
     expect(dorkContents).toEqual(['agent.json']);
+  });
+
+  // An agent can live in a repo that checks formatting in CI (DOR-3025).
+  it.each([
+    ['no capabilities', []],
+    ['short capabilities', ['review', 'test']],
+    ['capabilities too long for one line', Array.from({ length: 9 }, (_, i) => `capability-${i}`)],
+  ])('writes a file prettier would not change, first and on a save: %s', async (_case, list) => {
+    const projectDir = await makeTempDir();
+    const file = path.join(projectDir, '.dork', 'agent.json');
+    const manifest = makeManifest({
+      capabilities: list,
+      mcpServers: [
+        {
+          name: 'files',
+          enabled: false,
+          connection: { transport: 'stdio', command: 'npx', args: ['-y', ...list], env: {} },
+          addedAt: '2026-02-24T00:00:00.000Z',
+          addedBy: 'test-suite',
+        },
+      ],
+    });
+
+    await writeManifest(projectDir, manifest);
+    const first = await fs.readFile(file, 'utf-8');
+    expect(await format(first, { filepath: file })).toBe(first);
+
+    const saved = (await readManifest(projectDir))!;
+    expect(saved.capabilities).toEqual(list);
+    await writeManifest(projectDir, { ...saved, description: 'Changed' });
+    const second = await fs.readFile(file, 'utf-8');
+    expect(await format(second, { filepath: file })).toBe(second);
   });
 
   it('throws and writes nothing when the manifest fails schema validation', async () => {

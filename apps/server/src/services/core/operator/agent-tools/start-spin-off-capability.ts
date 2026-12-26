@@ -78,7 +78,9 @@ export const START_SPIN_OFF_DESCRIPTION =
   'your chats already holds the ticket or PR it is for, that chat comes back instead ' +
   '(see `claim`). The result ' +
   'has `link`, a ready markdown link to the chat: when you tell a person about it, use ' +
-  'that link, never the id. A start past a limit waits rather than being refused (up to ' +
+  'that link, never the id. Its `mark` is `carried` when your chat read words from outside ' +
+  'your team: the new chat starts at once, but counts as having read them too, so some of ' +
+  'its later steps ask a person. A start past a limit waits rather than being refused (up to ' +
   '45 minutes for a Claude program). The tool that lists running chats reports both limits. ' +
   'Do not restart the server.';
 
@@ -118,7 +120,6 @@ async function nativeCaller(deps: CapabilityDeps, context: CapabilityHandlerCont
     neverAsks,
     unattended,
     raisedCard: context.permissionAsked === true,
-    ...(context.signal ? { signal: context.signal } : {}),
     async assertCurrent() {
       await owner.assertCurrent();
       const now = owner.read();
@@ -148,7 +149,6 @@ function callerOf(context: CapabilityHandlerContext) {
     agentPath: identity.agentPath,
     // The gate's own view: a call that came through a card passes no Full on unnamed.
     raisedCard: context.permissionAsked === true,
-    ...(context.signal ? { signal: context.signal } : {}),
     ...(facts
       ? {
           runtime: facts.runtime ?? '',

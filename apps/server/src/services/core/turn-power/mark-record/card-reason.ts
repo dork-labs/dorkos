@@ -39,11 +39,7 @@ import {
 import { TRUSTED_CODE_HOSTS } from '@dorkos/shared/permissions';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import { logger } from '../../../../lib/logger.js';
-import {
-  chatReadSources as sourcesPassedOn,
-  firstIdOf,
-  turnLetOutsideTextThrough,
-} from '../chat-outside-words.js';
+import { firstIdOf, turnLetOutsideTextThrough } from '../chat-outside-words.js';
 import { trustedEntryNow } from './source-blocks.js';
 import { otherChatLetReadThrough } from './switch-reads.js';
 import { roomTurnReadOutsideWords } from '../outside-words.js';
@@ -201,23 +197,6 @@ export function markReasonOf(turn: MarkReasonTurn, teamWriteWhy?: unknown): Appr
     return turn.agentPath !== undefined && otherChatLetReadThrough(firstIdOf(quiet), turn.agentPath)
       ? { kind: 'other-chat' }
       : UNKNOWN;
-  } catch (err) {
-    logger.warn('[approvals] could not tell why a card asks; it says so', { err: String(err) });
-    return UNKNOWN;
-  }
-}
-
-/**
- * Why a card asking to start a chat without its launcher's mark asks: where the launching chat's
- * words came from, as a read of them passes it on (`chatReadSources` in `chat-outside-words.ts`).
- * A read its settings let through is not told apart there, so with one it is `unknown`. Never throws.
- *
- * @param launcher - The launching chat.
- */
-export function carriedMarkReason(launcher: string): ApprovalMarkReason {
-  try {
-    if (turnLetOutsideTextThrough(launcher, undefined)) return UNKNOWN;
-    return readsReason(sourcesPassedOn(launcher));
   } catch (err) {
     logger.warn('[approvals] could not tell why a card asks; it says so', { err: String(err) });
     return UNKNOWN;
