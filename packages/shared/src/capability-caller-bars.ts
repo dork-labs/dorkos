@@ -5,6 +5,7 @@
  * @module capability-caller-bars
  */
 export * from './capability-decision-subjects.js';
+export * from './capability-package-source.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -60,6 +61,10 @@ export * from './capability-decision-subjects.js';
  *   each refused in {@link DECISION_AUTHORITY_REFUSAL}. Its pass carries the posture it rests on,
  *   which the write records as who made it. A surface that is not a permission write names what it
  *   guards (`HttpSurface.decisionSubject`) and runs that hand route's own check instead.
+ * - `package-source`: who may change where packages come from (`lib/http/package-source-bar.ts`):
+ *   the function `/api/marketplace/sources` runs, for the declared write
+ *   (`HttpSurface.packageSourceWrite`): the person's session (`person_only`), then never an agent or
+ *   the holder of an approval token, then this computer (both `operator_only`).
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -72,7 +77,8 @@ export type HttpCallerBar =
   | 'person-at-this-computer'
   | 'front-door'
   | 'local-browser'
-  | 'decision-authority';
+  | 'decision-authority'
+  | 'package-source';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
@@ -94,7 +100,8 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
  * audience check reads the pass instead: the person bars ({@link runsPersonBar}),
- * `account-owner`, `person-at-this-computer`, `front-door`, `local-browser` and `decision-authority`.
+ * `account-owner`, `person-at-this-computer`, `front-door`, `local-browser`, `decision-authority`
+ * and `package-source`.
  *
  * @param bar - A capability's declared bar, if any.
  */
@@ -105,7 +112,8 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
     bar === 'person-at-this-computer' ||
     bar === 'front-door' ||
     bar === 'local-browser' ||
-    bar === 'decision-authority'
+    bar === 'decision-authority' ||
+    bar === 'package-source'
   );
 }
 
@@ -131,13 +139,8 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *   the front door.
  * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
  *   the `account-owner` bar, then the front door.
- * - `a reset of DorkOS`: starting one (`POST /api/admin/reset-tokens`): the front door, in one
- *   sentence whatever the reason.
  * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
  *   owner in person, `operator_only` in two sentences of its own.
- * - `adding a package source`, `removing a package source`: `/api/marketplace/sources`: an agent
- *   or an approval token `operator_only`, then the person's session (`person_only`), then this
- *   computer. No front-door check: it keeps the hand route's own, looser on a bearer with no owner.
  */
 export const FRONT_DOOR_SUBJECTS = [
   'remote access',
@@ -148,10 +151,7 @@ export const FRONT_DOOR_SUBJECTS = [
   'sign-in checks',
   "a runtime's sign-in",
   'model settings',
-  'a reset of DorkOS',
   'chatting from the web',
-  'adding a package source',
-  'removing a package source',
 ] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */

@@ -63,6 +63,7 @@ import { assessPersonAtThisComputer } from '../../../../../lib/http/person-at-th
 import { assessFrontDoor } from '../../../../../lib/http/front-door-bar.js';
 import { assessDecisionAuthority } from '../../../../../lib/http/decision-authority-bar.js';
 import { assessDecisionSubject } from '../../../../../lib/http/decision-subject-bar.js';
+import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
@@ -180,6 +181,7 @@ type Verdict =
   | 'front-door'
   | 'local-browser'
   | 'decision-authority'
+  | 'package-source'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -266,6 +268,11 @@ async function verdictOf(
       ? assessDecisionSubject(facts, http.decisionSubject)
       : assessDecisionAuthority(facts);
     return outcome.ok ? 'reached' : 'decision-authority';
+  }
+  // Where packages come from: with an owner, only the person's session, never a key.
+  if (http.callerBar === 'package-source') {
+    const refused = refuseUntrustedSourceWrite(keyFacts(http.method), http.packageSourceWrite!);
+    return refused ? 'package-source' : 'reached';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

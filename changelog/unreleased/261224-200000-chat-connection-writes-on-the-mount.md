@@ -26,6 +26,7 @@ covers:
   - 'refactor(api): a document capability gets its actor from the server'
   - 'refactor(api): a step-up hold may be bound to what the ask worked out'
   - "fix(api): a capability's declared headers go out on every refusal its handler gives"
+  - 'refactor(server): give package sources a caller bar of their own'
 ---
 
 ### Changed

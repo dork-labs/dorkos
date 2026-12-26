@@ -4,8 +4,9 @@
  *
  * Each subject is one refusal function: its hand routes' order, status, code and sentence for
  * every caller. A hand route that has not moved yet keeps its own copy of that order, and
- * `routes/__tests__/front-door-subjects.test.ts` holds the two together. Every function ends in `refuseFrontDoorChange` (`lib/caller-authority.ts`), but for a package
- * source, whose hand route asks for this computer in its place. Nothing is chosen
+ * `routes/__tests__/front-door-subjects.test.ts` holds the two together. Every function ends in
+ * `refuseFrontDoorChange` (`lib/caller-authority.ts`), `sign-in checks` with a session asked for
+ * after it. Nothing is chosen
  * from the request or the input; a subject not on the closed list (`FRONT_DOOR_SUBJECTS`) does
  * not compose.
  *
@@ -30,24 +31,11 @@ import {
   requireOperatorCookieUnderLogin,
 } from '../caller-authority.js';
 import { logger } from '../logger.js';
-import { notePersonSessionMissing } from '../person-without-session.js';
 import { assessAccountOwner } from './account-owner-bar.js';
-import { presentsAgentIdentity } from './agent-identity-header.js';
 import { assessPerson } from './person-bar.js';
-import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js';
 import { trustedCaller } from '../../services/core/capabilities/trusted-caller.js';
 import { OPERATOR_ONLY_CONFIG_ERROR } from '../../services/core/operator/config-write-policy.js';
-import {
-  isAtThisComputer,
-  isOnEncryptedConnection,
-  personSessionRequired,
-} from '../../services/core/auth/gate-policy.js';
-import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
-import {
-  describeMarketplaceSourceRefusal,
-  marketplaceSourceNeedsApp,
-  type MarketplaceSourceAction,
-} from '../../services/marketplace/sources/source-write-policy.js';
+import { isAtThisComputer, isOnEncryptedConnection } from '../../services/core/auth/gate-policy.js';
 
 /**
  * The bars a remote access action clears (`routes/remote-access.ts`), in this order: the cookie
@@ -170,32 +158,6 @@ function refuseWebChatChange(facts: RequestFacts): Problem | undefined {
   });
 }
 
-/**
- * Changing where packages come from (`/api/marketplace/sources`), in that route's order: a caller
- * that names no machine but lacks the person's session is told where in the app to do it, an agent
- * or an approval token is refused in the sentence written for a model, and the person changes it
- * only at this computer. It does not end in the front door: the hand route never asked it.
- *
- * @param facts - The real inbound request's facts.
- * @param action - Which write, for the sentence.
- * @returns The refusal's problem, or `undefined` when the caller may go on.
- */
-function refusePackageSourceWrite(
-  facts: RequestFacts,
-  action: MarketplaceSourceAction
-): Problem | undefined {
-  const namesAMachine =
-    presentsAgentIdentity(facts) || facts.headers[APPROVAL_TOKEN_HEADER] !== undefined;
-  if (!namesAMachine && facts.user?.credential !== 'cookie' && personSessionRequired(facts)) {
-    if (!facts.user) notePersonSessionMissing(facts);
-    return problemBody('person_only', { detail: marketplaceSourceNeedsApp(action) });
-  }
-  if (!resolveDecisionAuthority(readCallerAuthority(facts)).allowed) {
-    return problemBody('operator_only', { detail: describeMarketplaceSourceRefusal(action) });
-  }
-  return refuseElsewhere(facts, 'Change where packages come from on the computer DorkOS runs on.');
-}
-
 /** Each subject's one refusal function. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
@@ -216,12 +178,7 @@ const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Probl
     refuseElsewhere(facts, 'Model setup is only available on this computer.') ??
     assessAccountOwner(facts, MODEL_COPY) ??
     refuseAtTheFrontDoor(facts, 'model settings'),
-  'a reset of DorkOS': (facts) =>
-    refuseAtTheFrontDoor(facts, 'a reset of DorkOS') &&
-    problemBody('operator_only', { detail: 'Reset DorkOS in the app on the computer it runs on.' }),
   'chatting from the web': refuseWebChatChange,
-  'adding a package source': (facts) => refusePackageSourceWrite(facts, 'add'),
-  'removing a package source': (facts) => refusePackageSourceWrite(facts, 'remove'),
 };
 
 /**

@@ -51,7 +51,9 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'lib/http/decision-authority-bar.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
   // The same bar for a surface that names what it guards, each its hand route's own check.
   'lib/http/decision-subject-bar.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
-  'lib/http/front-door-bar.ts': ['requireOperatorCookieUnderLogin', 'personSessionRequired'],
+  'lib/http/front-door-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
+  // The package source routes' own check, run by them and by the mount.
+  'lib/http/package-source-bar.ts': ['personSessionRequired', 'readCallerAuthority'],
   'middleware/agent-execution-gate.ts': ['clearsTheAgentBar'],
   'routes/agents.ts': ['trustedCaller'],
   'routes/tasks.ts': ['clearsTheAgentBar'],
@@ -78,7 +80,7 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // A relay message's sender is the person's only on the chat route's own reading (DOR-5151).
   'routes/relay.ts': ['relayMessageSender'],
   'routes/relay-message-sender.ts': ['sessionLauncherOf', 'launcherTurnCeiling'],
-  'routes/marketplace/context.ts': ['trustedCaller', 'personSessionRequired'],
+  'routes/marketplace/context.ts': ['trustedCaller', 'refuseUntrustedSourceWrite'],
   // `PATCH /api/mesh/agents/:id` moved out of routes/mesh.ts with its bar (DOR-4355).
   'routes/mesh-agent-patch-http.ts': ['clearsTheAgentBar'],
   // A server for every agent runs in every session (DOR-3213, Security's M1).

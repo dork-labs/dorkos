@@ -185,7 +185,7 @@ describe('who declares a bar, and who mints its proof', () => {
         else if (
           /\.ts$/.test(name) &&
           // The decision-authority pass is defined in its own file, so only a call counts there.
-          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(|(?<!function )decisionAuthorityPassed\(/.test(
+          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(|packageSourcePassed\(|(?<!function )decisionAuthorityPassed\(/.test(
             readFileSync(file, 'utf8')
           )
         ) {
