@@ -28,10 +28,10 @@
  */
 import type {
   AgentRuntime,
+  LaunchFolders,
   MessageOpts,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
-import type { LaunchFolders } from '@dorkos/shared/session-folders';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { turnAgentOf } from '@dorkos/shared/agent-facts';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';

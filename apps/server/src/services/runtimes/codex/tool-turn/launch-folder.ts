@@ -10,7 +10,7 @@
  *
  * @module services/runtimes/codex/tool-turn/launch-folder
  */
-import type { LaunchFolders } from '@dorkos/shared/session-folders';
+import type { LaunchFolders } from '@dorkos/shared/agent-runtime';
 import type { CodexNativeSessionReader } from '../native-session-reader.js';
 import type { CodexSessionRegistry } from '../session-registry.js';
 import type { CodexThreadMap } from '../thread-map.js';

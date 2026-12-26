@@ -133,7 +133,7 @@ function blockedLeg(
  * @param member - The caller's member filter, built for this one list.
  * @returns The hidden tool names and the Blocked areas.
  */
-export function resolveToolVisibility(
+function resolveToolVisibility(
   agent: AgentPermissions | undefined,
   options: { inactive?: boolean },
   member: MemberListFilter
@@ -214,7 +214,7 @@ export function toolsHeldInAMarkedTurn(): string[] {
  * `agent-permissions` D15), so a hidden area is one the agent knows exists and
  * knows how to ask for.
  *
- * @param blockedAreas - From {@link resolveToolVisibility}.
+ * @param blockedAreas - From {@link resolveToolVisibilityFor}.
  */
 export function renderBlockedAreaLines(blockedAreas: readonly PermissionAreaId[]): string {
   return blockedAreas

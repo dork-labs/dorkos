@@ -1274,7 +1274,6 @@
     "[\"exports\",\"apps/server/src/services/core/auth/setup-code.ts\",[\"SETUP_CODE_TTL_MS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/core/auth/step-up/step-up-holds.ts\",[\"parseLocalStepUpStatement\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/core/auth/step-up/step-up-holds.ts\",[\"stepUpActionHash\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"apps/server/src/services/core/capabilities/catalog/tool-visibility.ts\",[\"resolveToolVisibility\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/core/capabilities/cloud-authority.ts\",[\"CLOUD_AUTHORITY_VERBS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/core/capabilities/extension-contribution.ts\",[\"EXTENSION_DISPLAY_NAME_MAX\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/core/capabilities/extension-contribution.ts\",[\"EXTENSION_MCP_TOOL_NAME_MAX\",\"\",\"\",\"\"]]": 1,

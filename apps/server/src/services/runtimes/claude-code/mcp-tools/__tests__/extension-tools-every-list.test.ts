@@ -64,7 +64,7 @@ import {
 import { ApprovalService } from '../../../../core/approvals/index.js';
 import { eventFanOut } from '../../../../core/event-fan-out.js';
 import { permissionActions } from '../../../../core/permissions/index.js';
-import { resolveToolVisibility } from '../../../../core/capabilities/catalog/tool-visibility.js';
+import { resolveToolVisibilityFor } from '../../../../core/capabilities/catalog/tool-visibility.js';
 import { agentToolsTestServer } from '../../../connector-mcp/__tests__/agent-tools-test-server.js';
 import {
   startConnectorRuntimeMcpListener,
@@ -86,9 +86,6 @@ import {
   RunningExtensionTools,
 } from '../../../../extensions/agent-tools/tool-binding.js';
 import { getOpenCall, type OpenCall } from '../../../../extensions/agent-tools/open-calls.js';
-
-/** Shows every action: these rows are about Blocked, and a Mac's member sees all (member-checks §7.4). */
-const SEES_ALL = { kind: 'member', sees: () => true } as const;
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -331,12 +328,12 @@ describe('extension tools reach and leave the Codex and OpenCode list (DOR-2685)
       },
       serverFactory: () => new McpServer({ name: 'connections', version: '1.0.0' }),
       // As the composition root does: visibility read fresh for this request.
-      agentServerFactory: (verified) =>
+      agentServerFactory: async (verified) =>
         agentToolsTestServer(
           registry,
           verified,
           identity,
-          resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames
+          (await resolveToolVisibilityFor('/agents/a', {}, {})).hiddenToolNames
         ),
     });
     listeners.push(listener);
@@ -382,7 +379,7 @@ describe('an agent whose Extension tools are Blocked (DOR-2685)', () => {
     // tool-list builders.
     const contributed = registry.contribute(fixtureContribution(ran));
     if (!contributed.ok) throw new Error(contributed.reason);
-    const hidden = resolveToolVisibility(agent, {}, SEES_ALL).hiddenToolNames;
+    const hidden = (await resolveToolVisibilityFor('/agents/a', {}, {})).hiddenToolNames;
     for (const name of FIXTURE_TOOLS) expect(hidden.has(name)).toBe(true);
 
     expect(extNames(await inSessionList(registry, hidden))).toEqual([]);

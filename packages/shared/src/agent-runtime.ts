@@ -29,6 +29,8 @@ import type { ProcessCapacity } from './running-chats.js';
 import type { SessionFolders } from './session-folders.js';
 import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
 
+export type { LaunchFolders } from './session-folders.js';
+
 /**
  * The message-delivery vocabulary of the runtime contract, re-exported here so
  * an adapter reads its whole contract from one module.
@@ -46,8 +48,7 @@ export type {
 
 /**
  * The stop vocabulary of the runtime contract, re-exported here for the same
- * reason the delivery one is: an adapter reads its whole contract from one
- * module.
+ * reason the delivery one is: one module holds the whole contract.
  *
  * Defined once as Zod in `schemas.js` — the receipt is a wire type as well as a
  * contract type (it rides the interrupt and stop-task routes).

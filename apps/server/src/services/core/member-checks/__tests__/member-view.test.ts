@@ -25,7 +25,6 @@ import {
 import { registerCapabilitiesResource } from '../../mcp-resources/capabilities-resource.js';
 import { permissionActions } from '../../permissions/index.js';
 import {
-  capabilityListFilter,
   composeRegistry,
   defineCapability,
   initPermissionGate,
@@ -34,10 +33,7 @@ import {
   type CapabilityCallerFacts,
   type CapabilityInvocationContext,
 } from '../../capabilities/index.js';
-import {
-  resolveToolVisibility,
-  resolveToolVisibilityFor,
-} from '../../capabilities/catalog/tool-visibility.js';
+import { resolveToolVisibilityFor } from '../../capabilities/catalog/tool-visibility.js';
 import { z } from 'zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -365,14 +361,10 @@ describe('the tool lists a member is shown', () => {
     });
   }
 
-  it('hides nothing where the gate does not run', () => {
+  it('hides nothing where the gate does not run', async () => {
     setMemberDirectory(AS_MEMBER());
     env.DORKOS_SERVER_ROLE = 'agent-computer';
-    const visibility = resolveToolVisibility(
-      undefined,
-      {},
-      capabilityListFilter({ identity: AGENT })
-    );
+    const visibility = await resolveToolVisibilityFor(undefined, {}, { identity: AGENT });
     expect(visibility.hiddenToolNames.size).toBe(0);
   });
 });
@@ -418,7 +410,7 @@ describe('on a Mac every list is what it was (V10)', () => {
   ];
 
   for (const kind of KINDS) {
-    it(`leaves every list and hash unchanged: ${kind.name}`, () => {
+    it(`leaves every list and hash unchanged: ${kind.name}`, async () => {
       setMemberDirectory(
         createPrivateSpaceDirectory({
           ownerAccountId: () => kind.owner,
@@ -430,7 +422,7 @@ describe('on a Mac every list is what it was (V10)', () => {
       const view = registry.catalogSeenBy(capabilityCaller(kind.facts));
       expect(view.catalogVersion).toBe(full.catalogVersion);
       expect(view.capabilities).toEqual(full.capabilities);
-      const visibility = resolveToolVisibility(undefined, {}, capabilityListFilter(kind.facts));
+      const visibility = await resolveToolVisibilityFor(undefined, {}, kind.facts);
       expect(visibility.hiddenToolNames.size).toBe(0);
     });
   }
