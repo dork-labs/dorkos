@@ -420,6 +420,7 @@ function invokeThroughRegistry(
     // Whose chats bound this caller: the registry's gate and the chat readers both ask it.
     ...(context?.seatScope ? { seatScope: context.seatScope } : {}),
     ...(context?.mcpServer ? { mcpServer: context.mcpServer } : {}),
+    ...(context?.keyWrites ? { keyWrites: context.keyWrites } : {}),
     // The home's proof of an agent computer (W12): dropped here, the wire table never ran.
     ...(context?.wireComputer ? { wireComputer: context.wireComputer } : {}),
     // The tools port's door to the call's inner tools, and an inner call's outer id (§5.11).

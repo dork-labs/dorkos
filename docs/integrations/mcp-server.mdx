@@ -122,6 +122,17 @@ Connecting lets a client work with DorkOS sessions, agents, scheduled tasks, mes
 
 Clients that use the local token, `MCP_API_KEY`, or a key set to **Its own chats** still see every tool in their list, but the ones about your other work answer `person_only`. [Authentication](#authentication) says how to give a client more.
 
+A personal API key changes only what its level allows:
+
+| Level         | Tools that change something                                                 |
+| ------------- | --------------------------------------------------------------------------- |
+| Read only     | Refused. A key with no level set counts as Read only                        |
+| Ask first     | You're asked each time                                                      |
+| Act           | They run. You're asked first for risky ones and for an agent's instructions |
+| Full autonomy | They run, within your permission settings                                   |
+
+A key can't change rooms at any level. An agent that connects with its own DorkOS token runs at its own level instead.
+
 The table below gives examples, not a complete inventory. Read-only resources also let clients browse sessions, agents, skills, and the capability catalog.
 
 | Domain              | Examples                                                                              |
