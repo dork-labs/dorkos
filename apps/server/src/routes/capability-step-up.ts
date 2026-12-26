@@ -16,7 +16,8 @@
  * a caller bar only the asking caller's kind tag. The confirming request runs the bar afresh
  * before anything about the hold (`admit`), its tag must match, and the call then runs with the
  * confirm's own pass and a confirmation for exactly that capability and that input, once. With
- * no owner account yet, the helpers run the call at once, as the hand routes did.
+ * no owner account yet, the helpers run the call at once, as the hand routes did. A statement that
+ * names what the ask worked out (`boundTo`) runs only while the server still reads the same.
  *
  * Only the HTTP mount reaches this file. An MCP surface never composes with `http.stepUp`, and an
  * in-process call reads the registry's refusal.
@@ -29,12 +30,14 @@ import type { HttpSuccessStatus, HttpSurface } from '@dorkos/shared/capabilities
 
 import type { ApiEnv } from '../http/api-chain.js';
 import type { RequestFacts } from '../http/request-facts.js';
+import type { DocChannelActor } from '../services/canvas/doc-channel/authorization.js';
 import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import {
   ConfirmFirstRequired,
   personConfirmedHash,
   type StepUpRequired,
 } from '../services/core/capabilities/index.js';
+import { stepUpBindingOf } from '../services/core/capabilities/context/hold-binding.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
 import type { CallerBarCheck, CallerBarPasses } from './capability-person-bars.js';
 import { CONFIRM_ANOTHER_WAY, resultOf, runFrontDoorWrite } from './front-door-step-up.js';
@@ -47,6 +50,11 @@ export interface HeldCall {
   input: unknown;
   success: HttpSuccessStatus;
   rest?: boolean;
+  /**
+   * Makes the document channel's actor (`http.documentActor`) from the request that runs the call:
+   * the confirming one, when a held call commits. It closes over no request.
+   */
+  documentActor?: (facts: RequestFacts) => DocChannelActor;
 }
 
 /** What a step-up hold reads of its capability's HTTP surface. */
@@ -161,8 +169,16 @@ function holdStepUpCall(
       }
     : undefined;
   const { target, input, reason, notes, warnings } = held.statement;
-  const lines = { ...(notes ? { notes } : {}), ...(warnings ? { warnings } : {}) };
+  // What the ask worked out, read again on the confirm before anything runs (`hold-binding.ts`).
+  const binding = stepUpBindingOf(held.statement.boundTo);
+  const lines = {
+    ...(notes ? { notes } : {}),
+    ...(warnings ? { warnings } : {}),
+    ...(binding ? { binding } : {}),
+  };
   if (stepUp.kind === 'credential') {
+    // The credential helper keeps no binding, so one that names it holds nothing.
+    if (binding) throw new Error(`Capability "${call.id}" binds a credential hold to a read.`);
     return holdCredentialSave(c, {
       target,
       input,

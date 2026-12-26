@@ -9,6 +9,7 @@
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { localSpaceId } from '../../../../lib/identity/space-id.js';
+import type { HttpCallerFacts } from './caller-facts.js';
 import type { ConfigWriteAuthority } from '../../operator/config-write.js';
 
 /**
@@ -239,4 +240,9 @@ export interface CapabilityRequestFacts {
    * request fact. Nothing is asked until a handler asks it about `operator-only` settings.
    */
   readonly configWrite?: ConfigWriteAuthority;
+  /**
+   * The answers about its caller a capability declares (`http.callerFacts`), and no others. Absent
+   * for a capability that declares none, and on MCP and in-process calls.
+   */
+  readonly callerFacts?: HttpCallerFacts;
 }
