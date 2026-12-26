@@ -25,6 +25,9 @@ import {
   type RulesChannel,
 } from '../../../services/core/hub-relay/rules-copy/home-rules.js';
 import { RemoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { AccountIds } from '../../../services/record/audit/account-ids.js';
+import { AuditLog } from '../../../services/record/audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import { createRecordWriters } from '../../../services/runs/records/index.js';
 import { remoteFactsOver } from '../../../services/runs/remote-runs/__tests__/remote-fact-fakes.js';
 import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
@@ -33,7 +36,7 @@ import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usa
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import { createWireReceiver } from '../../../services/runs/wire-receipts/wire-receiver.js';
 import { stopBackground } from '../remote-renewals.js';
-import { remoteTurnEnd } from '../remote-turn-end.js';
+import { recordBackgroundCopy, remoteTurnEnd } from '../remote-turn-end.js';
 
 const homeKey = generateKeyPairSync('ed25519');
 const COMPUTER = 'cmp-otter';
@@ -197,6 +200,30 @@ describe('a remote turn’s end (G13)', () => {
     expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
     expect(events.at(-1)).toMatchObject({ kind: 'dropped', why: 'stopped' });
     expect(home.renewalsFor(COMPUTER)).toEqual([]);
+  });
+
+  it('writes one audit row that says a stop ended the copy', async () => {
+    const db = createTestDb();
+    initAuditTrail({
+      log: new AuditLog(db),
+      accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+    });
+    home.onBackground(recordBackgroundCopy);
+    await turnEnds();
+    stopBackground(home, () => channel)(RUN, 'stopped');
+    await new Promise((resolve) => setImmediate(resolve));
+    resetAuditTrail();
+    const rows = db.$client
+      .prepare('select action, outcome, target_id, reason from audit_events')
+      .all() as Record<string, string>[];
+    expect(rows.filter((row) => row.action === 'hub.relay.rules.background_dropped')).toEqual([
+      {
+        action: 'hub.relay.rules.background_dropped',
+        outcome: 'ok',
+        target_id: RUN,
+        reason: 'stopped',
+      },
+    ]);
   });
 
   it('a stop while the computer is away is sent when it is back, and nothing renews the copy', async () => {

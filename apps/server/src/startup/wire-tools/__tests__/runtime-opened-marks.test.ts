@@ -347,6 +347,31 @@ describe('a mark the computer reports as a record (C1)', () => {
     expect(await heldForACard(third)).toBe(true);
   });
 
+  it('reaches the next runtime-opened turn through one that already ended', async () => {
+    const first = cleanRun('ended');
+    const second = runtimeOpens();
+    // Opened after an ordinary end, so nothing but the late mark can mark it.
+    expect(runCarriesOutsiderMark(store, second)).toBe(false);
+    report({ op: 'run.fact', fact: { kind: 'ended', runId: second, ending: 'completed' } });
+    report(markRaised(first));
+    expect(await heldForACard(runtimeOpens())).toBe(true);
+    expect(ran).toEqual([]);
+  });
+
+  it('is taken from the boot that owned the run, though a later boot reports by now', async () => {
+    const first = cleanRun('ended');
+    const later = '01HZY8X3K7Q4M2N6P9R5T1V0WM';
+    const second = cleanRun('ended');
+    db.update(turnRuns)
+      .set({ ownerEpoch: remoteRunOwner(hostId, later) })
+      .where(eq(turnRuns.id, second))
+      .run();
+    report({ op: 'run.fact', fact: { kind: 'delivered', runId: second } }, hostId, later);
+    report(markRaised(first), hostId, BOOT);
+    expect(late.mock.calls.map(([run]) => run.id)).toEqual([first]);
+    expect(runCarriesOutsiderMark(store, first)).toBe(true);
+  });
+
   it('leaves a turn that ran before its run as it was', () => {
     const before = cleanRun('ended');
     db.update(turnRuns)
