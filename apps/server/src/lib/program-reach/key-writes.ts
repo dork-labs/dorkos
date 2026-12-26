@@ -146,7 +146,6 @@ const BY_LEVEL = [
   'runtimes.set_max_agent_chats',
   'session.compact',
   'sessions.report_stream_health',
-  'sessions.save_location',
   'shapes.fork',
   'tasks.create_task',
   'tasks.delete_task',
@@ -189,6 +188,10 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
+  // A person's own choices: which folder a chat link opens, and a mini app's settings for one
+  // project. Their paths ask for the person too.
+  'extensions.set_project_settings': 'person',
+  'sessions.save_location': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',

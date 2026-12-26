@@ -269,6 +269,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/extensions/:id/data',
       'GET /api/extensions/:id/prefs',
       'PUT /api/extensions/:id/run-approval',
+      'PUT /api/extensions/:id/project-settings',
       'POST /api/extensions/:id/init-server',
       'PUT /api/extensions/:id/enabled',
       'DELETE /api/extensions/:id/enabled',

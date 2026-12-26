@@ -200,7 +200,8 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'extension-decisions.ts': 'An extension’s standing offer accept is held in DOR-3648.',
   'extensions-forward.ts': 'Widening who an extension forwards to is held in DOR-3648.',
   'extensions-rooms.ts': 'Widening an extension’s rooms is held in DOR-3648.',
-  'extensions-inbox.ts': 'Project settings writes from another device are held in DOR-3648.',
+  'extensions-inbox.ts':
+    'Answers a decision from the extension’s page, held in DOR-3648; the project settings write is a capability, held in extension-power-hold.ts.',
   // DOR-4355 M3's route files are in M3_GROUPS, judged per route. These are their helpers.
   'connector-step-up.ts': 'Shared connector hold helpers; their routes are in M3_GROUPS.',
   'task-arm-raise.ts': 'The task raise rules and holds (HOLD_HELPERS); their routes are checked.',

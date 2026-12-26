@@ -354,6 +354,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.restart': 'local',
   'extensions.approve_run': 'local',
   'extensions.approve_set': 'local',
+  'extensions.set_project_settings': 'local',
   'extensions.enable_extension': 'local',
   'extensions.disable_extension': 'local',
   'extensions.revoke_run_approval': 'local',

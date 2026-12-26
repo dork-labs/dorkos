@@ -189,6 +189,7 @@
   "extensions.rescan tier=act area=- audience=- mcp=-",
   "extensions.restart tier=act area=- audience=person mcp=-",
   "extensions.revoke_run_approval tier=act area=- audience=person mcp=-",
+  "extensions.set_project_settings tier=act area=- audience=person mcp=-",
   "extensions.stop_trusting_source tier=act area=- audience=person mcp=-",
   "extensions.test_extension tier=act area=packages audience=- mcp=in-session,external",
   "extensions.trust_source tier=act area=- audience=person mcp=-",

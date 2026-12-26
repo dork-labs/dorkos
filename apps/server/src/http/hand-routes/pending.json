@@ -218,7 +218,6 @@
     "PUT /api/extensions/:id/data",
     "PUT /api/extensions/:id/forward-agents",
     "PUT /api/extensions/:id/prefs",
-    "PUT /api/extensions/:id/project-settings",
     "PUT /api/extensions/:id/room-access",
     "PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read-cursor",
     "PUT /api/extensions/:id/secrets/:key",
