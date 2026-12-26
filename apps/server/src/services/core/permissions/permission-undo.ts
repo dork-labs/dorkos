@@ -13,10 +13,7 @@ import {
   PERMISSION_AREA_IDS,
   PERMISSION_CHANGED_EVENT,
   PERMISSION_SUGGESTION_DISMISSED_EVENT,
-  PERMISSION_SUGGESTION_RESTORED_EVENT,
   PermissionChangedMetadataSchema,
-  PermissionSuggestionDismissedMetadataSchema,
-  type PermissionSuggestionRestoredMetadata,
   isFloorArea,
   type AgentPermissions,
   type PermissionAreaId,
@@ -27,7 +24,6 @@ import {
   type UndoPermissionChangeResponse,
 } from '@dorkos/shared/permissions';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
-import type { ActivityItem } from '@dorkos/shared/activity-schemas';
 import { PERMISSION_STOPS } from '@dorkos/shared/permission-semantics';
 
 import type { PermissionChangeRecord, PermissionWriter } from './permission-history.js';
@@ -49,6 +45,8 @@ import { autoMoveFlagNow, setAutoMoveFlagsBack } from './kept-from-auto-moves.js
 import { ownerMadeNow, setOwnerMadeBack } from './owner-made-writes.js';
 import { setTrustedSourcesBack, trustedSourceNow } from './trusted-source-writes.js';
 import { outsideTextNow, setOutsideTextBack } from './outside-text-writes.js';
+import type { ChosenKey } from './person-set/person-set-write.js';
+import { undoSuggestionDismissal } from './undo/suggestion-undo.js';
 
 /** What the service lends an Undo. */
 export interface UndoContext {
@@ -242,6 +240,7 @@ export async function undoPermissionChange(
   const skipped: PermissionUndoSkip[] = [];
   const conflicts: PermissionUndoSkip[] = [];
   const ready: PermissionChange[][] = [];
+  const alreadyBack: PermissionChange[] = [];
   for (const unit of units) {
     const usable: PermissionChange[] = [];
     let conflicted = false;
@@ -253,8 +252,12 @@ export async function undoPermissionChange(
       }
       // Already back where the change found it (an earlier Undo of the same
       // change, or a later change that happened to put it back): nothing to
-      // do, and nothing to ask about.
-      if (current === change.before) continue;
+      // move, and nothing to ask about. What was chosen for an agent may
+      // still be looser than its file reads, so the record is set back too.
+      if (current === change.before) {
+        if (change.target.kind === 'agent') alreadyBack.push(change);
+        continue;
+      }
       if (widensFloor(change)) {
         skipped.push({ change, current, reason: 'floor' });
         continue;
@@ -288,7 +291,17 @@ export async function undoPermissionChange(
   const accountsBack: PermissionChange[] = [];
   const ownerMadeBack: PermissionChange[] = [];
   const trustedBack: PermissionChange[] = [];
-  const outsideTextBack: PermissionChange[] = [];
+  const outsideTextBack = alreadyBack.filter((c) => c.key.kind === 'outside-text');
+  // The keys of each agent's own settings this Undo sets, and nothing beside them.
+  const chosen = new Map<string, ChosenKey[]>();
+  const setBack = new Map<string, ChosenKey[]>();
+  const choose = (into: Map<string, ChosenKey[]>, change: PermissionChange): void => {
+    if (change.target.kind !== 'agent') return;
+    if (!['area', 'action', 'files'].includes(change.key.kind)) return;
+    const { agentId } = change.target;
+    into.set(agentId, [...(into.get(agentId) ?? []), { key: change.key, after: change.before }]);
+  };
+  for (const change of alreadyBack) choose(setBack, change);
   const setKey = (
     record: Record<string, PermissionState>,
     key: string,
@@ -345,6 +358,7 @@ export async function undoPermissionChange(
         else delete next.filesAndCommands;
       }
       agentNext.set(id, next);
+      choose(chosen, change);
     }
   }
 
@@ -447,10 +461,13 @@ export async function undoPermissionChange(
     if ((stops.perRuntime[runtime] ?? null) !== stop)
       deps.config.setRuntimeTrustStop(runtime, stop);
   }
-  for (const [id, next] of agentNext) {
-    const was = storedByAgent.get(id) ?? {};
-    if (JSON.stringify(compact(was) ?? null) === JSON.stringify(compact(next) ?? null)) continue;
-    await deps.agents.writePermissions(id, compact(next));
+  for (const [id, keys] of setBack) deps.agents.saveChoice(id, { kind: 'set-back', keys });
+  for (const [id, keys] of chosen) {
+    const was = compact(storedByAgent.get(id) ?? {});
+    const next = agentNext.has(id) ? compact(agentNext.get(id)!) : was;
+    const write = { kind: 'chose' as const, keys };
+    if (JSON.stringify(was) === JSON.stringify(next)) deps.agents.saveChoice(id, write);
+    else await deps.agents.writePermissions(id, next, write);
   }
   const chats = await setChatsBack(chatsBack);
   const flags = setAutoMoveFlagsBack(accountsBack);
@@ -484,86 +501,4 @@ export async function undoPermissionChange(
       : {}),
   });
   return { changes, skipped };
-}
-
-/**
- * Undo a "Not now" on the Always allow suggestion: record a
- * `permission.suggestion_restored` event, so the suggestion can come back for
- * that agent and action. The latest of the two events decides, so a "Not now"
- * given again later wins again. Nothing to do when the latest is already a
- * restore.
- *
- * @param deps - The service's dependencies.
- * @param event - The `permission.suggestion_dismissed` event.
- * @param writer - Who is undoing it.
- */
-async function undoSuggestionDismissal(
-  deps: PermissionServiceDeps,
-  event: ActivityItem,
-  writer: PermissionWriter
-): Promise<UndoPermissionChangeResponse> {
-  const parsed = PermissionSuggestionDismissedMetadataSchema.safeParse(event.metadata);
-  if (!parsed.success || !deps.activity) {
-    throw new PermissionError(
-      'NOT_UNDOABLE',
-      'This line in the history is not a change to undo.',
-      409
-    );
-  }
-  const { agentPath, action } = parsed.data;
-  if (
-    (await latestSuggestionEvent(deps.activity, agentPath, action)) !==
-    PERMISSION_SUGGESTION_DISMISSED_EVENT
-  ) {
-    return { changes: [], skipped: [] };
-  }
-  const metadata: PermissionSuggestionRestoredMetadata = { ...parsed.data, undoOf: event.id };
-  await deps.activity.emit({
-    actorType: writer.actorType,
-    actorLabel: writer.actorLabel,
-    ...(writer.actorId ? { actorId: writer.actorId } : {}),
-    category: 'permissions',
-    eventType: PERMISSION_SUGGESTION_RESTORED_EVENT,
-    resourceType: event.resourceType,
-    resourceId: event.resourceId,
-    resourceLabel: event.resourceLabel,
-    summary: `Undo: ${event.summary}`,
-    linkPath: null,
-    metadata: metadata as unknown as Record<string, unknown>,
-  });
-  return { changes: [], skipped: [], suggestionRestored: true };
-}
-
-/**
- * The newest "Not now" or its Undo for one agent and action, by event type.
- *
- * @param activity - The Activity reader.
- * @param agentPath - The agent's project directory.
- * @param action - The capability id or tool name.
- */
-async function latestSuggestionEvent(
-  activity: Pick<NonNullable<PermissionServiceDeps['activity']>, 'list'>,
-  agentPath: string,
-  action: string
-): Promise<string | undefined> {
-  let cursor: string | undefined;
-  for (;;) {
-    const page = await activity.list({
-      limit: 100,
-      categories: 'permissions',
-      ...(cursor ? { before: cursor } : {}),
-    });
-    for (const row of page.items) {
-      cursor = row.occurredAt;
-      if (
-        row.eventType !== PERMISSION_SUGGESTION_DISMISSED_EVENT &&
-        row.eventType !== PERMISSION_SUGGESTION_RESTORED_EVENT
-      ) {
-        continue;
-      }
-      const meta = row.metadata as { agentPath?: unknown; action?: unknown } | null;
-      if (meta?.agentPath === agentPath && meta.action === action) return row.eventType;
-    }
-    if (page.nextCursor === null) return undefined;
-  }
 }

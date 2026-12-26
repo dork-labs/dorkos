@@ -288,6 +288,29 @@ export function createArrivalStep(deps: {
 }
 
 /**
+ * What every record does when an agent leaves. A later folder reusing its id is
+ * screened as the newcomer it is, and is not owner-made. What a person set for
+ * the agent only stays or gets stricter (`keepStricterChoices`), so a folder
+ * that was only missing for a while comes back no looser than it left.
+ *
+ * @param deps - The records.
+ * @returns The step, for Mesh's unregister callback.
+ */
+export function createDepartureStep(deps: {
+  arrivals: Pick<ArrivalRecord, 'clear'>;
+  observer: Pick<PermissionObserver, 'forget'>;
+  personSet: Pick<PersonSetPermissions, 'apply'>;
+  ownerMade: () => { forget: (agentId: string) => void } | undefined;
+}): (agentId: string) => void {
+  return (agentId) => {
+    deps.arrivals.clear(agentId);
+    void deps.observer.forget(agentId);
+    deps.ownerMade()?.forget(agentId);
+    deps.personSet.apply(agentId, { kind: 'keep-stricter' });
+  };
+}
+
+/**
  * The fields of the `permissions` section the permission service writes: everything but the
  * folder allow records (DOR-3039) and the trusted sources (spec `fewer-asks` §7.2), which have
  * writers of their own. The service builds its `next` from a read taken before an await, so
@@ -309,15 +332,15 @@ export function serviceOwnedPermissionFields<T extends object>(next: T): Partial
 
 /**
  * The one way DorkOS writes an agent's settings: its manifest, through the observer so the write
- * is not mistaken for an outside edit, then the person-set floor. Shared by the permission service
- * and the Outside text writes (spec `fewer-asks` §7.1).
+ * is not mistaken for an outside edit, then the keys it chose in the person-set record. Shared by
+ * the permission service and the Outside text writes (spec `fewer-asks` §7.1).
  *
  * @param wiring - The mesh, the observer and the person-set record.
  */
 export function agentPermissionsWriter(
   wiring: Pick<PermissionServiceWiring, 'mesh' | 'observer' | 'personSet'>
-): (agentId: string, next: AgentPermissions | undefined) => Promise<void> {
-  return async (agentId, next) => {
+): PermissionServiceDeps['agents']['writePermissions'] {
+  return async (agentId, next, chosen) => {
     const mesh = wiring.mesh();
     if (!mesh) throw new Error('The agent registry is not running, so no agent can be changed.');
     const agentPath = mesh.listWithPaths().find((a) => a.id === agentId)?.projectPath;
@@ -326,10 +349,10 @@ export function agentPermissionsWriter(
     };
     if (agentPath) await wiring.observer.writing(agentPath, next, write);
     else await write();
-    // Every write DorkOS makes is a person's, or an agent's own change its
-    // Permissions area let it make: either way it is the new floor
-    // (DOR-3107). An agent's edit to its own file never comes through here.
-    wiring.personSet.set(agentId, next);
+    // The keys a write chose are a person's, or an agent's own change its
+    // Permissions area let it make: either way they are the new floor
+    // (DOR-3107). The rest of `next` was only carried along, so it is not.
+    wiring.personSet.apply(agentId, chosen);
   };
 }
 
@@ -388,6 +411,7 @@ export function createPermissionService(wiring: PermissionServiceWiring): Permis
         context: () => narrowingContext(wiring.config, wiring.registry()),
       }),
       writePermissions: agentPermissionsWriter(wiring),
+      saveChoice: (agentId, write) => wiring.personSet.apply(agentId, write),
       readStoredPermissions: readAgentPermissionsFromManifest,
     },
     actions: () => permissionActions(wiring.registry()),

@@ -25,6 +25,7 @@ import {
 } from '@dorkos/shared/permissions';
 import { stricterPermissions, type NarrowingContext } from './arrival-narrowing.js';
 import type { PersonSetPermissions } from './person-set-permissions.js';
+import { applyChosenKey } from './person-set/person-set-write.js';
 
 /** The history writers whose changes do not count as a person's. */
 const UNTRUSTED: ReadonlySet<PermissionAttribution> = new Set(['outside', 'upgrade', 'agent']);
@@ -62,29 +63,7 @@ export function personSetFromHistory(items: readonly HistoryItem[]): Map<string,
       // A chat's mode is not the agent's setting (the raise of existing chats, DOR-3107).
       if (change.target.kind !== 'agent' || change.key.kind === 'chat') continue;
       const agentId = change.target.agentId;
-      const next: AgentPermissions = { ...byAgent.get(agentId) };
-      const key = change.key;
-      if (key.kind === 'files') {
-        if (change.after)
-          next.filesAndCommands = change.after as AgentPermissions['filesAndCommands'];
-        else delete next.filesAndCommands;
-      } else if (key.kind === 'outside-text') {
-        if (change.after) next.outsideText = change.after as AgentPermissions['outsideText'];
-        else delete next.outsideText;
-      } else if (key.kind === 'area') {
-        const areas = { ...next.areas };
-        if (change.after)
-          areas[key.area] = change.after as NonNullable<AgentPermissions['areas']>[string];
-        else delete areas[key.area];
-        next.areas = areas;
-      } else if (key.kind === 'action') {
-        const actions = { ...next.actions };
-        if (change.after)
-          actions[key.action] = change.after as NonNullable<AgentPermissions['actions']>[string];
-        else delete actions[key.action];
-        next.actions = actions;
-      }
-      byAgent.set(agentId, next);
+      byAgent.set(agentId, applyChosenKey(byAgent.get(agentId) ?? {}, change));
     }
   }
   return byAgent;

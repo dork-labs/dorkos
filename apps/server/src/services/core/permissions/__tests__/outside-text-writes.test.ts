@@ -20,6 +20,8 @@ import {
   type OutsideTextDeps,
 } from '../outside-text-writes.js';
 import { personWriter } from '../permission-history.js';
+import { PersonSetPermissions } from '../person-set-permissions.js';
+import { chose } from '../person-set/person-set-write.js';
 import { createPermissionWorld } from './permission-fixtures.js';
 
 const LOCAL = personWriter('local-trust');
@@ -50,9 +52,16 @@ function install(
     everyone: options.everyone as unknown,
     agents: options.agents ?? [],
     files: new Map<string, AgentPermissions | undefined>(),
-    personSet: new Map<string, AgentPermissions | undefined>(),
+    personSet: new PersonSetPermissions({
+      file: path.join(root, `person-set-${Math.random()}.json`),
+      logger: { warn: () => {} },
+      defaults: () => {
+        throw new Error('no write here is held to the defaults');
+      },
+    }),
     audits: [] as { action: string; summary: string }[],
   };
+  state.personSet.seed(new Map());
   setOutsideTextWrites({
     readEveryone: () => state.everyone,
     writeEveryone: (stop) => {
@@ -61,11 +70,12 @@ function install(
     agents: () => state.agents,
     personSet: (agentId) => state.personSet.get(agentId),
     readStored: async (agentPath) => state.files.get(agentPath),
-    writeAgent: async (agentId, next) => {
+    writeAgent: async (agentId, next, write) => {
       const agent = state.agents.find((a) => a.id === agentId)!;
       state.files.set(agent.projectPath, next);
-      state.personSet.set(agentId, next);
+      state.personSet.apply(agentId, write);
     },
+    saveChoice: (agentId, write) => state.personSet.apply(agentId, write),
     ownerMade: (agentId) => state.agents.find((a) => a.id === agentId)?.ownerMade === true,
     activity: world.activity,
     audit: (input) => state.audits.push({ action: input.action, summary: input.summary }),
@@ -143,7 +153,7 @@ describe('the stop an agent follows', () => {
         { id: 'a-loose', name: 'ed', projectPath: loosened, ownerMade: true },
       ],
     });
-    state.personSet.set('a-tight', { outsideText: 'off' });
+    state.personSet.apply('a-tight', chose({ outsideText: 'off' }));
     expect(stopOf('a-tight')).toBe('ask');
     // No person set Off: the file's own Off never stands.
     expect(stopOf('a-loose')).toBe('record-only');
@@ -211,10 +221,8 @@ describe('writes', () => {
     const set = await setAgentOutsideText('a-own', 'off', LOCAL);
     expect(set.changes[0]).toMatchObject({ before: null, after: 'off' });
     expect(state.files.get(dir)).toEqual({ areas: { rooms: 'blocked' }, outsideText: 'off' });
-    expect(state.personSet.get('a-own')).toEqual({
-      areas: { rooms: 'blocked' },
-      outsideText: 'off',
-    });
+    // Only the stop was chosen; the rest is the file's own.
+    expect(state.personSet.get('a-own')).toEqual({ outsideText: 'off' });
     expect(readOutsideTextOverview().agentsSetDifferently).toBe(1);
     expect(world.events.at(-1)!.summary).toBe('ana: Outside text Don’t ask');
 
@@ -222,6 +230,19 @@ describe('writes', () => {
     expect(reset.changes[0]).toMatchObject({ before: 'off', after: null });
     expect(state.files.get(dir)).toEqual({ areas: { rooms: 'blocked' } });
     expect(readOutsideTextOverview().agentsSetDifferently).toBe(0);
+  });
+
+  it('keeps the Ask a person picks when the agent’s file already says so', async () => {
+    const dir = home(`same-${Math.random()}`, { permissions: { outsideText: 'ask' } });
+    const { world } = install({
+      everyone: 'off',
+      agents: [{ id: 'a-own', name: 'ana', projectPath: dir, ownerMade: true }],
+    });
+    expect((await setAgentOutsideText('a-own', 'ask', LOCAL)).changes).toEqual([]);
+    expect(world.events).toEqual([]);
+
+    writeFileSync(path.join(dir, '.dork', 'agent.json'), '{}');
+    expect(stopOf('a-own')).toBe('ask');
   });
 
   it('refuses an agent it doesn’t know', async () => {

@@ -135,7 +135,7 @@ describe('the permission records', () => {
       file: files.floor,
       logger: quiet,
       defaults: () => CAREFUL_DEFAULTS,
-    }).set(id, undefined);
+    }).apply(id, { kind: 'follow-preset' });
     new ArrivalRecord({ file: files.pending, logger: quiet }).clear(id);
     new DeclaredReaders({ file: files.readers, logger: quiet }).clearByPerson('agent', id);
     // The next start moves each record again.
