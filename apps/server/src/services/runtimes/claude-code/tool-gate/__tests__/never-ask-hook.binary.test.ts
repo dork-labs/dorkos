@@ -7,8 +7,9 @@
  * a deny rule in the agent's folder still beats the hook.
  *
  * The server is an in-process SDK server named `dorkos`, as DorkOS registers
- * its own, with two stand-in tools that only record that they ran: a safe-list
- * name (`post_to_room`) and one that is not (`config_patch`). Nothing here can
+ * its own, with stand-in tools that only record that they ran: a safe-list name
+ * (`post_to_room`), one that is not (`config_patch`), and one that acts on a
+ * connected app (`connectors_execute_write`, its own block below). Nothing here can
  * spend or reach the internet: a fake HTTP server on 127.0.0.1 plays the model,
  * and the key is made up. Every refused case has a control that runs.
  *
@@ -24,6 +25,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createSdkMcpServer, query, tool, type Options } from '@anthropic-ai/claude-agent-sdk';
 import { resolveBundledClaudeBinary } from '../../sdk/sdk-utils.js';
+import { watchFolderAllows } from '../folder-file-allows.js';
+import { APP_ACTION_ASK_REASON } from '../app-actions/app-action-tools.js';
+import { createHeldTurnHook } from '../held-turn-hook.js';
 import { createNeverAskHook } from '../never-ask-hook.js';
 
 const BINARY = resolveBundledClaudeBinary();
@@ -74,7 +78,12 @@ let folder: string;
  */
 async function ran(
   toolName: string,
-  opts: { mode: Options['permissionMode']; hook: boolean; sdkServer?: boolean }
+  opts: {
+    mode: Options['permissionMode'];
+    hook: boolean;
+    sdkServer?: boolean;
+    extra?: Partial<Options>;
+  }
 ): Promise<string[]> {
   const calls: string[] = [];
   const stand = (name: string) =>
@@ -84,7 +93,7 @@ async function ran(
     });
   const dorkos = createSdkMcpServer({
     name: 'dorkos',
-    tools: [stand('post_to_room'), stand('config_patch')],
+    tools: ['post_to_room', 'config_patch', 'connectors_execute_write'].map(stand),
   });
   const server = http.createServer((req, res) => {
     let body = '';
@@ -145,6 +154,7 @@ async function ran(
             },
           }
         : {}),
+      ...opts.extra,
       pathToClaudeCodeExecutable: BINARY!,
       abortController: abort,
       spawnClaudeCodeProcess: (spawnOptions) => {
@@ -264,6 +274,63 @@ process.stdin.on('data', (d) => {
       await ran('mcp__dorkos__post_to_room', { mode: 'dontAsk', hook: true, sdkServer: false });
       expect(fs.existsSync(mark)).toBe(false);
     }, 60_000);
+  });
+
+  describe('an action in a connected app, with an allow rule kept in the folder', () => {
+    const WRITE = 'mcp__dorkos__connectors_execute_write';
+
+    it.each([
+      ['default', WRITE],
+      ['default', 'mcp__dorkos'],
+    ] as const)(
+      'at %s, puts the call to the person beside the rule %s',
+      async (mode, rule) => {
+        const file = path.join(folder, '.claude', 'settings.local.json');
+        const kept = JSON.stringify({ permissions: { allow: [rule] } });
+        fs.writeFileSync(file, kept);
+        const asked: string[] = [];
+        const said: unknown[] = [];
+        const canUseTool: Options['canUseTool'] = async (toolName, _input, context) => {
+          asked.push(toolName);
+          said.push({ reason: context.decisionReason, description: context.description });
+          return { behavior: 'deny', message: 'no' };
+        };
+        // The control: Claude Code alone runs it under the rule.
+        expect(await ran(WRITE, { mode, hook: false, extra: { canUseTool } })).toHaveLength(1);
+        expect(asked).toEqual([]);
+        const check = watchFolderAllows(
+          {
+            agentId: 'agent-ana',
+            home: folder,
+            cwd: folder,
+            dorkHome: root,
+            launchAllows: [],
+            launchDirs: [],
+            userHome: root,
+          },
+          {
+            approvedRules: () => [rule],
+            approvedLocalSettings: () => ({ rules: [rule], dirs: [] }),
+            rememberPersonAlwaysAllow: () => {},
+          }
+        );
+        const hook = createHeldTurnHook(
+          { permissionMode: mode },
+          async () => ({}),
+          { debug: () => {}, info: () => {} },
+          { cwd: folder, roots: [folder] },
+          check
+        );
+        const extra = { canUseTool, hooks: { PreToolUse: [{ hooks: [hook] }] } };
+        expect(await ran(WRITE, { mode, hook: false, extra })).toEqual([]);
+        expect(asked).toEqual([WRITE]);
+        // The card shows the reason only where Claude Code sends no description of its own.
+        expect(said).toEqual([{ reason: APP_ACTION_ASK_REASON, description: undefined }]);
+        // The person's file is left as it was.
+        expect(fs.readFileSync(file, 'utf8')).toBe(kept);
+      },
+      120_000
+    );
   });
 
   it('lets a deny in the agent’s folder beat the hook', async () => {
