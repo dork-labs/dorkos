@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { noopLogger } from '@dorkos/shared/logger';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { initConfigManager } from '../../services/core/config-manager.js';
@@ -33,6 +34,7 @@ import { setAppResourceControl } from '../../services/core/runtime-doors/chat-do
 import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
 import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
+import { shapeListDomain } from '../../services/shapes/shape-list-capability.js';
 import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
 
 const REVOKED: AgentIdentity = {
@@ -84,6 +86,14 @@ const server = listeningServer(
       capabilityGroup(claimFeedDomain, {
         claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
       }),
+      // Forking a Shape, whose handler would read the active Shape through `ran`.
+      capabilityGroup(shapeListDomain, {
+        shapeListDeps: {
+          dorkHome: '/nowhere',
+          activeShape: ran,
+          forkDeps: { dorkHome: '/nowhere', logger: noopLogger, getActiveShape: ran },
+        },
+      }),
     ],
     {
       before: async (c, next) => {
@@ -124,6 +134,7 @@ describe('a revoked agent on the moved doors', () => {
     ],
     ['delete', '/api/terminal/t-1', {}],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
+    ['post', '/api/shapes/made-up/fork', { name: 'my-copy' }],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
     expect(res.status).toBe(403);
