@@ -208,13 +208,13 @@ relay: add_connection, save_connection, test_connection, turn_on_connection
 agent: get_send_policy, migrate_persona, set_send_policy
 chat: stop_background_work, view_received_message
 cloud: assign_seat, cancel_link_flow, cancel_move, check_account_link, dismiss_credits_notice, keep_community, open_billing_page, release_seat, request_account_deletion, request_account_export, restore_community, start_community, start_link_flow, take_community_claim_link, undo_filled_credits
-computers: create, get_frame, get_status, open_sign_in_window, send_input, start, start_chat, stop, take_control
-config: list_backups
-connectors: allow_agent_writes, answer_agent_request, apply_reconciliation, disconnect_connection, disconnect_impact, get_agent_request, get_agent_request_sign_in, get_connection, get_event_source, get_owner_access_change, get_review, get_sign_in, get_spending, get_writes_back, leave_agent_out, let_agent_back_in, list_agent_allowances, list_agent_connections, list_agent_requests, list_allowance_teams, list_app_actions, list_connections, list_event_definitions, list_event_subscriptions, list_every_agent_grants, list_exclusions, list_mini_app_access, list_owner_access_changes, list_reviews, list_session_connections, list_usage, pause_connection, preview_reconciliation, remove_connection, remove_event_subscription, rename_connection, reverse_access_change, revoke_mini_app_access, set_chat_connection, set_spending_limit, set_spending_price, shell_execute_read, shell_execute_write, shell_list_granted_operations, start_agent_request_sign_in, stop_agent_allowance, stop_every_agent_share
+computers: create, get_frame, get_status, open_sign_in_window, return_control, send_input, start, start_chat, stop, take_control
+config: list_backups, remove_backup
+connectors: allow_agent_writes, answer_agent_request, apply_reconciliation, disconnect_connection, disconnect_impact, get_agent_request, get_agent_request_sign_in, get_connection, get_event_source, get_owner_access_change, get_review, get_sign_in, get_spending, get_writes_back, leave_agent_out, let_agent_back_in, list_agent_allowances, list_agent_connections, list_agent_requests, list_allowance_teams, list_app_actions, list_connections, list_event_definitions, list_event_subscriptions, list_every_agent_grants, list_exclusions, list_mini_app_access, list_owner_access_changes, list_reviews, list_session_connections, list_usage, pause_connection, preview_reconciliation, remove_connection, remove_event_subscription, remove_provider_key, rename_connection, reverse_access_change, revoke_mini_app_access, set_chat_connection, set_spending_limit, set_spending_price, shell_execute_read, shell_execute_write, shell_list_granted_operations, start_agent_request_sign_in, stop_agent_allowance, stop_every_agent_share
 debug: doc_channel_metrics
 diff: advance_baseline
 directory: create
-extensions: dismiss_approval, forget_approval, remove, restart
+extensions: disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, stop_trusting_source, trust_source
 files: create, delete, rename, reveal, save
 heartbeat: choose_triage_credits, view_page
 local-browser: get_modes, list_profiles, stop_profile_share
@@ -266,12 +266,12 @@ ui: patch_canvas_state, send_canvas_event
   no agent named              rrrrr rrrrr rrrrr rrrrr rrrrr
 (no domain): accounts_probe, accounts_usage, binding_list, binding_list_sessions, get_agent, get_extension_api, get_extension_errors, get_server_info, get_session_count, list_extensions, mesh_inspect, mesh_list, mesh_query_topology, mesh_status, ping, relay_get_metrics, relay_get_trace, relay_list_adapters, relay_list_endpoints, relay_notify_user, tasks_get_run_history, tasks_list
 agent: current, list_paused, pause, resume
-approvals: withdraw
+approvals: get_full_detail, withdraw
 audit: account_timeline, get, query, running_chats, transcript_read, verify
 canvas: get_doc_event, list_doc_file_saves, list_doc_routes, list_doc_work, read_doc_channel, read_session_document, read_session_state
 capabilities: get, list
 chat: read, send, stop
-cloud: check_community_name, check_move_room, get_credits, get_move, link_summary, list_hosted_communities, list_org_members, list_org_seats, list_orgs, nudge, offers, plan, usage
+cloud: check_community_name, check_move_room, get_account_link, get_credits, get_move, link_summary, list_hosted_communities, list_org_members, list_org_seats, list_orgs, nudge, offers, plan, usage
 commands: list
 config: set_default_agent
 connector: list_toolkits, recommend
@@ -292,7 +292,7 @@ keep-awake: status
 lan-access: status
 link: resolve
 local_browser: act, ask_person, observe, screenshot, state
-marketplace: browse, cache_status, check_files, check_updates, clear_cache, create_source_refresh, get, list_held_back, list_installations, list_installed, list_marketplaces, list_sources, list_update_notices, prune_cache, read_installed, recommend, review_held_back, search
+marketplace: browse, cache_status, check_files, check_updates, clear_cache, create_source_refresh, get, list_held_back, list_installations, list_installed, list_marketplaces, list_sources, list_update_notices, prune_cache, read_installed, read_package, recommend, review_held_back, search
 mcp: browser_preset, config, list, poll_signin
 memory: read, write
 mesh: agent_health, get_agent, list_agent_paths, list_agents, list_reachable_agents, status, topology
@@ -307,14 +307,14 @@ push: remove_subscription, save_subscription
 read-cursors: advance, get
 relay: add_mailbox, block_unclaimed_chat, get_bus_metrics, get_chat_route, get_connection, get_delivery_metrics, get_message, get_message_trace, group_dead_letters, ignore_unclaimed_chat, leave_unclaimed_chat, list_chat_routes, list_connection_chats, list_connection_events, list_connection_kinds, list_connections, list_dead_letters, list_exchanges, list_mailboxes, list_messages, list_unclaimed_chats, reload_connections, turn_off_connection
 remote-access: close, report
-rooms: apply_canvas_command, find_room, get_room, halt, halt_agent, handoff_status, list_agent_chats, list_canvas, list_entries, list_files, list_member_rooms, list_rooms, list_threads, promote_hold, react, read_canvas, read_canvas_diff, read_canvas_document, read_canvas_folders, read_file, read_history, read_room, read_room_canvas_state, remove_member, repo_status, reseat_options, search_history, search_member_rooms, update_canvas_diff
+rooms: apply_canvas_command, create_file_from_attachment, delete_file, find_room, get_room, halt, halt_agent, handoff_status, list_agent_chats, list_canvas, list_entries, list_files, list_member_rooms, list_rooms, list_threads, promote_hold, react, read_canvas, read_canvas_diff, read_canvas_document, read_canvas_folders, read_file, read_history, read_room, read_room_canvas_state, remove_member, repair_files, repo_status, reseat_options, save_file, search_history, search_member_rooms, update_canvas_diff, update_file
 runs: chat_runs, turn_usage
 runtime-control: cancel, capabilities, prepare, release, status
 runtimes: openrouter_sign_in_status, read_account_usage_breakdown
 session-relay: status
 session: compact
-sessions: get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, list_daily_counts, list_pending_interactions, list_recent, report_stream_health
-shapes: list
+sessions: get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, list, list_daily_counts, list_pending_interactions, list_recent, read_app_resource, report_stream_health
+shapes: fork, list
 space-computers: get, list
 subagents: list
 system: memory, requirements, shell_check
@@ -324,11 +324,11 @@ templates: create, delete, list
 terminal: close
 todo_promises: add, list, update
 todos: add, list, run_again, update, view_card, view_list, view_promises
-tunnel: close_tunnel
+tunnel: close_tunnel, get_status
 ui: approve_doc_route, click, configure_doc_channel, control, press, read_canvas_document, read_console, read_network, read_page, record_start, record_stop, revoke_doc_route, screenshot, scroll, state, type, wait_for
 wakes: cancel, list
 work-claims: check, claim, release
 work-graph: agent_chats, agent_work, chat_tree, chat_work, record-pr, work_item_chats
 work-queue: list
-workbench: check_port
+workbench: check_frame_scripts, check_port
 workspaces: get, list, lookup, read_ports, scan
