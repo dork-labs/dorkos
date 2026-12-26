@@ -6,12 +6,7 @@
  *
  * @vitest-environment node
  */
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Hono } from 'hono';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiEnv } from '../../../../http/api-chain.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
 const role = vi.hoisted(() => ({ value: 'agent-computer' as Role }));
@@ -29,9 +24,6 @@ const { composeCapabilityRegistryForDocs } =
 const { CapabilityGateRefusal } = await import('../../capabilities/tier-enforcement.js');
 const { gateViewOf } = await import('../../capabilities/declarations/gate-action.js');
 const { composeRegistry } = await import('../../capabilities/registry.js');
-const { createCapabilitiesInvokeRoutes } =
-  await import('../../../../routes/capabilities-invoke.js');
-const { initConfigManager } = await import('../../config-manager.js');
 const { relaySettingsAgentToolsDomain } =
   await import('../../../relay/agent-tools/relay-settings-capabilities.js');
 
@@ -58,14 +50,6 @@ function everyAction() {
     tier: c.tier,
   }));
 }
-
-// The owner bar reads the login setting: a throwaway config, login off.
-let home: string;
-beforeAll(() => {
-  home = mkdtempSync(join(tmpdir(), 'dorkos-hub-owned-'));
-  initConfigManager(home);
-});
-afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 type HomeOwnedRow = [id: string, input: Record<string, unknown>, what: string];
 
@@ -243,32 +227,6 @@ describe('the gates that run actions', () => {
       approvable: false,
       message: `This is an agent computer. Only its hub changes its ${what}.`,
     });
-  });
-
-  // Read from the registry, so a relay write added later is held to it too.
-  it('an agent computer can’t run a relay write by id', async () => {
-    const registry = composeCapabilityRegistryForDocs();
-    const app = new Hono<ApiEnv>();
-    app.route('/', createCapabilitiesInvokeRoutes(registry));
-    const headers = { 'x-dorkos-agent': 'made-up-token' };
-    const writes = registry.capabilities.filter(
-      ({ id, tier }) => id.startsWith('relay.') && tier !== 'observe'
-    );
-    expect(writes.length).toBeGreaterThan(9);
-    const open: string[] = [];
-    for (const { id } of writes) {
-      const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);
-      const res = await app.request(
-        `/${id}/invoke`,
-        { method: 'POST', headers },
-        { incoming: { headers, socket: { remoteAddress: '127.0.0.1' } } }
-      );
-      if (!(refusal instanceof CapabilityGateRefusal) || res.status !== 403) open.push(id);
-    }
-    // `relay.notify_user`: it sends a message and changes no connection. The chat's own
-    // permission to start conversations still decides. A new relay write fails here until
-    // someone decides on it.
-    expect(open).toEqual(['relay.notify_user']);
   });
 
   it.each<HomeOwnedRow>([

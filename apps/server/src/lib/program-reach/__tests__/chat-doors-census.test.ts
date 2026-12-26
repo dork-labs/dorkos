@@ -50,7 +50,6 @@ const NAMES_A_PATH = /^(cwd|dir|directory|folder|roots?|path|source|.*Paths?|.*R
  * page doors read a folder for a person or an agent only.
  */
 const PATHS_LEFT_OPEN: readonly string[] = [
-  'agent.current',
   'agents.create_agent',
   'extensions.follow_folder',
   'harness.status',
@@ -65,13 +64,8 @@ const PATHS_LEFT_OPEN: readonly string[] = [
   'mesh.deny_path',
   'mesh.discover_agents',
   'mesh.register_folder',
-  'operator.get_agent',
   'operator.sidebar_add_to_group',
   'operator.sidebar_remove_from_group',
-  'operator.update_agent',
-  'operator.update_agent_boundaries',
-  'operator.update_agent_config',
-  'operator.update_agent_execution',
   'page.preview',
   'page.publish',
   'templates.create',

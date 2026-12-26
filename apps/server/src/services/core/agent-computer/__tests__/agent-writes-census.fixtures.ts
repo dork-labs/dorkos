@@ -242,6 +242,12 @@ const TEST_WAKES_REFUSED: RefusedGroup = [
   ['POST /api/test/wakes/watch', 'POST /api/test/wakes/fire', 'POST /api/test/wakes/expire'],
 ];
 
+/** Stopping a room's agents: the room itself takes it only from a person (`room-turn-control.ts`). */
+const ROOM_HALTS_REFUSED: RefusedGroup = [
+  'stopping a room’s agents is a person’s; the room refuses an agent that asks',
+  ['POST /api/rooms/:id/halt', 'POST /api/rooms/:id/halt/:authorId'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
@@ -280,4 +286,5 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   MEMORY_TIDY_REFUSED,
   WAKES_REFUSED,
   TEST_WAKES_REFUSED,
+  ROOM_HALTS_REFUSED,
 ];
