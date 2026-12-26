@@ -36,3 +36,9 @@ no longer.
 
 Check: no codex-sandbox failure whose log names `/tmp/.git` in the next 20 `test` runs. If
 one appears, two sandboxes overlap inside one file, and the fix belongs there.
+
+Added Dec 26, from the after-merge read: the cause comes from reading the code; the race was not
+reproduced. #6270 (261225-173554) changed the same race an hour earlier: it moved the Full rows of
+`default-permissions.binary.test.ts` to `RUNNER_TEMP`. A later failure in that file counts against both
+changes; one in `app-server` or `full-start-hidden-paths` counts against this one only. Step baseline: 97 s
+(job 160184007542).

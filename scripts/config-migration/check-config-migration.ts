@@ -50,6 +50,16 @@
  * adds count, so an old one can never cover a later change; an added entry
  * that matches nothing fails, so the file holds no guesses.
  *
+ * WHAT NEEDS NEITHER. A removal or retype that puts the path back to exactly
+ * what the last release has, because nobody was ever shipped the value it takes
+ * away. Without this an auto-revert could never take out a PR that added a
+ * setting: `scripts/ci/exact-revert-check.sh` lets the revert carry no reason
+ * file. "The last release" is the newest `v*` tag on origin plus any newer
+ * `release/v*` branch, which may be cut but not tagged yet. It is read only when
+ * a removal or retype is not covered, and if it cannot be read the finding stands.
+ * A build of `main` may leave the key in a file; conf keeps and ignores it
+ * (DOR-1221).
+ *
  * Usage:
  *   pnpm check:config-migration                   HEAD's shape file is current
  *   pnpm check:config-migration -- --base <ref>   ...and the changes since <ref> are covered
@@ -127,6 +137,8 @@ export interface CheckInput {
   baseWaivers: readonly Waiver[];
   /** The waivers at HEAD. */
   headWaivers: readonly Waiver[];
+  /** The shape of each release that counts as the last one; none when unread. */
+  releases?: readonly ConfigShape[];
 }
 
 /** The parent of a path: `a.b[]` for `a.b[].c`, `a.b` for `a.b[]`, `''` at the top. */
@@ -206,6 +218,24 @@ export function readWaivers(text: string, where: string): Waiver[] {
   });
 }
 
+/** Whether `head` has `path`, and everything under it, exactly as every release does. */
+function matchesReleases(
+  path: string,
+  head: ConfigShape,
+  releases: readonly ConfigShape[]
+): boolean {
+  const within = (key: string) =>
+    key === path || key.startsWith(`${path}.`) || key.startsWith(`${path}[]`);
+  return (
+    releases.length > 0 &&
+    releases.every((release) =>
+      [...Object.keys(head), ...Object.keys(release)]
+        .filter(within)
+        .every((key) => head[key] === release[key])
+    )
+  );
+}
+
 /** Run the comparison; returns one line per finding, empty when the PR is covered. */
 export function checkConfigMigration(input: CheckInput): { findings: string[]; notes: string[] } {
   if (input.base === null)
@@ -234,6 +264,13 @@ export function checkConfigMigration(input: CheckInput): { findings: string[]; n
       (entry) => entry.path === change.path && entry.change === change.kind
     );
     if (waiver) notes.push(`${change.kind} ${change.path}: no migration, because ${waiver.reason}`);
+    else if (
+      change.kind !== 'added' &&
+      matchesReleases(change.path, input.head, input.releases ?? [])
+    )
+      notes.push(
+        `${change.kind} ${change.path}: needs no migration, the last release already has it this way`
+      );
     else findings.push(describe(change));
   }
   for (const waiver of added)
@@ -290,6 +327,39 @@ function readAt(ref: string, path: string): string | null {
   }
 }
 
+/**
+ * The refs that count as the last release, from `git ls-remote` output: the
+ * newest `vX.Y.Z` tag, and every `release/vX.Y.Z` branch newer than it.
+ */
+export function releaseRefs(lsRemote: string): { ref: string; sha: string }[] {
+  const refs = lsRemote.split('\n').flatMap((line) => {
+    const match = /^([0-9a-f]{40})\trefs\/(tags|heads\/release)\/v(\d+\.\d+\.\d+)$/.exec(line);
+    return match ? [{ sha: match[1]!, tag: match[2] === 'tags', version: match[3]! }] : [];
+  });
+  const tags = refs.filter((ref) => ref.tag).sort((a, b) => compareSemver(b.version, a.version));
+  const newest = tags[0];
+  if (!newest) throw new Error('origin has no release tag');
+  const cut = refs.filter((ref) => !ref.tag && compareSemver(ref.version, newest.version) > 0);
+  return [newest, ...cut].map(({ sha, tag, version }) => ({
+    ref: `${tag ? '' : 'release/'}v${version}`,
+    sha,
+  }));
+}
+
+/** The config shape of each ref {@link releaseRefs} names; throws if one cannot be read. */
+function readReleases(): ConfigShape[] {
+  const listed = git(['ls-remote', 'origin', 'refs/tags/v*', 'refs/heads/release/v*']);
+  // `--depth` in a full clone would cut its history short, so only a shallow one asks for it.
+  const depth = git(['rev-parse', '--is-shallow-repository']).trim() === 'true';
+  return releaseRefs(listed).map(({ ref, sha }) => {
+    if (readAt(sha, SHAPE_PATH) === null)
+      git(['fetch', '--no-tags', ...(depth ? ['--depth=1'] : []), 'origin', sha]);
+    const text = readAt(sha, SHAPE_PATH);
+    if (text === null) throw new Error(`${ref} has no ${SHAPE_PATH}`);
+    return parseShape(text, `${SHAPE_PATH} at ${ref}`);
+  });
+}
+
 function parseShape(text: string, where: string): ConfigShape {
   const parsed: unknown = JSON.parse(text);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
@@ -325,7 +395,7 @@ export function main(argv: readonly string[]): number {
   }
   const baseShape = readAt(base, SHAPE_PATH);
   const baseWaivers = readAt(base, WAIVERS_PATH);
-  const { findings, notes } = checkConfigMigration({
+  const input: CheckInput = {
     base: baseShape === null ? null : parseShape(baseShape, `${SHAPE_PATH} at ${base}`),
     head: live,
     baseMigrations: readAt(base, MIGRATIONS_FILE),
@@ -333,7 +403,16 @@ export function main(argv: readonly string[]): number {
     released: readFileSync(join(ROOT, 'VERSION'), 'utf8').trim(),
     baseWaivers: baseWaivers === null ? [] : readWaivers(baseWaivers, `${WAIVERS_PATH} at ${base}`),
     headWaivers: readWaivers(readFileSync(join(ROOT, WAIVERS_PATH), 'utf8'), WAIVERS_PATH),
-  });
+  };
+  let { findings, notes } = checkConfigMigration(input);
+  if (findings.some((finding) => /^(removed|retyped) /.test(finding))) {
+    try {
+      ({ findings, notes } = checkConfigMigration({ ...input, releases: readReleases() }));
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      console.error(`config-migration: could not compare with the last release: ${why}`);
+    }
+  }
   for (const note of notes) console.log(`config-migration: ${note}`);
   if (!findings.length) {
     console.log('config-migration: every config shape change is covered.');
