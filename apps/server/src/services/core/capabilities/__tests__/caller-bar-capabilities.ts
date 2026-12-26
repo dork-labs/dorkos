@@ -54,6 +54,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.list_mini_app_access': 'account-decision',
   'connectors.revoke_mini_app_access': 'account-decision',
   'connectors.set_chat_connection': 'account-decision',
+  // A program's own reads of the connected apps, by its API key.
+  'connectors.list_accessible_connections': 'connector-program',
+  'connectors.list_accessible_operations': 'connector-program',
+  'connectors.list_accessible_subscriptions': 'connector-program',
+  'connectors.list_agent_usage': 'connector-program',
+  'connectors.get_program_review': 'connector-program',
   // The owner's spend limit read, tightened on purpose (DOR-4978, Security t2d R13).
   'connectors.get_spending': 'account-decision',
   // The document channels' metrics, the owner's alone as the hand route had it (DOR-4978).

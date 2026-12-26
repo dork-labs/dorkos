@@ -150,6 +150,8 @@ const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
   'connectors.get_connection',
   'connectors.disconnect_connection',
   'connectors.pause_connection',
+  // The app catalog (`services/connectors/catalog/catalog-capability.ts`).
+  'connectors.list_catalog',
   // The owner's reconciliation preview (`owner-requests/owner-request-capabilities.ts`).
   'connectors.preview_reconciliation',
 ]);
