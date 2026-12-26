@@ -8,7 +8,7 @@
  *
  * @module services/core/capabilities/__tests__/gate-action-id-behaviour
  */
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,6 +79,7 @@ let approvals: ApprovalService;
 let activityDb: ReturnType<typeof createTestDb>;
 let deps: AgentToolDeps;
 let taskId: string;
+let home: string;
 let agentActions: Record<string, 'blocked' | 'ask' | 'allowed'>;
 
 beforeEach(() => {
@@ -95,7 +96,7 @@ beforeEach(() => {
     readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
     readAgentPermissions: async () => ({ actions: agentActions }),
   });
-  const home = mkdtempSync(path.join(os.tmpdir(), 'gate-action-id-'));
+  home = mkdtempSync(path.join(os.tmpdir(), 'gate-action-id-'));
   deps = { taskStore: store, defaultCwd: home, dorkHome: home } as never;
   taskId = store.createTask({
     name: 'nightly',
@@ -111,6 +112,7 @@ afterEach(() => {
   resetPermissionGate();
   vi.restoreAllMocks();
   store.close();
+  rmSync(home, { recursive: true, force: true });
 });
 
 /** A valid call for each tool, so only the gate decides it. */

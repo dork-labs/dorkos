@@ -12,6 +12,7 @@ import { ensureDorkBot } from '../ensure-dorkbot.js';
 function createMockMeshCore() {
   return {
     syncFromDisk: vi.fn().mockResolvedValue(true),
+    mintNickname: vi.fn().mockReturnValue('Example Name'),
     get: vi.fn(),
     list: vi.fn().mockReturnValue([]),
     update: vi.fn(),

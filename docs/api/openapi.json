@@ -4900,6 +4900,11 @@
             "description": "Emoji override for visual identity",
             "example": "🤖"
           },
+          "nickname": {
+            "type": "string",
+            "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+            "example": "Sample Buddy II"
+          },
           "isSystem": {
             "type": "boolean",
             "default": false,
@@ -15659,6 +15664,10 @@
             "type": "string",
             "description": "Render cache: the identity colour, when the author has one."
           },
+          "nickname": {
+            "type": "string",
+            "description": "Agents only, and only on a room roster: the nickname stored for the agent, which its face is drawn from."
+          },
           "imageUrl": {
             "type": "string",
             "description": "Render cache: the author's photo, when they have one. The fourth field beside `displayName`, `emoji` and `color`, on exactly their lifecycle — refreshed by a resolve whose caller knows it, never a key. Additive: an author with a photo AND an emoji keeps both, and the renderer picks. Source-agnostic: the value is whatever URL the avatar store returned, so it may be server-relative today and absolute tomorrow."
@@ -18413,6 +18422,9 @@
           "available": {
             "type": "boolean"
           },
+          "linkedAvailable": {
+            "type": "boolean"
+          },
           "account": {
             "type": "string",
             "enum": [
@@ -18432,6 +18444,7 @@
         },
         "required": [
           "available",
+          "linkedAvailable",
           "account",
           "forgottenAt"
         ]
@@ -18471,6 +18484,7 @@
                 "enum": [
                   "unreachable",
                   "unavailable",
+                  "linked",
                   "rate_limited",
                   "linking",
                   "was_linked",
@@ -22773,6 +22787,11 @@
                 "type": "string",
                 "description": "Emoji override for visual identity",
                 "example": "🤖"
+              },
+              "nickname": {
+                "type": "string",
+                "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                "example": "Sample Buddy II"
               },
               "isSystem": {
                 "type": "boolean",
@@ -40211,6 +40230,11 @@
                       "description": "Emoji override for visual identity",
                       "example": "🤖"
                     },
+                    "nickname": {
+                      "type": "string",
+                      "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                      "example": "Sample Buddy II"
+                    },
                     "isSystem": {
                       "type": "boolean",
                       "default": false,
@@ -46014,6 +46038,11 @@
                       "type": "string",
                       "description": "Emoji override for visual identity",
                       "example": "🤖"
+                    },
+                    "nickname": {
+                      "type": "string",
+                      "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                      "example": "Sample Buddy II"
                     },
                     "isSystem": {
                       "type": "boolean",
@@ -92523,7 +92552,7 @@
           "Telemetry"
         ],
         "summary": "Forget this install",
-        "description": "**Preview.** This operation may change in any release.\n\nGive this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. On a computer linked to a DorkOS account, ask for its usage events to be removed from the account instead. The id changes only when the request is confirmed. Only the owner, at this computer.",
+        "description": "**Preview.** This operation may change in any release.\n\nGive this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. The id changes only when the request is confirmed. Refused as `linked` where this build can’t forget a computer linked to a DorkOS account. Only the owner, at this computer.",
         "responses": {
           "200": {
             "description": "Forget this install result",
@@ -124242,6 +124271,11 @@
                             "description": "Emoji override for visual identity",
                             "example": "🤖"
                           },
+                          "nickname": {
+                            "type": "string",
+                            "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                            "example": "Sample Buddy II"
+                          },
                           "isSystem": {
                             "type": "boolean",
                             "default": false,
@@ -125333,6 +125367,9 @@
                           "color": {
                             "type": "string"
                           },
+                          "nickname": {
+                            "type": "string"
+                          },
                           "effectiveRuntimeId": {
                             "type": "string",
                             "description": "The runtime its turns run on, when its folder is bound to one."
@@ -125569,6 +125606,11 @@
                             "type": "string",
                             "description": "Emoji override for visual identity",
                             "example": "🤖"
+                          },
+                          "nickname": {
+                            "type": "string",
+                            "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                            "example": "Sample Buddy II"
                           },
                           "isSystem": {
                             "type": "boolean",

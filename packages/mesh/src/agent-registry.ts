@@ -265,6 +265,9 @@ export class AgentRegistry {
       isSystem: agent.isSystem ?? false,
       color: agent.color ?? null,
       icon: agent.icon ?? null,
+      // Written once (DOR-3065): a file that lost it to an overlapping write
+      // never clears the row, which the reconciler puts back in the file.
+      nickname: agent.nickname ?? existingById?.nickname ?? null,
       model: agent.model ?? null,
       effort: agent.effort ?? null,
       account: agent.account ?? null,
@@ -295,6 +298,7 @@ export class AgentRegistry {
         isSystem: agent.isSystem ?? false,
         color: agent.color ?? null,
         icon: agent.icon ?? null,
+        nickname: agent.nickname ?? null,
         model: agent.model ?? null,
         effort: agent.effort ?? null,
         account: agent.account ?? null,
@@ -487,6 +491,7 @@ export class AgentRegistry {
         isSystem: merged.isSystem ?? false,
         color: merged.color ?? null,
         icon: merged.icon ?? null,
+        nickname: merged.nickname ?? existing.nickname ?? null,
         model: merged.model ?? null,
         effort: merged.effort ?? null,
         account: merged.account ?? null,
@@ -735,6 +740,7 @@ export class AgentRegistry {
       isSystem: row.isSystem ?? false,
       color: row.color ?? undefined,
       icon: row.icon ?? undefined,
+      nickname: row.nickname || undefined,
       model: row.model ?? undefined,
       // Parsed, not cast: a rung a later release drops, or a hand-edited row,
       // means "no preference" rather than travelling into an adapter as a value

@@ -29,6 +29,8 @@ export interface IdentityRecord {
   emoji?: string;
   /** Render cache: the colour the server last resolved, when there was one. */
   color?: string;
+  /** Agents only: the nickname the server stored for it (DOR-3065). */
+  nickname?: string;
   /**
    * Render cache: the photo the server last resolved, when there was one.
    *
@@ -62,6 +64,8 @@ export interface IdentityFaceOverride {
    * photo beside a fresh colour.
    */
   imageUrl?: string;
+  /** The agent's stored nickname, which its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
 }
 
 /** The fragments a caller happens to hold about one identity. */
@@ -92,6 +96,8 @@ export interface IdentityFace {
   fallback: string;
   /** Where a human is posting from, when the caller knew. */
   origin?: IdentityOrigin;
+  /** The agent's stored nickname, when the caller knew it (DOR-3065). */
+  nickname?: string;
 }
 
 /**
@@ -142,6 +148,8 @@ function fallbackColor(record: IdentityRecord): string {
  */
 export function resolveIdentityFace(input: IdentityFaceInput): IdentityFace {
   const { record, override, origin } = input;
+  // An override that says "draw no glyph" (an empty emoji) wants no buddy either.
+  const nickname = override?.nickname ?? (override?.emoji === '' ? undefined : record.nickname);
   return {
     kind: record.kind,
     color: override?.color ?? record.color ?? fallbackColor(record),
@@ -149,5 +157,6 @@ export function resolveIdentityFace(input: IdentityFaceInput): IdentityFace {
     imageUrl: override?.imageUrl ?? record.imageUrl,
     fallback: initialOf(record.displayName),
     origin,
+    ...(nickname ? { nickname } : {}),
   };
 }

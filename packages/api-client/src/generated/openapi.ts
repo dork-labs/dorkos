@@ -3953,7 +3953,7 @@ export interface paths {
          * Forget this install
          * @description **Preview.** This operation may change in any release.
          *
-         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. On a computer linked to a DorkOS account, ask for its usage events to be removed from the account instead. The id changes only when the request is confirmed. Only the owner, at this computer.
+         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. The id changes only when the request is confirmed. Refused as `linked` where this build can’t forget a computer linked to a DorkOS account. Only the owner, at this computer.
          */
         post: operations["telemetry.forget_install"];
         delete?: never;
@@ -15971,6 +15971,11 @@ export interface components {
              */
             icon?: string;
             /**
+             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+             * @example Sample Buddy II
+             */
+            nickname?: string;
+            /**
              * @description System agents are auto-managed and cannot be deleted
              * @default false
              */
@@ -18549,6 +18554,8 @@ export interface components {
             emoji?: string;
             /** @description Render cache: the identity colour, when the author has one. */
             color?: string;
+            /** @description Agents only, and only on a room roster: the nickname stored for the agent, which its face is drawn from. */
+            nickname?: string;
             /** @description Render cache: the author's photo, when they have one. The fourth field beside `displayName`, `emoji` and `color`, on exactly their lifecycle — refreshed by a resolve whose caller knows it, never a key. Additive: an author with a photo AND an emoji keeps both, and the renderer picks. Source-agnostic: the value is whatever URL the avatar store returned, so it may be server-relative today and absolute tomorrow. */
             imageUrl?: string;
             /** @description Agents only: the stable handle from `agentAuthorRef(agentPath)`. Compare this, never a display name. */
@@ -19318,6 +19325,7 @@ export interface components {
         };
         TelemetryForgetStatus: {
             available: boolean;
+            linkedAvailable: boolean;
             /** @enum {string} */
             account: "none" | "linked" | "linking" | "was_linked";
             /** Format: date-time */
@@ -19332,7 +19340,7 @@ export interface components {
             /** @enum {boolean} */
             ok: false;
             /** @enum {string} */
-            reason: "unreachable" | "unavailable" | "rate_limited" | "linking" | "was_linked" | "not_linked" | "not_linked_sharing_off" | "key_refused" | "not_tied";
+            reason: "unreachable" | "unavailable" | "linked" | "rate_limited" | "linking" | "was_linked" | "not_linked" | "not_linked_sharing_off" | "key_refused" | "not_tied";
         };
         TelemetryAccountLink: {
             linkAnalyticsToAccount: boolean | null;
@@ -20417,6 +20425,11 @@ export interface components {
                  * @example 🤖
                  */
                 icon?: string;
+                /**
+                 * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                 * @example Sample Buddy II
+                 */
+                nickname?: string;
                 /** @description System agents are auto-managed and cannot be deleted. Defaults to `false`. */
                 isSystem?: boolean;
                 /**
@@ -23775,6 +23788,7 @@ export interface components {
             handle: string | null;
             emoji?: string;
             color?: string;
+            nickname?: string;
             imageUrl?: string;
             isSelf: boolean;
             ownerId: string | null;
@@ -29809,6 +29823,11 @@ export interface operations {
                          */
                         icon?: string;
                         /**
+                         * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                         * @example Sample Buddy II
+                         */
+                        nickname?: string;
+                        /**
                          * @description System agents are auto-managed and cannot be deleted
                          * @default false
                          */
@@ -32687,6 +32706,11 @@ export interface operations {
                          * @example 🤖
                          */
                         icon?: string;
+                        /**
+                         * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                         * @example Sample Buddy II
+                         */
+                        nickname?: string;
                         /**
                          * @description System agents are auto-managed and cannot be deleted
                          * @default false
@@ -68639,6 +68663,11 @@ export interface operations {
                              */
                             icon?: string;
                             /**
+                             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                             * @example Sample Buddy II
+                             */
+                            nickname?: string;
+                            /**
                              * @description System agents are auto-managed and cannot be deleted
                              * @default false
                              */
@@ -69499,6 +69528,7 @@ export interface operations {
                             projectPath?: string;
                             icon?: string;
                             color?: string;
+                            nickname?: string;
                             /** @description The runtime its turns run on, when its folder is bound to one. */
                             effectiveRuntimeId?: string;
                         }[];
@@ -69659,6 +69689,11 @@ export interface operations {
                              * @example 🤖
                              */
                             icon?: string;
+                            /**
+                             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                             * @example Sample Buddy II
+                             */
+                            nickname?: string;
                             /**
                              * @description System agents are auto-managed and cannot be deleted
                              * @default false
@@ -96292,6 +96327,7 @@ export interface operations {
                             handle: string | null;
                             emoji?: string;
                             color?: string;
+                            nickname?: string;
                             imageUrl?: string;
                             role: string | null;
                             /** @enum {string} */

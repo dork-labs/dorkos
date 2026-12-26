@@ -402,6 +402,9 @@ export const CONFIG_WRITE_POLICY = {
   // Whether the Docs experiment is on (DOR-2993). Like every experiment, a
   // person tries it, never an agent.
   'docs.enabled': 'operator-only',
+  // Whether agents are drawn as Block Buddies (DOR-3065). Like every experiment,
+  // a person tries it, never an agent.
+  'avatars.blockBuddies.enabled': 'operator-only',
   // Whether the Published pages experiment is on (DOR-5302). Like every
   // experiment, a person tries it, never an agent.
   'publishedPages.enabled': 'operator-only',

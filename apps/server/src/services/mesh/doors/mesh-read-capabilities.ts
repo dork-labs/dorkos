@@ -115,6 +115,8 @@ const meshListAgentsCapability = defineCapability({
     // rule (`agent-roster-page.ts`), so the two never order the roster apart.
     const sealedFor = callerReaderKey(context);
     assertAgentRosterCursor(filters, cursor, invalidCursor, sealedFor);
+    // The list draws faces, so an agent with no nickname yet gets it first (DOR-3065).
+    await mesh.meshCore.ensureNicknames();
     const page = agentRosterPage(
       mesh.meshCore.listWithHealth(filters),
       filters,

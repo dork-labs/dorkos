@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "12eb9a2f-cc90-4138-98fd-9027ea42bbe1",
+  "id": "bf30e09c-bbff-4af3-8607-f390032697da",
   "prevId": "cfeee6c8-7254-463d-b2bf-c32c7d024528",
   "tables": {
     "a2a_tasks": {
@@ -2797,6 +2797,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "nickname": {
+          "name": "nickname",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "model": {
           "name": "model",
           "type": "text",
@@ -3024,13 +3031,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'waiting'"
-        },
-        "origin_kind": {
-          "name": "origin_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
