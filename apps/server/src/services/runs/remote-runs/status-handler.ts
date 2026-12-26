@@ -18,10 +18,11 @@
  *
  * **Only runs this home sent** (Security's condition for W15): a run the
  * computer opened, another home's, another computer's or an earlier boot's
- * is untouched by reconciliation. A run this very boot opened by itself only
- * has its lease renewed while the status names it, as one the home sent does
- * (W17): otherwise a long one would end as lost contact with its computer in
- * contact about it.
+ * is untouched by reconciliation. A run this very boot opened by itself gets
+ * two things only (W17). Its lease is renewed while the status names it, as
+ * one the home sent does: otherwise a long one would end as lost contact with
+ * its computer in contact about it. And since that keeps it going, a stop no
+ * door has sent goes while the status holds it, as for a run the home sent.
  *
  * **An earlier boot's runs** are not reconciliation's: {@link decideEarlierBoots},
  * the decide step's caller (§6.5, under the lease sign-off), takes them,
@@ -93,7 +94,7 @@ export function applyRemoteStatus(
   const result = reconcileSameBoot(hostId, status, rows);
   const inContact = new Set(['held', 'owed', 'unknown']);
   const renewed = result.decisions.filter((d) => inContact.has(d.kind)).map((d) => d.runId);
-  // A turn this boot opened by itself: never sent again or rewritten, only kept while it is named.
+  // A turn this boot opened by itself: never sent again or rewritten, only kept while it is named, and stopped.
   const named = new Set([...status.held.map((entry) => entry.runId), ...status.owed]);
   const opened = rows
     .filter((run) => run.openedBy === 'runtime')
@@ -101,9 +102,13 @@ export function applyRemoteStatus(
     .filter((run) => status.owedMore || named.has(run.runId))
     .map((run) => run.runId);
   deps.leases.renew([...renewed, ...opened], arrivedAt);
-  for (const decision of result.decisions) {
-    if (decision.kind !== 'held' || !deps.stop) continue;
-    void sendLateStop(deps, decision.runId, deps.stop).catch((error: unknown) => {
+  const heldNow = new Set(status.held.map((entry) => entry.runId));
+  const stoppable = [
+    ...result.decisions.filter((d) => d.kind === 'held').map((d) => d.runId),
+    ...opened.filter((runId) => heldNow.has(runId)),
+  ];
+  for (const runId of deps.stop ? stoppable : []) {
+    void sendLateStop(deps, runId, deps.stop!).catch((error: unknown) => {
       // No receipt was written, so the next status that holds the run sends it again.
       logger.warn('[Runs] a stop could not be sent to the computer that holds its run', {
         error: (error as Error).name,

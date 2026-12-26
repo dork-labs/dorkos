@@ -34,6 +34,8 @@ import {
 import { ChatComputerBindings } from '../../../services/runs/remote-runs/chat-bindings.js';
 import { sendLateStop } from '../../../services/runs/remote-runs/late-stops.js';
 import { remoteRunLeases } from '../../../services/runs/remote-runs/remote-lease.js';
+import { writeStopRequest } from '../../../services/runs/run-stops.js';
+import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import { reconcileRemoteRuns } from '../remote-reconcile.js';
 
 const COMPUTER = 'late-stop-computer';
@@ -49,8 +51,8 @@ let faces: ComputerFaces<never>;
 let bindings: ChatComputerBindings;
 /** Runs as the start reaches the computer, before its answer is lost. */
 let onStart: (runId: string) => unknown;
-/** Answers each `turn.stop`. */
-let onStop: () => Promise<InterruptReceipt>;
+/** Answers each `turn.stop`; `null` loses the answer. */
+let onStop: () => Promise<InterruptReceipt | null>;
 let statusSeq = 0;
 
 /** The computer's end: it acknowledges copies, takes starts whose answer is lost, and stops runs. */
@@ -63,8 +65,10 @@ const channel: RulesChannel = {
     const runId = request.runId ?? request.run!.runId;
     ops.push(request.op);
     if (request.op === 'rules.put') return { ok: true, body: parse({ runId, version: 1 }) };
-    if (request.op === 'turn.stop') return { ok: true, body: parse(await onStop()) };
-    await onStart(runId);
+    if (request.op === 'turn.stop') {
+      const receipt = await onStop();
+      if (receipt !== null) return { ok: true, body: parse(receipt) };
+    } else await onStart(runId);
     return { ok: false, error: { status: 503, code: 'internal', message: 'Not connected.' } };
   },
 };
@@ -244,6 +248,46 @@ describe('a stop recorded while the start got no answer', () => {
   it('sends nothing for a held run nobody stopped', async () => {
     const runId = await startUnanswered();
     status([runId]);
+    await settled();
+    expect(stops()).toBe(0);
+  });
+});
+
+describe('a stop of a turn the computer opened by itself, which the home restarted before sending', () => {
+  /** A turn that boot opened by itself, running, with a stop written down and no face that knows it. */
+  function stoppedThere(boot: string): string {
+    const { store } = getRunRecord()!;
+    const run = store.create({
+      chatKey: CHAT,
+      status: 'queued',
+      openedBy: 'runtime',
+      origin: null,
+    });
+    const ownerEpoch = remoteRunOwner(HOST, boot);
+    const starting = store.move(run, 'starting', { ownerEpoch, leaseUntil: null });
+    store.move(starting, 'started', { startedAt: store.stamp() });
+    writeStopRequest(store, { runId: run.id }, { via: 'stop' });
+    return run.id;
+  }
+
+  it('goes at the next status that holds the turn, and again after a send that is lost', async () => {
+    const runId = stoppedThere(BOOT);
+    status([]);
+    await settled();
+    expect(stops()).toBe(0);
+    onStop = async () => null;
+    status([runId]);
+    await vi.waitFor(() => expect(asked(runId)?.[0]?.outcome).toBe('unconfirmed'));
+    onStop = async () => ({ outcome: 'closed', runtime: 'claude-code' });
+    for (let again = 0; again < 2; again += 1) {
+      status([runId]);
+      await settled();
+      expect(stops()).toBe(2);
+    }
+  });
+
+  it('is never sent for a turn another boot opened', async () => {
+    status([stoppedThere('01KJXYKJYW4N8QGQ5W4GB6YB09')]);
     await settled();
     expect(stops()).toBe(0);
   });
