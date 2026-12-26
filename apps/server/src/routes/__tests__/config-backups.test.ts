@@ -24,6 +24,7 @@ import {
 import { logger } from '../../lib/logger.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents } from '@dorkos/db';
+import { createCapabilityAttributionObserver } from '../../services/core/agent-identity/capability-attribution.js';
 import { AccountIds } from '../../services/record/audit/account-ids.js';
 import { AuditLog } from '../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
@@ -33,6 +34,7 @@ import { createConfigBackupsRoutes } from '../config-backups.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const server = swappableServer();
+const activity = vi.fn();
 let root: string;
 let home: string;
 let backups: string;
@@ -54,6 +56,7 @@ function sqliteCopy(file: string): void {
 }
 
 beforeEach(async () => {
+  activity.mockReset();
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'config-backups-')));
   home = path.join(root, 'boundary', 'dork-home');
   backups = path.join(home, 'backups');
@@ -67,7 +70,12 @@ beforeEach(async () => {
   await initBoundary(path.join(root, 'boundary'));
   // The list and Remove are on the capability mount (DOR-4978); Move stays by hand.
   const capabilities = [listBackupsCapability, removeBackupCapability];
-  const registry = composeRegistry([{ name: 'config', capabilities }], { logger: noopLogger });
+  // Boot's own observer, so the audit trail reads as it does on a running server.
+  const registry = composeRegistry(
+    [{ name: 'config', capabilities }],
+    { logger: noopLogger },
+    createCapabilityAttributionObserver({ emit: activity } as never)
+  );
   server.mount(
     honoGroupListener([
       { path: '/', routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }) },
@@ -178,7 +186,7 @@ describe('a person at this computer', () => {
     expect(fs.existsSync(path.join(backups, OLDER))).toBe(false);
   });
 
-  it('removes on /invoke as on the REST path, and each records one audit line', async () => {
+  it('removes on /invoke as on the REST path, and records each the same, never in Activity', async () => {
     const db = createTestDb();
     initAuditTrail({
       log: new AuditLog(db),
@@ -188,14 +196,22 @@ describe('a person at this computer', () => {
     const invoked = await request(server.server)
       .post('/api/capabilities/config.remove_backup/invoke')
       .send({ name: OLDER_PRE });
+    const gone = await request(server.server).delete(`/api/config/backups/${OLDER}`);
     expect([rest.status, rest.body]).toEqual([200, { success: true }]);
     expect([invoked.status, invoked.body]).toEqual([200, { success: true }]);
+    expect(gone.status).toBe(404);
     expect(fs.readdirSync(backups)).toEqual([MANAGED]);
     const rows = db.select().from(auditEvents).all();
-    expect(rows.map((row) => [row.action, row.targetId, row.summary])).toEqual([
-      ['backups.copy.remove', OLDER, 'Removed an older backup'],
-      ['backups.copy.remove', OLDER_PRE, 'Removed an older backup'],
+    // Backups' own row, then the one the mount writes for every person's change; a refused
+    // removal has only the mount's.
+    expect(rows.map((row) => [row.action, row.targetId, row.outcome])).toEqual([
+      ['backups.copy.remove', OLDER, 'ok'],
+      ['capability.invoked', 'config.remove_backup', 'ok'],
+      ['backups.copy.remove', OLDER_PRE, 'ok'],
+      ['capability.invoked', 'config.remove_backup', 'ok'],
+      ['capability.failed', 'config.remove_backup', 'failed'],
     ]);
+    expect(activity).not.toHaveBeenCalled();
   });
 
   it('answers a removal that fails with the server’s own sentence, and logs no error text', async () => {

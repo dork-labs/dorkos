@@ -18,6 +18,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import request from '@dorkos/test-utils/supertest';
 
+import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { logger } from '../../lib/logger.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
@@ -34,6 +35,10 @@ import '../cloud.js'; // Installs what `cloud.get_account_link` reads with.
 
 const AGENT = { 'x-dorkos-agent': 'made-up-agent-token' };
 const MARKER = 'made-up-secret-marker';
+
+// A live key with its default reach, its own chats only: the gate verifies it (DOR-5313).
+useProgramKeys([{ bearer: 'made-up-key', keyId: 'key-1', userId: 'user-program' }]);
+const PROGRAM = { authorization: 'Bearer made-up-key' };
 
 const TUNNEL: TunnelStatus = {
   enabled: true,
@@ -140,6 +145,21 @@ describe('the full list behind a waiting Marketplace card', () => {
     expect(res.text).not.toContain(ticket.token);
   });
 
+  it('refuses a key that reaches only its own chats on both doors, as the card list does', async () => {
+    const { approvalId } = ask({ summary, fullDetail: 'all of it, whole' });
+    const rest = await request(target.server)
+      .get(`/api/approvals/${approvalId}/full-detail`)
+      .set(PROGRAM);
+    const invoked = await request(target.server)
+      .post('/api/capabilities/approvals.get_full_detail/invoke')
+      .set(PROGRAM)
+      .send({ id: approvalId });
+    for (const res of [rest, invoked]) {
+      expect([res.status, res.body.code]).toEqual([403, 'person_only']);
+      expect(res.text).not.toContain('all of it');
+    }
+  });
+
   it('answers 404 for a card with no full list, one already decided, or no card', async () => {
     const decided = ask({ summary, fullDetail: 'all of it' });
     approvals.deny(decided.approvalId);
@@ -161,11 +181,13 @@ describe('where linking to a DorkOS account stands', () => {
     expiresAt: '2026-07-03T00:30:00Z',
   };
 
-  it('shows the waiting code to the person, and only the state to an agent', async () => {
+  it('shows the waiting code to the person, and only the state to an agent or a key', async () => {
     link = () => ({ state: 'pending', pending });
     expect((await accountLink()).body).toEqual({ state: 'pending', pending });
-    const agent = await accountLink(AGENT);
-    expect([agent.status, agent.body]).toEqual([200, { state: 'pending' }]);
+    for (const caller of [AGENT, PROGRAM]) {
+      const res = await accountLink(caller);
+      expect([res.status, res.body]).toEqual([200, { state: 'pending' }]);
+    }
   });
 
   it('never works out the name a link would send for an agent', async () => {
@@ -184,8 +206,16 @@ describe('the person’s own tunnel', () => {
     expect([res.status, res.body]).toEqual([200, TUNNEL]);
   });
 
-  it('refuses an agent, and never says the public address (DOR-3650)', async () => {
-    const res = await tunnelStatus(AGENT);
+  it('answers a program holding one of the person’s keys', async () => {
+    const res = await tunnelStatus(PROGRAM);
+    expect([res.status, res.body]).toEqual([200, TUNNEL]);
+  });
+
+  it.each([
+    ['an agent', AGENT],
+    ['an agent holding a key', { ...AGENT, ...PROGRAM }],
+  ])('refuses %s, and never says the public address (DOR-3650)', async (_who, headers) => {
+    const res = await tunnelStatus(headers);
     expect([res.status, res.body.code, res.body.detail]).toEqual([
       403,
       'person_only',
