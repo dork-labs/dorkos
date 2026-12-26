@@ -90,7 +90,8 @@ export class RemoteLeases {
 
   /**
    * Renew the leases of runs a status shows the computer in contact about,
-   * from when it arrived. The caller names only runs this home sent.
+   * from when it arrived. The caller names only runs the computer's own boot
+   * owns: those this home sent, and those that boot opened by itself (W17).
    *
    * @param runIds - The runs.
    * @param arrivedAt - When the status arrived, on the steady clock; now by default.
