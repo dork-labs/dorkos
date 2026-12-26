@@ -227,6 +227,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/sessions/{sessionId}/stream-health',
     undefined,
   ],
+  ['sessions.save_location', 'handler-rules', 'post', '/api/session-locations', undefined],
   [
     'sessions.stop_task',
     'lowers-power',
