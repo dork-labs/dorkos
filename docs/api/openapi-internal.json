@@ -10184,88 +10184,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/owner-factors": {
-      "get": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Your sign-in checks",
-        "description": "The passkeys and authenticator apps that prove a sign-in from another device. Never a secret or a key.",
-        "responses": {
-          "200": {
-            "description": "The sign-in checks, each saying whether it works from another device",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "factors": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "totp",
-                              "passkey"
-                            ]
-                          },
-                          "label": {
-                            "type": "string"
-                          },
-                          "host": {
-                            "type": "string"
-                          },
-                          "addedAt": {
-                            "type": "string"
-                          },
-                          "lastUsedAt": {
-                            "type": "string"
-                          },
-                          "worksFromAway": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "kind",
-                          "label",
-                          "addedAt",
-                          "worksFromAway"
-                        ]
-                      }
-                    },
-                    "everHadAway": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "factors",
-                    "everHadAway"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not the owner, in the app, at the computer DorkOS runs on or signed in over https (`operator_only`), or not signed in as the owner (`owner_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "ownerFactors.list",
-        "x-stability": "internal"
-      }
-    },
     "/api/owner-factors/passkeys/options": {
       "post": {
         "tags": [
@@ -19846,103 +19764,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/agent-instructions": {
-      "get": {
-        "tags": [
-          "Agents"
-        ],
-        "summary": "Read what every agent is told",
-        "description": "Only a person can read this view. An agent, an approval token, or with login on anything but a signed-in browser, is refused. The blocks the prompt builders write, in model order, as a template with `{{variable}}` tokens, for one runtime, place and level. `runtime` defaults to Claude Code. Each block says how many agents override it. Agents read the template through their own tool, without those counts.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "claude-code",
-                "codex",
-                "opencode",
-                "doe"
-              ]
-            },
-            "required": false,
-            "name": "runtime",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "direct",
-                "room",
-                "task"
-              ],
-              "default": "direct"
-            },
-            "required": false,
-            "name": "place",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ask",
-                "act",
-                "autonomy"
-              ],
-              "default": "act"
-            },
-            "required": false,
-            "name": "level",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The template",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentInstructionsView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `runtime`, `place` or `level` is not one listed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: login is on and no one is signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: the caller is not a person in a browser",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "agentInstructions.get",
-        "x-stability": "internal"
-      }
-    },
     "/api/runtimes/doe/credential": {
       "post": {
         "tags": [
@@ -21639,69 +21460,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/approvals/pending": {
-      "get": {
-        "tags": [
-          "Approvals"
-        ],
-        "summary": "List approvals waiting on a person",
-        "description": "Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests are excluded, and no response here ever carries token material. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the pending approvals",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PendingApprovalsPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `limit` is out of range, the query has another field, or the cursor was not given by this list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "approvals.listPending",
-        "x-stability": "internal"
-      }
-    },
     "/api/approvals/{id}/decision": {
       "post": {
         "operationId": "approvals.answer_approval",
@@ -23184,1508 +22942,6 @@
           }
         },
         "operationId": "profile.getAvatar",
-        "x-stability": "internal"
-      }
-    },
-    "/api/harness/syncs": {
-      "post": {
-        "operationId": "harness.create_sync",
-        "tags": [
-          "Harness"
-        ],
-        "summary": "Share this project’s agent files with every agent tool it has turned on",
-        "description": "Writes what is missing and rewrites what is out of date, then answers with the status recomputed after the write — so the caller renders the tree this call left, not the one it found. **It also removes files.** Links whose skill is gone, a generated hooks file nothing projects hooks to any more, the command wrappers of a package that is no longer installed: each is removed only when DorkOS can prove it wrote it, and every path it takes comes back in `swept` — with the sentence saying why it went in `removals`. The exact same list is readable BEFORE the call, as `sweepPreview` and `removals` on `GET /api/harness/status`, and the two are equal rather than one being a sample of the other. One path in the list is not a deletion: `.claude/settings.local.json` keeps every key you own and loses only the hook entries DorkOS added, and its reason says so. **A person, not an agent.** A caller naming itself an agent, or holding an approval token, is refused: this writes into somebody’s project, so it is a decision a person makes. **A package whose hooks nobody has allowed does not hold up the answer.** Its commands are left out, an approval card goes up, and the package is named in `askedAbout`; the status carries the same packages under `pendingApproval`. When somebody allows one, the projection runs again on its own. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "projectPath": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "projectPath"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "What the sync did, and the status recomputed after it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "object",
-                      "properties": {
-                        "projectPath": {
-                          "type": "string"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "ready",
-                            "not-set-up",
-                            "unreadable"
-                          ]
-                        },
-                        "detail": {
-                          "type": "string"
-                        },
-                        "computedAt": {
-                          "type": "string"
-                        },
-                        "enabled": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "enum": [
-                              "claude-code",
-                              "codex",
-                              "cursor",
-                              "gemini",
-                              "copilot",
-                              "opencode"
-                            ]
-                          }
-                        },
-                        "notEnabled": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "harness": {
-                                "type": "string",
-                                "enum": [
-                                  "claude-code",
-                                  "codex",
-                                  "cursor",
-                                  "gemini",
-                                  "copilot",
-                                  "opencode"
-                                ]
-                              },
-                              "why": {
-                                "type": "string",
-                                "enum": [
-                                  "footprint",
-                                  "dorkos-runtime"
-                                ]
-                              },
-                              "signal": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "harness",
-                              "why"
-                            ]
-                          }
-                        },
-                        "clean": {
-                          "type": "boolean"
-                        },
-                        "counts": {
-                          "type": "object",
-                          "properties": {
-                            "skills": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "globalSkills": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "drifted": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "conflicts": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "orphans": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "adoptable": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "pendingApproval": {
-                              "type": "integer",
-                              "minimum": 0
-                            }
-                          },
-                          "required": [
-                            "skills",
-                            "globalSkills",
-                            "drifted",
-                            "conflicts",
-                            "orphans",
-                            "adoptable",
-                            "pendingApproval"
-                          ]
-                        },
-                        "sweepPreview": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "removals": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "path": {
-                                "type": "string"
-                              },
-                              "reason": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "path",
-                              "reason"
-                            ]
-                          }
-                        },
-                        "rows": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "artifact": {
-                                "type": "string",
-                                "enum": [
-                                  "skill",
-                                  "instruction",
-                                  "hook",
-                                  "command",
-                                  "plugin",
-                                  "agent",
-                                  "rule",
-                                  "mcp",
-                                  "manifest"
-                                ]
-                              },
-                              "provenance": {
-                                "type": "string",
-                                "enum": [
-                                  "authored",
-                                  "installed",
-                                  "harness-native"
-                                ]
-                              },
-                              "scope": {
-                                "type": "string",
-                                "enum": [
-                                  "project",
-                                  "global"
-                                ],
-                                "default": "project"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "source": {
-                                "type": "string"
-                              },
-                              "adoptable": {
-                                "type": "boolean"
-                              },
-                              "cells": {
-                                "type": "object",
-                                "properties": {
-                                  "claude-code": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "codex": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "cursor": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "gemini": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "copilot": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "opencode": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  }
-                                }
-                              }
-                            },
-                            "required": [
-                              "artifact",
-                              "provenance",
-                              "name",
-                              "adoptable",
-                              "cells"
-                            ]
-                          }
-                        },
-                        "projectLevel": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "drop",
-                                  "warning",
-                                  "write",
-                                  "notice"
-                                ]
-                              },
-                              "artifact": {
-                                "type": "string",
-                                "enum": [
-                                  "skill",
-                                  "instruction",
-                                  "hook",
-                                  "command",
-                                  "plugin",
-                                  "agent",
-                                  "rule",
-                                  "mcp",
-                                  "manifest"
-                                ]
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "source": {
-                                "type": "string"
-                              },
-                              "target": {
-                                "type": "string"
-                              },
-                              "reason": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "artifact",
-                              "name",
-                              "reason"
-                            ]
-                          }
-                        },
-                        "pendingApproval": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "packageName": {
-                                "type": "string"
-                              },
-                              "events": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "commandCount": {
-                                "type": "integer",
-                                "minimum": 0
-                              },
-                              "reason": {
-                                "type": "string",
-                                "enum": [
-                                  "unasked",
-                                  "refused",
-                                  "unreadable-config",
-                                  "unpinnable"
-                                ]
-                              },
-                              "detail": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "packageName",
-                              "events",
-                              "commandCount",
-                              "reason"
-                            ]
-                          }
-                        },
-                        "claudeOnly": {
-                          "type": "object",
-                          "properties": {
-                            "root": {
-                              "type": "string"
-                            },
-                            "readAt": {
-                              "type": "string"
-                            },
-                            "unreadable": {
-                              "type": "string"
-                            },
-                            "mayBeOverridden": {
-                              "type": "boolean"
-                            },
-                            "plugins": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "marketplace": {
-                                    "type": "string"
-                                  },
-                                  "repo": {
-                                    "type": "string"
-                                  },
-                                  "settingsScope": {
-                                    "type": "string",
-                                    "enum": [
-                                      "user",
-                                      "project"
-                                    ]
-                                  },
-                                  "offer": {
-                                    "type": "string",
-                                    "enum": [
-                                      "install",
-                                      "add-source-then-install",
-                                      "unknown-source",
-                                      "no-package",
-                                      "sources-unreadable"
-                                    ]
-                                  },
-                                  "sourceUrl": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "name",
-                                  "marketplace",
-                                  "settingsScope",
-                                  "offer"
-                                ]
-                              }
-                            },
-                            "personalHookCommands": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "unreadableParts": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "enum": [
-                                  "extraKnownMarketplaces",
-                                  "hooks"
-                                ]
-                              }
-                            },
-                            "skippedEntries": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "sourcesUnreadable": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "root",
-                            "readAt",
-                            "mayBeOverridden",
-                            "plugins",
-                            "personalHookCommands",
-                            "unreadableParts"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "projectPath",
-                        "state",
-                        "computedAt",
-                        "enabled",
-                        "notEnabled",
-                        "clean",
-                        "counts",
-                        "sweepPreview",
-                        "removals",
-                        "rows",
-                        "projectLevel",
-                        "pendingApproval"
-                      ]
-                    },
-                    "applied": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "swept": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "removals": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string"
-                          },
-                          "reason": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "reason"
-                        ]
-                      }
-                    },
-                    "conflicts": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "askedAbout": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "applied",
-                    "swept",
-                    "removals",
-                    "conflicts",
-                    "askedAbout"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `projectPath` was missing, blank or relative. `not_a_folder`: it named something that is not a directory",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: the caller named itself an agent or held an approval token. `outside_boundary`: `projectPath` resolves outside the boundary and `{dorkHome}/agents`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no directory there",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: this project has no `.agents/harness.manifest.json`, so there is nothing to share yet. `dorkos harness sync --fix` in the folder sets it up",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the sync failed. The reason is logged, never echoed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/harness/adopt": {
-      "post": {
-        "tags": [
-          "Harness"
-        ],
-        "summary": "Move one skill into `.agents/skills`, where every agent reads it",
-        "description": "Moves one skill, by name, out of the folder only some agent tools look in and into `.agents/skills` — one `rename(2)`, plus the link Claude Code reads it through when this project has Claude Code turned on. It answers with the status recomputed after the move, inside the same lock the move ran in, so the caller renders the tree this call left. **A refusal is a `200`.** A skill that is not there, one that is already canonical, one whose settings only Claude Code understands, a target that already has something in it: each comes back in `refusals` with one plain sentence saying what to do about it, because a refusal is an answer rather than a failure. **A person, not an agent.** A caller naming itself an agent, or holding an approval token, is refused: this moves a file a person wrote. With `claudeOnly: true` nothing moves — the skill is recorded in the manifest as belonging to Claude Code, with the reason written out in words, and the other tools are told why they do not get it. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "projectPath": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "claudeOnly": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "projectPath",
-                  "name"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "What the adopt did — or the one sentence saying why it did not — and the status recomputed after it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "moved": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string"
-                          },
-                          "from": {
-                            "type": "string"
-                          },
-                          "to": {
-                            "type": "string"
-                          },
-                          "link": {
-                            "type": "object",
-                            "properties": {
-                              "target": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "target"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "from",
-                          "to"
-                        ]
-                      }
-                    },
-                    "declared": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string"
-                          },
-                          "path": {
-                            "type": "string"
-                          },
-                          "reason": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "path",
-                          "reason"
-                        ]
-                      }
-                    },
-                    "refusals": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string"
-                          },
-                          "source": {
-                            "type": "string"
-                          },
-                          "reason": {
-                            "type": "string"
-                          },
-                          "rule": {
-                            "type": "string",
-                            "enum": [
-                              "not-adoptable",
-                              "hostile-path",
-                              "room-seeded-name",
-                              "target-exists",
-                              "source-is-symlink",
-                              "unreadable-frontmatter",
-                              "not-on-allowlist",
-                              "claude-only-wrong-root",
-                              "cross-device",
-                              "link-blocked",
-                              "manifest-unwritable",
-                              "canonical-layer-ignored",
-                              "auto-adopt-not-permitted"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "name",
-                          "source",
-                          "reason",
-                          "rule"
-                        ]
-                      }
-                    },
-                    "status": {
-                      "type": "object",
-                      "properties": {
-                        "projectPath": {
-                          "type": "string"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "ready",
-                            "not-set-up",
-                            "unreadable"
-                          ]
-                        },
-                        "detail": {
-                          "type": "string"
-                        },
-                        "computedAt": {
-                          "type": "string"
-                        },
-                        "enabled": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "enum": [
-                              "claude-code",
-                              "codex",
-                              "cursor",
-                              "gemini",
-                              "copilot",
-                              "opencode"
-                            ]
-                          }
-                        },
-                        "notEnabled": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "harness": {
-                                "type": "string",
-                                "enum": [
-                                  "claude-code",
-                                  "codex",
-                                  "cursor",
-                                  "gemini",
-                                  "copilot",
-                                  "opencode"
-                                ]
-                              },
-                              "why": {
-                                "type": "string",
-                                "enum": [
-                                  "footprint",
-                                  "dorkos-runtime"
-                                ]
-                              },
-                              "signal": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "harness",
-                              "why"
-                            ]
-                          }
-                        },
-                        "clean": {
-                          "type": "boolean"
-                        },
-                        "counts": {
-                          "type": "object",
-                          "properties": {
-                            "skills": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "globalSkills": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "drifted": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "conflicts": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "orphans": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "adoptable": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "pendingApproval": {
-                              "type": "integer",
-                              "minimum": 0
-                            }
-                          },
-                          "required": [
-                            "skills",
-                            "globalSkills",
-                            "drifted",
-                            "conflicts",
-                            "orphans",
-                            "adoptable",
-                            "pendingApproval"
-                          ]
-                        },
-                        "sweepPreview": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "removals": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "path": {
-                                "type": "string"
-                              },
-                              "reason": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "path",
-                              "reason"
-                            ]
-                          }
-                        },
-                        "rows": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "artifact": {
-                                "type": "string",
-                                "enum": [
-                                  "skill",
-                                  "instruction",
-                                  "hook",
-                                  "command",
-                                  "plugin",
-                                  "agent",
-                                  "rule",
-                                  "mcp",
-                                  "manifest"
-                                ]
-                              },
-                              "provenance": {
-                                "type": "string",
-                                "enum": [
-                                  "authored",
-                                  "installed",
-                                  "harness-native"
-                                ]
-                              },
-                              "scope": {
-                                "type": "string",
-                                "enum": [
-                                  "project",
-                                  "global"
-                                ],
-                                "default": "project"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "source": {
-                                "type": "string"
-                              },
-                              "adoptable": {
-                                "type": "boolean"
-                              },
-                              "cells": {
-                                "type": "object",
-                                "properties": {
-                                  "claude-code": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "codex": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "cursor": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "gemini": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "copilot": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  },
-                                  "opencode": {
-                                    "type": "object",
-                                    "properties": {
-                                      "state": {
-                                        "type": "string",
-                                        "enum": [
-                                          "native",
-                                          "projected",
-                                          "drifted",
-                                          "dropped",
-                                          "warned",
-                                          "conflict",
-                                          "pending-approval"
-                                        ]
-                                      },
-                                      "reason": {
-                                        "type": "string"
-                                      },
-                                      "target": {
-                                        "type": "string"
-                                      },
-                                      "warnings": {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "string"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "state"
-                                    ]
-                                  }
-                                }
-                              }
-                            },
-                            "required": [
-                              "artifact",
-                              "provenance",
-                              "name",
-                              "adoptable",
-                              "cells"
-                            ]
-                          }
-                        },
-                        "projectLevel": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "drop",
-                                  "warning",
-                                  "write",
-                                  "notice"
-                                ]
-                              },
-                              "artifact": {
-                                "type": "string",
-                                "enum": [
-                                  "skill",
-                                  "instruction",
-                                  "hook",
-                                  "command",
-                                  "plugin",
-                                  "agent",
-                                  "rule",
-                                  "mcp",
-                                  "manifest"
-                                ]
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "source": {
-                                "type": "string"
-                              },
-                              "target": {
-                                "type": "string"
-                              },
-                              "reason": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "artifact",
-                              "name",
-                              "reason"
-                            ]
-                          }
-                        },
-                        "pendingApproval": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "packageName": {
-                                "type": "string"
-                              },
-                              "events": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "commandCount": {
-                                "type": "integer",
-                                "minimum": 0
-                              },
-                              "reason": {
-                                "type": "string",
-                                "enum": [
-                                  "unasked",
-                                  "refused",
-                                  "unreadable-config",
-                                  "unpinnable"
-                                ]
-                              },
-                              "detail": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "packageName",
-                              "events",
-                              "commandCount",
-                              "reason"
-                            ]
-                          }
-                        },
-                        "claudeOnly": {
-                          "type": "object",
-                          "properties": {
-                            "root": {
-                              "type": "string"
-                            },
-                            "readAt": {
-                              "type": "string"
-                            },
-                            "unreadable": {
-                              "type": "string"
-                            },
-                            "mayBeOverridden": {
-                              "type": "boolean"
-                            },
-                            "plugins": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "marketplace": {
-                                    "type": "string"
-                                  },
-                                  "repo": {
-                                    "type": "string"
-                                  },
-                                  "settingsScope": {
-                                    "type": "string",
-                                    "enum": [
-                                      "user",
-                                      "project"
-                                    ]
-                                  },
-                                  "offer": {
-                                    "type": "string",
-                                    "enum": [
-                                      "install",
-                                      "add-source-then-install",
-                                      "unknown-source",
-                                      "no-package",
-                                      "sources-unreadable"
-                                    ]
-                                  },
-                                  "sourceUrl": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "name",
-                                  "marketplace",
-                                  "settingsScope",
-                                  "offer"
-                                ]
-                              }
-                            },
-                            "personalHookCommands": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "unreadableParts": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "enum": [
-                                  "extraKnownMarketplaces",
-                                  "hooks"
-                                ]
-                              }
-                            },
-                            "skippedEntries": {
-                              "type": "integer",
-                              "minimum": 0
-                            },
-                            "sourcesUnreadable": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "root",
-                            "readAt",
-                            "mayBeOverridden",
-                            "plugins",
-                            "personalHookCommands",
-                            "unreadableParts"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "projectPath",
-                        "state",
-                        "computedAt",
-                        "enabled",
-                        "notEnabled",
-                        "clean",
-                        "counts",
-                        "sweepPreview",
-                        "removals",
-                        "rows",
-                        "projectLevel",
-                        "pendingApproval"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "moved",
-                    "declared",
-                    "refusals",
-                    "status"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `projectPath` was missing, blank or relative, or `name` was missing. `not_a_folder`: `projectPath` named something that is not a directory",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: the caller named itself an agent or held an approval token. `outside_boundary`: `projectPath` resolves outside the directory boundary and outside `{dorkHome}/agents`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no directory there",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: this project has no `.agents/harness.manifest.json`, so there is nothing to move a skill within. `dorkos harness sync --fix` in the folder sets it up",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the adopt failed. The reason is logged, never echoed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "harness.createAdopt",
         "x-stability": "internal"
       }
     },
@@ -41158,6 +39414,345 @@
         "x-stability": "internal"
       }
     },
+    "/api/owner-factors": {
+      "get": {
+        "operationId": "owner-factors.list",
+        "tags": [
+          "Owner-factors"
+        ],
+        "summary": "Your sign-in checks",
+        "description": "The passkeys and authenticator apps that prove a sign-in from another device, each saying whether it works from one. Never a secret or a key. Only the owner, signed in, using the app. Sent `no-store`.",
+        "responses": {
+          "200": {
+            "description": "Your sign-in checks result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "factors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "totp",
+                              "passkey"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "addedAt": {
+                            "type": "string"
+                          },
+                          "lastUsedAt": {
+                            "type": "string"
+                          },
+                          "worksFromAway": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "label",
+                          "addedAt",
+                          "worksFromAway"
+                        ]
+                      }
+                    },
+                    "everHadAway": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "factors",
+                    "everHadAway"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the owner, in the app, at the computer DorkOS runs on or signed in over https (`operator_only`), or not signed in as the owner (`owner_only`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/agent-instructions": {
+      "get": {
+        "operationId": "instructions.view_template",
+        "tags": [
+          "Instructions"
+        ],
+        "summary": "Read what every agent is told",
+        "description": "Only a person can read this view. An agent, an approval token, or with login on anything but a signed-in browser, is refused. The blocks the prompt builders write, in model order, as a template with `{{variable}}` tokens, for one runtime, place and level. `runtime` defaults to Claude Code. Each block says how many agents override it. Agents read the template through their own tool, without those counts.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "claude-code",
+                "codex",
+                "opencode",
+                "doe"
+              ]
+            },
+            "required": false,
+            "name": "runtime",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct",
+                "room",
+                "task"
+              ],
+              "default": "direct"
+            },
+            "required": false,
+            "name": "place",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ask",
+                "act",
+                "autonomy"
+              ],
+              "default": "act"
+            },
+            "required": false,
+            "name": "level",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read what every agent is told result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentInstructionsView"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `runtime`, `place` or `level` is not one listed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is on and no one is signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: the caller is not a person in a browser.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/harness/status": {
       "get": {
         "operationId": "harness.status",
@@ -41869,6 +40464,1608 @@
         "x-stability": "internal"
       }
     },
+    "/api/harness/syncs": {
+      "post": {
+        "operationId": "harness.create_sync",
+        "tags": [
+          "Harness"
+        ],
+        "summary": "Share this project’s agent files with every agent tool it has turned on",
+        "description": "Writes what is missing and rewrites what is out of date, then answers with the status recomputed after the write. **It also removes files**: links whose skill is gone, a generated hooks file nothing projects hooks to any more, the command wrappers of a package that is no longer installed. Each is removed only when DorkOS can prove it wrote it, and comes back in `swept`, with why it went in `removals`. The same list is readable before the call, as `sweepPreview` and `removals` on `GET /api/harness/status`. One path there is not a deletion: `.claude/settings.local.json` keeps every key you own and loses only the hook entries DorkOS added. A person, not an agent. A package whose hooks nobody has allowed does not hold up the answer: its commands are left out, an approval card goes up, and the package is named in `askedAbout`. When somebody allows it, the projection runs again. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectPath": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "projectPath"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Share this project’s agent files with every agent tool it has turned on result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "object",
+                      "properties": {
+                        "projectPath": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "not-set-up",
+                            "unreadable"
+                          ]
+                        },
+                        "detail": {
+                          "type": "string"
+                        },
+                        "computedAt": {
+                          "type": "string"
+                        },
+                        "enabled": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "claude-code",
+                              "codex",
+                              "cursor",
+                              "gemini",
+                              "copilot",
+                              "opencode"
+                            ]
+                          }
+                        },
+                        "notEnabled": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "harness": {
+                                "type": "string",
+                                "enum": [
+                                  "claude-code",
+                                  "codex",
+                                  "cursor",
+                                  "gemini",
+                                  "copilot",
+                                  "opencode"
+                                ]
+                              },
+                              "why": {
+                                "type": "string",
+                                "enum": [
+                                  "footprint",
+                                  "dorkos-runtime"
+                                ]
+                              },
+                              "signal": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "harness",
+                              "why"
+                            ]
+                          }
+                        },
+                        "clean": {
+                          "type": "boolean"
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "skills": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "globalSkills": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "drifted": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "conflicts": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "orphans": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "adoptable": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "pendingApproval": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "skills",
+                            "globalSkills",
+                            "drifted",
+                            "conflicts",
+                            "orphans",
+                            "adoptable",
+                            "pendingApproval"
+                          ]
+                        },
+                        "sweepPreview": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "removals": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "artifact": {
+                                "type": "string",
+                                "enum": [
+                                  "skill",
+                                  "instruction",
+                                  "hook",
+                                  "command",
+                                  "plugin",
+                                  "agent",
+                                  "rule",
+                                  "mcp",
+                                  "manifest"
+                                ]
+                              },
+                              "provenance": {
+                                "type": "string",
+                                "enum": [
+                                  "authored",
+                                  "installed",
+                                  "harness-native"
+                                ]
+                              },
+                              "scope": {
+                                "type": "string",
+                                "enum": [
+                                  "project",
+                                  "global"
+                                ],
+                                "default": "project"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "adoptable": {
+                                "type": "boolean"
+                              },
+                              "cells": {
+                                "type": "object",
+                                "properties": {
+                                  "claude-code": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "codex": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "cursor": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "gemini": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "copilot": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "opencode": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            "required": [
+                              "artifact",
+                              "provenance",
+                              "name",
+                              "adoptable",
+                              "cells"
+                            ]
+                          }
+                        },
+                        "projectLevel": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "drop",
+                                  "warning",
+                                  "write",
+                                  "notice"
+                                ]
+                              },
+                              "artifact": {
+                                "type": "string",
+                                "enum": [
+                                  "skill",
+                                  "instruction",
+                                  "hook",
+                                  "command",
+                                  "plugin",
+                                  "agent",
+                                  "rule",
+                                  "mcp",
+                                  "manifest"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "artifact",
+                              "name",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "pendingApproval": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "packageName": {
+                                "type": "string"
+                              },
+                              "events": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "commandCount": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "unasked",
+                                  "refused",
+                                  "unreadable-config",
+                                  "unpinnable"
+                                ]
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "packageName",
+                              "events",
+                              "commandCount",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "claudeOnly": {
+                          "type": "object",
+                          "properties": {
+                            "root": {
+                              "type": "string"
+                            },
+                            "readAt": {
+                              "type": "string"
+                            },
+                            "unreadable": {
+                              "type": "string"
+                            },
+                            "mayBeOverridden": {
+                              "type": "boolean"
+                            },
+                            "plugins": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "marketplace": {
+                                    "type": "string"
+                                  },
+                                  "repo": {
+                                    "type": "string"
+                                  },
+                                  "settingsScope": {
+                                    "type": "string",
+                                    "enum": [
+                                      "user",
+                                      "project"
+                                    ]
+                                  },
+                                  "offer": {
+                                    "type": "string",
+                                    "enum": [
+                                      "install",
+                                      "add-source-then-install",
+                                      "unknown-source",
+                                      "no-package",
+                                      "sources-unreadable"
+                                    ]
+                                  },
+                                  "sourceUrl": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "marketplace",
+                                  "settingsScope",
+                                  "offer"
+                                ]
+                              }
+                            },
+                            "personalHookCommands": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "unreadableParts": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "extraKnownMarketplaces",
+                                  "hooks"
+                                ]
+                              }
+                            },
+                            "skippedEntries": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "sourcesUnreadable": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "root",
+                            "readAt",
+                            "mayBeOverridden",
+                            "plugins",
+                            "personalHookCommands",
+                            "unreadableParts"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "projectPath",
+                        "state",
+                        "computedAt",
+                        "enabled",
+                        "notEnabled",
+                        "clean",
+                        "counts",
+                        "sweepPreview",
+                        "removals",
+                        "rows",
+                        "projectLevel",
+                        "pendingApproval"
+                      ]
+                    },
+                    "applied": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "swept": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "removals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "conflicts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "askedAbout": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "applied",
+                    "swept",
+                    "removals",
+                    "conflicts",
+                    "askedAbout"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` or `not_a_folder`: a missing, relative or file path.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent, an approval token, or nobody signed in. `outside_boundary`: outside the boundary and `{dorkHome}/agents`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no folder there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: no `.agents/harness.manifest.json`, so there is nothing to share yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: it failed. The reason is logged, never echoed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/harness/adopt": {
+      "post": {
+        "operationId": "harness.move_skill",
+        "tags": [
+          "Harness"
+        ],
+        "summary": "Move one skill into `.agents/skills`, where every agent reads it",
+        "description": "Moves one skill, by name, out of the folder only some agent tools look in and into `.agents/skills`, plus the link Claude Code reads it through when this project has Claude Code turned on. It answers with the status recomputed after the move, in the same lock. **A refusal is a `200`**: a skill that is not there, one already shared, one whose settings only Claude Code understands, or a target that already holds something comes back in `refusals` with one sentence saying what to do. A person, not an agent. With `claudeOnly: true` nothing moves: the skill is recorded as belonging to Claude Code, and the other tools are told why they do not get it. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectPath": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "claudeOnly": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "projectPath",
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Move one skill into `.agents/skills`, where every agent reads it result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "moved": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "object",
+                            "properties": {
+                              "target": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "target"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "from",
+                          "to"
+                        ]
+                      }
+                    },
+                    "declared": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "path",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "refusals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "rule": {
+                            "type": "string",
+                            "enum": [
+                              "not-adoptable",
+                              "hostile-path",
+                              "room-seeded-name",
+                              "target-exists",
+                              "source-is-symlink",
+                              "unreadable-frontmatter",
+                              "not-on-allowlist",
+                              "claude-only-wrong-root",
+                              "cross-device",
+                              "link-blocked",
+                              "manifest-unwritable",
+                              "canonical-layer-ignored",
+                              "auto-adopt-not-permitted"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "source",
+                          "reason",
+                          "rule"
+                        ]
+                      }
+                    },
+                    "status": {
+                      "type": "object",
+                      "properties": {
+                        "projectPath": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "not-set-up",
+                            "unreadable"
+                          ]
+                        },
+                        "detail": {
+                          "type": "string"
+                        },
+                        "computedAt": {
+                          "type": "string"
+                        },
+                        "enabled": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "claude-code",
+                              "codex",
+                              "cursor",
+                              "gemini",
+                              "copilot",
+                              "opencode"
+                            ]
+                          }
+                        },
+                        "notEnabled": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "harness": {
+                                "type": "string",
+                                "enum": [
+                                  "claude-code",
+                                  "codex",
+                                  "cursor",
+                                  "gemini",
+                                  "copilot",
+                                  "opencode"
+                                ]
+                              },
+                              "why": {
+                                "type": "string",
+                                "enum": [
+                                  "footprint",
+                                  "dorkos-runtime"
+                                ]
+                              },
+                              "signal": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "harness",
+                              "why"
+                            ]
+                          }
+                        },
+                        "clean": {
+                          "type": "boolean"
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "skills": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "globalSkills": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "drifted": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "conflicts": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "orphans": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "adoptable": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "pendingApproval": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "skills",
+                            "globalSkills",
+                            "drifted",
+                            "conflicts",
+                            "orphans",
+                            "adoptable",
+                            "pendingApproval"
+                          ]
+                        },
+                        "sweepPreview": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "removals": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "artifact": {
+                                "type": "string",
+                                "enum": [
+                                  "skill",
+                                  "instruction",
+                                  "hook",
+                                  "command",
+                                  "plugin",
+                                  "agent",
+                                  "rule",
+                                  "mcp",
+                                  "manifest"
+                                ]
+                              },
+                              "provenance": {
+                                "type": "string",
+                                "enum": [
+                                  "authored",
+                                  "installed",
+                                  "harness-native"
+                                ]
+                              },
+                              "scope": {
+                                "type": "string",
+                                "enum": [
+                                  "project",
+                                  "global"
+                                ],
+                                "default": "project"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "adoptable": {
+                                "type": "boolean"
+                              },
+                              "cells": {
+                                "type": "object",
+                                "properties": {
+                                  "claude-code": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "codex": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "cursor": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "gemini": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "copilot": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  },
+                                  "opencode": {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "native",
+                                          "projected",
+                                          "drifted",
+                                          "dropped",
+                                          "warned",
+                                          "conflict",
+                                          "pending-approval"
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "target": {
+                                        "type": "string"
+                                      },
+                                      "warnings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            "required": [
+                              "artifact",
+                              "provenance",
+                              "name",
+                              "adoptable",
+                              "cells"
+                            ]
+                          }
+                        },
+                        "projectLevel": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "drop",
+                                  "warning",
+                                  "write",
+                                  "notice"
+                                ]
+                              },
+                              "artifact": {
+                                "type": "string",
+                                "enum": [
+                                  "skill",
+                                  "instruction",
+                                  "hook",
+                                  "command",
+                                  "plugin",
+                                  "agent",
+                                  "rule",
+                                  "mcp",
+                                  "manifest"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "artifact",
+                              "name",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "pendingApproval": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "packageName": {
+                                "type": "string"
+                              },
+                              "events": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "commandCount": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "unasked",
+                                  "refused",
+                                  "unreadable-config",
+                                  "unpinnable"
+                                ]
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "packageName",
+                              "events",
+                              "commandCount",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "claudeOnly": {
+                          "type": "object",
+                          "properties": {
+                            "root": {
+                              "type": "string"
+                            },
+                            "readAt": {
+                              "type": "string"
+                            },
+                            "unreadable": {
+                              "type": "string"
+                            },
+                            "mayBeOverridden": {
+                              "type": "boolean"
+                            },
+                            "plugins": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "marketplace": {
+                                    "type": "string"
+                                  },
+                                  "repo": {
+                                    "type": "string"
+                                  },
+                                  "settingsScope": {
+                                    "type": "string",
+                                    "enum": [
+                                      "user",
+                                      "project"
+                                    ]
+                                  },
+                                  "offer": {
+                                    "type": "string",
+                                    "enum": [
+                                      "install",
+                                      "add-source-then-install",
+                                      "unknown-source",
+                                      "no-package",
+                                      "sources-unreadable"
+                                    ]
+                                  },
+                                  "sourceUrl": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "marketplace",
+                                  "settingsScope",
+                                  "offer"
+                                ]
+                              }
+                            },
+                            "personalHookCommands": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "unreadableParts": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "extraKnownMarketplaces",
+                                  "hooks"
+                                ]
+                              }
+                            },
+                            "skippedEntries": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "sourcesUnreadable": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "root",
+                            "readAt",
+                            "mayBeOverridden",
+                            "plugins",
+                            "personalHookCommands",
+                            "unreadableParts"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "projectPath",
+                        "state",
+                        "computedAt",
+                        "enabled",
+                        "notEnabled",
+                        "clean",
+                        "counts",
+                        "sweepPreview",
+                        "removals",
+                        "rows",
+                        "projectLevel",
+                        "pendingApproval"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "moved",
+                    "declared",
+                    "refusals",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` or `not_a_folder`: a missing, relative or file path.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent, an approval token, or nobody signed in. `outside_boundary`: outside the boundary and `{dorkHome}/agents`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no folder there.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: no `.agents/harness.manifest.json`, so there is nothing to move a skill within.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: it failed. The reason is logged, never echoed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/mcp-config": {
       "get": {
         "operationId": "mcp.config",
@@ -42049,6 +42246,156 @@
           },
           "500": {
             "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/approvals/pending": {
+      "get": {
+        "operationId": "approvals.list_pending",
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "List approvals waiting on a person",
+        "description": "Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests are excluded, and no answer here ever carries token material. A page at a time: pass `nextCursor` back as `cursor` for the next page; null on the last one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List approvals waiting on a person result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingApprovalsPage"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -48240,42 +48587,6 @@
           }
         ]
       },
-      "PendingApprovalsPage": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/PendingApprovalsResponse"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "nextCursor": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Pass as `cursor` for the next page; null on the last one."
-              }
-            },
-            "required": [
-              "nextCursor"
-            ]
-          }
-        ]
-      },
-      "PendingApprovalsResponse": {
-        "type": "object",
-        "properties": {
-          "approvals": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PendingApproval"
-            }
-          }
-        },
-        "required": [
-          "approvals"
-        ]
-      },
       "ApprovalDecisionResponse": {
         "type": "object",
         "properties": {
@@ -53917,6 +54228,42 @@
           "path",
           "entries",
           "parent"
+        ]
+      },
+      "PendingApprovalsPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PendingApprovalsResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "nextCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Pass as `cursor` for the next page; null on the last one."
+              }
+            },
+            "required": [
+              "nextCursor"
+            ]
+          }
+        ]
+      },
+      "PendingApprovalsResponse": {
+        "type": "object",
+        "properties": {
+          "approvals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingApproval"
+            }
+          }
+        },
+        "required": [
+          "approvals"
         ]
       },
       "FeedbackListItem": {
