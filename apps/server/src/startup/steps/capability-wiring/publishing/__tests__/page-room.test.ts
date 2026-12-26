@@ -47,6 +47,18 @@ function start(child: string, parent: string, over: { carried?: boolean; at?: nu
   });
 }
 
+/** Ana's direct message with the owner. */
+function directMessage(): string {
+  const chats = new DirectChats({
+    store: h.store,
+    authors: h.authors,
+    rooms: h.service,
+    operator: () => h.authors.getById(h.human)!,
+    ownerViewer: () => h.viewer,
+  });
+  return chats.ensureForAgent(ANA, 'Ana').roomId;
+}
+
 /** Move Ana's seat to a fresh chat, and say when. */
 function moveSeat(): number {
   expect(h.store.rebindRoomSession(launch, ana, 'fresh-seat')).toBe(true);
@@ -103,14 +115,7 @@ describe('the chats above a page`s chat', () => {
 
 describe('only a channel counts', () => {
   it('finds none for a direct message, nor for a side chat started from one', () => {
-    const chats = new DirectChats({
-      store: h.store,
-      authors: h.authors,
-      rooms: h.service,
-      operator: () => h.authors.getById(h.human)!,
-      ownerViewer: () => h.viewer,
-    });
-    const dm = chats.ensureForAgent(ANA, 'Ana').roomId;
+    const dm = directMessage();
     // A direct chat has its seat from the start; give it a name the test can use.
     expect(h.store.rebindRoomSession(dm, ana, 'dm-seat')).toBe(true);
     start('dm-side', 'dm-seat');
@@ -133,6 +138,33 @@ describe('only a channel counts', () => {
   it('names a channel by its slug, and a room that is gone not at all', () => {
     expect(rooms.channelNamed(launch)).toEqual({ roomId: launch, name: '#launch' });
     expect(rooms.channelNamed('gone')).toBeUndefined();
+  });
+});
+
+describe('a version saved earlier, by the chat a seat has since moved off', () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  it('counts for the room when it was saved by the move, and not after', () => {
+    const movedAt = moveSeat();
+    expect(rooms.pageRoomIdOf('seat', iso(movedAt))).toBe(launch);
+    expect(rooms.pageRoomIdOf('seat', iso(movedAt + 1))).toBeUndefined();
+  });
+
+  it('has no room when its time cannot be read, nor for a version being saved now', () => {
+    moveSeat();
+    for (const unreadable of ['', 'not a time']) {
+      expect(rooms.pageRoomIdOf('seat', unreadable)).toBeUndefined();
+    }
+    expect(rooms.pageRoomIdOf('seat')).toBeUndefined();
+  });
+
+  it('has no room when the seat was in a direct message', () => {
+    const dm = directMessage();
+    expect(h.store.rebindRoomSession(dm, ana, 'dm-seat')).toBe(true);
+    expect(h.store.rebindRoomSession(dm, ana, 'dm-fresh')).toBe(true);
+    h.store.sessionLedger.recordSeatMove('dm-seat', dm, ana);
+    const { movedAt } = h.store.sessionLedger.seatMovedFrom('dm-seat')!;
+    expect(rooms.pageRoomIdOf('dm-seat', iso(movedAt - 60_000))).toBeUndefined();
   });
 });
 

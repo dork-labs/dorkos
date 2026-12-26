@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { attributionOf, type AttributionDeps } from '../page-attribution.js';
+import { attributionsOf, type AttributionDeps } from '../page-attribution.js';
 import { createPageRecordStore, type PageRecord, type VersionProvenance } from '../page-records.js';
 import {
   AS_GUEST,
@@ -23,16 +23,20 @@ const ROOM = { roomId: 'room-launch', name: '#launch' };
 /** The room each chat's page counts for now; a test may change it, as a moved seat does. */
 let roomIds: Record<string, string> = {};
 let roomsUnreadable = false;
+/** Every room lookup asked: the chat, and the time a version was saved. */
+let lookups: [string, string | undefined][] = [];
 beforeEach(() => {
   roomIds = { [AS_JUNIPER.sessionId]: ROOM.roomId };
   roomsUnreadable = false;
+  lookups = [];
 });
 
 const h = usePageHarness({
   copy: deckPort(() => ({ 'index.html': '<h1>Q3 deck</h1>' })),
   deps: () => ({
     agentNameOf: (id) => (id === JUNIPER_ID ? 'Juniper' : undefined),
-    pageRoomIdOf: (chatId) => {
+    pageRoomIdOf: (chatId, savedAt) => {
+      lookups.push([chatId, savedAt]);
       if (roomsUnreadable) throw new Error('database is locked');
       return roomIds[chatId];
     },
@@ -114,6 +118,61 @@ describe('the room stamped on a version', () => {
   });
 });
 
+describe('a page saved before rooms were stamped', () => {
+  /** A page of Juniper's as an older DorkOS recorded it: no room stamp. */
+  async function olderPage(): Promise<string> {
+    roomsUnreadable = true;
+    const { pageId } = await h.publish(AS_JUNIPER, DECK);
+    roomsUnreadable = false;
+    expect(await stampOf(String(pageId))).toBeUndefined();
+    lookups = [];
+    return String(pageId);
+  }
+  const stampOf = async (pageId: string) =>
+    (await createPageRecordStore(h.home).get(pageId))?.versions['1']?.room;
+  const listed = async (input: object = {}) =>
+    ran(await h.call('page.list', input, AS_JUNIPER)).items as unknown as { room: unknown }[];
+
+  it('is looked up by when it was saved, once, and keeps the room after the seat is gone', async () => {
+    const pageId = await olderPage();
+    const at = (await createPageRecordStore(h.home).get(pageId))!.versions['1']!.at;
+    expect((await listed())[0]?.room).toEqual(ROOM);
+    expect(await stampOf(pageId)).toBe(`dork:room:${ROOM.roomId}`);
+    roomIds = {};
+    expect(await listed({ roomId: ROOM.roomId })).toHaveLength(1);
+    expect(lookups).toEqual([[AS_JUNIPER.sessionId, at]]);
+  });
+
+  it('keeps the room when one page is read, too', async () => {
+    const pageId = await olderPage();
+    expect(ran(await h.call('page.get', { pageId }, AS_JUNIPER)).page?.room).toEqual(ROOM);
+    expect(await stampOf(pageId)).toBe(`dork:room:${ROOM.roomId}`);
+  });
+
+  it('is not stamped "none" when no room is found, or the lookup fails', async () => {
+    const pageId = await olderPage();
+    roomIds = {};
+    expect((await listed())[0]?.room).toBeNull();
+    roomsUnreadable = true;
+    expect((await listed())[0]?.room).toBeNull();
+    expect(await stampOf(pageId)).toBeUndefined();
+  });
+
+  it('still shows its room when the stamp will not save', async () => {
+    h.build({
+      records: (home) => ({
+        ...createPageRecordStore(home),
+        keepRooms: async () => {
+          throw new Error('made-up: no space left on the disk');
+        },
+      }),
+    });
+    const pageId = await olderPage();
+    expect((await listed())[0]?.room).toEqual(ROOM);
+    expect(await stampOf(pageId)).toBeUndefined();
+  });
+});
+
 describe('filtering the list by room or agent', () => {
   it('keeps only the pages the room or agent published', async () => {
     const published = await h.publish(AS_JUNIPER, DECK);
@@ -143,7 +202,12 @@ const NAMES: AttributionDeps = {
   agentNameOf: (id) => (id === JUNIPER_ID ? 'Juniper' : undefined),
   pageRoomIdOf: (chatId) => (chatId === 'chat-in-room' ? ROOM.roomId : undefined),
   channelNamed: (roomId) => (roomId === ROOM.roomId ? ROOM : undefined),
+  records: { keepRooms: async () => undefined },
 };
+
+/** One record's attribution. */
+const attributionOf = async (deps: AttributionDeps, record: PageRecord) =>
+  (await attributionsOf(deps, { pg_1: record }))('pg_1');
 
 /** One version's stamp. */
 function saved(savedBy: string | null, chat: string | null): VersionProvenance {
@@ -155,44 +219,49 @@ function recordOf(versions: Record<string, VersionProvenance>): PageRecord {
   return { source: { kind: 'web_files', path: 'deck' }, versions };
 }
 
-describe('attributionOf', () => {
-  it('names no publisher for a person, and no room for a direct chat', () => {
+describe('attributionsOf', () => {
+  it('names no publisher for a person, and no room for a direct chat', async () => {
     const record = recordOf({ '1': saved('dork:person:acct-maya', 'dork:chat:chat-direct') });
-    expect(attributionOf(NAMES, record)).toEqual({ publisher: null, room: null, kind: 'site' });
+    expect(await attributionOf(NAMES, record)).toEqual({
+      publisher: null,
+      room: null,
+      kind: 'site',
+    });
   });
 
-  it('names no publisher for an agent no longer registered', () => {
+  it('names no publisher for an agent no longer registered', async () => {
     const record = recordOf({ '1': saved('dork:agent:01KJGONE0000000000000000AA', null) });
-    expect(attributionOf(NAMES, record).publisher).toBeNull();
+    expect((await attributionOf(NAMES, record)).publisher).toBeNull();
   });
 
-  it('reads the earliest version kept, not the newest', () => {
+  it('reads the earliest version kept, not the newest', async () => {
     const record = recordOf({
       '10': saved('dork:person:acct-maya', null),
       '2': saved(`dork:agent:${JUNIPER_ID}`, 'dork:chat:chat-in-room'),
     });
-    expect(attributionOf(NAMES, record)).toEqual({
+    expect(await attributionOf(NAMES, record)).toEqual({
       publisher: { agentId: JUNIPER_ID, name: 'Juniper' },
       room: ROOM,
       kind: 'site',
     });
   });
 
-  it('goes by a stamp over the chat, and shows no room for one that is gone or malformed', () => {
-    const roomFor = (room: string | null) =>
-      attributionOf(NAMES, recordOf({ '1': { ...saved(null, 'dork:chat:chat-in-room'), room } }))
-        .room;
-    expect(roomFor(`dork:room:${ROOM.roomId}`)).toEqual(ROOM);
+  it('goes by a stamp over the chat, and shows no room for one that is gone or malformed', async () => {
+    const roomFor = async (room: string | null) => {
+      const version = { ...saved(null, 'dork:chat:chat-in-room'), room };
+      return (await attributionOf(NAMES, recordOf({ '1': version }))).room;
+    };
+    expect(await roomFor(`dork:room:${ROOM.roomId}`)).toEqual(ROOM);
     for (const bad of [null, 'dork:room:room-gone', `dork:chat:${ROOM.roomId}`, 'not a room']) {
-      expect(roomFor(bad)).toBeNull();
+      expect(await roomFor(bad)).toBeNull();
     }
   });
 
-  it('calls a doc a doc and a mini app a site', () => {
+  it('calls a doc a doc and a mini app a site', async () => {
     const one = { '1': saved(null, null) };
     const doc: PageRecord = { source: { kind: 'doc', path: 'notes.md' }, versions: one };
     const app: PageRecord = { source: { kind: 'mini_app', extensionId: 'board' }, versions: one };
-    expect(attributionOf(NAMES, doc).kind).toBe('doc');
-    expect(attributionOf(NAMES, app).kind).toBe('site');
+    expect((await attributionOf(NAMES, doc)).kind).toBe('doc');
+    expect((await attributionOf(NAMES, app)).kind).toBe('site');
   });
 });
