@@ -10,6 +10,7 @@
  */
 export { PermissionList, type PermissionListProps } from './ui/PermissionList';
 export { PermissionHistory, type PermissionHistoryProps } from './ui/PermissionHistory';
+export type { RowDisclosure } from './model/use-open-rows';
 export { NewAgentRecordNotice } from './ui/NewAgentRecordNotice';
 export { PresetPicker, type PresetPickerProps } from './ui/PresetPicker';
 export {

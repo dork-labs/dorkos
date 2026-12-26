@@ -34,7 +34,7 @@ Every permission is in one of three states:
 
 ## Areas
 
-Permissions come in areas, so you decide about a kind of work rather than about every tool one at a time:
+Permissions come in areas, so you decide about a kind of work rather than about every tool one at a time. The list has two groups. **Everyday work** holds Rooms, Tasks & schedules, To-dos, Messages, Own chat, and Published pages. **Setup and tools** holds everything else, starting with Files & commands.
 
 | Area                  | What it covers                                                                |
 | --------------------- | ----------------------------------------------------------------------------- |
@@ -47,6 +47,7 @@ Permissions come in areas, so you decide about a kind of work rather than about 
 | **Extension tools**   | Use tools that installed extensions add                                       |
 | **Own chat**          | Summarize its own chat when it gets full                                      |
 | **To-dos**            | Add and change to-dos, and read the team's                                    |
+| **Published pages**   | Publish pages and save new versions of them                                   |
 | **DorkOS settings**   | Change your everyday settings, like notifications and the sidebar             |
 | **Safety limits**     | Change reply limits, message caps, and an agent's safety boundaries           |
 | **Permissions**       | Change what any agent is allowed to do                                        |
@@ -56,7 +57,7 @@ Putting a room away (archiving) is not deleting: the room and everything said in
 
 Talking in a room is not part of any area. An agent in a room can always post and react there, whatever you set here, because nothing should be able to mute an agent in the middle of a conversation.
 
-Two areas are never Allowed: **Safety limits** and **Reach & secrets**. The most they can be is Ask, and their rows show a lock.
+Two areas can't be Allowed: **Safety limits** and **Reach & secrets**. Their switches offer **Block** and **Ask**, and the open row says **"This can be Block or Ask."**
 
 **Own chat** holds one action: an agent asking for its own conversation to be summarized when it fills up. It is Allowed in every preset, and setting another area, like Other agents, never changes it. See [When the agent asks for it](/docs/guides/slash-commands#when-the-agent-asks-for-it).
 
@@ -66,13 +67,17 @@ Two areas are never Allowed: **Safety limits** and **Reach & secrets**. The most
 
 ### Single actions
 
-Each area is made of actions, like "Delete a schedule" inside Tasks & schedules. Under a row, **Show individual actions** lists them, each with its own switch. A single action you set on its own beats its area, and shows under the row even when the list is closed, for example **"Except Open a room: Allowed"**.
+Each area is made of actions, like "Delete a schedule" inside Tasks & schedules. Areas start closed. Click an area's name to open it and see its actions, each with its own switch. What you changed comes first, and actions that only read come last. A long area keeps its reads behind a link, like **Show 9 reads**.
 
-Some actions show the change before and after, such as changing which model an agent runs on. They cannot be set to Allowed, and their cards never offer **Always allow**. Some person-only changes are refused in a chat set to Full autonomy, rather than opening a card. See [Action Approvals](/docs/guides/action-approvals#settings-only-you-decide).
+A single action you set on its own beats its area. When one action ends up different from its area, the closed row names it, for example **"Except Open a room: Allowed"**. When there are more, it counts them: **"Except 2 actions"**. If an action you set on its own matches its area, the closed row still says so: **"1 action changed"**.
+
+To find one action, type in **Find an action** at the top of the list. It also looks in area names and what each area covers, so "telegram" finds Chat connections. Areas with a match open and show only the actions that match. Type an area's name to see all of it.
+
+Some actions show the change before and after, such as changing which model an agent runs on. Their switches offer **Block** and **Ask**, and their cards never offer **Always allow**. Some person-only changes are refused in a chat set to Full autonomy, rather than opening a card. See [Action Approvals](/docs/guides/action-approvals#settings-only-you-decide).
 
 An Allowed area covers ordinary removals too. Some actions still need a separate decision, including actions that run code from an outside folder or arm unattended work. For those actions, an area-level Allowed is not enough. The **Why?** link explains which rule applies. A caller DorkOS cannot identify, or a turn started by someone else's message in a room, Telegram or Slack, can face extra checks too. Text an agent reads through tools or connected apps doesn't count yet.
 
-An action that only reads, like listing schedules, says **"A read: Ask lets it through"**. Ask never stops a read. Only Blocked does.
+Ask never stops an action that only reads, like listing schedules. Only Blocked does. When an area set to Ask holds an action like that, the open row says **"Reads don't ask."**
 
 ### Files & commands
 
@@ -103,6 +108,7 @@ A preset sets every area and Files & commands at once. DorkOS starts on Trusted,
 | Extension tools   | Allowed       | Ask       |
 | Own chat          | Allowed       | Allowed   |
 | To-dos            | Allowed       | Allowed   |
+| Published pages   | Allowed       | Ask       |
 | DorkOS settings   | Allowed       | Ask       |
 | Safety limits     | Ask           | Ask       |
 | Permissions       | Allowed       | Ask       |
@@ -111,7 +117,7 @@ A preset sets every area and Files & commands at once. DorkOS starts on Trusted,
 
 On **Trusted**, your agents do routine work on their own, with a record you can check afterwards. Safety limits and Reach & secrets cannot be Allowed. Some changes in those areas need a card; person-only changes at Full can be refused instead. On **Careful**, agents ask before making changes in areas set to Ask. Reads still go through unless blocked.
 
-A fresh install starts on Trusted. Anything you change on top of a preset counts as a change, so the picker reads, for example, **"Trusted, 2 changes"**. **Reset to Trusted** takes the changes away. Choosing a preset replaces those changes; agents you set differently keep their own settings unless you tick them in the question DorkOS asks.
+A fresh install starts on Trusted. Anything you change on top of a preset counts as a change, so the picker reads, for example, **"Trusted, 2 changes"**. **Show changes** narrows the list to just those, and **Show everything** brings the rest back. **Reset to Trusted** takes the changes away. Choosing a preset replaces those changes; agents you set differently keep their own settings unless you tick them in the question DorkOS asks.
 
 ## The request card
 
@@ -134,17 +140,19 @@ When an agent asks for something that is Blocked, the card says so and quotes th
 ## Change what everyone may do
 
 1. Open **Settings → Permissions**.
-2. Find the area and pick **Blocked**, **Ask**, or **Allowed**. For Files & commands, pick **Ask first**, **Act**, or **Full autonomy**.
+2. Find the area and pick **Block**, **Ask**, or **Allow**. On a narrow screen, open the area first to see its switch. For Files & commands, pick **Ask first**, **Act**, or **Full autonomy**.
 
-Before you change anything, each row says how many agents it reaches, for example **"affects 33 agents"**: every agent that follows that setting instead of having its own. The preset, each single action, and Files & commands say the same, and the count is the same one the question below and the `dorkos` command use.
+Open a row before you change it to see how many agents it reaches, for example **"affects 33 agents"**: every agent that follows that setting instead of having its own. The preset, each single action, and Files & commands say the same, and the count is the same one the question below and the `dorkos` command use.
 
 If some agents are set differently, DorkOS asks before it changes anything. Nothing is checked for you: tick the agents you want to follow the new setting, then choose **Update selected**, or choose **Keep their settings** to leave them as they are.
+
+An area you changed has its own reset, like **Reset to Allowed**, which puts it back on your preset.
 
 A **"2 agents differ"** link under a row lists who is set differently. Each has its own **Reset**, which puts that agent back on the setting everyone else has. The Control Center lists every agent set differently too, each with a one-tap **Reset**.
 
 ## Why is it set this way?
 
-Next to every state there is a **Why?** link. Click or tap it to see where the state comes from, for example **"Allowed, from the default (Trusted)."**, and who last changed it, when, and where: **"Changed by someone on this computer on Sep 23 from a request card."** A locked area says it can never be Allowed. An action with an extra approval rule explains why the area setting alone does not allow it. On a phone, the answer opens from the bottom of the screen.
+Open a row to find its **Why?** link. Each single action has one too. Click or tap it to see where the state comes from, for example **"Allowed, from the default (Trusted)."**, and who last changed it, when, and where: **"Changed by someone on this computer on Sep 23 from a request card."** An area that takes only Block or Ask says so. An action with an extra approval rule explains why the area setting alone does not allow it. On a phone, the answer opens from the bottom of the screen.
 
 The Control Center's list of agents set differently has the same link on each row, and the **"2 agents differ"** list shows who set each one and when.
 
@@ -154,9 +162,9 @@ The Control Center's list of agents set differently has the same link on each ro
 2. Choose **Permissions**.
 3. Pick a state for the area, or a position for Files & commands.
 
-A row that says **"Same as everyone (Allowed)"** follows your default. Once you change it, the row shows a dot and a **Reset to default** button.
+The list works the same way as the one for everyone. A row that says **"Same as everyone (Allowed)"** when you open it follows your default. Once you change it, the row shows a dot, what everyone else has, like **"Everyone: Allowed"**, and a **Reset**.
 
-An action you answered **Always allow** for shows under its area, for example **"Except Open a room: Allowed"**, with its own **Reset**.
+An action you answered **Always allow** for shows on its area's closed row. If it ends up different from the area, the row names it: **"Except Open a room: Allowed"**. If the area is Allowed too, the row says **"1 action set for this agent"**. Open the area to find the action and its **Reset**.
 
 If the agent runs on a program that cannot use DorkOS tools, the page says so: those settings do not change anything for it.
 

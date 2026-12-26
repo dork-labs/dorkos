@@ -15,6 +15,7 @@ import {
   type BadgeTone,
 } from '@/layers/shared/ui';
 import { STATE_LABEL } from '../lib/permission-copy';
+import { exceptionsIn } from '../lib/permission-list-view';
 
 /** Props for {@link AgentCanDo}. */
 interface AgentCanDoProps {
@@ -62,7 +63,7 @@ function levelFor(area: PermissionArea, permissions: AgentPermissionsResponse): 
     text: STATE_LABEL[state],
     tone: STATE_TONE[state],
     // The Permissions page lists these under the row; the chip alone would hide them.
-    exceptions: entry.actions.filter((action) => action.resolved.state !== state).length,
+    exceptions: exceptionsIn(entry).length,
   };
 }
 

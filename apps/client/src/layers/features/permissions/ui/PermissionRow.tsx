@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
-import { Lock, RotateCcw } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
 import type { PermissionState } from '@dorkos/shared/permissions';
-import { Button, PermissionStateSwitch } from '@/layers/shared/ui';
+import { PermissionStateSwitch } from '@/layers/shared/ui';
+import type { RowDisclosure } from '../model/use-open-rows';
+import { BLOCK_OR_ASK, READS_DONT_ASK, STATE_LABEL } from '../lib/permission-copy';
+import { RowLink, RowShell } from './RowShell';
 
 /** Props for {@link PermissionRow}. */
-export interface PermissionRowProps {
+export interface PermissionRowProps extends RowDisclosure {
   /** The area's id, for test ids and labels. */
   areaId: string;
   /** The row label, e.g. "Rooms". */
@@ -14,28 +16,37 @@ export interface PermissionRowProps {
   /** A floor area is never Allowed; its switch offers two states and a lock. */
   floor: boolean;
   /** The state the switch shows. */
-  value: PermissionState | undefined;
-  /** Where the state came from, in words. */
+  value: PermissionState;
+  /** Where the state came from, in words. Shown once the row is open. */
   sourceText: string;
   /** The "Why?" link after the source line (`PermissionWhy`). */
-  why?: ReactNode;
+  why: ReactNode;
+  /** What its actions have of their own, in words. Shown while the row is closed. */
+  exceptions?: string | null;
+  /** The area is Ask and holds a read, which runs anyway. */
+  readsRun?: boolean;
   /** Set on an agent's row when the agent has its own setting here. */
   changed?: boolean;
+  /** What a changed row says without being opened, e.g. "Everyone: Allowed". */
+  changedText?: string;
   /** Called with the state a person picked. */
   onChange: (next: PermissionState) => void;
-  /** Put an agent's own setting back to the default. Shown only when `changed`. */
+  /** Take this layer's own setting away. Leave out when there is none. */
   onReset?: () => void;
+  /** The Reset link's words, when "Reset" alone doesn't say what comes back. */
+  resetLabel?: string;
   /** Disable the controls while a write is in flight. */
   disabled?: boolean;
-  /** Extra content under the switch, e.g. the "agents differ" chip. */
-  footer?: ReactNode;
-  /** Full-width content under the whole row, e.g. the area's single actions. */
+  /** The "agents differ" chip. */
+  chip?: ReactNode;
+  /** The area's single actions. */
   details?: ReactNode;
 }
 
 /**
- * One permission area as a row: label, one-line description, the three-way
- * switch, and where its state came from. The same row renders the default
+ * One permission area as a row: its name, one-line description and three-way
+ * switch, with only what is worth saying under them. Opened, it says where the
+ * state came from and lists the area's actions. The same row renders the default
  * layer and one agent's layer; only its caller knows where a change is written.
  *
  * @param props - See {@link PermissionRowProps}.
@@ -48,68 +59,70 @@ export function PermissionRow({
   value,
   sourceText,
   why,
+  exceptions = null,
+  readsRun = false,
   changed = false,
+  changedText,
   onChange,
   onReset,
+  resetLabel = 'Reset',
   disabled = false,
-  footer,
+  chip,
   details,
+  open,
+  onOpenChange,
 }: PermissionRowProps) {
-  // Sized by its own width, not the viewport's: the agent page lives in a
-  // narrow side panel on a wide screen, where a viewport breakpoint would put
-  // the switch beside the text and squeeze the description to a word a line.
+  const trigger = useRef<HTMLButtonElement>(null);
+  const shownExceptions = open ? null : exceptions;
+  const rowNotes = [floor ? BLOCK_OR_ASK : null, readsRun ? READS_DONT_ASK : null].filter(Boolean);
   return (
-    <div className="@container" data-testid={`permission-row-${areaId}`}>
-      <div className="flex flex-col gap-3 py-3 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-6">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-1.5">
-            {changed ? (
-              <span
-                className="bg-primary size-1.5 shrink-0 rounded-full"
-                aria-label="Set differently for this agent"
-                role="img"
-              />
-            ) : null}
-            <span className="text-sm font-medium">{label}</span>
-            {floor ? (
-              <Lock className="text-muted-foreground size-3.5" aria-label="Never Allowed" />
-            ) : null}
-          </div>
-          <p className="text-muted-foreground text-sm">{description}</p>
-          <p className="text-muted-foreground text-xs">
-            <span>{sourceText}</span>
-            {why ? (
-              <>
-                {sourceText ? ' · ' : null}
-                {why}
-              </>
-            ) : null}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-col gap-2 @lg:items-end">
-          <PermissionStateSwitch
-            value={value}
-            onChange={onChange}
-            floor={floor}
-            disabled={disabled}
-            aria-label={label}
-          />
-          {changed && onReset ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="self-start @lg:self-end"
-              onClick={onReset}
+    <RowShell
+      testId={`permission-row-${areaId}`}
+      label={label}
+      description={description}
+      choice={STATE_LABEL[value]}
+      floor={floor}
+      changed={changed}
+      triggerRef={trigger}
+      open={open}
+      onOpenChange={onOpenChange}
+      control={
+        <PermissionStateSwitch
+          value={value}
+          onChange={onChange}
+          floor={floor}
+          disabled={disabled}
+          aria-label={label}
+        />
+      }
+      notes={
+        <>
+          {changedText ? <span>{changedText}</span> : null}
+          {shownExceptions ? <span>{shownExceptions}</span> : null}
+          {chip}
+          {onReset ? (
+            <RowLink
+              aria-label={`${resetLabel}: ${label}`}
               disabled={disabled}
+              onClick={() => {
+                // The link goes once the setting does, so focus moves to the row first.
+                trigger.current?.focus();
+                onReset();
+              }}
             >
-              <RotateCcw className="size-3.5" aria-hidden />
-              Reset to default
-            </Button>
+              {resetLabel}
+            </RowLink>
           ) : null}
-          {footer}
-        </div>
-      </div>
+        </>
+      }
+    >
+      <p className="text-muted-foreground text-xs">
+        <span>{sourceText}</span> · {why}
+      </p>
+      {rowNotes.length > 0 ? (
+        <p className="text-muted-foreground pt-1 text-xs">{rowNotes.join(' ')}</p>
+      ) : null}
       {details}
-    </div>
+    </RowShell>
   );
 }
