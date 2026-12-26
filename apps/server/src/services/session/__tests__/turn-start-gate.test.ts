@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sessionMessageQueue, sessionMetadata, sql, type Db } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
+import type { MessageOpts } from '@dorkos/shared/agent-runtime';
+import { STOPPED_BEFORE_START } from '@dorkos/shared/schemas';
+import { stoppedBeforeStart } from '@dorkos/shared/dispatch-hold';
 import type { StreamEvent } from '@dorkos/shared/types';
 import {
   clearTestHomes,
@@ -21,6 +24,13 @@ import { interruptSessionChat } from '../../../routes/session-interrupt.js';
 import { dispatchMessage, resetMessageDispatcher } from '../message-dispatcher.js';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { SessionEventStore } from '../session-event-store.js';
+import {
+  holdStagedContext,
+  setStagedContextStore,
+  StagedContextStore,
+  takeStagedContext,
+} from '../staged-context-store.js';
+import { createComputerTurnPort } from '../turn-port/computer-turn-port.js';
 import {
   disposeProjector,
   getOrCreateProjector,
@@ -52,10 +62,17 @@ beforeEach(() => {
   registerTestHomes([HOME]);
   setMessageQueueStore(new MessageQueueStore(db));
   setSessionEventStore(new SessionEventStore(db));
-  installRunRecord(db, { epoch: '01BOOTEPOCHTIDE00000000000' });
-  runtime = new FakeAgentRuntime('tide-demo').withScenarios([answer, answer, answer, answer]);
+  setStagedContextStore(new StagedContextStore(db));
+  // The computer side as startup wires it: a Stop asks it first.
+  const computer = createComputerTurnPort({
+    meshCore: () => undefined,
+    roomSessionPlace: () => undefined,
+  });
+  installRunRecord(db, { epoch: '01BOOTEPOCHTIDE00000000000', computer: () => computer });
+  // A name the usage ledger knows, so a turn it should not count would show.
+  runtime = new FakeAgentRuntime('claude-code').withScenarios([answer, answer, answer, answer]);
   runtime.getInternalSessionId.mockReturnValue(undefined);
-  runtime.interruptQuery.mockResolvedValue({ outcome: 'not-running', runtime: 'tide-demo' });
+  runtime.interruptQuery.mockResolvedValue({ outcome: 'not-running', runtime: 'claude-code' });
   runtime.deliverIntoTurn.mockResolvedValue({ delivered: false, reason: 'no-open-turn' });
   const capabilities = runtime.getCapabilities();
   runtime.getCapabilities.mockReturnValue({ ...capabilities, supportsSteer: true });
@@ -81,6 +98,7 @@ afterEach(() => {
   uninstallRunRecord();
   setMessageQueueStore(undefined);
   setSessionEventStore(undefined);
+  setStagedContextStore(undefined);
   disposeProjector(sessionId);
   clearTestHomes();
   vi.restoreAllMocks();
@@ -97,10 +115,34 @@ function slowToStart(): void {
   });
 }
 
+/**
+ * Make the next turn's runtime say it is ready, then wait before it sends: as Claude Code does
+ * while its old process closes. It asks about a Stop last, just before the words.
+ */
+function slowToSend(): void {
+  const gate = new Promise<void>((resolve) => (ready = resolve));
+  runtime.sendMessage.mockImplementationOnce(async function* (
+    id: string,
+    words: string,
+    opts?: MessageOpts
+  ) {
+    const going = opts?.dispatchHold?.proceed();
+    sending += 1;
+    await gate;
+    await going;
+    if (opts?.dispatchHold?.stopAsked?.()) return yield* stoppedBeforeStart(id);
+    yield* answer(words);
+  });
+}
+
 /** Send a message as the person's window does. */
 function say(content: string, disposition: 'queue' | 'steer' = 'queue') {
-  return dispatchMessage({
-    origin: { kind: 'interactive' },
+  return dispatchMessage(sent(content, disposition));
+}
+
+function sent(content: string, disposition: 'queue' | 'steer') {
+  return {
+    origin: { kind: 'interactive' as const },
     sessionId,
     clientId: 'person-window',
     content,
@@ -108,7 +150,7 @@ function say(content: string, disposition: 'queue' | 'steer' = 'queue') {
     runtime: runtimeRegistry.get(runtime.type),
     cwd: HOME,
     disposition,
-  });
+  };
 }
 
 /** Start a turn and leave its agent getting ready. */
@@ -121,9 +163,20 @@ async function gettingReady(content: string): Promise<void> {
 const lifecycle = () => getOrCreateProjector(sessionId, HOME).getStatus().lifecycle;
 const events = () => getOrCreateProjector(sessionId, HOME).replayFrom(0);
 const runs = () =>
-  db.all<{ status: string; ending: string | null; endedAt: string | null }>(
-    sql`select status, ending, ended_at as endedAt from turn_runs order by rowid`
+  db.all<{
+    status: string;
+    ending: string | null;
+    endedAt: string | null;
+    deliveredAt: string | null;
+  }>(
+    sql`select status, ending, ended_at as endedAt, delivered_at as deliveredAt from turn_runs order by rowid`
   );
+const usageRows = () => db.all(sql`select run_id from turn_usage`);
+/** The staged notes the next message would carry, read as a restarted app reads them. */
+const notesLeft = () => {
+  setStagedContextStore(new StagedContextStore(db));
+  return takeStagedContext(sessionId).map((note) => note.data.text);
+};
 const waitingRows = () =>
   db
     .select()
@@ -147,11 +200,12 @@ function startsCannotBeSaved(): () => void {
   return () => failing.mockRestore();
 }
 
-const NOT_SENT = expect.objectContaining({
-  type: 'error',
-  code: 'turn_not_started',
-  message: 'This didn’t reach your agent. Try again, and check this computer’s free disk space.',
-});
+const notSent = (message: string) =>
+  expect.objectContaining({ type: 'error', code: 'turn_not_started', message });
+const DISK_FULL = notSent(
+  'This didn’t reach your agent. Try again, and check this computer’s free disk space.'
+);
+const NOT_SENT = notSent('This didn’t reach your agent. Try again.');
 
 describe('Stop pressed while the agent is getting ready', () => {
   it('sends nothing, says it was stopped, and keeps the person’s words', async () => {
@@ -185,16 +239,49 @@ describe('Stop pressed while the agent is getting ready', () => {
   });
 });
 
+describe('a Stop that lands after the agent is ready, before the words go out', () => {
+  it('sends nothing, counts nothing, and keeps the person’s added context', async () => {
+    holdStagedContext(sessionId, 'We sail on Sunday.', crypto.randomUUID());
+    slowToSend();
+    void say('when is high tide?');
+    await vi.waitFor(() => expect(sending).toBe(1));
+    await vi.waitFor(() => expect(lifecycle()).toBe('streaming'));
+    expect((await interruptSessionChat(sessionId)).receipt.outcome).toBe('acked');
+    ready();
+    await vi.waitFor(() => expect(runs()[0]).toMatchObject({ status: 'ended' }));
+
+    expect(heard).toEqual([]);
+    expect(runs()).toEqual([expect.objectContaining({ ending: 'stopped', deliveredAt: null })]);
+    expect(usageRows()).toEqual([]);
+    expect(notesLeft()).toEqual(['We sail on Sunday.']);
+
+    // A turn that does run is counted.
+    await say('and low tide?');
+    await vi.waitFor(() => expect(heard).toEqual(['and low tide?']));
+    await vi.waitFor(() => expect(usageRows()).toHaveLength(1));
+  });
+});
+
 describe('a turn whose start cannot be saved', () => {
+  it('counts nothing and keeps the person’s added context', async () => {
+    holdStagedContext(sessionId, 'We sail on Sunday.', crypto.randomUUID());
+    const diskFreed = startsCannotBeSaved();
+    await say('when is high tide?');
+    await vi.waitFor(() => expect(runs()[0]).toMatchObject({ status: 'cancelled' }));
+    diskFreed();
+    expect(usageRows()).toEqual([]);
+    expect(notesLeft()).toEqual(['We sail on Sunday.']);
+  });
+
   it('sends nothing, shows the error, and takes the next message', async () => {
     const diskFreed = startsCannotBeSaved();
     await say('when is high tide?');
-    await vi.waitFor(() => expect(events()).toContainEqual(NOT_SENT));
+    await vi.waitFor(() => expect(events()).toContainEqual(DISK_FULL));
     await vi.waitFor(() => expect(lifecycle()).not.toBe('streaming'));
     expect(heard).toEqual([]);
     expect(reloaded()).toEqual([
       expect.objectContaining({ role: 'user', content: 'when is high tide?' }),
-      expect.objectContaining({ role: 'assistant', parts: [NOT_SENT] }),
+      expect.objectContaining({ role: 'assistant', parts: [DISK_FULL] }),
     ]);
 
     diskFreed();
@@ -234,7 +321,7 @@ describe('a turn whose start cannot be saved', () => {
       throw new Error('database or disk is full');
     });
     await say('when is high tide?');
-    await vi.waitFor(() => expect(events()).toContainEqual(NOT_SENT));
+    await vi.waitFor(() => expect(events()).toContainEqual(DISK_FULL));
     await vi.waitFor(() => expect(lifecycle()).not.toBe('streaming'));
     expect(reloaded()[0]).toMatchObject({ role: 'user', content: 'when is high tide?' });
     await pause();
@@ -250,6 +337,20 @@ describe('a turn whose start cannot be saved', () => {
 });
 
 describe('a turn that fails right at its start', () => {
+  it('ends its run and does not blame the disk when the start was saved', async () => {
+    await dispatchMessage({
+      ...sent('when is high tide?', 'queue'),
+      onTurnStart: () => {
+        throw new Error('nobody is listening');
+      },
+    });
+    await vi.waitFor(() => expect(events()).toContainEqual(NOT_SENT));
+    await vi.waitFor(() =>
+      expect(runs()).toEqual([expect.objectContaining({ status: 'ended', ending: 'refused' })])
+    );
+    expect(heard).toEqual([]);
+  });
+
   it('shows the error, frees the chat, and runs what was waiting in order', async () => {
     const ingest = SessionStateProjector.prototype.ingest;
     let failed = false;
@@ -294,11 +395,21 @@ describe('steer and interrupt while the agent is getting ready', () => {
   });
 });
 
-it('writes a stopped turn’s run as ended, never as one that ran', async () => {
+it('writes a stopped turn’s run as stopped', async () => {
   await gettingReady('when is high tide?');
   await interruptSessionChat(sessionId);
   ready();
   await vi.waitFor(() => expect(lifecycle()).toBe('interrupted'));
   await vi.waitFor(() => expect(runs()[0]).toMatchObject({ status: 'ended' }));
-  expect(runs()[0]!.ending).not.toBe('completed');
+  expect(runs()[0]).toMatchObject({ ending: 'stopped' });
+});
+
+it('shows a stopped room post as its author’s after a reload', () => {
+  const roomMessage = { roomId: 'harbor', entryId: 'post-1' };
+  const chat = getOrCreateProjector(sessionId, HOME);
+  const start = { type: 'turn_start', userMessage: 'when is high tide?', roomMessage } as const;
+  const end = { type: 'turn_end', terminalReason: STOPPED_BEFORE_START } as const;
+  chat.ingest(start);
+  chat.ingest(end);
+  expect(reloaded()[0]).toMatchObject({ content: 'when is high tide?', roomMessage });
 });

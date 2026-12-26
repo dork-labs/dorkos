@@ -162,16 +162,28 @@ async function settledWithin(work: Promise<unknown>, ms: number): Promise<void> 
   clearTimeout(timer);
 }
 
-/** What the person in the chat reads when a turn's start could not be recorded. */
-const START_NOT_RECORDED =
+/** What the person in the chat reads when a turn could not start. */
+const NOT_SENT = 'This didn’t reach your agent. Try again.';
+/** The same, when the disk is why. */
+const NOT_SENT_DISK_FULL =
   'This didn’t reach your agent. Try again, and check this computer’s free disk space.';
+
+/** Whether a write failed because the disk is full, however deep the cause sits. */
+function isDiskFull(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const { code } = err as { code?: unknown };
+  return (
+    code === 'SQLITE_FULL' ||
+    code === 'ENOSPC' ||
+    /database or disk is full/i.test(err.message) ||
+    isDiskFull(err.cause)
+  );
+}
 
 /** One turn's stream, held to its start. */
 export interface StartGate {
   /** The runtime's events, or the refusal when the start failed. */
   readonly stream: AsyncIterable<StreamEvent>;
-  /** Whether the start failed, so nothing on {@link stream} is the runtime's. */
-  readonly refused: boolean;
   /** Record the start. Never throws. @param seq - The `turn_start`'s seq. */
   onTurnStart(seq: number): void;
   /**
@@ -199,9 +211,11 @@ export function startGate(
 ): StartGate {
   const events = source[Symbol.asyncIterator]();
   let failure: string | undefined;
+  let shown = NOT_SENT;
   let opened = false;
   const refuse = (err: unknown): void => {
     failure = err instanceof Error ? err.message : String(err);
+    if (isDiskFull(err)) shown = NOT_SENT_DISK_FULL;
     logger.error('[start-gate] a turn’s start was not recorded; it does not run', {
       sessionId,
       ...logError(err),
@@ -221,13 +235,10 @@ export function startGate(
     }
     // Waited for: the chat's next turn may start as soon as this one ends.
     await close();
-    yield* turnNotStarted(sessionId, 'start-not-recorded', START_NOT_RECORDED, failure);
+    yield* turnNotStarted(sessionId, 'start-not-recorded', shown, failure);
   }
   return {
     stream: gated(),
-    get refused() {
-      return failure !== undefined;
-    },
     onTurnStart: (seq) => {
       opened = true;
       if (failure !== undefined) return;

@@ -9,6 +9,8 @@ import { meterRunUsage, noteHolds, type RunUsageMeter } from '../turn-port/usage
 import type { StreamEnd } from '../../../lib/telemetry-events/turn-usage-fold.js';
 import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { holdLiveRun } from '../turn-port/live-runs.js';
+import { wordsNeverSent } from '../launch/turn-not-started.js';
+import { interruptChatOrStart } from './state.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
 import type { TriggerCommandIntentDeps } from '../trigger-command-intent.js';
@@ -121,7 +123,10 @@ async function* metered(
   let end: StreamEnd = 'abandoned';
   try {
     yield* tapEachEvent(events, (event) => {
-      if (event) meter.see(event);
+      if (!event) return;
+      meter.see(event);
+      // Stopped before its words went out: no turn ran.
+      if (wordsNeverSent(event)) meter.noteHeld();
     });
     end = 'finished';
   } catch (err) {
@@ -242,7 +247,11 @@ export function withRunTurn(
         run,
         () => {
           meter.noteStop();
-          return deps.interruptQuery(sid);
+          // This is the door the app's Stop comes through, so it answers for a starting turn too.
+          return interruptChatOrStart(sid, {
+            type: runtime ?? 'unknown',
+            interruptQuery: deps.interruptQuery,
+          });
         },
         () => sid
       );

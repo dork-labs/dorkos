@@ -40,6 +40,9 @@ function together(fn: () => void): void {
 /** How a turn whose start could not be saved settles: it never ran, so its run is cancelled. */
 export const NEVER_STARTED: TurnRefusal = 'start-not-recorded';
 
+/** How a turn a person stopped before its words went out settles: its run is stopped, not refused. */
+const STOPPED: TurnRefusal = 'stopped-before-start';
+
 /** Their rows, when the full disk refused the delete too: removed with the next turn's start. */
 const neverStartedRows = new Set<string>();
 
@@ -134,7 +137,11 @@ export function recordTurnSettled(
 ): void {
   if (reason === NEVER_STARTED) {
     // The chat already said so. Its row goes too, or it would run later unasked.
-    if (plan.runId !== undefined) startNotSaved(plan.runId);
+    if (plan.runId !== undefined) {
+      startNotSaved(plan.runId);
+      // Saved after all, and something after it failed: the run ends instead.
+      reportRun({ kind: 'ended', runId: plan.runId, ending: 'refused', refusal: reason });
+    }
     try {
       getMessageQueueStore()?.remove(plan.messageId);
     } catch (err) {
@@ -146,8 +153,16 @@ export function recordTurnSettled(
     }
     return;
   }
-  const refused = reason !== undefined && reason !== TURN_NO_ANSWER && reason.length > 0;
-  const ending = refused ? 'refused' : outcome === 'ok' ? 'completed' : 'failed';
+  const stopped = reason === STOPPED;
+  const refused =
+    reason !== undefined && reason !== TURN_NO_ANSWER && reason.length > 0 && !stopped;
+  const ending = stopped
+    ? 'stopped'
+    : refused
+      ? 'refused'
+      : outcome === 'ok'
+        ? 'completed'
+        : 'failed';
   // A failed turn's line, from the error its projector last held (§3.4.1).
   const failure =
     ending === 'failed' ? failureLine(plan.projector.getStatus().lastError) : undefined;
@@ -157,6 +172,7 @@ export function recordTurnSettled(
         kind: 'ended',
         runId: plan.runId,
         ending,
+        ...(stopped ? { interrupted: true as const } : {}),
         ...(refused ? { refusal: reason } : {}),
         ...(failure !== undefined ? { failure } : {}),
       });

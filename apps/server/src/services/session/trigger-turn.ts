@@ -983,8 +983,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
         opts.stopAsked?.() !== true &&
         opts.startWatch?.stopped() === true;
       if (stopped) {
-        dispatchContext.runtimeAttempted = false;
-        dispatchContext.restoreNotes();
+        dispatchContext.neverSent();
       } else if ('stream' in decision) {
         source = decision.stream;
       } else {
@@ -1004,7 +1003,8 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       // Proof of life for the write-lock: a turn that is visibly producing
       // events must never be declared abandoned and stolen mid-flight (DOR-782).
       lifecycle.touch();
-      if (eventCount++ === 0 && event && !gate.refused && !stopped) opts.onDelivered?.();
+      const unsent = event !== undefined && dispatchContext.putBackIfUnsent(event);
+      if (eventCount++ === 0 && event && !unsent) opts.onDelivered?.();
     });
 
     // Run the turn detached, double-wrapped. Inner: the stall watchdog abandons a

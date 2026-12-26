@@ -55,7 +55,14 @@ function shown({ start, error }: UnsentTurn): HistoryMessage[] {
   const dated = start.at === undefined ? {} : { timestamp: new Date(start.at).toISOString() };
   const { seq: _seq, ...failure } = error ?? {};
   return [
-    { id: `unsent-${start.seq}`, role: 'user', content: start.userMessage ?? '', ...dated },
+    {
+      id: `unsent-${start.seq}`,
+      role: 'user',
+      content: start.userMessage ?? '',
+      // A room's post is its author's, never the person's own words (DOR-2113).
+      ...(start.roomMessage ? { roomMessage: start.roomMessage } : {}),
+      ...dated,
+    },
     {
       id: `unsent-end-${start.seq}`,
       role: 'assistant',

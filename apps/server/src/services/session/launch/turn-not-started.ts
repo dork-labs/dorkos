@@ -68,14 +68,25 @@ export function* turnNotStarted(
  */
 export function notStartedReason(event: StreamEvent): TurnRefusal | undefined {
   if (event.type === 'session_status') {
-    const ended = (event.data as { terminalReason?: unknown }).terminalReason;
+    const ended = (event.data as { terminalReason?: unknown } | null)?.terminalReason;
     return ended === STOPPED_BEFORE_START ? 'stopped-before-start' : undefined;
   }
   if (event.type !== 'error') return undefined;
-  const data = event.data as { code?: unknown; reason?: unknown };
-  return data.code === TURN_NOT_STARTED_CODE && typeof data.reason === 'string'
+  const data = event.data as { code?: unknown; reason?: unknown } | null;
+  return data?.code === TURN_NOT_STARTED_CODE && typeof data.reason === 'string'
     ? (data.reason as TurnRefusal)
     : undefined;
+}
+
+/**
+ * Whether `event` ends a turn whose words surely never went out: a person stopped it while it
+ * was starting, or its start was not saved. Unlike any other refusal, nothing of it was read.
+ *
+ * @param event - One event from a turn's stream.
+ */
+export function wordsNeverSent(event: StreamEvent): boolean {
+  const reason = notStartedReason(event);
+  return reason === 'stopped-before-start' || reason === 'start-not-recorded';
 }
 
 /**
