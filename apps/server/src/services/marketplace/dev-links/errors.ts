@@ -33,6 +33,12 @@ const DETAIL_BY_CODE: Record<DevLinkErrorCode, string> = {
 };
 
 /**
+ * Every sentence a dev-link refusal may answer with, so the capability mount's
+ * refusal table sends exactly these and no other (`doors/marketplace-refusals.ts`).
+ */
+export const DEV_LINK_SENTENCES: readonly string[] = Object.freeze(Object.values(DETAIL_BY_CODE));
+
+/**
  * The problem code each dev-link status answers with. A folder that changed
  * since it was approved is the exception: `412 precondition_failed`, the
  * refusal the app and CLI act on by asking again.

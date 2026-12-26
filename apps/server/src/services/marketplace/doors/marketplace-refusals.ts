@@ -14,10 +14,12 @@
  *
  * @module services/marketplace/doors/marketplace-refusals
  */
+import { z } from 'zod';
 import type { ProblemCode } from '@dorkos/shared/problem';
 
 import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
 import { marketplaceProblemOf } from '../lib/error-problem.js';
+import { DEV_LINK_SENTENCES, type DevLinkError } from '../dev-links/errors.js';
 
 /** One refusal: its problem code, its fixed sentence, and any other sentence it may say. */
 export interface MarketplaceToolRefusal {
@@ -27,6 +29,27 @@ export interface MarketplaceToolRefusal {
   readonly detail: string;
   /** Other sentences this refusal may say, each sent as it is. */
   readonly alsoSays?: readonly string[];
+  /** The extension members the hand route sent beside the sentence, read off the refusal. */
+  readonly extensions?: (payload: unknown) => Readonly<Record<string, unknown>> | undefined;
+}
+
+/**
+ * A dev link refusal's own fields (`DevLinkError.details`: a package `name`, an
+ * `installedVersion`, a `realPath`), sent as the hand route sent them. Only
+ * string values are read.
+ */
+const DevLinkDetails = z.object({ details: z.record(z.string(), z.string()) });
+
+/** The dev link refusal's fields, or none. */
+function devLinkDetailsOf(payload: unknown): Readonly<Record<string, string>> | undefined {
+  const parsed = DevLinkDetails.safeParse(payload);
+  if (!parsed.success || Object.keys(parsed.data.details).length === 0) return undefined;
+  return parsed.data.details;
+}
+
+/** A dev link refusal under `code`: any of its fixed sentences, with its fields. */
+function devLinkRefusal(code: ProblemCode, detail: string): MarketplaceToolRefusal {
+  return { code, detail, alsoSays: DEV_LINK_SENTENCES, extensions: devLinkDetailsOf };
 }
 
 /** The marketplace reads' entries in the refusal table, keyed by tool code. */
@@ -93,6 +116,67 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'upstream_unavailable',
     detail: "Couldn't fetch that source's listing, and none is saved. Try again.",
   },
+  // Adding and removing a source (`marketplace-source-write-capabilities.ts`).
+  MARKETPLACE_SOURCE_NAME_TAKEN: {
+    code: 'conflict',
+    detail: 'A package source with that name already exists. Pick another name.',
+  },
+  MARKETPLACE_SOURCE_NAME_UNUSABLE: {
+    code: 'invalid_request',
+    detail: "That name can't be used. Use letters, numbers, dots, dashes and underscores.",
+  },
+  MARKETPLACE_SOURCE_ADDRESS_UNSUPPORTED: {
+    code: 'invalid_request',
+    detail: "DorkOS can't fetch from that address. Use an https:// or file:// address.",
+  },
+  MARKETPLACE_SOURCE_NOT_ADDED: {
+    code: 'internal_error',
+    detail: "Couldn't add the package source. Try again.",
+  },
+  MARKETPLACE_SOURCE_UNNAMED: { code: 'invalid_request', detail: 'Name the source to remove.' },
+  MARKETPLACE_SOURCE_NOT_REMOVED: {
+    code: 'internal_error',
+    detail: "Couldn't remove the package source. Try again.",
+  },
+  // The person's own writes (`marketplace-person-write-capabilities.ts`).
+  MARKETPLACE_HELD_BACK_CHANGED: {
+    code: 'precondition_failed',
+    detail: "That package isn't held back as shown. Check again, then decide.",
+  },
+  MARKETPLACE_DECISION_NOT_RECORDED: {
+    code: 'internal_error',
+    detail: "Couldn't record the decision. Try again.",
+  },
+  MARKETPLACE_KEPT_FILES_CHANGED: {
+    code: 'precondition_failed',
+    detail: 'The kept files changed since you looked. Nothing was changed.',
+  },
+  MARKETPLACE_DEV_LINK_NAME_INVALID: {
+    code: 'invalid_request',
+    detail: 'That is not a package name.',
+  },
+  MARKETPLACE_DEV_LINK_NOT_UNLINKED: {
+    code: 'internal_error',
+    detail: "Couldn't unlink the dev link. Try again.",
+  },
+  // `DevLinkError.toProblem()` by its problem code, with the same sentences and fields.
+  MARKETPLACE_DEV_LINK_INVALID_REQUEST: devLinkRefusal(
+    'invalid_request',
+    'No valid package found in this folder.'
+  ),
+  MARKETPLACE_DEV_LINK_FORBIDDEN: devLinkRefusal(
+    'forbidden',
+    "That folder can't be linked. Pick another folder DorkOS may use."
+  ),
+  MARKETPLACE_DEV_LINK_NOT_FOUND: devLinkRefusal('not_found', 'There is no dev link by that name.'),
+  MARKETPLACE_DEV_LINK_CONFLICT: devLinkRefusal(
+    'conflict',
+    'Something else is installed under that name. Remove it first.'
+  ),
+  MARKETPLACE_DEV_LINK_PRECONDITION_FAILED: devLinkRefusal(
+    'precondition_failed',
+    'The folder changed after you approved it. Ask again.'
+  ),
   MARKETPLACE_PROJECT_PATH_REPEATED: {
     code: 'invalid_request',
     detail: 'Send `projectPath` only once.',
@@ -203,4 +287,17 @@ export function marketplaceFailure(err: unknown): CapabilityToolError {
   return isMarketplaceRefusalCode(code)
     ? marketplaceRefusal(code, problem.detail)
     : marketplaceRefusal('MARKETPLACE_INTERNAL_ERROR');
+}
+
+/**
+ * What a dev link refusal throws on the mount: the code, status, sentence and
+ * fields `DevLinkError.toProblem()` answered with on the hand route.
+ *
+ * @param err - The dev link's refusal.
+ */
+export function devLinkFailure(err: DevLinkError): CapabilityToolError {
+  const problem = err.toProblem();
+  const code = `MARKETPLACE_DEV_LINK_${problem.code.toUpperCase()}`;
+  if (!isMarketplaceRefusalCode(code)) return marketplaceRefusal('MARKETPLACE_INTERNAL_ERROR');
+  return new CapabilityToolError({ code, error: problem.detail, details: err.details });
 }

@@ -5,12 +5,15 @@
  * files of a package an older DorkOS installed, and checking a source now. The same paths, bodies,
  * statuses and refusals the hand routes had.
  *
- * None of them changes what runs or who may do what, so any caller the session
+ * The writes that change where code comes from or what runs are the person's
+ * alone and have their own files (`marketplace-source-write-capabilities.ts`,
+ * `marketplace-person-write-capabilities.ts`, `marketplace-revert-capability.ts`).
+ * None of the others changes what runs or who may do what, so any caller the session
  * gate let in may call them, as on the hand routes: the CLI an agent runs
  * (`dorkos cache prune`, `dorkos marketplace check-files`) calls them too. A
  * sign-in on the network may as well (`handler-rules`, with no rule of
  * its own, `http/hand-routes/network-reach.baseline.json`). Raising a card only
- * asks a person; deciding it stays the person's hand route. No MCP surface.
+ * asks a person, who decides. No MCP surface.
  *
  * Previewing a package stays by hand: an invalid package's refusal carries
  * `errors` and `codes`, which the mount cannot send.
@@ -24,7 +27,6 @@ import {
   defineCapability,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
-import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
 import { RetentionStoppedError } from '../cache/package-cache-retention.js';
 import { UnreadableInstallsError } from '../cache/recorded-installs.js';
@@ -36,11 +38,21 @@ import { PackageNotInstalledError } from '../flows/uninstall/support.js';
 import { describeStrictRebuild, rebuildRecordStrict } from '../lib/integrity/strict-record.js';
 import { locateInstallRoot } from '../lib/locate-install.js';
 import { assertPackageName } from '../lib/package-paths.js';
+import { confinedProject } from './marketplace-confined-project.js';
+import {
+  marketplaceDecideHeldBackCapability,
+  marketplaceDeleteDevLinkCapability,
+  marketplaceKeepFilesCapability,
+} from './marketplace-person-write-capabilities.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
 import { marketplaceOf } from './marketplace-read-capabilities.js';
 import { skipSecurityUpdate } from '../update-notices/update-notices.js';
 import { marketplaceRevertUpdateCapability } from './marketplace-revert-capability.js';
 import { marketplaceSourceRefreshCapability } from './marketplace-source-refresh-capability.js';
+import {
+  marketplaceAddSourceCapability,
+  marketplaceRemoveSourceCapability,
+} from './marketplace-source-write-capabilities.js';
 
 /** One cached package a prune removed. */
 const PrunedCachedPackageSchema = z.object({
@@ -188,22 +200,6 @@ const marketplaceReviewHeldBackCapability = defineCapability({
   },
 });
 
-/**
- * The project a check names, at the canonical path the boundary resolved, or
- * none. A folder outside the boundary is refused with the field's name.
- *
- * @param projectPath - The body's `projectPath`.
- */
-async function confinedProject(projectPath: string | undefined): Promise<string | undefined> {
-  if (!projectPath) return undefined;
-  try {
-    return await validateBoundary(projectPath);
-  } catch (err) {
-    if (err instanceof BoundaryError) throw marketplaceRefusal('MARKETPLACE_PROJECT_PATH_OUTSIDE');
-    throw err;
-  }
-}
-
 /** `marketplace.check_files`: record the files of a package an older DorkOS installed. */
 const marketplaceCheckFilesCapability = defineCapability({
   id: 'marketplace.check_files',
@@ -317,5 +313,10 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceSkipSecurityUpdateCapability,
     marketplaceRevertUpdateCapability,
     marketplaceSourceRefreshCapability,
+    marketplaceAddSourceCapability,
+    marketplaceRemoveSourceCapability,
+    marketplaceDecideHeldBackCapability,
+    marketplaceKeepFilesCapability,
+    marketplaceDeleteDevLinkCapability,
   ],
 };

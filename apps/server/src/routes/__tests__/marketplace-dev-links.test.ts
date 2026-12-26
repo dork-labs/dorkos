@@ -17,6 +17,7 @@ import type { AgentPermissions } from '@dorkos/shared/permissions';
 import { createMarketplaceRoutes } from '../marketplace.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { marketplaceReadsDomain } from '../../services/marketplace/doors/marketplace-read-capabilities.js';
+import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
@@ -97,13 +98,13 @@ beforeEach(async () => {
     onPluginsChanged: () => undefined,
     devLinks,
   } as unknown as MarketplaceRouteDeps);
+  const marketplaceDeps = { dorkHome: home, devLinks } as unknown as MarketplaceMcpDeps;
   target.mount(
     honoGroupListener(
       [
-        // The list is served by the capability mount (DOR-4978).
-        capabilityGroup(marketplaceReadsDomain, {
-          marketplaceDeps: { dorkHome: home, devLinks } as unknown as MarketplaceMcpDeps,
-        }),
+        // The list and the unlink are served by the capability mount (DOR-4978).
+        capabilityGroup(marketplaceReadsDomain, { marketplaceDeps }),
+        capabilityGroup(marketplaceDoorsDomain, { marketplaceDeps }),
         { path: '/api/marketplace', routes },
       ],
       {

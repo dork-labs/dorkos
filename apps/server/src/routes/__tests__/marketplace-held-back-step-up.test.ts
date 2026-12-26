@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../marketplace.js';
 import { marketplaceReadsDomain } from '../../services/marketplace/doors/marketplace-read-capabilities.js';
+import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
@@ -45,20 +45,10 @@ const RUNS_NOTHING = {
 describe('held-back package and kept files confirmation', () => {
   const dorkHome = mkdtempSync(join(tmpdir(), 'marketplace-held-back-step-up-'));
   const heldBackCards = { approvals: new ApprovalService(createTestDb()), onGranted: vi.fn() };
+  const marketplaceDeps = { dorkHome, heldBackCards } as unknown as MarketplaceMcpDeps;
   const owner = frontDoorStepUpHarness(() => [
-    // The held-back list is served by the capability mount (DOR-4978).
-    capabilityGroup(marketplaceReadsDomain, {
-      marketplaceDeps: { dorkHome } as unknown as MarketplaceMcpDeps,
-    }),
-    {
-      path: '/api/marketplace',
-      routes: createMarketplaceRoutes({
-        dorkHome,
-        onPluginsChanged: vi.fn(),
-        capabilityRegistry: () => undefined,
-        heldBackCards,
-      } as unknown as MarketplaceRouteDeps),
-    },
+    capabilityGroup(marketplaceReadsDomain, { marketplaceDeps }),
+    capabilityGroup(marketplaceDoorsDomain, { marketplaceDeps }),
   ]);
   afterAll(() => rmSync(dorkHome, { recursive: true, force: true }));
   beforeEach(() => heldBackCards.onGranted.mockClear());

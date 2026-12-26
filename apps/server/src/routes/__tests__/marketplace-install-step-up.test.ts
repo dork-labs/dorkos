@@ -103,7 +103,6 @@ describe('marketplace install and update confirmation', () => {
         consent,
         onPluginsChanged: vi.fn(),
         capabilityRegistry: () => registry,
-        heldBackCards: { approvals, onGranted: vi.fn() },
       } as unknown as MarketplaceRouteDeps),
     },
   ]);
