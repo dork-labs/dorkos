@@ -7,6 +7,7 @@ import {
 } from '../../fixtures/team-room-api';
 import { publishSessionStreaming, tapGlobalStream } from '../rooms/room-signals';
 import { ensureTestOwner, removeTestOwner } from '../../fixtures/person-step-up';
+import { pressAnswer } from '../../fixtures/press-answer';
 
 /**
  * Home is the #team room (spec `team-room-home`, Phase 2).
@@ -433,7 +434,7 @@ test.describe('The pinned triage header @smoke', () => {
 
     const card = header.locator('[data-slot="approval-card"]').first();
     const before = await header.locator('[data-slot="approval-card"]').count();
-    await card.locator('[data-slot="approval-allow"]').click();
+    await pressAnswer(card.locator('[data-slot="approval-allow"]'));
 
     // Answered IN PLACE: the checkmark replaces the buttons on the card that is
     // still standing, and only then does the card leave. Asserting the
