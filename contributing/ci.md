@@ -292,7 +292,7 @@ dorkos-pm-go v1 repo=<owner/name> pr=<n> head=<full 40-character head sha>
 
 and, on a line of its own, the PM agent's provenance line (`agent` `dork:agent:01M57KGE3B5S52KHV32HQJK6R8`, built with `scripts/provenance/provenance-line.ts`), like QA's GO line. A GO names one head: a push after it needs a new one. Like QA's, it is not signed, so it catches a process mistake, not a forgery.
 
-**The PM reads some PRs before they open.** A PR that changes what a key or an agent may do, or a privacy, telemetry or pricing page, isn't opened until the PM has read its head. The PM posts the GO once it's open.
+**The PM reads some PRs before they open.** A PR that changes what a key or an agent may do, a privacy, telemetry or pricing page, or `meta/ROADMAP.md`, isn't opened until the PM has read its head. The PM posts the GO once it's open.
 
 **Holds.** `hold` is a maintainer's brake. `not-held` is required, so the label stops auto-merge and fails a queue entry by itself. A hold carries a comment starting `hold:` saying why, who lifts it, and by when (`scripts/open-pr.sh --hold "<reason>"` posts it); the advisory `queue-hold-reason` workflow flags a held PR with no `hold:` comment. Turning auto-merge on never clears a hold (`not-held` keeps failing a held PR).
 
