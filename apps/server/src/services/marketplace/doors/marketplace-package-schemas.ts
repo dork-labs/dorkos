@@ -14,6 +14,9 @@ import { PermissionModeSchema } from '@dorkos/shared/schemas';
 import { DisclosedEffectsSchema } from '../preview/disclosed-effects.js';
 import { NpmLibrarySchema } from './marketplace-door-schemas.js';
 
+/** The rest of the document describes a disclosure with the same shape, so it reads it here too. */
+export { DisclosedEffectsSchema };
+
 /** One clash an install would meet. Mirrors `ConflictReport`. */
 export const ConflictReportSchema = z.object({
   level: z.enum(['error', 'warning']),

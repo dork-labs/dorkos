@@ -38,7 +38,6 @@ import {
   defineCapability,
   ownRefusals,
 } from '../../core/capabilities/capability-definition.js';
-import { personActivityActor } from '../../record/activity/activity-actor.js';
 import { logger } from '../../../lib/logger.js';
 import { MoveExtensionError, moveExtensionOut } from '../step-up/move-extension-out.js';
 import { currentStepUpExtensionRisks } from '../step-up/step-up-extension-risk.js';
@@ -115,13 +114,13 @@ const enableExtensionCapability = defineCapability({
   invoke: async (deps, { id }) => {
     const ready = await readyExtensionPersonDeps(deps);
     // Named as the gate-bypass scan looks for it: this call turns code back on.
-    const { manager: extensionManager, activity, broadcastReloaded } = ready;
+    const { manager: extensionManager, activity, personActor, broadcastReloaded } = ready;
     try {
       const result = await extensionManager.enable(id);
       if (!result) throw enableRefusals.refuse('EXTENSION_CANNOT_TURN_ON');
       const { name } = result.extension.manifest;
       await activity?.emit({
-        ...personActivityActor(),
+        ...personActor(),
         category: 'config',
         eventType: 'config.extension_installed',
         resourceType: 'extension',
@@ -186,7 +185,7 @@ const disableExtensionCapability = defineCapability({
   },
   invoke: async (deps, { id }) => {
     const ready = await readyExtensionPersonDeps(deps);
-    const { manager: extensionManager, activity, broadcastReloaded } = ready;
+    const { manager: extensionManager, activity, personActor, broadcastReloaded } = ready;
     try {
       const result = await extensionManager.disable(id);
       // Null for two reasons: nothing by that id, or a required one that is there and stays on.
@@ -197,7 +196,7 @@ const disableExtensionCapability = defineCapability({
       }
       const { name } = result.extension.manifest;
       await activity?.emit({
-        ...personActivityActor(),
+        ...personActor(),
         category: 'config',
         eventType: 'config.extension_removed',
         resourceType: 'extension',
@@ -261,7 +260,8 @@ const revokeRunApprovalCapability = defineCapability({
     },
   },
   invoke: async (deps, { id }) => {
-    const { manager, activity, broadcastReloaded } = await readyExtensionPersonDeps(deps);
+    const { manager, activity, personActor, broadcastReloaded } =
+      await readyExtensionPersonDeps(deps);
     try {
       const record = manager.get(id);
       if (!record) throw revokeRefusals.refuse('EXTENSION_NOT_FOUND');
@@ -270,7 +270,7 @@ const revokeRunApprovalCapability = defineCapability({
       if (!extension) throw revokeRefusals.refuse('EXTENSION_NOT_FOUND');
       const { name } = extension.manifest;
       await activity?.emit({
-        ...personActivityActor(),
+        ...personActor(),
         category: 'config',
         eventType: 'config.extension_updated',
         resourceType: 'extension',
@@ -370,7 +370,8 @@ const moveOutCapability = defineCapability({
     },
   },
   invoke: async (deps, { id }) => {
-    const { manager, activity, broadcastReloaded, dorkHome } = await readyExtensionPersonDeps(deps);
+    const { manager, activity, personActor, broadcastReloaded, dorkHome } =
+      await readyExtensionPersonDeps(deps);
     try {
       const risk = currentStepUpExtensionRisks().find((entry) => entry.id === id);
       const record = manager.listRecords().find((entry) => entry.id === id);
@@ -386,7 +387,7 @@ const moveOutCapability = defineCapability({
       await manager.reload();
       const { name } = record.manifest;
       await activity?.emit({
-        ...personActivityActor(),
+        ...personActor(),
         category: 'config',
         eventType: 'config.extension_moved',
         resourceType: 'extension',

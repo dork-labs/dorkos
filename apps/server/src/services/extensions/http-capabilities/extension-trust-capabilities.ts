@@ -34,9 +34,8 @@ import {
   defineCapability,
   ownRefusals,
 } from '../../core/capabilities/capability-definition.js';
-import { personActivityActor } from '../../record/activity/activity-actor.js';
-import { normalizeTrustedSource } from '../../marketplace/lib/trusted-source.js';
 import { logger } from '../../../lib/logger.js';
+import { trustedSourceSpelling } from '../extension-trusted-origin.js';
 import {
   readyExtensionPersonDeps,
   type ExtensionPersonDeps,
@@ -51,7 +50,7 @@ const AREA_NOTE = 'the owner trusts a code source in person; no agent can call i
  */
 const input = z.object({
   source: TrustedSourceRequestSchema.shape.source
-    .overwrite((source) => normalizeTrustedSource(source) ?? '')
+    .overwrite((source) => trustedSourceSpelling(source) ?? '')
     .min(1)
     .describe('The source, like `owner/repo` or its GitHub address.'),
 });
@@ -116,7 +115,7 @@ const trustSourceCapability = defineCapability({
       if (result === 'unproven') throw trustRefusals.refuse('SOURCE_UNPROVEN');
       if (result === 'added') {
         await ready.activity?.emit({
-          ...personActivityActor(),
+          ...ready.personActor(),
           category: 'config',
           eventType: 'config.extension_updated',
           resourceType: 'extension',
@@ -181,7 +180,7 @@ const stopTrustingSourceCapability = defineCapability({
         throw stopRefusals.refuse('SOURCE_NOT_TRUSTED');
       }
       await ready.activity?.emit({
-        ...personActivityActor(),
+        ...ready.personActor(),
         category: 'config',
         eventType: 'config.extension_updated',
         resourceType: 'extension',

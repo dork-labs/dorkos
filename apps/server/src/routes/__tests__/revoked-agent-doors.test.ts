@@ -74,7 +74,11 @@ const server = listeningServer(
         harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
       }),
       capabilityGroup(extensionListDomain, {
-        extensionPersonDeps: { manager: {} as never, broadcastReloaded: () => undefined },
+        extensionPersonDeps: {
+          manager: {} as never,
+          broadcastReloaded: () => undefined,
+          personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
+        },
       }),
       // The claim feed (A1 train t6): Ignore ran for a revoked agent on the hand route.
       capabilityGroup(claimFeedDomain, {

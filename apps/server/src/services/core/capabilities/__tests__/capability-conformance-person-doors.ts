@@ -77,6 +77,7 @@ export const conformancePersonDoorDeps: Pick<
       get: () => undefined,
     } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
     broadcastReloaded: () => undefined,
+    personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
   },
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).

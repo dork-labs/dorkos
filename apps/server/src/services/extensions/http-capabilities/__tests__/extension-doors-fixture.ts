@@ -14,6 +14,7 @@ import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
 import { composeRegistry } from '../../../core/capabilities/index.js';
 import { projectRegistry } from '../../../projects/project-registry.js';
+import { personActivityActor } from '../../../record/activity/activity-actor.js';
 import type { ExtensionManager } from '../../extension-manager.js';
 import {
   extensionPersonDomain,
@@ -41,6 +42,7 @@ export function extensionDoorRoutes(
       manager: manager as ExtensionManager,
       broadcastReloaded: extra.broadcastReloaded ?? (() => {}),
       resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
+      personActor: personActivityActor,
       ...(extra.activity ? { activity: extra.activity } : {}),
       ...(extra.approvalRequestCode ? { approvalRequestCode: extra.approvalRequestCode } : {}),
       ...(extra.dorkHome ? { dorkHome: extra.dorkHome } : {}),

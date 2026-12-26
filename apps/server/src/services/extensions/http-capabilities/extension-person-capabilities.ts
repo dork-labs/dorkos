@@ -62,6 +62,11 @@ export interface ExtensionPersonDeps {
   /** The Activity feed each change is recorded in, when the server has one. */
   readonly activity?: Pick<ActivityService, 'emit'>;
   /**
+   * How the feed names the person on an action only a person can take. Handed in, so
+   * extensions do not reach into the record.
+   */
+  readonly personActor: () => ActivityActor;
+  /**
    * The code sources a person trusts, in the settings file's order
    * (`extensions.list_trusted_sources`). Absent, as in a suite that reads no
    * settings, nothing is trusted.

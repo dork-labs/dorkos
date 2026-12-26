@@ -42,7 +42,10 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { logger } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';
-import { readActivityActor } from '../services/record/activity/activity-actor.js';
+import {
+  personActivityActor,
+  readActivityActor,
+} from '../services/record/activity/activity-actor.js';
 import { broadcastExtensionReloaded } from './extensions.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import { APPROVAL_BAR } from '../services/extensions/http-capabilities/extension-door-words.js';
@@ -69,6 +72,7 @@ export function extensionPersonDoorDeps(
         extensionPersonDeps: {
           manager,
           activity,
+          personActor: personActivityActor,
           ...(dorkHome !== undefined && { dorkHome }),
           resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
           broadcastReloaded: broadcastExtensionReloaded,
