@@ -130,6 +130,7 @@ export function toCommunityMember(
     handle: member.author.handle,
     ...(member.author.emoji ? { emoji: member.author.emoji } : {}),
     ...(member.author.color ? { color: member.author.color } : {}),
+    ...(member.author.nickname ? { nickname: member.author.nickname } : {}),
     ...(member.author.imageUrl ? { imageUrl: member.author.imageUrl } : {}),
     role: null,
     responseMode: member.responseMode,

@@ -66,6 +66,8 @@ export interface MessageAuthorAgent {
   color?: string;
   /** The agent's photo, when it has one. No production source fills this today. */
   imageUrl?: string;
+  /** The stored nickname its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
 }
 
 /**
@@ -90,7 +92,7 @@ export interface MessageAuthorContext {
   senderAgent?: (sender: {
     agentId?: string;
     chatId: string;
-  }) => { emoji: string; color: string } | null;
+  }) => { emoji: string; color: string; nickname?: string } | null;
 }
 
 /**
@@ -134,6 +136,7 @@ export function resolveMessageAuthor(
       displayName: sender.agentName,
       emoji: visual.emoji,
       color: visual.color,
+      nickname: visual.nickname,
     };
   }
 
@@ -177,8 +180,8 @@ export function resolveMessageAuthor(
   }
 
   if (ctx.agent) {
-    const { id, displayName, emoji, color, imageUrl } = ctx.agent;
-    return { kind: 'agent', id, displayName, emoji, color, imageUrl };
+    const { id, displayName, emoji, color, imageUrl, nickname } = ctx.agent;
+    return { kind: 'agent', id, displayName, emoji, color, imageUrl, nickname };
   }
 
   const runtime = ctx.runtime?.trim();

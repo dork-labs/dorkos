@@ -508,6 +508,13 @@ export const CommunityMemberSchema = z.object({
   /** Render cache. */
   color: z.string().optional(),
   /**
+   * Agents only: the nickname stored for this agent, which its face is drawn
+   * from (DOR-3065). Exactly the stored string, never one worked out from an
+   * id, so every backend draws the same agent the same way. Absent when the
+   * backend holds none.
+   */
+  nickname: z.string().min(1).optional(),
+  /**
    * Render cache: this member's photo, when the backend has one for them.
    *
    * The fourth field beside `displayName`, `emoji` and `color`, added the same

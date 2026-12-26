@@ -161,7 +161,7 @@ export class RoomRoster {
         joinedAt: new Date().toISOString(),
       })
     );
-    return { ...member, author: toAuthorRef(author), origin: authorOrigin(author.naturalKey) };
+    return { ...member, author: this.refOf(author), origin: authorOrigin(author.naturalKey) };
   }
 
   /**
@@ -278,7 +278,7 @@ export class RoomRoster {
       return {
         ...member,
         lastReadSeq: cursorFor(member, author.kind, read),
-        author: toAuthorRef(author, handles.get(member.authorId) ?? null, retired.has(author.id)),
+        author: this.refOf(author, handles.get(member.authorId) ?? null, retired.has(author.id)),
         origin: authorOrigin(author.naturalKey),
       };
     });
@@ -305,7 +305,7 @@ export class RoomRoster {
       if (!author) return [];
       return [
         {
-          author: toAuthorRef(author, null, !isLiveAuthor(author, this.agents)),
+          author: this.refOf(author, null, !isLiveAuthor(author, this.agents)),
           origin: authorOrigin(author.naturalKey),
         },
       ];
@@ -345,7 +345,7 @@ export class RoomRoster {
       // directory, not of the room it is being listed in, so one lookup answers
       // for every room it appears in.
       const live = isLiveAuthor(author, this.agents);
-      byRoom.get(member.roomId)?.push(toAuthorRef(author, live ? undefined : null, !live));
+      byRoom.get(member.roomId)?.push(this.refOf(author, live ? undefined : null, !live));
     }
     return byRoom;
   }
@@ -479,9 +479,23 @@ export class RoomRoster {
         author.kind === 'human'
           ? (this.readCursors.get(member.authorId, 'room', member.roomId)?.lastReadSeq ?? 0)
           : member.lastReadSeq,
-      author: toAuthorRef(author),
+      author: this.refOf(author),
       origin: authorOrigin(author.naturalKey),
     };
+  }
+
+  /**
+   * {@link toAuthorRef}, with the agent's stored nickname on it (DOR-3065).
+   *
+   * Read from the agent rather than cached on the author row: it is written
+   * once, so there is nothing to refresh. A retired agent has none, because its
+   * folder now holds nobody or somebody else.
+   */
+  private refOf(author: AuthorRecord, addressable?: string | null, retired = false): AuthorRef {
+    const ref = toAuthorRef(author, addressable, retired);
+    if (author.kind !== 'agent' || retired || !isLiveAuthor(author, this.agents)) return ref;
+    const nickname = this.agents.byPath(author.naturalKey)?.nickname;
+    return nickname ? { ...ref, nickname } : ref;
   }
 }
 

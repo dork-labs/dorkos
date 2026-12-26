@@ -55,6 +55,7 @@ function createMockMeshCore() {
     unregister: vi.fn().mockResolvedValue(undefined),
     list: vi.fn().mockReturnValue([]),
     listWithHealth: vi.fn().mockReturnValue([]),
+    ensureNicknames: vi.fn().mockResolvedValue(undefined),
     listWithPaths: vi.fn().mockReturnValue([]),
     get: vi.fn().mockReturnValue(undefined),
     listDenied: vi.fn().mockReturnValue([]),
