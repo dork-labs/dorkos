@@ -17,6 +17,7 @@ export const SEND_SENTENCES = {
   unidentified: 'Make an API key for this program in Settings, then send it with each call.',
   noAgent: 'No agent you can send to has that name.',
   noRun: 'No run you can read has that id.',
+  notYourRun: 'At its level, this key can stop only runs it started.',
   notAnAgent: SEND_TO_AN_AGENT,
   addressesNotYet: ADDRESSES_NOT_YET,
   twoConversations: 'The address names one conversation and `conversationKey` names another.',
@@ -67,6 +68,7 @@ export const SEND_TOOL_REFUSALS: Readonly<Record<string, SendToolRefusal>> = {
     retries: true,
   },
   RUN_NOT_FOUND: { code: 'not_found', detail: SEND_SENTENCES.noRun },
+  RUN_NOT_YOURS: { code: 'forbidden', detail: SEND_SENTENCES.notYourRun },
 };
 
 /** A tool code of {@link SEND_TOOL_REFUSALS}. */

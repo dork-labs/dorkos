@@ -42,7 +42,8 @@ import {
 import type { TurnRun } from '../run-types.js';
 import type { DirectSendDeps } from './send-deps.js';
 import { cardNameOf } from './send-caller.js';
-import { readableRun, visibleRun } from './run-reader.js';
+import { mayStop, readableRun, visibleRun } from './run-reader.js';
+import { sendRefusal } from './send-refusals.js';
 import { runReplyOf } from './run-reply.js';
 
 /** Why a run this door cancelled ended, kept as its `cancelledBecause`. */
@@ -127,6 +128,7 @@ function haltRun(
   context: CapabilityHandlerContext
 ): RunHaltAnswer {
   let run = readableRun(deps, context.caller, input.runId);
+  if (context.caller && !mayStop(deps, context.caller, run.id)) throw sendRefusal('RUN_NOT_YOURS');
   const ref = runReference(run.id);
   if (run.status === 'queued') {
     const port = deps.port();
@@ -193,7 +195,7 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
       'Stop a run you started that has not started yet: it is cancelled and leaves its ' +
       'chat’s queue, and the chat’s other waiting messages stay. A run already running is ' +
       'not stopped here yet (`stopped: false`, with a note); an ended run answers its status. ' +
-      'Whoever may read a run may stop it.',
+      'Whoever may read a run may stop it, except that a key below Act stops only runs it started.',
     tier: 'act',
     area: 'messages',
     approvalBindsCaller: true,

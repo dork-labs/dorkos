@@ -9,6 +9,7 @@
  *
  * @vitest-environment node
  */
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -119,6 +120,9 @@ function as(who: 'person' | `key:${string}` | 'agent', chatId?: string) {
   return { callerPass, ...(seatScope ? { seatScope } : {}) };
 }
 
+/** A key's level as Settings stores it. */
+const levelJson = (name: keyof typeof PROGRAM_LEVELS) => JSON.stringify(PROGRAM_LEVELS[name]);
+
 /** What a call answered, or what it refused with. */
 async function call(
   id: 'runs.get' | 'runs.halt',
@@ -214,6 +218,8 @@ beforeEach(() => {
     { id: 'key-a' },
     { id: 'key-b', row: { reach: 'own' } },
     { id: 'key-c', row: { reach: 'all' } },
+    { id: 'key-ask', row: { reach: 'all', levelJson: levelJson('Ask first') } },
+    { id: 'key-act', row: { reach: 'all', levelJson: levelJson('Act') } },
   ]);
   installRunRecord(db, { epoch: '01BOOTEPOCHRUNDOORS00000000' });
   record = getRunRecord()!;
@@ -316,6 +322,23 @@ describe('stopping a run (§9.6, P38, P44)', () => {
     expect(record.store.get(first)?.endingDetail.cancelledBecause).toBe('stopped_by_caller');
     expect(record.store.get(second)?.status).toBe('queued');
   });
+
+  it.each([
+    ['with no level', 'key-c', false],
+    ['at Ask first', 'key-ask', false],
+    ['at Act', 'key-act', true],
+  ])(
+    'answers an all-reach key %s by its level (%s stops others’ runs: %s)',
+    async (_l, key, stops) => {
+      const theirs = queued(fresh('theirs'));
+      const own = queued(fresh('own'), `program:${key}`);
+      const { answer, refused } = await call('runs.halt', theirs, as(`key:${key}`));
+      if (stops) expect(answer?.stopped).toBe(true);
+      else expect(refused).toMatchObject({ code: 'RUN_NOT_YOURS' });
+      expect(record.store.get(theirs)?.status).toBe(stops ? 'cancelled' : 'queued');
+      expect((await call('runs.halt', own, as(`key:${key}`))).answer?.stopped).toBe(true);
+    }
+  );
 
   it('leaves a run that has started as it is, with the note', async () => {
     const runId = queued(fresh('live'));

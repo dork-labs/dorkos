@@ -191,7 +191,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',
   'work-claims.delete_program_claim': 'own',
-  // A send runs at the key's own level, and a halt takes back only the key's own run.
+  // A send runs at the key's own level; below Act, a halt stops only the key's own runs.
   'agent.send': 'own',
   'runs.halt': 'own',
   // Closing a way in is open to every caller, and asks nobody.

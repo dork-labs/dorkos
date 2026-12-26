@@ -7230,7 +7230,7 @@ export interface paths {
          * Stop a run
          * @description **Preview.** This operation may change in any release.
          *
-         *     Stop a run you started that has not started yet: it is cancelled and leaves its chat’s queue, and the chat’s other waiting messages stay. A run already running is not stopped here yet (`stopped: false`, with a note); an ended run answers its status. Whoever may read a run may stop it.
+         *     Stop a run you started that has not started yet: it is cancelled and leaves its chat’s queue, and the chat’s other waiting messages stay. A run already running is not stopped here yet (`stopped: false`, with a note); an ended run answers its status. Whoever may read a run may stop it, except that a key below Act stops only runs it started.
          */
         post: operations["runs.halt"];
         delete?: never;

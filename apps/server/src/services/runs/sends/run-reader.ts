@@ -17,7 +17,7 @@
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
 import type { CallerIdentity } from '../../core/capabilities/context/caller.js';
 import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
-import { mcpSeatScopeOf } from '../../../lib/program-reach/program-reach.js';
+import { mcpSeatScopeOf, programTurnOf } from '../../../lib/program-reach/program-reach.js';
 import type { TurnRun } from '../run-types.js';
 import { callerKeyOf, type DirectSendDeps } from './send-deps.js';
 import { sendRefusal } from './send-refusals.js';
@@ -41,6 +41,25 @@ function mayRead(caller: CallerIdentity, startedBy: string | undefined): boolean
   if (startedBy !== undefined && startedBy === callerKeyOf(caller)) return true;
   if (caller.kind === 'person') return true;
   return caller.kind === 'program' && mcpSeatScopeOf({ keyId: caller.keyId }) === undefined;
+}
+
+/**
+ * Whether this caller may stop a run it may read (§9.6): any but a program
+ * below Act, which stops only the runs it started.
+ *
+ * @param deps - The send store.
+ * @param caller - Who is calling, as the server set it.
+ * @param runId - The run's id.
+ */
+export function mayStop(
+  deps: Pick<DirectSendDeps, 'store'>,
+  caller: CallerIdentity,
+  runId: string
+): boolean {
+  if (caller.kind !== 'program') return true;
+  const { asks, reach } = programTurnOf(caller.keyId).bound;
+  if (reach !== 'read' && asks !== 'always') return true;
+  return deps.store.ofRun(runId)?.caller.key === callerKeyOf(caller);
 }
 
 /**
