@@ -97,7 +97,9 @@ export interface ExtensionPersonDeps {
    * The projects one mini app is set up in: the ones that hold a copy of it, and the ones it
    * reported (`extensions.set_project_settings`). Absent, it is set up in none.
    */
-  readonly projectsOf?: (extensionId: string) => Promise<readonly { readonly root: string }[]>;
+  readonly projectsOf?: (
+    extensionId: string
+  ) => Promise<readonly { readonly root: string; readonly name: string }[]>;
   /** The folder a project-scoped mini app keeps its data under, or null while none is open. */
   readonly getCwd?: () => string | null;
 }

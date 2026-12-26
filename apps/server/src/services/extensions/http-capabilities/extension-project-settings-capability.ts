@@ -110,23 +110,14 @@ function failed(error: unknown): CapabilityToolError {
  * @param deps - The extension doors' deps.
  * @param id - The mini app.
  * @param folder - Any folder inside the project.
- * @param heldState - For a confirmed change, the sealed root its sheet was built from. Anything
- *   but that same project, still set up, went away meanwhile, and the refusal says so.
  */
-async function projectFor(
-  deps: ExtensionPersonDeps,
-  id: string,
-  folder: string,
-  heldState?: string
-) {
-  const gone = () => refusals.refuse('PROJECT_SETTINGS_PROJECT_GONE');
-  const confirmed = heldState !== undefined;
+async function projectFor(deps: ExtensionPersonDeps, id: string, folder: string) {
   const record = deps.manager.get(id);
-  if (!record) throw confirmed ? gone() : refusals.refuse('PROJECT_SETTINGS_NO_EXTENSION');
+  if (!record) throw refusals.refuse('PROJECT_SETTINGS_NO_EXTENSION');
   if (!deps.resolveProject) throw new Error('The project lookup is unavailable.');
   const resolved = await deps.resolveProject(folder, id);
-  if (!resolved || resolved === 'outside' || !(await isSetUpIn(deps, id, resolved.root))) {
-    if (confirmed) throw gone();
+  const known = resolved && resolved !== 'outside' ? await projectsOf(deps, id) : [];
+  if (!resolved || resolved === 'outside' || !known.some(({ root }) => root === resolved.root)) {
     const appName = record.manifest.name;
     throw new CapabilityToolError({
       code: NOT_SET_UP,
@@ -134,15 +125,29 @@ async function projectFor(
       appName,
     });
   }
-  if (confirmed && sealHeldState(resolved.root) !== heldState) throw gone();
   return { record, root: resolved.root, name: resolved.name };
 }
 
-/** Whether the project holds a copy of this mini app, or the mini app reported it. */
-async function isSetUpIn(deps: ExtensionPersonDeps, id: string, root: string): Promise<boolean> {
-  const projects = (await deps.projectsOf?.(id)) ?? [];
-  return projects.some((project) => project.root === root);
+/**
+ * The project a confirmed change was held for, while this mini app is still set up in it. The
+ * folder is not looked up again: the person confirmed that project, whatever the folder is now.
+ *
+ * @param deps - The extension doors' deps.
+ * @param id - The mini app.
+ * @param heldState - The sealed root of the project the sheet was built from.
+ */
+async function confirmedProject(deps: ExtensionPersonDeps, id: string, heldState: string) {
+  const record = deps.manager.get(id);
+  const project = (await projectsOf(deps, id)).find(
+    ({ root }) => sealHeldState(root) === heldState
+  );
+  if (!record || !project) throw refusals.refuse('PROJECT_SETTINGS_PROJECT_GONE');
+  return { record, root: project.root, name: project.name };
 }
+
+/** The projects that hold a copy of this mini app, or that it reported. */
+const projectsOf = async (deps: ExtensionPersonDeps, id: string) =>
+  (await deps.projectsOf?.(id)) ?? [];
 
 /** Everything one change does, as the hold binds it, read from the server's own records. */
 function settingsEffect(manager: ExtensionManager, id: string, root: string, value: unknown) {
@@ -222,7 +227,7 @@ export const setProjectSettingsCapability = defineCapability({
             // The same code an offer for these settings shows (`extension-step-up-view.ts`).
             shownHash: extensionSettingsHash(id, project, value),
           },
-          // The folder is looked up again on the confirm: it must still be the same project.
+          // The confirm saves to this project, once it still has the mini app.
           heldState: root,
         };
       } catch (error) {
@@ -249,7 +254,10 @@ export const setProjectSettingsCapability = defineCapability({
   invoke: async (deps, { id, project, value }, { heldState }) => {
     const ready = await readyExtensionPersonDeps(deps);
     try {
-      const { record, root, name } = await projectFor(ready, id, project, heldState);
+      const { record, root, name } =
+        heldState === undefined
+          ? await projectFor(ready, id, project)
+          : await confirmedProject(ready, id, heldState);
       if (!ready.dorkHome) throw new Error('The extension stores are unavailable.');
       await projectSettingsStore(ready.dorkHome).write(id, root, value, 'extension-page');
       await recordSettingsChange(ready.activity, ready.personActor(), {

@@ -4,7 +4,7 @@
  * The writes no program's key may make, whatever its level: a mini app's settings for one
  * project, and saving a folder to chat in. The real `/api` chain and `/mcp` route on an install
  * with an owner, and a real key: refused on the path, by id and over `/mcp`, with no card for the
- * person. The owner's own session, beside it, makes both.
+ * person. Agents are refused on both doors too. The owner's own session, beside them, makes both.
  */
 import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { initBoundary } from '../../lib/boundary.js';
+import { keyWriteAnswer } from '../../lib/program-reach/key-writes.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
@@ -61,6 +62,8 @@ const WRITES = {
     body: { project: home, value: { autonomy: 'always' } },
     named: { id: 'my-ext' },
     done: () => existsSync(path.join(home, 'extension-data', 'my-ext')),
+    // Its bar answers a revoked agent, before the permission gate would.
+    revoked: 'person_only',
   }),
   'sessions.save_location': () => ({
     method: 'post' as const,
@@ -68,6 +71,7 @@ const WRITES = {
     body: { cwd: home },
     named: {},
     done: () => db.select().from(sessionLocations).all().length > 0,
+    revoked: 'forbidden',
   }),
 };
 type WriteId = keyof typeof WRITES;
@@ -94,7 +98,7 @@ beforeEach(async () => {
       broadcastReloaded: () => {},
       personActor: personActivityActor,
       resolveProject: async () => ({ root: home, name: 'northwind' }),
-      projectsOf: async () => [{ root: home }],
+      projectsOf: async () => [{ root: home, name: 'northwind' }],
     },
     sessionLocationDeps: { store: sessionLocationStore(db) },
   });
@@ -129,13 +133,17 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-/** Give the key All chats at this level, and say whether it is the command line's saved key. */
-function keyAt(level: keyof typeof PROGRAM_LEVELS, saved = false): void {
+/** Give the key this reach and level, and say whether it is the command line's saved key. */
+function keyAt(
+  level: keyof typeof PROGRAM_LEVELS,
+  saved = false,
+  reach: 'own' | 'all' = 'all'
+): void {
   let keyId: string | undefined;
   installProgramReach({
     setting: (id) => {
       keyId = id;
-      return { reach: 'all', level: PROGRAM_LEVELS[level], wordsTrusted: false };
+      return { reach, level: PROGRAM_LEVELS[level], wordsTrusted: false };
     },
     seated: () => new Set(),
     savedKeyId: () => (saved ? keyId : undefined),
@@ -176,12 +184,38 @@ describe.each(IDS)('%s', (id) => {
     }
   );
 
-  it('is refused by id to the command line’s saved key with login off', async () => {
-    keyAt('Full autonomy', true);
-    const { body, named, done } = WRITES[id]();
-    const byId = await install.asProgramKeyLoginOff('post', invoke(id)).send({ ...named, ...body });
-    expect([byId.status, byId.body.code]).toEqual([403, 'person_only']);
+  it.each(['all', 'own'] as const)(
+    'is refused on both doors to the command line’s saved key with login off and %s reach',
+    async (reach) => {
+      keyAt('Full autonomy', true, reach);
+      const { method, url, body, named, done } = WRITES[id]();
+      const byPath = await install.asProgramKeyLoginOff(method, url).send(body);
+      expect([byPath.status, byPath.body.code]).toEqual([403, 'person_only']);
+      const ask = install.asProgramKeyLoginOff('post', invoke(id));
+      const byId = await ask.send({ ...named, ...body });
+      expect([byId.status, byId.body.code]).toEqual([403, 'person_only']);
+      expect(done()).toBe(false);
+    }
+  );
+
+  it('is listed as a person’s, not left to a key’s level', () => {
+    expect(keyWriteAnswer(id)).toBe('person');
+  });
+
+  it('is refused on both doors to an agent, and to one whose access was turned off', async () => {
+    const { method, url, body, named, done, revoked } = WRITES[id]();
+    const doors = [
+      [method, url, body],
+      ['post', invoke(id), { ...named, ...body }],
+    ] as const;
+    for (const [verb, door, sent] of doors) {
+      const agent = await install.as('verified agent', verb, door).send(sent);
+      expect([agent.status, agent.body.code]).toEqual([403, 'person_only']);
+      const off = await install.asRevokedAgent(verb, door).send(sent);
+      expect([off.status, off.body.code]).toEqual([403, revoked]);
+    }
     expect(done()).toBe(false);
+    expect(approvals.listPending()).toEqual([]);
   });
 
   it('runs for the owner’s own session on both doors', async () => {

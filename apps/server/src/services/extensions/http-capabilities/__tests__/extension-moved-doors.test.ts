@@ -25,6 +25,7 @@ import { initConfigManager } from '../../../core/config-manager.js';
 import { resetHeldStepUpsForTests } from '../../../core/auth/step-up/step-up-holds.js';
 import { markIngress } from '../../../core/remote/ingress-mark.js';
 import type { ExtensionManager } from '../../extension-manager.js';
+import { projectSettingsStore } from '../../inbox/extension-project-settings.js';
 import { extensionDoorRoutes } from './extension-doors-fixture.js';
 
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
@@ -34,6 +35,7 @@ const VALUE = { autonomy: 'always' };
 const target = swappableServer();
 let home: string;
 let digest: string;
+let version: string;
 let root: string;
 let setUpIn: string[];
 let via: 'lan' | 'own-tunnel' | undefined;
@@ -74,6 +76,7 @@ beforeEach(() => {
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ext-moved-doors-')));
   initConfigManager(home);
   digest = 'digest-1';
+  version = '1.0.0';
   root = '/made-up/project';
   setUpIn = ['/made-up/project', '/made-up/other'];
   via = undefined;
@@ -87,7 +90,7 @@ beforeEach(() => {
     scope: 'global',
     path: COPY.path,
     currentDigest: digest,
-    manifest: { id: 'my-ext', name: 'My Extension', version: '1.0.0' },
+    manifest: { id: 'my-ext', name: 'My Extension', version },
   });
   approveToRun.mockReset().mockImplementation(async () => record());
   const manager = {
@@ -106,8 +109,9 @@ beforeEach(() => {
           routes: extensionDoorRoutes(manager, {
             dorkHome: home,
             activity: { emit } as never,
-            resolveProject: async () => ({ root, name: 'project' }),
-            projectsOf: async () => setUpIn.map((known) => ({ root: known })),
+            resolveProject: async () => ({ root, name: path.basename(root) }),
+            projectsOf: async () =>
+              setUpIn.map((known) => ({ root: known, name: path.basename(known) })),
           }),
         },
         { path: '/api/step-up', routes: approvalConfirmationRoutes(ORIGIN) },
@@ -239,28 +243,62 @@ describe('its settings for one project', () => {
     expect(savedSettings()).toBe(false);
   });
 
-  /** What may happen while the sheet is open. */
-  const MEANWHILE: Record<string, () => void> = {
-    'the folder moved project': () => {
-      root = '/made-up/other';
-    },
-    'the mini app left the project': () => {
-      setUpIn = [];
-    },
-  };
-
-  it.each(
-    Object.keys(MEANWHILE).flatMap((what) => DOORS.settings.map((door) => [what, door] as const))
-  )('saves nothing when %s before the confirm', async (what, door) => {
+  /** Ask from another device, and answer what the confirm says once `meanwhile` happened. */
+  async function confirmAfter(door: Door, meanwhile: () => void) {
     via = 'own-tunnel';
     setTestOwner('owner');
     const held = await call(door);
     expect(held.status).toBe(428);
-    MEANWHILE[what]!();
-    const refused = await finishApprovalForTest(target.server, held, ORIGIN);
-    expect(refused.status).toBe(404);
-    expect(refused.body).toMatchObject({ detail: 'That project is no longer available.' });
     expect(savedSettings()).toBe(false);
+    meanwhile();
+    return finishApprovalForTest(target.server, held, ORIGIN);
+  }
+
+  it.each(DOORS.settings)(
+    'saves to the project it was asked for when the folder moved, on %s %s',
+    async (...door) => {
+      const saved = await confirmAfter(door, () => {
+        root = '/made-up/other';
+      });
+      expect(saved.status).toBe(door[0] === 'put' ? 204 : 200);
+      const store = projectSettingsStore(home);
+      expect((await store.read('my-ext', '/made-up/project'))?.value).toEqual(VALUE);
+      expect(await store.read('my-ext', '/made-up/other')).toBeNull();
+      expect(emit.mock.calls.map(([entry]) => entry)).toMatchObject([
+        { actorLabel: 'You', summary: 'My Extension settings for project changed' },
+      ]);
+    }
+  );
+
+  it.each(DOORS.settings)(
+    'saves nothing when the mini app left the project before the confirm on %s %s',
+    async (...door) => {
+      const refused = await confirmAfter(door, () => {
+        setUpIn = ['/made-up/other'];
+      });
+      expect(refused.status).toBe(404);
+      expect(refused.body).toMatchObject({ detail: 'That project is no longer available.' });
+      expect(savedSettings()).toBe(false);
+    }
+  );
+
+  it.each(DOORS.settings)(
+    'saves nothing when the mini app changed before the confirm on %s %s',
+    async (...door) => {
+      const confirming = confirmAfter(door, () => {
+        version = '2.0.0';
+      });
+      await expect(confirming).rejects.toThrow('precondition_failed');
+      expect(savedSettings()).toBe(false);
+    }
+  );
+
+  it('goes by the path, whatever id the body carries', async () => {
+    setTestOwner('owner');
+    const [method, url, body] = DOORS.settings[0];
+    expect((await call([method, url, { ...body, id: 'another-app' }])).status).toBe(204);
+    expect(savedSettings()).toBe(true);
+    expect(fs.existsSync(path.join(home, 'extension-data', 'another-app'))).toBe(false);
   });
 });
 
