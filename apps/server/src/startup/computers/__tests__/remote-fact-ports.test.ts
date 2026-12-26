@@ -187,7 +187,11 @@ describe('the agent of a run a computer opened by itself', () => {
   beforeEach(() => {
     installRunRecord(db, { epoch: 'home-boot', ownerHolds: () => true });
     const { store } = getRunRecord()!;
-    setRecordPorts({ outsider: () => {} });
+    setRecordPorts({
+      agentOf: () => ({ name: 'Prober', path: '/agents/a' }),
+      outsider: () => {},
+      lateMark: recordLateMark,
+    });
     new ChatComputerBindings(db).bind({
       sessionId: CHAT,
       hostId,
@@ -238,6 +242,18 @@ describe('the agent of a run a computer opened by itself', () => {
       startedAt: Date.now(),
     };
     expect(report({ op: 'records.put', record: work })).toBe('applied');
+  });
+
+  it('has its mark taken after that run ended too', () => {
+    place(true);
+    opens();
+    report({ op: 'run.fact', fact: { kind: 'ended', runId: RUN, ending: 'completed' } });
+    const { store } = getRunRecord()!;
+    expect(store.get(RUN)!.endedAt).not.toBeNull();
+    const raised = { kind: 'mark_raised', ...byAgent, raised: { mark: 'outsider' } };
+    expect(report({ op: 'records.put', record: raised })).toBe('applied');
+    expect(runCarriesOutsiderMark(store, RUN)).toBe(true);
+    expect(rows().map((row) => row.action)).toContain('hub.relay.run.marked_late');
   });
 
   it('is nobody when that computer has not answered its facts', () => {

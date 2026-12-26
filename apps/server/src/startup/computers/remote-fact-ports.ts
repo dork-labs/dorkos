@@ -8,6 +8,7 @@
  * @module startup/computers/remote-fact-ports
  */
 import type { Db } from '@dorkos/db';
+import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import { getRunRecord } from '../../services/runs/index.js';
 import { logger } from '../../lib/logger.js';
 import { homeComputers } from '../../services/core/hub-relay/index.js';
@@ -142,8 +143,12 @@ export function remoteFactPorts(
       return getRunRecord()?.store.frozen.ownerSeen(remoteRunOwner(hostId, bootId)) ?? false;
     },
     // No sync means no agent is synced to any computer: each claim reads as nobody.
-    keepAgents: (hostId, claim) =>
-      agentSync()?.claim(hostId, claim) ?? { agentId: null, folderAgentId: null },
+    keepAgents: (hostRef, claim) => {
+      // The placements name a computer by its record's id, the facts by its reference.
+      const hostId = hostIdOfRef(hostRef);
+      const kept = hostId === null ? undefined : agentSync()?.claim(hostId, claim);
+      return kept ?? { agentId: null, folderAgentId: null };
+    },
     stopOn: (hostId, runId) => {
       const channel = channelOf(hostId);
       const face = channel === null ? null : computerFaces()?.for(channel);
