@@ -27,6 +27,8 @@ const RELAY_BUS_SENTENCES = {
   reservedAddress: 'DorkOS manages that address. Use one outside its own prefixes.',
   noMailbox: 'That address has no mailbox.',
   mailboxReadFailed: 'Couldn’t read that inbox. Try again.',
+  /** The `/api` chain's own sentence for an unexpected error, as the hand route answered. */
+  mailboxRemoveBroke: 'DorkOS hit an error. It’s in the server log.',
   chatRoutePaused: 'This chat route is paused. Resume it to run a test.',
   chatRouteTestFailed: 'Couldn’t test that chat route. Try again.',
   registerFailed: 'Couldn’t register that address. Check it, then try again.',
@@ -77,6 +79,7 @@ export const RELAY_BUS_TOOL_REFUSALS: Readonly<Record<string, RelayBusRefusal>> 
   RELAY_REGISTER_FAILED: { code: 'invalid_request', detail: S.registerFailed },
   RELAY_MAILBOX_NOT_FOUND: { code: 'not_found', detail: S.noMailbox },
   RELAY_MAILBOX_READ_FAILED: { code: 'internal_error', detail: S.mailboxReadFailed },
+  RELAY_MAILBOX_REMOVE_BROKE: { code: 'internal_error', detail: S.mailboxRemoveBroke },
   RELAY_CHAT_ROUTE_PAUSED: { code: 'chat_route_paused', detail: S.chatRoutePaused },
   RELAY_CHAT_ROUTE_TEST_FAILED: { code: 'internal_error', detail: S.chatRouteTestFailed },
   RELAY_RELOAD_FAILED: { code: 'internal_error', detail: S.reloadFailed },

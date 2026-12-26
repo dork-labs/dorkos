@@ -13,17 +13,20 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { inspect } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { noopLogger } from '@dorkos/shared/logger';
 import { problem, validationProblem } from '@dorkos/http-kit';
 import { InboxQuerySchema } from '@dorkos/shared/relay-schemas';
 import request, { type Test } from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ApiEnv } from '../../http/api-chain.js';
+import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { honoRateLimit } from '../../http/rate-limiter.js';
 import { readQuery } from '../../http/request-query.js';
+import { logger } from '../../lib/logger.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { RELAY_BUS_DOMAINS } from '../../services/relay/bus-doors/relay-bus-capabilities.js';
@@ -73,7 +76,10 @@ function bus() {
         ],
       };
     }),
-    unregisterEndpoint: vi.fn(async (subject: string) => mailboxes.has(subject)),
+    unregisterEndpoint: vi.fn(async (subject: string) => {
+      if (subject === BROKEN) throw new TypeError('a path only this computer holds');
+      return mailboxes.has(subject);
+    }),
   };
 }
 
@@ -160,27 +166,51 @@ function deletedHandRoutes(
   return router;
 }
 
-/** Serve the mount, `/invoke` and the hand routes over one bus. */
-function serve(relayCore = bus(), adapterManager = manager(), relayRuns = true) {
+/** Where a claim looks its chat up, its first step: nothing waits here. */
+const findChat = vi.fn(() => undefined);
+
+/** An agent whose access was turned off. */
+const REVOKED: AgentIdentity = {
+  agentPath: '/agents/made-up',
+  displayName: 'Ana',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  inactive: 'revoked',
+};
+
+/** Serve the mount, `/invoke` and the hand routes over one bus, to an agent when one is named. */
+function serve(
+  relayCore = bus(),
+  adapterManager = manager(),
+  relayRuns = true,
+  agent?: AgentIdentity
+) {
   const registry = composeRegistry([...RELAY_BUS_DOMAINS], {
     logger: noopLogger,
     relayBusDeps: { relayCore },
     relayConnectionDoorDeps: { adapterManager },
+    claimChatDeps: { store: { getById: findChat }, bindingStore: {} },
   } as never);
   const ports = withRelayPrechecks(undefined, relayRuns ? { relay: { adapterManager } } : {});
+  const before: MiddlewareHandler<ApiEnv> = async (c, next) => {
+    if (agent) c.set('agentIdentity', agent);
+    await next();
+  };
   target.mount(
-    honoGroupListener([
-      {
-        path: '/',
-        routes: createCapabilityHttpRoutes({
-          registry: () => registry,
-          capabilities: RELAY_BUS_DOMAINS.flatMap((domain) => domain.capabilities),
-          ports,
-        }),
-      },
-      { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry, ports) },
-      { path: '/api/twin', routes: deletedHandRoutes(relayCore, adapterManager) },
-    ])
+    honoGroupListener(
+      [
+        {
+          path: '/',
+          routes: createCapabilityHttpRoutes({
+            registry: () => registry,
+            capabilities: RELAY_BUS_DOMAINS.flatMap((domain) => domain.capabilities),
+            ports,
+          }),
+        },
+        { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry, ports) },
+        { path: '/api/twin', routes: deletedHandRoutes(relayCore, adapterManager) },
+      ],
+      { before }
+    )
   );
   return relayCore;
 }
@@ -222,6 +252,7 @@ describe('one mailbox by its whole address', () => {
     [DOTTED, 200],
     [SLASHED, 200],
     ['relay.agent.nobody', 404],
+    [BROKEN, 500],
   ])('removes %s as the hand route did, on both doors', async (subject, status) => {
     const relayCore = serve();
     const was = await hand('delete', `/endpoints/${subject}`);
@@ -230,6 +261,31 @@ describe('one mailbox by its whole address', () => {
     expect(await invoke('relay.remove_mailbox', { subject })).toEqual(was);
     // The whole address, slashes and all, on every door.
     expect(relayCore.unregisterEndpoint.mock.calls).toEqual([[subject], [subject], [subject]]);
+  });
+
+  it('logs a removal that broke by its capability and error class, on both doors', async () => {
+    const levels = ['debug', 'info', 'warn', 'error'] as const;
+    const spies = levels.map((level) => vi.spyOn(logger, level));
+    try {
+      const answers = [
+        await rest('delete', `/endpoints/${BROKEN}`),
+        await invoke('relay.remove_mailbox', { subject: BROKEN }),
+      ];
+      expect(answers.map((answer) => [answer.status, answer.body.detail])).toEqual(
+        Array(2).fill([500, 'DorkOS hit an error. It’s in the server log.'])
+      );
+      const failures = spies[3]!.mock.calls.filter(([line]) => String(line).startsWith('[relay]'));
+      expect(failures).toEqual(
+        Array(2).fill([
+          '[relay] removing a mailbox failed',
+          { capability: 'relay.remove_mailbox', error: 'TypeError' },
+        ])
+      );
+      const lines = spies.flatMap((spy) => spy.mock.calls);
+      expect(inspect(lines, { depth: 8 })).not.toContain('a path only this computer holds');
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 });
 
@@ -267,6 +323,29 @@ describe('testing a chat route', () => {
     const byId = await invoke('relay.test_binding', { id: 'good' });
     expect([byId.status, byId.body]).toEqual([429, was.body]);
   });
+});
+
+it('refuses an agent whose access was turned off every write, a claim too, and runs none', async () => {
+  const testBinding = vi.fn();
+  const adapterManager = { ...manager(), getBindingRouter: () => ({ testBinding }) };
+  const relayCore = serve(bus(), adapterManager as never, true, REVOKED);
+  for (const answer of [
+    await rest('delete', `/endpoints/${DOTTED}`),
+    await invoke('relay.remove_mailbox', { subject: DOTTED }),
+    await rest('post', '/bindings/good/tests'),
+    await invoke('relay.test_binding', { id: 'good' }),
+    await rest('post', '/unclaimed-chats/any/binding'),
+    await invoke('relay.claim_chat', { id: 'any' }),
+  ]) {
+    expect(answer).toMatchObject({ status: 403, body: { code: 'forbidden', approvable: false } });
+  }
+  expect(relayCore.unregisterEndpoint).not.toHaveBeenCalled();
+  expect(testBinding).not.toHaveBeenCalled();
+  expect(findChat).not.toHaveBeenCalled();
+  // The control: with no agent named, a claim gets as far as looking its chat up.
+  serve();
+  expect((await rest('post', '/unclaimed-chats/any/binding')).status).toBe(404);
+  expect(findChat).toHaveBeenCalledOnce();
 });
 
 it('answers the bare `/api` 404 on both doors while Relay is off', async () => {

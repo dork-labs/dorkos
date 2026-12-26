@@ -97,7 +97,10 @@ const removeMailboxCapability = defineCapability({
   approvalDisplayFields: ['subject'],
   input: z.object({ subject: Address }),
   output: z.object({ success: z.boolean() }),
-  httpErrors: { 404: { description: '`not_found`: that address has no mailbox.' } },
+  httpErrors: {
+    404: { description: '`not_found`: that address has no mailbox.' },
+    500: { description: '`internal_error`: the mailbox could not be removed.' },
+  },
   surfaces: {
     http: {
       method: 'delete',
@@ -107,7 +110,18 @@ const removeMailboxCapability = defineCapability({
     },
   },
   invoke: async (deps, { subject }) => {
-    const removed = await relayBusDepsOf(deps).relayCore.unregisterEndpoint(subject);
+    const { relayCore } = relayBusDepsOf(deps);
+    let removed: boolean;
+    try {
+      removed = await relayCore.unregisterEndpoint(subject);
+    } catch (err) {
+      // The error's class only: its words can name the mailbox's folder.
+      logger.error('[relay] removing a mailbox failed', {
+        capability: 'relay.remove_mailbox',
+        error: err instanceof Error ? err.name : 'unknown',
+      });
+      return refuseRelay('RELAY_MAILBOX_REMOVE_BROKE');
+    }
     if (!removed) refuseRelay('RELAY_MAILBOX_NOT_FOUND');
     return { success: true };
   },
