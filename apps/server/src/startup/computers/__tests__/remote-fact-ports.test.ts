@@ -109,6 +109,54 @@ describe('a run a computer opened, or tried to (C4)', () => {
   });
 });
 
+describe('many runs a computer was refused in one minute', () => {
+  const OTHER = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH09';
+  let clock: number;
+  let told: (kind: 'opened' | 'refused', host?: string) => void;
+
+  beforeEach(() => {
+    clock = 1_000_000;
+    const ports = remoteFactPorts(
+      db,
+      () => null,
+      () => clock
+    );
+    told = (kind, host = hostId) =>
+      ports.opened!({
+        ...{ hostId: host, bootId: BOOT, sessionId: 'chat-1', runId: ulid() },
+        ...(kind === 'opened' ? { kind, agentId: null } : { kind, why: 'a chat not bound to it' }),
+      });
+  });
+  const refusals = (host = hostId) =>
+    rows().filter(
+      (row) =>
+        row.action === 'hub.relay.run.refused' && [row.container_id, row.target_id].includes(host)
+    );
+
+  it('writes ten rows, then one that counts the rest', () => {
+    for (let i = 0; i < 25; i += 1) told('refused');
+    expect(refusals()).toHaveLength(10);
+    clock += 60_000;
+    told('refused');
+    expect(refusals()).toHaveLength(12);
+    expect(refusals()[10]).toMatchObject({
+      outcome: 'refused',
+      target_id: hostId,
+      visibility: 'participants',
+      reason: '15 more refused runs from this computer in one minute were not recorded one by one',
+    });
+    expect(refusals()[11]!.reason).toContain('refused: a chat not bound to it');
+  });
+
+  it('never holds back a run that opened, or another computer’s refusal', () => {
+    for (let i = 0; i < 25; i += 1) told('refused');
+    for (let i = 0; i < 12; i += 1) told('opened');
+    told('refused', OTHER);
+    expect(rows().filter((row) => row.action === 'hub.relay.run.opened')).toHaveLength(12);
+    expect(refusals(OTHER)).toHaveLength(1);
+  });
+});
+
 describe('a mark that came after its run was over', () => {
   it('writes one audit row naming the run and the computer, for whoever linked it', () => {
     recordLateMark({ id: RUN, sessionId: 'chat-1' }, hostId);

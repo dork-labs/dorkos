@@ -1,5 +1,6 @@
 /**
- * How many refused-binding rows one computer may write (W12, Security's Should on G10):
+ * How many refusal rows of one kind one computer may write (W12, Security's Should on G10; its
+ * refused runs too, W17):
  * at most {@link REFUSAL_ROWS_PER_WINDOW} rows per {@link REFUSAL_WINDOW_MS} per computer.
  * Past that, a refusal writes no row of its own but is counted, and once that window has
  * passed one row says how many were not written one by one. A hostile computer can send

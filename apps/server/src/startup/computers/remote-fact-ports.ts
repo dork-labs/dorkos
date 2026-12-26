@@ -3,7 +3,8 @@
  * (spec `space-computer-contract` §5.2, §5.7; step W17): the chat's binding,
  * the boots it has heard, the agents synced to each computer, and how to stop
  * a run on one. Each run a computer opens, or tries to, is written to the
- * audit log, readable by the person who linked that computer.
+ * audit log, readable by the person who linked that computer; past ten a
+ * minute from one computer, the refused ones are counted instead.
  *
  * @module startup/computers/remote-fact-ports
  */
@@ -24,6 +25,7 @@ import type {
 import type { TurnRun } from '../../services/runs/run-store.js';
 import { remoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { computerRecordOfRef } from '../space-computers.js';
+import { createRefusalLimiter } from '../wire-tools/refusal-limit.js';
 import { remoteTurnStarted } from './remote-clean-turn.js';
 import { remoteTurnEnded } from './remote-turn-end.js';
 
@@ -71,6 +73,46 @@ export function recordRemoteRunOpened(event: RemoteRunOpened): void {
     // Read by whoever linked the computer, and by admins when nobody did.
     ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
   });
+}
+
+/**
+ * One audit row for the refused runs of one computer past a minute's limit.
+ *
+ * @param hostRef - The computer's record, as a `dork:host:` reference.
+ * @param count - How many wrote no row of their own.
+ */
+function recordRefusalsUnwritten(hostRef: string, count: number): void {
+  const system = auditTrail()?.accounts.system();
+  const { record, visibility } = readersOf(hostRef);
+  const runs = count === 1 ? '1 more refused run' : `${count} more refused runs`;
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    source: { surface: 'relay' },
+    action: 'hub.relay.run.refused',
+    operation: 'create',
+    outcome: 'refused',
+    summary: 'More turns a computer started on its own were not recorded',
+    target: { type: 'computer', id: hostRef, ...(record ? { name: record.name } : {}) },
+    reason: `${runs} from this computer in one minute ${count === 1 ? 'was' : 'were'} not recorded one by one`,
+    ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
+  });
+}
+
+/**
+ * Writes each run a computer opened, and at most ten refused ones a minute
+ * from one computer. The rest are counted, and the next refusal after that
+ * minute, from any computer, writes how many there were.
+ *
+ * @param now - The clock (ms).
+ */
+function openedRecorder(now: () => number): (event: RemoteRunOpened) => void {
+  const refusals = createRefusalLimiter(now);
+  return (event) => {
+    if (event.kind === 'opened') return recordRemoteRunOpened(event);
+    const take = refusals.take(event.hostId);
+    for (const passed of take.summaries) recordRefusalsUnwritten(passed.hostId, passed.suppressed);
+    if (take.record) recordRemoteRunOpened(event);
+  };
 }
 
 /**
@@ -128,10 +170,12 @@ export function recordReportsAhead(hostRef: string): void {
  *
  * @param db - The machine store.
  * @param channelOf - The channel id of the computer a host reference names, or `null`.
+ * @param now - The clock (ms) refused runs are counted by; the wall clock when not given.
  */
 export function remoteFactPorts(
   db: Db,
-  channelOf: (hostRef: string) => string | null
+  channelOf: (hostRef: string) => string | null,
+  now: () => number = Date.now
 ): RemoteFactPorts {
   const bindings = new ChatComputerBindings(db);
   return {
@@ -159,7 +203,7 @@ export function remoteFactPorts(
         });
       });
     },
-    opened: recordRemoteRunOpened,
+    opened: openedRecorder(now),
     turnStarted: remoteTurnStarted,
     turnEnded: remoteTurnEnded,
   };
