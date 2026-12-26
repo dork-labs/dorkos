@@ -411,6 +411,24 @@ describe('an action that always asks (DOR-2328)', () => {
     expect(resolved).toMatchObject({ state: 'ask', source: 'always-asks' });
   });
 
+  it.each([
+    ['the agent’s area', { agent: { areas: { agents: 'allowed' as const } } }],
+    [
+      'everyone’s area',
+      {
+        config: {
+          preset: 'careful' as const,
+          defaults: { areas: { agents: 'allowed' as const }, actions: {} },
+        },
+      },
+    ],
+  ])('still asks when Allowed is saved on %s', (_place, saved) => {
+    const resolved = resolvePermission(
+      input({ area: 'agents', actionId: 'x.y', tier: 'act', alwaysAsks: true, ...saved })
+    );
+    expect(resolved).toMatchObject({ state: 'ask', source: 'always-asks' });
+  });
+
   it('leaves Blocked Blocked', () => {
     const resolved = resolvePermission({
       area: 'agents',
@@ -434,6 +452,17 @@ describe('a caller DorkOS cannot trust: no identity, or a stranger’s turn (DOR
       const r = resolvePermission(input({ tier: 'destructive', config: trusted, ...extra }));
       expect(r.state).toBe('ask');
       expect(r.destructiveAsk).toBe(true);
+    });
+
+    it(`asks ${who} before a destructive action whose area is Allowed, agent’s or everyone’s`, () => {
+      const areas = { rooms: 'allowed' as const };
+      for (const saved of [
+        { agent: { areas } },
+        { config: { preset: 'careful' as const, defaults: { areas, actions: {} } } },
+      ]) {
+        const r = resolvePermission(input({ tier: 'destructive', ...saved, ...extra }));
+        expect(r).toMatchObject({ state: 'ask', destructiveAsk: true });
+      }
     });
 
     it(`asks ${who} before any change to permissions`, () => {
