@@ -18,6 +18,8 @@ import { mcpConfigReader } from './mcp-config-reader.js';
 import { shapeListDepsFrom } from '../../../services/shapes/shape-list-capability.js';
 import type { HonoApiDeps } from '../../../http/hono-api.js';
 import { profileDoorDeps } from '../../../routes/profile.js';
+import { connectionWritePort } from '../../../routes/relay-adapter-setting-routes.js';
+import type { ConnectionWriteCaller } from '../../../services/relay/bus-doors/relay-connection-writes.js';
 import {
   activityActorForIdentity,
   personActivityActor,
@@ -73,6 +75,29 @@ export function connectionRemovedRecorder(
       resourceId: id,
       resourceLabel: name,
       summary: `Removed ${name} adapter`,
+    });
+  };
+}
+
+/**
+ * The Activity row an added chat connection leaves (`relay.add_connection`), naming who added
+ * it as its hand route did: the agent, a token that did not verify, or the person.
+ *
+ * @param activity - The Activity feed.
+ */
+function connectionAddedRecorder(
+  activity: Pick<ActivityService, 'emit'>
+): (id: string, name: string, caller: ConnectionWriteCaller) => Promise<void> {
+  return async (id, name, { identity, agentPresented }) => {
+    await activity.emit({
+      ...(agentPresented ? activityActorForIdentity(identity) : personActivityActor()),
+      category: 'relay',
+      eventType: 'relay.adapter_added',
+      resourceType: 'adapter',
+      resourceId: id,
+      resourceLabel: name,
+      summary: `Added ${name} adapter`,
+      linkPath: '/',
     });
   };
 }
@@ -169,6 +194,7 @@ export function routeDoorDeps(
   | 'claimFeedDeps'
   | 'relayBusDeps'
   | 'relayConnectionDoorDeps'
+  | 'relayConnectionWrites'
   | 'roomControlAudit'
   | 'profileDoorDeps'
   | 'recordConnectionRemoved'
@@ -196,6 +222,13 @@ export function routeDoorDeps(
     ...claimFeedDepsFrom(deps.relay !== undefined, deps.unclaimedChats),
     // Relay's message and connection doors, where its hand routes were mounted (DOR-4978).
     ...relayBusDepsFrom(deps.relay, relayLabelSources(), recordAudit),
+    // Testing, adding and saving a chat connection, and confirming its settings (DOR-4978).
+    ...(deps.relay?.adapterManager && {
+      relayConnectionWrites: connectionWritePort({
+        adapterManager: deps.relay.adapterManager,
+        ...(deps.relay.activity && { recordAdded: connectionAddedRecorder(deps.relay.activity) }),
+      }),
+    }),
     // A person's room controls each leave an audit row (DOR-4978).
     roomControlAudit: recordAudit,
     // The person's profile writes, on `/api/profile` beside its photo routes.

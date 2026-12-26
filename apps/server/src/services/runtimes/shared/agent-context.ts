@@ -553,13 +553,15 @@ function buildAgentBrowserBlock(servers: readonly ManagedMcpServer[]): string {
  * values. One function, because the context viewer fills `{{agent.persona}}`
  * with exactly this and must never compute it a second way.
  *
+ * The file's final newline is dropped: it belongs to the file, not the prompt.
+ *
  * @param soulContent - `SOUL.md` as it stands on disk.
  * @param traits - The manifest's trait values.
  */
 export function personaText(soulContent: string, traits?: Record<string, number>): string {
-  if (!soulContent.includes(TRAIT_SECTION_START)) return soulContent;
+  if (!soulContent.includes(TRAIT_SECTION_START)) return soulContent.trimEnd();
   const traitBlock = renderTraits({ ...DEFAULT_TRAITS, ...traits });
-  return buildSoulContent(traitBlock, extractCustomProse(soulContent));
+  return buildSoulContent(traitBlock, extractCustomProse(soulContent)).trimEnd();
 }
 
 /**
@@ -630,7 +632,7 @@ async function buildAgentBlock(
   if (nopeEnabled) {
     const nopeContent = await source.conventionFile(home, 'NOPE.md');
     if (nopeContent) {
-      push(null, `<agent_safety_boundaries>\n${nopeContent}\n</agent_safety_boundaries>`);
+      push(null, `<agent_safety_boundaries>\n${nopeContent.trimEnd()}\n</agent_safety_boundaries>`);
     }
   }
 

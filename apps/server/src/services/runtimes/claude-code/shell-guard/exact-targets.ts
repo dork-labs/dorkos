@@ -13,16 +13,10 @@
 import { lstatSync } from 'node:fs';
 import path from 'node:path';
 import { writtenWords, type ShellGuardRoots } from './shell-check.js';
-import {
-  commandOf,
-  readCommand,
-  SHELLS,
-  type ReadCommand,
-  type RunTimeSetter,
-} from './shell-command.js';
+import { commandOf, readCommand, SHELLS, type ReadCommand } from './shell-command.js';
 import { FILLED } from './shell-substitution.js';
 import type { ShellSegment } from './shell-words.js';
-import type { UnclearWhy, UnmodelledForm } from './word-exactness.js';
+import type { EnvPart, RunTimeSetter, UnclearWhy, UnmodelledForm } from './word-exactness.js';
 
 /** The longest command read; a longer one is `unreadable`, which is the write check's to say. */
 const MAX_COMMAND = 256 * 1024;
@@ -55,6 +49,8 @@ export interface UnclearWriteDetail {
   why: UnclearWhy;
   form?: UnmodelledForm;
   setter?: SetterKind;
+  /** For `env-split`: which part of the `env` call, named to the agent. */
+  part?: EnvPart;
 }
 
 /**
@@ -224,12 +220,8 @@ function bodyUnclear(
   cwd: string,
   command: string
 ): UnclearWriteDetail | undefined {
-  const { verb, args } = commandOf(segment);
-  if (verb === 'env' || segment.words.some((word, i) => word === 'env' && i === 0)) {
-    if (segment.words.some((word) => /^(?:-S|-C|--split-string|--chdir)/.test(word))) {
-      return { why: 'unmodelled-form', form: 'env-split' };
-    }
-  }
+  const { verb, args, envPart } = commandOf(segment);
+  if (envPart) return { why: 'unmodelled-form', form: 'env-split', part: envPart };
   const shell = SHELLS.has(verb);
   if (verb !== 'eval' && !shell && verb !== 'source' && verb !== '.') return undefined;
   // `source <(…)` and `bash <(…)`: the body comes from a command.

@@ -312,6 +312,7 @@ describe('a person reads an area agents are Blocked in (DOR-4978)', () => {
       'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
+      'personAtThisComputer',
       'personOnRestPath',
       'trustedOrigin',
     ]);

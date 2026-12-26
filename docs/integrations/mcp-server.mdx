@@ -57,7 +57,7 @@ curl -X POST http://localhost:4242/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
-Any tool that changes state (creating an agent, sending a Relay message, installing from the marketplace) needs the token. Without it, the call comes back with a `401` that tells you where to find the token:
+Any tool that changes state (creating an agent, installing from the marketplace) needs the token. Without it, the call comes back with a `401` that tells you where to find the token:
 
 ```bash
 # A tool that changes things: token required
@@ -68,6 +68,13 @@ curl -X POST http://localhost:4242/mcp \
 ```
 
 Find your token in **Settings → Advanced → Tools → Connect other apps to DorkOS**: click **Reveal token**, and the setup snippets fill in with it so you can copy one and paste it straight into your client. It also lives in a file called `mcp-local-token` in your DorkOS data folder (`~/.dork/` by default). Rotating the token from Settings makes a new one and turns off the old one right away, so any client you already set up stops working until you paste in the new token.
+
+**What the local token can open.** A client that uses the local token, or `MCP_API_KEY`, can open only its own chats. Tools that show or change your other work answer `person_only`: scheduled tasks, bindings, Relay, activity, to-dos, and an agent's setup. To let a client use those:
+
+1. Turn on login in **Settings → Login & security**.
+2. Under **Programs**, make a key for that client.
+3. Set the key's **What it may read** to **All chats**, and give it the level it needs.
+4. Put the key in the client's `Authorization` header, in place of the token. The token and `MCP_API_KEY` stop working for every client once login is on, so give each one its own key.
 
 One honest note on what this protects: it stops tokenless calls, keeps the token out of reach of anything that can't open a local connection, and guards the endpoint anywhere the port is reachable from outside (a tunnel or proxy). While login is off, though, a program running on your computer can still ask DorkOS for the token the same way the app does. If that matters for your machine, [turn on login](/docs/self-hosting/securing-your-instance). That is the boundary that closes it.
 
@@ -112,6 +119,19 @@ Cursor and Windsurf use the same `url` + `headers` shape under their own config 
 ### What it exposes
 
 Connecting lets a client work with DorkOS sessions, agents, scheduled tasks, messages, settings, and installed packages. The available tools depend on this server's configured features and the caller's permissions. Use your MCP client's tool list for the current names, descriptions, and input schemas.
+
+Clients that use the local token, `MCP_API_KEY`, or a key set to **Its own chats** still see every tool in their list, but the ones about your other work answer `person_only`. [Authentication](#authentication) says how to give a client more.
+
+A personal API key changes only what its level allows:
+
+| Level         | Tools that change something                                                 |
+| ------------- | --------------------------------------------------------------------------- |
+| Read only     | Refused. A key with no level set counts as Read only                        |
+| Ask first     | You're asked each time                                                      |
+| Act           | They run. You're asked first for risky ones and for an agent's instructions |
+| Full autonomy | They run, within your permission settings                                   |
+
+A key can't change rooms at any level. An agent that connects with its own DorkOS token runs at its own level instead.
 
 The table below gives examples, not a complete inventory. Read-only resources also let clients browse sessions, agents, skills, and the capability catalog.
 

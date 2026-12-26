@@ -44,8 +44,8 @@ import { callerBarContext } from './context/owner-authority.js';
 import { agentScope, surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
-import { principalTurnOf } from './marked-turn-holds.js';
-import { refuseSpend, spendPermission } from './spend-permission.js';
+import { principalTurnOf, withOutsideWordsReason } from './marked-turn-holds.js';
+import { heldPermission, refuseSpend } from './spend-permission.js';
 import { agentComputerActionRefusal, memberGateRuns } from '../agent-computer/hub-owned.js';
 import {
   capabilityCaller,
@@ -63,7 +63,6 @@ import { gateViewOf } from './declarations/gate-action.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import { isCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
 import { CapabilityToolError } from './mcp-envelope.js';
-import { withOutsideWordsReason } from './marked-turn-holds.js';
 import {
   buildExtensionDefinitions,
   checkExtensionContribution,
@@ -691,7 +690,8 @@ export function composeRegistry(
         const escalated = await escalateCall(deps, capability, parsed, areaPermission, supplied);
         const { change } = escalated;
         // A paid run that must ask does so at every level (DOR-4204 PR 2).
-        const permission = spendAsks ? spendPermission(escalated.permission) : escalated.permission;
+        const { keyWrites } = supplied;
+        const permission = heldPermission(escalated, { spendAsks, keyWrites, id, input: parsed });
         // Named here rather than in the gate, which is synchronous (DOR-1929):
         // an action that can raise a card and declares its subject gets a card
         // that says WHICH thing it is about.

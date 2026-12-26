@@ -31,9 +31,7 @@ export interface paths {
         };
         /**
          * See the updates set up for an account
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The updates one connected account sends on, and to which agent or mini app, a page at a time: pass `nextCursor` back as `cursor` for the next. Only the owner of this DorkOS.
+         * @description The updates one connected account sends on, and to which agent or mini app, a page at a time: pass `nextCursor` back as `cursor` for the next. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_event_subscriptions"];
         put?: never;
@@ -57,9 +55,7 @@ export interface paths {
         };
         /**
          * See where an account’s updates come in
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Whether one connected account’s updates come in, at which address, whether a signing secret is saved (never the secret), and which mini apps may receive them. Only the owner of this DorkOS.
+         * @description Whether one connected account’s updates come in, at which address, whether a signing secret is saved (never the secret), and which mini apps may receive them. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_event_source"];
         /**
@@ -294,80 +290,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/relay/adapters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the chat connections
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Each chat app set up on this computer, with its settings (secrets hidden) and how it is doing, in the order the settings file holds them. One added or removed while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.
-         */
-        get: operations["relay.list_connections"];
-        put?: never;
-        /**
-         * Add a chat connection
-         * @description **Preview.** This operation may change in any release.
-         */
-        post: operations["relay.createAdapters"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/relay/adapters/{id}/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Save a chat connection’s settings
-         * @description **Preview.** This operation may change in any release.
-         */
-        patch: operations["relay.updateAdaptersConfig"];
-        trace?: never;
-    };
-    "/api/relay/adapters/{id}/confirm-references": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm the settings a chat connection may send
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms a connection paused because it names `env:` or `keychain:` settings nobody confirmed. `fingerprint` names exactly the summary the owner was shown. Once an owner exists, the owner confirms it’s them first (`428`); before that, only the person at this computer may confirm, with no sheet.
-         */
-        post: operations["relay.confirmReferencesAdapters"];
-        /**
-         * Take back a confirmed setting
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Undoes the confirm: the connection pauses again until its settings are confirmed. It only narrows, so it answers at once, but only to the owner.
-         */
-        delete: operations["relay.deleteAdaptersConfirmReferences"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/relay/bindings/{id}/tests": {
         parameters: {
             query?: never;
@@ -399,9 +321,7 @@ export interface paths {
         };
         /**
          * See whether agents write back to an app without asking
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Whether an agent whose turn read only this connected app may write back to it without asking, and whether the app is offered the choice at all. Only the owner of this DorkOS.
+         * @description Whether an agent whose turn read only this connected app may write back to it without asking, and whether the app is offered the choice at all. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_writes_back"];
         /**
@@ -1886,9 +1806,7 @@ export interface paths {
         };
         /**
          * Read one agent
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One registered agent by its id. Read by another agent, it leaves out persona, conventions, permissions, MCP servers, workspace and folder.
+         * @description One registered agent by its id. Read by another agent, it leaves out persona, conventions, permissions, MCP servers, workspace and folder.
          */
         get: operations["mesh.get_agent"];
         put?: never;
@@ -3541,9 +3459,7 @@ export interface paths {
         put?: never;
         /**
          * Check a package source now
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
+         * @description Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
          */
         post: operations["marketplace.create_source_refresh"];
         delete?: never;
@@ -3895,9 +3811,7 @@ export interface paths {
         head?: never;
         /**
          * Turn an MCP server every agent gets on or off
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Turn a server every agent gets on or off, or change which agents it skips. A change that lets more agents run it waits until the owner confirms it’s them; turning it off or keeping an agent from it is immediate. Only the owner, at this computer.
+         * @description Turn a server every agent gets on or off, or change which agents it skips. A change that lets more agents run it waits until the owner confirms it’s them; turning it off or keeping an agent from it is immediate. Only the owner, at this computer.
          */
         patch: operations["mcp.set_global_server_access"];
         trace?: never;
@@ -4695,9 +4609,7 @@ export interface paths {
         put?: never;
         /**
          * Apply a reviewed change to an app’s access
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Apply a reviewed change to which agents may do what in a connected app. Taking access away from those it names is immediate when it leaves the review as settled as it was; anything that may give more waits for the owner to confirm it’s them. Only the owner of this DorkOS.
+         * @description Apply a reviewed change to which agents may do what in a connected app. Taking access away from those it names is immediate when it leaves the review as settled as it was; anything that may give more waits for the owner to confirm it’s them. Only the owner of this DorkOS.
          */
         post: operations["connectors.apply_reconciliation"];
         delete?: never;
@@ -4897,9 +4809,7 @@ export interface paths {
         };
         /**
          * See agents’ requests for an app
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Agents’ requests for a connected app, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. `state` keeps the ones still waiting (`pending`) or the ones settled (`resolved`); `sessionId` keeps one chat’s. One answered while paging with `state` can repeat or be missed. Only the owner of this DorkOS.
+         * @description Agents’ requests for a connected app, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. `state` keeps the ones still waiting (`pending`) or the ones settled (`resolved`); `sessionId` keeps one chat’s. One answered while paging with `state` can repeat or be missed. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_agent_requests"];
         put?: never;
@@ -4919,9 +4829,7 @@ export interface paths {
         };
         /**
          * See one agent’s request for an app
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One agent’s request for a connected app and where it stands. A `granted` request also names the account and what access it got; one that ran out reads `expired`. Only the owner of this DorkOS.
+         * @description One agent’s request for a connected app and where it stands. A `granted` request also names the account and what access it got; one that ran out reads `expired`. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_agent_request"];
         put?: never;
@@ -4943,9 +4851,7 @@ export interface paths {
         put?: never;
         /**
          * Preview who may use a connected account
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     A snapshot of one connected account: every action it offers, every agent, and what each may do now, for the owner to change and save. Changes nothing. Only the owner of this DorkOS.
+         * @description A snapshot of one connected account: every action it offers, every agent, and what each may do now, for the owner to change and save. Changes nothing. Only the owner of this DorkOS.
          */
         post: operations["connectors.preview_reconciliation"];
         delete?: never;
@@ -4965,9 +4871,7 @@ export interface paths {
         put?: never;
         /**
          * Undo an agent’s change to an agent’s access
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Put back the access an agent’s change took away, including letting an agent back into a share. Refused when access changed since, so a later choice is never overwritten. Waits for the owner to confirm it’s them. Only the owner of this DorkOS.
+         * @description Put back the access an agent’s change took away, including letting an agent back into a share. Refused when access changed since, so a later choice is never overwritten. Waits for the owner to confirm it’s them. Only the owner of this DorkOS.
          */
         post: operations["connectors.reverse_access_change"];
         delete?: never;
@@ -4985,9 +4889,7 @@ export interface paths {
         };
         /**
          * See what an app lets agents do
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every action an app offers at one exact service version, each with the safety class the access review stores and running it enforces. Kept for 24 hours and served at once while it refreshes. A way that can’t list trusted actions answers `unlisted`; a list that stopped part way says `complete: false`. Only the owner of this DorkOS.
+         * @description Every action an app offers at one exact service version, each with the safety class the access review stores and running it enforces. Kept for 24 hours and served at once while it refreshes. A way that can’t list trusted actions answers `unlisted`; a list that stopped part way says `complete: false`. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_app_actions"];
         put?: never;
@@ -5007,9 +4909,7 @@ export interface paths {
         };
         /**
          * See the updates an app offers
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The kinds of updates one connected app can send, a page at a time: pass `nextCursor` back as `cursor` for the next. Only the owner of this DorkOS.
+         * @description The kinds of updates one connected app can send, a page at a time: pass `nextCursor` back as `cursor` for the next. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_event_definitions"];
         put?: never;
@@ -5032,9 +4932,7 @@ export interface paths {
         post?: never;
         /**
          * Stop an account’s updates
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Stop one connected account’s updates going to an agent or mini app. Only the owner of this DorkOS; from another device, only one they let run agents.
+         * @description Stop one connected account’s updates going to an agent or mini app. Only the owner of this DorkOS; from another device, only one they let run agents.
          */
         delete: operations["connectors.remove_event_subscription"];
         options?: never;
@@ -5246,6 +5144,34 @@ export interface paths {
         get: operations["canvas.list_doc_file_saves"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/adapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the chat connections
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Each chat app set up on this computer, with its settings (secrets hidden) and how it is doing, in the order the settings file holds them. One added or removed while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.
+         */
+        get: operations["relay.list_connections"];
+        put?: never;
+        /**
+         * Add a chat connection
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Adds a chat connection and starts it. The owner’s add waits until they confirm it’s them (`428`) when it reads their settings, keeps a key they typed, or lets someone approve or message agents. Anyone else may not let someone in.
+         */
+        post: operations["relay.add_connection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5689,6 +5615,78 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/adapters/config-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a chat connection’s settings
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Connects with the settings given and saves nothing. When the owner’s test reads one of their `env:` or `keychain:` settings, it waits until they confirm it’s them (`428`).
+         */
+        post: operations["relay.test_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/relay/adapters/{id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Save a chat connection’s settings
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Saves a connection’s settings. The owner’s save waits until they confirm it’s them (`428`) when it reads their settings, keeps a key they typed, or lets more people reach agents. An agent’s addition goes on a card for the owner (`428`, `agent_raise_card`).
+         */
+        patch: operations["relay.save_connection"];
+        trace?: never;
+    };
+    "/api/relay/adapters/{id}/confirm-references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the settings a chat connection may send
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     The owner confirms a connection paused because it names `env:` or `keychain:` settings nobody confirmed. `fingerprint` names exactly the summary the owner was shown. Once an owner exists, they confirm it’s them first (`428`); before that, only the person at this computer may confirm, with no sheet.
+         */
+        post: operations["relay.confirm_connection_settings"];
+        /**
+         * Take back a confirmed setting
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Undoes the confirm: the connection pauses again until its settings are confirmed. It only narrows, so it answers at once, but only to the owner.
+         */
+        delete: operations["relay.unconfirm_connection_settings"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6389,9 +6387,7 @@ export interface paths {
         };
         /**
          * Read one agent’s health
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
+         * @description Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
          */
         get: operations["mesh.agent_health"];
         put?: never;
@@ -7831,9 +7827,7 @@ export interface paths {
         };
         /**
          * List the accounts a chat that ran out of usage could continue on
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The chat’s current plan, and the accounts to offer in order, each with its usage and a plain-words reason. The account that ran out is left out. `advised` says whether the account advisor’s ranking was used. A person may pick any listed account, including one marked not eligible. Only a person: an agent or a program holding a key is refused.
+         * @description The chat’s current plan, and the accounts to offer in order, each with its usage and a plain-words reason. The account that ran out is left out. `advised` says whether the account advisor’s ranking was used. A person may pick any listed account, including one marked not eligible. Only a person: an agent or a program holding a key is refused.
          */
         get: operations["sessions.get_continue_options"];
         put?: never;
@@ -8453,9 +8447,7 @@ export interface paths {
         };
         /**
          * Read the monthly spend limit
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The monthly limit on what agents may spend in connected apps without asking, each app’s price per run, and what was spent this month and where. Amounts are micro-unit integer strings. Only the owner of this DorkOS, in the DorkOS app.
+         * @description The monthly limit on what agents may spend in connected apps without asking, each app’s price per run, and what was spent this month and where. Amounts are micro-unit integer strings. Only the owner of this DorkOS, in the DorkOS app.
          */
         get: operations["connectors.get_spending"];
         put?: never;
@@ -8476,9 +8468,7 @@ export interface paths {
         get?: never;
         /**
          * Set the monthly spend limit
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Sets the monthly limit on what agents may spend in connected apps without asking, in micro-units as an integer string, or `null` to ask every time. A raise waits for the owner to confirm it’s them (`428`); a lower limit applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
+         * @description Sets the monthly limit on what agents may spend in connected apps without asking, in micro-units as an integer string, or `null` to ask every time. A raise waits for the owner to confirm it’s them (`428`); a lower limit applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
          */
         put: operations["connectors.set_spending_limit"];
         post?: never;
@@ -8498,9 +8488,7 @@ export interface paths {
         get?: never;
         /**
          * Set an app’s price per run
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Sets what one run in a connected app counts as against the monthly limit, in micro-units as an integer string, or `null` to clear it. A first or lower price lets more runs through quietly, so it waits for the owner to confirm it’s them (`428`); a higher one applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
+         * @description Sets what one run in a connected app counts as against the monthly limit, in micro-units as an integer string, or `null` to clear it. A first or lower price lets more runs through quietly, so it waits for the owner to confirm it’s them (`428`); a higher one applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
          */
         put: operations["connectors.set_spending_price"];
         post?: never;
@@ -8519,9 +8507,7 @@ export interface paths {
         };
         /**
          * See what agents took away from connected apps
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The access agents gave up in the owner’s connected apps, with each agent’s reason, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. Narrow it to one account (`connectionId`) or one agent (`agentId`). Only the owner of this DorkOS.
+         * @description The access agents gave up in the owner’s connected apps, with each agent’s reason, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. Narrow it to one account (`connectionId`) or one agent (`agentId`). Only the owner of this DorkOS.
          */
         get: operations["connectors.list_owner_access_changes"];
         put?: never;
@@ -8541,9 +8527,7 @@ export interface paths {
         };
         /**
          * See one access change an agent made
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One access change an agent made in a connected app, with its reason, for the Needs-you item. Only the owner of this DorkOS.
+         * @description One access change an agent made in a connected app, with its reason, for the Needs-you item. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_owner_access_change"];
         put?: never;
@@ -8563,9 +8547,7 @@ export interface paths {
         };
         /**
          * See what mini apps may read in connected apps
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Each connected app a mini app declares and may not read yet (new, files changed or reads changed), and each yes a person gave, with the account. A yes is given on its own page outside the app, never here. Only the owner of this DorkOS.
+         * @description Each connected app a mini app declares and may not read yet (new, files changed or reads changed), and each yes a person gave, with the account. A yes is given on its own page outside the app, never here. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_mini_app_access"];
         put?: never;
@@ -8588,9 +8570,7 @@ export interface paths {
         post?: never;
         /**
          * Take back a mini app’s access to a connected app
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Take back one yes and its grants, unless another live yes of the same mini app still covers that account. The mini app’s next read is refused. Only the owner of this DorkOS.
+         * @description Take back one yes and its grants, unless another live yes of the same mini app still covers that account. The mini app’s next read is refused. Only the owner of this DorkOS.
          */
         delete: operations["connectors.revoke_mini_app_access"];
         options?: never;
@@ -8608,9 +8588,7 @@ export interface paths {
         get?: never;
         /**
          * Turn one app on or off for one chat
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Off hides the app from the chat’s agent in this chat alone. On only undoes Off: the chat gets back the access it had, never more. Only apps the agent was given account-wide can be switched. Only the owner of this DorkOS.
+         * @description Off hides the app from the chat’s agent in this chat alone. On only undoes Off: the chat gets back the access it had, never more. Only apps the agent was given account-wide can be switched. Only the owner of this DorkOS.
          */
         put: operations["connectors.set_chat_connection"];
         post?: never;
@@ -8629,9 +8607,7 @@ export interface paths {
         };
         /**
          * See how DorkOS reaches apps
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Each way DorkOS can reach apps: whether its key is saved and it registered, how it holds sign-ins, and the error when a saved key was refused. `appConnections` lists every way set up to reach apps and names the one new apps use. Never carries a secret.
+         * @description Each way DorkOS can reach apps: whether its key is saved and it registered, how it holds sign-ins, and the error when a saved key was refused. `appConnections` lists every way set up to reach apps and names the one new apps use. Never carries a secret.
          */
         get: operations["connectors.list_providers"];
         put?: never;
@@ -8983,9 +8959,7 @@ export interface paths {
         put?: never;
         /**
          * Copy a file or folder
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Copy the entry at `from` to `to`, both under `cwd`, making any folders above `to`. A folder copies with everything in it, never into itself. Refused when `from` is gone or `to` is taken. Any caller the hand route answered may copy, as before.
+         * @description Copy the entry at `from` to `to`, both under `cwd`, making any folders above `to`. A folder copies with everything in it, never into itself. Refused when `from` is gone or `to` is taken. Any caller the hand route answered may copy, as before.
          */
         post: operations["files.copy"];
         delete?: never;
@@ -9416,28 +9390,6 @@ export interface paths {
          * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
          */
         post: operations["connectors.createMiniAppAccessDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/relay/adapters/config-tests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm a lasting access or account change
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
-         */
-        post: operations["relay.test_adapter_config"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14879,20 +14831,6 @@ export interface components {
             status: "cancelled";
             holdId: string;
         };
-        AdapterCreateRequest: {
-            type: string;
-            id: string;
-            config: {
-                [key: string]: unknown;
-            };
-            enabled?: boolean;
-            label?: string;
-        };
-        AdapterConfigUpdate: {
-            config: {
-                [key: string]: unknown;
-            };
-        };
         BindingTestResult: {
             ok: boolean;
             resolved: boolean;
@@ -20097,6 +20035,21 @@ export interface components {
             lastMessageAt: string;
             messageCount: number;
         };
+        AdapterTestRequest: {
+            type: string;
+            config: {
+                [key: string]: unknown;
+            };
+        };
+        AdapterCreateRequest: {
+            type: string;
+            id: string;
+            config: {
+                [key: string]: unknown;
+            };
+            enabled?: boolean;
+            label?: string;
+        };
         PromoteHoldResponse: {
             promoted: boolean;
         };
@@ -22151,12 +22104,6 @@ export interface components {
             lockedByEnv: boolean;
             /** @description The variable doing the deciding, present only while `lockedByEnv` is true — so the disabled switch can name what to unset instead of leaving a dead end */
             envOverride?: string;
-        };
-        AdapterTestRequest: {
-            type: string;
-            config: {
-                [key: string]: unknown;
-            };
         };
         ProjectResolveResponse: {
             project: components["schemas"]["ProjectRef"] | null;
@@ -25658,430 +25605,6 @@ export interface operations {
             };
             /** @description `hold_not_waiting`: no action is waiting under that id. It already ran, was cancelled, or DorkOS restarted */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "relay.list_connections": {
-        parameters: {
-            query?: {
-                /** @description The `nextCursor` of the page before; leave it out for the first page. */
-                cursor?: string;
-                /** @description How many this page holds, 1 to 200. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List the chat connections result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        adapters: {
-                            config: components["schemas"]["AdapterConfig"];
-                            status: components["schemas"]["AdapterStatus"] & {
-                                /** @description How many messages wait for an agent. */
-                                queuedMessages?: number;
-                            };
-                        }[];
-                        /** @description Pass as `cursor` for the next page; null on the last one. */
-                        nextCursor: string | null;
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "relay.createAdapters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdapterCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Added and started */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                        id: string;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @description The keys of the settings to fix, as the connection type names them. */
-                        fields?: string[];
-                    };
-                };
-            };
-            /** @description `forbidden`, `person_only` or `owner_only`: this caller may not make that change, or a turn DorkOS can’t vouch for tried to enter a secret. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `connection_id_taken`: a connection with that id already exists. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-            /** @description `connection_saved_not_started`: it was saved, but it couldn’t connect. Fix its token, then turn it on. */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "relay.updateAdaptersConfig": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdapterConfigUpdate"];
-            };
-        };
-        responses: {
-            /** @description Saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the body or a setting failed its checks. `fields` lists the refused settings by key (`token`, `subject`), never their values. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @description The keys of the settings to fix, as the connection type names them. */
-                        fields?: string[];
-                    };
-                };
-            };
-            /** @description `forbidden`, `person_only` or `owner_only`: this caller may not make that change, or a turn DorkOS can’t vouch for tried to enter a secret. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no connection with that id. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: who may reach your agents here changed since an agent asked. */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "relay.confirmReferencesAdapters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The connection’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description The summary of settings the owner was shown. */
-                    fingerprint: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Done */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                    };
-                };
-            };
-            /** @description `invalid_request`: no `fingerprint`, or the connection’s settings no longer pass their checks. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (an agent, a program key or another credential sent it), `owner_only` (a signed-in person who does not own this computer), or `not_from_network`: sent from a device on your network. Change who reaches your agents only at this computer. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no connection with that id. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the connection changed since the owner looked. Check it, then confirm again. */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. This answer is the step-up body below as `application/json`, not an `application/problem+json` document. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-            /** @description `internal_error`: the setting could not be confirmed. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "relay.deleteAdaptersConfirmReferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The connection’s id. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                    };
-                };
-            };
-            /** @description `person_only` (an agent, a program key or another credential sent it), `owner_only` (a signed-in person who does not own this computer), or `not_from_network`: sent from a device on your network. Change who reaches your agents only at this computer. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no connection with that id. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: the confirm could not be taken back. */
-            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -61904,6 +61427,260 @@ export interface operations {
             };
         };
     };
+    "relay.list_connections": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the chat connections result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        adapters: {
+                            config: components["schemas"]["AdapterConfig"];
+                            status: components["schemas"]["AdapterStatus"] & {
+                                /** @description How many messages wait for an agent. */
+                                queuedMessages?: number;
+                            };
+                        }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.add_connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdapterCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Add a chat connection result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        id: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the settings don’t pass their checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden` (a turn DorkOS can’t vouch for tried to enter or move a secret), `person_only` or `owner_only`: this caller may not make that change. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `connection_id_taken`: a connection with that id already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the change could not be made. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `connection_saved_not_started`: it was saved, but it couldn’t connect. Fix its token, then turn it on. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "relay.list_connection_kinds": {
         parameters: {
             query?: {
@@ -64613,6 +64390,509 @@ export interface operations {
                 };
             };
             /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.test_connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdapterTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Test a chat connection’s settings result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        error?: string;
+                        botUsername?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the settings don’t pass their checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden` (a turn DorkOS can’t vouch for tried to enter or move a secret), `person_only` or `owner_only`: this caller may not make that change. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the change could not be made. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.save_connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    config: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Save a chat connection’s settings result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the settings don’t pass their checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `forbidden` (a turn DorkOS can’t vouch for tried to enter or move a secret), `person_only` or `owner_only`: this caller may not make that change. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the change could not be made. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.confirm_connection_settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The summary of settings the owner was shown. */
+                    fingerprint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Confirm the settings a chat connection may send result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the connection changed since the owner looked. Check it, then confirm again. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the setting could not be confirmed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "relay.unconfirm_connection_settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection’s id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Take back a confirmed setting result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no connection with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the confirm could not be taken back. */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -89332,50 +89612,6 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The action completed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description This caller cannot change access here */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "relay.test_adapter_config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdapterTestRequest"];
             };
         };
         responses: {

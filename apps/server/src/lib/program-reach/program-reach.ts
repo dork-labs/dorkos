@@ -47,6 +47,8 @@ export interface ProgramReachStore {
   seated(callerKey: string, sessionIds: readonly string[]): Set<string>;
   /** The command line's saved key's record id, when known (§7.4). */
   savedKeyId(): string | undefined;
+  /** The same, reading the key's file again first when it changed. */
+  readSavedKeyId?(): Promise<string | undefined>;
 }
 
 let store: ProgramReachStore | null = null;
@@ -76,10 +78,12 @@ function levelOf(json: string | null): TurnPermissionLevel | null {
  *
  * @param db - The server's database, which holds `program_callers` and `agent_send_seats`.
  * @param savedKeyId - The command line's saved key's id as last read.
+ * @param readSavedKeyId - The same, reading its file again first when it changed.
  */
 export function programReachStoreFor(
   db: Db,
-  savedKeyId: () => string | undefined
+  savedKeyId: () => string | undefined,
+  readSavedKeyId?: () => Promise<string | undefined>
 ): ProgramReachStore {
   return {
     setting(keyId) {
@@ -110,6 +114,7 @@ export function programReachStoreFor(
       return new Set(rows.map((row) => row.sessionId));
     },
     savedKeyId,
+    ...(readSavedKeyId ? { readSavedKeyId } : {}),
   };
 }
 
@@ -166,6 +171,21 @@ export function programTurnOf(keyId: string): {
     return { bound: setting?.level ?? LOWEST_LEVEL, marked: !(setting?.wordsTrusted ?? false) };
   } catch {
     return { bound: LOWEST_LEVEL, marked: true };
+  }
+}
+
+/**
+ * Whether a key is the command line's saved one (§7.4), so a key saved a moment
+ * ago counts at once. A store that fails, or none, says no.
+ *
+ * @param keyId - The key's record id.
+ */
+export async function isSavedKey(keyId: string): Promise<boolean> {
+  try {
+    const saved = store?.readSavedKeyId ? await store.readSavedKeyId() : store?.savedKeyId();
+    return saved === keyId;
+  } catch {
+    return false;
   }
 }
 

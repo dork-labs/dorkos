@@ -119,5 +119,9 @@ export function conformanceMountMoveSamples(
     'config.remove_backup': { name: 'dork-20260101-daily.db' },
     'approvals.get_full_detail': { id: 'conformance-approval' },
     'approvals.withdraw': { approvalId: 'conformance-approval' },
+    // Testing, adding and saving a chat connection (DOR-4978).
+    'relay.test_connection': { type: 'webhook', config: {} },
+    'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
+    'relay.save_connection': { id: 'conformance-connection', config: {} },
   };
 }

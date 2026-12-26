@@ -17,6 +17,7 @@
  */
 import { closeSync, constants, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { readEnvOptions } from '../../claude-code/shell-guard/word-exactness.js';
 import { commandOf, SHELLS } from '../../claude-code/shell-guard/shell-command.js';
 import type { ShellSegment } from '../../claude-code/shell-guard/shell-words.js';
 import { hasWildcard } from './outside-file-patterns.js';
@@ -103,7 +104,10 @@ function shebangProgram(text: string): string | undefined {
   const [program, ...rest] = words.split(/\s+/);
   const name = path.basename(program ?? '');
   if (name !== 'env') return name;
-  return path.basename(rest.find((word) => !word.startsWith('-')) ?? '');
+  // `-S` splits the rest of the line into words, which the line already is here.
+  const split = rest.map((word) => word.replace(/^(?:--split-string=?|-[iv0]*S)/, ''));
+  const given = split.filter((word) => word !== '');
+  return path.basename(given[readEnvOptions(given, 0).program] ?? '');
 }
 
 /** What reading a script file found. */

@@ -73,9 +73,10 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // notification reads and remove moved onto the mount (DOR-4978, DOR-5520).
 // 264 -> 263: saving settings (`PATCH /api/config`) moved onto the mount (DOR-4978).
 // 263 -> 258: a mini app's secrets list, settings, decisions, project settings and server start moved onto the mount (DOR-4978).
-// 258 -> 236: 22 routes for computers, mini apps, room files, chats, app keys, the marketplace and
+// 258 -> 253: testing, adding and saving a chat connection, and confirming its settings (DOR-4978).
+// 253 -> 231: 22 routes for computers, mini apps, room files, chats, app keys, the marketplace and
 // settings moved onto the mount (DOR-4978).
-const PENDING_CEILING = 236;
+const PENDING_CEILING = 231;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

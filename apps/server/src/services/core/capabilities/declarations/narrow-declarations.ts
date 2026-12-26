@@ -320,7 +320,9 @@ function assertCallerBar(
   if (http?.personCopy !== undefined && !runsPersonBar(bar)) {
     fail('names person bar copy but not the person bar');
   }
-  if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner') {
+  // A `hold` that rechecks the owner on the confirm words that refusal with the same sentences.
+  const rechecksOwner = http?.stepUp?.kind === 'hold' && http.stepUp.recheck === 'account-owner';
+  if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner' && !rechecksOwner) {
     fail('names account-owner sentences but not the account-owner bar');
   }
   if (http?.personAtThisComputerCopy !== undefined && bar !== 'person-at-this-computer') {

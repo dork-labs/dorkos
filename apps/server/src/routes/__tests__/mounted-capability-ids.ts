@@ -200,6 +200,12 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.turn_on_connection',
   'relay.list_connection_events',
   'relay.list_connection_chats',
+  // Testing, adding and saving a connection, and confirming its settings (DOR-4978).
+  'relay.test_connection',
+  'relay.add_connection',
+  'relay.save_connection',
+  'relay.confirm_connection_settings',
+  'relay.unconfirm_connection_settings',
   'rooms.repo_status',
   'rooms.reseat_options',
   'rooms.remove_member',

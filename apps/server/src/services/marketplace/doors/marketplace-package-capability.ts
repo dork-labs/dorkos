@@ -84,7 +84,12 @@ export const marketplaceReadPackageCapability = defineCapability({
   }),
   output: PackageDetailSchema,
   surfaces: {
-    http: { method: 'get', path: '/api/marketplace/packages/{name}', precheck: 'marketplace' },
+    http: {
+      method: 'get',
+      path: '/api/marketplace/packages/{name}',
+      stability: 'stable',
+      precheck: 'marketplace',
+    },
   },
   httpErrors: {
     400: {

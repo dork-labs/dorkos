@@ -137,11 +137,18 @@ const WITHOUT_HOOKS = [
 const HOOK_FILES = ['.claude/settings.local.json', '.codex', '.codex/hooks.json'].sort();
 
 beforeEach(() => {
+  // The ignore audit reads the person's own git settings and ignore file, and
+  // this journey is about the staged repo's rules alone (DOR-2063).
+  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null');
+  // Not on Windows, where the system file is what lets a clone make symlinks.
+  if (process.platform !== 'win32') vi.stubEnv('GIT_CONFIG_SYSTEM', '/dev/null');
+  vi.stubEnv('XDG_CONFIG_HOME', '/dev/null');
   vi.clearAllMocks();
   config.harness = { autoSync: true, approvedHooks: [], refusedHooks: [] };
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   staged?.cleanup();
   staged = undefined;
 });

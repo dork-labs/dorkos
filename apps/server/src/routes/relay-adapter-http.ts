@@ -1,71 +1,16 @@
 /**
- * The HTTP edges the adapter routes share: how an adapter refusal is answered,
- * and who the secret rules treat as having written a config (DOR-3271).
- *
- * Split from {@link module:routes/relay-adapters} to keep that file under its
- * line ceiling.
+ * The words the chat connection writes share: how an adapter refusal is answered on an agent's
+ * card, what the confirm sheet and the card say about a connection, and how its settings are
+ * named (DOR-3271). The writes themselves are `routes/relay-adapter-setting-routes.ts`.
  *
  * @module routes/relay-adapter-http
  */
-import type { Context, Hono } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { ApiEnv } from '../http/api-chain.js';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { problem, problemBody, readJsonBody, sendProblem } from '@dorkos/http-kit';
-import type { Problem, ProblemCode } from '@dorkos/shared/problem';
+import { problemBody } from '@dorkos/http-kit';
+import type { Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
-import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
-import { holdForStepUp } from './step-up-guard.js';
-import { refuseUnlessAccountOwner, requirePersonAtThisComputer } from '../lib/caller-authority.js';
-import { presentsProgramCredential } from '../lib/http/program-credential.js';
-import { readOwnerAccount } from '../services/core/auth/index.js';
 import { AdapterError, type AdapterManager } from '../services/relay/adapter-manager.js';
-import type { AdapterErrorCode } from '../services/relay/adapter-error.js';
-import type { SecretWriter } from '../services/relay/adapter-secret-policy.js';
+import { ADAPTER_PROBLEM } from '../services/relay/bus-doors/relay-connection-write-words.js';
 import { quotedName } from '../services/relay/bus-doors/connection-sheet-name.js';
-
-/**
- * The problem each adapter refusal answers with (DOR-4979): one code and one
- * fixed sentence, never the error's own message, which can name a field, a
- * value or another connection. That message goes to the log. Total by type,
- * so a new adapter code cannot reach a response without one.
- */
-const ADAPTER_PROBLEM: Record<AdapterErrorCode, { code: ProblemCode; detail: string }> = {
-  DUPLICATE_ID: {
-    code: 'connection_id_taken',
-    detail: 'A connection with that name already exists. Choose another name.',
-  },
-  NOT_FOUND: { code: 'not_found', detail: 'That connection doesn’t exist.' },
-  UNKNOWN_TYPE: { code: 'invalid_request', detail: 'DorkOS doesn’t know that kind of connection.' },
-  MULTI_INSTANCE_DENIED: {
-    code: 'invalid_request',
-    detail: 'This kind of connection can be added only once.',
-  },
-  REMOVE_BUILTIN_DENIED: {
-    code: 'invalid_request',
-    detail: 'A built-in connection can’t be removed. Turn it off instead.',
-  },
-  // A config its schema refuses — a webhook aimed at a DorkOS address among
-  // them (DOR-2432). The caller's mistake; the log names which rule.
-  INVALID_CONFIG: {
-    code: 'invalid_request',
-    detail: 'Check this connection’s settings, then save again.',
-  },
-  NO_AGENT_RUNTIMES: {
-    code: 'internal_error',
-    detail: 'DorkOS couldn’t start this connection. Restart DorkOS, then try again.',
-  },
-  // Saved, but its start failed: fixing the token and turning it on is the way out.
-  START_FAILED: {
-    code: 'connection_saved_not_started',
-    detail: 'Saved, but couldn’t connect. Check the token, then turn it on.',
-  },
-  // What the owner confirmed no longer matches the connection (DOR-3271).
-  CONFIRMATION_STALE: {
-    code: 'precondition_failed',
-    detail: 'This connection changed since you looked. Check it, then confirm again.',
-  },
-};
 
 /**
  * The problem document for an adapter refusal. Its own message is logged,
@@ -85,27 +30,6 @@ function adapterProblem(err: AdapterError): Problem {
   });
 }
 
-/**
- * Answer an AdapterError as its problem document ({@link adapterProblem}).
- *
- * @param c - The Hono context
- * @param err - The AdapterError to answer
- */
-export function sendAdapterError(c: Context<ApiEnv>, err: AdapterError): Response {
-  return sendProblem(c, adapterProblem(err));
-}
-
-/**
- * Who is writing an adapter's settings, for the secret rules (DOR-3271): a
- * person only when the caller is the owner of this install
- * (`refuseUnlessAccountOwner`, the bar the account and provider-key routes
- * use). An `env:` or `keychain:` reference reads the owner's own machine, so a
- * signed-in person who does not own it writes as anyone else does.
- */
-export function secretWriter(c: Context<ApiEnv>): SecretWriter {
-  return refuseUnlessAccountOwner(honoRequestFacts(c)) === undefined ? 'person' : 'agent';
-}
-
 /** What the owner was shown for one connection: its name, and what it sends where. */
 interface PausedView {
   name: string;
@@ -116,7 +40,10 @@ interface PausedView {
 }
 
 /** A connection as the catalog lists it, or `undefined` when there is none by that id. */
-function pausedView(adapterManager: AdapterManager, id: string): PausedView | undefined {
+export function pausedView(
+  adapterManager: Pick<AdapterManager, 'getCatalog'>,
+  id: string
+): PausedView | undefined {
   for (const entry of adapterManager.getCatalog()) {
     const instance = entry.instances.find((candidate) => candidate.id === id);
     if (!instance) continue;
@@ -265,112 +192,4 @@ export async function adapterResult(
 function failedProblem(err: unknown, failed: string): Problem {
   logger.error('[relay] a connection change failed', { err });
   return problemBody('internal_error', { detail: failed });
-}
-
-/**
- * With no owner yet there is no password to ask for, and the person at this
- * computer is the person (DOR-3330, Security on DOR-3467). So an action runs
- * with no sheet, but only for a person at this computer: an agent, an
- * approval token or any credential header is refused. The residual is
- * DOR-505's: a program here that sends none of them reads as the person until
- * an owner exists.
- *
- * @param c - The request.
- * @param personOnly - The refusal's sentence.
- * @returns The 403, or `undefined` when the person at this computer may go on.
- */
-export function noOwnerRefusal(c: Context<ApiEnv>, personOnly: string): Response | undefined {
-  const facts = honoRequestFacts(c);
-  if (presentsProgramCredential(facts) || requirePersonAtThisComputer(facts) !== undefined) {
-    return problem(c, 'person_only', { detail: personOnly });
-  }
-  return undefined;
-}
-
-/**
- * Send an adapter call's answer: a refusal as its problem document, anything
- * else as JSON with its own status.
- *
- * @param c - The request.
- * @param result - What {@link adapterResult} gave.
- */
-function answer(c: Context<ApiEnv>, result: { status: number; body: unknown }): Response {
-  if (result.status >= 400) return sendProblem(c, result.body as Problem);
-  return c.json(result.body, result.status as ContentfulStatusCode);
-}
-
-/** How the confirm routes word a refusal: to anything but a person, and to a non-owner. */
-const CONFIRM_WORDING = {
-  personOnly: 'Only a person can confirm this setting.',
-  action: 'confirm this setting',
-};
-
-/**
- * `POST /adapters/:id/confirm-references` with `{ fingerprint }`: the owner
- * confirms a connection paused for `env:`/`keychain:` references nobody
- * recorded a person saving (DOR-3271). It approves exactly the summary the
- * owner was shown, so a connection that changed since answers 409. It runs
- * only after "Confirm it's you" (DOR-3234): the route holds it and answers
- * `428`, and the step-up runs it once the owner's password passes.
- * `DELETE` on the same path is the toast's Undo: it takes the approval back
- * and pauses the connection again, and asks for nothing, since it only narrows. Both write the record that decides what a
- * connection may send, so both admit only the owner of this install
- * (`person_only` for an agent, `owner_only` for a signed-in person who does not
- * own it); anything else gets a 403.
- *
- * @param router - The adapter routes' router.
- * @param adapterManager - The adapter manager.
- * @param ownerExists - Whether this install has an owner yet; the owner account by default.
- */
-export function registerConfirmReferencesRoute(
-  router: Hono<ApiEnv>,
-  adapterManager: AdapterManager,
-  ownerExists: () => boolean = () => readOwnerAccount() !== null
-): void {
-  /** Run the confirm (or its Undo), as the answer the route gives. */
-  const run = (id: string, fingerprint: string | null, undo: boolean) =>
-    adapterResult(async () => {
-      await adapterManager.confirmReferences(id, fingerprint, undo);
-      return { status: 200, body: { ok: true } };
-    }, 'Couldn’t confirm that setting. Try again.');
-  const handle = async (c: Context<ApiEnv>, undo: boolean) => {
-    const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), CONFIRM_WORDING);
-    if (refusal) return sendProblem(c, refusal);
-    const id = c.req.param('id') ?? '';
-    if (undo) {
-      // Undo only narrows (it pauses the connection again), so it asks for nothing.
-      return answer(c, await run(id, null, true));
-    }
-    const body = readJsonBody(c) as { fingerprint?: unknown } | undefined;
-    if (typeof body?.fingerprint !== 'string') {
-      return problem(c, 'invalid_request', { detail: 'Say which settings you confirmed.' });
-    }
-    const fingerprint = body.fingerprint;
-    const shown = pausedView(adapterManager, id);
-    if (!shown)
-      return sendAdapterError(c, new AdapterError(`Adapter '${id}' not found`, 'NOT_FOUND'));
-    // No owner yet: the person at this computer confirms with no sheet.
-    if (!ownerExists()) {
-      const refused = noOwnerRefusal(c, CONFIRM_WORDING.personOnly);
-      if (refused) return refused;
-      return answer(c, await run(id, fingerprint, false));
-    }
-    // "Confirm it's you" (DOR-3234, DOR-3467): held until the owner's step-up
-    // passes. The commit re-checks the owner bar on the request that confirmed
-    // it, then runs the same confirm, which re-reads the connection and refuses
-    // with 409 if it changed since it was shown.
-    return holdForStepUp(c, {
-      kind: 'connection.confirm-setting',
-      target: id,
-      input: { id, fingerprint },
-      reason: confirmReason(shown),
-      commit: async (confirming) => {
-        const stale = problemRefusalUnlessOwner(confirming, CONFIRM_WORDING);
-        if (stale) return { status: stale.status, body: stale };
-        return run(id, fingerprint, false);
-      },
-    });
-  };
-  router.post('/adapters/:id/confirm-references', (c) => handle(c, false));
-  router.delete('/adapters/:id/confirm-references', (c) => handle(c, true));
 }

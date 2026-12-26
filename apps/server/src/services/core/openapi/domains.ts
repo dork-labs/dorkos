@@ -20,7 +20,7 @@ import { registerFileBytesOpenApi } from './host/file-bytes-openapi.js';
 import { registerTerminalOpenApi } from './host/terminal-openapi.js';
 import { registerDocEventsOpenApi } from './host/doc-events-openapi.js';
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
-import { registerRelayAdapterOpenApi } from './relay-adapters.js';
+import { registerRelayAdapterControlsOpenApi } from './relay/relay-adapter-controls-openapi.js';
 import { registerHostSettingsOpenApi } from './host/host-settings-openapi.js';
 import { registerSignInStepsOpenApi } from './host/sign-in-steps-openapi.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
@@ -70,7 +70,7 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerFileSaveRecoveryOpenApi(registry);
   registerDocRouteControlsOpenApi(registry);
   registerConnectorHoldsOpenApi(registry);
-  registerRelayAdapterOpenApi(registry);
+  registerRelayAdapterControlsOpenApi(registry);
   registerConnectorExclusionsOpenApi(registry);
   registerLocalBrowserOpenApi(registry);
   registerBrowserViewerOpenApi(registry);

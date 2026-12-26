@@ -94,7 +94,7 @@ describe('update_agent', () => {
     expect(file).toBe('SOUL.md');
     expect(written).toContain('<!-- TRAITS:START -->');
     expect(written).toContain('<!-- TRAITS:END -->');
-    expect(written.endsWith('be kind')).toBe(true);
+    expect(written.endsWith('be kind\n')).toBe(true);
   });
 
   it('rejects identity changes on a system agent (system-agent protection)', async () => {
