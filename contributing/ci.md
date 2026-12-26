@@ -136,6 +136,10 @@ Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (a
 - **Adding a shell fixture suite** is adding the file: `scripts/run-scripts-suites.sh` finds every `scripts/test-*.sh` and `.agents/skills/*/scripts/test-*.sh`. A suite runs in the required `fixtures` job unless its first 15 lines say `# scripts-suite-lane: harness`.
 - **Capacity.** The org has 60 concurrent jobs. One push to a PR starts about 14 to 20 jobs plus four browser shards; twenty agents pushing once fill the pool several times over. That is why no remedy here is "push an empty commit".
 
+## Stalled checkouts
+
+About 1 checkout in 120 used to hang for 3 to 10 minutes inside `git fetch`, long enough to push a short job past its time limit (Dec 26 2026). The workflows behind the required checks therefore set `GIT_HTTP_LOW_SPEED_LIMIT: '500000'` and `GIT_HTTP_LOW_SPEED_TIME: '60'` in their top-level `env:`. git drops a download that stays under 500 KB/s for 60 seconds, and `actions/checkout` tries a failed fetch again on its own, three times in all. A healthy checkout takes 14 to 30 seconds. The settings reach every `git` command over HTTPS in those jobs, not only checkout. `packages/ci-steward/src/__tests__/checkout-stall.test.ts` lists the workflows and fails if one loses them.
+
 ## Telemetry in test runs
 
 **Every test, QA and CI run of DorkOS sets `DO_NOT_TRACK=1`.** It is the kill switch in `packages/shared/src/telemetry-consent.ts`, and it turns every outbound channel off whatever the config says.
