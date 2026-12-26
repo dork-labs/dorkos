@@ -19,15 +19,18 @@ import { logger } from '../../../../lib/logger.js';
 import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
 import { setTestOwner } from '../../../../routes/__tests__/test-owner.js';
+import { extensionPersonDoorDeps } from '../../../../routes/extensions-approval.js';
 import { composeRegistry, type CapabilityRegistry } from '../../../core/capabilities/index.js';
 import { initConfigManager } from '../../../core/config-manager.js';
 import { markIngress } from '../../../core/remote/ingress-mark.js';
-import { beginFirstStart } from '../../boot/extension-readiness.js';
+import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-service.js';
+import { beginFirstStart, EXTENSIONS_READY_WAIT_MS } from '../../boot/extension-readiness.js';
 import {
   createInboxFixture,
   shipDecision,
   type InboxFixture,
 } from '../../inbox/__tests__/inbox-fixture.js';
+import { setExtensionInbox } from '../../inbox/extension-inbox.js';
 import { extensionDecisionListDomain } from '../extension-decision-list-capability.js';
 
 const ID = 'extensions.list_inbox_decisions';
@@ -35,6 +38,7 @@ const target = swappableServer();
 let home: string;
 let fx: InboxFixture;
 let via: 'lan' | 'own-tunnel' | undefined;
+let agent: AgentIdentity | undefined;
 let registry: CapabilityRegistry;
 
 /** Serve the list on both doors, with no ready gate in front, waiting on `manager`'s start. */
@@ -58,7 +62,8 @@ function serve(manager?: object): void {
       {
         before: async (c, next) => {
           if (via) markIngress(c.env.incoming, via);
-          c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 'made-up' });
+          if (agent) c.set('agentIdentity', agent);
+          else c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 'made-up' });
           await next();
         },
       }
@@ -108,12 +113,14 @@ beforeEach(() => {
   fx = createInboxFixture({ dorkHome: home });
   fx.inbox.markRunning('flow', 'Flow');
   via = undefined;
+  agent = undefined;
   serve();
 });
 afterEach(() => {
   setTestOwner(null);
   fx.inbox.stop();
   fx.close();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   fs.rmSync(home, { recursive: true, force: true });
 });
@@ -157,6 +164,37 @@ describe('while the mini apps load', () => {
     });
   });
 
+  it('says so when the wait runs out, with no gate in front', async () => {
+    vi.useFakeTimers();
+    const manager = {};
+    void beginFirstStart(manager, () => new Promise(() => undefined));
+    serve(manager);
+    const refused = expect(registry.invoke(ID, {})).rejects.toMatchObject({
+      payload: { code: 'EXTENSIONS_STARTING' },
+    });
+    await vi.advanceTimersByTimeAsync(EXTENSIONS_READY_WAIT_MS);
+    await refused;
+  });
+
+  it('waits on the server’s own mini apps, and on none when it runs none', () => {
+    const manager = {} as never;
+    const activity = { emit: vi.fn() };
+    expect(extensionPersonDoorDeps(manager, activity).extensionDecisionListDeps.manager).toBe(
+      manager
+    );
+    expect(extensionPersonDoorDeps(undefined, activity).extensionDecisionListDeps).toEqual({});
+  });
+
+  it.each(DOORS)('says %s that the Inbox is not ready', async (_door, list) => {
+    setExtensionInbox(null);
+    const res = await list();
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({
+      code: 'temporarily_unavailable',
+      detail: 'The inbox isn’t ready yet. Try again in a moment.',
+    });
+  });
+
   it.each(DOORS)('lists nothing %s on a server with no mini apps', async (_door, list) => {
     const res = await list();
     expect([res.status, res.body]).toEqual([200, { decisions: [], offers: [] }]);
@@ -196,6 +234,22 @@ describe('whether a yes needs "Confirm it’s you"', () => {
     });
   });
 });
+
+it.each(DOORS.flatMap((door) => [[...door, undefined] as const, [...door, 'revoked'] as const]))(
+  'answers an agent %s %# as before, switched off or not',
+  async (_door, list, inactive) => {
+    await fx.inbox.raise('flow', 'Flow', shipDecision());
+    agent = {
+      agentPath: '/made-up/agent',
+      displayName: 'Made Up',
+      createdAt: new Date().toISOString(),
+      ...(inactive ? { inactive } : {}),
+    };
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.body.decisions).toHaveLength(1);
+  }
+);
 
 describe('the filter', () => {
   it.each(DOORS)('keeps one mini app’s questions %s', async (_door, list) => {
