@@ -65,6 +65,7 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  * - `signInAsked`: whether the session gate asked this request for a credential. It says nothing
  *   about who answered, and an open gate asks nobody.
  * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
+ * - `credentialLifetime`: the same, for a sign-in or an API key, whichever opened it.
  */
 export const HTTP_CALLER_FACTS = [
   'clientIdAsSent',
@@ -79,6 +80,7 @@ export const HTTP_CALLER_FACTS = [
   'answeringFrom',
   'signInAsked',
   'signInLifetime',
+  'credentialLifetime',
 ] as const;
 
 /** One of {@link HTTP_CALLER_FACTS}. */

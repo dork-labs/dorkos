@@ -30,6 +30,7 @@ covers:
   - 'refactor(server): the shared mount pieces pass the import and person-bar checks'
   - 'feat(api): a mounted chat route can ask who may read the chat first'
   - 'feat(api): a mounted action can learn whether a sign-in was asked for'
+  - 'refactor(api): what a capability opens may end with its sign-in or its key'
 ---
 
 ### Changed

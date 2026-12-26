@@ -44,6 +44,20 @@ interface SignInLifetimeFact {
   readonly closeWith: (close: () => void, kind: LiveConnectionKind) => () => void;
 }
 
+/** Tie something a call opened to the credential that opened it, without ever naming it. */
+interface CredentialLifetimeFact {
+  /**
+   * Close it when that credential ends: a browser session signed out, or an API key removed,
+   * turned off, expired or given a narrower reach, as `registerWithSignIn` ties a hand route's. A
+   * caller the gate asked for nothing names no credential, so nothing is tied.
+   *
+   * @param close - Ends it. Called at most once.
+   * @param kind - What it is.
+   * @returns Untie it, for when it ends by itself. Safe to call twice.
+   */
+  readonly closeWith: (close: () => void, kind: LiveConnectionKind) => () => void;
+}
+
 /** The declared answers about one call's caller. See `HTTP_CALLER_FACTS` for each. */
 export interface HttpCallerFacts {
   /** The app window's id exactly as sent, unchecked: which window, never who. */
@@ -82,4 +96,6 @@ export interface HttpCallerFacts {
   readonly signInAsked?: boolean;
   /** End what this call opened when the sign-in that opened it ends. */
   readonly signInLifetime?: SignInLifetimeFact;
+  /** End what this call opened when the sign-in or the API key that opened it ends. */
+  readonly credentialLifetime?: CredentialLifetimeFact;
 }
