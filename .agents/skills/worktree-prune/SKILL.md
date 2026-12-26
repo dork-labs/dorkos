@@ -42,6 +42,7 @@ and the slugs mean what they say:
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `protected-branch`    | The default branch, or the primary checkout.                                                                                     |
 | `current-worktree`    | The one this session is standing in.                                                                                             |
+| `locked-worktree`     | Somebody ran `git worktree lock` on it. git will not remove it until they unlock it.                                             |
 | `uncommitted-changes` | Tracked or untracked work exists only in that working tree.                                                                      |
 | `ignored-content`     | Ignored files git would delete that are not regenerable — a `.temp/` handoff, the dev database under `apps/server/.temp/.dork/`. |
 | `pr-open`             | Someone is still reviewing it.                                                                                                   |
