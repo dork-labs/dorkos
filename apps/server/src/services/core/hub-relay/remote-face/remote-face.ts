@@ -90,9 +90,9 @@ export interface RemoteStart {
   readonly blocks: () => Promise<TurnPromptBlocks>;
   readonly copy: RulesCopyRun;
   /**
-   * Whether a stop was recorded on the run on the home (W16): read once its
-   * copy is acknowledged, right before the start leaves. A stopped run's
-   * start is never sent.
+   * Whether a stop was recorded on the run on the home (W16), or the run went
+   * back in line since this send began (W17): read once its copy is
+   * acknowledged, right before the start leaves. Such a start is never sent.
    */
   readonly stopped?: () => boolean;
 }
@@ -201,7 +201,7 @@ export class RemoteComputerFace {
     const channel = this.deps.channel();
     const latest = this.deps.latest();
     if (channel === null || latest === null) return;
-    await this.stops.back(channel, new Set(latest.held.map((run) => run.runId)));
+    await this.stops.back(channel, latest);
     await this.deps.rules.resendUnacknowledged(channel);
     // A background copy past its deadline on the home's clock is dropped there (W17, G13).
     await this.deps.rules.dropExpired(channel);

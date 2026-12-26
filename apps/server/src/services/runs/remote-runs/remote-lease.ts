@@ -34,6 +34,9 @@ const REMOTE_SILENCE_MS = 90_000;
 /** One remote run's lease: the copy's life plus the silence timeout. */
 const REMOTE_RUN_LEASE_MS = RULES_COPY_MAX_LIFE_MS + REMOTE_SILENCE_MS;
 
+/** Most runs back in line remembered as held; past it the oldest is forgotten. */
+const MAX_HELD = 1_000;
+
 /** Every remote run's lease, on one steady clock. */
 export class RemoteLeases {
   private readonly ends = new Map<string, number>();
@@ -135,13 +138,15 @@ export class RemoteLeases {
   /**
    * A `starting` run went back in line because its computer's runtime opened
    * a turn of its own in the chat (W17, O8): that boot had accepted it, so it
-   * may still report the run's start before the home sends it again.
+   * may still report the run's start before the home sends it again. So may
+   * one whose start was on its way when a status that did not name it came.
    *
    * @param runId - The run, now `queued`.
    * @param owner - The boot that held it, `host:<hostId>:<bootId>`.
    */
   keepHeld(runId: string, owner: string): void {
     this.held.set(runId, owner);
+    if (this.held.size > MAX_HELD) this.held.delete([...this.held.keys()][0]!);
   }
 
   /**

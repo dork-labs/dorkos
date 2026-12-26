@@ -161,6 +161,20 @@ describe('a stop pressed before the start leaves', () => {
     expect(face.holds(request.runId)).toBe(false);
   });
 
+  it('is never sent once the run went back in line while its copy was on its way (W17)', async () => {
+    const request = queued();
+    const sent: { deps?: StartTurnDeps } = {};
+    const { face, ops } = computer((runId) => {
+      const run = record.store.get(runId)!;
+      record.store.move(run, 'queued', { ownerEpoch: null, leaseUntil: null });
+      sent.deps!.remote!.leases.drop(runId);
+    });
+    sent.deps = depsOver(face);
+    await remoteHandTo(sent.deps, EFFECT, CTX, request);
+    expect(ops).toEqual(['rules.put']);
+    expect(record.store.get(request.runId)?.status).toBe('queued');
+  });
+
   it('sends the start as before when nobody stopped it', async () => {
     const request = queued();
     const { face, ops } = computer(() => {});

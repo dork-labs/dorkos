@@ -44,7 +44,11 @@ import { decodeTime } from 'ulidx';
 import { logger } from '../../../lib/logger.js';
 import { RecordWriterNotReadyError, type RecordWriters } from '../records/index.js';
 import { mintComputerRecordFrom } from '../records/from.js';
-import { EarlierRunLiveError, type RemoteFacts } from '../remote-runs/remote-facts.js';
+import {
+  EarlierRunLiveError,
+  SendAgainLaterError,
+  type RemoteFacts,
+} from '../remote-runs/remote-facts.js';
 import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
 
@@ -135,7 +139,7 @@ export interface WireReceiver {
    * @param report - The report, as the frame carried it.
    * @param caller - The computer it came on.
    * @throws {WireReportAheadError} When its id is ahead of the home's clock; the computer sends it again.
-   * @throws {EarlierRunLiveError} When it opens a turn before the end of the one it follows; sent again too.
+   * @throws {SendAgainLaterError} When a turn starts before the end of the one it follows, or past a minute's most; sent again too.
    * @throws When the store could not be written; the computer sends it again.
    */
   receive(report: WireReport, caller: WireCaller): void;
@@ -243,7 +247,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       });
     } catch (error) {
       if (error instanceof Refused) return error.why;
-      if (error instanceof RecordWriterNotReadyError || error instanceof EarlierRunLiveError)
+      if (error instanceof RecordWriterNotReadyError || error instanceof SendAgainLaterError)
         throw error;
       return 'a write the store refused';
     }

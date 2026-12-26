@@ -222,6 +222,35 @@ describe('a remote turn’s end (G13)', () => {
     expect(events.at(-1)).toMatchObject({ kind: 'dropped', why: 'items_stopped' });
   });
 
+  it('an item stopped while the turn still ran is never named by its background copy', async () => {
+    await home.itemStopped(channel, RUN, 'bash-1');
+    expect(sent).toHaveLength(1);
+    await turnEnds();
+    expect(lastPut().backgroundWorkIds).toEqual(['bash-2']);
+  });
+
+  it('every item stopped while the turn still ran leaves no background copy', async () => {
+    await home.itemStopped(null, RUN, 'bash-1');
+    await home.itemStopped(channel, RUN, 'bash-2');
+    await turnEnds();
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+    expect(events).toEqual([expect.objectContaining({ kind: 'dropped', why: 'items_stopped' })]);
+  });
+
+  it('an item stopped while the computer is away is in no renewal, and the last is dropped on return', async () => {
+    await turnEnds();
+    const before = sent.length;
+    await home.itemStopped(null, RUN, 'bash-1');
+    const [renewal] = home.renewalsFor(COMPUTER);
+    const read = readRulesCopy(new TextEncoder().encode(renewal!.copy));
+    expect(read.ok && read.copy.backgroundWorkIds).toEqual(['bash-2']);
+    await home.itemStopped(null, RUN, 'bash-2');
+    expect(home.renewalsFor(COMPUTER)).toEqual([]);
+    expect(sent).toHaveLength(before);
+    await home.dropExpired(channel);
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+  });
+
   it('the deadline on the home’s clock ends it with rules.drop, and nothing renews it', async () => {
     await turnEnds();
     // Renewed with each status while time is left, the last for the second that is.

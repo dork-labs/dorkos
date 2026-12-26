@@ -5,7 +5,9 @@
  * `same-boot.ts`, and this writes what it decided:
  *
  * - **held, owed or unknown:** the run's lease on the home is renewed from
- *   the status's arrival (§6.5): its computer is in contact about it;
+ *   the status's arrival (§6.5): its computer is in contact about it. Not
+ *   once a person's stop of it has a receipt, `unconfirmed` too: its chat is
+ *   free one lease later at most, whatever its computer goes on saying;
  * - **held, with a stop no door has sent:** the stop goes now, once
  *   (`late-stops.ts`): its start got no answer, so nothing else sends it;
  * - **resend:** a `starting` run neither held nor owed never reached the
@@ -13,7 +15,8 @@
  *   reopens its `start_turn`; that sends `rules.put` and `turn.start` again,
  *   and the computer's `already_held` rule makes a repeat safe. It is a new
  *   attempt: its sent start is let go, so the next one renders its prompt
- *   blocks fresh;
+ *   blocks fresh. Its start may still have been on its way, so that boot may
+ *   report it until another goes out (`RemoteLeases.keepHeld`);
  * - **owed, not live, unknown:** nothing is written.
  *
  * **Only runs this home sent** (Security's condition for W15): a run the
@@ -39,7 +42,7 @@ import {
   stopLeftoverRun,
   type LeftoverDecision,
 } from '../recovery/decide-leftover.js';
-import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
+import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
 import { sendLateStop } from './late-stops.js';
 import type { RemoteLeases } from './remote-lease.js';
 import { reconcileSameBoot, type SameBootReconciliation } from './same-boot.js';
@@ -90,6 +93,9 @@ export function applyRemoteStatus(
       status: run.status,
       ownerEpoch: run.ownerEpoch,
       openedBy: run.openedBy,
+      stopAnswered: (run.endingDetail.stopRequests ?? []).some(
+        (ask) => ask.via === 'stop' && ask.outcome !== undefined
+      ),
     }));
   const result = reconcileSameBoot(hostId, status, rows);
   const inContact = new Set(['held', 'owed', 'unknown']);
@@ -101,7 +107,11 @@ export function applyRemoteStatus(
     .filter((run) => isOwnedBy(run.ownerEpoch, hostId, status.bootId))
     .filter((run) => status.owedMore || named.has(run.runId))
     .map((run) => run.runId);
-  deps.leases.renew([...renewed, ...opened], arrivedAt);
+  const stopAnswered = new Set(rows.filter((run) => run.stopAnswered).map((run) => run.runId));
+  deps.leases.renew(
+    [...renewed, ...opened].filter((runId) => !stopAnswered.has(runId)),
+    arrivedAt
+  );
   const heldNow = new Set(status.held.map((entry) => entry.runId));
   const stoppable = [
     ...result.decisions.filter((d) => d.kind === 'held').map((d) => d.runId),
@@ -129,6 +139,7 @@ export function applyRemoteStatus(
     // Held in memory, so let go only once the requeue has committed.
     if (!requeued) continue;
     deps.leases.drop(decision.runId);
+    deps.leases.keepHeld(decision.runId, remoteRunOwner(hostId, status.bootId));
     deps.release(decision.runId);
   }
   return result;

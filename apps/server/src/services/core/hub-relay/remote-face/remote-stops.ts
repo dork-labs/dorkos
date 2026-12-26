@@ -17,8 +17,9 @@
  * - **Already on its way:** a second stop of the same run joins the first and
  *   shares its receipt, so the computer is asked once (W17).
  *
- * A stop of one background item while away is `unconfirmed` and is not
- * kept: the run's own copy and turn are left alone.
+ * A stop of one background item while away is `unconfirmed` and is not sent
+ * again: the run's own copy and turn are left alone, but no copy signed from
+ * then on names that item (`HomeRules.itemStopped`, W17).
  *
  * @module services/core/hub-relay/remote-face/remote-stops
  */
@@ -28,6 +29,7 @@ import {
   parseTurnControlAnswer,
   type TurnStopRequest,
 } from '@dorkos/shared/wire/turns';
+import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
 import { logger } from '../../../../lib/logger.js';
 import type { HomeRules, RulesChannel } from '../rules-copy/home-rules.js';
 
@@ -71,7 +73,7 @@ export class RemoteStops {
         // No renewal for it from now: its copy ends with its life, or with the drop on return.
         this.rules.views.drop(runId);
         this.owed.set(runId, 'drop');
-      }
+      } else await this.rules.itemStopped(null, runId, backgroundWorkId);
       return UNCONFIRMED;
     }
     if (backgroundWorkId !== undefined) return this.send(channel, runId, backgroundWorkId);
@@ -89,7 +91,7 @@ export class RemoteStops {
     backgroundWorkId?: string
   ): Promise<InterruptReceipt> {
     const whole = backgroundWorkId === undefined;
-    // One item stopped: its run's background copy no longer names it, before the stop goes (W17).
+    // One item stopped: no copy of its run names it from now, before the stop goes (W17).
     if (!whole) await this.rules.itemStopped(channel, runId, backgroundWorkId);
     const request: TurnStopRequest = {
       op: 'turn.stop',
@@ -118,15 +120,21 @@ export class RemoteStops {
 
   /**
    * The computer is back (a status was applied): send what each stop owes,
-   * for a run it still holds. A run it no longer holds needs nothing more.
+   * for a run it still holds. A run it neither holds nor owes a fact about
+   * needs nothing more; one it only owes about keeps its stop until it is held
+   * again or over.
    *
    * @param channel - The computer's live connection.
-   * @param held - The runs its status says it holds.
+   * @param status - The runs its status says it holds, and owes facts about.
    */
-  async back(channel: RulesChannel, held: ReadonlySet<string>): Promise<void> {
+  async back(
+    channel: RulesChannel,
+    status: Pick<ComputerStatusRuns, 'held' | 'owed' | 'owedMore'>
+  ): Promise<void> {
+    const held = new Set(status.held.map((run) => run.runId));
     for (const [runId, owed] of [...this.owed]) {
       if (!held.has(runId)) {
-        this.owed.delete(runId);
+        if (!status.owedMore && !status.owed.includes(runId)) this.owed.delete(runId);
         continue;
       }
       this.owed.delete(runId);

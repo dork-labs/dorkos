@@ -12,7 +12,8 @@
  *   A run put back in line while that boot held it may still report its start,
  *   once, and only from that boot before any other start went out
  *   (`RemoteLeases.takeHeld`); any other such start is refused, and the
- *   computer is told to stop it.
+ *   computer is told to stop it. One that comes before the end of that
+ *   computer's turn before it waits, as below, and stays held meanwhile.
  * - **A turn its runtime opened** is inserted once, with the id the computer
  *   made, owned by that boot, in a chat bound to that computer, and only from a
  *   boot the home has heard. It takes no origin or bound from the computer: it
@@ -22,7 +23,8 @@
  *   One that comes before the end of that computer's turn before it is neither
  *   taken nor refused ({@link EarlierRunLiveError}): each run's reports come in
  *   order, but not two runs', so the computer sends it again, and the run's own
- *   later facts and marks wait behind it.
+ *   later facts and marks wait behind it. Past {@link MAX_OPENED_PER_MINUTE} a
+ *   minute from one computer, the next wait too ({@link TooManyOpenedError}).
  * - **A late fact** (for a run already ended) changes nothing but a short list
  *   in `ending_detail`: its kind and, for `ended`, its ending. Past eight they
  *   are counted, and the first ending is always kept.
@@ -48,6 +50,9 @@ const MAX_LATE_FACTS = 8;
 
 /** Most waiting turns remembered as written down; past it the oldest is forgotten. */
 const MAX_WAITING_TOLD = 1_000;
+
+/** Most turns one computer's runtime may open in a minute; the next are taken later, never lost. */
+export const MAX_OPENED_PER_MINUTE = 30;
 
 /** One fact that came after its run had ended: what kind, and for `ended`, how. */
 export interface LateFact {
@@ -114,11 +119,22 @@ export interface RemoteFactPorts {
 }
 
 /**
- * A turn a computer's runtime opened came before the end of that computer's
- * turn before it: not refused, so the receiver leaves no receipt and never
- * answers it as taken, and the computer sends it again after that end.
+ * A fact the home cannot take yet: not refused, so the receiver leaves no
+ * receipt and never answers it as taken, and the computer sends it again.
  */
-export class EarlierRunLiveError extends Error {
+export class SendAgainLaterError extends Error {}
+
+/** One computer's runtime opened more turns than a minute takes: this one is taken later. */
+export class TooManyOpenedError extends SendAgainLaterError {
+  /** Refuse nothing: the turn only waits. */
+  constructor() {
+    super('That computer started too many turns on its own. Send it again later.');
+    this.name = 'TooManyOpenedError';
+  }
+}
+
+/** A computer's turn started before the end of that computer's turn before it was heard. */
+export class EarlierRunLiveError extends SendAgainLaterError {
   /**
    * Refuse nothing: the turn only waits.
    *
@@ -138,7 +154,7 @@ export interface RemoteFacts {
    * @param fact - The parsed fact; never `bound` or `usage`.
    * @param caller - The channel's computer and the report's boot.
    * @returns `true` when applied, else why it was refused.
-   * @throws {EarlierRunLiveError} When it came too early; the computer sends it again.
+   * @throws {SendAgainLaterError} When it came too early; the computer sends it again.
    */
   apply(fact: RunFact, caller: RemoteFactCaller): true | string;
   /**
@@ -181,6 +197,23 @@ export function createRemoteFacts(
 ): RemoteFacts {
   /** The waiting turns written down already, by computer and run, oldest first. */
   const waitingTold = new Set<string>();
+  /** Each computer's minute, on the record's clock, and the turns its runtime opened in it. */
+  const openedIn = new Map<string, { start: number; count: number }>();
+
+  /** Count one turn a computer's runtime opens, or throw when its minute is full. */
+  function countOpened(hostId: string): void {
+    const at = Date.parse(store.stamp());
+    const minute = openedIn.get(hostId);
+    if (!minute || at < minute.start || at - minute.start >= 60_000) {
+      openedIn.set(hostId, { start: at, count: 1 });
+      return;
+    }
+    if (minute.count >= MAX_OPENED_PER_MINUTE) throw new TooManyOpenedError();
+    minute.count += 1;
+    if (minute.count === MAX_OPENED_PER_MINUTE) {
+      logger.warn('[Runs] a computer opened as many turns as a minute takes', { hostId });
+    }
+  }
 
   function started(
     run: TurnRun,
@@ -211,9 +244,16 @@ export function createRemoteFacts(
     caller: RemoteFactCaller
   ): true | string {
     const owner = remoteRunOwner(caller.hostId, caller.bootId);
-    if (fact.sessionId !== run.sessionId || !ports.leases.takeHeld(run.id, owner)) {
+    const live = store.liveRunOf(run.sessionId);
+    const elsewhere = live !== undefined && !isOwnedByHost(live.ownerEpoch, caller.hostId);
+    if (fact.sessionId !== run.sessionId || elsewhere || !ports.leases.takeHeld(run.id, owner)) {
       ports.stopOn(caller.hostId, run.id);
       return 'a start for a run that boot does not hold';
+    }
+    if (live) {
+      // Its computer's turn before it has not been heard to end: held still, and sent again.
+      ports.leases.keepHeld(run.id, owner);
+      throw new EarlierRunLiveError(live.id);
     }
     const moved = store.move(run, 'starting', {
       ownerEpoch: owner,
@@ -232,6 +272,7 @@ export function createRemoteFacts(
     const live = store.liveRunOf(fact.sessionId);
     if (live && !isOwnedByHost(live.ownerEpoch, caller.hostId)) return 'a chat with a live run';
     if (live && live.status !== 'starting') throw new EarlierRunLiveError(live.id);
+    countOpened(caller.hostId);
     // Read while a start on its way still has its owner: it may have reached the computer.
     const marks = chatMarks(store, work, fact.sessionId);
     if (live) {
@@ -279,6 +320,11 @@ export function createRemoteFacts(
       if (fact.kind === 'started' && run.status === 'queued' && run.ownerEpoch === null) {
         return heldStart(run, fact, caller);
       }
+      if (fact.kind === 'started' && run.status === 'cancelled') {
+        // Cancelled on the home while back in line, yet that boot held it and began it: it stops.
+        const owner = remoteRunOwner(caller.hostId, caller.bootId);
+        if (ports.leases.takeHeld(run.id, owner)) ports.stopOn(caller.hostId, run.id);
+      }
       if (!isOwnedBy(run.ownerEpoch, caller.hostId, caller.bootId))
         return 'a run that boot does not own';
       if (OVER.has(run.status)) return late(store, run, fact);
@@ -299,7 +345,8 @@ export function createRemoteFacts(
     },
 
     waiting(fact, caller, behind) {
-      if (fact.kind !== 'started') return;
+      // A turn the home sent that waits is the home's own, not one the computer opened.
+      if (fact.kind !== 'started' || fact.openedBy !== 'runtime') return;
       const { sessionId, runId } = fact;
       const key = `${caller.hostId} ${runId}`;
       if (waitingTold.has(key)) return;

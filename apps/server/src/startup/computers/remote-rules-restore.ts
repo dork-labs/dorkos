@@ -10,7 +10,8 @@
  * included) and the agent's level read now, whichever holds tighter. Until
  * that read is done the run is held to the strictest level; a run whose bound
  * was never kept gets no copy at all. A run the status holds that has already
- * ended here gets `rules.drop`: a background copy is never signed again after
+ * ended here gets `rules.drop`, and so does one asked to stop or pause, since
+ * the drop its stop owed went with the last process: a background copy is never signed again after
  * a restart, and ends within its life.
  *
  * @module startup/computers/remote-rules-restore
@@ -78,7 +79,8 @@ export class RemoteRulesRestore {
       if (!run || !isOwnedBy(run.ownerEpoch, hostId, latest.bootId)) continue;
       this.building.add(runId);
       try {
-        if (!LIVE.has(run.status)) await deps.home.dropRules(channel, runId);
+        const stopped = (run.endingDetail.stopRequests ?? []).length > 0;
+        if (stopped || !LIVE.has(run.status)) await deps.home.dropRules(channel, runId);
         else await this.signAgain(channel, run);
       } catch (error) {
         logger.warn('[SpaceComputers] could not give a remote run its rules again', {

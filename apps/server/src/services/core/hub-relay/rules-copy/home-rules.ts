@@ -138,11 +138,11 @@ export type BackgroundCopyEvent =
       readonly kind: 'dropped';
       readonly computerId: string;
       readonly runId: string;
-      readonly why: 'no_items' | 'items_stopped' | BackgroundEnd;
+      readonly why: 'no_items' | BackgroundEnd;
     };
 
 /** What ends a background copy whose items may still run (§5.6 item 5). */
-export type BackgroundEnd = 'deadline' | 'chat_ended' | 'paused' | 'stopped';
+export type BackgroundEnd = 'items_stopped' | 'deadline' | 'chat_ended' | 'paused' | 'stopped';
 
 /** What a put or a drop came to. */
 export type RulesSendResult =
@@ -161,6 +161,8 @@ export class HomeRules {
   private readonly unacked = new Map<string, SentPut>();
   /** Background copies that ended and whose drop is not sent yet, by run. */
   private readonly expired = new Map<string, { computerId: string; why: BackgroundEnd }>();
+  /** The items of each run a person stopped: no background copy names one (W17). */
+  private readonly stoppedItems = new Map<string, Set<string>>();
   private readonly backgroundListeners = new Set<(event: BackgroundCopyEvent) => void>();
 
   /**
@@ -270,6 +272,7 @@ export class HomeRules {
     this.views.drop(runId);
     this.turnEnds.delete(runId);
     this.unacked.delete(runId);
+    this.stoppedItems.delete(runId);
     const request: RulesDrop = { op: 'rules.drop', runId };
     const answer = await channel.sendControl(
       RULES_FEATURES,
@@ -295,9 +298,17 @@ export class HomeRules {
   ): Promise<RulesSendResult> {
     const endedAt = work.endedAt ?? this.steady();
     const now = this.steady();
-    const none = work.backgroundWorkIds.length === 0;
+    const items = this.unstopped(run.runId, work.backgroundWorkIds);
+    const none = items.length === 0;
     if (none || work.stopped || backgroundDeadlinePassed(endedAt, now)) {
-      const why = none ? 'no_items' : work.stopped ? 'stopped' : 'deadline';
+      const allStopped = none && work.backgroundWorkIds.length > 0;
+      const why = allStopped
+        ? 'items_stopped'
+        : none
+          ? 'no_items'
+          : work.stopped
+            ? 'stopped'
+            : 'deadline';
       this.told({ kind: 'dropped', computerId: channel.computerId, runId: run.runId, why });
       return this.dropRules(channel, run.runId);
     }
@@ -306,29 +317,40 @@ export class HomeRules {
     const background: RulesCopyRun = {
       ...base,
       phase: 'background',
-      backgroundWorkIds: [...work.backgroundWorkIds],
+      backgroundWorkIds: items,
       deadlineMs: wholeMsLeft(endedAt, now),
     };
     return this.putBackground(channel, background, backgroundLife(endedAt, now));
   }
 
   /**
-   * One registered item of a run's background copy was stopped: the copy is
-   * signed again without it, at once, or dropped when it was the last (W17).
+   * One registered item of a run was stopped: its background copy is signed
+   * again without it, at once, or dropped when it was the last (W17). While the
+   * run's turn still goes on, the item is only noted, and the copy its end
+   * signs leaves it out. While the computer is away nothing is sent: the next
+   * renewal leaves it out, or its drop goes when the computer is back.
    *
-   * @param channel - The computer's live connection.
+   * @param channel - The computer's live connection, or `null` while it is away.
    * @param runId - The run.
    * @param backgroundWorkId - The item stopped.
    */
   async itemStopped(
-    channel: RulesChannel,
+    channel: RulesChannel | null,
     runId: string,
     backgroundWorkId: string
   ): Promise<RulesSendResult | null> {
     const view = this.views.live(runId);
-    if (view?.run.phase !== 'background') return null;
-    const left = (view.run.backgroundWorkIds ?? []).filter((id) => id !== backgroundWorkId);
+    if (view === null) return null;
+    this.noteStopped(runId, backgroundWorkId);
+    if (view.run.phase !== 'background') return null;
+    const left = this.unstopped(runId, view.run.backgroundWorkIds ?? []);
     if (left.length === (view.run.backgroundWorkIds ?? []).length) return null;
+    if (channel === null) {
+      // Never sent again as it was signed: it names the item.
+      this.unacked.delete(runId);
+      if (left.length === 0) this.endBackground(runId, 'items_stopped');
+      return null;
+    }
     if (left.length === 0) {
       this.told({ kind: 'dropped', computerId: channel.computerId, runId, why: 'items_stopped' });
       return this.dropRules(channel, runId);
@@ -389,6 +411,21 @@ export class HomeRules {
   onBackground(listener: (event: BackgroundCopyEvent) => void): () => void {
     this.backgroundListeners.add(listener);
     return () => this.backgroundListeners.delete(listener);
+  }
+
+  /** Remember an item stopped, and forget those of runs with no copy out any more. */
+  private noteStopped(runId: string, backgroundWorkId: string): void {
+    for (const id of this.stoppedItems.keys()) {
+      if (this.views.live(id) === null) this.stoppedItems.delete(id);
+    }
+    const stopped = this.stoppedItems.get(runId) ?? new Set<string>();
+    this.stoppedItems.set(runId, stopped.add(backgroundWorkId));
+  }
+
+  /** The items of a run nobody stopped. */
+  private unstopped(runId: string, items: readonly string[]): string[] {
+    const stopped = this.stoppedItems.get(runId);
+    return items.filter((id) => !stopped?.has(id));
   }
 
   /** Sign and send a background copy, and say so. */
@@ -484,7 +521,11 @@ export class HomeRules {
       return null;
     }
     return {
-      run: { ...run, deadlineMs: wholeMsLeft(endedAt, now) },
+      run: {
+        ...run,
+        backgroundWorkIds: this.unstopped(run.runId, run.backgroundWorkIds ?? []),
+        deadlineMs: wholeMsLeft(endedAt, now),
+      },
       lifeMs: backgroundLife(endedAt, now),
     };
   }

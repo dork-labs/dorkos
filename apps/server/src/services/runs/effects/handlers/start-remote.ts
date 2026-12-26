@@ -151,10 +151,11 @@ export async function remoteHandTo(
 
   try {
     const face = remote.faceFor(placement.computerId);
-    // A stop recorded on the run before its start leaves keeps it on the home (W16).
+    // A stop recorded on the run before its start leaves keeps it on the home (W16), and so
+    // does a status that put it back in line meanwhile: this send is no longer its own (W17).
     const start = {
       ...remote.startOf(run, sent, placement.computerId),
-      stopped: () => stoppedOnHome(deps, run.id),
+      stopped: () => stoppedOnHome(deps, run.id) || !remote.leases.isCurrentSend(run.id, send),
     };
     let outcome = await sendOnce(face, start);
     let step = remoteHandOverStep(outcome, false);

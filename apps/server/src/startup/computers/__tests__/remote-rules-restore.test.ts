@@ -23,6 +23,7 @@ import {
 } from '../../../services/core/hub-relay/rules-copy/home-rules.js';
 import { RemoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { RunStore } from '../../../services/runs/run-store.js';
+import { writeStopReceipt, writeStopRequest } from '../../../services/runs/run-stops.js';
 import { keepRunBounds, runBoundsOf } from '../../../services/runs/remote-runs/run-bounds.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import { RemoteRulesRestore } from '../remote-rules-restore.js';
@@ -168,6 +169,18 @@ describe('after the home restarts (D12, D16)', () => {
     await restoreOver(homeProcess(), [runId]).statusApplied(COMPUTER);
     expect(sent).toEqual([{ op: 'rules.drop', runId }]);
   });
+
+  it.each([undefined, 'unconfirmed'])(
+    'drops the copy of a live run a person stopped (%s), and never signs it again',
+    async (outcome) => {
+      const runId = runIn('running');
+      keepRunBounds(store.frozen, runId, {}, {});
+      const ask = writeStopRequest(store, { runId }, { via: 'stop' })!;
+      if (outcome) writeStopReceipt(store, ask, { outcome });
+      await restoreOver(homeProcess(), [runId]).statusApplied(COMPUTER);
+      expect(sent).toEqual([{ op: 'rules.drop', runId }]);
+    }
+  );
 
   it('signs nothing for a run whose bound was never kept: never from the agent’s level alone', async () => {
     const runId = runIn('running');
