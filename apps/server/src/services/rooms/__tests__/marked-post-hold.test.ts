@@ -23,6 +23,10 @@ import {
 } from '../../core/capabilities/tier-enforcement.js';
 import { composeRegistry, type CapabilityRegistry } from '../../core/capabilities/index.js';
 import {
+  capabilityMcpInputObject,
+  invokeCapabilityAsMcpResult,
+} from '../../core/capabilities/mcp-projection.js';
+import {
   markedHoldByInput,
   registerMarkedHoldByInput,
 } from '../../core/capabilities/pre-gate-refusals.js';
@@ -87,6 +91,7 @@ describe("a marked turn's own room post (fewer asks §8.2.1)", () => {
   let room: RoomWithRoster;
   let mirrored: boolean;
   let rows: MarkOutcomeRow[];
+  let approvals: ApprovalService;
 
   const post = () =>
     registry.invoke(
@@ -138,7 +143,8 @@ describe("a marked turn's own room post (fewer asks §8.2.1)", () => {
       readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
       readAgentPermissions: async () => undefined,
     });
-    initCapabilityTierGate({ approvals: new ApprovalService(createTestDb()) });
+    approvals = new ApprovalService(createTestDb());
+    initCapabilityTierGate({ approvals });
     resetFreshnessForTests();
     resetChosenTurns();
     mirrored = false;
@@ -267,6 +273,40 @@ describe("a marked turn's own room post (fewer asks §8.2.1)", () => {
       throw new Error('could not read');
     });
     expect(markedHoldByInput('made-up.action', { input: {} })).toBe('settings');
+  });
+
+  it('posts once on a retry that carries the granted token, and never on any other', async () => {
+    outsiders[0]![1]();
+    await recordTurn(SEAT, true);
+    // The whole MCP path: the tool's own argument check first, then the gate.
+    const call = async (extra: object) => {
+      const args = capabilityMcpInputObject(registry.get('rooms.post')!).parse({
+        roomId: room.id,
+        text: 'Words a stranger asked for.',
+        confirm: true,
+        ...extra,
+      });
+      const context = { identity: BO, sessionId: SEAT };
+      const result = await invokeCapabilityAsMcpResult(registry, 'rooms.post', args, context);
+      return JSON.parse((result.content[0] as { text: string }).text) as Record<string, string>;
+    };
+
+    const asked = await call({});
+    const token = { approvalToken: asked.approvalToken };
+    expect(await call(token)).toMatchObject({ reason: 'awaiting_decision' });
+    expect(await call({ approvalToken: 'made-up' })).toMatchObject({ reason: 'unknown_token' });
+    expect(posts()).toHaveLength(0);
+
+    approvals.grant(asked.approvalId!);
+    expect(await call({ ...token, text: 'Other words.' })).toMatchObject({
+      reason: 'wrong_action',
+    });
+    expect(posts()).toHaveLength(0);
+
+    expect(await call(token)).toMatchObject({ posted: true });
+    expect(await call(token)).toMatchObject({ reason: 'already_used' });
+    expect(posts()).toHaveLength(1);
+    await expect(call({ madeUpKey: 'x' })).rejects.toThrow(/madeUpKey/);
   });
 
   it('posts in a team-only room as before', async () => {

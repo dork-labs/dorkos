@@ -167,6 +167,28 @@ function message(): StartTurnInput {
   } as StartTurnInput;
 }
 
+/** A chat message's receipt, still waiting on `runId` in the old chat. */
+function saveReceipt(store: ChatMessageStore, id: string, runId: string): void {
+  store.insert({
+    id,
+    toSessionId: OLD_CHAT,
+    fromSessionId: '3c9e6a7b-1d2f-4b8a-9c0e-5f6a7b8c9d0e',
+    fromAgentPath: '/demo/agents/bo',
+    fromAgentId: 'agent-bo',
+    fromAgentName: 'Bo',
+    fromChatTitle: null,
+    kind: 'message',
+    text: 'Pick up where we left off.',
+    summary: null,
+    nonce: 'msgfollo',
+    delivery: 'queue',
+    status: 'queued',
+    queueMessageId: runId,
+    ceilingJson: '"runtime-default"',
+    replyToId: null,
+  });
+}
+
 describe('an agent’s run whose chat’s account is out', () => {
   it('goes on in a new chat, on the account the rule picked, with the summary as its seed', async () => {
     const { runId } = turnPort()!.start(message());
@@ -421,24 +443,7 @@ describe('a run sent to a chat whose work already went on elsewhere (link-forwar
     const detach = attachChatRuns(turnPort()!, { store, emitActivity: () => {} });
     await moveTheChatOn();
     const runId = '01M8VMYE0DF352QQNXQFGNMMM9';
-    store.insert({
-      id: 'msg-followed',
-      toSessionId: OLD_CHAT,
-      fromSessionId: '3c9e6a7b-1d2f-4b8a-9c0e-5f6a7b8c9d0e',
-      fromAgentPath: '/demo/agents/bo',
-      fromAgentId: 'agent-bo',
-      fromAgentName: 'Bo',
-      fromChatTitle: null,
-      kind: 'message',
-      text: 'Pick up where we left off.',
-      summary: null,
-      nonce: 'msgfollo',
-      delivery: 'queue',
-      status: 'queued',
-      queueMessageId: runId,
-      ceilingJson: '"runtime-default"',
-      replyToId: null,
-    });
+    saveReceipt(store, 'msg-followed', runId);
     turnPort()!.start(message(), { runId });
     await pass();
     detach();
@@ -458,6 +463,24 @@ describe('a run sent to a chat whose work already went on elsewhere (link-forwar
     const answer = await getRunRecord()!.handOver(message());
     expect(answer).toMatchObject({ kind: 'refused', reason: 'chat_moved' });
     expect(handed).toEqual([]);
+  });
+
+  it('tells the sender when its waiting message’s chat went on where it cannot follow (DOR-5677)', async () => {
+    const store = new ChatMessageStore(db);
+    const told: string[] = [];
+    const detach = attachChatRuns(turnPort()!, { store, emitActivity: (id) => told.push(id) });
+    followRefusal = { refused: 'not_addressable' };
+    const runId = '01M8VMYE0DF352QQNXQFGNMMM9';
+    saveReceipt(store, 'msg-stranded', runId);
+    turnPort()!.start(message(), { runId });
+    await pass();
+    detach();
+
+    expect(store.get('msg-stranded')).toMatchObject({
+      status: 'failed',
+      failureReason: expect.stringContaining('it wasn’t sent'),
+    });
+    expect(told).toEqual(['3c9e6a7b-1d2f-4b8a-9c0e-5f6a7b8c9d0e']);
   });
 
   it('cannot cancel a chat message for the origin a schedule or a beat gave the new chat', () => {

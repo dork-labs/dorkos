@@ -27,7 +27,7 @@ import { isServerPrincipal } from '../../connectors/principal/server-principal.j
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
 import type { MarkGate } from '../turn-power/mark-record/card-reason.js';
 import type { CallPermission } from './permission-enforcement.js';
-import { markedHoldByInput } from './pre-gate-refusals.js';
+import { actionsHeldByInput, markedHoldByInput } from './pre-gate-refusals.js';
 
 /** Actions that ask in a marked turn, by capability id or hand-registered tool name. */
 export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
@@ -98,6 +98,20 @@ export function markedTurnCardArea(
   return Object.prototype.hasOwnProperty.call(CARD_AREA_WITHOUT_ONE, actionId)
     ? CARD_AREA_WITHOUT_ONE[actionId]
     : markedHoldByInput(actionId, call);
+}
+
+/**
+ * Whether some call of this action could ask a person in a marked turn though it declares no
+ * area, whatever its arguments. Its tool then takes the approval token, so a yes that arrives
+ * after the call stopped waiting can still be used (`canRaiseApproval`).
+ *
+ * @param actionId - The action's id.
+ */
+export function mayAskInMarkedTurn(actionId: string): boolean {
+  return (
+    Object.prototype.hasOwnProperty.call(CARD_AREA_WITHOUT_ONE, actionId) ||
+    actionsHeldByInput().includes(actionId)
+  );
 }
 
 /**
