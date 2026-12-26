@@ -789,7 +789,8 @@ Returns server runtime information (version, port, uptime, working directory, tu
 | Field                      | Type             | Description                                                                                                                                                                         |
 | -------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `version`                  | `string`         | Current server version string                                                                                                                                                       |
-| `latestVersion`            | `string \| null` | Latest version from npm, or `null` if dev mode or lookup failed                                                                                                                     |
+| `latestVersion`            | `string \| null` | Newest version for this kind of install, or `null` in dev mode or when unknown                                                                                                      |
+| `installKind`              | `string`         | How this server was installed: `desktop-mac`, `desktop-windows`, `npm`, `homebrew`, `docker`, `dev` or `unknown`                                                                    |
 | `isDevMode`                | `boolean`        | Whether the server is running a development build (from `pnpm dev` or `tsx watch`). When `true`, `latestVersion` will be `null` and upgrade notifications are suppressed in the UI. |
 | `dismissedUpgradeVersions` | `string[]`       | List of version strings the user has dismissed upgrade notifications for. Managed via `PATCH /api/config` with `{ ui: { dismissedUpgradeVersions: [...] } }`.                       |
 

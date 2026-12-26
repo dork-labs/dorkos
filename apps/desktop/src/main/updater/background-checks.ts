@@ -1,3 +1,4 @@
+import { app, powerMonitor } from 'electron';
 import {
   isEnvFlagOn,
   isTelemetryDisabledByEnv,
@@ -20,9 +21,17 @@ import { updaterLog } from './log';
  * Finder never sees a variable set in `~/.zshrc`. Until the shell has answered,
  * nobody knows whether one is set, so the app makes no check of its own.
  *
- * The switch stops only the checks nobody asked for: the one at launch and the
- * one every 4 hours. "Check for Updates…" in the app menu still asks, because
- * a person chose it.
+ * The switch stops only the checks nobody asked for: at launch, on a timer, on
+ * coming back to the app and on waking up. "Check for Updates…" in the app menu
+ * and "Check for updates" in the header menu still ask, because a person chose
+ * them.
+ *
+ * A check is three small requests to github.com pages, not to its rate-limited
+ * API, so asking twice an hour is cheap. Checking again over an update that is
+ * already staged is not: the updater stages the whole app a second time. So a
+ * staged update keeps the slow pace, which still picks up a newer release, and
+ * only the timer checks then: coming back to the app is when a person presses
+ * Restart, and a check that breaks takes the restart card away.
  *
  * @module main/updater/background-checks
  */
@@ -36,16 +45,32 @@ function updateChecksDisabledByEnv(env: TelemetryEnv): boolean {
   return isEnvFlagOn(env.DORKOS_UPDATE_CHECK_DISABLED) || isTelemetryDisabledByEnv(env);
 }
 
+/** How often the timer looks. */
+const CHECK_INTERVAL_MS = 30 * 60 * 1000;
+
+/** The least time between two checks, however often the app is focused. */
+const MIN_GAP_MS = 15 * 60 * 1000;
+
+/** The least time between two checks while an update waits for a restart. */
+const STAGED_GAP_MS = 4 * 60 * 60 * 1000;
+
+/** How long after waking to check, so the network has time to come back. */
+const WAKE_DELAY_MS = 10 * 1000;
+
+/** What the updater is doing: nothing, downloading or restarting, or holding a staged update. */
+export type UpdaterActivity = 'idle' | 'busy' | 'staged';
+
 /**
- * Check now and then every `intervalMs`, unless a switch is on. "Now" is once
- * the login shell has said whether one is.
+ * Check now, then every half hour, and when the app is focused or the computer
+ * wakes, unless a switch is on. Never more often than {@link MIN_GAP_MS}. "Now"
+ * is once the login shell has said whether a switch is on.
  *
- * The timer is unref'd, so it never keeps the app running on its own.
+ * The timers are unref'd, so they never keep the app running on their own.
  *
  * @param check - Starts one background check.
- * @param intervalMs - How long to wait between checks.
+ * @param activity - What the updater is doing right now.
  */
-export function startBackgroundChecks(check: () => void, intervalMs: number): void {
+export function startBackgroundChecks(check: () => void, activity: () => UpdaterActivity): void {
   whenLoginShellAnswers(() => {
     const inherited = readDesktopEnv();
     if (
@@ -57,7 +82,26 @@ export function startBackgroundChecks(check: () => void, intervalMs: number): vo
       );
       return;
     }
+
+    let lastCheckAt = Date.now();
     check();
-    setInterval(check, intervalMs).unref();
+
+    const checkIfDue = (): void => {
+      const now = activity();
+      if (now === 'busy') return;
+      const gap = now === 'staged' ? STAGED_GAP_MS : MIN_GAP_MS;
+      if (Date.now() - lastCheckAt < gap) return;
+      lastCheckAt = Date.now();
+      check();
+    };
+    const checkOnReturn = (): void => {
+      if (activity() === 'idle') checkIfDue();
+    };
+
+    setInterval(checkIfDue, CHECK_INTERVAL_MS).unref();
+    app.on('browser-window-focus', checkOnReturn);
+    powerMonitor.on('resume', () => {
+      setTimeout(checkOnReturn, WAKE_DELAY_MS).unref();
+    });
   });
 }
