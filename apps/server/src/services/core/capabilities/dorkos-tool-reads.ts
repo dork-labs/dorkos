@@ -284,6 +284,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.list_secrets': anyListed,
   'extensions.list_settings': anyListed,
   'extensions.list_decisions': anyRow('decisions'),
+  'extensions.list_inbox_decisions': (returned) =>
+    anyRow('decisions')(returned) || anyRow('offers')(returned),
   'extensions.get_project_settings': anyStoredValue,
   'extensions.get_data': anythingSaved,
   'extensions.get_prefs': anythingSaved,

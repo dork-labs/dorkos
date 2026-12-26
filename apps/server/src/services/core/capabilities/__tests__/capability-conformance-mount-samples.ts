@@ -71,6 +71,7 @@ export function conformanceMountMoveSamples(
     'extensions.list_secrets': { id: 'conformance-ext' },
     'extensions.list_settings': { id: 'conformance-ext' },
     'extensions.list_decisions': { id: 'conformance-ext' },
+    'extensions.list_inbox_decisions': {},
     'extensions.get_project_settings': {
       id: 'conformance-ext',
       project: '/made-up/conformance-project',

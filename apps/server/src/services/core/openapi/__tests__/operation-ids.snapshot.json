@@ -210,7 +210,7 @@
   "GET /api/documents/index": "documents.list_docs",
   "GET /api/documents/lookup": "documents.find_doc",
   "GET /api/events": "events.get",
-  "GET /api/extension-decisions": "extensionDecisions.get",
+  "GET /api/extension-decisions": "extensions.list_inbox_decisions",
   "GET /api/extensions": "extensions.list",
   "GET /api/extensions/approval-sets": "extensions.list_approval_sets",
   "GET /api/extensions/media/{ticket}": "extensions.getMedia",

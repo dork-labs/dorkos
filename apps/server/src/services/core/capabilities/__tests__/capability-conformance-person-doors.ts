@@ -21,6 +21,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'agentHomeDeps'
   | 'connectionOwnerDeps'
   | 'extensionPersonDeps'
+  | 'extensionDecisionListDeps'
   | 'programDeps'
   | 'notificationReadDeps'
   | 'pushDoorDeps'
@@ -78,6 +79,8 @@ export const conformancePersonDoorDeps: Pick<
     // Its saved data: no mini app is installed, so each read answers not found.
     dorkHome: '/made-up/conformance-home',
   },
+  // `/api/extension-decisions`: no extension system runs, so there is nothing to wait for.
+  extensionDecisionListDeps: {},
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).
   connectionOwnerDeps: {} as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
