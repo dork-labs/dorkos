@@ -5,8 +5,8 @@
  * yes or no.
  *
  * - `GET /api/approvals/pending` — approvals still waiting on a person, a page at a time
- * - `GET /api/approvals/:id/full-detail` — the full list behind a pending
- *   Marketplace summary card (DOR-3070), as readable as the card itself
+ * - `GET /api/approvals/:id/full-detail`, the full list behind a pending Marketplace
+ *   summary card, is `approvals.get_full_detail` on the capability mount (DOR-4978)
  * - `POST /api/approvals/:id/decision` — `{ answer: 'once' | 'always' }` allows
  *   the requested action; `{ answer: 'deny', reason? }` refuses it
  * - `POST /api/approvals/:id/dismiss-suggestion` — "Not now" on the card's
@@ -542,15 +542,7 @@ export function createApprovalsRoutes(
     });
   });
 
-  // GET /:id/full-detail -- the full list behind a Marketplace summary card.
-  // Open like `/pending`: it is the same card's text, swept the same way.
-  router.get('/:id/full-detail', (c) => {
-    const text = approvals.fullDetail(c.req.param('id'));
-    if (text === undefined) {
-      return problem(c, 'not_found', { detail: 'No waiting card has a full list.' });
-    }
-    return c.json({ text });
-  });
+  // GET /:id/full-detail is `approvals.get_full_detail` on the capability mount (DOR-4978).
 
   /** A yes, once or from now on, for a caller the person bars already let through. */
   const grant = async (c: DecisionContext, authority: Person, answer: ApprovalAnswer) => {

@@ -87,6 +87,12 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
     out: 'the app’s merge path, which has never asked; an agent’s own merge is `rooms.merge`, held above',
   },
   'rooms.update_canvas_diff': { out: 'a person’s route; writes their reviewed file, no room line' },
+  // A person's writes to a room's files: an agent is refused each before anything is written.
+  'rooms.save_file': { out: 'a person’s route; an agent is refused' },
+  'rooms.update_file': { out: 'a person’s route; an agent is refused' },
+  'rooms.delete_file': { out: 'a person’s route; an agent is refused' },
+  'rooms.create_file_from_attachment': { out: 'a person’s route; an agent is refused' },
+  'rooms.repair_files': { out: 'the owner’s route; an agent is refused' },
   'relay.create_binding': { out: 'asks in every marked turn already (`binding_create`)' },
   'relay.update_binding': { out: 'may only narrow a chat route; a widening is refused' },
   'relay.widen_binding': { out: 'only the person widens a chat route' },

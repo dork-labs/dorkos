@@ -1,8 +1,7 @@
 /**
- * The host's own settings in the API document: the person's own tunnel's status and the
- * settings read. These entries
- * describe what the hand routes answer today; they validate nothing (the
- * routes in `routes/` do).
+ * The host's own settings in the API document: the settings read. This entry
+ * describes what the hand route answers today; it validates nothing (the
+ * route in `routes/` does).
  *
  * A front-door write that can wait for "Confirm it's you" gets its 428 from
  * `HELD_WRITES` (`services/core/auth/step-up/front-door-openapi.ts`), not here.
@@ -11,12 +10,7 @@
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  AuthRequiredBodySchema,
-  ServerConfigSchema,
-  TunnelStatusSchema,
-} from '@dorkos/shared/schemas';
-import { problemResponse as error } from '../problem-openapi.js';
+import { AuthRequiredBodySchema, ServerConfigSchema } from '@dorkos/shared/schemas';
 
 /** The login gate's answer to a read with no sign-in or key. */
 const READ_401 = {
@@ -25,26 +19,6 @@ const READ_401 = {
 };
 
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
-
-/** The person's own tunnel's status. Turning it off is `tunnel.close_tunnel`. */
-function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/tunnel/status',
-    tags: ['Access'],
-    summary: 'Read your own tunnel’s status',
-    description:
-      'Whether your own tunnel is on, connected or reconnecting, its public address, and ' +
-      'which kind of forwarding runs. The person, or a program holding one of their keys, may ' +
-      'read it; a caller presenting an agent identity may not. Live changes arrive on ' +
-      '`GET /api/events` as `tunnel_status`, to the same callers.',
-    responses: {
-      200: { description: 'The tunnel’s status', ...json(TunnelStatusSchema) },
-      401: READ_401,
-      403: error('The caller presents an agent identity (`person_only`)'),
-    },
-  });
-}
 
 /** The settings read. */
 function registerSettingsReadsOpenApi(registry: OpenAPIRegistry): void {
@@ -76,11 +50,10 @@ function registerSettingsReadsOpenApi(registry: OpenAPIRegistry): void {
 }
 
 /**
- * Register the host settings routes: the own tunnel's status and the settings read.
+ * Register the host settings routes: the settings read.
  *
  * @param registry - The server's OpenAPI registry.
  */
 export function registerHostSettingsOpenApi(registry: OpenAPIRegistry): void {
-  registerTunnelOpenApi(registry);
   registerSettingsReadsOpenApi(registry);
 }

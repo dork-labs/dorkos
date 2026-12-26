@@ -9,8 +9,8 @@
  * surfaces an agent reads them without the working folder a dev-linked
  * package runs from (`marketplace-reader.ts`). The dev links name a person's
  * working folders on this computer, and no tool or command an agent runs
- * reads them, so only a person does (`http.audience: 'person'`). One package's detail (`GET /packages/{name}`)
- * stays by hand: its refusals carry `errors` and `codes` the mount cannot send.
+ * reads them, so only a person does (`http.audience: 'person'`). One package's detail
+ * (`GET /packages/{name}`) is in `marketplace-package-capability.ts`.
  *
  * @module services/marketplace/doors/marketplace-read-capabilities
  */

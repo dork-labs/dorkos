@@ -406,7 +406,9 @@ export class ChatReportBack {
     // read now, because the chat's next turn replaces them and a report can outlive it.
     const earlier = this.deferred.get(sessionId);
     this.deferred.delete(sessionId);
-    const marks = mergeMarks(this.marksOfTurn(sessionId), earlier?.marks ?? NO_MARKS);
+    const own = mergeMarks(this.marksOfTurn(sessionId), earlier?.marks ?? NO_MARKS);
+    // What its saved waits carried goes with it, also when it cannot be saved.
+    const marks = mergeMarks(own, carry?.marks ?? NO_MARKS);
     const why = untold?.what ?? (reason === 'failed' ? ended?.lastError?.message : undefined);
     const save = (key?: string) =>
       this.durable.save(sessionId, target, reason, marks, window, 'turn', why, key);

@@ -8,14 +8,21 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { V1_ROUTES } from '@dork-labs/cloud-api';
+import { createCloudApiClient } from '@dork-labs/cloud-api/client';
+
 import { INSTANCE_ID_FILENAME } from '../../../../lib/instance-id.js';
 import {
+  accountLinkHeldUntilNextLink,
   completeAccountLink,
   getOrCreateTelemetryId,
   noteLinkCarriesTelemetryId,
   resetTelemetryIdForTests,
-  trackTelemetrySend,
+  sendUnderTelemetryId,
+  telemetryIdLinkedAs,
 } from '../../../../lib/identity/telemetry-id.js';
+import { resolveLinkTelemetryInstanceId } from '../../../core/auth/link-telemetry.js';
+import { askAccountToForget } from '../../../core/cloud/analytics-forget.js';
 import { forgetInstall, forgetInstallStatus, type ForgetInstallDeps } from '../forget-install.js';
 
 const INSTALL_ID = '11111111-2222-4333-8444-555555555555';
@@ -31,8 +38,10 @@ function answering(status: number, body: unknown) {
 function depsWith(overrides: Partial<ForgetInstallDeps> = {}): ForgetInstallDeps {
   return {
     dorkHome,
-    isLinked: () => false,
+    linkState: () => 'none',
     hasLinkHistory: () => false,
+    askAccount: vi.fn(async () => 'unreachable' as const),
+    linkSendsId: () => true,
     audit: vi.fn(),
     available: true,
     fetchImpl: answering(202, { accepted: true }),
@@ -106,35 +115,36 @@ describe('forgetInstall', () => {
     expect(deps.fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('sends nothing for a computer linked now', async () => {
-    const deps = depsWith({ isLinked: () => true });
-    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+  it('sends nothing while a link waits for approval', async () => {
+    const deps = depsWith({ linkState: () => 'linking' });
+    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linking' });
     expect(deps.fetchImpl).not.toHaveBeenCalled();
+    expect(deps.askAccount).not.toHaveBeenCalled();
   });
 
-  it('counts a link it cannot read yet as linked', async () => {
+  it('counts a link it cannot read yet as linked, so dorkos.ai is never asked', async () => {
     const deps = depsWith({
-      isLinked: () => {
+      linkState: () => {
         throw new Error('not set up');
       },
     });
-    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'unreachable' });
     expect(deps.fetchImpl).not.toHaveBeenCalled();
   });
 
   it('sends nothing for an id that went into a completed link, even after unlinking', async () => {
     await completeAccountLink(dorkHome, await getOrCreateTelemetryId(dorkHome));
     const deps = depsWith({ hasLinkHistory: () => true });
-    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'was_linked' });
     expect(deps.fetchImpl).not.toHaveBeenCalled();
-    expect((await forgetInstallStatus(deps)).linked).toBe(true);
+    expect((await forgetInstallStatus(deps)).account).toBe('was_linked');
   });
 
   it('sends nothing for a once-linked computer still on the install id it was seeded from', async () => {
     // Linked before this id existed: that link carried the install id.
     const deps = depsWith({ hasLinkHistory: () => true });
     expect(await getOrCreateTelemetryId(dorkHome)).toBe(INSTALL_ID);
-    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'was_linked' });
     expect(deps.fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -154,7 +164,7 @@ describe('forgetInstall', () => {
       // Only the completed link's marker is left. Fails if completion does not write it.
       await fs.rm(path.join(dorkHome, 'telemetry-id.sent'), { force: true });
       const deps = depsWith({ hasLinkHistory: () => true });
-      expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+      expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'was_linked' });
       expect(deps.fetchImpl).not.toHaveBeenCalled();
     });
 
@@ -163,7 +173,7 @@ describe('forgetInstall', () => {
       // dorkos.ai may have merged it on approval. Fails if only a completed link counts here.
       await noteLinkCarriesTelemetryId(dorkHome, id);
       const deps = depsWith({ hasLinkHistory: () => true });
-      expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'linked' });
+      expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'was_linked' });
       expect(deps.fetchImpl).not.toHaveBeenCalled();
     });
   });
@@ -175,7 +185,8 @@ describe('forgetInstall', () => {
 
   it('waits for a send already under way before asking dorkos.ai', async () => {
     let finishSend!: () => void;
-    trackTelemetrySend(new Promise<void>((resolve) => (finishSend = resolve)));
+    const id = await getOrCreateTelemetryId(dorkHome);
+    void sendUnderTelemetryId(id, () => new Promise<void>((resolve) => (finishSend = resolve)));
     const deps = depsWith();
 
     const forgetting = forgetInstall(deps);
@@ -198,4 +209,215 @@ describe('forgetInstall', () => {
     expect(a).toEqual(b);
     expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('forgetInstall on a computer linked to an account (DOR-5797)', () => {
+  const KEY = 'made-up-link-key';
+  const PROBLEM = { type: 'about:blank', title: 'No', status: 0, code: 'internal' };
+
+  /** Deps whose account side answers over the real contract client, on a faked network. */
+  function linkedDeps(fetchAccount: (input: string, init?: RequestInit) => Promise<Response>) {
+    const client = createCloudApiClient({
+      baseUrl: 'https://account.example',
+      token: KEY,
+      fetch: fetchAccount,
+    });
+    return depsWith({
+      linkState: () => 'linked',
+      hasLinkHistory: () => true,
+      askAccount: (id, signal) => askAccountToForget({ client, isCurrent: () => true }, id, signal),
+    });
+  }
+
+  const taken = (status: 'requested' | 'not_linked') =>
+    answering(202, { status, requestedAt: '2026-12-25T10:00:00.000Z' });
+
+  /** The id in use, joined to the account by a completed link. */
+  async function linkedId(): Promise<string> {
+    const id = await getOrCreateTelemetryId(dorkHome);
+    await noteLinkCarriesTelemetryId(dorkHome, id);
+    await completeAccountLink(dorkHome, id);
+    return id;
+  }
+
+  /** The id a fresh start would read from disk. */
+  async function idAfterRestart(): Promise<string> {
+    resetTelemetryIdForTests();
+    return getOrCreateTelemetryId(dorkHome);
+  }
+
+  it('changes the id once the request is taken, asking only the account, with this computer’s key', async () => {
+    const before = await linkedId();
+    const account = vi.fn(taken('requested'));
+    const deps = linkedDeps(account);
+
+    expect(await forgetInstall(deps)).toEqual({
+      ok: true,
+      forgottenAt: '2026-12-18T15:00:00.000Z',
+    });
+
+    expect(deps.fetchImpl).not.toHaveBeenCalled();
+    expect(account).toHaveBeenCalledTimes(1);
+    const [url, init] = account.mock.calls[0] as unknown as [string, RequestInit];
+    expect(new URL(url).pathname).toBe(V1_ROUTES.instancesAnalyticsForget);
+    expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${KEY}`);
+    expect(JSON.parse(String(init.body))).toEqual({ telemetryInstanceId: before });
+    const audited = JSON.stringify(vi.mocked(deps.audit).mock.calls);
+    expect(audited).toContain('telemetry.install-forgotten');
+    expect(audited).not.toContain(before);
+
+    // The new id joined no account, and the app says the tie waits for the next link.
+    const after = await idAfterRestart();
+    expect(after).not.toBe(before);
+    expect(await telemetryIdLinkedAs(dorkHome, after)).toBe(false);
+    expect(await accountLinkHeldUntilNextLink(dorkHome)).toBe(true);
+  });
+
+  it.each([
+    ['not_linked', taken('not_linked'), 'not_linked'],
+    ['404', answering(404, { error: 'no such route' }), 'unavailable'],
+    [
+      '429',
+      answering(429, { ...PROBLEM, status: 429, code: 'rate_limited', retryAfterMs: 60_000 }),
+      'rate_limited',
+    ],
+    ['400', answering(400, { ...PROBLEM, status: 400, code: 'malformed_request' }), 'unreachable'],
+    ['401', answering(401, { ...PROBLEM, status: 401, code: 'unauthenticated' }), 'key_refused'],
+    ['500', answering(500, 'boom'), 'unreachable'],
+    ['a body off the contract', answering(202, { status: 'maybe' }), 'unreachable'],
+    ['offline', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))), 'unreachable'],
+  ] as const)(
+    'keeps the id on %s, and never asks dorkos.ai instead',
+    async (_label, fetchAccount, reason) => {
+      const before = await linkedId();
+      const deps = linkedDeps(fetchAccount);
+
+      expect(await forgetInstall(deps)).toEqual({ ok: false, reason });
+
+      expect(fetchAccount).toHaveBeenCalledTimes(1);
+      expect(deps.fetchImpl).not.toHaveBeenCalled();
+      expect(deps.audit).not.toHaveBeenCalled();
+      expect(await idAfterRestart()).toBe(before);
+      expect((await forgetInstallStatus(deps)).forgottenAt).toBeNull();
+      expect(await accountLinkHeldUntilNextLink(dorkHome)).toBe(false);
+      // Nothing staged is left behind.
+      const left = await fs.readdir(dorkHome);
+      expect(left.filter((name) => /\.(next|tmp)$/.test(name))).toEqual([]);
+    }
+  );
+
+  it('keeps the old id, and can still forget, when the app stops before the answer', async () => {
+    const before = await linkedId();
+    // The app that stops runs on its own copy of the modules, so its unfinished forget ends with it.
+    vi.resetModules();
+    const stopped = await import('../forget-install.js');
+    let asked!: () => void;
+    const asking = new Promise<void>((resolve) => (asked = resolve));
+    const askAccount = () => {
+      asked();
+      return new Promise<never>(() => {});
+    };
+    void stopped.forgetInstall({ ...linkedDeps(taken('requested')), askAccount });
+    await asking;
+
+    // The next start knows only what is on disk.
+    expect(await idAfterRestart()).toBe(before);
+    const account = vi.fn(taken('requested'));
+    expect((await forgetInstall(linkedDeps(account))).ok).toBe(true);
+    const [, init] = account.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ telemetryInstanceId: before });
+    expect(await idAfterRestart()).not.toBe(before);
+  });
+
+  it('asks nobody about an id that joined no account, as right after a forget', async () => {
+    await linkedId();
+    const account = vi.fn(taken('requested'));
+    const deps = linkedDeps(account);
+    expect((await forgetInstall(deps)).ok).toBe(true);
+    const after = await getOrCreateTelemetryId(dorkHome);
+
+    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'not_tied' });
+    expect(account).toHaveBeenCalledTimes(1);
+    expect(deps.fetchImpl).not.toHaveBeenCalled();
+    expect(await getOrCreateTelemetryId(dorkHome)).toBe(after);
+  });
+
+  it('gives a link started while it asks the new id, never the forgotten one', async () => {
+    const before = await linkedId();
+    let linking!: Promise<string | undefined>;
+    const deps = linkedDeps(async () => {
+      linking = resolveLinkTelemetryInstanceId({ linkAnalyticsToAccount: true, dorkHome, env: {} });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return taken('requested')();
+    });
+    expect((await forgetInstall(deps)).ok).toBe(true);
+
+    const carried = await linking;
+    expect(carried).not.toBe(before);
+    expect(carried).toBe(await getOrCreateTelemetryId(dorkHome));
+    // That link lifts the hold the forget left.
+    await completeAccountLink(dorkHome, carried);
+    expect(await accountLinkHeldUntilNextLink(dorkHome)).toBe(false);
+  });
+
+  it('waits for a send under way, and asks nothing if a link started meanwhile', async () => {
+    const before = await linkedId();
+    let finishSend!: () => void;
+    void sendUnderTelemetryId(before, () => new Promise<void>((resolve) => (finishSend = resolve)));
+    const account = vi.fn(taken('requested'));
+    let state: 'linked' | 'linking' = 'linked';
+    const forgetting = forgetInstall({ ...linkedDeps(account), linkState: () => state });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(account).not.toHaveBeenCalled();
+
+    state = 'linking';
+    finishSend();
+    expect(await forgetting).toEqual({ ok: false, reason: 'linking' });
+    expect(account).not.toHaveBeenCalled();
+    expect(await idAfterRestart()).toBe(before);
+  });
+
+  it('says it was linked once when the refused key is already gone', async () => {
+    const before = await linkedId();
+    let state: 'linked' | 'none' = 'linked';
+    const deps = linkedDeps(async () => {
+      state = 'none';
+      return answering(401, { ...PROBLEM, status: 401, code: 'unauthenticated' })();
+    });
+    expect(await forgetInstall({ ...deps, linkState: () => state })).toEqual({
+      ok: false,
+      reason: 'was_linked',
+    });
+    expect(await idAfterRestart()).toBe(before);
+  });
+
+  it('says to turn sharing on first when linking again would send no id', async () => {
+    await linkedId();
+    const deps = { ...linkedDeps(taken('not_linked')), linkSendsId: () => false };
+    expect(await forgetInstall(deps)).toEqual({ ok: false, reason: 'not_linked_sharing_off' });
+  });
+
+  it.each([
+    ['drops', 'requested', 0],
+    ['delivers', 'not_linked', 1],
+  ] as const)(
+    '%s a send started while it asks, once the answer is %s',
+    async (_verb, status, sends) => {
+      const before = await linkedId();
+      const send = vi.fn(async () => undefined);
+      let waiting!: Promise<void>;
+      const deps = linkedDeps(async () => {
+        waiting = sendUnderTelemetryId(before, send);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        // Nothing leaves under the old id while the account side is deciding.
+        expect(send).not.toHaveBeenCalled();
+        return taken(status)();
+      });
+
+      await forgetInstall(deps);
+      await waiting;
+
+      expect(send).toHaveBeenCalledTimes(sends);
+    }
+  );
 });

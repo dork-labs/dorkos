@@ -31,8 +31,9 @@ export const TelemetryAccountLinkSchema = z
     /** The stored `telemetry.linkAnalyticsToAccount`, or `null` when none is stored. */
     linkAnalyticsToAccount: z.boolean().nullable(),
     /**
-     * True when this computer is linked now and a yes given in Settings waits for its next
-     * link: until then its usage data is not tied to the account.
+     * True when this computer is linked now and the tie waits for its next link, after a yes
+     * given in Settings or after "Forget this install": until then its usage data is not tied
+     * to the account.
      */
     waitingForLink: z.boolean(),
   })

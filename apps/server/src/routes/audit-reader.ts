@@ -66,21 +66,3 @@ export function canReadSession(request: ReaderFacts, sessionId: string): boolean
 export function sessionNotFoundProblem(c: Context): Response {
   return problem(c, 'session_not_found', { detail: 'No chat with that id.' });
 }
-
-/**
- * The sessions in a list this caller may read, in order.
- *
- * @param request - The request's facts (`http/request-facts.ts`).
- * @param sessions - The list.
- */
-export function readableSessions<T extends { id: string }>(
-  request: ReaderFacts,
-  sessions: T[]
-): T[] {
-  const reader = readerOfRequest(request);
-  const readable = readableSessionIds(
-    reader,
-    sessions.map((session) => session.id)
-  );
-  return sessions.filter((session) => readable.has(session.id));
-}

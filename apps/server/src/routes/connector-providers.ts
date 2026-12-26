@@ -1,20 +1,17 @@
 /**
- * Connector provider credential + status routes (connector-completion spec
- * §Detailed Design 1) — the write path that makes the credential-gated
- * providers reachable without a restart.
+ * Saving a connector provider's key (connector-completion spec §Detailed
+ * Design 1) — the write that makes the credential-gated providers reachable
+ * without a restart.
  *
- * - `PUT    /api/connectors/providers/:provider/credential` — store the vendor
+ * - `PUT /api/connectors/providers/:provider/credential` — store the vendor
  *   key (body `{ secret }`), reload the provider live, return the fresh status.
- * - `DELETE /api/connectors/providers/:provider/credential` — remove the key
- *   (idempotent), reload, return the fresh status.
  *
- * Saving or removing a key is the owner's alone: never an agent, and with
- * login on never another signed-in account (DOR-2678). Once an owner exists,
- * saving one also waits for them to confirm it's them; removing one stays
- * immediate (DOR-4355). Reading the statuses stays open, as
+ * Saving a key is the owner's alone: never an agent, and with login on never
+ * another signed-in account (DOR-2678). Once an owner exists, it also waits for
+ * them to confirm it's them (DOR-4355). Removing one, which stays immediate, and
+ * reading the statuses are `connectors.remove_provider_key` and
  * `connectors.list_providers` on the capability mount
- * (`services/connectors/provider-keys/provider-key-capabilities.ts`, DOR-4978);
- * they carry no secret.
+ * (`services/connectors/provider-keys/provider-key-capabilities.ts`, DOR-4978).
  *
  * SECURITY: mirrors `storeRuntimeCredential` (`services/runtimes/connect/
  * credentials.ts`, DOR-280): the secret goes straight into the encrypted
@@ -125,22 +122,6 @@ export function createConnectorProvidersRoutes(deps: ConnectorProvidersRouterDep
         }
       },
     });
-  });
-
-  router.delete('/:provider/credential', async (c) => {
-    const refused = keyChangeRefusal(c);
-    if (refused) return refused;
-    const provider = c.req.param('provider');
-    const credentialName = bootstrapper.credentialNameFor(provider);
-    if (!credentialName) {
-      return problem(c, 'invalid_request', {
-        detail: 'DorkOS doesn’t use a key of this kind. Nothing was removed.',
-      });
-    }
-    // Idempotent: the store's delete is safe when the name is absent, and the
-    // reload simply reports unconfigured — a missing key still answers 200.
-    await credentialStore.delete(credentialName);
-    return c.json(await bootstrapper.reload(provider));
   });
 
   return router;

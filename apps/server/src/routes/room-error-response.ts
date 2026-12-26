@@ -19,10 +19,15 @@ import {
   type AuthorRecord,
   type RoomErrorCode,
 } from '../services/rooms/index.js';
+import {
+  RoomFileChangedError,
+  RoomWriteRefusal,
+} from '../services/rooms/repo/room-write-refusals.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { logger } from '../lib/logger.js';
 import { problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import { PROBLEM_CODES, type Problem, type ProblemCode } from '@dorkos/shared/problem';
+import { ROOM_FILE_CHANGED_CODE } from '@dorkos/shared/room-files';
 import type { Context } from 'hono';
 
 /**
@@ -256,6 +261,15 @@ export function roomErrorProblem(
   context: string,
   ownerAsking: () => boolean
 ): Problem {
+  // A file write on the capability mount refuses inside a wrapper whose message is only the code.
+  if (err instanceof RoomWriteRefusal) return roomErrorProblem(err.refusal, context, ownerAsking);
+  if (err instanceof RoomFileChangedError) {
+    // The one refusal the client acts on: it draws the reload / keep-mine choice from `conflict`.
+    return problemBody(ROOM_FILE_CHANGED_CODE, {
+      detail: err.message,
+      extensions: { conflict: err.conflict },
+    });
+  }
   if (err instanceof DocumentFileSaveCloseBlockedError) {
     // The room code is `CANVAS_UNAVAILABLE` for the agent tools; over HTTP it
     // is a conflict that names the recovery the client has to run.

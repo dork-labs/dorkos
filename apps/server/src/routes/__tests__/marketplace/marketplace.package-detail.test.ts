@@ -7,7 +7,21 @@
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { InvalidPackageError } from '../../../services/marketplace/installer/errors.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { listeningServer } from '@dorkos/test-utils/listening-server';
+import request from '@dorkos/test-utils/supertest';
+import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { composeRegistry } from '../../../services/core/capabilities/index.js';
+import { marketplaceDoorsDomain } from '../../../services/marketplace/doors/marketplace-door-capabilities.js';
+import type { MarketplaceMcpDeps } from '../../../services/marketplace-mcp/marketplace-mcp-tools.js';
+import { createCapabilitiesInvokeRoutes } from '../../capabilities-invoke.js';
+import { BoundaryError } from '../../../lib/boundary.js';
+import { MarketplaceNotFoundError } from '../../../services/marketplace/package-resolver.js';
+import { GitRemoteUnreachableError } from '../../../services/marketplace/lib/git/git-tree.js';
+import {
+  InvalidPackageError,
+  NEEDS_NEWER_DORKOS,
+} from '../../../services/marketplace/installer/errors.js';
 import {
   InvalidPackageNameError,
   PathEscapeError,
@@ -39,6 +53,29 @@ function staged(files: Record<string, string> = {}): string {
 }
 
 const detail = () => h.get('/packages/sample-plugin');
+
+// The capability's other door, over whichever installer the running test has.
+const marketplaceDeps = {
+  get installer() {
+    return h.installer;
+  },
+} as unknown as MarketplaceMcpDeps;
+const invokeServer = listeningServer(
+  honoGroupListener([
+    {
+      path: '/api/capabilities',
+      routes: createCapabilitiesInvokeRoutes(
+        composeRegistry([marketplaceDoorsDomain], { logger: noopLogger, marketplaceDeps })
+      ),
+    },
+  ])
+);
+
+/** Read the same package through `/invoke`. */
+const invoked = () =>
+  request(invokeServer)
+    .post('/api/capabilities/marketplace.read_package/invoke')
+    .send({ name: 'sample-plugin' });
 
 describe('GET /packages/:name', () => {
   it('returns manifest, packagePath and the content hash an approval binds', async () => {
@@ -114,6 +151,72 @@ describe('GET /packages/:name', () => {
     expect(res.body.errors).toEqual(['bad manifest']);
   });
 
+  // The mount rebuilds the marketplace's own problem (DOR-4978): each status, sentence and
+  // member the page reads arrives whole.
+  it.each([
+    [
+      new InvalidPackageError(['Needs DorkOS 9.9.9. This is 1.0.0.'], [NEEDS_NEWER_DORKOS]),
+      {
+        status: 400,
+        code: 'invalid_request',
+        detail: 'Needs DorkOS 9.9.9. This is 1.0.0.',
+        errors: ['Needs DorkOS 9.9.9. This is 1.0.0.'],
+        codes: [NEEDS_NEWER_DORKOS],
+      },
+    ],
+    [
+      new BoundaryError('/made-up/outside', 'OUTSIDE_BOUNDARY'),
+      { status: 403, code: 'outside_boundary', detail: 'Pick a folder DorkOS may use.' },
+    ],
+    [
+      new MarketplaceNotFoundError('made-up'),
+      {
+        status: 404,
+        code: 'not_found',
+        detail: "That marketplace isn't configured. Add it first.",
+      },
+    ],
+    [
+      new GitRemoteUnreachableError('https://example.test/made-up.git', 'refused'),
+      {
+        status: 502,
+        code: 'upstream_unavailable',
+        detail: "Couldn't reach the package's repository. Try again.",
+      },
+    ],
+    [
+      new Error('/made-up/home/path'),
+      {
+        status: 500,
+        code: 'internal_error',
+        detail: 'Something went wrong on the DorkOS side. Try again.',
+      },
+    ],
+  ])('answers %s as the marketplace words it', async (err, problem) => {
+    h.installer.preview.mockRejectedValue(err);
+    const res = await detail();
+    expect(res.status).toBe(problem.status);
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    const { type: _type, title: _title, ...said } = res.body;
+    expect(said).toEqual(problem);
+    const other = await invoked();
+    expect([other.status, other.body]).toEqual([res.status, res.body]);
+  });
+
+  it('answers the same detail through invoke', async () => {
+    staged({ 'README.md': '# Hi' });
+    const [rest, other] = [await detail(), await invoked()];
+    expect([rest.status, other.status]).toEqual([200, 200]);
+    expect(other.body).toEqual(rest.body);
+  });
+
+  it('refuses a repeated marketplace before anything is fetched', async () => {
+    const res = await h.get('/packages/sample-plugin?marketplace=a&marketplace=b');
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.issues.fieldErrors)).toEqual(['marketplace']);
+    expect(h.installer.preview).not.toHaveBeenCalled();
+  });
+
   it('returns 400 when the installer refuses the marketplace address (DOR-1710)', async () => {
     // A preview runs before any consent, so this is the ungated way in for an
     // address that reached `marketplaces.json` some other way.
@@ -134,6 +237,12 @@ describe('GET /packages/:name', () => {
 
 describe('POST /packages/:name/previews', () => {
   const preview = (body: object = {}) => h.post('/packages/sample-plugin/previews', body);
+
+  it('refuses a request with no body, and previews nothing', async () => {
+    const res = await request(h.server).post('/api/marketplace/packages/sample-plugin/previews');
+    expect([res.status, res.body.code]).toEqual([400, 'invalid_request']);
+    expect(h.installer.preview).not.toHaveBeenCalled();
+  });
 
   it('returns the preview, and what an install is held to', async () => {
     const pkgDir = staged({ 'run.sh': 'echo hi' });

@@ -301,8 +301,8 @@ describe('unclaimed-chats router', () => {
 
   it('claim 404s for an unknown chat id, whatever the body holds', async () => {
     const path = '/api/relay/unclaimed-chats/does-not-exist/binding';
-    for (const agentId of ['agent-a', 7]) {
-      const res = await request(app).post(path).send({ agentId });
+    for (const body of [{ agentId: 'agent-a' }, { agentId: 7 }, [], [{ agentId: 'agent-a' }]]) {
+      const res = await request(app).post(path).send(body);
       expect(res.status).toBe(404);
       expect(res.body.detail).toBe('That chat isn’t waiting to be claimed.');
     }

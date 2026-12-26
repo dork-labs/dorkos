@@ -1,9 +1,10 @@
 /**
  * A room's JSON reads on the capability mount (DOR-4978), as one domain the
  * registry composes beside `roomsDomain`: the room reads, its files and its
- * canvas, putting a reviewed file back beside the review's read, opening a canvas
- * document's discussion and merging an agent's work. Each was a
- * hand route under `/api/rooms` and takes the room routes' own caller.
+ * canvas, a person's writes to those files, putting a reviewed file back beside
+ * the review's read, opening a canvas document's discussion and merging an
+ * agent's work. Each was a hand route under `/api/rooms` and takes the room
+ * routes' own caller.
  *
  * @module services/rooms/doors
  */
@@ -11,13 +12,14 @@ import type { CapabilityDomain } from '../../core/capabilities/capability-defini
 import { roomsDomain } from '../room-capabilities.js';
 import { roomReadDoors } from './room-read-doors.js';
 import { roomFileReadDoors } from './room-file-read-doors.js';
+import { roomFileWriteDoors } from './room-file-write-doors.js';
 import { roomCanvasReadDoors } from './room-canvas-read-doors.js';
 import { roomCanvasDiffWriteDoor } from './room-canvas-diff-write-door.js';
 import { roomCanvasThreadDoor } from './room-canvas-thread-door.js';
 import { roomMergeDoor } from './room-merge-door.js';
 
 /**
- * The room reads on their REST paths, wherever the rooms domain is composed.
+ * The room reads and file writes on their REST paths, wherever the rooms domain is composed.
  *
  * @internal Exported for testing; boot composes it through {@link ROOM_DOMAINS}.
  */
@@ -26,6 +28,7 @@ export const roomReadDoorsDomain: CapabilityDomain = {
   capabilities: [
     ...roomReadDoors,
     ...roomFileReadDoors,
+    ...roomFileWriteDoors,
     ...roomCanvasReadDoors,
     roomCanvasDiffWriteDoor,
     roomCanvasThreadDoor,

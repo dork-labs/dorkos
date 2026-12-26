@@ -68,6 +68,7 @@ function app(): Hono<ApiEnv> {
     extensionPersonDeps: {
       manager: manager as unknown as ExtensionManager,
       broadcastReloaded: () => undefined,
+      personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
       activity,
     },
   });
