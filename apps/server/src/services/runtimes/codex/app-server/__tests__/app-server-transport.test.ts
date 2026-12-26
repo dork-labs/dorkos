@@ -9,6 +9,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { StreamEventSchema } from '@dorkos/shared/schemas';
+import { loadCeilingMs } from '@dorkos/shared/test-budget';
 
 vi.mock('../../credits-launch.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../credits-launch.js')>()),
@@ -36,6 +37,9 @@ import { throwawayFolders } from '../../__tests__/throwaway-folders.js';
 import { rest, until } from '../../__tests__/turn-stream.js';
 import type { CreditsRelay } from '../../../../core/cloud/credits-relay.js';
 import { env } from '../../../../../env.js';
+
+// Real folders and a pretend process: a busy runner can spend the default 5 s.
+vi.setConfig({ testTimeout: loadCeilingMs(5_000) });
 
 type Harness = ReturnType<typeof makeAppServerHarness>;
 const harnesses: Harness[] = [];
@@ -1121,14 +1125,10 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
           agentFolders: [project, b],
         },
       };
+      const tools = { ...base.tools, filePolicy: policy };
       try {
         const events = await h.run(
-          h.request({
-            sessionId: 'b',
-            cwd: project,
-            settings: { permissionMode },
-            tools: { ...base.tools, filePolicy: policy },
-          })
+          h.request({ sessionId: 'b', cwd: project, settings: { permissionMode }, tools })
         );
         expect(events.some((event) => event.type === 'error')).toBe(false);
         expect(h.bindings).toHaveLength(1);
