@@ -25,10 +25,10 @@ import type { Problem } from '@dorkos/shared/problem';
 import { problemBody, type ProblemStatus } from '@dorkos/http-kit';
 import type { RequestFacts } from '../../http/request-facts.js';
 import {
-  personHereRefusal,
   readCallerAuthority,
   refuseFrontDoorChange,
   requireOperatorCookieUnderLogin,
+  requirePersonAtThisComputer,
 } from '../caller-authority.js';
 import { logger } from '../logger.js';
 import { assessAccountOwner } from './account-owner-bar.js';
@@ -139,14 +139,14 @@ function refuseSignInChecks(facts: RequestFacts): Problem | undefined {
 
 /**
  * What the web may do here (`PATCH /api/session-relay/level`): the owner in person, refused
- * `operator_only` in two sentences, one for the place and one for everyone else. The place and
- * person halves run first and alone, so a hub's looser place rule never widens it.
+ * `operator_only` in two sentences, one for the place and one for everyone else. The hand route's
+ * own question runs first, so a hub's looser place rule never widens it.
  *
  * @param facts - The real inbound request's facts.
  * @returns The refusal's problem, or `undefined` when the caller may go on.
  */
 function refuseWebChatChange(facts: RequestFacts): Problem | undefined {
-  const refusal = personHereRefusal(facts);
+  const refusal = requirePersonAtThisComputer(facts);
   if (refusal === 'not-at-this-computer') {
     return problemBody('operator_only', { detail: 'Change this on the computer DorkOS runs on.' });
   }

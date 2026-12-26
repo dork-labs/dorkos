@@ -37,8 +37,8 @@ import {
   personConfirmedHash,
   type StepUpRequired,
 } from '../services/core/capabilities/index.js';
-import { stepUpBindingOf } from '../services/core/capabilities/context/hold-binding.js';
 import { holdConfirmFirst } from './capability-confirm-first.js';
+import { stepUpBindingOf } from './capability-hold-binding.js';
 import type { CallerBarCheck, CallerBarPasses } from './capability-person-bars.js';
 import { CONFIRM_ANOTHER_WAY, resultOf, runFrontDoorWrite } from './front-door-step-up.js';
 import { holdForStepUp } from './step-up-guard.js';

@@ -13,8 +13,6 @@
  *
  * @module services/core/capabilities/context/hold-binding
  */
-import type { StepUpActionInput } from '../../auth/step-up/step-up-holds.js';
-import { hashApprovalInput } from '../../approvals/approval-input-hash.js';
 
 /** What one hold is bound to. */
 export interface HoldBinding {
@@ -34,23 +32,4 @@ declare module '../declarations/step-up-hold.js' {
     /** What the ask worked out, which must read the same on the confirm. See {@link HoldBinding}. */
     readonly boundTo?: HoldBinding;
   }
-}
-
-/**
- * A statement's binding as the step-up store keeps it, or `undefined` for a statement bound to its
- * input alone.
- *
- * @param boundTo - What the statement named.
- */
-export function stepUpBindingOf(
-  boundTo: HoldBinding | undefined
-): StepUpActionInput['binding'] | undefined {
-  if (!boundTo) return undefined;
-  const { current, shownHash } = boundTo;
-  const worked = hashApprovalInput(boundTo.worked);
-  const hash = shownHash ?? worked;
-  return {
-    hash,
-    currentHash: () => (hashApprovalInput(current()) === worked ? hash : undefined),
-  };
 }
