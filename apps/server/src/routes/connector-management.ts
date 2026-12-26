@@ -12,13 +12,13 @@ import {
 } from '@dorkos/shared/connector-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { ConnectorGrantExclusionError } from '../services/connectors/access/grant-exclusions.js';
-import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
+import { honoRequestFacts } from '../http/request-facts.js';
+import { resolveReviewProgram, resolveReviewRequester } from '../lib/http/connector-program-bar.js';
+import { readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import {
   ConnectorManagementReviewError,
-  type ConnectorManagementReviewRequester,
   type ConnectorManagementReviewService,
 } from '../services/connectors/management-review-service.js';
-import type { ConnectorOwnerAuthority } from '../services/core/connections-lease/index.js';
 import { ConnectorReconciliationError } from '../services/connectors/reconciliation-service.js';
 import type { ConnectorRegistry } from '../services/connectors/registry.js';
 import { ConnectorAgentRequestError } from '../services/connectors/agent-request-service.js';
@@ -37,12 +37,7 @@ import { runFrontDoorWrite } from './front-door-step-up.js';
 import { PROGRAM_KEY_ROUTES as KEY } from '../services/connectors/principal/program-key-routes.js';
 import {
   migrationHealthGate,
-  ownerRefusal,
-  ownerUnverified,
-  presentsMachineSignal,
-  requestUser,
   resolveConnectorOperator,
-  untrustedOriginRefusal,
   type ConnectorOwnerBoundaryDeps,
 } from './connector-owner-boundary.js';
 
@@ -55,50 +50,6 @@ export interface ConnectorManagementRouterDeps extends ConnectorOwnerBoundaryDep
     ConnectorManagementReviewService,
     'create' | 'getProgramStatus' | 'resolve'
   >;
-}
-
-/** The 401 for a program that did not prove a verified API key. */
-function programKeyRequired(c: Context<ApiEnv>): Response {
-  return problem(c, 'unauthenticated', {
-    detail: 'Use a verified API key to ask for an account change.',
-  });
-}
-
-/**
- * Who is asking for a review: a program proving an API key, or the operator
- * at the app. Agents and approval-token holders are neither.
- *
- * @returns The requester, or the refusal to answer with.
- */
-async function resolveReviewRequester(
-  c: Context<ApiEnv>,
-  deps: ConnectorManagementRouterDeps
-): Promise<ConnectorManagementReviewRequester | Response> {
-  const originRefusal = untrustedOriginRefusal(c, deps);
-  if (originRefusal) return originRefusal;
-  if (presentsMachineSignal(c)) {
-    return ownerRefusal(
-      c,
-      'person_only',
-      'Agents and approval tokens can’t make account decisions.'
-    );
-  }
-  // The session gate verified any key in every posture (DOR-5313): a request
-  // that carries one and reaches here is the program it names.
-  const user = requestUser(c);
-  if (user?.credential === 'api-key') {
-    if (!user.credentialId) return programKeyRequired(c);
-    const owner = deps.resolveOwner(user);
-    if (!owner) return ownerUnverified(c);
-    return { kind: 'program', requesterId: user.credentialId, owner };
-  }
-  const owner = resolveConnectorOperator(c, deps);
-  if (owner instanceof Response) return owner;
-  return { kind: 'operator', requesterId: ownerId(owner), owner };
-}
-
-function ownerId(owner: ConnectorOwnerAuthority): string {
-  return owner.kind === 'user' ? owner.userId : owner.installationId;
 }
 
 /**
@@ -144,8 +95,10 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
   router.use(migrationHealthGate(deps.registry));
 
   router.post('/reviews', async (c) => {
-    const requester = await resolveReviewRequester(c, deps);
-    if (requester instanceof Response) return requester;
+    // Who is asking: a program proving an API key, or the operator at the app.
+    const outcome = resolveReviewRequester(honoRequestFacts(c), deps);
+    if (!outcome.ok) return sendProblem(c, outcome.problem);
+    const requester = outcome.caller;
     const input = ConnectorManagementReviewCreateRequestSchema.safeParse(
       readJsonBody(c, { emptyAs: {} })
     );
@@ -164,9 +117,9 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
   });
 
   router.on(KEY.programReview.method, KEY.programReview.path, async (c) => {
-    const requester = await resolveReviewRequester(c, deps);
-    if (requester instanceof Response) return requester;
-    if (requester.kind !== 'program') return programKeyRequired(c);
+    const outcome = resolveReviewProgram(honoRequestFacts(c), deps);
+    if (!outcome.ok) return sendProblem(c, outcome.problem);
+    const requester = outcome.caller;
     try {
       return c.json(deps.reviews.getProgramStatus(requester, c.req.param('reviewRequestId')));
     } catch (error) {

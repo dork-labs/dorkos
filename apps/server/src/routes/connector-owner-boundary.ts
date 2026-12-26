@@ -24,9 +24,6 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import {
   accountDecisionBar,
   accountDecisionSentence,
-  ACCOUNT_DECISION_SENTENCES,
-  fromForeignOrigin,
-  presentsMachineSignal as machineSignalIn,
   type AccountDecisionPolicy,
 } from '../lib/http/account-decision-bar.js';
 import type { RequestUser } from '../services/core/auth/session-gate.js';
@@ -61,41 +58,6 @@ export function ownerRefusal(
   detail: string
 ): Response {
   return problem(c, code, { detail });
-}
-
-/**
- * The 401 for a caller whose account owner DorkOS could not work out.
- *
- * @param c - The Hono context.
- * @returns The response.
- */
-export function ownerUnverified(c: Context<ApiEnv>): Response {
-  return problem(c, 'unauthenticated', { detail: ACCOUNT_DECISION_SENTENCES['owner-unknown'] });
-}
-
-/**
- * The refusal for a page on an origin this server does not serve, if it is one.
- *
- * @param c - The Hono context.
- * @param deps - The trusted-origin policy.
- * @returns The 403, or `undefined` when the origin is absent or trusted.
- */
-export function untrustedOriginRefusal(
-  c: Context<ApiEnv>,
-  deps: Pick<ConnectorOwnerBoundaryDeps, 'trustedOrigins'>
-): Response | undefined {
-  if (!fromForeignOrigin(honoRequestFacts(c), deps)) return undefined;
-  return ownerRefusal(c, 'origin_not_allowed', ACCOUNT_DECISION_SENTENCES['foreign-origin']);
-}
-
-/**
- * Whether the request carries an agent identity or an approval token: a
- * machine signal, never a person.
- *
- * @param c - The Hono context.
- */
-export function presentsMachineSignal(c: Context<ApiEnv>): boolean {
-  return machineSignalIn(honoRequestFacts(c));
 }
 
 /**

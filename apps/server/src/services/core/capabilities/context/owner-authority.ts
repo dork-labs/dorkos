@@ -83,6 +83,14 @@
  * run on the real inbound request (`lib/http/package-source-bar.ts`) and on a pass mints a
  * {@link PackageSourcePass}. Only that class opens this bar, and it opens no other.
  *
+ * ## `connector-program`: a program, at the connector doors made for one
+ *
+ * For `http.callerBar: 'connector-program'` the mount runs the check the connector routes for
+ * programs run on the real inbound request (`lib/http/connector-program-bar.ts`) and on a pass
+ * mints a `ConnectorProgramPass` (`connector-program-pass.ts`) for the one door the surface names;
+ * the handler reads the program it resolved as `context.connectorProgram`. Only that class opens
+ * this bar, and it opens no other.
+ *
  * ## `chat-turn`: the calling chat
  *
  * No pass from the mount: the registry runs the bar itself, from the verified
@@ -104,6 +112,7 @@ import type { CapabilityDefinition, CapabilityDeps } from '../capability-definit
 import { CapabilityToolError } from '../mcp-envelope.js';
 import { agentShellOf, type AgentShellFacts } from './agent-shell-bar.js';
 import { chatTurnOf, type ChatTurn } from './chat-turn-bar.js';
+import { connectorProgramFor, type ConnectorProgramCaller } from './connector-program-pass.js';
 import { assertProgramCaller } from './program-bar.js';
 import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
 import { assertDocumentActor } from './document-actor.js';
@@ -297,6 +306,7 @@ export interface CallerBarContext {
   readonly ownerAuthority?: Readonly<ConnectorOwnerAuthority>;
   readonly personBar?: PersonBarPass;
   readonly chatTurn?: ChatTurn;
+  readonly connectorProgram?: ConnectorProgramCaller;
 }
 
 /**
@@ -305,7 +315,7 @@ export interface CallerBarContext {
  * @param capability - The capability being invoked.
  * @param supplied - The call's proofs, if any, and what its surface verified.
  * @param deps - The registry's deps, for the `chat-turn` bar's reads.
- * @returns The frozen owner, the person bar's pass or the calling chat; empty
+ * @returns The frozen owner, the person bar's pass, the calling chat or the program; empty
  *   for a capability without a bar.
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
  *   person's bar (`account-decision`, `person`, `this-computer`, `account-owner`,
@@ -314,7 +324,8 @@ export interface CallerBarContext {
  *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
  *   chat's own live turn (and behind `agent-shell`, also `CALL_ENDED` for a turn that ended),
  *   and `PROGRAM_KEY_REQUIRED` behind the `program` bar
- *   for a call whose caller is not a program, and `NOT_ON_THIS_SURFACE` for a document's
+ *   for a call whose caller is not a program (behind the `connector-program` bar, for one with no
+ *   genuine proof for its door), and `NOT_ON_THIS_SURFACE` for a document's
  *   capability called anywhere but on its own path (`document-actor.ts`).
  */
 export async function callerBarContext(
@@ -322,6 +333,7 @@ export async function callerBarContext(
   supplied: AgentShellFacts & {
     readonly accountDecision?: unknown;
     readonly personBar?: unknown;
+    readonly connectorProgramPass?: unknown;
     readonly callerPass?: unknown;
     readonly documentActorPass?: unknown;
   },
@@ -335,6 +347,10 @@ export async function callerBarContext(
   if (bar === 'program') {
     assertProgramCaller(supplied);
     return {};
+  }
+  if (bar === 'connector-program') {
+    const http = capability.surfaces.http!;
+    return { connectorProgram: connectorProgramFor(http, supplied.connectorProgramPass) };
   }
   if (
     bar === 'person' ||

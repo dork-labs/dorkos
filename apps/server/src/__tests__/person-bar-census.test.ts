@@ -70,6 +70,8 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/marketplace/held-back.ts': ['trustedCaller'],
   'routes/connector-management.ts': ['resolveConnectorOperator'],
   'routes/connector-resources.ts': ['resolveConnectorOperator'],
+  // Who may ask for a review of an account change: the owner's part is the account-decision bar.
+  'lib/http/connector-program-bar.ts': ['accountDecisionBar(facts, policy)'],
   'routes/extensions-rooms-bar.ts': ['personSessionRequired'],
   'routes/room-caller.ts': ['PERSON_SESSION_REQUIRED'],
   'routes/session-send-message.ts': ['httpLaunchOf', 'askForPersonBeforeChat'],

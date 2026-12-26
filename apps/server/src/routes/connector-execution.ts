@@ -14,7 +14,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
+import { resolveProgramPrincipal } from '../lib/http/connector-program-bar.js';
 import { logger } from '../lib/logger.js';
 import { answerQueriedPage } from '../lib/paging/hand-route-page.js';
 import { listPosition } from '../lib/paging/keyset-page.js';
@@ -33,7 +33,6 @@ import type { ConnectorProgramPrincipalService } from '../services/connectors/pr
 import type { ServerPrincipalProof } from '../services/core/connections-lease/index.js';
 import {
   migrationHealthGate,
-  requestUser,
   type ConnectorOwnerBoundaryDeps,
 } from './connector-owner-boundary.js';
 import type { ConnectorRegistry } from '../services/connectors/registry.js';
@@ -81,43 +80,18 @@ export interface ConnectorExecutionRouterDeps extends ConnectorOwnerBoundaryDeps
   readonly eventAccess: Pick<ConnectorEventAccessQueryService, 'listSubscriptions'>;
 }
 
-/** The 401 for a call that did not prove a verified API key. */
-function executionKeyRequired(
-  c: Context<ApiEnv>,
-  detail = 'Use a verified API key to call this service.'
-): Response {
-  return problem(c, 'unauthenticated', { detail });
-}
-
 /**
- * The program principal an API key proves, minted for this one request.
- * Refuses any agent session outright, verified or not: an agent runs actions
- * through its own tools, never through this door.
+ * The program principal an API key proves, minted for this one request: the check the capability
+ * mount's connector doors for programs run too (`lib/http/connector-program-bar.ts`).
  *
  * @returns The principal, or the refusal to answer with.
  */
-async function resolveProgramPrincipal(
+function programPrincipalOf(
   c: Context<ApiEnv>,
   deps: ConnectorExecutionRouterDeps
-): Promise<ServerPrincipalProof | Response> {
-  if (presentsAgentIdentity(honoRequestFacts(c))) {
-    return problem(c, 'forbidden', {
-      detail: 'Run this with an API key, outside an agent’s chat.',
-    });
-  }
-  // The session gate verified the key in every posture (DOR-5313): a request
-  // that carries one and reaches here is the program it names.
-  const user = requestUser(c);
-  if (user?.credential !== 'api-key' || !user.credentialId) return executionKeyRequired(c);
-  const owner = deps.resolveOwner(user);
-  const principal = owner ? deps.programPrincipals.mint(user, owner) : undefined;
-  if (!principal) {
-    return executionKeyRequired(
-      c,
-      'DorkOS couldn’t confirm this API key’s access. Use another key.'
-    );
-  }
-  return principal;
+): ServerPrincipalProof | Response {
+  const outcome = resolveProgramPrincipal(honoRequestFacts(c), deps);
+  return outcome.ok ? outcome.caller : sendProblem(c, outcome.problem);
 }
 
 /** The approval token the caller retried with, if any. */
@@ -164,7 +138,7 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
   const execute =
     (surface: 'rest' | 'cli'): Handler<ApiEnv> =>
     async (c) => {
-      const principal = await resolveProgramPrincipal(c, deps);
+      const principal = programPrincipalOf(c, deps);
       if (principal instanceof Response) return principal;
       const inputResult = ConnectorProgramExecutionRequestSchema.safeParse(
         readJsonBody(c, { emptyAs: {} })
@@ -202,7 +176,7 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
   // operation's slug), by place in that order; the cursor is bound to the
   // agent and the account, so another list's is refused.
   router.on(KEY.accessible.method, KEY.accessible.path, async (c) => {
-    const principal = await resolveProgramPrincipal(c, deps);
+    const principal = programPrincipalOf(c, deps);
     if (principal instanceof Response) return principal;
     try {
       const query = ConnectorAccessibleQuerySchema.parse(readQuery(c));
@@ -222,7 +196,7 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
   });
 
   router.on(KEY.accessibleOperations.method, KEY.accessibleOperations.path, async (c) => {
-    const principal = await resolveProgramPrincipal(c, deps);
+    const principal = programPrincipalOf(c, deps);
     if (principal instanceof Response) return principal;
     try {
       const query = ConnectorAccessibleQuerySchema.parse(readQuery(c));
@@ -247,7 +221,7 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
   });
 
   router.on(KEY.accessibleSubscriptions.method, KEY.accessibleSubscriptions.path, async (c) => {
-    const principal = await resolveProgramPrincipal(c, deps);
+    const principal = programPrincipalOf(c, deps);
     if (principal instanceof Response) return principal;
     try {
       return c.json(await deps.eventAccess.listSubscriptions(principal, readQuery(c)));
@@ -260,7 +234,7 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
   router.on(KEY.cliExecutions.method, KEY.cliExecutions.path, execute('cli'));
 
   router.on(KEY.agentUsage.method, KEY.agentUsage.path, async (c) => {
-    const principal = await resolveProgramPrincipal(c, deps);
+    const principal = programPrincipalOf(c, deps);
     if (principal instanceof Response) return principal;
     try {
       const query = AgentUsageQuerySchema.parse(readQuery(c));

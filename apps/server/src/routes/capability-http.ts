@@ -460,7 +460,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
 
 /**
  * Refuse to start when the registry holds a capability behind the account-decision
- * bar (`http.callerBar: 'account-decision'`) and the doors were given no policy to
+ * or the connector-program bar (`http.callerBar`) and the doors were given no policy to
  * run it with (the person bar needs none: the mount runs `assessPerson` itself).
  * Without one the mount mints no proof and the registry refuses every such call:
  * a wiring fault, said at boot rather than as a refusal on each request.
@@ -473,15 +473,21 @@ export function assertCallerBarWired(
   registry: Pick<CapabilityRegistry, 'capabilities'>,
   ports: CapabilityDoorPorts | undefined
 ): void {
-  if (ports?.accountDecision) return;
-  const barred = registry.capabilities
-    .filter((capability) => capability.surfaces.http?.callerBar === 'account-decision')
-    .map((capability) => capability.id);
-  if (barred.length > 0) {
-    throw new Error(
-      `Capabilities ${barred.join(', ')} declare the account-decision bar, but the HTTP ` +
-        'doors were given no policy for it (`capabilityPorts.accountDecision`).'
-    );
+  const policies = [
+    ['account-decision', 'accountDecision'],
+    ['connector-program', 'connectorProgram'],
+  ] as const;
+  for (const [bar, port] of policies) {
+    if (ports?.[port]) continue;
+    const barred = registry.capabilities
+      .filter((capability) => capability.surfaces.http?.callerBar === bar)
+      .map((capability) => capability.id);
+    if (barred.length > 0) {
+      throw new Error(
+        `Capabilities ${barred.join(', ')} declare the ${bar} bar, but the HTTP ` +
+          `doors were given no policy for it (\`capabilityPorts.${port}\`).`
+      );
+    }
   }
 }
 

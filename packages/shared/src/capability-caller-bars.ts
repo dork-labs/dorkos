@@ -4,6 +4,7 @@
  *
  * @module capability-caller-bars
  */
+export * from './capability-connector-program.js';
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
 
@@ -65,6 +66,10 @@ export * from './capability-package-source.js';
  *   the function `/api/marketplace/sources` runs, for the declared write
  *   (`HttpSurface.packageSourceWrite`): the person's session (`person_only`), then never an agent or
  *   the holder of an approval token, then this computer (both `operator_only`).
+ * - `connector-program`: only a program, by its own verified API key, at the connector doors made
+ *   for one (`lib/http/connector-program-bar.ts`): the check their hand routes run, for the declared
+ *   door (`HttpSurface.connectorProgramDoor`), in its order and words. Not the `program` bar, which
+ *   refuses every other caller with one sentence and never takes an approval token beside a key.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -78,7 +83,8 @@ export type HttpCallerBar =
   | 'front-door'
   | 'local-browser'
   | 'decision-authority'
-  | 'package-source';
+  | 'package-source'
+  | 'connector-program';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
