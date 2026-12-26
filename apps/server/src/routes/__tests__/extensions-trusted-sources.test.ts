@@ -119,6 +119,7 @@ describe('trusted sources', () => {
             extensionPersonDeps: {
               manager: manager as never,
               broadcastReloaded: () => undefined,
+              personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
               trustedSources: () => state.extensions.trustedSources,
             },
           }),

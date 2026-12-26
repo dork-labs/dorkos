@@ -22,6 +22,7 @@ import {
   type InboxFixture,
 } from '../../services/extensions/inbox/__tests__/inbox-fixture.js';
 import { createExtensionDecisionsRoutes } from '../extension-decisions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { createExtensionsRoutes } from '../extensions.js';
 
 const target = swappableServer();
@@ -60,6 +61,8 @@ beforeEach(async () => {
   target.mount(
     honoGroupListener([
       { path: '/api/extension-decisions', routes: createExtensionDecisionsRoutes() },
+      // Reading saved data is on the capability mount (DOR-4978).
+      { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome: home }) },
       {
         path: '/api/extensions',
         routes: createExtensionsRoutes({ manager, dorkHome: home, getCwd: () => null } as never),

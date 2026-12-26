@@ -19,7 +19,7 @@ export function createSessionLocationMethods(
   const api = createTransportApiClient(baseUrl);
   return {
     createSessionLocation(cwd: string): Promise<{ id: string }> {
-      return api.call('sessionLocations.create', { body: { cwd } });
+      return api.call('sessions.save_location', { body: { cwd } });
     },
 
     async allocateSession(source: SessionAllocationSource): Promise<SessionAllocationReceipt> {

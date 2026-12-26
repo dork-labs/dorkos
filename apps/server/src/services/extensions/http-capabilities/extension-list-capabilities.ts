@@ -9,8 +9,11 @@
  * | `extensions.list_trusted_sources` | `GET /api/extensions/trusted-sources` |
  *
  * Its domain also carries the two rescans (`extension-folder-capabilities.ts`), the
- * approval and step-up lists (`extension-approval-list-capabilities.ts`), and one mini
- * app's own reads and server start (`extension-store-capabilities.ts`).
+ * approval and step-up lists (`extension-approval-list-capabilities.ts`), one mini
+ * app's own reads and server start (`extension-store-capabilities.ts`), what it saved
+ * (`extension-saved-data-capabilities.ts`), a person's yes to its code
+ * (`extension-approve-capabilities.ts`) and its settings for one project
+ * (`extension-project-settings-capability.ts`).
  *
  * ## Who may read them: the hand routes' readers
  *
@@ -55,6 +58,9 @@ import {
 } from './extension-folder-capabilities.js';
 import { extensionApprovalListCapabilities } from './extension-approval-list-capabilities.js';
 import { extensionStoreCapabilities } from './extension-store-capabilities.js';
+import { extensionApproveCapabilities } from './extension-approve-capabilities.js';
+import { setProjectSettingsCapability } from './extension-project-settings-capability.js';
+import { extensionSavedDataCapabilities } from './extension-saved-data-capabilities.js';
 
 /** Why these reads need no permission area. */
 const AREA_NOTE = 'reading which mini apps the team installed';
@@ -196,5 +202,8 @@ export const extensionListDomain: CapabilityDomain = {
     followFolderCapability,
     ...extensionApprovalListCapabilities,
     ...extensionStoreCapabilities,
+    ...extensionSavedDataCapabilities,
+    ...extensionApproveCapabilities,
+    setProjectSettingsCapability,
   ],
 };

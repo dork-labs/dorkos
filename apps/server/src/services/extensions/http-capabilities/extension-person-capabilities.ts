@@ -15,10 +15,10 @@
  * (`personBarActivityActor`), never as the person.
  *
  * Every refusal is a fixed sentence (`extension-door-words.ts`). The rest of
- * the group stays a hand route for now (`routes/extensions*.ts`): approving and
- * "Allow all" (they wait on "Confirm it's you"), turning one on and the trusted
- * sources (front-door writes), taking a yes back and turning one off (their
- * paths' verbs are an API-lint ratchet that may not rise), and the reads. A
+ * the group stays a hand route for now (`routes/extensions*.ts`): turning one on and
+ * the trusted sources (front-door writes), taking a yes back and turning one off (their
+ * paths' verbs are an API-lint ratchet that may not rise). Approving one and
+ * "Allow all" are beside this file (`extension-approve-capabilities.ts`). A
  * network sign-in is refused all four before the mount, by the network level's
  * refused-route list, as on the hand routes.
  *
@@ -62,6 +62,11 @@ export interface ExtensionPersonDeps {
   /** The Activity feed each change is recorded in, when the server has one. */
   readonly activity?: Pick<ActivityService, 'emit'>;
   /**
+   * How the feed names the person on an action only a person can take. Handed in, so
+   * extensions do not reach into the record.
+   */
+  readonly personActor: () => ActivityActor;
+  /**
    * The code sources a person trusts, in the settings file's order
    * (`extensions.list_trusted_sources`). Absent, as in a suite that reads no
    * settings, nothing is trusted.
@@ -87,7 +92,14 @@ export interface ExtensionPersonDeps {
   readonly resolveProject?: (
     dir: string,
     extensionId: string
-  ) => Promise<{ readonly root: string } | null | 'outside'>;
+  ) => Promise<{ readonly root: string; readonly name: string } | null | 'outside'>;
+  /**
+   * The projects one mini app is set up in: the ones that hold a copy of it, and the ones it
+   * reported (`extensions.set_project_settings`). Absent, it is set up in none.
+   */
+  readonly projectsOf?: (extensionId: string) => Promise<readonly { readonly root: string }[]>;
+  /** The folder a project-scoped mini app keeps its data under, or null while none is open. */
+  readonly getCwd?: () => string | null;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {

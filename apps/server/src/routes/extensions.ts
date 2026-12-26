@@ -28,7 +28,6 @@
  *
  * @module routes/extensions
  */
-import fs from 'fs/promises';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
@@ -263,26 +262,7 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // GET /api/extensions/:id/data -- Read extension's persistent data
-  router.get('/:id/data', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const dataPath = resolveBlobPath(id, extensionManager, dorkHome, getCwd);
-      if (!dataPath) return noSuchExtension(c, id);
-
-      try {
-        const data = await fs.readFile(dataPath, 'utf-8');
-        return c.json(JSON.parse(data));
-      } catch {
-        // No data file -- return 204 No Content
-        return c.body(null, 204);
-      }
-    } catch (err) {
-      logger.error(`[Extensions] Failed to read data for ${id}`, err);
-      return failed(c, 'read the extension’s data');
-    }
-  });
+  // GET /api/extensions/:id/data is `extensions.get_data` on the capability mount (DOR-4978).
 
   // PUT /api/extensions/:id/data -- Write extension's persistent data
   //
@@ -513,7 +493,7 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     activity,
   });
   registerTrustedSourceRoutes(router, extensionManager, activity);
-  registerExtensionInboxRoutes(router, extensionManager, dorkHome, SAFE_EXT_ID, activity);
+  registerExtensionInboxRoutes(router, SAFE_EXT_ID);
   registerExtensionStartWorkRoute(router, extensionManager, SAFE_EXT_ID);
   registerExtensionRoomRoutes(router, extensionManager, SAFE_EXT_ID);
   registerExtensionPrefsRoutes(router, {

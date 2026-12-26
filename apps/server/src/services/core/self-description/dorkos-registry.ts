@@ -64,6 +64,7 @@ import { continueOptionsDomain } from '../../core/runtime-doors/continue-options
 import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
 import { feedbackHistoryDomain } from '../../telemetry/reporters/feedback-history-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
+import { sessionLocationDomain } from '../runtime-doors/session-locations/session-location-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
 import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
@@ -499,6 +500,7 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.feedbackHistoryDeps) domains.push(feedbackHistoryDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
+  if (deps.sessionLocationDeps) domains.push(sessionLocationDomain);
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
   if (deps.templateDeps) domains.push(templatesDomain);
   // A project's agent-file sharing, a folder's MCP servers and the installed Shapes, each
@@ -656,6 +658,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     feedbackHistoryDomain,
     workbenchPortCheckDomain,
     terminalCloseDomain,
+    sessionLocationDomain,
   ];
   const deps: CapabilityDeps = {
     logger: noopLogger,
@@ -680,6 +683,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     feedbackHistoryDeps: {} as CapabilityDeps['feedbackHistoryDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
     terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
+    sessionLocationDeps: {} as CapabilityDeps['sessionLocationDeps'],
     profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
     readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
     canvasDocReadDeps: {} as CapabilityDeps['canvasDocReadDeps'],

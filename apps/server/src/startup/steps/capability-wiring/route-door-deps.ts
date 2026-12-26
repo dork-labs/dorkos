@@ -1,8 +1,8 @@
 /**
  * The deps of the A1 train's route-backed doors (DOR-4978), built for
  * {@link module:startup/steps/capabilities} from the route deps the hand routes
- * held, each only where its hand routes were mounted: closing a terminal, a
- * project's agent-file status, the installed Shapes, the claim feed (Relay on
+ * held, each only where its hand routes were mounted: closing a terminal,
+ * saving a chat folder, a project's agent-file status, the installed Shapes, the claim feed (Relay on
  * and the claim feed's store up), Relay's message and connection doors, the person's profile writes, the push
  * devices and their key, where a chat that ran out of usage could continue, and
  * the Activity rows a removed chat connection and a chat route change leave.
@@ -184,10 +184,12 @@ export function routeDoorDeps(
     | 'profile'
     | 'push'
     | 'docChannel'
+    | 'sessionLocations'
   >
 ): Pick<
   CapabilityDeps,
   | 'terminalCloseDeps'
+  | 'sessionLocationDeps'
   | 'harnessStatusDeps'
   | 'mcpConfigDeps'
   | 'shapeListDeps'
@@ -213,6 +215,8 @@ export function routeDoorDeps(
     ...(deps.terminal && {
       terminalCloseDeps: { destroy: deps.terminal.destroy.bind(deps.terminal) },
     }),
+    // Saving a folder to start chats in, where the saved folders' routes are mounted.
+    ...(deps.sessionLocations && { sessionLocationDeps: { store: deps.sessionLocations } }),
     // `harness.status` reads where the harness routes are mounted.
     ...(deps.harness && {
       harnessStatusDeps: { read: harnessStatusReader({ dorkHome: deps.harness.dorkHome }) },

@@ -7,9 +7,19 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionLocations } from '@dorkos/db';
+import { noopLogger } from '@dorkos/shared/logger';
 import { initBoundary } from '../../lib/boundary.js';
-import { createSessionLocationsRoutes, MAX_SESSION_LOCATIONS } from '../session-locations.js';
-import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
+import { createSessionLocationsRoutes } from '../session-locations.js';
+import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  sessionLocationStore,
+  type SessionLocationStore,
+} from '../../services/core/runtime-seam/session-location-store.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { honoPath, mountedCapabilities, SKIPPABLE_MIDDLEWARE } from '../capability-http.js';
+import { logger } from '../../lib/logger.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -22,16 +32,25 @@ vi.mock('../../services/core/auth/index.js', () => ({
   getAuth: () => undefined,
 }));
 
+/** The most folders one person keeps. */
+const MAX_SESSION_LOCATIONS = 1000;
+
 let root: string;
 let db: ReturnType<typeof createTestDb>;
 const listener = swappableServer();
 function app(owner = 'owner-a') {
   return listener.mount(
     honoGroupListener(
-      {
-        path: '/api/session-locations',
-        routes: createSessionLocationsRoutes(sessionLocationStore(db)),
-      },
+      [
+        // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
+        capabilityGroup(sessionLocationDomain, {
+          sessionLocationDeps: { store: sessionLocationStore(db) },
+        }),
+        {
+          path: '/api/session-locations',
+          routes: createSessionLocationsRoutes(sessionLocationStore(db)),
+        },
+      ],
       {
         // The signed-in person the session gate would have resolved.
         before: async (c, next) => {
@@ -159,6 +178,97 @@ describe('opaque session locations', () => {
       .expect(200, { id: 'existing-0' });
     expect(db.select().from(sessionLocations).all()).toHaveLength(MAX_SESSION_LOCATIONS);
   });
+  describe('by id, beside the path', () => {
+    const invoke = '/api/capabilities/sessions.save_location/invoke';
+    const both = ['/api/session-locations', invoke];
+    /** The capability on both doors, over the real store or one that fails. */
+    function doors(store: Pick<SessionLocationStore, 'findByCwd' | 'countFor' | 'save'>) {
+      const registry = composeRegistry([sessionLocationDomain], {
+        logger: noopLogger,
+        sessionLocationDeps: { store },
+      });
+      return listener.mount(
+        honoGroupListener(
+          [
+            capabilityGroup(sessionLocationDomain, { sessionLocationDeps: { store } }),
+            { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+          ],
+          {
+            before: async (c, next) => {
+              c.set('user', { userId: 'owner-a', credential: 'cookie' });
+              await next();
+            },
+          }
+        )
+      );
+    }
+
+    it('saves one folder once, whichever door asks', async () => {
+      const app = doors(sessionLocationStore(db));
+      const created = await request(app).post(both[0]!).send({ cwd: root }).expect(201);
+      await request(app).post(invoke).send({ cwd: root }).expect(200, created.body);
+    });
+
+    it.each(both)('asks who is calling before it reads the body on %s', async (door) => {
+      const app = doors(sessionLocationStore(db));
+      for (const header of [
+        ['x-dorkos-agent', 'made-up-agent'],
+        ['sec-fetch-site', 'cross-site'],
+      ] as const) {
+        const refused = await request(app)
+          .post(door)
+          .set(...header)
+          .send({ cwd: 7 });
+        expect(refused.status).toBe(403);
+        expect(refused.body.code).toBe('person_only');
+      }
+      const agent = await request(app).post(door).set('x-dorkos-agent', 'a').send({ cwd: root });
+      expect(agent.body.detail).toBe('Only a person can choose a chat folder.');
+      expect(db.select().from(sessionLocations).all()).toHaveLength(0);
+    });
+
+    it.each(both)('refuses a body it cannot read on %s', async (door) => {
+      const app = doors(sessionLocationStore(db));
+      for (const body of [{}, { cwd: '' }, { cwd: 7 }, { cwd: root, extra: 1 }]) {
+        const refused = await request(app).post(door).send(body).expect(400);
+        expect(refused.body).toMatchObject({
+          code: 'invalid_request',
+          detail: 'Choose a valid chat folder.',
+        });
+      }
+    });
+
+    it.each(both)('answers a failure on %s without saying or logging what failed', async (door) => {
+      const logged = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      const app = doors({
+        findByCwd: () => {
+          throw new Error('made-up-raw-marker');
+        },
+        countFor: () => 0,
+        save: () => {},
+      });
+      const failed = await request(app).post(door).send({ cwd: root }).expect(500);
+      expect(failed.body.detail).toBe('DorkOS hit an error. It’s in the server log.');
+      expect(JSON.stringify(failed.body)).not.toContain('made-up-raw-marker');
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(logged.mock.calls)).not.toContain('made-up-raw-marker');
+      logged.mockRestore();
+    });
+
+    it('declares the bar on every door that skips the group’s own', () => {
+      const skips = Object.keys(SKIPPABLE_MIDDLEWARE)
+        .map((key) => key.split(' skips ALL ') as [string, string])
+        .filter(([, pattern]) => pattern.startsWith('/api/session-locations'));
+      expect(skips.length).toBeGreaterThan(0);
+      for (const [door] of skips) {
+        const http = mountedCapabilities()
+          .map((capability) => capability.surfaces.http!)
+          .find((surface) => `${surface.method.toUpperCase()} ${honoPath(surface.path)}` === door);
+        expect(http?.callerFacts, door).toContain('personChat');
+      }
+    });
+  });
+
   it('refuses cross-site and agent callers before registering a folder', async () => {
     await request(app())
       .post('/api/session-locations')

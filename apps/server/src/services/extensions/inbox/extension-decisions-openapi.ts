@@ -1,6 +1,6 @@
 /**
- * OpenAPI entries for extension decisions, per-project settings and starting
- * work in a new chat (spec `flow-multiproject` §7.3, §7.7, §7.8, §7.10),
+ * OpenAPI entries for extension decisions and starting work in a new chat
+ * (spec `flow-multiproject` §7.3, §7.7, §7.8),
  * projected from the same schemas the routes parse and answer with.
  *
  * @module services/extensions/extension-decisions-openapi
@@ -14,7 +14,6 @@ import {
   DecisionOfferResponseSchema,
   ListExtensionDecisionsQuerySchema,
   ListExtensionDecisionsResponseSchema,
-  PutProjectSettingsRequestSchema,
   StartWorkRequestSchema,
   StartWorkResponseSchema,
 } from '@dorkos/shared/extension-decision-schemas';
@@ -41,7 +40,7 @@ const decisionIdParam = z.object({ id: z.string().describe('Core’s id for the 
 const extensionIdParam = z.object({ id: z.string().describe('The extension id.') });
 
 /**
- * Register the decision and project-settings routes on the OpenAPI registry.
+ * Register the decision and start-work routes on the OpenAPI registry.
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -155,25 +154,8 @@ export function registerExtensionDecisionsOpenApi(registry: OpenAPIRegistry): vo
     },
   });
 
-  registry.registerPath({
-    method: 'put',
-    path: '/api/extensions/{id}/project-settings',
-    tags: ['Extensions'],
-    summary: 'Change an extension’s settings for one project',
-    description:
-      'The only writer of an extension’s per-project settings (an autonomy dial lives here): ' +
-      'the extension’s server half can read them and never write them. The project must hold a ' +
-      'copy of the extension or have been reported by it. The value is any JSON, at most 16 KiB. ' +
-      `Recorded as written from the extension's page, with an Activity entry. ${PERSON_BAR}`,
-    request: { params: extensionIdParam, body: { content: json(PutProjectSettingsRequestSchema) } },
-    responses: {
-      204: { description: 'Saved' },
-      400: error('`invalid_request`: not `{ project, value }`, or the value is not JSON'),
-      403: error('`person_only`: not a person'),
-      404: error('`not_found`: no such extension, or it is not set up in that project'),
-      413: error('`request_too_large`: the value is larger than 16 KiB'),
-    },
-  });
+  // Changing its settings for one project is `extensions.set_project_settings`, described by the
+  // mount (DOR-4978).
 
   registry.registerPath({
     method: 'post',

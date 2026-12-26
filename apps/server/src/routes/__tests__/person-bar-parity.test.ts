@@ -1,7 +1,7 @@
 /**
  * One person bar, three doors (DOR-4978, Security's parity rows): a hand route
  * that keeps `refusedNotAPerson` (the wrapper every such route runs, and for
- * every refusal also the real `PUT /api/extensions/:id/run-approval`), a
+ * every refusal also the real `DELETE /api/extensions/:id/run-approval`), a
  * capability's REST path behind `http.callerBar: 'person'`
  * (`POST /api/extensions/:id/dismiss-approval`) and
  * `POST /api/capabilities/{id}/invoke` answer every case with the same status,
@@ -68,6 +68,7 @@ function app(): Hono<ApiEnv> {
     extensionPersonDeps: {
       manager: manager as unknown as ExtensionManager,
       broadcastReloaded: () => undefined,
+      personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
       activity,
     },
   });
@@ -140,7 +141,7 @@ const DOORS = [
 
 /** For a refusal, the real hand route with the same copy too (it adds its own checks after). */
 const REFUSAL_DOORS = [
-  ['the approve hand route', '/api/extensions/my-ext/run-approval', {}, 'PUT'],
+  ['the revoke hand route', '/api/extensions/my-ext/run-approval', {}, 'DELETE'],
   ...DOORS,
 ] as const;
 

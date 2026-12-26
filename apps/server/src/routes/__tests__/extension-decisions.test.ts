@@ -154,7 +154,10 @@ beforeEach(() => {
           }),
         },
         // The decisions list and the project-settings read are on the capability mount (DOR-4978).
-        { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome }) },
+        {
+          path: '/',
+          routes: extensionDoorRoutes(manager as never, { dorkHome, activity: activity as never }),
+        },
         {
           path: '/api/extensions',
           routes: createExtensionsRoutes({

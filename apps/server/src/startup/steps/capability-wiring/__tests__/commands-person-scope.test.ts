@@ -32,6 +32,7 @@ import {
   MessageQueueStore,
   setMessageQueueStore,
 } from '../../../../services/session/message-queue-store.js';
+import { sessionLocationDomain } from '../../../../services/core/runtime-doors/session-locations/session-location-capability.js';
 import { commandScopeCallerOfAsker, runtimeMenuReader } from '../runtime-menu-reader.js';
 
 let root: string;
@@ -70,6 +71,8 @@ const harness = frontDoorStepUpHarness(() => {
   const commands = runtimeMenuDomains.find((domain) => domain.name === 'commands')!;
   const registry = composeRegistry([commands], { logger: noopLogger });
   return [
+    // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
+    capabilityGroup(sessionLocationDomain, { sessionLocationDeps: { store: people } }),
     { path: '/api/session-locations', routes: createSessionLocationsRoutes(people) },
     { path: '/api/sessions', routes: createSessionRoutes({ personBirth: people }) },
     { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
