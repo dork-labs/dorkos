@@ -58,10 +58,11 @@ import {
 import { HELD_IN_A_MARKED_TURN } from '../marked-turn-holds.js';
 
 /**
- * Bucket 1: run at the agent's level, as on a Mac. A schedule is the agent's
- * own work, decided by the same rules wherever the agent runs; so is sending to
- * another agent and taking back that run (DOR-5319). The two requests only ask a
- * person.
+ * Bucket 1: run at the agent's level, as on a Mac. A schedule, a page, the
+ * sidebar, a package it writes, its own seat, and sending to another agent or
+ * taking back that run (DOR-5319) are the agent's work, decided by the same
+ * rules wherever the agent runs; the two requests only ask a person. Pausing
+ * and resuming an agent never ask, so they are never in bucket 2.
  *
  * @internal Exported for testing.
  */
@@ -73,6 +74,17 @@ export const WIRE_BUCKET_1: ReadonlySet<string> = new Set([
   'runs.halt',
   'permissions.request_access',
   'connectors.request_connection',
+  'agent.pause',
+  'agent.resume',
+  'page.publish',
+  'page.update',
+  'page.take_down',
+  'runtimes.set_max_agent_chats',
+  'mcp.poll_signin',
+  'marketplace.create_package',
+  'operator.sidebar_add_to_group',
+  'operator.sidebar_remove_from_group',
+  'rooms.reseat',
 ]);
 
 /**
@@ -143,6 +155,45 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'templates.delete',
   'remote-access.close',
   'tunnel.close_tunnel',
+  // Changed from the home's own app, or in connected apps, which no agent computer reaches yet.
+  'connectors.narrow_own_access',
+  'connectors.narrow_agent_access',
+  'connectors.approve_request',
+  'connectors.undo_access_change',
+  'relay.reload_connections',
+  'relay.turn_on_connection',
+  'relay.turn_off_connection',
+  'marketplace.clear_cache',
+  'marketplace.prune_cache',
+  'marketplace.review_held_back',
+  'marketplace.check_files',
+  'marketplace.create_source_refresh',
+  'rooms.remove_member',
+  'rooms.promote_hold',
+  'rooms.update_canvas_diff',
+  'rooms.halt',
+  'rooms.halt_agent',
+  'notifications.mark_read',
+  'notifications.mark_all_read',
+  'push.save_subscription',
+  'push.remove_subscription',
+  'profile.update',
+  'profile.remove_photo',
+  'profile.link_identity',
+  'profile.unlink_identity',
+  'read-cursors.advance',
+  'runtime-control.prepare',
+  'runtime-control.release',
+  'runtime-control.cancel',
+  'sessions.report_stream_health',
+  'errors.report',
+  'workbench.check_port',
+  'workspaces.read_ports',
+  'cloud.start_community',
+  'cloud.take_community_claim_link',
+  'cloud.keep_community',
+  'cloud.restore_community',
+  'cloud.cancel_move',
 ]);
 
 /** What the home does with one call from an agent computer. */

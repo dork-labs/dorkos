@@ -5,4 +5,4 @@ covers:
 
 ### Fixed
 
-- Hardening for API keys set to **Its own chats**. Keys set to **All chats** work as before.
+- Hardening for API keys set to **Its own chats**. This fix doesn't change keys set to **All chats**.

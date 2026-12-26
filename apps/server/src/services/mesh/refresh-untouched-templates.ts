@@ -11,11 +11,12 @@
  *
  * The exception ADR-0302 records for this is deliberately narrow: a file is
  * rewritten only when it is BYTE-IDENTICAL to text a released version of DorkOS
- * wrote there. One changed character, one trailing newline an editor added, and
- * the file is the person's and is left exactly as it is. For `SOUL.md` the
- * comparison covers only the prose below the trait fence; the fenced trait
- * block is DorkOS-owned and re-rendered on every turn anyway, so a person who
- * moved a personality slider still counts as untouched.
+ * wrote there. One changed character and the file is the person's and is left
+ * exactly as it is. For `SOUL.md` the comparison covers only the prose below the
+ * trait fence; the fenced trait block is DorkOS-owned and re-rendered on every
+ * turn anyway, so a person who moved a personality slider still counts as
+ * untouched. That slider save now ends the file with a newline (DOR-3025), so
+ * one final newline there counts as untouched too.
  *
  * Runs on every boot and needs no "done" flag: once a file holds the current
  * template it no longer matches any old one, so the second boot finds nothing to
@@ -150,19 +151,22 @@ export const PREVIOUS_SOUL_PROSE: readonly string[] = [
  * untouched with the name "Ada, our release reviewer". The cost runs the safe
  * way: an agent renamed since its file was written is left alone.
  *
+ * One final newline is allowed: every save since DOR-3025 writes one.
+ *
  * @param prose - Everything after the trait fence's end marker, untrimmed.
  * @param names - The agent's current names: its display name and its slug.
  */
 export function matchPreviousSoulProse(prose: string, names: readonly string[]): string | null {
+  const text = prose.endsWith('\n') ? prose.slice(0, -1) : prose;
   for (const template of PREVIOUS_SOUL_PROSE) {
     const parts = template.split(NAME_SLOT);
     if (parts.length !== 2) continue;
     const [before, after] = parts as [string, string];
     // `buildSoulContent` puts exactly one blank line between fence and prose.
     const head = `\n\n${before}`;
-    if (prose.length <= head.length + after.length) continue;
-    if (!prose.startsWith(head) || !prose.endsWith(after)) continue;
-    const name = prose.slice(head.length, prose.length - after.length);
+    if (text.length <= head.length + after.length) continue;
+    if (!text.startsWith(head) || !text.endsWith(after)) continue;
+    const name = text.slice(head.length, text.length - after.length);
     if (names.includes(name)) return name;
   }
   return null;
@@ -174,7 +178,8 @@ export function matchPreviousSoulProse(prose: string, names: readonly string[]):
  *
  * Untouched means: the file opens with the trait fence (nothing typed above it),
  * and everything after the fence's end is byte-for-byte an old template's prose.
- * The fence itself is kept as it is.
+ * The words inside the fence are kept; the blank lines around them are written
+ * the way `buildSoulContent` writes them.
  *
  * @param content - The whole `SOUL.md`.
  * @param names - The agent's current names, see {@link matchPreviousSoulProse}.
@@ -183,11 +188,11 @@ export function refreshSoulContent(content: string, names: readonly string[]): s
   if (!content.startsWith(TRAIT_SECTION_START)) return null;
   const endsAt = content.indexOf(TRAIT_SECTION_END, TRAIT_SECTION_START.length);
   if (endsAt === -1) return null;
-  const fenceEnd = endsAt + TRAIT_SECTION_END.length;
-  const name = matchPreviousSoulProse(content.slice(fenceEnd), names);
+  const name = matchPreviousSoulProse(content.slice(endsAt + TRAIT_SECTION_END.length), names);
   if (name === null) return null;
+  const fenced = content.slice(TRAIT_SECTION_START.length, endsAt).trim();
   const prose = extractCustomProse(defaultSoulTemplate(name, ''));
-  return `${content.slice(0, fenceEnd)}\n\n${prose}`;
+  return `${[TRAIT_SECTION_START, fenced, TRAIT_SECTION_END, prose].join('\n\n')}\n`;
 }
 
 /**

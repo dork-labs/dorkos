@@ -42,6 +42,7 @@ import {
   type ProgramDeps,
 } from '../program-capabilities.js';
 import { programDepsFor } from '../program-deps.js';
+import { registerWithCredential } from '../live-program-connections.js';
 import { lastRemoteMcpUseAt, recordRemoteMcpSession } from '../../remote-mcp-audit.js';
 
 const home = mkdtempSync(path.join(tmpdir(), 'dorkos-programs-'));
@@ -289,6 +290,24 @@ describe('changing a program (Security t1j round 2)', () => {
     });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ name: 'Lowered', reach: 'own', carriedOver: false });
+  });
+
+  it('settles its connections on a narrower reach and on a revoke, not on a rename', async () => {
+    const made = await seed('Connected', null, 'all');
+    const close = vi.fn();
+    const connect = () =>
+      registerWithCredential(
+        { userId: deps.ownerId()!, credential: 'api-key', credentialId: made.id },
+        close
+      );
+    connect();
+    expect((await patch(made.id, { name: 'Still connected' })).status).toBe(200);
+    expect(close).not.toHaveBeenCalled();
+    expect((await patch(made.id, { reach: 'own' })).status).toBe(200);
+    expect(close.mock.calls).toEqual([['changed']]);
+    connect();
+    expect((await owner.call('delete', `/api/programs/${made.id}`)).status).toBe(204);
+    expect(close.mock.calls).toEqual([['changed'], ['ended']]);
   });
 
   it('refuses a confirmation spent on another program, or on a wider change', async () => {

@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { ApprovalStepUpNote } from './ApprovalStepUpNote';
 import { Button, RequestCode } from '@/layers/shared/ui';
 import { useNow } from '@/layers/shared/model';
+import { cn } from '@/layers/shared/lib';
 import { AskCard, askExitTransition, formatTimeLeft } from '@/layers/features/ask';
 import { useGrantApproval, useDenyApproval } from '../model/use-approval-decision';
 import {
@@ -13,12 +14,19 @@ import {
 } from '../model/settling-approvals';
 import { readHookDisclosure } from '../lib/hook-disclosure';
 import { agentLabelFrom } from '../lib/agent-label';
+import type { SettledCard } from '../model/use-settled-card';
 import type { ApprovalCardProps } from './ApprovalCard';
 import { RequestingAgent } from './RequestingAgent';
 import { HookDisclosure } from './HookDisclosure';
 
 /** Whole hook review: one body scroll, with title/count and answers outside it. */
-export function HookApprovalCard({ approval, onDecided, focusOnOpen = true }: ApprovalCardProps) {
+export function HookApprovalCard({
+  approval,
+  onNetwork,
+  settled,
+  onDecided,
+  focusOnOpen = true,
+}: ApprovalCardProps & SettledCard) {
   const title = useRef<HTMLHeadingElement>(null);
   const now = useNow(30_000);
   const grant = useGrantApproval();
@@ -127,7 +135,7 @@ export function HookApprovalCard({ approval, onDecided, focusOnOpen = true }: Ap
           </p>
         )}
         <footer className="border-border bg-background shrink-0 border-t p-4 pt-3">
-          {!decision && <ApprovalStepUpNote approval={approval} />}
+          {!decision && <ApprovalStepUpNote approval={approval} onNetwork={onNetwork} />}
           {decision ? (
             <AskCard.Receipt
               data-slot="approval-resolved"
@@ -136,7 +144,7 @@ export function HookApprovalCard({ approval, onDecided, focusOnOpen = true }: Ap
               {decision === 'denied' ? 'Not allowed' : 'Hooks allowed'}
             </AskCard.Receipt>
           ) : (
-            <div className="@container/hook-actions">
+            <div className={cn('@container/hook-actions', !settled && 'invisible')}>
               <div className="flex flex-col gap-2 @[28rem]/hook-actions:flex-row-reverse">
                 {complete && (
                   <Button

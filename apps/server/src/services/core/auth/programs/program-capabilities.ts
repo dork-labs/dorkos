@@ -75,6 +75,7 @@ import {
   savedKeyRefusal,
 } from './program-refusals.js';
 import type { SavedKeyRef } from './saved-key.js';
+import { closeForProgram } from './live-program-connections.js';
 
 declare module '../../capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -446,6 +447,10 @@ export const updateProgramCapability = defineCapability({
       }
     }
     writeProgram(programs.db, stored.programId, change, owner);
+    // Its clients connect again under the narrower reach.
+    if (stored.reach === 'all' && change.reach === 'own') {
+      closeForProgram(stored.programId, 'changed');
+    }
     const updated = getProgram(programs.db, owner, stored.programId);
     if (!updated) throw programNotFound();
     programs.audit({
@@ -482,6 +487,7 @@ const revokeProgramCapability = defineCapability({
     const stored = owner === undefined ? undefined : getProgram(programs.db, owner, programId);
     if (!stored) throw programNotFound();
     deleteProgram(programs.db, stored.programId);
+    closeForProgram(stored.programId, 'ended');
     programs.audit({
       action: 'program.revoked',
       operation: 'remove',

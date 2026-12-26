@@ -1,0 +1,213 @@
+/**
+ * Where each write capability runs, for the ones the home does not keep
+ * (`write-capabilities.test.ts`). Every id is a gate name (`gateViewOf(c).id`), and every
+ * entry names one exact id with its reason.
+ *
+ * @module services/core/agent-computer/__tests__/write-capabilities.fixtures
+ */
+
+/** Said for the parts of the app's window an agent drives: they act on its own chat's window. */
+const OWN_WINDOW = 'acts on the window or canvas of the agent’s own chat';
+/** Said for a read that travels as a POST. */
+const READ_AS_POST = 'reads only; its input travels in the body';
+
+/** Writes an agent makes on the agent computer itself, each with why. */
+export const RUNS_HERE: ReadonlyMap<string, string> = new Map([
+  // Its files, terminal and memory.
+  ['files.copy', 'copies a file in the agent’s own folder'],
+  ['terminal.close', 'closes a terminal; an agent already has a shell here'],
+  ['memory.write', 'writes the agent’s own memory'],
+  ['work-graph.record-pr', 'notes the pull request the agent’s own work opened'],
+  // Its chats.
+  ['session_start', 'starts a chat for the agent’s own work'],
+  ['chat.send', 'sends a message to a chat'],
+  ['chat.stop', 'stops another chat’s running turn, as its Stop button does'],
+  ['session.compact', 'shortens the agent’s own chat'],
+  ['heartbeat.end_beat', 'ends the agent’s own beat'],
+  ['wakes.cancel', 'cancels a watch the agent’s own chat set'],
+  ['approvals.withdraw', 'takes back the agent’s own request'],
+  [
+    'connectors.cancel_held_action',
+    'stops an action in a connected app while it waits; it never does one',
+  ],
+  [
+    'relay_notify_user',
+    'It sends a message and changes no connection. The chat’s own permission to start conversations still decides.',
+  ],
+  // Rooms, to-dos and shared work.
+  ['rooms.post', 'posts in a room the agent is in'],
+  ['rooms.react', 'reacts to a room message'],
+  ['rooms.merge', 'merges the agent’s own copy of a room’s files'],
+  ['rooms.set_up_files', 'sets up files for a room the agent is in'],
+  ['rooms.create', 'opens a room for the agent’s work'],
+  ['rooms.add_members', 'adds members to a room the agent is in'],
+  ['rooms.remove_members', 'removes members from a room the agent is in'],
+  ['rooms.update', 'changes the title, topic or lead of a room the agent is in'],
+  ['rooms.leave', 'leaves a room'],
+  ['rooms.archive', 'puts away a channel the agent is in; nothing in it is deleted'],
+  ['todos.add', 'adds a to-do'],
+  ['todos.update', 'changes a to-do'],
+  ['todos.run_again', 'runs a to-do again'],
+  ['todo_promises.add', 'writes down a promise the agent made'],
+  ['todo_promises.update', 'updates a promise the agent made'],
+  ['work-claims.claim', 'claims a piece of work'],
+  ['work-claims.release', 'lets go of a claim'],
+  ['work-queue.read_agent', 'reads a work queue; it is filed as an act and changes nothing'],
+  // The window and the browsers.
+  ['ui.control', OWN_WINDOW],
+  ['ui.screenshot', OWN_WINDOW],
+  ['ui.click', OWN_WINDOW],
+  ['ui.type', OWN_WINDOW],
+  ['ui.press', OWN_WINDOW],
+  ['ui.scroll', OWN_WINDOW],
+  ['ui.record_start', OWN_WINDOW],
+  ['ui.record_stop', OWN_WINDOW],
+  ['ui.configure_doc_channel', OWN_WINDOW],
+  ['ui.approve_doc_route', OWN_WINDOW],
+  ['ui.revoke_doc_route', OWN_WINDOW],
+  ['ui.send_canvas_event', OWN_WINDOW],
+  ['ui.patch_canvas_state', OWN_WINDOW],
+  ['rooms.apply_canvas_command', 'the room half of ui.control, which calls it'],
+  ['local_browser.act', 'drives the browser tab a person shared with the agent'],
+  ['local_browser.ask_person', 'asks a person to help in that browser'],
+  // Reads that count as writes by their tier or their method.
+  ['accounts_probe', 'checks what a Claude account has left, and changes nothing'],
+  ['page.preview', READ_AS_POST],
+  ['runtime-control.status', READ_AS_POST],
+]);
+
+/** Said where a tool and a REST path do one job: the path is the app's, and takes only a person. */
+const APP_PATH =
+  'the path is the app’s, for a person; the tool acts as the agent and checks its place';
+
+/**
+ * For each write in {@link RUNS_HERE} that declares no REST path: the hand-written route that
+ * does the same job, or `null` when there is none. Nothing pairs the two by itself, so a route
+ * an agent is refused says why the tool still runs.
+ */
+export const HAND_ROUTES: ReadonlyMap<string, readonly [route: string, why?: string] | null> =
+  new Map<string, readonly [string, string?] | null>([
+    ['memory.write', null],
+    ['work-graph.record-pr', null],
+    ['session_start', ['POST /api/sessions/:id/messages']],
+    ['chat.send', ['POST /api/sessions/:id/messages']],
+    ['chat.stop', ['POST /api/sessions/:sessionId/interrupt', APP_PATH]],
+    ['session.compact', ['POST /api/sessions/:id/command-intents/:intent', APP_PATH]],
+    ['heartbeat.end_beat', null],
+    ['approvals.withdraw', null],
+    ['connectors.cancel_held_action', ['DELETE /api/connectors/holds/:holdId', APP_PATH]],
+    ['relay_notify_user', null],
+    ['rooms.post', ['POST /api/rooms/:id/entries']],
+    ['rooms.react', ['POST /api/rooms/:id/entries/:entryId/reactions']],
+    ['rooms.merge', ['POST /api/rooms/:id/repo/merge', APP_PATH]],
+    ['rooms.set_up_files', ['POST /api/rooms/:id/repo', APP_PATH]],
+    ['rooms.create', ['POST /api/rooms', APP_PATH]],
+    ['rooms.add_members', ['POST /api/rooms/:id/members', APP_PATH]],
+    ['rooms.remove_members', ['DELETE /api/rooms/:id/members/:authorId', APP_PATH]],
+    ['rooms.update', ['PATCH /api/rooms/:id', APP_PATH]],
+    ['rooms.leave', ['DELETE /api/rooms/:id/members/:authorId', APP_PATH]],
+    ['rooms.archive', ['PATCH /api/rooms/:id', APP_PATH]],
+    ['todos.add', ['POST /api/todos', APP_PATH]],
+    ['todos.update', ['PATCH /api/todos/:id', APP_PATH]],
+    ['todos.run_again', ['POST /api/todos/:id/runs', APP_PATH]],
+    ['todo_promises.add', ['POST /api/agents/:agentId/todo-promises', APP_PATH]],
+    ['todo_promises.update', ['PATCH /api/todo-promises/:id', APP_PATH]],
+    ['work-claims.claim', null],
+    ['work-claims.release', null],
+    ['work-queue.read_agent', null],
+    ['ui.control', ['POST /api/sessions/:id/canvas', APP_PATH]],
+    ['ui.screenshot', null],
+    ['ui.click', null],
+    ['ui.type', null],
+    ['ui.press', null],
+    ['ui.scroll', null],
+    ['ui.record_start', null],
+    ['ui.record_stop', null],
+    ['ui.configure_doc_channel', null],
+    ['ui.approve_doc_route', ['PUT /api/canvas/docs/:id/routes/:routeId/grant', APP_PATH]],
+    ['ui.revoke_doc_route', ['DELETE /api/canvas/docs/:id/routes/:routeId/grant', APP_PATH]],
+    ['ui.send_canvas_event', ['POST /api/canvas/docs/:id/events']],
+    ['ui.patch_canvas_state', null],
+    ['rooms.apply_canvas_command', ['POST /api/rooms/:id/canvas']],
+    ['local_browser.act', ['POST /api/local-browser/navigate', APP_PATH]],
+    ['local_browser.ask_person', null],
+    ['accounts_probe', ['POST /api/runtimes/claude-code/accounts/:id/usage-checks', APP_PATH]],
+  ]);
+
+/**
+ * Writes the tier alone would miss: filed as reads, and they write. A new one like these, with
+ * no HTTP path, is not found by the test and has to be added here by hand.
+ */
+export const WRITES_BY_NAME: readonly string[] = [
+  'connectors.shell_execute_write',
+  'connectors.request_connection',
+];
+
+/** Writes an agent runs through its tools here, whose own REST path is a person's. */
+export const TOOL_ONLY: ReadonlyMap<string, string> = new Map([
+  ['wakes.cancel', 'an agent cancels with its tool, on its own chat; the path is a person’s'],
+  ['page.preview', 'an agent previews with its tool; the path is the app’s'],
+  ['runtime-control.status', 'the path is the program’s that started the chat'],
+]);
+
+/** Said for a write its own rules decide, wherever the call comes from. */
+const AT_HOME = 'decided as at the home; the audit names the computer';
+/** Said for an action the turn's mark holds only for some inputs. */
+const HELD_BY_INPUT = 'decided as at the home, where its input decides whether a marked turn asks';
+
+/**
+ * The writes an agent on another computer is offered that the wire table decides as at the
+ * home, each with why. Every other write is refused or held for a card by the table itself.
+ */
+export const AS_AT_HOME: ReadonlyMap<string, string> = new Map([
+  ['accounts_probe', AT_HOME],
+  ['approvals.withdraw', AT_HOME],
+  ['chat.send', AT_HOME],
+  ['chat.stop', AT_HOME],
+  ['connectors.cancel_held_action', AT_HOME],
+  ['heartbeat.end_beat', AT_HOME],
+  ['local_browser.act', AT_HOME],
+  ['local_browser.ask_person', AT_HOME],
+  ['memory.write', AT_HOME],
+  ['page.preview', AT_HOME],
+  ['relay_notify_user', HELD_BY_INPUT],
+  ['rooms.add_members', HELD_BY_INPUT],
+  ['rooms.archive', AT_HOME],
+  ['rooms.create', HELD_BY_INPUT],
+  ['rooms.leave', AT_HOME],
+  ['rooms.merge', HELD_BY_INPUT],
+  ['rooms.post', HELD_BY_INPUT],
+  ['rooms.react', AT_HOME],
+  ['rooms.remove_members', AT_HOME],
+  ['rooms.set_up_files', AT_HOME],
+  ['rooms.update', HELD_BY_INPUT],
+  ['session.compact', AT_HOME],
+  ['session_start', AT_HOME],
+  ['todo_promises.add', AT_HOME],
+  ['todo_promises.update', AT_HOME],
+  ['todos.add', AT_HOME],
+  ['todos.run_again', AT_HOME],
+  ['todos.update', AT_HOME],
+  ['ui.approve_doc_route', AT_HOME],
+  ['ui.click', AT_HOME],
+  ['ui.configure_doc_channel', AT_HOME],
+  ['ui.control', HELD_BY_INPUT],
+  ['ui.patch_canvas_state', HELD_BY_INPUT],
+  ['ui.press', AT_HOME],
+  ['ui.record_start', AT_HOME],
+  ['ui.record_stop', AT_HOME],
+  ['ui.revoke_doc_route', AT_HOME],
+  ['ui.screenshot', AT_HOME],
+  ['ui.scroll', AT_HOME],
+  ['ui.send_canvas_event', HELD_BY_INPUT],
+  ['ui.type', AT_HOME],
+  ['wakes.cancel', AT_HOME],
+  ['work-claims.claim', AT_HOME],
+  ['work-claims.release', AT_HOME],
+  ['work-queue.read_agent', AT_HOME],
+]);
+
+/** The ids of {@link AS_AT_HOME} whose input decides, for the check against the registered holds. */
+export const DECIDED_BY_INPUT: readonly string[] = [...AS_AT_HOME]
+  .filter(([, reason]) => reason === HELD_BY_INPUT)
+  .map(([id]) => id);

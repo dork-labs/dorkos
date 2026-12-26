@@ -261,15 +261,36 @@ export function liveProgramIds(
   keyIds: readonly string[],
   now: number = Date.now()
 ): Set<string> {
-  if (keyIds.length === 0) return new Set();
+  return new Set(liveProgramReaches(db, keyIds, now).keys());
+}
+
+/**
+ * The same programs as {@link liveProgramIds}, each with what it may read now.
+ *
+ * @param db - The server's database.
+ * @param keyIds - The keys' record ids.
+ * @param now - The clock, in epoch milliseconds.
+ */
+export function liveProgramReaches(
+  db: Db,
+  keyIds: readonly string[],
+  now: number = Date.now()
+): Map<string, ProgramReach> {
+  if (keyIds.length === 0) return new Map();
   const rows = db
-    .select({ id: apikey.id, enabled: apikey.enabled, expiresAt: apikey.expiresAt })
+    .select({
+      id: apikey.id,
+      enabled: apikey.enabled,
+      expiresAt: apikey.expiresAt,
+      reach: programCallers.reach,
+    })
     .from(apikey)
+    .leftJoin(programCallers, eq(programCallers.keyId, apikey.id))
     .where(inArray(apikey.id, [...keyIds]))
     .all();
-  return new Set(
+  return new Map(
     rows
       .filter((row) => row.enabled !== false && (!row.expiresAt || row.expiresAt.getTime() > now))
-      .map((row) => row.id)
+      .map((row) => [row.id, row.reach ?? 'own'])
   );
 }

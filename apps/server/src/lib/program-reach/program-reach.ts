@@ -132,6 +132,22 @@ function programReachOf(keyId: string): ProgramReach {
 }
 
 /**
+ * Whether a key may reach all chats, for noting what it holds open
+ * (`services/core/auth/programs/live-program-connections.ts`), never for
+ * letting it in. A row that can't be read counts as all chats, so a later look
+ * at the key compares against the widest it could have had.
+ *
+ * @param keyId - The key's record id.
+ */
+export function mayReachAllChats(keyId: string): boolean {
+  try {
+    return store?.setting(keyId)?.reach === 'all';
+  } catch {
+    return true;
+  }
+}
+
+/**
  * The bound and mark a program's turn carries (§7.3, §12.1): its own level as
  * a bound (the lowest when unset), and the outside mark unless its owner
  * trusted its words. The command line's saved key is always the lowest level

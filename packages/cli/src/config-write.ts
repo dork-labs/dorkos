@@ -10,7 +10,10 @@
 import path from 'path';
 // Types only — erased before the bundle, and resolved for tsc by the
 // declaration mirror in `packages/cli/server/`.
-import type { GuardedConfigWriteResult } from '../server/services/core/operator/config-write.js';
+import type {
+  ConfigWriteAuthority,
+  GuardedConfigWriteResult,
+} from '../server/services/core/operator/config-write.js';
 
 /**
  * The refusal code for a permissions key sent through `dorkos config set`, as a
@@ -43,6 +46,13 @@ export interface CliConfigWriter {
     source: string,
     fromAgentShell: boolean
   ): Promise<GuardedConfigWriteResult>;
+  /**
+   * Whether an agent's shell may put this key back to its default. A person's
+   * terminal never asks.
+   *
+   * @param key - The dot-path to reset, or undefined for every setting.
+   */
+  agentMayReset(key: string | undefined): Promise<boolean>;
 }
 
 /**
@@ -78,7 +88,7 @@ export function terminalWriteFields(fromAgentShell: boolean): {
   agentTurn?: Record<string, never>;
 } {
   return {
-    // The terminal clears every AUTHORITY bar (see `createServerConfigWriter`),
+    // A person's terminal clears every AUTHORITY bar (see {@link terminalAuthority}),
     // and still cannot say who typed the command — a script an agent wrote
     // runs in the same shell. Authority and attribution are different
     // questions, and only the first one the terminal can answer. See
@@ -86,6 +96,33 @@ export function terminalWriteFields(fromAgentShell: boolean): {
     writer: { kind: 'unattributed' },
     ...(fromAgentShell ? { agentTurn: {} } : {}),
   };
+}
+
+/**
+ * Whose authority a terminal write carries: the owner's from a person's
+ * terminal, an agent's from an agent's shell. So an agent gets the same answer
+ * here as from its `config_patch` tool: preferences yes, a person's settings no.
+ *
+ * @param fromAgentShell - Whether an agent's shell runs the command ({@link runsInAgentShell}).
+ * @param authorities - The server's two authorities.
+ * @internal Exported for testing.
+ */
+export function terminalAuthority(
+  fromAgentShell: boolean,
+  authorities: { person: ConfigWriteAuthority; agent: ConfigWriteAuthority }
+): ConfigWriteAuthority {
+  return fromAgentShell ? authorities.agent : authorities.person;
+}
+
+/**
+ * Stop a command that only a person may run when an agent's shell runs it.
+ *
+ * @param command - The command as typed, for the message.
+ */
+export function refuseInAgentShell(command: string): void {
+  if (!runsInAgentShell()) return;
+  console.error(`An agent can't run \`${command}\`. Ask the person to run it.`);
+  process.exit(1);
 }
 
 /**
@@ -127,12 +164,12 @@ async function openAuditLog(dorkHome: string, level: number): Promise<void> {
 }
 
 /**
- * The production writer: the server's own guarded step, under the operator's own
- * identity.
+ * The production writer: the server's own guarded step, under the identity of
+ * whoever runs the command ({@link terminalAuthority}).
  *
- * `LOCAL_OPERATOR_AUTHORITY` carries the reasoning for that identity — briefly,
- * a person at their own terminal is the same trust the cockpit has in the
- * default posture, and the consent door still applies to them.
+ * `LOCAL_OPERATOR_AUTHORITY` carries the reasoning for a person's — briefly,
+ * a person at their own terminal is the same trust the app has in the
+ * default posture.
  *
  * The specifier is written out in full rather than held in a constant. A dynamic
  * import whose specifier is a VARIABLE is invisible to every mechanism that keeps
@@ -148,14 +185,22 @@ export function createServerConfigWriter(dorkHome: string, logLevel: number): Cl
   return {
     async guarded(patch, source, fromAgentShell) {
       await openAuditLog(dorkHome, logLevel);
-      const { applyGuardedConfigWrite, LOCAL_OPERATOR_AUTHORITY } =
+      const { applyGuardedConfigWrite, LOCAL_OPERATOR_AUTHORITY, OPERATOR_TOOL_AUTHORITY } =
         await import('../server/services/core/operator/config-write.js');
       return applyGuardedConfigWrite({
         patch,
-        authority: LOCAL_OPERATOR_AUTHORITY,
+        authority: terminalAuthority(fromAgentShell, {
+          person: LOCAL_OPERATOR_AUTHORITY,
+          agent: OPERATOR_TOOL_AUTHORITY,
+        }),
         source,
         ...terminalWriteFields(fromAgentShell),
       });
+    },
+    async agentMayReset(key) {
+      const { agentMayResetConfig } =
+        await import('../server/services/core/operator/operator-only-refusal.js');
+      return agentMayResetConfig(key);
     },
   };
 }

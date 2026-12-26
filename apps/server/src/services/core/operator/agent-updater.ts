@@ -30,6 +30,7 @@ import {
   NOPE_MAX_CHARS,
   soulProseBudget,
   SOUL_MAX_CHARS,
+  frameHeartbeatFile,
 } from '@dorkos/shared/convention-files';
 import { writeAgentManifest } from '../agent-observation/agent-execution-writes.js';
 import {
@@ -477,15 +478,12 @@ export async function updateAgentManifest(opts: {
   // the frontmatter's field diff so anyone can see how its rhythm changed.
   if (conventionUpdates.heartbeatContent !== undefined) {
     const before = await readConventionFile(agentPath, CONVENTION_FILES.heartbeat);
-    await writeConventionFile(
-      agentPath,
-      CONVENTION_FILES.heartbeat,
-      conventionUpdates.heartbeatContent
-    );
+    const after = frameHeartbeatFile(conventionUpdates.heartbeatContent);
+    await writeConventionFile(agentPath, CONVENTION_FILES.heartbeat, after);
     recordHeartbeatConfigChange(
       { id: existing.id, name: existing.displayName ?? existing.name },
       before,
-      conventionUpdates.heartbeatContent
+      after
     );
   }
 

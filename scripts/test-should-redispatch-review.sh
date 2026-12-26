@@ -103,7 +103,10 @@ check "files as bare strings"           "SKIP edits-review-workflow"  '.files = 
 # or not yet an answer.
 check "review green"                    "SKIP review-green"           '.checks[1].bucket = "pass"'
 check "review pending"                  "SKIP review-in-flight"       '.checks[1].bucket = "pending"'
-check "review cancelled"                "SKIP review-not-failed"      '.checks[1].bucket = "cancel"'
+check "review cancelled after failure"  "RETRY"                       '.checks[1].bucket = "cancel"'
+check "review cancelled, nothing failed" "SKIP no-runs"               '.checks[1].bucket = "cancel" | .reviewRuns[0].conclusion = "cancelled"'
+check "review cancelled after success"  "SKIP review-green"           '.checks[1].bucket = "cancel" | .reviewRuns[0].conclusion = "success"'
+check "review cancelled, one in flight" "SKIP run-in-flight"          '.checks[1].bucket = "cancel" | .reviewRuns += [{"status":"in_progress","conclusion":null,"updated_at":"2026-09-20T11:59:00Z"}]'
 check "review skipped after failure"    "RETRY"      '.checks[1].bucket = "skipping"'
 check "no review check at all"          "SKIP no-review-check"        '.checks = [{"name": "typecheck", "bucket": "fail"}]'
 check "another check failing"           "RETRY"                       '.checks[0].bucket = "fail"'
@@ -341,6 +344,9 @@ workflow_candidate() {
 expect "workflow selection was extracted" yes "$([[ -n "$selection" ]] && echo yes || echo no)"
 workflow_candidate "workflow failed check enters" candidate '.'
 workflow_candidate "workflow masked check enters" candidate '.checks[1].bucket = "skipping"'
+workflow_candidate "workflow cancelled check enters" candidate '.checks[1].bucket = "cancel"'
+workflow_candidate "workflow cancelled, passed gate" skip '.checks[1].bucket = "cancel" | .checks += [{"name":"pr-gates","bucket":"pass"}]'
+workflow_candidate "workflow cancelled, opted out" skip '.checks[1].bucket = "cancel" | .labels = ["skip-review"]'
 workflow_candidate "workflow success avoids run API" skip '.checks[1].bucket = "pass"'
 workflow_candidate "workflow pending avoids run API" skip '.checks[1].bucket = "pending"'
 workflow_candidate "workflow pending wins over masked" skip '.checks += [{"name":"review","bucket":"pending"}] | .checks[1].bucket = "skipping"'
@@ -357,7 +363,7 @@ attempt_selection=$(awk '/newest_run=\$\(jq/ { take=1 } /# The COMPLETE changed-
 workflow_attempt() {
   local name=$1 expected=$2 mutation=$3 got
   green | jq '.reviewRuns[0].id = 1' | jq "$mutation" | jq '.reviewRuns' > "$work/runs.json"
-  got=$(work="$work" review_bucket=skipping stranded="${4:-no}" pr=1 bash -c "for fixture in once; do
+  got=$(work="$work" review_bucket="${5:-skipping}" stranded="${4:-no}" pr=1 bash -c "for fixture in once; do
     $attempt_selection
     echo eligible
     done" 2>/dev/null)
@@ -371,6 +377,58 @@ workflow_attempt "success avoids file and class reads" skip '.reviewRuns[0].conc
 workflow_attempt "skipped-only avoids expensive reads" skip '.reviewRuns[0].conclusion = "skipped"'
 workflow_attempt "newer success avoids expensive reads" skip '.reviewRuns += [{"id":2,"status":"completed","conclusion":"success","updated_at":"2026-09-20T11:59:00Z"}]'
 workflow_attempt "pending avoids expensive reads" skip '.reviewRuns += [{"id":2,"status":"queued","conclusion":null,"updated_at":"2026-09-20T11:59:00Z"}]'
+
+workflow_attempt "cancelled-only avoids expensive reads" skip '.reviewRuns[0].conclusion = "cancelled"' no cancel
+workflow_attempt "failure behind a cancelled check" eligible '.' no cancel
+
+# A run that hit the job time limit reads `cancelled`; only its annotation tells it
+# from a replaced or hand-stopped one. The real block, with a stub gh answering
+# from the run's own files.
+mkdir -p "$work/tbin" "$work/tfx"
+cat > "$work/tbin/gh" <<'GH'
+#!/usr/bin/env bash
+printf '%s\n' "$2" >> "$GH_CALLS"
+case "$2" in
+  */jobs) f=$TFX/jobs-$(basename "$(dirname "$2")").json ;;
+  */annotations) f=$TFX/notes-$(basename "$(dirname "$2")").json ;;
+  *) exit 99 ;;
+esac
+[[ -f "$f" ]] && jq -r "$4" "$f"
+GH
+chmod +x "$work/tbin/gh"
+timeouts=$(awk '/cancelled_ids=\$\(jq/ { take=1 } /newest_run=\$\(jq/ { exit } take { print }' "$mt")
+expect "workflow timeout block extracted" yes "$([[ -n "$timeouts" ]] && echo yes || echo no)"
+LIMIT='The job has exceeded the maximum execution time of 45m0s'
+# workflow_timeout <name> <expected conclusions, unreadable count, API calls> [<jq-mutation>]
+workflow_timeout() {
+  local name=$1 expected=$2 got dir=$work
+  green | jq '.reviewRuns[0] += {id: 7, conclusion: "cancelled"}' | jq "${3:-.}" | jq '.reviewRuns' > "$work/runs.json"
+  : > "$work/gh-calls"
+  got=$(PATH="$dir/tbin:$PATH" GH_CALLS="$dir/gh-calls" TFX="$dir/tfx" work="$dir" REPO=fixture/repo pr=1 review_unreadable=0 \
+    bash -euo pipefail -c "$timeouts
+    echo \"unreadable=\$review_unreadable\"" 2>/dev/null | grep -o 'unreadable=.*')
+  expect "$name" "$expected" "$(jq -r '[.[].conclusion] | join(",")' "$work/runs.json") $got $(wc -l < "$work/gh-calls" | tr -d ' ')"
+}
+note() { jq -n --arg l "$1" --arg m "$2" '[{annotation_level: "notice", message: "infra"}, {annotation_level: $l, message: $m}]' > "$work/tfx/notes-70.json"; }
+echo '{"jobs":[{"id":70}]}' > "$work/tfx/jobs-7.json"
+note failure "$LIMIT"
+workflow_timeout "a timed-out review is a failed attempt" 'failure unreadable=0 2'
+green | jq --slurpfile r "$work/runs.json" '.checks[1].bucket = "cancel" | .reviewRuns = $r[0]' > "$work/timed-out.json"
+expect "... and the ladder retries it" RETRY "$("$gate" "$work/timed-out.json")"
+workflow_timeout "only the timed-out run changes" 'failure,success unreadable=0 2' '.reviewRuns += [{"id":8,"status":"completed","conclusion":"success","updated_at":"2026-09-20T11:30:00Z"}]'
+workflow_timeout "no cancelled run costs no API call" 'failure unreadable=0 0' '.reviewRuns[0].conclusion = "failure"'
+note failure 'The run was canceled by @someone.'
+workflow_timeout "a hand-cancelled review stays cancelled" 'cancelled unreadable=0 2'
+note notice "$LIMIT"
+workflow_timeout "the message counts only as a failure" 'cancelled unreadable=0 2'
+note failure "quoted: $LIMIT"
+workflow_timeout "... and only at the start" 'cancelled unreadable=0 2'
+rm "$work/tfx/notes-70.json"
+workflow_timeout "unreadable annotations: ignored, counted" 'cancelled unreadable=1 2'
+echo '{"jobs":[]}' > "$work/tfx/jobs-7.json"
+workflow_timeout "replaced before it started: no job" 'cancelled unreadable=0 1'
+rm "$work/tfx/jobs-7.json"
+workflow_timeout "unreadable jobs: ignored, counted" 'cancelled unreadable=1 1'
 
 # Only a stub gh is in this block's PATH: no fixture can change a real PR.
 mkdir -p "$work/bin"
