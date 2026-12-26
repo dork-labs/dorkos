@@ -36,6 +36,7 @@ covers:
   - 'refactor(api): a step-up hold may name the owner the server resolved'
   - 'refactor(api): the API document names every status a capability declares'
   - 'refactor(api): a guarded chat route matches no body to its path'
+  - "refactor(api): a person's own call may leave no audit row where it is listed"
 ---
 
 ### Changed

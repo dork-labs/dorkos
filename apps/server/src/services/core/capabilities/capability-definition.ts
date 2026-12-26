@@ -389,6 +389,12 @@ export interface CapabilityDefinition<
    */
   auditAction?: `mcp.${string}`;
   /**
+   * A person's own call that ran leaves no audit row, as the hand route it replaces left none.
+   * Never a refused or failed call, nor one from an agent, a key or a caller nobody could name.
+   * Only the ids `UNRECORDED_CAPABILITY_IDS` lists may declare it (`context/unrecorded-call.ts`).
+   */
+  personCallsUnrecorded?: true;
+  /**
    * The hand-registered tool name this capability is gated by: its stored
    * permissions, approvals, card and refusals keep that id (C9a). Only a name on
    * the frozen list in `declarations/gate-action.ts`, and only the capability's

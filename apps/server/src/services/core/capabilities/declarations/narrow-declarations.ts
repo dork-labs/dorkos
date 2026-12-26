@@ -21,6 +21,7 @@ import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
 import { assertRoomCaller } from './room-caller.js';
+import { UNRECORDED_CAPABILITY_IDS } from '../context/unrecorded-call.js';
 
 /**
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
@@ -222,7 +223,7 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold;
  *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}), a hold that tries
  *   first with no `when` ({@link assertTryFirst}), or the room routes' caller where it may not
- *   ({@link assertRoomCaller}).
+ *   ({@link assertRoomCaller}), or a person's calls left unrecorded ({@link assertUnrecorded}).
  */
 export function assertNarrowDeclarations(
   capability: Pick<
@@ -236,9 +237,13 @@ export function assertNarrowDeclarations(
     | 'gateActionId'
     | 'requires'
     | 'roomAuthorAccess'
+    | 'personCallsUnrecorded'
+    | 'tier'
+    | 'auditAction'
   >
 ): void {
   const { id } = capability;
+  assertUnrecorded(capability);
   assertCallerBar(capability);
   assertRoomCaller(capability);
   assertTryFirst(capability);
@@ -282,6 +287,41 @@ export function assertNarrowDeclarations(
     throw new Error(
       `Capability registry: "${id}" has the account-owner hold, so it takes no handler-rules mode.`
     );
+  }
+}
+
+/**
+ * Refuse `personCallsUnrecorded` off its closed list, or on anything whose calls a person reading
+ * the log would look for: a tier other than `act`, a hold the person confirms, or a tool that kept
+ * its audit name.
+ *
+ * @param capability - The capability being composed.
+ * @throws Naming what the declaration may not have.
+ */
+function assertUnrecorded(
+  capability: Pick<
+    CapabilityDefinition,
+    | 'id'
+    | 'personCallsUnrecorded'
+    | 'tier'
+    | 'auditAction'
+    | 'confirmFirst'
+    | 'stepUpHold'
+    | 'cancelWindow'
+  >
+): void {
+  if (!capability.personCallsUnrecorded) return;
+  const { id, confirmFirst, stepUpHold, cancelWindow } = capability;
+  if (!UNRECORDED_CAPABILITY_IDS.has(id)) {
+    throw new Error(`Capability registry: "${id}" may not leave a person's calls unrecorded.`);
+  }
+  if (capability.tier !== 'act' || confirmFirst || stepUpHold || cancelWindow) {
+    throw new Error(
+      `Capability registry: "${id}" leaves a person's calls unrecorded, so it is an act that holds none.`
+    );
+  }
+  if (capability.auditAction !== undefined) {
+    throw new Error(`Capability registry: "${id}" kept its audit name, so its calls are recorded.`);
   }
 }
 
