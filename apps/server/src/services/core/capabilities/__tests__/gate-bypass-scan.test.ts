@@ -166,7 +166,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/mesh/seed-open-mesh.ts':
         'a boot step no request reaches: once per install it opens the mesh between our own agents and stamps `permissions.trustedStoresAppliedAt`, a bookkeeping leaf that grants nothing (spec `trusted-by-default-flip` §5.3)',
       'services/extensions/extension-manager.ts':
-        'four writes into `extensions`, all three of whose leaves are operator-only, so each is listed with the gate that stands in front of it: enable/disable are reached only from the three callers on the `extensionManager.enable(` and `.disable(` entries below, every one of them gated; approveToRun only from `routes/extensions-approval.ts`, which runs the strictest bar in this file, and a yes to another copy or other files also drops the old copy\'s rooms and forward agents (DOR-4573); forgetRunApproval only from that same route and from a marketplace uninstall, and it only ever REMOVES an approval and the rooms granted with it (logConfigWrite: "the extensions manager" / "approving an extension to run" / "withdrawing an extension run approval")',
+        'four writes into `extensions`, all three of whose leaves are operator-only, so each is listed with the gate that stands in front of it: enable/disable are reached only from the three callers on the `extensionManager.enable(` and `.disable(` entries below, every one of them gated; approveToRun only from `extensions.approve_run` and `extensions.approve_set` (`services/extensions/http-capabilities/extension-approve-capabilities.ts`), behind the person bar, and a yes to another copy or other files also drops the old copy\'s rooms and forward agents (DOR-4573); forgetRunApproval only from the person-only extension capabilities beside them and from a marketplace uninstall, and it only ever REMOVES an approval and the rooms granted with it (logConfigWrite: "the extensions manager" / "approving an extension to run" / "withdrawing an extension run approval")',
       'services/extensions/pin/extension-approval-upkeep.ts':
         'three scan-time writes into `extensions` (operator-only) that no request reaches: binding an id-only approval the 0.126.1 migration listed to the direct install (DOR-2383), ratcheting a full-access approval down to the set a subprocess copy declares (DOR-2686), and pinning a pre-DOR-3068 path-only approval to the digest of the files it runs, once. None widens what an approval covers. And "Stop trusting" (`untrustSourceApprovals`), reached only from `ExtensionManager.untrustSource`, whose only caller is the person-bar `DELETE /api/extensions/trusted-sources` route: it only narrows, pinning each running copy to its own files. Moved out of extension-manager.ts (Hard Rule 9) (logConfigWrite: "recording which copy an earlier extension approval was for" / "recording what an extension approved for full access now declares" / "pinning earlier extension approvals to the files they run" / "no longer trusting a code source")',
       'services/extensions/pin/slots-backfill.ts':
@@ -228,15 +228,14 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     // inflated: turning an extension ON does not by itself run its code.
     // `extension-server-lifecycle.ts` re-asks `mayRunExtensionCode` against
     // `extensions.approvedToRun`, which only a person writes (DOR-516). What it
-    // DOES do is re-arm an extension whose code a person approved once and then
-    // switched off — approval survives a disable — so an ungated enable is a
-    // real reversal of a human decision, just not an arbitrary code-execution
-    // primitive.
+    // DOES do is re-arm an extension whose code a person approved and then switched
+    // off (approval survives a disable), so an ungated enable really reverses a
+    // human decision, but is no arbitrary code-execution primitive.
     what: 'turns extension code on or off, writing the operator-only `extensions.enabled` / `extensions.disabled` around the door that enforces that; re-enabling an already-approved extension starts its server half again',
     call: 'extensionManager.enable(',
     allowed: {
-      'routes/extensions.ts':
-        'the cockpit REST route — runs the same person bar as the approval routes beside it (DOR-1507): the trusted-Origin bar, the cookie bar under login, then the agent bar in both postures',
+      'services/extensions/http-capabilities/extension-switch-capabilities.ts':
+        '`extensions.enable_extension` (and `extensions.disable_extension` below), served by the capability mount (DOR-4978) — runs the same person bar as the approval routes beside it (DOR-1507): the trusted-Origin bar, the cookie bar under login, then the agent bar in both postures',
       'services/marketplace/flows/install-plugin.ts':
         'turns on the extensions a package it just installed brought with it; reaching it at all means already having cleared the install tier gate at routes/marketplace/package-actions.ts',
       'services/shapes/apply-shape.ts':
@@ -257,7 +256,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'turns extension code off, writing the same operator-only leaves; refused for an agent in this direction too, because operator-only reads paths and never values',
     call: 'extensionManager.disable(',
     allowed: {
-      'routes/extensions.ts': 'the same route, behind the same person bar — see the enable entry',
+      'services/extensions/http-capabilities/extension-switch-capabilities.ts': 'see enable above',
       'services/marketplace/flows/install-plugin.ts':
         'rolls back extensions it turned on when the rest of an install failed',
       'services/marketplace/flows/uninstall/side-effects.ts':
@@ -810,8 +809,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'turns an extension on, so its code may load again',
     call: 'extensionManager.enable(',
     allowed: {
-      'routes/extensions.ts':
-        "`PUT /api/extensions/:id/enabled`: waits for the owner to confirm it's them (DOR-4355)",
+      'services/extensions/http-capabilities/extension-switch-capabilities.ts':
+        "`extensions.enable_extension` (`PUT /api/extensions/:id/enabled`): waits for the owner to confirm it's them (DOR-4355)",
       'services/marketplace/flows/install-plugin.ts':
         "the install flow; the person's install request is held at `POST /api/marketplace/packages/:name/install` (DOR-4355), an agent's asks on a card",
       'services/shapes/apply-shape.ts':

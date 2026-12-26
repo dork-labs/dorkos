@@ -261,7 +261,7 @@ function collectChangedPaths(
  *
  * @param segment - One key from a dot-path.
  */
-function renderSegment(segment: string): string {
+export function renderSegment(segment: string): string {
   if (segment.length <= MAX_SEGMENT_CHARS && PLAIN_SEGMENT.test(segment)) return segment;
   const clipped =
     segment.length > MAX_SEGMENT_CHARS ? `${segment.slice(0, MAX_SEGMENT_CHARS)}…` : segment;
@@ -545,7 +545,7 @@ export function applyConfigPatch(patch: unknown): ConfigPatchResult {
     ];
   }
   for (const key of Object.keys(patchObj)) {
-    if (key in validated) {
+    if (Object.hasOwn(validated, key)) {
       const configKey = key as keyof typeof validated;
       configManager.set(configKey, validated[configKey]);
     }

@@ -80,6 +80,20 @@ describe('applyGuardedConfigWrite', () => {
     return configManager.get('runtimes').claudeCode.defaultTrustStop;
   }
 
+  it('stores nothing for a name every object already has', () => {
+    const before = configManager.getAll();
+    const set = vi.spyOn(configManager, 'set');
+    const result = applyGuardedConfigWrite({
+      patch: { toString: 'x' },
+      authority: LOCAL_OPERATOR_AUTHORITY,
+      source: 'dorkos config set',
+      writer: { kind: 'unattributed' },
+    });
+    expect(result.ok).toBe(true);
+    expect(set).not.toHaveBeenCalled();
+    expect(configManager.getAll()).toEqual(before);
+  });
+
   describe('the permissions section (spec `agent-permissions` D10)', () => {
     it('keeps the refusal code `dorkos config set` compares as a literal', async () => {
       // If you are changing this, change `packages/cli/src/config-write.ts` too.

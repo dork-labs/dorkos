@@ -147,6 +147,7 @@ const BY_LEVEL = [
   'session.compact',
   'sessions.report_stream_health',
   'sessions.save_location',
+  'shapes.fork',
   'tasks.create_task',
   'tasks.delete_task',
   'tasks.update_task',
@@ -195,7 +196,9 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Closing a way in is open to every caller, and asks nobody.
   'remote-access.close': 'narrows',
   'tunnel.close_tunnel': 'narrows',
+  'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',
+  'workbench.check_frame_scripts': 'reads',
   'workbench.check_port': 'reads',
   'workspaces.read_ports': 'reads',
 };

@@ -83,6 +83,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['push.remove_subscription', 'handler-rules'],
   ['errors.report', 'handler-rules'],
   ['workbench.check_port', 'handler-rules'],
+  ['workbench.check_frame_scripts', 'handler-rules'],
   // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
   ['connectors.revoke_mini_app_access', 'handler-rules'],
   ['connectors.set_chat_connection', 'handler-rules'],
@@ -94,6 +95,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.report_stream_health', 'handler-rules'],
   // Saving a chat folder: a signed `handler-rules` row whose handler keeps no rule.
   ['sessions.save_location', 'handler-rules'],
+  // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
+  ['sessions.read_app_resource', 'handler-rules'],
   // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
   ['relay.ignore_unclaimed_chat', 'handler-rules'],
   ['relay.block_unclaimed_chat', 'handler-rules'],
@@ -113,6 +116,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['marketplace.prune_cache', 'handler-rules'],
   ['marketplace.review_held_back', 'handler-rules'],
   ['marketplace.check_files', 'handler-rules'],
+  ['shapes.fork', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
   ['config.update', 'handler-rules'],
   // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
@@ -124,6 +128,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['computers.open_sign_in_window', 'handler-rules'],
   ['computers.start_chat', 'handler-rules'],
   ['computers.take_control', 'handler-rules'],
+  ['computers.return_control', 'handler-rules'],
   ['computers.send_input', 'handler-rules'],
   // The DorkOS account's owner writes that take no hold (DOR-4978): their signed rows keep only
   // the owner bar, now the declared `account-owner` bar, and no rule.

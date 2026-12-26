@@ -77,7 +77,6 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ExtensionRecord, ExtensionRecordPublic } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createExtensionsRoutes } from '../extensions.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { findOperatorOnlyPaths } from '../../services/core/operator/config-write-policy.js';
 
@@ -90,8 +89,6 @@ const TRUSTED_PORT = 7777;
 afterAll(() => {
   vi.unstubAllEnvs();
 });
-
-const DORK_HOME = '/tmp/dork-test-enable-gate';
 
 function stubRecord(overrides: Partial<ExtensionRecord> = {}): ExtensionRecord {
   return {
@@ -185,22 +182,10 @@ describe('who may turn an extension on or off', () => {
     fixtureTarget.mount(
       honoGroupListener(
         [
-          {
-            path: '/api/extensions',
-            routes: createExtensionsRoutes({
-              manager: manager as unknown as Parameters<
-                typeof createExtensionsRoutes
-              >[0]['manager'],
-              dorkHome: DORK_HOME,
-              getCwd: () => null,
-              // Wired so the refusal cases can assert what the FEED was told, not
-              // only what the config holds. A route that refused the write but
-              // still recorded "You turned this on" would pass every other
-              // assertion in this file (DOR-1801).
-              activity,
-            }),
-          },
-          // Turning one off is on the capability mount, behind the same bar (DOR-4978).
+          // Both are on the capability mount, behind the same bar (DOR-4978). Activity is wired so
+          // the refusal cases can assert what the FEED was told, not only what the config holds: a
+          // route that refused the write but still recorded "You turned this on" would pass every
+          // other assertion in this file (DOR-1801).
           { path: '/', routes: extensionDoorRoutes(manager as never, { activity }) },
         ],
         {
@@ -331,6 +316,35 @@ describe('who may turn an extension on or off', () => {
       // signal a header-stripping caller cannot fake.
       expect(res.status).toBe(403);
       expect(state.extensions.enabled).toEqual([]);
+    });
+  });
+
+  describe('a program with a key, login off', () => {
+    const KEY = 'Bearer made-up-key';
+
+    it('CANNOT turn one on: that also asks for the owner at the front door', async () => {
+      const res = await request(fixtureServer)
+        .put('/api/extensions/my-ext/enabled')
+        .set('Authorization', KEY)
+        .send({});
+
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        code: 'operator_only',
+        detail: 'Only the owner can change which extensions run, in the app.',
+      });
+      expect(manager.enable).not.toHaveBeenCalled();
+      expect(emitted).toEqual([]);
+    });
+
+    it('turns one off, the documented residual, recorded as it always was', async () => {
+      const res = await request(fixtureServer)
+        .delete('/api/extensions/my-ext/enabled')
+        .set('Authorization', KEY)
+        .send({});
+
+      expect(res.status).toBe(200);
+      expect(emitted).toMatchObject([{ actorType: 'user', actorLabel: 'You' }]);
     });
   });
 

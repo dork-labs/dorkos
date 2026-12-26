@@ -2,195 +2,23 @@
  * DOR-5728: a spin-off waiting on one card reports once, however often the card re-announces,
  * and a wait counts as reported only once its report went. DOR-5677: however many cards one turn
  * raises, the parent hears that the chat waits, not each card. Driven through a real projector's
- * blocked announces, the real wait key and a real report outbox.
+ * blocked announces, the real wait key and a real report outbox. A restart in the middle is
+ * `report-back/__tests__/wait-after-restart.test.ts`.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import {
-  agents,
-  createDb,
-  roomReportOutbox,
-  runMigrations,
-  sessionMetadata,
-  sessionStartedBy,
-  type Db,
-} from '@dorkos/db';
-import {
-  SessionStateProjector,
-  onProjectorInteractionChange,
-  onProjectorStatusChange,
-  onProjectorTurnBoundary,
-  type RawSessionEvent,
-} from '../../../session/session-state-projector.js';
+import { expect, it } from 'vitest';
+import { roomReportOutbox } from '@dorkos/db';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
-import { HandoffOutboxStore } from '../../../rooms/handoff/outbox/handoff-outbox-store.js';
-import { ChatReportBack, type ChatReportBackDeps } from '../chat-report-back.js';
-import { waitReporter } from '../report-back/wait-asks.js';
 import { LATER_WAIT_MS } from '../report-back/wait-reports.js';
+import {
+  ask,
+  hold,
+  pollCycle,
+  secondCardWaiting,
+  useReportHome,
+  world,
+} from '../report-back/__tests__/report-world.js';
 
-const AT = '2026-12-19T12:00:00.000Z';
-const PATH = '/agents/river';
-let home: string | undefined;
-const handles: Db[] = [];
-const offs: Array<() => void> = [];
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(AT) });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  for (const off of offs.splice(0)) off();
-  for (const db of handles.splice(0)) if (db.$client.open) db.$client.close();
-  if (home) rmSync(home, { recursive: true, force: true });
-  home = undefined;
-});
-
-function openDb(): Db {
-  home ??= mkdtempSync(join(tmpdir(), 'report-one-card-'));
-  const db = createDb(join(home, 'reports.sqlite'));
-  handles.push(db);
-  runMigrations(db);
-  return db;
-}
-
-/** A spin-off "child" of "parent", watched the way the wiring watches it. */
-function world() {
-  const db = openDb();
-  db.insert(agents)
-    .values({
-      id: 'river',
-      name: 'river',
-      runtime: 'claude-code',
-      projectPath: PATH,
-      registeredAt: AT,
-      updatedAt: AT,
-    })
-    .run();
-  for (const sessionId of ['child', 'parent'])
-    db.insert(sessionMetadata)
-      .values({
-        sessionId,
-        runtime: 'claude-code',
-        agentPath: PATH,
-        launchOrigin: 'interactive',
-        createdAt: AT,
-      })
-      .run();
-  db.insert(sessionStartedBy)
-    .values({
-      sessionId: 'child',
-      kind: 'chat',
-      startedBySessionId: 'parent',
-      reportBack: true,
-      createdAt: AT,
-    })
-    .run();
-  const projector = new SessionStateProjector('child');
-  projector.cwd = PATH;
-  /** DorkOS cards by id: true while unanswered, also once their held call has given up. */
-  const cards = new Map<string, boolean>();
-  const looks: Array<{ at: number; run: () => void }> = [];
-  const send = vi.fn().mockResolvedValue({ messageId: 'm', chatId: 'parent', status: 'queued' });
-  const deps: ChatReportBackDeps = {
-    outbox: new HandoffOutboxStore(db),
-    service: { send },
-    store: { listStopsOf: () => [], latestInterruptFrom: () => undefined },
-    reportTargetOf: () => ({ parentSessionId: 'parent' }),
-    agentPathOf: async () => PATH,
-    holdsBackgroundWork: async () => false,
-    statusOf: () => projector.getStatus(),
-    history: async () => [],
-    delay: async () => {},
-    later: (ms, run) => void looks.push({ at: Date.now() + ms, run }),
-    now: () => Date.now(),
-    openAskIds: () => projector.openAskIds(),
-    cardOpen: (id) => cards.get(id),
-  };
-  const reportBack = new ChatReportBack(deps);
-  const report = waitReporter(
-    reportBack,
-    () => projector.openAskIds(),
-    () => undefined
-  );
-  const waits: Promise<boolean>[] = [];
-  const ends: Promise<unknown>[] = [];
-  // The wiring's two triggers: a move to `blocked`, and a card opening.
-  offs.push(
-    onProjectorStatusChange(({ sessionId, status }) => {
-      if (sessionId === 'child' && status.lifecycle === 'blocked') waits.push(report(sessionId));
-    }),
-    onProjectorInteractionChange((change) => {
-      if (change.sessionId === 'child' && change.type === 'pending')
-        waits.push(report(change.sessionId));
-    }),
-    onProjectorTurnBoundary((sessionId, kind) => {
-      if (sessionId === 'child' && kind === 'turn_end')
-        ends.push(reportBack.onTurnEnd(sessionId, projector.getStatus(), { to: Date.now() }));
-    })
-  );
-  const settle = async () => {
-    await Promise.all(waits.splice(0));
-    await Promise.all(ends.splice(0));
-  };
-  /** Let time pass, running every look that falls due. */
-  async function pass(ms: number): Promise<void> {
-    vi.setSystemTime(Date.now() + ms);
-    for (const look of looks.splice(0)) {
-      if (look.at > Date.now()) looks.push(look);
-      else look.run();
-    }
-    for (let i = 0; i < 12; i += 1) await new Promise((resolve) => setImmediate(resolve));
-  }
-  /** Feed events, letting every wait each one starts finish before the next. */
-  async function feed(...events: object[]): Promise<void> {
-    for (const event of events) {
-      projector.ingest(event as RawSessionEvent);
-      await settle();
-    }
-  }
-  /** Feed events at once, so each wait is still reporting when the next event lands. */
-  async function together(...events: object[]): Promise<void> {
-    for (const event of events) projector.ingest(event as RawSessionEvent);
-    await settle();
-  }
-  return { db, deps, send, projector, feed, together, cards, pass, reportBack };
-}
-
-const hold = (approvalId: string) => ({
-  type: 'capability_approval_required',
-  approval: {
-    approvalId,
-    capabilityId: 'mcp.add',
-    capabilityTitle: 'Add an MCP server',
-    tier: 'destructive' as const,
-    summary: 'River wants to run "Add an MCP server"',
-    hasAgentPath: true,
-    requestedAt: AT,
-    expiresAt: new Date(Date.parse(AT) + 7_200_000).toISOString(),
-  },
-  startedAt: Date.now(),
-  capMs: 45_000,
-});
-
-/** The agent's held call ran out its cap and the turn ended; it asks again next turn. */
-const pollCycle = (approvalId: string) => [
-  { type: 'turn_start' },
-  hold(approvalId),
-  { type: 'turn_end' },
-];
-
-const ask = (id: string) => ({
-  type: 'approval_required',
-  id,
-  startedAt: Date.now(),
-  remainingMs: 600_000,
-  toolName: 'Bash',
-  input: '{}',
-  hasSuggestions: false,
-});
+useReportHome();
 
 it('sends one report for one card the agent asks about across many turns', async () => {
   const { send, feed } = world();
@@ -338,96 +166,11 @@ it('adds nothing at the turn’s end for a card already reported', async () => {
   expect(send).toHaveBeenCalledOnce();
 });
 
-it.each([
-  ['still open: it reports, once, when its two minutes are up', true, 2],
-  ['answered meanwhile: it says nothing', false, 1],
-])('looks at a waiting card after a restart, %s', async (_name, open, reports) => {
-  const { deps, send, feed, cards, reportBack } = world();
-  cards.set('card-1', true);
-  await feed({ type: 'turn_start' }, hold('card-1'));
-  cards.set('card-1', false);
-  await feed({ type: 'capability_approval_resolved', approvalId: 'card-1', outcome: 'granted' });
-  cards.set('card-2', true);
-  await feed(hold('card-2'));
-  // The server stops. The next boot has no live chat state, only what was saved.
-  reportBack.stop();
-  vi.setSystemTime(Date.now() + 60_000);
-  cards.set('card-2', open);
-  const looks: Array<() => void> = [];
-  const after = new ChatReportBack({
-    ...deps,
-    outbox: new HandoffOutboxStore(openDb()),
-    statusOf: () => null,
-    openAskIds: () => undefined,
-    later: (_ms, run) => void looks.push(run),
-  });
-  await after.recoverPending();
-  expect(send).toHaveBeenCalledOnce();
-  vi.setSystemTime(Date.now() + LATER_WAIT_MS);
-  for (const look of looks.splice(0)) look();
-  for (let i = 0; i < 12; i += 1) await new Promise((resolve) => setImmediate(resolve));
-  expect(send).toHaveBeenCalledTimes(reports);
-});
-
 it('stops asking about a card after three tries that could not be sent', async () => {
   const { send, feed } = world();
   send.mockRejectedValue(new Error('The parent chat is unavailable.'));
   for (let turn = 0; turn < 5; turn += 1) await feed(...pollCycle('card-1'));
   expect(send).toHaveBeenCalledTimes(3);
-});
-
-it('does not report a card again after a restart', async () => {
-  const { deps, send, projector, feed } = world();
-  await feed({ type: 'turn_start' }, hold('card-1'));
-  expect(send).toHaveBeenCalledOnce();
-  const after = new ChatReportBack({ ...deps, outbox: new HandoffOutboxStore(openDb()) });
-  const report = waitReporter(
-    after,
-    () => projector.openAskIds(),
-    () => undefined
-  );
-  await expect(report('child')).resolves.toBe(false);
-  expect(send).toHaveBeenCalledOnce();
-});
-
-/** One turn whose first card was reported and answered, and whose second waits for its look. */
-async function secondCardWaiting(w: ReturnType<typeof world>): Promise<void> {
-  w.cards.set('card-1', true);
-  await w.feed({ type: 'turn_start' }, hold('card-1'));
-  w.cards.set('card-1', false);
-  await w.feed({
-    type: 'capability_approval_resolved',
-    approvalId: 'card-1',
-    outcome: 'granted',
-  });
-  w.cards.set('card-2', true);
-  await w.feed(hold('card-2'));
-  expect(w.send).toHaveBeenCalledOnce();
-}
-
-it('reports a card still waiting for its look when the agent asks again after a restart', async () => {
-  const w = world();
-  await secondCardWaiting(w);
-  w.reportBack.stop();
-  const looks: Array<() => void> = [];
-  const after = new ChatReportBack({
-    ...w.deps,
-    outbox: new HandoffOutboxStore(openDb()),
-    later: (_ms, run) => void looks.push(run),
-  });
-  await after.recoverPending();
-  const report = waitReporter(
-    after,
-    () => ['card-2'],
-    () => undefined
-  );
-  await expect(report('child')).resolves.toBe(true);
-  expect(w.send).toHaveBeenCalledTimes(2);
-  // The look saved before the restart adds nothing.
-  vi.setSystemTime(Date.now() + LATER_WAIT_MS);
-  for (const look of looks.splice(0)) look();
-  await w.pass(0);
-  expect(w.send).toHaveBeenCalledTimes(2);
 });
 
 it('reports a card still waiting for its look when its turn was torn down and it asks again', async () => {
@@ -499,6 +242,24 @@ it('sends one report for a failed card and the ones that joined it, once the ret
   await w.feed({ type: 'subagent_update', taskId: 'job-1', status: 'running', description: 'CI' });
   await w.feed({ type: 'turn_end' });
   // The try that failed, and the one that went.
+  expect(w.send).toHaveBeenCalledTimes(2);
+});
+
+it('reports a card a failed report spoke for once the card retried before it is answered', async () => {
+  const w = world();
+  w.send.mockRejectedValueOnce(new Error('The parent chat is unavailable.'));
+  w.cards.set('card-1', true);
+  w.cards.set('card-2', true);
+  await w.together({ type: 'turn_start' }, hold('card-1'), hold('card-2'));
+  // Both are announced again, and the first is answered while its new report settles.
+  const again = w.feed({
+    type: 'subagent_update',
+    taskId: 'job-1',
+    status: 'running',
+    description: 'CI',
+  });
+  w.cards.set('card-1', false);
+  await again;
   expect(w.send).toHaveBeenCalledTimes(2);
 });
 

@@ -252,6 +252,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
   'marketplace.list_installations': orAuditFinding(anyInstalledFromOutside('packages')),
   'marketplace.read_installed': orAuditFinding(anyInstalledFromOutside('installations')),
+  // A fork answers the source Shape's manifest (DOR-4978), its publisher's words on the same rule.
+  'shapes.fork': (returned) =>
+    (returned as { forkedFrom?: string } | null)?.forkedFrom?.replace(/^[^@]*@/, '') !==
+    PERSONAL_MARKETPLACE_NAME,
   // A security fix's summary is the marketplace's words (DOR-3069).
   'marketplace.list_update_notices': anySecuritySummary('security', 'skipped'),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
@@ -350,6 +354,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.restart': 'local',
   'extensions.approve_run': 'local',
   'extensions.approve_set': 'local',
+  'extensions.enable_extension': 'local',
+  'extensions.disable_extension': 'local',
+  'extensions.revoke_run_approval': 'local',
+  'extensions.move_out': 'local',
+  'extensions.trust_source': 'local',
+  'extensions.stop_trusting_source': 'local',
   // Which mini app ids a folder change loaded and put away (DOR-4978).
   'extensions.follow_folder': 'local',
   // Whether a mini app's server half started, never why not (DOR-4978).
@@ -586,6 +596,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The settings write answers with DorkOS's own settings, secrets withheld (DOR-4978).
   'config.update': 'local',
   'config.list_backups': 'local',
+  'config.remove_backup': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',

@@ -1,4 +1,5 @@
 import { extensionFramePlugin } from '../client/extension-frame-plugin';
+import { preloadFontPlugin } from '../client/preload-font-plugin';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import { clientRouterOptions } from '../client/router-plugin';
 import { defineConfig } from 'electron-vite';
@@ -172,6 +173,7 @@ export default defineConfig({
       tanstackRouter(clientRouterOptions()),
       react(),
       tailwindcss(),
+      preloadFontPlugin(),
       {
         name: 'dorkos:http-renderer-base',
         // electron-vite's production preset forces './' for file:// renderers,

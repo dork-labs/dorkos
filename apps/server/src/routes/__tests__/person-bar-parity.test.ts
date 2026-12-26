@@ -1,9 +1,9 @@
 /**
  * One person bar, three doors (DOR-4978, Security's parity rows): a hand route
- * that keeps `refusedNotAPerson` (the wrapper every such route runs, and for
- * every refusal also the real `DELETE /api/extensions/:id/run-approval`), a
+ * that keeps `refusedNotAPerson` (the wrapper every such route runs), a
  * capability's REST path behind `http.callerBar: 'person'`
- * (`POST /api/extensions/:id/dismiss-approval`) and
+ * (`POST /api/extensions/:id/dismiss-approval`, and for every refusal also the yes
+ * and the no at `/api/extensions/:id/run-approval`) and
  * `POST /api/capabilities/{id}/invoke` answer every case with the same status,
  * code and sentence, because each runs `assessPerson` (`lib/http/person-bar.ts`)
  * with the same copy (`APPROVAL_BAR`). The mount runs it before the handler and before the
@@ -26,7 +26,7 @@ import { extensionPersonDomain } from '../../services/extensions/http-capabiliti
 import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { createExtensionsRoutes } from '../extensions.js';
+import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
 import { refusedNotAPerson } from '../extensions-person-bar.js';
 import { APPROVAL_BAR } from '../../services/extensions/http-capabilities/extension-door-words.js';
 
@@ -56,14 +56,15 @@ const manager = {
 };
 const activity = { emit: vi.fn(async () => undefined) };
 let user: RequestUser | undefined;
+const DOMAINS = [extensionPersonDomain, extensionListDomain];
 
 /**
- * The hand group, the mount and `/invoke`, in the app's order, with no chain in
+ * A hand route with the shared wrapper, the mount and `/invoke`, in the app's order, with no chain in
  * front: the bar is what answers, as it does behind the real chain for a
  * request the chain lets through.
  */
 function app(): Hono<ApiEnv> {
-  const registry = composeRegistry([extensionPersonDomain], {
+  const registry = composeRegistry(DOMAINS, {
     logger: noopLogger,
     extensionPersonDeps: {
       manager: manager as unknown as ExtensionManager,
@@ -83,7 +84,7 @@ function app(): Hono<ApiEnv> {
     '/',
     createCapabilityHttpRoutes({
       registry: () => registry,
-      capabilities: extensionPersonDomain.capabilities,
+      capabilities: DOMAINS.flatMap((domain) => domain.capabilities),
     })
   );
   router.route('/api/capabilities', createCapabilitiesInvokeRoutes(registry));
@@ -92,14 +93,6 @@ function app(): Hono<ApiEnv> {
     const refused = refusedNotAPerson(c, APPROVAL_BAR);
     return refused ?? c.json({ ok: true });
   });
-  router.route(
-    '/api/extensions',
-    createExtensionsRoutes({
-      manager: manager as unknown as ExtensionManager,
-      dorkHome: home,
-      getCwd: () => null,
-    })
-  );
   return router;
 }
 
@@ -139,9 +132,10 @@ const DOORS = [
   ['/invoke', '/api/capabilities/extensions.dismiss_approval/invoke', { id: 'my-ext', ...SHOWN }],
 ] as const;
 
-/** For a refusal, the real hand route with the same copy too (it adds its own checks after). */
+/** For a refusal, the yes and the no with the same copy too (each adds its own checks after). */
 const REFUSAL_DOORS = [
-  ['the revoke hand route', '/api/extensions/my-ext/run-approval', {}, 'DELETE'],
+  ['the yes', '/api/extensions/my-ext/run-approval', {}, 'PUT'],
+  ['the no', '/api/extensions/my-ext/run-approval', {}, 'DELETE'],
   ...DOORS,
 ] as const;
 

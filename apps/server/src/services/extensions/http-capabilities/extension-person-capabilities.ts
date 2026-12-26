@@ -15,10 +15,10 @@
  * (`personBarActivityActor`), never as the person.
  *
  * Every refusal is a fixed sentence (`extension-door-words.ts`). The rest of
- * the group stays a hand route for now (`routes/extensions*.ts`): turning one on and
- * the trusted sources (front-door writes), taking a yes back and turning one off (their
- * paths' verbs are an API-lint ratchet that may not rise). Approving one and
- * "Allow all" are beside this file (`extension-approve-capabilities.ts`). A
+ * the group's person doors are beside this file: allowing one to run and "Allow all"
+ * (`extension-approve-capabilities.ts`), turning one on or off, taking a yes back and
+ * moving one out (`extension-switch-capabilities.ts`), and the trusted sources
+ * (`extension-trust-capabilities.ts`). A
  * network sign-in is refused all four before the mount, by the network level's
  * refused-route list, as on the hand routes.
  *

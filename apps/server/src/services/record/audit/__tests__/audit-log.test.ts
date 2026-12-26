@@ -64,6 +64,11 @@ describe('AuditLog', () => {
     expect(computeAuditHash(unhashed)).toBe(hash);
   });
 
+  it('verifies a row whose long text was cut to fit', () => {
+    log.record(input({ summary: '😀'.repeat(1_500) }));
+    expect(log.verify()).toMatchObject({ ok: true, checked: 1 });
+  });
+
   it('names the row whose contents were edited behind its back', () => {
     log.record(input());
     log.record(input());

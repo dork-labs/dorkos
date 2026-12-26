@@ -254,6 +254,8 @@ function compareSchedules(a: DisclosedSchedule, b: DisclosedSchedule): number {
  * @param preview - The preview the person was shown (or its runnable parts), when there was one.
  * @returns The disclosed executable content, or `null` when nothing was previewed.
  */
+export function disclosedEffectsOf(preview: DisclosureSource): DisclosedEffects;
+export function disclosedEffectsOf(preview: DisclosureSource | undefined): DisclosedEffects | null;
 export function disclosedEffectsOf(preview: DisclosureSource | undefined): DisclosedEffects | null {
   if (!preview) return null;
   return {

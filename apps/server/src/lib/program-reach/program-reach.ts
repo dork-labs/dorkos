@@ -298,8 +298,9 @@ export function mcpSeatScopeOf(caller: {
 
 /**
  * Whose seats bound a caller on the outside MCP and A2A servers, from what
- * their credential check resolved: none for a live agent, else the key's or
- * the peer's (`mcpSeatScopeOf`).
+ * their credential check resolved: none for a live agent or a signed-in person,
+ * else the key's or the peer's (`mcpSeatScopeOf`). A caller at this computer
+ * with no token, or a key with no record id, is bound as the local token is.
  *
  * @param caller - The resolved agent, the session gate's user and the peer credential.
  */
@@ -310,10 +311,10 @@ export function outsideSeatScopeOf(caller: {
 }): SeatScope | undefined {
   if (isLiveAgent(caller.identity)) return undefined;
   const { user, peer } = caller;
-  return mcpSeatScopeOf({
-    ...(user?.credential === 'api-key' && user.credentialId ? { keyId: user.credentialId } : {}),
-    ...(peer ? { peer } : {}),
-  });
+  if (user && user.credential !== 'api-key') return undefined;
+  return mcpSeatScopeOf(
+    user?.credentialId ? { keyId: user.credentialId } : { peer: peer ?? 'local-token' }
+  );
 }
 
 /**

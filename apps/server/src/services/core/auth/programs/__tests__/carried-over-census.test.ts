@@ -85,6 +85,7 @@ import {
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
 import { extensionApproveCapabilities } from '../../../../extensions/http-capabilities/extension-approve-capabilities.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
+import { extensionSwitchCapabilities } from '../../../../extensions/http-capabilities/extension-switch-capabilities.js';
 import { directoryDomain } from '../../../directory/directory-capabilities.js';
 import { spaceComputersDomain } from '../../../../space-computers/space-computer-capabilities.js';
 import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capability-conformance-person-doors.js';
@@ -109,6 +110,8 @@ const BARRED_DOMAINS = [
   extensionPersonDomain,
   // A person's yes to a mini app's code: the person bar refuses a key.
   { name: 'extensions', capabilities: [...extensionApproveCapabilities] },
+  // A person's switches for one mini app (DOR-4978): the person bar refuses a key.
+  { name: 'extensions', capabilities: [...extensionSwitchCapabilities] },
   directoryDomain,
   spaceComputersDomain,
   telemetryDestinationDomain,

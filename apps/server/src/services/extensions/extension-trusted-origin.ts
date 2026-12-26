@@ -49,9 +49,22 @@ import type { ExtensionOrigin, ExtensionRecord } from '@dorkos/extension-api';
 import { isInstallSiblingName } from '@dorkos/shared/marketplace-schemas';
 import { readInstallMetadata } from '../marketplace/installed-metadata.js';
 import { readProjectInstalls } from '../marketplace/lib/project-install-index.js';
-import { trustedSourceOfInstall } from '../marketplace/lib/trusted-source.js';
+import {
+  normalizeTrustedSource,
+  trustedSourceOfInstall,
+} from '../marketplace/lib/trusted-source.js';
 import { installFolderDigest, type InstallDigest } from '../marketplace/lib/install-digest.js';
 import { logger } from '../../lib/logger.js';
+
+/**
+ * A source as a person types it, in the one spelling DorkOS trusts code by.
+ *
+ * @param source - An `owner/repo`, or its GitHub address.
+ * @returns The lowercased `owner/repo`, or null when it names no GitHub repository.
+ */
+export function trustedSourceSpelling(source: string): string | null {
+  return normalizeTrustedSource(source);
+}
 
 /** One install DorkOS's installer recorded, reduced to what proves an origin. */
 export interface TrustedInstall {

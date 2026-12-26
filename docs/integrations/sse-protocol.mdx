@@ -336,7 +336,7 @@ Every entry in `queue` and in `queuedMessages` is a `QueuedMessage`:
     enqueuedBy: {
       type: 'string',
       description:
-        'The `X-Client-Id` of whoever queued it. There so you can mark which entries are your own; it is not a permission. Any client may edit any message on the queue.',
+        'The `X-Client-Id` of whoever queued it. There so you can mark which entries are your own; it is not a permission. Any window the person has open may edit any message on the queue.',
     },
   }}
 />
@@ -348,6 +348,8 @@ Three routes read and change it. Each answers with the queue as it now stands, s
 | `GET /api/sessions/:id/queue`               | None                                                                       | `{ queue }`          |
 | `PATCH /api/sessions/:id/queue/:messageId`  | `{ content?, move? }`, where `move` is `{ before: id }` or `{ after: id }` | `{ message, queue }` |
 | `DELETE /api/sessions/:id/queue/:messageId` | None                                                                       | `{ queue }`          |
+
+Only the person can change a waiting message, or the chat's own agent when it isn't working under limits. A request with an API key gets a `403`, whatever the key's level. Send a new message instead.
 
 `GET` is redundant with the snapshot on purpose: opening a stream to read one small list is a poor trade for a script or a quick round of debugging. Only a person reads it: an agent, or a program sending an `Authorization` header, gets `403 person_only`.
 

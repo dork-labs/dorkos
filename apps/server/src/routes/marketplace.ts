@@ -31,7 +31,6 @@ import { createRouteContext } from './marketplace/context.js';
 import { mountDevLinkRoutes } from './marketplace/dev-links.js';
 import { mountHeldBackRoutes } from './marketplace/held-back.js';
 import { mountPackageActionRoutes } from './marketplace/package-actions.js';
-import { mountPackageRoutes } from './marketplace/packages.js';
 import { mountSourceRoutes } from './marketplace/sources.js';
 import { mountUpdateRoutes } from './marketplace/updates.js';
 
@@ -114,18 +113,17 @@ export type MarketplaceRoutes = Hono<ApiEnv>;
 /**
  * Create the marketplace management routes.
  *
- * Registers the marketplace's writes, and one package's detail, under the
- * caller-chosen mount point (typically `/api/marketplace`). The reads
+ * Registers the marketplace's writes under the caller-chosen mount point
+ * (typically `/api/marketplace`). The reads
  * (`GET /sources`, `/cache`, `/packages`, `/installed`, `/installed/:name`,
  * `/updates`, `/held-back`, `/dev-links`) are capabilities the mount serves
  * (`services/marketplace/doors/marketplace-read-capabilities.ts`, DOR-4978), and
  * so are clearing and pruning the cache, raising a held-back package's card
- * again, checking a package's files and checking a source now
+ * again, checking a package's files, checking a source now and one package's detail
  * (`marketplace-door-capabilities.ts`).
  *
  * - `POST /sources` — add a new source and fetch its listing once (operator-only; agents are refused)
  * - `DELETE /sources?name=` — remove a source (operator-only; agents are refused)
- * - `GET /packages/:name` — fetch and validate a single package
  * - `POST /packages/:name/previews` — build a permission preview without installing
  * - `POST /packages/:name/install` — install a package
  * - `POST /packages/:name/uninstall` — uninstall a package
@@ -145,7 +143,6 @@ export function createMarketplaceRoutes(deps: MarketplaceRouteDeps): Marketplace
   // Registered in this order. No two groups share a path, so the order changes
   // no answer.
   mountSourceRoutes(app, deps, ctx);
-  mountPackageRoutes(app, deps, ctx);
   mountPackageActionRoutes(app, deps, ctx);
   mountUpdateRoutes(app, deps, ctx);
   mountHeldBackRoutes(app, deps, ctx);
