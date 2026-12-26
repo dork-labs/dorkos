@@ -1,13 +1,14 @@
 /**
- * Two chat reads the app makes on every window, as capabilities the mount
+ * The chat reads the app makes on every window, as capabilities the mount
  * serves on the paths the app always used (DOR-4978):
  *
  * | Capability            | Path                                  |
  * | --------------------- | ------------------------------------- |
+ * | `sessions.list`       | `GET /api/sessions`                   |
  * | `sessions.get`        | `GET /api/sessions/{sessionId}`       |
  * | `sessions.list_recent`| `GET /api/sessions/recent`            |
  *
- * They move together: on the mount, `GET /api/sessions/{sessionId}` would
+ * The last two move together: on the mount, `GET /api/sessions/{sessionId}` would
  * answer `recent` too if the hand route stayed behind it, and the mount orders
  * its own routes static first.
  *
@@ -19,8 +20,8 @@
  * front of a path the mount serves, so `sessions.get` folds it in, as
  * `sessions.get_chat_activity` does: a chat id that does not parse is refused
  * first, then an agent gets `session_not_found` for a chat it may not read. The
- * recent list filters per reader before the page is cut and seals its cursor to
- * the reader, as the hand route did. Both observe, so a sign-in on your network
+ * two lists filter per reader before the page is cut and seal their cursors to
+ * the reader, as the hand routes did. All observe, so a sign-in on your network
  * reads them as before. No MCP surface: an agent reads chats through its own tools.
  *
  * The work runs on the computer side and is wired in by the session routes
@@ -32,18 +33,23 @@
  */
 import { z } from 'zod';
 import {
+  ListSessionsQuerySchema,
   RecentSessionsQuerySchema,
   RecentSessionsResponseSchema,
+  SessionListResponseSchema,
   SessionSchema,
+  type ListSessionsQuery,
   type RecentSessionsQuery,
   type RecentSessionsResponse,
   type Session,
+  type SessionListResponse,
 } from '@dorkos/shared/schemas';
 import { ProblemSchema } from '@dorkos/shared/problem';
 
 import {
   CapabilityToolError,
   defineCapability,
+  ownRefusals,
   type CapabilityDefinition,
 } from '../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
@@ -54,6 +60,7 @@ import {
   readableChatId,
   type ChatDetailRefusal,
 } from './chat-detail-capabilities.js';
+import { orUnexpectedFault, UNEXPECTED_FAULT_ERRORS } from './chat-doors/unexpected-chat-fault.js';
 
 /**
  * Why the one-chat read did not answer with a chat: a chat detail refusal, or
@@ -104,6 +111,17 @@ export interface ChatReadControl {
     query: RecentSessionsQuery,
     context: CapabilityHandlerContext
   ): Promise<RecentSessionsResponse>;
+  /**
+   * One page of a folder's chats, filtered for this caller; or why not.
+   *
+   * @param query - The parsed query.
+   * @param context - Who calls, for the reader the page is filtered and sealed for.
+   * @throws The mount's `INVALID_CURSOR` refusal for a cursor this list did not give.
+   */
+  list(
+    query: ListSessionsQuery,
+    context: CapabilityHandlerContext
+  ): Promise<SessionListResponse | ChatDetailRefusal | { readonly refused: 'unknown-runtime' }>;
 }
 
 /** Set by the session routes; absent, every call says chats are not ready yet. */
@@ -151,8 +169,64 @@ const START_PENDING = ProblemSchema.extend({
   startTitle: z.string().optional(),
 });
 
+/** The folder list's own refusal, as the hand route said it. */
+const listRefusals = ownRefusals({
+  LIST_UNKNOWN_RUNTIME: {
+    status: 400,
+    code: 'invalid_request',
+    detail: 'Unknown runtime: {runtime}',
+    when: 'a query value is not valid, no such runtime runs here, or the cursor was not given by this list for this caller',
+  },
+  // A blank name fills no placeholder, so the hand route's words for one are written out.
+  LIST_BLANK_RUNTIME: {
+    status: 400,
+    code: 'invalid_request',
+    detail: 'Unknown runtime: ',
+    when: 'the runtime is blank',
+  },
+});
+
 /** The chat read doors, joined to the window doors' domain. */
 export const chatReadCapabilities: readonly CapabilityDefinition[] = [
+  defineCapability({
+    id: 'sessions.list',
+    title: 'List a folder’s chats',
+    description:
+      'One page of the chats in a folder, across every registered runtime, latest activity first ' +
+      '(`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated ' +
+      'while paging can repeat or be missed. An agent lists agent work only, filtered before the ' +
+      'page is cut, and its cursor works only for it; a cursor another caller got, or one from ' +
+      'before a restart, is refused `400`. Runtimes that fail or time out become `warnings` ' +
+      'entries with partial results. Each chat carries its `accountId`, its live `status` ' +
+      '(lifecycle and any usage limit; absent when the chat is not live and has no stored limit, ' +
+      'read as idle), and its flow `trackerItems` (every item it works on, newest first, ' +
+      'including work it started in chats of their own); `accountUsage` covers the distinct ' +
+      'accounts on the page, omitted when there are none.',
+    tier: 'observe',
+    area: null,
+    areaNote: 'reading the chats an agent may read is the point',
+    input: ListSessionsQuerySchema,
+    output: SessionListResponseSchema,
+    surfaces: { http: { method: 'get', path: '/api/sessions', stability: 'preview' } },
+    httpErrors: {
+      ...listRefusals.httpErrors,
+      403: {
+        description:
+          '`outside_boundary`: the folder is outside the ones DorkOS may use, or `forbidden`: ' +
+          'DorkOS may not read it.',
+      },
+      ...UNEXPECTED_FAULT_ERRORS,
+    },
+    invoke: async (_deps, input, context) => {
+      const work = controlOf();
+      const answer = await orUnexpectedFault('sessions.list', () => work.list(input, context));
+      if (!('refused' in answer)) return answer;
+      if (answer.refused === 'unknown-runtime') {
+        throw listRefusals.refuse(input.runtime ? 'LIST_UNKNOWN_RUNTIME' : 'LIST_BLANK_RUNTIME');
+      }
+      throw chatDetailRefusalError(answer);
+    },
+  }),
   defineCapability({
     id: 'sessions.get',
     title: 'Read one chat',

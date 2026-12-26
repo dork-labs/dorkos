@@ -44,14 +44,14 @@ vi.mock('../../services/mcp-apps/index.js', async () => {
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import {
   getOrCreateProjector,
   disposeProjector,
 } from '../../services/session/session-state-projector.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withTurnControls()));
 
 const SESSION_ID = '00000000-0000-4000-8000-000000000abc';
 const CONNECTION: McpAppServerConnection = {

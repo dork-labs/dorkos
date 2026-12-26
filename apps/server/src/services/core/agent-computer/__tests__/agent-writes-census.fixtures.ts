@@ -105,6 +105,17 @@ export const FILE_BROWSER_REFUSED: RefusedGroup = [
   ['DELETE /api/files', 'POST /api/files', 'POST /api/files/rename', 'PUT /api/files/content'],
 ];
 
+/** A person's changes to a room's own files (`rooms.*_file`), on the hub since DOR-4978. */
+export const ROOM_FILES_REFUSED: RefusedGroup = [
+  'a room’s own copy of its files is a person’s to change; an agent has a working copy and merges',
+  [
+    'DELETE /api/rooms/:id/files',
+    'PATCH /api/rooms/:id/files',
+    'POST /api/rooms/:id/files/from-attachment',
+    'PUT /api/rooms/:id/files/content',
+  ],
+];
+
 /** A person's own API keys (DOR-5313): nobody signs in on an agent computer, so nobody manages one. */
 export const PROGRAMS_REFUSED: RefusedGroup = [
   'a person’s own API keys; no person signs in here',
@@ -279,6 +290,7 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
     ],
   ],
   FILE_BROWSER_REFUSED,
+  ROOM_FILES_REFUSED,
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,
   SPACE_COMPUTERS_REFUSED,

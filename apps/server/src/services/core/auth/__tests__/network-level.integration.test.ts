@@ -91,12 +91,16 @@ const doorManager = {
   listPublic: vi.fn(() => []),
 };
 
-/** The four doors that moved onto the mount, as they were refused from the network on the hand routes. */
+/** The doors that moved onto the mount, as they were refused from the network on the hand routes. */
 const MOVED_DOORS = [
   ['post', 'dismiss-approval'],
   ['delete', 'installation'],
   ['post', 'forget'],
   ['post', 'restart'],
+  ['put', 'enabled'],
+  ['delete', 'enabled'],
+  ['delete', 'run-approval'],
+  ['post', 'move-out'],
 ] as const;
 
 /** The real chain and Better Auth, with a stub at every path above. */
@@ -106,11 +110,12 @@ function buildApp(): RequestListener {
     beforeBodyParsing: (early) => mountBetterAuth(early, { auth: getAuth()!, maxAttempts: 1000 }),
   });
   app.route('/api/step-up', createStepUpRoutes());
-  // The person's extension doors on the capability mount (DOR-4978).
-  app.route('/', extensionDoorRoutes(doorManager));
   for (const [, method, at] of [...REFUSED, ...ALLOWED]) {
     app.on(method.toUpperCase(), at, (c) => c.json({ reached: true }));
   }
+  // The person's extension doors on the capability mount (DOR-4978), behind the stubs above: one
+  // of them, trusting a source, is a stub here.
+  app.route('/', extensionDoorRoutes(doorManager));
   const chain = frontDoorListener(app);
   return (req, res) => {
     const via = req.headers[INGRESS_HEADER];

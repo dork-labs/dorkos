@@ -1,24 +1,34 @@
 /**
- * Settings → Backups' list as the capability the mount serves on `GET /api/config/backups`
- * (DOR-4253, DOR-4978): the same answer and refusals the hand route had.
+ * Settings → Backups' list and Remove as the capabilities the mount serves on
+ * `GET /api/config/backups` and `DELETE /api/config/backups/{name}` (DOR-4253, DOR-4978): the same
+ * answers and refusals the hand routes had.
  *
  * **A person here only** (`http.callerBar: 'person-at-this-computer'`,
  * `lib/http/person-at-this-computer-bar.ts`): the one decision the hand route ran
  * (`requirePersonAtThisComputer`), answered `403 person_only` or `403 operator_only` in the
  * Backups routes' own sentences ({@link BACKUPS_BAR_COPY}), before the input is read, on the REST
- * path and on `/invoke` alike. The Remove and Move hand routes call the same function with the
- * same sentences. Below the mount a call has no pass and is refused `person_only`. There is no MCP
+ * path and on `/invoke` alike. The Move hand route calls the same function with the same
+ * sentences. Below the mount a call has no pass and is refused `person_only`. There is no MCP
  * tool.
+ *
+ * **Remove asks nothing more**, as on the hand route: the person pressed it, and it only ever
+ * deletes a copy a DorkOS writer made, re-checked right before it goes (`@dorkos/db`'s
+ * `backup-copies`). A name of the wrong shape is answered as a copy that is not there.
  *
  * @module services/core/config/backups/backup-capabilities
  */
 import type { PersonAtThisComputerCopy } from '@dorkos/shared/capabilities';
 import { z } from 'zod';
 
-import { defineCapability } from '../../capabilities/capability-definition.js';
-import { listDatabaseBackups } from '../database-backups.js';
+import { defineCapability, ownRefusals } from '../../capabilities/capability-definition.js';
+import {
+  logUnexpectedFailure,
+  UNEXPECTED_FAILURE,
+} from '../../../../lib/http/unexpected-failure.js';
+import { listDatabaseBackups, type removeOlderDatabaseBackup } from '../database-backups.js';
+import { BACKUP_COPY_REFUSALS, BackupNameSchema } from './backup-refusals.js';
 
-/** What the Backups bar says, on the mount and on the hand routes that stay. */
+/** What the Backups bar says, on the mount and on the hand route that stays. */
 export const BACKUPS_BAR_COPY: PersonAtThisComputerCopy = {
   personOnly: 'Only you can do this, from DorkOS.',
   notHere: 'Do this on the computer DorkOS runs on.',
@@ -69,4 +79,94 @@ export const listBackupsCapability = defineCapability({
     },
   },
   invoke: async () => listDatabaseBackups(),
+});
+
+/** What Remove refuses with, word for word as the hand route said it. */
+const removeRefusals = ownRefusals({
+  BACKUP_NOT_FOUND: {
+    status: 404,
+    ...BACKUP_COPY_REFUSALS.not_found,
+    when: 'no older copy has that name',
+  },
+  BACKUP_MANAGED: {
+    status: 409,
+    ...BACKUP_COPY_REFUSALS.managed,
+    when: 'DorkOS prunes this copy itself',
+  },
+  BACKUP_BUSY: {
+    status: 409,
+    ...BACKUP_COPY_REFUSALS.busy,
+    when: 'a write is in progress next to it',
+  },
+  BACKUP_CHANGED: {
+    status: 412,
+    ...BACKUP_COPY_REFUSALS.changed,
+    when: 'it changed since the list was read',
+  },
+  ...UNEXPECTED_FAILURE,
+});
+
+/** Which refusal each answer from the backup folder is. */
+const REMOVE_REFUSAL = {
+  not_found: 'BACKUP_NOT_FOUND',
+  managed: 'BACKUP_MANAGED',
+  busy: 'BACKUP_BUSY',
+  changed: 'BACKUP_CHANGED',
+} as const;
+
+/** Removes one older copy by its file name, and records it in the audit trail when it is gone. */
+type BackupRemover = typeof removeOlderDatabaseBackup;
+
+/** The running server's remover, installed by the Backups routes (`routes/config-backups.ts`). */
+let remover: BackupRemover | undefined;
+
+/**
+ * Install the running server's way to remove a copy. The Backups routes install it when they load,
+ * as the tunnel routes do the close, so this folder does not import the audit trail.
+ *
+ * @param next - Removes one copy and records it.
+ */
+export function setBackupRemover(next: BackupRemover): void {
+  remover = next;
+}
+
+/** `config.remove_backup`: delete one older database copy, for Settings → Backups. */
+export const removeBackupCapability = defineCapability({
+  id: 'config.remove_backup',
+  title: 'Remove an older database backup copy',
+  description:
+    'Deletes one older `dork-` copy. The file is re-checked right before it is deleted: a ' +
+    'regular file in the real backup folder, unchanged, with no write in progress. Person-only: ' +
+    'a caller naming itself an agent, an approval token, a program credential, another site, or ' +
+    'a request from another computer (except the owner over an encrypted link) is refused ' +
+    'before anything is read. There is no MCP tool for this.',
+  tier: 'act',
+  area: null,
+  areaNote: 'the person’s own backup copies; agents never remove them',
+  input: z.object({ name: z.string().describe('A listed copy’s file name.') }),
+  output: z.object({ success: z.literal(true) }),
+  surfaces: {
+    http: {
+      method: 'delete',
+      path: '/api/config/backups/{name}',
+      audience: 'person',
+      callerBar: 'person-at-this-computer',
+      personAtThisComputerCopy: BACKUPS_BAR_COPY,
+    },
+  },
+  httpErrors: removeRefusals.httpErrors,
+  invoke: async (_deps, input) => {
+    const name = BackupNameSchema.safeParse(input.name);
+    if (!name.success) throw removeRefusals.refuse('BACKUP_NOT_FOUND');
+    let result: ReturnType<BackupRemover>;
+    try {
+      if (!remover) throw new Error('The Backups routes have not installed their remover yet.');
+      result = remover(name.data);
+    } catch (err) {
+      logUnexpectedFailure('config.remove_backup', err);
+      throw removeRefusals.refuse('UNEXPECTED_FAILURE');
+    }
+    if (result !== 'removed') throw removeRefusals.refuse(REMOVE_REFUSAL[result]);
+    return { success: true as const };
+  },
 });

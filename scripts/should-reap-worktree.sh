@@ -72,6 +72,7 @@
 #     "dirtyFiles": 0,                                              (number, -1 = unmeasurable)
 #     "ignoredFiles": 0,                                            (number, -1 = unmeasurable)
 #     "isCurrent": false,                                           (boolean)
+#     "isLocked": false,                                            (boolean)
 #     "recentlyActive": false,                                      (boolean)
 #     "isProtected": false,                                         (boolean)
 #     "existsOnOrigin": false                                       (boolean)
@@ -81,6 +82,10 @@
 # another session may be working in it. A worktree with no worktree at all (a
 # bare local branch) passes false. A caller that cannot measure the timestamp
 # must pass true.
+#
+# `isLocked` is whether `git worktree lock` holds the worktree. Someone locked it
+# on purpose, and `git worktree remove` refuses it, so a REAP here can only end
+# as a failed run. A bare local branch passes false.
 #
 # `ignoredFiles` is the count of git-ignored paths in the worktree that the
 # caller judged NOT regenerable. It exists because the gate reasons about commits
@@ -158,6 +163,7 @@ verdict=$(jq -r '
       or (isnum(.ignoredFiles) | not)
       or (isbool(.existsOnOrigin) | not)
       or (isbool(.isCurrent) | not)
+      or (isbool(.isLocked) | not)
       or (isbool(.recentlyActive) | not)
       or (isbool(.isProtected) | not)
       or (isstr(.prState) | not)
@@ -180,6 +186,7 @@ verdict=$(jq -r '
   # that could look finished.
   elif .isProtected                                 then "KEEP protected-branch"
   elif .isCurrent                                   then "KEEP current-worktree"
+  elif .isLocked                                    then "KEEP locked-worktree"
 
   # Somebody else is probably standing in it. This repo is routinely worked by
   # several agents at once, and a worktree that was JUST created is the most

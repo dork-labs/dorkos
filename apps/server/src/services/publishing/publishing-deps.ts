@@ -49,9 +49,10 @@ export interface PublishingDeps {
   readonly agentNameOf: (agentId: string) => string | undefined;
   /**
    * The id of the channel a chat's page counts for: the one it is a seat of, or the one behind
-   * the chats that started it; `undefined` for none, a direct message included.
+   * the chats that started it; `undefined` for none, a direct message included. `savedAt` (ISO
+   * 8601) is for a version saved earlier: a seat the chat held then counts, though it has moved.
    */
-  readonly pageRoomIdOf: (chatId: string) => string | undefined;
+  readonly pageRoomIdOf: (chatId: string, savedAt?: string) => string | undefined;
   /** A channel by its id, with the name a person calls it now; `undefined` for none. */
   readonly channelNamed: (roomId: string) => { roomId: string; name: string } | undefined;
   /** Whether the calling turn has read words from outside the team. */

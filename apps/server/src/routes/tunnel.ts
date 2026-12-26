@@ -1,14 +1,15 @@
 /**
- * Tunnel route — open (`PUT /api/tunnel`) the ngrok tunnel, and read its status.
+ * Tunnel route — open (`PUT /api/tunnel`) the ngrok tunnel.
  * Closing it (`DELETE /api/tunnel`) is `tunnel.close_tunnel` on the capability mount
  * (`services/core/remote/doors/tunnel-close-capability.ts`), running {@link closeOwnTunnel},
- * which this module installs there when it loads. Live changes come on
+ * which this module installs there when it loads. Its status (`GET /api/tunnel/status`) is
+ * `tunnel.get_status` there too, reading what this module installs. Live changes come on
  * `GET /api/events` as `tunnel_status`.
  *
  * @module routes/tunnel
  */
 import { createHash } from 'node:crypto';
-import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { Hono, type Context } from 'hono';
 import { problem } from '@dorkos/http-kit';
 import type { ApiEnv } from '../http/api-chain.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
@@ -33,26 +34,10 @@ import {
 } from '../lib/caller-authority.js';
 import { logger, logError } from '../lib/logger.js';
 import { setOwnTunnelCloser } from '../services/core/remote/doors/tunnel-close-capability.js';
+import { setOwnTunnelStatusReader } from '../services/core/remote/doors/tunnel-status-capability.js';
 import { setRemoteAccessHost } from '../services/core/remote/doors/remote-access-action-capabilities.js';
-import { frontDoorReadAudience, readCallerPrincipal } from '../lib/caller-principal.js';
 
 const router = new Hono<ApiEnv>();
-
-/**
- * The read bar (DOR-3650): the status carries this machine's public address.
- * Another device already needs a sign-in or a key to get here (the session
- * gate, pinned by the cloud-groups contract); this keeps out a caller that says
- * it is an agent, here or anywhere. A key holder still reads it, as the
- * contract says. The same rule decides who hears `tunnel_status` on
- * `GET /api/events` ({@link frontDoorReadAudience}), so the two cannot drift.
- */
-const refuseAgentRead: MiddlewareHandler<ApiEnv> = async (c, next) =>
-  frontDoorReadAudience(readCallerPrincipal(honoRequestFacts(c)))
-    ? next()
-    : problem(c, 'person_only', { detail: 'Agents can’t read remote access.' });
-
-/** GET /api/tunnel/status — on-demand status check. */
-router.get('/status', refuseAgentRead, (c) => c.json(tunnelManager.status));
 
 /**
  * The `409 tunnel_running` for a tunnel already open, with its address in
@@ -194,6 +179,9 @@ export async function closeOwnTunnel(): Promise<void> {
 }
 
 setOwnTunnelCloser({ closeOwnTunnel });
+
+// `GET /api/tunnel/status` is `tunnel.get_status` on the capability mount (DOR-4978).
+setOwnTunnelStatusReader(() => tunnelManager.status);
 
 /**
  * Stop the person's own tunnel and save `tunnel.enabled: false`, for choosing remote access `off`

@@ -24,7 +24,14 @@ describe('the production desktop renderer', () => {
       <script type="module" src="/entry.js"></script>`
     );
     writeFileSync(path.join(root, 'entry.js'), `import './style.css'; console.log('loaded');`);
-    writeFileSync(path.join(root, 'style.css'), 'body { color: red; }');
+    // The shipping config preloads this font by name. It must be over Vite's 4 KB
+    // inline limit, or it becomes a data URL and no file is emitted.
+    writeFileSync(path.join(root, 'inter-latin-wght-normal.woff2'), Buffer.alloc(8192));
+    writeFileSync(
+      path.join(root, 'style.css'),
+      `@font-face { font-family: Fixture; src: url('./inter-latin-wght-normal.woff2') format('woff2'); }
+      body { color: red; }`
+    );
     mkdirSync(path.join(root, 'public'));
     writeFileSync(path.join(root, 'public/favicon.png'), 'fixture');
 
@@ -50,6 +57,7 @@ describe('the production desktop renderer', () => {
     const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
     expect(urls.some((url) => url.endsWith('.js'))).toBe(true);
     expect(urls.some((url) => url.endsWith('.css'))).toBe(true);
+    expect(urls.some((url) => url.endsWith('.woff2'))).toBe(true);
     for (const page of ['/', '/x/mkt-site', '/x/mkt-site/', '/chat/restored-session']) {
       for (const url of urls) {
         const resolvedUrl = new URL(url, `http://localhost:4242${page}`);

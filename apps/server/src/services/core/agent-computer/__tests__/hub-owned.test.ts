@@ -71,9 +71,37 @@ const HOME_OWNED: HomeOwnedRow[] = [
     'agent templates',
   ],
   ['templates.delete', { id: 'made-up' }, 'agent templates'],
+  ['shapes.fork', { name: 'made-up-shape' }, 'Shapes'],
   ['runs.clear_turn_usage', {}, 'usage history'],
+  ['workbench.check_frame_scripts', { kind: 'proxy', port: 5173, path: '/' }, 'previews'],
   ['remote-access.close', {}, 'remote access'],
   ['tunnel.close_tunnel', {}, 'remote access'],
+  [
+    'rooms.save_file',
+    { roomId: 'made-up-room', path: 'a.md', baseCommit: null, text: 'made up' },
+    'room files',
+  ],
+  [
+    'rooms.update_file',
+    { roomId: 'made-up-room', from: 'a.md', to: 'b.md', baseCommit: 'f'.repeat(40) },
+    'room files',
+  ],
+  [
+    'rooms.delete_file',
+    { roomId: 'made-up-room', path: 'a.md', baseCommit: 'f'.repeat(40) },
+    'room files',
+  ],
+  [
+    'rooms.create_file_from_attachment',
+    { roomId: 'made-up-room', attachmentId: 'a-made-up-file', dir: '', baseCommit: null },
+    'room files',
+  ],
+  ['rooms.repair_files', { roomId: 'made-up-room', action: 'commit' }, 'room files'],
+  [
+    'sessions.read_app_resource',
+    { id: 'made-up-chat', serverName: 'made-up', uri: 'ui://made-up' },
+    'MCP servers',
+  ],
 ];
 
 beforeEach(() => {

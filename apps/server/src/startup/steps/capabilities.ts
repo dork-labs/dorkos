@@ -92,8 +92,7 @@ import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { feedbackHistoryDeps } from '../../services/telemetry/reporters/feedback-history-capability.js';
-import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
-import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { workbenchDoorDeps } from '../../routes/workbench-serve.js';
 import { experimentOn } from '../../services/core/config/describe-experiments.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { configDoorDeps } from '../../routes/config.js';
@@ -234,9 +233,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       activityDeps: { activityService },
       // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
       ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
-      // The app's crash reports and the dev-server port check, on every server (DOR-4978).
+      // The app's crash reports and the embedded browser's questions, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
-      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      portCheckDeps: workbenchDoorDeps,
       // This install's own feedback reports, read from the site, on every server (DOR-4978).
       feedbackHistoryDeps,
       // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand

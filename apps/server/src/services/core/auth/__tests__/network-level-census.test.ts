@@ -38,7 +38,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/sessions/:id/process/switch',
     'POST /api/sessions/:id/queue/:messageId/steer',
     'POST /api/sessions/:id/reload-plugins',
-    'POST /api/sessions/:id/mcp-app/resource',
+    'POST /api/sessions/:sessionId/mcp-app/resource',
     'POST /api/sessions/:id/devtools/action',
     'POST /api/sessions/:id/devtools/ingest',
     'POST /api/sessions/:id/devtools/recording',
