@@ -20,8 +20,7 @@ import {
 } from '../../wire-receipts/wire-receiver.js';
 import {
   EarlierRunLiveError,
-  MAX_OPENED_PER_MINUTE,
-  TooManyOpenedError,
+  SendAgainLaterError,
   type RemoteFactPorts,
   type RemoteRunOpened,
 } from '../remote-facts.js';
@@ -147,14 +146,14 @@ describe('a sent run put back in line by a status made before its start arrived'
 });
 
 describe('the turns one computer’s runtime opens in a minute', () => {
-  it('are taken up to the most, and the next waits for the next minute, never lost', () => {
+  it('are taken up to thirty, and the next waits for the next minute, never lost', () => {
     const chatOf = () => `chat-held-${(counter += 1)}`;
-    for (let i = 0; i < MAX_OPENED_PER_MINUTE; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       send(started(ulid(NOW), chatOf(), 'runtime'));
     }
     const next = started(ulid(NOW), chatOf(), 'runtime');
     const id = ulid(NOW);
-    expect(() => send(next, id)).toThrow(TooManyOpenedError);
+    expect(() => send(next, id)).toThrow(SendAgainLaterError);
     expect(store.get(next.runId)).toBeUndefined();
     clock = NOW + 60_000;
     send(next, id);

@@ -52,7 +52,7 @@ const MAX_LATE_FACTS = 8;
 const MAX_WAITING_TOLD = 1_000;
 
 /** Most turns one computer's runtime may open in a minute; the next are taken later, never lost. */
-export const MAX_OPENED_PER_MINUTE = 30;
+const MAX_OPENED_PER_MINUTE = 30;
 
 /** One fact that came after its run had ended: what kind, and for `ended`, how. */
 export interface LateFact {
@@ -125,7 +125,7 @@ export interface RemoteFactPorts {
 export class SendAgainLaterError extends Error {}
 
 /** One computer's runtime opened more turns than a minute takes: this one is taken later. */
-export class TooManyOpenedError extends SendAgainLaterError {
+class TooManyOpenedError extends SendAgainLaterError {
   /** Refuse nothing: the turn only waits. */
   constructor() {
     super('That computer started too many turns on its own. Send it again later.');
