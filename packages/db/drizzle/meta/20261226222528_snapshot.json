@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c6b47b07-ead4-4258-8134-782c6031ef7a",
-  "prevId": "bf30e09c-bbff-4af3-8607-f390032697da",
+  "id": "50398997-82fd-4d55-8b85-a7282fa4d3d0",
+  "prevId": "fb901004-9848-4615-9b0d-c572b2f7f09f",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -3031,6 +3031,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'waiting'"
+        },
+        "origin_kind": {
+          "name": "origin_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
