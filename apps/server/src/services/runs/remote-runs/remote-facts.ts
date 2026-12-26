@@ -287,9 +287,10 @@ function warningsOf(fact: Extract<RunFact, { kind: 'started' }>): { warningsJson
  * lends none. When a newer run may have reached the computer with its start
  * unseen, the home cannot tell which turn this one follows, so it carries the
  * outsider mark and that run's marks too. So it does when the run it follows
- * ended for lost contact, and in a chat with no run the home saw start. An
- * earlier run whose background work may still report into the chat lends its
- * marks too, until that work's deadline.
+ * ended for lost contact, or was ended while its computer still owed facts
+ * about it, and in a chat with no run the home saw start. An earlier run whose
+ * background work may still report into the chat lends its marks too, until
+ * that work's deadline.
  */
 function chatMarks(
   store: RunStore,
@@ -310,8 +311,8 @@ function chatMarks(
       (seen === null || run.endedAt === null || run.endedAt >= seen.startedAt!) &&
       maybeSent(store, run)
   );
-  // After lost contact a mark may still be on its way, or come from a later boot, which is refused.
-  const unsure = seen === null || seen.ending === 'lost_contact' || unseen.length > 0;
+  // After either end a mark may still be on its way, or come from a later boot, which is refused.
+  const unsure = seen === null || endedUnheard(seen) || unseen.length > 0;
   const base: StoredMarks = unsure ? { outsider: true } : {};
   const now = Date.parse(store.stamp());
   const working = runs.filter(
@@ -324,6 +325,11 @@ function chatMarks(
     (marks, run) => unionMarks(marks, marksOfRun(store, run)),
     base
   );
+}
+
+/** Whether a run ended before the home had heard all its computer had to say of it. */
+function endedUnheard(run: TurnRun): boolean {
+  return run.ending === 'lost_contact' || run.endingDetail.factsOwed === true;
 }
 
 /** Whether the home saw a run start: its start time is a fact's, not one written for lost contact. */

@@ -35,7 +35,8 @@ export type LeftoverStop = 'stopped' | 'chat_ended';
  * A `starting` run is
  * cancelled, never put back in line; a `started` or `running` one ends
  * `stopped`, its outcome unknown, with its recovery decided, so nothing
- * continues it. A fact that arrives later is kept as a late one.
+ * continues it. A fact that arrives later is kept as a late one, and the run
+ * says that facts were still owed (`factsOwed`).
  *
  * @param runs - The run record.
  * @param runId - The run.
@@ -61,7 +62,8 @@ export function stopLeftoverRun(
       return why;
     }
     if (run.status !== 'started' && run.status !== 'running') return 'none';
-    runs.endTurn({ ...run, ending: null }, 'stopped', { delivery: 'unknown' });
+    const detail = { delivery: 'unknown', factsOwed: true } as const;
+    runs.endTurn({ ...run, ending: null }, 'stopped', detail);
     runs.annotate(runId, { recoveryDecidedAt: runs.stamp() });
     return why;
   });

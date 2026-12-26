@@ -11,7 +11,11 @@ import type { RunFact, RunStatus } from '@dorkos/shared/turn-port';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore, type TurnRun } from '../../run-store.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
-import { stopLeftoverRun } from '../../recovery/decide-leftover.js';
+import {
+  decideLeftoverRun,
+  stopLeftoverRun,
+  type LeftoverStop,
+} from '../../recovery/decide-leftover.js';
 import { endLostContact } from '../lost-contact.js';
 import { RemoteLeases } from '../remote-lease.js';
 import { remoteFactsOver } from './remote-fact-fakes.js';
@@ -207,5 +211,53 @@ describe('a turn the computer’s runtime opened by itself', () => {
     expect(JSON.parse(store.frozen.of(fact.runId)!.startMarks!)).toEqual(
       joined ? { outsider: true } : {}
     );
+  });
+
+  /** A run of the chat an earlier boot left `status`, asked to stop. */
+  function leftover(chatId: string, status: 'started' | 'running'): string {
+    const { id } = runOf(chatId, status);
+    db.update(turnRuns)
+      .set({ startedAt: new Date(NOW - 1_000).toISOString() })
+      .where(eq(turnRuns.id, id))
+      .run();
+    store.annotate(id, {
+      endingDetail: { stopRequests: [{ at: new Date(NOW).toISOString(), via: 'stop' }] },
+    });
+    return id;
+  }
+
+  const startMarksOf = (runId: string) => JSON.parse(store.frozen.of(runId)!.startMarks ?? '{}');
+
+  it.each<['started' | 'running', LeftoverStop]>([
+    ['started', 'stopped'],
+    ['running', 'stopped'],
+    ['started', 'chat_ended'],
+    ['running', 'chat_ended'],
+  ])('carries the outsider mark after a %s run ended as %s with facts owed', (status, why) => {
+    const chatId = chat();
+    const before = leftover(chatId, status);
+    expect(stopLeftoverRun(store, before, remoteRunOwner(HOST, BOOT), why)).toBe(why);
+    const fact = runtimeFact(chatId);
+    expect(apply(fact)).toBe(true);
+    expect(startMarksOf(fact.runId)).toEqual({ outsider: true });
+  });
+
+  it('carries no mark after a run that died once all its facts had arrived', () => {
+    const chatId = chat();
+    const before = leftover(chatId, 'running');
+    expect(decideLeftoverRun(store, before, remoteRunOwner(HOST, BOOT))).toBe('ended');
+    const fact = runtimeFact(chatId);
+    expect(apply(fact)).toBe(true);
+    expect(startMarksOf(fact.runId)).toEqual({});
+  });
+
+  it('is the only turn that takes it: a message sent after such a run starts with none', () => {
+    const chatId = chat();
+    stopLeftoverRun(store, leftover(chatId, 'running'), remoteRunOwner(HOST, BOOT), 'stopped');
+    const { agentId: _agent, ...own } = runtimeFact(chatId);
+    const next = runOf(chatId, 'starting').id;
+    expect(apply({ ...own, runId: next, openedBy: 'caller' })).toBe(true);
+    expect(store.get(next)!.status).toBe('started');
+    expect(startMarksOf(next)).toEqual({});
   });
 });

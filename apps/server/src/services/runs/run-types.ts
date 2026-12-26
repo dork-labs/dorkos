@@ -98,6 +98,12 @@ export interface RunEndingDetail {
    */
   assumedHandedOver?: true;
   /**
+   * A stop, or its chat's end, ended the run while its computer may still owe
+   * facts about it (`recovery/decide-leftover.ts`): what it read may not be
+   * known here, so a turn a runtime opens after it cannot start unmarked.
+   */
+  factsOwed?: true;
+  /**
    * Facts its computer sent after the run had ended (`lost_contact`, a
    * decision after a restart): each one's kind and, for `ended`, its ending;
    * at most eight and the first ending, never any words (`remote-runs/remote-facts.ts`).
