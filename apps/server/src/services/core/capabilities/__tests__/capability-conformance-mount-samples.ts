@@ -65,7 +65,7 @@ export function conformanceMountMoveSamples(
     'runtimes.list_doe_credits_models': { protocol: 'openai-responses' },
     'runtimes.find_ollama': {},
     'runtimes.list_ollama_models': {},
-    'runtimes.start_login': { type: 'codex' },
+    'runtimes.start_login': { runtime: 'codex' },
     'runtimes.set_doe_inference': {
       source: 'dorkos-credits',
       protocol: 'openai-responses',
