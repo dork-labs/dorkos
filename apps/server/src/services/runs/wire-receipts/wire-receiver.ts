@@ -267,6 +267,13 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
     return facts.apply(fact, { hostId: caller.hostId, bootId: report_.bootId });
   }
 
+  /** Tell the facts of a turn that waits for the one before it, once all it began is undone. */
+  function tellWaiting(report_: WireReport, caller: WireCaller, behind: string): void {
+    const parsed = WireRunFactSchema.safeParse(report_.op === 'run.fact' ? report_.fact : null);
+    if (!parsed.success) return;
+    facts.waiting(parsed.data, { hostId: caller.hostId, bootId: report_.bootId }, behind);
+  }
+
   /** Tell the facts of one refused, after its savepoint is undone: what they write of it stays. */
   function tellRefused(report_: WireReport, caller: WireCaller, why: string): void {
     if (report_.op !== 'run.fact') return;
@@ -294,37 +301,42 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       }
       const runId = op === 'run.fact' ? runIdOf(report_.fact) : runIdOf(report_.record);
       let why: string | undefined;
-      store.transaction(() => {
-        const inserted = db
-          .insert(wireReceipts)
-          .values({
-            hostId: caller.hostId,
-            bootId,
-            callId: id,
-            op,
-            runId,
-            state: 'running',
-            // The later of now and the id's own time: its receipt is never swept while the
-            // same id could still be taken again (Security, on #5634).
-            createdAt: Math.max(now(), made),
-          })
-          .onConflictDoNothing()
-          .run();
-        if (inserted.changes === 0) return;
-        const applied = attempt(report_, caller);
-        why = applied === true ? undefined : applied;
-        if (why !== undefined) tellRefused(report_, caller, why);
-        db.update(wireReceipts)
-          .set({ state: 'done', outcome: applied === true ? 'applied' : 'dropped' })
-          .where(
-            and(
-              eq(wireReceipts.hostId, caller.hostId),
-              eq(wireReceipts.bootId, bootId),
-              eq(wireReceipts.callId, id)
+      try {
+        store.transaction(() => {
+          const inserted = db
+            .insert(wireReceipts)
+            .values({
+              hostId: caller.hostId,
+              bootId,
+              callId: id,
+              op,
+              runId,
+              state: 'running',
+              // The later of now and the id's own time: its receipt is never swept while the
+              // same id could still be taken again (Security, on #5634).
+              createdAt: Math.max(now(), made),
+            })
+            .onConflictDoNothing()
+            .run();
+          if (inserted.changes === 0) return;
+          const applied = attempt(report_, caller);
+          why = applied === true ? undefined : applied;
+          if (why !== undefined) tellRefused(report_, caller, why);
+          db.update(wireReceipts)
+            .set({ state: 'done', outcome: applied === true ? 'applied' : 'dropped' })
+            .where(
+              and(
+                eq(wireReceipts.hostId, caller.hostId),
+                eq(wireReceipts.bootId, bootId),
+                eq(wireReceipts.callId, id)
+              )
             )
-          )
-          .run();
-      });
+            .run();
+        });
+      } catch (error) {
+        if (error instanceof EarlierRunLiveError) tellWaiting(report_, caller, error.behind);
+        throw error;
+      }
       if (why !== undefined) dropped(caller, op, why);
     },
 

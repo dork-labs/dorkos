@@ -3,8 +3,9 @@
  * (spec `space-computer-contract` §5.2, §5.7; step W17): the chat's binding,
  * the boots it has heard, the agents synced to each computer, and how to stop
  * a run on one. Each run a computer opens, or tries to, is written to the
- * audit log, readable by the person who linked that computer; past ten a
- * minute from one computer, the refused ones are counted instead.
+ * audit log, readable by the person who linked that computer, and so is each
+ * that waits for the turn before it, once; past ten a minute from one
+ * computer, the refused ones are counted instead, and the waiting ones too.
  *
  * @module startup/computers/remote-fact-ports
  */
@@ -40,58 +41,82 @@ function readersOf(hostRef: string) {
   };
 }
 
+/** What each kind of row says, and what a minute's rows past the limit say together. */
+const ROWS = {
+  opened: {
+    action: 'hub.relay.run.opened',
+    outcome: 'ok',
+    summary: 'A computer started a turn on its own',
+  },
+  refused: {
+    action: 'hub.relay.run.refused',
+    outcome: 'refused',
+    summary: 'A turn a computer started on its own was not recorded',
+    more: 'More turns a computer started on its own were not recorded',
+  },
+  waiting: {
+    action: 'hub.relay.run.waiting',
+    outcome: 'ok',
+    summary: 'A turn a computer started on its own waits for the one before it to end',
+    more: 'More turns a computer started on its own wait for the ones before them to end',
+  },
+} as const;
+
+/** What became of the run, for the row's reason. */
+function whatBecame(event: RemoteRunOpened): string {
+  if (event.kind === 'opened') return `agent ${event.agentId ?? 'not synced'}`;
+  if (event.kind === 'refused') return `refused: ${event.why}`;
+  return `waits for run ${event.behind}`;
+}
+
 /**
- * One audit row for a run a computer opened, or one it was refused.
+ * One audit row for a run a computer opened, one it was refused, or one that waits.
  *
- * @param event - The run, the computer and its boot, and the agent kept or why it was refused.
+ * @param event - The run, the computer and its boot, and what became of it.
  * @internal Exported for testing.
  */
 export function recordRemoteRunOpened(event: RemoteRunOpened): void {
   const system = auditTrail()?.accounts.system();
   const { record, visibility } = readersOf(event.hostId);
-  const opened = event.kind === 'opened';
+  const { action, outcome, summary } = ROWS[event.kind];
   recordAudit({
     ...(system ? { actor: system } : {}),
     source: { surface: 'relay' },
-    action: opened ? 'hub.relay.run.opened' : 'hub.relay.run.refused',
+    action,
     operation: 'create',
-    outcome: opened ? 'ok' : 'refused',
-    summary: opened
-      ? 'A computer started a turn on its own'
-      : 'A turn a computer started on its own was not recorded',
+    outcome,
+    summary,
     target: {
       type: 'run',
       id: event.runId,
       containerId: event.hostId,
       ...(record ? { name: record.name } : {}),
     },
-    reason: [
-      `boot ${event.bootId}`,
-      `chat ${event.sessionId}`,
-      opened ? `agent ${event.agentId ?? 'not synced'}` : `refused: ${event.why}`,
-    ].join('; '),
+    reason: [`boot ${event.bootId}`, `chat ${event.sessionId}`, whatBecame(event)].join('; '),
     // Read by whoever linked the computer, and by admins when nobody did.
     ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
   });
 }
 
 /**
- * One audit row for the refused runs of one computer past a minute's limit.
+ * One audit row for the refused or waiting runs of one computer past a minute's limit.
  *
+ * @param kind - Which of the two.
  * @param hostRef - The computer's record, as a `dork:host:` reference.
  * @param count - How many wrote no row of their own.
  */
-function recordRefusalsUnwritten(hostRef: string, count: number): void {
+function recordUnwritten(kind: 'refused' | 'waiting', hostRef: string, count: number): void {
   const system = auditTrail()?.accounts.system();
   const { record, visibility } = readersOf(hostRef);
-  const runs = count === 1 ? '1 more refused run' : `${count} more refused runs`;
+  const { action, outcome, more } = ROWS[kind];
+  const runs = count === 1 ? `1 more ${kind} run` : `${count} more ${kind} runs`;
   recordAudit({
     ...(system ? { actor: system } : {}),
     source: { surface: 'relay' },
-    action: 'hub.relay.run.refused',
+    action,
     operation: 'create',
-    outcome: 'refused',
-    summary: 'More turns a computer started on its own were not recorded',
+    outcome,
+    summary: more,
     target: { type: 'computer', id: hostRef, ...(record ? { name: record.name } : {}) },
     reason: `${runs} from this computer in one minute ${count === 1 ? 'was' : 'were'} not recorded one by one`,
     ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
@@ -99,18 +124,20 @@ function recordRefusalsUnwritten(hostRef: string, count: number): void {
 }
 
 /**
- * Writes each run a computer opened, and at most ten refused ones a minute
- * from one computer. The rest are counted, and the next refusal after that
- * minute, from any computer, writes how many there were.
+ * Writes each run a computer opened, and at most ten refused and ten waiting
+ * ones a minute from one computer. The rest are counted, and the next of that
+ * kind after that minute, from any computer, writes how many there were.
  *
  * @param now - The clock (ms).
  */
 function openedRecorder(now: () => number): (event: RemoteRunOpened) => void {
-  const refusals = createRefusalLimiter(now);
+  const limits = { refused: createRefusalLimiter(now), waiting: createRefusalLimiter(now) };
   return (event) => {
     if (event.kind === 'opened') return recordRemoteRunOpened(event);
-    const take = refusals.take(event.hostId);
-    for (const passed of take.summaries) recordRefusalsUnwritten(passed.hostId, passed.suppressed);
+    const take = limits[event.kind].take(event.hostId);
+    for (const passed of take.summaries) {
+      recordUnwritten(event.kind, passed.hostId, passed.suppressed);
+    }
     if (take.record) recordRemoteRunOpened(event);
   };
 }

@@ -21,7 +21,9 @@ import {
   type WireReceiver,
   type WireReport,
 } from '../../wire-receipts/wire-receiver.js';
+import { endLostContact } from '../lost-contact.js';
 import { RemoteLeases } from '../remote-lease.js';
+import { applyRemoteStatus } from '../status-handler.js';
 import {
   EarlierRunLiveError,
   type RemoteFactPorts,
@@ -46,6 +48,8 @@ let ahead: ReturnType<typeof vi.fn<(hostId: string) => void>>;
 let receiver: WireReceiver;
 let bound: Map<string, string>;
 let clock = NOW;
+/** The home's steady clock, which leases are counted on (ms). */
+let steady = 0;
 let counter = 0;
 const chat = () => `chat-remote-${(counter += 1)}`;
 
@@ -118,7 +122,8 @@ beforeEach(() => {
   clock = NOW;
   db = createTestDb();
   store = new RunStore(db, { epoch: EPOCH, now: () => NOW });
-  leases = new RemoteLeases(() => 0);
+  steady = 0;
+  leases = new RemoteLeases(() => steady);
   opened = [];
   stopOn = vi.fn<RemoteFactPorts['stopOn']>();
   ahead = vi.fn<(hostId: string) => void>();
@@ -285,18 +290,56 @@ describe('a turn the computer’s runtime opened by itself (O8)', () => {
     const fact = runtimeFact(chatId);
     const startId = ulid(NOW + 1);
     const start = () => send(fact, BOOT, startId);
-    // Not taken, not answered as taken, and nothing written: its computer sends it again.
+    // Not taken and not answered as taken: its computer sends it again. Written down once.
     expect(start).toThrow(EarlierRunLiveError);
     expect(start).toThrow(EarlierRunLiveError);
     expect(db.select().from(wireReceipts).all()).toHaveLength(0);
-    expect(opened).toEqual([]);
+    const waited = expect.objectContaining({
+      kind: 'waiting',
+      runId: fact.runId,
+      behind: before.id,
+    });
+    expect(opened).toEqual([waited]);
     expect(store.get(before.id)!.status).toBe(status);
     send({ kind: 'ended', runId: before.id, ending: 'completed' }, ranUnder, ulid(NOW + 2));
     start();
     expect(outcomes()).toEqual(['applied', 'applied']);
     expect(store.get(before.id)!.status).toBe('ended');
     expect(store.get(fact.runId)).toMatchObject({ status: 'running', openedBy: 'runtime' });
-    expect(opened).toEqual([expect.objectContaining({ kind: 'opened', runId: fact.runId })]);
+    expect(opened).toEqual([
+      waited,
+      expect.objectContaining({ kind: 'opened', runId: fact.runId }),
+    ]);
+  });
+
+  it.each<[string, () => void]>([
+    ['its computer is not heard from', () => {}],
+    [
+      'its computer reports in and no longer names it',
+      () =>
+        applyRemoteStatus({ runs: store, leases, release: () => {} }, HOST, {
+          bootId: BOOT,
+          held: [],
+          owed: [],
+          owedMore: false,
+        }),
+    ],
+  ])('is kept, marked as from outside, once the one before it ends because %s', (_why, hear) => {
+    const chatId = chat();
+    const before = runOf(chatId, 'running');
+    store.annotate(before.id, { startedAt: new Date(NOW).toISOString() });
+    leases.lease(before.id);
+    const fact = runtimeFact(chatId);
+    const startId = ulid(NOW + 1);
+    expect(() => send(fact, BOOT, startId)).toThrow(EarlierRunLiveError);
+    steady = 380_000;
+    hear();
+    steady = 400_000; // Past the one lease of 390 s, which nothing renewed.
+    endLostContact({ runs: store, leases, release: () => {} });
+    expect(store.get(before.id)!.ending).toBe('lost_contact');
+    send(fact, BOOT, startId);
+    expect(store.get(fact.runId)).toMatchObject({ status: 'running', openedBy: 'runtime' });
+    expect(JSON.parse(store.frozen.of(fact.runId)!.startMarks!)).toEqual({ outsider: true });
   });
 
   it('puts the chat’s starting run back in line, held by that boot (O8)', () => {

@@ -46,6 +46,9 @@ import { storedMarks, unionMarks, type StoredMarks } from './run-bounds.js';
 /** Most late facts one run keeps, beside its first late ending, which is always kept. */
 const MAX_LATE_FACTS = 8;
 
+/** Most waiting turns remembered as written down; past it the oldest is forgotten. */
+const MAX_WAITING_TOLD = 1_000;
+
 /** One fact that came after its run had ended: what kind, and for `ended`, how. */
 export interface LateFact {
   readonly kind: 'started' | 'delivered' | 'ended';
@@ -76,6 +79,15 @@ export type RemoteRunOpened =
       readonly sessionId: string;
       readonly runId: string;
       readonly why: string;
+    }
+  | {
+      readonly kind: 'waiting';
+      readonly hostId: string;
+      readonly bootId: string;
+      readonly sessionId: string;
+      readonly runId: string;
+      /** The earlier turn of the chat it waits for. */
+      readonly behind: string;
     };
 
 /** What the remote facts read and call. */
@@ -107,7 +119,12 @@ export interface RemoteFactPorts {
  * answers it as taken, and the computer sends it again after that end.
  */
 export class EarlierRunLiveError extends Error {
-  constructor() {
+  /**
+   * Refuse nothing: the turn only waits.
+   *
+   * @param behind - The earlier turn it waits for.
+   */
+  constructor(readonly behind: string) {
     super('The turn before that one has not ended yet. Send it again later.');
     this.name = 'EarlierRunLiveError';
   }
@@ -133,6 +150,16 @@ export interface RemoteFacts {
    * @param why - Why it was refused.
    */
   refused(fact: RunFact, caller: RemoteFactCaller, why: string): void;
+  /**
+   * Told each time a turn its runtime opened came too early, once whatever it
+   * began is undone. Only its first time is written down, not each time the
+   * computer sends it again, so a wait that never ends still leaves a row.
+   *
+   * @param fact - The parsed fact.
+   * @param caller - The channel's computer and the report's boot.
+   * @param behind - The earlier turn it waits for.
+   */
+  waiting(fact: RunFact, caller: RemoteFactCaller, behind: string): void;
 }
 
 const LIVE: ReadonlySet<TurnRun['status']> = new Set(['starting', 'started', 'running']);
@@ -152,6 +179,9 @@ export function createRemoteFacts(
   ports: RemoteFactPorts,
   work: Pick<RunBackgroundWork, 'itemsOf'>
 ): RemoteFacts {
+  /** The waiting turns written down already, by computer and run, oldest first. */
+  const waitingTold = new Set<string>();
+
   function started(
     run: TurnRun,
     fact: Extract<RunFact, { kind: 'started' }>,
@@ -201,7 +231,7 @@ export function createRemoteFacts(
     if (store.get(fact.runId)) return 'a run id already taken';
     const live = store.liveRunOf(fact.sessionId);
     if (live && !isOwnedByHost(live.ownerEpoch, caller.hostId)) return 'a chat with a live run';
-    if (live && live.status !== 'starting') throw new EarlierRunLiveError();
+    if (live && live.status !== 'starting') throw new EarlierRunLiveError(live.id);
     // Read while a start on its way still has its owner: it may have reached the computer.
     const marks = chatMarks(store, work, fact.sessionId);
     if (live) {
@@ -266,6 +296,16 @@ export function createRemoteFacts(
       if (fact.kind !== 'started' || fact.openedBy !== 'runtime') return;
       const { sessionId, runId } = fact;
       ports.opened?.({ kind: 'refused', ...caller, sessionId, runId, why });
+    },
+
+    waiting(fact, caller, behind) {
+      if (fact.kind !== 'started') return;
+      const { sessionId, runId } = fact;
+      const key = `${caller.hostId} ${runId}`;
+      if (waitingTold.has(key)) return;
+      waitingTold.add(key);
+      if (waitingTold.size > MAX_WAITING_TOLD) waitingTold.delete([...waitingTold][0]!);
+      ports.opened?.({ kind: 'waiting', ...caller, sessionId, runId, behind });
     },
   };
 }

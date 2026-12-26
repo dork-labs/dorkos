@@ -29,6 +29,7 @@ import {
   PlacementSync,
   installSpaceComputerStore,
 } from '../../../services/space-computers/index.js';
+import type { RemoteRunOpened } from '../../../services/runs/remote-runs/remote-facts.js';
 import {
   recordLateMark,
   recordRemoteRunOpened,
@@ -109,10 +110,10 @@ describe('a run a computer opened, or tried to (C4)', () => {
   });
 });
 
-describe('many runs a computer was refused in one minute', () => {
+describe('many runs a computer was refused, or that wait, in one minute', () => {
   const OTHER = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH09';
   let clock: number;
-  let told: (kind: 'opened' | 'refused', host?: string) => void;
+  let told: (kind: RemoteRunOpened['kind'], host?: string) => void;
 
   beforeEach(() => {
     clock = 1_000_000;
@@ -124,7 +125,11 @@ describe('many runs a computer was refused in one minute', () => {
     told = (kind, host = hostId) =>
       ports.opened!({
         ...{ hostId: host, bootId: BOOT, sessionId: 'chat-1', runId: ulid() },
-        ...(kind === 'opened' ? { kind, agentId: null } : { kind, why: 'a chat not bound to it' }),
+        ...(kind === 'opened'
+          ? { kind, agentId: null }
+          : kind === 'refused'
+            ? { kind, why: 'a chat not bound to it' }
+            : { kind, behind: RUN }),
       });
   });
   const refusals = (host = hostId) =>
@@ -146,6 +151,23 @@ describe('many runs a computer was refused in one minute', () => {
       reason: '15 more refused runs from this computer in one minute were not recorded one by one',
     });
     expect(refusals()[11]!.reason).toContain('refused: a chat not bound to it');
+  });
+
+  it('writes ten waiting ones and counts the rest, apart from the refused', () => {
+    const waits = () => rows().filter((row) => row.action === 'hub.relay.run.waiting');
+    for (let i = 0; i < 25; i += 1) told('refused');
+    for (let i = 0; i < 12; i += 1) told('waiting');
+    expect(waits()).toHaveLength(10);
+    expect(waits()[0]).toMatchObject({
+      outcome: 'ok',
+      container_id: hostId,
+      visibility: 'participants',
+      reason: `boot ${BOOT}; chat chat-1; waits for run ${RUN}`,
+    });
+    clock += 60_000;
+    told('waiting');
+    expect(waits()).toHaveLength(12);
+    expect(waits()[10]!.reason).toContain('2 more waiting runs');
   });
 
   it('never holds back a run that opened, or another computer’s refusal', () => {
