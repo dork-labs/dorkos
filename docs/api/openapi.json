@@ -18673,8 +18673,14 @@
           "available": {
             "type": "boolean"
           },
-          "linked": {
-            "type": "boolean"
+          "account": {
+            "type": "string",
+            "enum": [
+              "none",
+              "linked",
+              "linking",
+              "was_linked"
+            ]
           },
           "forgottenAt": {
             "type": [
@@ -18686,7 +18692,7 @@
         },
         "required": [
           "available",
-          "linked",
+          "account",
           "forgottenAt"
         ]
       },
@@ -18725,7 +18731,13 @@
                 "enum": [
                   "unreachable",
                   "unavailable",
-                  "linked"
+                  "rate_limited",
+                  "linking",
+                  "was_linked",
+                  "not_linked",
+                  "not_linked_sharing_off",
+                  "key_refused",
+                  "not_tied"
                 ]
               }
             },
@@ -93756,7 +93768,7 @@
           "Telemetry"
         ],
         "summary": "See whether this install can be forgotten",
-        "description": "**Preview.** This operation may change in any release.\n\nWhether \"Forget this install\" is offered, whether this computer is linked to an account (which turns it off), and when this install was last forgotten. Only the owner, at this computer.",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether \"Forget this install\" is offered, how this computer stands with a DorkOS account, and when this install was last forgotten. Only the owner, at this computer.",
         "responses": {
           "200": {
             "description": "See whether this install can be forgotten result",
@@ -93877,7 +93889,7 @@
           "Telemetry"
         ],
         "summary": "Forget this install",
-        "description": "**Preview.** This operation may change in any release.\n\nGive this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. Nothing changes unless dorkos.ai accepts. Off for a computer linked to an account. Only the owner, at this computer.",
+        "description": "**Preview.** This operation may change in any release.\n\nGive this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. On a computer linked to a DorkOS account, ask for its usage events to be removed from the account instead. The id changes only when the request is confirmed. Only the owner, at this computer.",
         "responses": {
           "200": {
             "description": "Forget this install result",

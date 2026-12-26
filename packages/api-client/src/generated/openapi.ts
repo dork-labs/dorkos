@@ -4158,7 +4158,7 @@ export interface paths {
          * See whether this install can be forgotten
          * @description **Preview.** This operation may change in any release.
          *
-         *     Whether "Forget this install" is offered, whether this computer is linked to an account (which turns it off), and when this install was last forgotten. Only the owner, at this computer.
+         *     Whether "Forget this install" is offered, how this computer stands with a DorkOS account, and when this install was last forgotten. Only the owner, at this computer.
          */
         get: operations["telemetry.forget_status"];
         put?: never;
@@ -4166,7 +4166,7 @@ export interface paths {
          * Forget this install
          * @description **Preview.** This operation may change in any release.
          *
-         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. Nothing changes unless dorkos.ai accepts. Off for a computer linked to an account. Only the owner, at this computer.
+         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. On a computer linked to a DorkOS account, ask for its usage events to be removed from the account instead. The id changes only when the request is confirmed. Only the owner, at this computer.
          */
         post: operations["telemetry.forget_install"];
         delete?: never;
@@ -19328,7 +19328,8 @@ export interface components {
         };
         TelemetryForgetStatus: {
             available: boolean;
-            linked: boolean;
+            /** @enum {string} */
+            account: "none" | "linked" | "linking" | "was_linked";
             /** Format: date-time */
             forgottenAt: string | null;
         };
@@ -19341,7 +19342,7 @@ export interface components {
             /** @enum {boolean} */
             ok: false;
             /** @enum {string} */
-            reason: "unreachable" | "unavailable" | "linked";
+            reason: "unreachable" | "unavailable" | "rate_limited" | "linking" | "was_linked" | "not_linked" | "not_linked_sharing_off" | "key_refused" | "not_tied";
         };
         TelemetryAccountLink: {
             linkAnalyticsToAccount: boolean | null;
