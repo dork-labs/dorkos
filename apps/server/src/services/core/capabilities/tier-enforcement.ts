@@ -123,7 +123,7 @@ import {
 } from '../turn-power/mark-record/card-reason.js';
 import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
 import { cardNotesOutsideWords } from './marked-turn-holds.js';
-import { blockedLimitMessage } from './blocked-limit-message.js';
+import { BLOCKED_LIMIT_REASON, blockedLimitMessage } from './blocked-limit-message.js';
 import {
   blockedPermissionMessage,
   callRaisesPermissions,
@@ -161,11 +161,12 @@ import {
 } from './approval-wording.js';
 import type { SpendAsk } from './spend-permission.js';
 import {
+  askerOf,
   describeGatedAttempt,
   detailFor,
-  requesterLabel,
 } from './approval-card/gated-attempt-sentence.js';
 import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
+import type { BoundCaller } from './context/bound-caller.js';
 
 export { describeGatedAttempt };
 
@@ -568,6 +569,8 @@ export interface TierEnforcementRequest {
    * folder, so a yes for one agent does not fit a call that reaches another.
    */
   subjectBinding?: SubjectBinding;
+  /** Who the approval is bound to, for a capability with `approvalBindsCaller`. */
+  boundCaller?: BoundCaller;
   /**
    * What a connected-app action would do — its app, account, action and
    * arguments in words (DOR-2504). Built by the connector preflight from the
@@ -659,13 +662,6 @@ export function resetCapabilityTierGate(): void {
   gate = undefined;
 }
 
-/** The refusal reason each rate limit maps to. */
-const BLOCKED_LIMIT_REASON: Record<BlockedRequestLimit['limit'], TierDeniedReason> = {
-  pending: 'request_pending',
-  recently_denied: 'recently_denied',
-  hourly_limit: 'request_limit',
-};
-
 /** Report a gated attempt to the audit hook without ever failing the call. */
 function audit(attempt: TierEnforcementAttempt): void {
   try {
@@ -720,6 +716,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     blockedRequest,
     subject,
     subjectBinding,
+    boundCaller,
     serviceAction,
     origin,
     requestingSession,
@@ -832,7 +829,9 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       capabilityId: action.id,
       // A described change is part of what is approved: the same input against
       // different state is a different change, and must not spend this token.
-      inputHash: hashApprovalInput(approvalBindingInput(action, input, change, subjectBinding)),
+      inputHash: hashApprovalInput(
+        approvalBindingInput(action, input, change, subjectBinding, boundCaller?.key)
+      ),
       ...(connectorAuthority ? { authorityBindingDigest: connectorAuthority.digest } : {}),
     };
   } catch (err) {
@@ -847,7 +846,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     );
   }
 
-  const requestedBy = requesterLabel(identity);
+  const { who, requestedBy } = askerOf(identity, boundCaller);
 
   /**
    * Audit a destructive attempt the approval store itself could not process.
@@ -924,7 +923,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       ticket = gate!.approvals.request({
         ...binding,
         summary: withOutsideWordsNote(
-          describeGatedAttempt(action, input, identity, subject, serviceAction, markTurn.sessionId),
+          describeGatedAttempt(action, input, who, subject, serviceAction, markTurn.sessionId),
           cardNotesOutsideWords(action.id) &&
             turnReadOutsideWords(requestingSession?.sessionId, identity?.agentPath)
         ),

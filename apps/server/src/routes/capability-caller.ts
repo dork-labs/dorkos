@@ -9,7 +9,11 @@
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import { personSessionRequired } from '../services/core/auth/gate-policy.js';
-import { buildCaller, type CallerPass } from '../services/core/capabilities/context/caller.js';
+import {
+  buildCaller,
+  type CallerOptions,
+  type CallerPass,
+} from '../services/core/capabilities/context/caller.js';
 import { resolveAgentIdForPath } from '../services/mesh/agent-path-lookup.js';
 
 /**
@@ -58,12 +62,20 @@ export function callerOwnerAccountId(): string | null {
  *
  * @param facts - The request's facts: the asking request's, or the confirming
  *   one's when a held call commits.
+ * @param options - What the capability being called declares about its caller.
  * @returns The minted caller, or `undefined` when there is none to name.
  */
-export function callerOfRequest(facts: RequestFacts): CallerPass | undefined {
-  return buildCaller(facts, {
-    isPerson: isPersonCaller,
-    ownerAccountId: () => ownerAccountIdOf(),
-    agentIdAt: resolveAgentIdForPath,
-  });
+export function callerOfRequest(
+  facts: RequestFacts,
+  options: CallerOptions = {}
+): CallerPass | undefined {
+  return buildCaller(
+    facts,
+    {
+      isPerson: isPersonCaller,
+      ownerAccountId: () => ownerAccountIdOf(),
+      agentIdAt: resolveAgentIdForPath,
+    },
+    options
+  );
 }

@@ -185,6 +185,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     roomSlots,
     takeSeed,
     returnSeed,
+    callerRevoked,
     ...storeOpts
   } = opts;
   // Read per call, never captured: a clock taken while a test fakes `Date` stays frozen.
@@ -286,6 +287,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     waitsOnPerson: runTurnWaitsOnPerson,
     ...(takeSeed ? { takeSeed } : {}),
     ...(returnSeed ? { returnSeed } : {}),
+    ...(callerRevoked ? { callerRevoked } : {}),
     starts: (): StartTurns => starts,
     pausedAgent: (agentId, cwd, sessionId) => admissionSources.pausedAgent(agentId, cwd, sessionId),
     preview: (run, start) => {

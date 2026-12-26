@@ -417,7 +417,9 @@ async function invokeAs(
         )
       : undefined;
 
-  const callerPass = callerOfRequest(facts);
+  const callerPass = callerOfRequest(facts, {
+    approvalBindsCaller: capability?.approvalBindsCaller === true,
+  });
   // The caller's room author, beside the caller (amendment 13): the room routes'
   // own ladder, at the capability's declared access, only on its own REST path.
   const authorPass =

@@ -23,11 +23,12 @@ const KINDS = TURN_ORIGIN_KINDS.join('|');
 const QUOTED = TURN_ORIGIN_KINDS.filter((kind) => !COMMON.has(kind)).join('|');
 
 /**
- * A direct test of an origin's kind: on anything named `origin` for every kind,
+ * A direct test of an origin's kind: on anything named `origin` or `originKind` (a queue
+ * row's own copy, which session code reads for want of the run) for every kind,
  * on a bare `kind` or a `case` only for the kinds no other word shares.
  */
 const DIRECT_TEST = new RegExp(
-  `origin(?:\\??\\.kind)?\\s*[!=]==\\s*'(?:${KINDS})'|kind\\s*[!=]==\\s*'(?:${QUOTED})'|case '(?:${QUOTED})':`,
+  `origin(?:Kind|\\??\\.kind)?\\s*[!=]==\\s*'(?:${KINDS})'|kind\\s*[!=]==\\s*'(?:${QUOTED})'|case '(?:${QUOTED})':`,
   'gu'
 );
 /** A kind quoted alone on a line: a member of a list or set. */
@@ -67,6 +68,8 @@ const BASELINE: Record<string, number> = {
   'server/routes/session-chat-box.ts': 1,
   'server/services/connectors/access/turn-gate.ts': 12,
   'server/services/conversations/chat-messages/chat-target.ts': 8,
+  // Send now never takes a direct send's row into the running turn (DOR-5319, §18.1 item 7).
+  'server/services/conversations/chat-messages/queued/queued-chat-actions.ts': 1,
   'server/services/conversations/chat-messages/sending/chat-message-birth.ts': 1,
   'server/services/conversations/chat-messages/sending/chat-seat-target.ts': 2,
   'server/services/conversations/chat-messages/sending/chat-turn-hand-over.ts': 1,
@@ -101,7 +104,9 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/room-line.ts': 1,
   'server/services/runs/run-queries.ts': 1,
   'server/services/runs/schedule-cap.ts': 1,
-  'server/services/runs/turn-port.ts': 4,
+  // + a person's direct send refused for a paused agent, and a direct send's revoked caller
+  // (DOR-5319, spec `send-to-an-agent` §8.6, §18.1 item 8).
+  'server/services/runs/turn-port.ts': 6,
   'server/services/runs/wakes/wake-delivery.ts': 1,
   'server/services/runs/web-chat-cap.ts': 1,
   'server/services/runtimes/claude-code/sdk/server-failure-witness.ts': 1,
@@ -109,12 +114,16 @@ const BASELINE: Record<string, number> = {
   'server/services/session/launch/launch-session.ts': 8,
   'server/services/session/launch/protected-launch.ts': 1,
   'server/services/session/local-browser/outside-turn.ts': 3,
+  // A drain join never starts from a direct send's row, nor takes one in (DOR-5319, §18.1 item 7).
+  'server/services/session/message-dispatcher/join-chat-rows.ts': 2,
   'server/services/session/origin/turn-origin.ts': 45, // + wordsFromOrigin, Security 12-23/24
   'server/services/session/package-commands/package-command-turn.ts': 1,
   'server/services/session/turn-port/chat-box-launch.ts': 2,
   'server/services/session/turn-port/chat-message-launch.ts': 2,
   'server/services/session/turn-port/computer-turn-port.ts': 11,
   'server/services/session/turn-port/extension-start.ts': 1,
+  // There before DOR-5319 taught the census to read `originKind`.
+  'server/services/session/turn-port/follow-moved-chat.ts': 1,
   'server/services/session/turn-port/launch-reads.ts': 2, // + wakeOnlyBounds, main's O14 wake rule
   'server/services/session/turn-port/room-launch.ts': 1,
   'server/services/tasks/agent-mode/agent-mode-run-origin.ts': 1,
@@ -134,7 +143,7 @@ describe('origin-kind trust sites', () => {
 
   it('counts a direct test, a case label and a listed kind', () => {
     const sample =
-      "if (origin.kind === 'interactive') x();\nswitch (k) { case 'agent-dm': }\n  'chat-message',\nkind === 'room';\n";
-    expect((sample.match(DIRECT_TEST)?.length ?? 0) + (sample.match(LISTED)?.length ?? 0)).toBe(3);
+      "if (origin.kind === 'interactive') x();\nswitch (k) { case 'agent-dm': }\n  'chat-message',\nkind === 'room';\nrow.originKind !== 'direct-send';\n";
+    expect((sample.match(DIRECT_TEST)?.length ?? 0) + (sample.match(LISTED)?.length ?? 0)).toBe(4);
   });
 });

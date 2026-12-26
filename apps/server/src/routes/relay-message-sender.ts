@@ -11,7 +11,9 @@
  *   registry, or `relay.external.http` when the registry does not know it,
  *   and its message carries the limits its running turns hold
  *   ({@link launcherTurnCeiling}), exactly as a chat it starts there does.
- * - **Anyone else** sends from `relay.external.http`, held like that agent.
+ * - **Anyone else** sends from `relay.external.http`, held like that agent. Such
+ *   a caller may not message an agent's address here
+ *   ({@link outsideAgentSendRefusal}); a program uses `agent.send` for that.
  *
  * Only the person sends from a person's address: anyone else naming one is
  * refused, except a verified agent, which is sent from its own address. Only
@@ -33,6 +35,7 @@
  * @module routes/relay-message-sender
  */
 import {
+  AGENT_SUBJECT_PREFIX,
   CARRIED_TURN_LIMITS_FIELD,
   HTTP_RELAY_SENDER,
   requiresInitiateConsent,
@@ -48,6 +51,8 @@ import { launcherTurnCeiling, sessionLauncherOf } from './session-launcher.js';
 const PERSON_SENDER_REFUSAL =
   "Only you can send from a person's address. Send from your own instead.";
 
+/** Where a program is sent instead, when it messages an agent's address. */
+const AGENT_SEND_POINTER = 'Send to an agent with POST /api/messages.';
 /** Why a key, or a caller DorkOS cannot name, may not have an answer sent to an outside chat. */
 const OUTSIDE_REPLY_REFUSAL =
   'Only you or one of your agents can have an answer sent to that chat. Use another reply address.';
@@ -106,6 +111,26 @@ export function outsideReplyRefusal(
 /** Whether a value is a plain JSON object. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Why a message to an agent's address is refused for this caller, or `null`
+ * when it may go. A caller sent as `relay.external.http` (a program, or anyone
+ * DorkOS cannot name) may not reach an agent here: it sends to an agent with
+ * `agent.send`, which knows who is calling and keeps the reply (spec
+ * `send-to-an-agent` §12.2). The person and a verified agent keep the route, and
+ * so does a message to any other address.
+ *
+ * @param facts - The request's facts.
+ * @param subject - The address the message is for.
+ */
+export function outsideAgentSendRefusal(
+  facts: RequestFacts,
+  subject: string
+): { detail: string } | null {
+  if (!subject.startsWith(AGENT_SUBJECT_PREFIX)) return null;
+  const kind = sessionLauncherOf(facts).kind;
+  return kind === 'person' || kind === 'agent' ? null : { detail: AGENT_SEND_POINTER };
 }
 
 /** A payload without the named fields; anything but an object is kept as it is. */

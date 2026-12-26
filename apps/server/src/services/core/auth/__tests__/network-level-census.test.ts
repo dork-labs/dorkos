@@ -241,6 +241,9 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'PUT /api/telemetry-account-link',
       // Clearing the turn usage history (DOR-5017): `act`, no network mode, so refused.
       'DELETE /api/runs/turn-usage',
+      // Sending to an agent and stopping its run (DOR-5319): `act`, no network mode, so refused.
+      'POST /api/messages',
+      'POST /api/runs/:runId/halt',
     ],
   'Work and agents at the chat level: tasks, to-dos, agent settings': [
     'DELETE /api/tasks/:id',

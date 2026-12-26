@@ -48,8 +48,8 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * Deps for domains the boot registry carries only for the REST paths they serve, so the docs/boot
  * parity check sees them. Kept here so the suite file stays under its line budget.
  *
- * @returns The chat, audit, pause, chat-connection read, Shape list and room list domains' deps,
- *   each answering on its own.
+ * @returns The chat, audit, pause, chat-connection read, Shape list, room list and direct-send
+ *   domains' deps, each answering on its own.
  */
 export function conformanceRestDeps(): Pick<
   CapabilityDeps,
@@ -62,6 +62,7 @@ export function conformanceRestDeps(): Pick<
   | 'programClaimDeps'
   | 'shapeListDeps'
   | 'roomListDeps'
+  | 'directSendDeps'
 > {
   return {
     // `GET /api/rooms` on the mount (DOR-4978): no rooms here, and no other community.
@@ -98,13 +99,14 @@ export function conformanceRestDeps(): Pick<
         getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
       },
     },
-    relayConnectionDoorDeps: {
-      adapterManager: conformanceConnectionSwitches,
-    },
+    relayConnectionDoorDeps: { adapterManager: conformanceConnectionSwitches },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
     programClaimDeps: { service: {} as never },
     // `GET /api/chat-messages/{messageId}` (DOR-3040): no call here has a chat, so each refuses.
     chatMessageDeps: { service: {} as never, read: {} as never },
+    // `POST /api/messages` and `/api/runs/{runId}` (DOR-5319): no call here has a caller, so each
+    // refuses `caller_unidentified` before it reads any of these.
+    directSendDeps: {} as never,
     // `GET /api/audit/integrity` (spec `audit-trail`).
     auditDeps: {
       log: {
