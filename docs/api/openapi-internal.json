@@ -29141,6 +29141,140 @@
         "x-stability": "internal"
       }
     },
+    "/api/extension-decisions": {
+      "get": {
+        "operationId": "extensions.list_inbox_decisions",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the decisions mini apps are asking about",
+        "description": "Open decisions raised through `ctx.inbox` by mini apps that are running, whose project folder exists, oldest first. `offers` holds the one-time \"next time, on its own?\" lines a person has not answered yet (they lapse after 15 minutes). `extensionId` narrows the decisions to one mini app. `answerNeedsStepUp` says whether a yes from this caller would open the \"Confirm it’s you\" sheet.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "extensionId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the decisions mini apps are asking about result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListExtensionDecisionsResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/push/vapid-public-key": {
       "get": {
         "operationId": "push.get_vapid_public_key",
@@ -42672,53 +42806,6 @@
             }
           }
         },
-        "x-stability": "internal"
-      }
-    },
-    "/api/extension-decisions": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List the decisions extensions are asking about",
-        "description": "Open decisions raised through `ctx.inbox` by extensions that are running, whose project folder exists, oldest first. `offers` holds the one-time \"next time, on its own?\" lines a person has not answered yet (they lapse after 15 minutes). `extensionId` narrows it to one extension.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false,
-            "name": "extensionId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Open decisions and waiting offers",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListExtensionDecisionsResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidationProblem"
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the inbox is not ready yet",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensionDecisions.get",
         "x-stability": "internal"
       }
     },
