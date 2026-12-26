@@ -69,15 +69,15 @@ export function FormShowcases() {
 
       <PlaygroundSection
         title="PermissionStateSwitch"
-        description="What an agent may do in one area: Blocked, Ask, or Allowed. A floor area offers only the first two."
+        description="What an agent may do in one area: Block, Ask, or Allow. A floor area offers only the first two."
       >
         <ShowcaseLabel>Three states</ShowcaseLabel>
-        <ShowcaseDemo>
+        <ShowcaseDemo className="@container">
           <PermissionStateSwitch value={permission} onChange={setPermission} aria-label="Rooms" />
         </ShowcaseDemo>
 
-        <ShowcaseLabel>Floor area (never Allowed)</ShowcaseLabel>
-        <ShowcaseDemo>
+        <ShowcaseLabel>Floor area (no Allow)</ShowcaseLabel>
+        <ShowcaseDemo className="@container">
           <PermissionStateSwitch
             value={floorPermission}
             onChange={setFloorPermission}
@@ -87,7 +87,7 @@ export function FormShowcases() {
         </ShowcaseDemo>
 
         <ShowcaseLabel>Disabled while saving</ShowcaseLabel>
-        <ShowcaseDemo>
+        <ShowcaseDemo className="@container">
           <PermissionStateSwitch value="allowed" onChange={() => {}} disabled aria-label="Tasks" />
         </ShowcaseDemo>
       </PlaygroundSection>

@@ -70,7 +70,7 @@ import { uiTurnFacts } from './browser-seat/ui-turn-facts.js';
 import type { SessionEventStore } from './session-event-store.js';
 import { getMessageQueueStore, toQueuedMessage } from './message-queue-store.js';
 import { chatRowsPort } from './chat-rows/chat-rows-port.js';
-import { aliasTurnLevel } from '../core/turn-power/turn-levels.js';
+import { chatRenameReporter } from '../core/record-producer/record-producer.js';
 import { ACTIVITY_FANOUT_THROTTLE_MS } from '@dorkos/shared/constants';
 import { getStagedContextStore } from './staged-context-store.js';
 import { getSessionLimitStore, withSessionLimitStore } from './fleet/session-limit-store.js';
@@ -2567,7 +2567,7 @@ export function rekeyProjector(oldId: string, newId: string): void {
     chatRowsPort()?.rekeySession(fromId, newId);
     // The level the turn under the old id ran at, so a chat message this chat
     // sends under its new id carries that level and not the runtime's default.
-    aliasTurnLevel(fromId, newId);
+    chatRenameReporter((line, data) => logger.warn(line, data))(fromId, newId);
     // And the usage limit a turn under the old id hit (spec
     // claude-account-fleet D4), or the session's next projector cannot find it.
     getSessionLimitStore()?.rekeySession(fromId, newId);

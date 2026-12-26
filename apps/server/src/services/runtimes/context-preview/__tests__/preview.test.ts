@@ -48,6 +48,9 @@ const meshCore = { getByPath: () => ({ id: 'x' }) } as unknown as AgentRegistryP
 
 let agentDir: string;
 
+/** The space's list for an agent nothing is Blocked for. */
+const NOTHING_HIDDEN = { built: true, hidden: [], blockedAreas: [], blockedNote: '' };
+
 async function stageAgent(options: { nope?: boolean } = {}): Promise<PreviewAgent> {
   const dork = path.join(agentDir, '.dork');
   await mkdir(dork, { recursive: true });
@@ -76,7 +79,12 @@ async function stageAgent(options: { nope?: boolean } = {}): Promise<PreviewAgen
     '---\ndescription: Tide times\n---\nSix and eighteen.\n',
     'utf8'
   );
-  return { id: '01JAGENT000000000000000000', home: testHome(agentDir), cwd: agentDir };
+  return {
+    id: '01JAGENT000000000000000000',
+    home: testHome(agentDir),
+    cwd: agentDir,
+    tools: NOTHING_HIDDEN,
+  };
 }
 
 beforeEach(async () => {

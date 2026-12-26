@@ -42,7 +42,7 @@ let reporter: ToolCallReporter | undefined;
  * Install the computer's half (step W20), or take it back with `undefined`.
  *
  * @param next - `computerToolCalls`'s reporter (`core/record-producer/tool-call-records.ts`).
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function setToolCallReporter(next: ToolCallReporter | undefined): void {
   reporter = next;

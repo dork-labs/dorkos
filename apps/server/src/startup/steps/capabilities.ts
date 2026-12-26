@@ -57,7 +57,7 @@ import { createConnectorRuntimeMcpServer } from '../../services/connectors/execu
 import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
 import { wireReadScope } from './permissions/trusted-sources-wiring.js';
 import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
-import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
+import { resolveToolVisibilityFor } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { connectorRuntimeConsumer } from '../../services/runtimes/connector-tools.js';
 import { connectorThreadKeys } from '../../services/connectors/principal/thread-keys.js';
 import { getExtensionConnectionServices } from '../../services/connectors/extensions/extension-connections-seam.js';

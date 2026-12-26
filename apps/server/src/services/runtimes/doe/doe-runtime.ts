@@ -141,6 +141,11 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
       (live.settingsLoading || live.mode !== opts.permissionMode);
     return { updated, ...(pending ? { permissionModePendingUntilNextTurn: true } : {}) };
   }
+  /** Where a turn runs: the folder it is sent with, else the chat's own, else the default. */
+  launchFolders(id: string, opts?: MessageOpts) {
+    const cwd = opts?.cwd ?? this.getSessionCwd(id) ?? this.options.defaultCwd ?? DEFAULT_CWD;
+    return { cwd: canonicalDoeCwd(cwd) };
+  }
   /** Run one ordinary turn through the engine; the server owns display projection. */
   async *sendMessage(id: string, content: string, opts?: MessageOpts): AsyncGenerator<StreamEvent> {
     yield* this.runTurn(id, content, opts);
@@ -167,9 +172,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     if (this.closing) throw new Error('The runtime is shutting down.');
     if (this.active.has(id)) throw new Error('This chat already has a running turn.');
     const existing = this.sessions.get(id);
-    const cwd = canonicalDoeCwd(
-      opts?.cwd ?? existing?.session.cwd ?? this.options.defaultCwd ?? DEFAULT_CWD
-    );
+    const { cwd } = this.launchFolders(id, opts);
     this.ensureSession(id, {
       ...opts,
       cwd,

@@ -45,7 +45,8 @@ export class DoeApprovals {
     unattended = false,
     hostTools: ReadonlySet<string> = new Set(),
     protectedRoots?: ProtectedPathRoots,
-    permissionCeiling?: TurnPermissionCeiling
+    permissionCeiling?: TurnPermissionCeiling,
+    runId?: string
   ): ApprovalCallback {
     return async (tool, args, context) => {
       if (signal.aborted || context.signal.aborted) return 'deny';
@@ -53,12 +54,12 @@ export class DoeApprovals {
       // read per call, and only for a write, so a mark that lands mid-turn counts from the next one.
       const turn = {
         sessionId: context.sessionId,
+        runId,
         ...(permissionCeiling ? { permissionCeiling } : {}),
       };
       const turnRoots = protectedRoots ?? turnProtectedRoots(context.workingDirectory);
       // An unheld turn is answered without waiting, as before; only a held one reads its folders.
-      const heldNow = async () =>
-        turnIsHeld(turn, turnRoots) ? turnHeldFolders(turn, turnRoots) : undefined;
+      const heldNow = async () => (turnIsHeld(turn) ? turnHeldFolders(turn, turnRoots) : undefined);
       /** Refuse a held turn's call, recorded in Activity with the hold that applied. */
       const refuseHeld = (reason: string, heldBy: FolderHold) => {
         recordRuntimeRefusal(
@@ -93,7 +94,7 @@ export class DoeApprovals {
           return 'deny';
         }
         const heldFolders =
-          EDIT_TOOLS.has(tool.name) && turnIsHeld(turn, turnRoots)
+          EDIT_TOOLS.has(tool.name) && turnIsHeld(turn)
             ? await turnHeldFolders(turn, turnRoots)
             : undefined;
         // As written and as Doe's write tool will resolve it: links first, then `..`.

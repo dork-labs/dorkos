@@ -28,7 +28,7 @@ import {
   heldRefusalReason,
   HELD_TURN_STOPPED_NOTICE,
 } from '../../claude-code/audit-tool-hooks.js';
-import { runningTurnListenerCount } from '../../../core/turn-power/running-turn-marks.js';
+import { holdTestTurnRules, testRunOpts } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import {
   linkSessionId,
   resetSessionKeys,
@@ -114,11 +114,18 @@ describe('a held Codex turn and the held-only folders', () => {
   });
 
   /** The file policy a turn in `sessionId` launches with. */
-  async function launch(sessionId: string, opts?: MessageOpts, controller?: AbortController) {
+  async function launch(sessionId: string, sent?: MessageOpts, controller?: AbortController) {
+    const opts = testRunOpts(sent);
+    // The rules object the registration seam holds for each send.
+    holdTestTurnRules({
+      sessionId,
+      runId: opts.runId!,
+      ...(opts.permissionCeiling ? { permissionCeiling: opts.permissionCeiling } : {}),
+    });
     const tools = await resolveCodexLaunchTools(
       home,
       home,
-      { sessionId, full: true, ...(opts ? { opts } : {}), ...(controller ? { controller } : {}) },
+      { sessionId, full: true, opts, ...(controller ? { controller } : {}) },
       undefined,
       mesh,
       null,
@@ -348,12 +355,12 @@ describe('a held Codex turn and the held-only folders', () => {
   });
 
   it('stops watching a turn once it ends', async () => {
-    const before = runningTurnListenerCount();
     const controller = turnController();
     await launch('mid-4', undefined, controller);
-    expect(runningTurnListenerCount()).toBe(before + 1);
     controller.toolTurn.finish();
-    expect(runningTurnListenerCount()).toBe(before);
+    markRunningTurnOutsider('mid-4');
+    expect(controller.signal.aborted).toBe(false);
+    expect(controller.toolTurn.notify).not.toHaveBeenCalled();
   });
 
   /** One escalation request, of `method`, in a turn launched with `policy`. */
