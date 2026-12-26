@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import { LOGIN_SHELL_PATH_MARKER } from '../../shared/login-shell-path';
 import { MockServerProcess, type SpawnOptions } from './server-child-mock';
 
@@ -80,11 +80,14 @@ export const loginShells: MockLoginShell[] = [];
 
 /** A login shell being asked for its environment (`main/login-shell/probe.ts`). */
 export class MockLoginShell extends EventEmitter {
-  readonly stdout = Object.assign(new EventEmitter(), {
-    setEncoding: vi.fn(),
-    destroy: vi.fn(),
-  });
-  readonly unref = vi.fn();
+  readonly stdout: EventEmitter & { setEncoding: Mock; destroy: Mock } = Object.assign(
+    new EventEmitter(),
+    {
+      setEncoding: vi.fn(),
+      destroy: vi.fn(),
+    }
+  );
+  readonly unref: Mock = vi.fn();
   /** Past any real process id, so killing its group can never hit one. */
   readonly pid = 999_999_999;
 
