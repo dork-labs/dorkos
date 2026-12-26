@@ -117,8 +117,16 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  * - `MCP servers for every agent`: turning one on or changing who gets it
  *   (`mcp.set_global_server_access`, once `PATCH /api/mcp-servers/:name`): `refuseFrontDoorChange`
  *   alone, answered `operator_only`.
+ * - `which sources DorkOS trusts`: trusting, or no longer trusting, a code source
+ *   (`extensions.trust_source`, `extensions.stop_trusting_source`, once
+ *   `/api/extensions/trusted-sources`' hand routes): the person bar in their words, then
+ *   `refuseFrontDoorChange`, answered `operator_only`.
  */
-export const FRONT_DOOR_SUBJECTS = ['remote access', 'MCP servers for every agent'] as const;
+export const FRONT_DOOR_SUBJECTS = [
+  'remote access',
+  'MCP servers for every agent',
+  'which sources DorkOS trusts',
+] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
 export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
@@ -217,6 +225,9 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner of this DorkOS can clear dead letters.',
   // The person's Claude sign-in list (`runtimes.*_signin*`, DOR-4978): one sentence for both.
   'Only you can change Claude sign-ins, in the app.',
+  // Removing a key DorkOS reaches apps with (`connectors.remove_provider_key`, DOR-4978).
+  'Only you can change the keys DorkOS uses to reach apps, in the app.',
+  'Only the owner of this DorkOS can change the keys it uses.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -286,6 +297,10 @@ export interface PersonAtThisComputerCopy {
  *   `how DorkOS is set up`: an Owner-only front-door setting in a settings patch, by its stake
  *   (`FRONT_DOOR_STAKES`, `front-door-settings.ts`), as `PATCH /api/config` held it. Its
  *   statement names one per call (`StepUpStatement.subject`, from `subjects`).
+ * - `which extensions run`: turning a mini app on (`extensions.enable_extension`, DOR-4978), as
+ *   `PUT /api/extensions/:id/enabled` held it.
+ * - `which sources DorkOS trusts`: trusting a code source (`extensions.trust_source`, DOR-4978),
+ *   as `POST /api/extensions/trusted-sources` held it.
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -297,6 +312,8 @@ export const STEP_UP_SUBJECTS = [
   'the accounts and keys DorkOS uses',
   'which code DorkOS runs',
   'how DorkOS is set up',
+  'which extensions run',
+  'which sources DorkOS trusts',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -348,6 +365,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send enabled or excludedAgents.',
   // The agent computer's desktop actions (`computers.send_input`).
   'That isn’t a desktop action.',
+  // Returning control of the agent computer (`computers.return_control`, DOR-4978).
+  'Send the control lease to return.',
   // Removing a group of Relay's dead letters (`relay.remove_dead_letters`).
   'Send both `source` and `reason`.',
   // The person's Claude sign-in list (`runtimes.*_signin*`, DOR-4978).
@@ -360,6 +379,9 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Choose off, byo or managed.',
   // A connection's notifications (`connectors.*_event_*`, DOR-4978), never with `issues`.
   'Check the notification settings and try again.',
+  // Trusting a code source, or no longer (`extensions.trust_source`, `extensions.stop_trusting_source`).
+  'Send the source to trust, like owner/repo.',
+  'Send the source to stop trusting, like owner/repo.',
   // Which Claude accounts work in which projects (`runtimes.set_project_accounts` and siblings).
   'Send the project folder as `project` and the account ids as `allow` (or null).',
   'Send the project folders as `projects` (or null for any project).',
