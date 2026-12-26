@@ -10572,26 +10572,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runtimes/{type}/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start a vendor sign-in
-         * @description The owner at this computer only: the vendor sign-in opens a browser here. Claude takes a registered accountId or a sessionId bound to a registered account; paths and unknown accounts are refused, and the default is never substituted. A Claude sign-in completed here is confirmed in the same step and returned as a masked identity. Codex accepts no accountId.
-         */
-        post: operations["runtimes.createLogin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/communities/{ref}/rooms": {
         parameters: {
             query?: never;
@@ -11477,90 +11457,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runtimes/doe/credits-models": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the models DorkOS credits offer
-         * @description Only at this computer. The models credits can run in one wire format, and the credits endpoint for it, or `null` when no credits link serves that format. Names and limits only.
-         */
-        get: operations["runtimes.getDoeCreditsModels"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/doe/inference": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read the DorkOS model setup
-         * @description The saved DorkOS model setup without its key reference, whether a key is saved, and the format DorkOS picks a credits model in when nothing is set. Only at this computer.
-         */
-        get: operations["runtimes.doe_model_setup"];
-        /**
-         * Change the DorkOS model’s settings
-         * @description Only at this computer. Only the owner. Saves the model settings without a key. A saved key stays when the source is still an API key at the same endpoint; a key reference sent here is refused.
-         */
-        put: operations["runtimes.updateDoeInference"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/opencode/ollama": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Find Ollama on this computer
-         * @description Only at this computer. Whether Ollama is running, the models it has, each with an estimate of how well it runs here, and how DorkOS could install Ollama. A short check: an absent or stuck Ollama answers `running: false` quickly. No sign-in.
-         */
-        get: operations["runtimes.getOpencodeOllama"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/opencode/ollama/models": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the coding models DorkOS suggests for Ollama
-         * @description Only at this computer. A short, fixed list of coding models, each with an estimate of how well it runs on this computer’s memory. An estimate, not a benchmark.
-         */
-        get: operations["runtimes.getOpencodeOllamaModels"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runtimes/opencode/provider/credential/checks": {
         parameters: {
             query?: never;
@@ -11735,46 +11631,6 @@ export interface paths {
          * @description A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). The click is saved once per `eventId` (minted by the app per click, else by the server per request), so a retried request starts one turn. While the agent is still working, the click waits for its turn to end, for a few minutes at most; past that it is dropped rather than run against a later turn. It never waits in the composer as a queued message.
          */
         post: operations["sessions.createUiAction"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/claude-code/accounts/{id}/usage-checks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check a Claude account's usage without running a turn
-         * @description Starts Claude Code in the account's own folder on a prompt that never sends a message, asks it for the account usage, and closes it: no turn runs, nothing is billed, and no transcript is kept. On demand only, one probe per account at a time and at most one a minute. `probe` says how it went: `ok` recorded new readings; `unavailable` (the account has no plan limits), `failed` (with a `reason`) and `throttled` recorded nothing.
-         */
-        post: operations["runtimes.check_account_usage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runtimes/claude-code/accounts/found/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop offering one found Claude account folder
-         * @description Adds the folder, in comparable form, to `runtimes.claudeCode.dismissedFolders` in one read-modify-write, so it stays hidden across restarts. A folder that is already registered or dismissed answers 204 as well.
-         */
-        post: operations["runtimes.createClaudeCodeAccountsFoundDismiss"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13029,6 +12885,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runtimes/doe/inference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the DorkOS model setup
+         * @description The saved DorkOS model setup without its key reference, whether a key is saved, and the format DorkOS picks a credits model in when nothing is set. Only at this computer.
+         */
+        get: operations["runtimes.doe_model_setup"];
+        /**
+         * Change the DorkOS model’s settings
+         * @description Saves the model settings without a key. A saved key stays when the source is still an API key at the same endpoint; a key reference sent here is refused. Only the owner, at this computer.
+         */
+        put: operations["runtimes.set_doe_inference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/doe/credits-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the models DorkOS credits offer
+         * @description The models credits can run in one wire format, and the credits endpoint for it, or `null` when no credits link serves that format. Names and limits only. Only at this computer.
+         */
+        get: operations["runtimes.list_doe_credits_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/ollama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Ollama on this computer
+         * @description Whether Ollama is running, the models it has, each with an estimate of how well it runs here, and how DorkOS could install Ollama. A short check: an absent or stuck Ollama answers `running: false` quickly. No sign-in. Only at this computer.
+         */
+        get: operations["runtimes.find_ollama"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/opencode/ollama/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the coding models DorkOS suggests for Ollama
+         * @description A short, fixed list of coding models, each with an estimate of how well it runs on this computer’s memory. An estimate, not a benchmark. Only at this computer.
+         */
+        get: operations["runtimes.list_ollama_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/{type}/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a vendor sign-in
+         * @description The owner at this computer only: the vendor sign-in opens a browser here. Claude takes a registered accountId or a sessionId bound to a registered account; paths and unknown accounts are refused, and the default is never substituted. A Claude sign-in completed here is confirmed in the same step and returned as a masked identity. Codex accepts no accountId.
+         */
+        post: operations["runtimes.start_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/accounts/{id}/usage-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a Claude account’s usage without running a turn
+         * @description Starts Claude Code in the account’s own folder on a prompt that never sends a message, asks it for the account usage, and closes it: no turn runs, nothing is billed, and no transcript is kept. On demand only, one probe per account at a time and at most one a minute. `probe` says how it went: `ok` recorded new readings; `unavailable` (the account has no plan limits), `failed` (with a `reason`) and `throttled` recorded nothing. Only a person.
+         */
+        post: operations["runtimes.check_account_usage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtimes/claude-code/accounts/found/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop offering one found Claude account folder
+         * @description Adds the folder, in comparable form, to `runtimes.claudeCode.dismissedFolders` in one read-modify-write, so it stays hidden across restarts. A folder that is already registered or dismissed answers 204 as well. Only a person.
+         */
+        post: operations["runtimes.dismiss_found_folder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runtimes/claude-code/signins": {
         parameters: {
             query?: never;
@@ -13749,6 +13749,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sign-in-landings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how a sign-in to a service ended
+         * @description The record a sign-in to an MCP server or OpenRouter left when it finished: which service, whether it connected, and where to go back to. The record lives a short while. Only at the computer DorkOS runs on.
+         */
+        get: operations["sign-in-landings.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-in-landings/{id}/retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a sign-in to a service again
+         * @description Starts the same sign-in once more from its landing page. Answers the new sign-in link to open, or `connected` when it is already signed in. Only at the computer DorkOS runs on.
+         */
+        post: operations["sign-in-landings.retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lan-access": {
         parameters: {
             query?: never;
@@ -14416,46 +14456,6 @@ export interface paths {
         put?: never;
         /** Download an Ollama model (SSE) */
         post: operations["runtimes.createOpencodeOllamaPull"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sign-in-landings/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read how a sign-in to a service ended
-         * @description The record a sign-in to an MCP server or OpenRouter left when it finished: which service, whether it connected, and where to go back to. The record lives a short while. Only a request from the computer DorkOS runs on may call it; any other is refused (`operator_only`).
-         */
-        get: operations["signInLandings.get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sign-in-landings/{id}/retries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start a sign-in to a service again
-         * @description Starts the same sign-in once more from its landing page. Answers the new sign-in link to open, or `connected` when it is already signed in. Only a request from the computer DorkOS runs on may call it; any other is refused (`operator_only`).
-         */
-        post: operations["signInLandings.createRetries"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22384,47 +22384,6 @@ export interface components {
             /** @description The rooms the person picked for this mini app (at most 50). */
             roomIds: string[];
         };
-        DoeCreditsCatalog: {
-            endpoint: string | null;
-            models: {
-                id: string;
-                displayName: string;
-                contextWindow: number;
-                maxOutputTokens: number;
-            }[];
-        };
-        DoeInferenceMetadata: {
-            /** @enum {string} */
-            source: "api-key" | "local" | "dorkos-credits";
-            provider: string;
-            /** @enum {string} */
-            protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
-            /** Format: uri */
-            endpoint: string;
-            model: string;
-            contextWindow: number;
-            maxOutputTokens: number;
-        };
-        OllamaModelAssessment: {
-            model: {
-                /** @description The Ollama tag to pull, such as `qwen2.5-coder:7b`. */
-                id: string;
-                label: string;
-                /** @description About how many billion parameters. */
-                paramsB: number;
-                downloadBytes: number;
-                sizeLabel: string;
-                /** @description About how much memory it needs to run. */
-                minMemoryBytes: number;
-                note: string;
-                tier?: components["schemas"]["ModelTier"];
-            };
-            /** @enum {string} */
-            verdict: "runs-well" | "may-be-slow" | "too-large";
-            explanation: string;
-        };
-        /** @enum {string} */
-        ModelTier: "frontier" | "solid-coder" | "quick-helper";
         CredentialCheckResult: {
             /** @enum {boolean} */
             ok: true;
@@ -22464,9 +22423,6 @@ export interface components {
             widgetTitle?: string;
             cwd?: string;
             eventId?: string;
-        };
-        DismissFoundFolderRequest: {
-            path: string;
         };
         WorkbenchSignResponse: {
             url: string | null;
@@ -23558,11 +23514,55 @@ export interface components {
             key: components["schemas"]["SavedKeyState"];
         };
         DoeInferenceStatus: {
-            inference: components["schemas"]["DoeInferenceMetadata"] | null;
+            inference: components["schemas"]["DoeInferenceMetadata"];
             profileIds?: string[];
             hasKey: boolean;
             /** @enum {string|null} */
             autoProtocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses" | null;
+        };
+        DoeInferenceMetadata: {
+            /** @enum {string} */
+            source: "api-key" | "local" | "dorkos-credits";
+            provider: string;
+            /** @enum {string} */
+            protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
+            /** Format: uri */
+            endpoint: string;
+            model: string;
+            contextWindow: number;
+            maxOutputTokens: number;
+        } | null;
+        DoeCreditsCatalog: {
+            endpoint: string | null;
+            models: {
+                id: string;
+                displayName: string;
+                contextWindow: number;
+                maxOutputTokens: number;
+            }[];
+        };
+        OllamaModelAssessment: {
+            model: {
+                /** @description The Ollama tag to pull, such as `qwen2.5-coder:7b`. */
+                id: string;
+                label: string;
+                /** @description About how many billion parameters. */
+                paramsB: number;
+                downloadBytes: number;
+                sizeLabel: string;
+                /** @description About how much memory it needs to run. */
+                minMemoryBytes: number;
+                note: string;
+                tier?: components["schemas"]["ModelTier"];
+            };
+            /** @enum {string} */
+            verdict: "runs-well" | "may-be-slow" | "too-large";
+            explanation: string;
+        };
+        /** @enum {string} */
+        ModelTier: "frontier" | "solid-coder" | "quick-helper";
+        DismissFoundFolderRequest: {
+            path: string;
         };
         OnlyProjectsResponse: {
             onlyProjects: components["schemas"]["ProjectRef"][] | null;
@@ -23682,6 +23682,31 @@ export interface components {
             slug: string | null;
             kind: components["schemas"]["RoomKind"];
             memberCount: number;
+        };
+        SignInLanding: {
+            id: string;
+            /** @enum {string} */
+            service: "mcp" | "openrouter";
+            serviceName: string;
+            /** @enum {string} */
+            status: "connected" | "failed";
+            /** @enum {string} */
+            reason?: "cancelled" | "expired" | "failed";
+            agentId?: string;
+            resumesConversation: boolean;
+            returnPath?: string;
+            /** @enum {string} */
+            returnSurface: "desktop" | "browser";
+            canRetry: boolean;
+        };
+        SignInRetryResult: {
+            /** @enum {string} */
+            kind: "authorize";
+            /** Format: uri */
+            authorizeUrl: string;
+        } | {
+            /** @enum {string} */
+            kind: "connected";
         };
         LanAccessStatus: {
             enabled: boolean;
@@ -23864,31 +23889,6 @@ export interface components {
         ExtensionMediaTicketRequest: {
             /** @description The path below the app, e.g. `/videos/intro.mp4`. No query, no empty, `.` or `..` part, and no `%`, `\`, `#` or control character. */
             path: string;
-        };
-        SignInLanding: {
-            id: string;
-            /** @enum {string} */
-            service: "mcp" | "openrouter";
-            serviceName: string;
-            /** @enum {string} */
-            status: "connected" | "failed";
-            /** @enum {string} */
-            reason?: "cancelled" | "expired" | "failed";
-            agentId?: string;
-            resumesConversation: boolean;
-            returnPath?: string;
-            /** @enum {string} */
-            returnSurface: "desktop" | "browser";
-            canRetry: boolean;
-        };
-        SignInRetryResult: {
-            /** @enum {string} */
-            kind: "authorize";
-            /** Format: uri */
-            authorizeUrl: string;
-        } | {
-            /** @enum {string} */
-            kind: "connected";
         };
     };
     responses: {
@@ -94939,63 +94939,6 @@ export interface operations {
             };
         };
     };
-    "runtimes.createLogin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                type: "claude-code" | "codex";
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    accountId?: string;
-                    sessionId?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Login result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                        error?: string;
-                        identity?: {
-                            /** @enum {string} */
-                            state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
-                            email?: string;
-                            previousEmail?: string;
-                            orgChanged?: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description The request is refused */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is refused */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "communities.listRooms": {
         parameters: {
             query?: never;
@@ -100377,292 +100320,6 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "runtimes.getDoeCreditsModels": {
-        parameters: {
-            query: {
-                protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The credits models for that format */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DoeCreditsCatalog"];
-                };
-            };
-            /** @description `invalid_request`: no `protocol`, or one not listed */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only`: not at this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the credits models could not be read */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.doe_model_setup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Read the DorkOS model setup result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DoeInferenceStatus"];
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.updateDoeInference": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DoeInferenceMetadata"];
-            };
-        };
-        responses: {
-            /** @description Saved */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        ok: true;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the model, endpoint or token limits fail their checks */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_network`: a network sign-in, refused before the route */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.getOpencodeOllama": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description What DorkOS found */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Whether Ollama answered the short check. */
-                        running: boolean;
-                        models: {
-                            name: string;
-                            size?: number;
-                        }[];
-                        installed: {
-                            id: string;
-                            sizeBytes: number;
-                            assessment: components["schemas"]["OllamaModelAssessment"];
-                        }[];
-                        /**
-                         * @description How DorkOS can install Ollama here without a password; `manual` means it can’t.
-                         * @enum {string}
-                         */
-                        installMethod: "brew" | "winget" | "manual";
-                    };
-                };
-            };
-            /** @description `operator_only`: not at this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.getOpencodeOllamaModels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The suggested models, and this computer’s memory */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        hardware: {
-                            totalRamBytes: number;
-                            vramBytes: number | null;
-                            unifiedMemory: boolean;
-                        };
-                        models: components["schemas"]["OllamaModelAssessment"][];
-                    };
-                };
-            };
-            /** @description `operator_only`: not at this computer */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "runtimes.createOpencodeProviderCredentialChecks": {
         parameters: {
             query?: never;
@@ -101215,92 +100872,6 @@ export interface operations {
             };
             /** @description Session not found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.check_account_usage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A registry id, or `default` for this computer's own sign-in. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The account's usage after the probe, and how the probe went */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        account: components["schemas"]["AccountUsage"];
-                        /** @enum {string} */
-                        probe: "ok" | "unavailable" | "failed" | "throttled";
-                        reason?: string;
-                    };
-                };
-            };
-            /** @description `not_found`: no Claude Code account has that id */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the usage store is not running yet */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "runtimes.createClaudeCodeAccountsFoundDismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DismissFoundFolderRequest"];
-            };
-        };
-        responses: {
-            /** @description The folder is hidden */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `invalid_request`: no path, or a folder the found list does not offer */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: an agent, or (with login on) a caller that is not signed in */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109246,6 +108817,1038 @@ export interface operations {
             };
         };
     };
+    "runtimes.doe_model_setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the DorkOS model setup result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoeInferenceStatus"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.set_doe_inference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    source: "api-key" | "local" | "dorkos-credits";
+                    provider: string;
+                    /** @enum {string} */
+                    protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
+                    /** Format: uri */
+                    endpoint: string;
+                    model: string;
+                    contextWindow: number;
+                    maxOutputTokens: number;
+                    /** @description Refused: the server keeps the saved key’s reference itself. */
+                    credentialRef?: string;
+                    /** @description Refused: the server keeps the saved key’s reference itself. */
+                    credentialEndpoint?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Change the DorkOS model’s settings result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: something failed that DorkOS did not expect.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.list_doe_credits_models": {
+        parameters: {
+            query: {
+                /** @description The wire format. */
+                protocol: "anthropic-messages" | "openai-chat-completions" | "openai-responses";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the models DorkOS credits offer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoeCreditsCatalog"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: the credits models could not be read.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`CREDITS_MODELS_UNAVAILABLE`): “DorkOS credits models are unavailable.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.find_ollama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Find Ollama on this computer result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether Ollama answered the short check. */
+                        running: boolean;
+                        models: {
+                            name: string;
+                            size?: number;
+                        }[];
+                        installed: {
+                            id: string;
+                            sizeBytes: number;
+                            assessment: components["schemas"]["OllamaModelAssessment"];
+                        }[];
+                        /**
+                         * @description How DorkOS can install Ollama here without a password; `manual` means it can’t.
+                         * @enum {string}
+                         */
+                        installMethod: "brew" | "winget" | "manual";
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: something failed that DorkOS did not expect.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.list_ollama_models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the coding models DorkOS suggests for Ollama result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        hardware: {
+                            totalRamBytes: number;
+                            vramBytes: number | null;
+                            unifiedMemory: boolean;
+                        };
+                        models: components["schemas"]["OllamaModelAssessment"][];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: something failed that DorkOS did not expect.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.start_login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The runtime: `claude-code` or `codex`. */
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description A registered Claude account’s id. */
+                    accountId?: string;
+                    /** @description Sign in to the account this chat is on. */
+                    sessionId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Start a vendor sign-in result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        error?: string;
+                        identity?: {
+                            /** @enum {string} */
+                            state: "unreadable" | "unconfirmed" | "changed" | "blocked" | "confirmed" | "grandfathered" | "never-use";
+                            /** @description The masked email of the sign-in. */
+                            email?: string;
+                            /** @description For `changed`: the masked email it had. */
+                            previousEmail?: string;
+                            /** @description For `changed`: whether the organization changed. */
+                            orgChanged?: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the runtime has no sign-in DorkOS can start. `invalid_request`: no registered account matches, or it is on the Never use list. `invalid_request`: an account was named for a runtime that has none.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`LOGIN_NOT_SUPPORTED`): “This app does not support sign-in.”
+             *     - `invalid_request` (`LOGIN_ACCOUNT_UNUSABLE`): “This account cannot be used. Choose another in Runtimes.”
+             *     - `invalid_request` (`LOGIN_NO_ACCOUNTS`): “This app does not use account folders.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: something failed that DorkOS did not expect.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.check_account_usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A registry id, or `default` for this computer’s own sign-in. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Check a Claude account’s usage without running a turn result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        account: components["schemas"]["AccountUsage"];
+                        /** @enum {string} */
+                        probe: "ok" | "unavailable" | "failed" | "throttled";
+                        reason?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: no Claude Code account has that id.
+             *
+             *     Says (each `{field}` is that request field, cut to 64 characters):
+             *
+             *     - `not_found` (`USAGE_CHECK_NO_ACCOUNT`): “No Claude Code account is called "{id}".”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: something failed that DorkOS did not expect.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: the usage store is not running yet.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`USAGE_CHECK_NOT_READY`): “Account usage is not available yet.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runtimes.dismiss_found_folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DismissFoundFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Stop offering one found Claude account folder result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description `invalid_request`: the found list does not offer that folder.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`FOUND_FOLDER_NOT_OFFERED`): “That folder is not one of the account folders found on this computer.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the folder could not be hidden.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`FOUND_FOLDER_NOT_HIDDEN`): “Could not hide that folder. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "runtimes.claude_signins": {
         parameters: {
             query?: never;
@@ -113855,6 +114458,244 @@ export interface operations {
             };
         };
     };
+    "sign-in-landings.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The record’s id, from `/signed-in?landing=<id>`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read how a sign-in to a service ended result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInLanding"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record expired or never existed (`expired`, answered as `404`): “This sign-in page expired.” */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sign-in-landings.retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The record’s id, from `/signed-in?landing=<id>`. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Start a sign-in to a service again result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInRetryResult"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record expired or never existed (`expired`, answered as `404`): “This sign-in page expired.” */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `signin_no_retry`: the sign-in finished, or it can’t be started again.
+             *
+             *     Says:
+             *
+             *     - `signin_no_retry` (`SIGN_IN_NO_RETRY`): “This sign-in can’t start again here.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `upstream_unavailable`: the service could not start the sign-in.
+             *
+             *     Says:
+             *
+             *     - `upstream_unavailable` (`SIGN_IN_RETRY_FAILED`): “Couldn’t start the sign-in again.”
+             */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "lan-access.status": {
         parameters: {
             query?: never;
@@ -117555,126 +118396,6 @@ export interface operations {
             };
             /** @description `operator_only`: only the person at this computer can install or download here. */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "signInLandings.get": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The record’s id, from `/signed-in?landing=<id>`. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The record */
-            200: {
-                headers: {
-                    /** @description Always `no-store`. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignInLanding"];
-                };
-            };
-            /** @description Login is on, the request carries no sign-in, and a password is asked for at this computer too: the login gate’s body */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthRequired"];
-                };
-            };
-            /** @description Not from the computer DorkOS runs on (`operator_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The record expired or never existed (`expired`, answered as `404`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "signInLandings.createRetries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The record’s id, from `/signed-in?landing=<id>`. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The new sign-in link, or already signed in */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignInRetryResult"];
-                };
-            };
-            /** @description Login is on, the request carries no sign-in, and a password is asked for at this computer too: the login gate’s body */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthRequired"];
-                };
-            };
-            /** @description Not from the computer DorkOS runs on (`operator_only`) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The record expired or never existed (`expired`, answered as `404`) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This sign-in can’t start again here (`signin_no_retry`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The service could not start the sign-in (`upstream_unavailable`) */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
