@@ -124,7 +124,6 @@ const BY_LEVEL = [
   'relay.add_connection',
   'relay.add_mailbox',
   'relay.block_unclaimed_chat',
-  'relay.claim_chat',
   'relay.create_binding',
   'relay.delete_binding',
   'relay.disable_adapter',

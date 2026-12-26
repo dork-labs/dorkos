@@ -41,7 +41,6 @@ const RELAY_WRITES: [string, Record<string, unknown>][] = [
   ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
   ['relay.remove_mailbox', { subject: 'made.up' }],
   ['relay.test_binding', { id: 'b-1' }],
-  ['relay.claim_chat', { id: 'chat-1', agentId: 'agent-1' }],
 ];
 
 /** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */

@@ -76,7 +76,6 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.ignore_unclaimed_chat', 'connections'],
   ['relay.block_unclaimed_chat', 'connections'],
   ['relay.leave_unclaimed_chat', 'connections'],
-  ['relay.claim_chat', 'connections'],
   // Relay's other writes (DOR-4978): chat connections, mailboxes and dead letters are the hub's.
   ['relay.test_connection', 'connections'],
   ['relay.add_connection', 'connections'],

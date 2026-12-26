@@ -140,7 +140,6 @@
   "relay.add_connection POST /api/relay/adapters (act)",
   "relay.add_mailbox POST /api/relay/endpoints (act)",
   "relay.block_unclaimed_chat POST /api/relay/unclaimed-chats/{id}/block (act)",
-  "relay.claim_chat POST /api/relay/unclaimed-chats/{id}/binding (act)",
   "relay.create_binding POST /api/relay/bindings (act)",
   "relay.delete_binding DELETE /api/relay/bindings/{id} (act)",
   "relay.get_bus_metrics GET /api/relay/metrics (observe)",

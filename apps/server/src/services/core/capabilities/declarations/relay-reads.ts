@@ -26,8 +26,6 @@ export const RELAY_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.ignore_unclaimed_chat': 'local',
   'relay.block_unclaimed_chat': 'local',
   'relay.leave_unclaimed_chat': 'local',
-  // Claiming one answers the chat route it made, and a fixed or DorkOS-written reason.
-  'relay.claim_chat': 'local',
   // Relay's message doors (DOR-4978): the index, mailboxes and counts are addresses and ids
   // DorkOS made; a message's words ride an exchange, a dead letter's envelope and a trace.
   'relay.list_messages': 'local',

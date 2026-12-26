@@ -358,9 +358,7 @@ describe('main HTTP admission through the real app', () => {
     // 68 -> 69: the owner's own view of a published page, read-only (canvas-html).
     expect(mounts).toContain('/api/page-views');
     // 68 -> 67: remote access's last actions moved there too (DOR-4978).
-    // 67 -> 66: claiming a waiting chat moved there too, so `/api/relay/unclaimed-chats` is
-    // asked for by hand (DOR-4978).
-    expect(mounts).toHaveLength(66);
+    expect(mounts).toHaveLength(67);
     const byHand = [
       '/',
       '/x/fixture',
@@ -401,7 +399,6 @@ describe('main HTTP admission through the real app', () => {
       '/api/team/admission-fixture/rooms',
       '/api/documents/index',
       '/api/remote-access/enrolment',
-      '/api/relay/unclaimed-chats',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

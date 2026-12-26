@@ -140,11 +140,10 @@ export function conformanceMountMoveSamples(
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
     'relay.save_connection': { id: 'conformance-connection', config: {} },
-    // One mailbox, one chat route and one waiting chat (DOR-4978): none exists here.
+    // One mailbox and one chat route (DOR-4978): none exists here.
     'relay.read_mailbox': { subject: 'conformance.mailbox' },
     'relay.remove_mailbox': { subject: 'conformance.mailbox' },
     'relay.test_binding': { id: 'conformance-binding' },
-    'relay.claim_chat': { id: 'conformance-chat', agentId: 'conformance-agent' },
     // A canvas document's discussion and merging work: HTTP only, so below the mount each refuses.
     'rooms.discuss_canvas_document': { roomId, documentId: 'a-conformance-document' },
     'rooms.merge_work': { roomId, summary: 'conformance' },

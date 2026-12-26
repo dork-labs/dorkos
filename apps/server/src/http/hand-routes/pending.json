@@ -155,6 +155,7 @@
     "POST /api/marketplace/updates",
     "POST /api/onboarding/first-run",
     "POST /api/relay/messages",
+    "POST /api/relay/unclaimed-chats/:id/binding",
     "POST /api/rooms",
     "POST /api/rooms/:id/canvas",
     "POST /api/rooms/:id/canvas/:documentId/editing",

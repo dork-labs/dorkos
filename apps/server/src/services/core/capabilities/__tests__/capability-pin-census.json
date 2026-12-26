@@ -365,7 +365,6 @@
   "relay.add_connection tier=act area=- audience=- mcp=-",
   "relay.add_mailbox tier=act area=- audience=- mcp=-",
   "relay.block_unclaimed_chat tier=act area=- audience=- mcp=-",
-  "relay.claim_chat tier=act area=- audience=- mcp=-",
   "relay.confirm_connection_settings tier=act area=- audience=person mcp=-",
   "relay.create_binding tier=act area=connections audience=- mcp=in-session,external",
   "relay.delete_binding tier=act area=connections audience=- mcp=in-session,external",

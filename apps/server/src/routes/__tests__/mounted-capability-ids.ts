@@ -210,7 +210,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.save_connection',
   'relay.confirm_connection_settings',
   'relay.unconfirm_connection_settings',
-  'relay.claim_chat',
   'rooms.repo_status',
   'rooms.reseat_options',
   'rooms.remove_member',
