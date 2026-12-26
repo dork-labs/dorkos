@@ -8,8 +8,8 @@
  * one-space-model rule in `AGENTS.md`): it decides how this computer's runtimes mark that chat's
  * file reads, and like the runtime's own transcript it means nothing away from that computer.
  *
- * - **First write wins.** A value is never overwritten, so `cleared`, written before a person's
- *   yes is spent, stays even if the launch then starts marked: that only adds checks.
+ * - **First write wins.** A value is never overwritten. No launch writes `cleared` any more
+ *   (DOR-3349), but a row that says it stays and is still read.
  * - **Fails closed.** An agent's launch with no value, a chat with no row under any id it answers
  *   to, or a row that cannot be read is one a person may have cleared.
  *
