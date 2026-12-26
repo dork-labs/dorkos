@@ -17,7 +17,7 @@ name: queue-pm-go-label
 # PR gets a read-only token: the write warns and the step passes. It only ever
 # adds the label; it never removes one.
 #
-# Ledger: ci/ledger/261223-170000-pm-go-label.md.
+# Ledger: ci/ledger/261223-200627-pm-go-label.md.
 
 on:
   pull_request:
