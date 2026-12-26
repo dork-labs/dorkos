@@ -6,6 +6,7 @@ covers:
   - "fix(chat): a Stop from the web answers for a starting turn as the app's does"
   - 'fix(chat): a turn stopped before it started keeps its notes and counts as no turn'
   - "fix(chat): a Stop on a room's turn before its words go out answers that it stopped"
+  - "refactor(chat): keep the Stop helper beside the dispatcher's other runtime calls"
 ---
 
 ### Fixed

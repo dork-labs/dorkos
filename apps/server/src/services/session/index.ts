@@ -154,7 +154,7 @@ export {
   editQueuedMessage,
 } from './queued-message-edits.js';
 export type { QueuedMessageEdit } from './queued-message-edits.js';
-export { interruptChatOrStart } from './message-dispatcher/state.js';
+export { interruptChatOrStart } from './message-dispatcher/turn-deps.js';
 export {
   MessageQueueStore,
   QUEUE_POSITION_STEP,

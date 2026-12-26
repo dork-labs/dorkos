@@ -41,7 +41,7 @@ import { startWords, type TurnOrigin, type TurnStartRequest } from '@dorkos/shar
 import { logger } from '../../../lib/logger.js';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import { dispatchMessage } from '../message-dispatcher.js';
-import { interruptChatOrStart } from '../message-dispatcher/state.js';
+import { interruptChatOrStart } from '../message-dispatcher/turn-deps.js';
 import { getOrCreateProjector } from '../session-state-projector.js';
 import { persistenceModeFor } from '../projector-persistence.js';
 import { resolveAgentLaunchLevel } from '../resolution/agent-launch-level.js';

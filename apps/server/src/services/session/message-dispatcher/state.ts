@@ -10,7 +10,6 @@
  */
 import type {
   AgentRuntime,
-  InterruptReceipt,
   TurnPermissionBound,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
@@ -499,20 +498,12 @@ export function stopStartingTurns(sessionId: string): void {
 }
 
 /**
- * Interrupt a chat's runtime for a Stop. With nothing in the runtime yet, a turn
- * the Stop caught before its words went out still counts as stopped.
+ * Whether a Stop caught a turn of the chat before its words went out.
  *
  * @param sessionId - The chat, by any id it answers to.
- * @param runtime - The chat's runtime.
  */
-export async function interruptChatOrStart(
-  sessionId: string,
-  runtime: Pick<AgentRuntime, 'type' | 'interruptQuery'>
-): Promise<InterruptReceipt> {
-  const answer = await runtime.interruptQuery(sessionId);
-  return answer.outcome === 'not-running' && turnsStarting(sessionId).some((turn) => turn.stopped)
-    ? { outcome: 'acked', runtime: runtime.type }
-    : answer;
+export function stopCaughtAStart(sessionId: string): boolean {
+  return turnsStarting(sessionId).some((turn) => turn.stopped);
 }
 
 /** The chat's launches whose words have not gone out. */
