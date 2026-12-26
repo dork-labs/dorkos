@@ -63,6 +63,7 @@ import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import type { CallerPrincipal } from '../../../lib/caller-principal.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 import { chatDetailCapabilities } from './chat-detail-capabilities.js';
+import { chatAppResourceCapabilities } from './chat-doors/chat-app-resource-capability.js';
 import { chatReadCapabilities, principalOf } from './chat-read-capabilities.js';
 
 /** What the window doors ask this computer: the hand routes' bodies. */
@@ -218,5 +219,6 @@ export const chatWindowDomain: CapabilityDomain = {
     }),
     ...chatDetailCapabilities,
     ...chatReadCapabilities,
+    ...chatAppResourceCapabilities,
   ],
 };

@@ -1,13 +1,14 @@
 /**
  * A room's own files (spec `project-rooms`, spec `agent-home-desk` §7.1): giving
- * a room files, reading its `main`, a person changing them (a save, an upload,
- * a move, a delete, keeping an attachment), dealing with changes DorkOS did not
- * make, and merging an agent's work.
+ * a room files, reading a picture out of its `main`, a person uploading into
+ * them, and merging an agent's work.
  *
  * Mounted by `routes/rooms.ts`, so every path here starts at the room. Every
  * route asks who is calling first, through {@link roomRoute}. Listing a folder
  * and reading one file as text are `rooms.list_files` and `rooms.read_file` on
- * the capability mount (DOR-4978, `services/rooms/doors/room-file-read-doors.ts`).
+ * the capability mount (DOR-4978, `services/rooms/doors/room-file-read-doors.ts`),
+ * and so are the other changes: a save, a move, a delete, keeping an attachment
+ * and dealing with changes DorkOS did not make (`room-file-write-doors.ts`).
  *
  * @module routes/room-files
  */
@@ -19,18 +20,11 @@ import {
   ROOM_UPLOAD_FILES_FIELD,
   ROOM_UPLOAD_MAX_FILES,
   RoomFileContentQuerySchema,
-  RoomFileDeleteRequestSchema,
-  RoomFileFromAttachmentRequestSchema,
-  RoomFileMoveRequestSchema,
-  RoomFileSaveRequestSchema,
   RoomFileUploadFieldsSchema,
   type RoomFileConflict,
 } from '@dorkos/shared/room-files';
-import { RoomMainRepairRequestSchema } from '@dorkos/shared/room-repo';
 import { MergeRoomRepoRequestSchema } from '@dorkos/shared/room-schemas';
 import {
-  getAttachmentRowStore,
-  getRoomAttachmentStore,
   getRoomFileEditor,
   getRoomFilesService,
   getRoomMergeService,
@@ -44,7 +38,6 @@ import {
   ROOM_REPO_EXISTS_CODE,
   type RoomFileActor,
 } from '../services/rooms/repo/index.js';
-import { InvalidRoomAttachmentIdError } from '../services/rooms/attachments/room-attachment-store.js';
 import { describeBytes } from '../services/rooms/repo/room-file-ops.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
@@ -127,60 +120,6 @@ router.get('/:id/files/raw', (c) =>
       // copy is checked every time rather than trusted.
       'Cache-Control': 'private, no-cache',
     });
-  })
-);
-
-/**
- * PUT /:id/files/content — a person saving one file (spec §3.10).
- *
- * **The write twin of the read above, and it names its file the same way**: the
- * path rides in the body rather than in the URL, so one repo path means one
- * thing on both verbs and neither end has to encode slashes.
- *
- * **People only.** An agent in a project room has a working copy of its own and
- * `merge_to_room_main` to bring work back through; a second write path into the
- * integration tree would be one-writer undone and a way onto `main` that the
- * merge validation never sees. A member agent is refused 403 `PEOPLE_ONLY` —
- * not a 404, because it is a member of a room it can see and there is nothing
- * left to hide. Membership is still asked first, so a non-member learns nothing.
- *
- * **Optimistic locking, on the FILE.** `baseCommit` is the commit the editor
- * read the file at. The save is refused only if THAT PATH changed since — not
- * because `main` moved, which it does every time anybody merges anything. A
- * refusal is 409 `file_changed` and carries `conflict`: the commit `main` is at
- * now and who last touched the file, which is what the reload / keep-mine
- * choice is drawn from. Nothing is written on that path.
- *
- * Every other refusal is the same one a merge would give, for the same reason:
- * `MAIN_CHECKOUT_DIRTY` while something outside DorkOS has written in the
- * room's own copy, `FILE_TOO_LARGE` and `REPO_CAP_EXCEEDED` against the room's
- * frozen caps. **Only `file_changed` carries a payload** — every other refusal
- * here is the ordinary `{ error, code }`, so a client switches on the code and
- * never on whether a field is there.
- *
- * The 1 MB request body limit is smaller than the default file cap, so a very
- * large save never reaches the room's cap: the JSON body stage refuses it and
- * the error handler answers **413 `request_too_large`**. That used to be a 500 with
- * no code, which told a person nothing about the one thing they could act on.
- */
-router.put('/:id/files/content', (c) =>
-  roomRoute(c, 'PUT /:id/files/content', async (caller) => {
-    // Caller first, for the reason `GET /:id/files` above writes down.
-    const actor = fileActor(c, caller.viewer());
-    const body = parseOrRefuse(c, RoomFileSaveRequestSchema, readJsonBody(c));
-    if (body instanceof Response) return body;
-    const outcome = await getRoomFileEditor().save(c.req.param('id'), actor, {
-      path: body.path,
-      baseCommit: body.baseCommit,
-      text: body.text,
-    });
-    if (outcome.status === 'conflict') {
-      return problem(c, ROOM_FILE_CHANGED_CODE, {
-        detail: 'Somebody changed this file while you edited it. Nothing was saved.',
-        extensions: { conflict: outcome.conflict },
-      });
-    }
-    return c.json(outcome.result);
   })
 );
 
@@ -344,131 +283,6 @@ function uploadError(err: unknown, maxFileBytes: number): unknown {
     `That upload couldn’t be read. Send the files as the '${ROOM_UPLOAD_FILES_FIELD}' field.`
   );
 }
-
-/**
- * PATCH /:id/files — rename or move one file or folder (spec
- * `agent-home-desk` §7.1).
- *
- * One commit, `Rename <from> to <to>`, authored as the person. Every path under
- * `from` must be unchanged since `baseCommit` (else 409 `file_changed` with the
- * conflict), and `to` must not exist (409 `ROOM_FILE_EXISTS`). Missing folders
- * above `to` are created; a folder segment that differs only in capitals from
- * one the room has is refused, naming the real one.
- */
-router.patch('/:id/files', (c) =>
-  roomRoute(c, 'PATCH /:id/files', async (caller) => {
-    const actor = fileActor(c, caller.viewer());
-    const body = parseOrRefuse(c, RoomFileMoveRequestSchema, readJsonBody(c));
-    if (body instanceof Response) return body;
-    const outcome = await getRoomFileEditor().move(c.req.param('id'), actor, body);
-    if (outcome.status === 'conflict') return fileConflict(c, outcome.conflict);
-    return c.json(outcome.result);
-  })
-);
-
-/**
- * DELETE /:id/files?path=&baseCommit= — delete one file or folder (spec
- * `agent-home-desk` §7.1).
- *
- * The path and the lock (`baseCommit`) ride in the query: a DELETE body is one
- * proxies are free to drop. One commit, `Delete <path>`; every
- * path under `path` must be unchanged since `baseCommit`. The room's history
- * keeps what was deleted.
- */
-router.delete('/:id/files', (c) =>
-  roomRoute(c, 'DELETE /:id/files', async (caller) => {
-    const actor = fileActor(c, caller.viewer());
-    const body = parseOrRefuse(c, RoomFileDeleteRequestSchema, readQuery(c));
-    if (body instanceof Response) return body;
-    const outcome = await getRoomFileEditor().remove(c.req.param('id'), actor, body);
-    if (outcome.status === 'conflict') return fileConflict(c, outcome.conflict);
-    return c.json(outcome.result);
-  })
-);
-
-/**
- * POST /:id/files/from-attachment — keep a file somebody attached to a message
- * in this room as one of the room's files (spec `agent-home-desk` §7.1).
- *
- * **The attachment must be on a message in THIS room.** Anything else — another
- * room's id, an unposted upload, an id that never existed — is the attachments
- * route's own answer, 404 `ATTACHMENT_NOT_FOUND`, so this route cannot be used to
- * learn about files elsewhere. The write gate is asked first, so a non-member
- * learns nothing either. One commit, `Add <path> from the chat`; a name the
- * folder already holds is 409 `ROOM_FILE_EXISTS`.
- */
-router.post('/:id/files/from-attachment', (c) =>
-  roomRoute(c, 'POST /:id/files/from-attachment', async (caller) => {
-    const roomId = c.req.param('id');
-    const notFound = () => problem(c, 'attachment_not_found', { detail: 'No such file.' });
-    try {
-      const viewer = caller.viewer();
-      const body = parseOrRefuse(c, RoomFileFromAttachmentRequestSchema, readJsonBody(c));
-      if (body instanceof Response) return body;
-      const actor = fileActor(c, viewer);
-      const editor = getRoomFileEditor();
-      // The write gate before the attachment is looked up: a caller who may not
-      // change this room's files learns nothing about its attachments.
-      editor.assertCanChange(roomId, actor);
-
-      const row = getAttachmentRowStore().get(roomId, body.attachmentId);
-      if (
-        !row ||
-        row.entryId === null ||
-        !getRoomService().canReadAttachment(roomId, viewer, row)
-      ) {
-        return notFound();
-      }
-      const stored = await getRoomAttachmentStore().get(
-        roomId,
-        row.id,
-        row.extension,
-        'application/octet-stream'
-      );
-      if (!stored) return notFound();
-      const chunks: Buffer[] = [];
-      for await (const chunk of stored.stream) chunks.push(Buffer.from(chunk as Buffer));
-
-      const outcome = await editor.saveAttachment(roomId, actor, {
-        dir: body.dir,
-        name: body.name ?? row.name,
-        baseCommit: body.baseCommit,
-        bytes: Buffer.concat(chunks),
-      });
-      if (outcome.status === 'conflict') return fileConflict(c, outcome.conflict);
-      return c.json(outcome.result);
-    } catch (err) {
-      if (err instanceof InvalidRoomAttachmentIdError) return notFound();
-      throw err;
-    }
-  })
-);
-
-/**
- * POST /:id/repo/main/repair — deal with changes DorkOS did not make (§3.10).
- *
- * The way out of `MAIN_CHECKOUT_DIRTY`. While the room's own copy holds
- * anything uncommitted, every merge and every save in that room refuses; this
- * is how a person ends that — keep those changes as a commit authored by them,
- * or discard exactly the files they name.
- *
- * **Operator-only** (403 `OPERATOR_ONLY`): it is somebody's unsaved work, and
- * deciding its fate is not an agent's call. A room the caller cannot see
- * answers 404 first, before the operator gate, exactly as `POST /:id/repo`
- * does.
- *
- * A discard names its files and they must be files the room is reporting as
- * changed right now — anything else is 404 `ROOM_FILE_NOT_FOUND`, so a screen
- * drawn ten minutes ago cannot delete something that arrived since.
- */
-router.post('/:id/repo/main/repair', (c) =>
-  roomRoute(c, 'POST /:id/repo/main/repair', async (caller) => {
-    const viewer = caller.viewer();
-    const body = parseOrRefuse(c, RoomMainRepairRequestSchema, readJsonBody(c));
-    if (body instanceof Response) return body;
-    return c.json(await getRoomRepoService().repairMainCheckout(c.req.param('id'), viewer, body));
-  })
-);
 
 /**
  * POST /:id/repo/merge — bring an agent's work into the room's `main`

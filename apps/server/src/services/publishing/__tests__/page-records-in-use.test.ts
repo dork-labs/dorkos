@@ -63,6 +63,9 @@ const refusingRecords = (): PageRecordStore => ({
   saveVersion: async () => {
     throw new Error('made-up: no space left on the disk');
   },
+  keepRooms: async () => {
+    throw new Error('made-up: no space left on the disk');
+  },
   forget: async () => {
     throw new Error('made-up: no space left on the disk');
   },

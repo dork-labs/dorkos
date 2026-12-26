@@ -23,8 +23,8 @@ import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fi
 import { initCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import type { GlobalMcpStore } from '../../services/mesh/global-mcp/global-mcp-store.js';
-import cloudRoutes from '../cloud.js';
 import { debugReader } from '../debug.js';
+import { cloudAccountDoors } from './cloud-account-doors.js';
 import { computerReadsDomains } from '../../services/core/runtime-doors/computer-read-capabilities.js';
 import { setDebugReader } from '../../services/core/runtime-doors/debug-read-capabilities.js';
 import { localBrowserDoorDomain } from '../../services/core/runtime-doors/local-browser-doors.js';
@@ -127,7 +127,8 @@ describe('with login off, a key is refused where only the person reads', () => {
     const manager = initCloudLinkManager();
     const pending = { userCode: 'WXYZ7890', verificationUri: 'https://x/activate', expiresAt: 'x' };
     vi.spyOn(manager, 'getStatus').mockReturnValue({ state: 'pending', pending } as never);
-    target.mount(honoGroupListener({ path: '/api/cloud', routes: cloudRoutes }));
+    // `cloud.get_account_link` on the capability mount since DOR-4978.
+    target.mount(honoGroupListener(cloudAccountDoors()));
     const { program, person } = await both('/api/cloud/account-link');
     // A key that saw the code could link this computer to an account of its own.
     expect(program.status).toBe(200);

@@ -35,8 +35,9 @@ export function createShapeMethods(baseUrl: string) {
       return api.call('shapes.create_application', { path: { name } });
     },
 
-    forkShape(name: string, request: ForkShapeRequest = {}): Promise<ForkShapeResult> {
-      return api.call('shapes.fork', { path: { name }, body: request });
+    // On the capability mount too, so its answer takes the same cast.
+    async forkShape(name: string, request: ForkShapeRequest = {}): Promise<ForkShapeResult> {
+      return (await api.call('shapes.fork', { path: { name }, body: request })) as ForkShapeResult;
     },
   };
 }

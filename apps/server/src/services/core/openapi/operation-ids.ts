@@ -62,7 +62,7 @@
  * | `POST`   | `/api/auth/revoke-session`                              | `auth.revokeSession`                              |
  * | `POST`   | `/api/hub/computers/link-code` (a named segment)        | `hub.createComputersLinkCode`                     |
  * | `PATCH`  | `/api/config`                                           | `config.update`                                   |
- * | `DELETE` | `/api/config/backups/{name}`                            | `config.deleteBackups`                            |
+ * | `DELETE` | `/api/browser-viewers/{viewerId}`                       | `browserViewers.delete`                           |
  *
  * ## Every id is pinned
  *

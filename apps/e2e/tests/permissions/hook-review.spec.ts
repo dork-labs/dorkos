@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, expect } from '../../fixtures';
 import { pendingApprovalIds } from '../../fixtures/pending-approvals';
+import { pressAnswer } from '../../fixtures/press-answer';
 
 /** A real local package, reviewed through the real service; no command is executed. */
 test('whole hook review and one-at-a-time recovery @permissions', async ({ request, basePage }) => {
@@ -87,7 +88,7 @@ test('whole hook review and one-at-a-time recovery @permissions', async ({ reque
   await expect(
     body.getByText('Files these commands load can change without asking again.')
   ).toBeVisible();
-  await decline.click();
+  await pressAnswer(decline);
   await expect.poll(async () => (await pendingApprovalIds(request)).includes(id)).toBe(false);
   // The first decline stays as audit. A later incomplete review is a different outcome.
   await setHooks(' x '.repeat(1600));
@@ -97,7 +98,7 @@ test('whole hook review and one-at-a-time recovery @permissions', async ({ reque
   await basePage.page.getByTestId('inbox-bell').click();
   card = basePage.page.locator(`[data-approval-id="${incompleteId}"]`).last();
   await expect(card.getByRole('button')).toHaveText(['Decline']);
-  await card.getByRole('button', { name: 'Decline' }).click();
+  await pressAnswer(card.getByRole('button', { name: 'Decline' }));
   const row = basePage.page.locator(`[data-hook-review-id="${incompleteId}"]`);
   await expect(row).toHaveCount(1);
   await expect(row.getByRole('button', { name: 'Ask again' })).toBeVisible();
@@ -112,7 +113,7 @@ test('whole hook review and one-at-a-time recovery @permissions', async ({ reque
     .last();
   await expect(pending).toBeVisible();
   const pendingId = await pending.getAttribute('data-approval-id');
-  await pending.getByRole('button', { name: 'Allow these 2 hooks' }).click();
+  await pressAnswer(pending.getByRole('button', { name: 'Allow these 2 hooks' }));
   await expect(
     basePage.page.locator(`[data-approval-id="${pendingId}"]`).last().getByText('Hooks allowed')
   ).toBeVisible();

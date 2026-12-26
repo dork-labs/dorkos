@@ -74,6 +74,7 @@ const PATHS_LEFT_OPEN: readonly string[] = [
   'operator.sidebar_remove_from_group',
   'page.preview',
   'page.publish',
+  'sessions.list',
   'templates.create',
 ];
 

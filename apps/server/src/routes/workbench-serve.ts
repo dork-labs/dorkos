@@ -2,7 +2,8 @@
  * Workbench embedded-browser serving routes (DOR-216, DOR-1260;
  * ADR 260708-185519).
  *
- * Three routes; the port check is `workbench.check_port` on the capability mount
+ * Two routes; the port check and why a framed page has no DorkOS scripts are
+ * `workbench.check_port` and `workbench.check_frame_scripts` on the capability mount
  * (`services/core/runtime-doors/port-check-capability.ts`, DOR-4978):
  * - `POST /api/workbench/sign` — mint what the embedded browser needs to load a
  *   target (auth-gated by the app-wide session gate). A `serve` request gets a
@@ -11,8 +12,6 @@
  *   for that dev-server port and returns its bootstrap URL — a whole origin of
  *   its own, because a dev server served under a path prefix cannot resolve its
  *   own root-absolute assets. See `services/workbench-serve/preview-listener.ts`.
- * - `POST /api/workbench/bridge` — whether DorkOS added its frame scripts to a
- *   page it served, and why not (DOR-3131). Auth-gated like `/sign`.
  * - `GET /api/workbench/serve/:token/:splat{.+}` — statically serve a local file from
  *   the token's cwd so relative assets resolve. Authorized by the signed token,
  *   NOT cookie/header auth (the browser frame is opaque-origin, credential-less),
@@ -30,10 +29,7 @@ import type { TLSSocket } from 'node:tls';
 import { Hono, type Context } from 'hono';
 import fs from 'fs/promises';
 import path from 'path';
-import {
-  WorkbenchBridgeStatusRequestSchema,
-  WorkbenchSignRequestSchema,
-} from '@dorkos/shared/schemas';
+import { WorkbenchSignRequestSchema } from '@dorkos/shared/schemas';
 import { validateBoundary, BoundaryError } from '../lib/boundary.js';
 import { boundaryProblem } from '../http/problems/boundary-refusal.js';
 import { logger } from '../lib/logger.js';
@@ -55,9 +51,18 @@ import {
   frameBridgeLedger,
   servedFileKey,
   bridgeKeyFor,
+  probeLoopbackPort,
 } from '../services/workbench-serve/index.js';
 import type { ApiEnv } from '../http/api-chain.js';
+import type { PortCheckDeps } from '../services/core/runtime-doors/port-check-capability.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
+
+/** What the embedded browser's two questions on the capability mount read (DOR-4978). */
+export const workbenchDoorDeps: PortCheckDeps = {
+  probe: probeLoopbackPort,
+  personalComputer: isPersonalComputer,
+  frameScripts: async (page) => frameBridgeLedger.status(await bridgeKeyFor(page)),
+};
 
 const router = new Hono<ApiEnv>();
 
@@ -210,22 +215,6 @@ async function signPreview(c: Context<ApiEnv>, port: number) {
     url: `http://${authority}:${listenPort}/?${PREVIEW_BOOTSTRAP_PARAM}=${token}`,
   });
 }
-
-/**
- * `POST /api/workbench/bridge` — whether DorkOS added its frame scripts the last
- * time it served this page into a frame, and the stable reason when it did not
- * (DOR-3131). Auth-gated like `/sign`. The canvas asks after the frame's `load`,
- * because neither a frame's response headers nor a cross-origin preview's are
- * readable from the page that framed it. Names a file the way `/sign` does, so
- * a path outside the session's folder names nothing and answers `unknown`.
- */
-router.post('/bridge', async (c) => {
-  const parsed = WorkbenchBridgeStatusRequestSchema.safeParse(readJsonBody(c));
-  if (!parsed.success) {
-    return validationProblem(c, parsed.error);
-  }
-  return c.json(frameBridgeLedger.status(await bridgeKeyFor(parsed.data)));
-});
 
 /**
  * Serve a file from the token's cwd. The remainder path is resolved within and
