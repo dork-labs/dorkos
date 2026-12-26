@@ -105,7 +105,7 @@ describe('http.sessionReadGuard', () => {
     expect([res.status, ran]).toEqual([200, 1]);
   });
 
-  it.each([
+  it.each<[string, Partial<HttpSurface>, RegExp]>([
     ['a field the path does not fill', { sessionReadGuard: 'title' }, /path fills that field/],
     ['a body matched to its path first', { bodyMustMatchPath: true }, /chat guard/],
     ['no room caller', { roomCaller: undefined, roomCallerDoor: undefined }, /asks for the caller/],
