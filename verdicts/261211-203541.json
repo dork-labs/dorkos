@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261211-203541",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-25T21:33:12Z; the verdict is computed on 2026-12-26.",
- "computed_at": "2026-12-25T21:49:09.828Z",
+ "verdict": "verified",
+ "reason": "tracked.job-minutes-per-merged-pr reached 1257 against a target of 1366.5 (baseline 1109).",
+ "computed_at": "2026-12-26T02:44:02.107Z",
  "hypothesis_hash": "6786035c2fc583b3",
  "metric": "tracked.job-minutes-per-merged-pr",
  "anchor": "2026-12-11T21:33:12Z",
