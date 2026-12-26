@@ -299,6 +299,8 @@ export interface DispatchMessageOpts {
   permissionCeiling?: TurnPermissionCeiling;
   /** The ceiling is a continuation's hold. Passed straight through; see `MessageOpts.continuationHold`. */
   continuationHold?: true;
+  /** DorkOS started it on its own to carry the chat on; see `MessageOpts.continues`. */
+  continues?: true;
   /** A mark carried on from continued work. Passed straight through; see `MessageOpts.carriedMarks`. */
   carriedMarks?: MessageOpts['carriedMarks'];
   /** The projector for `sessionId` (keyed by the stable client-facing id). */
@@ -521,6 +523,7 @@ export interface DispatchPlan extends Pick<DispatchMessageOpts, 'runId' | 'words
     | 'relayTurn'
     | 'permissionCeiling'
     | 'continuationHold'
+    | 'continues'
     | 'carriedMarks'
     | 'stallTimeoutMs'
     | 'onError'

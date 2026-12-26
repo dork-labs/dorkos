@@ -1383,6 +1383,13 @@ export interface MessageOpts extends SessionSettings {
    */
   continuationHold?: true;
   /**
+   * DorkOS started this turn on its own to carry the chat on (`ceilingForCarryOn`): an approval's
+   * answer, a finished sign-in, background work that ended, an account's reset, a restart. Its
+   * bound was read when the turn was saved, so it is read again as the turn starts, and the two
+   * are joined: never looser than either. Server-derived, never from a client. Runtimes ignore it.
+   */
+  continues?: true;
+  /**
    * A mark this turn carries, apart from any ceiling: a spin-off's network hold
    * reaching the room seat it reports to (DOR-3561), or, with DOR-3858's boot
    * flag on, a message from someone other than the owner in a bound chat or a

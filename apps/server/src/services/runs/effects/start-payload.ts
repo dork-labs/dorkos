@@ -39,6 +39,7 @@ export const StartPayloadSchema = z
     carriedMarks: fields.carriedMarks,
     task: fields.task,
     continuationHold: fields.continuationHold,
+    continues: fields.continues,
     approvalVerdict: fields.approvalVerdict,
     relay: fields.relay,
     launcher: fields.launcher,
