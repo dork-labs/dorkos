@@ -127,7 +127,7 @@ export function chatTurnInput(input: ChatHandOverInput): StartTurnInput {
  * says to send to the agent's id: that reaches the DM chat the sender keeps
  * with the agent, which may be this very chat.
  */
-const CHAT_MOVED =
+export const CHAT_MOVED =
   'That chat went on in another chat this message can’t reach, so it wasn’t sent. ' +
   'Pick another chat.';
 
@@ -162,7 +162,8 @@ export async function handOverChatMessage(
     throw new ChatMessageError(
       'NOT_ALLOWED',
       answer.refusal?.message ??
-        (answer.reason === 'chat_moved' ? CHAT_MOVED : 'The chat could not take the message.')
+        (answer.reason === 'chat_moved' ? CHAT_MOVED : 'The chat could not take the message.'),
+      answer.reason === 'chat_moved' ? 'chat_moved' : undefined
     );
   }
   if (answer.kind === 'waiting') {
