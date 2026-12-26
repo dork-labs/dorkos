@@ -770,7 +770,7 @@ function recordConfigChange(
 const OWNER_ONLY_AUDIT_PATHS = ['telemetry.destinations'] as const;
 
 /** Whether a changed field is, holds or sits inside an owner-only setting. */
-function isOwnerOnlyAuditField(field: string): boolean {
+export function isOwnerOnlyAuditField(field: string): boolean {
   return OWNER_ONLY_AUDIT_PATHS.some(
     (path) => field === path || field.startsWith(`${path}.`) || path.startsWith(`${field}.`)
   );

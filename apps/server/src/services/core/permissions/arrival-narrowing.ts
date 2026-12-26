@@ -19,13 +19,14 @@ import {
   type PermissionState,
 } from '@dorkos/shared/permissions';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
-import type { CapabilityTier } from '@dorkos/shared/capabilities';
+import type { ActionConsent, CapabilityTier } from '@dorkos/shared/capabilities';
 
 /** What the narrowing needs to know about one action. */
 export interface NarrowingAction {
   tier: CapabilityTier;
   area: PermissionAreaId | null;
   alwaysAsks?: true;
+  consent?: ActionConsent;
 }
 
 /** The defaults an arriving agent's settings are compared with. */
@@ -123,13 +124,59 @@ export function narrowArrivedPermissions(
   else if (stored.outsideText)
     dropped.push({ key: { kind: 'outside-text' }, before: stored.outsideText });
 
-  const empty = !kept.areas && !kept.actions && !kept.filesAndCommands && !kept.outsideText;
-  return { kept: empty ? undefined : kept, dropped, droppedUnknown };
+  const held = holdActions(kept, undefined, context);
+  const empty = !held.areas && !held.actions && !held.filesAndCommands && !held.outsideText;
+  return { kept: empty ? undefined : held, dropped, droppedUnknown };
 }
 
 /** The stricter of two states. */
 function stricterState(a: PermissionState, b: PermissionState): PermissionState {
   return STATE_RANK[a] >= STATE_RANK[b] ? a : b;
+}
+
+/**
+ * Hold every action at least as strict as the reference settings answer it.
+ *
+ * Settings are combined key by key, but what a person reads is the answer for
+ * one action, so that answer is what gets compared and, where needed, pinned.
+ *
+ * @param settings - The combined settings so far.
+ * @param reference - What a person set, or `undefined` for the defaults.
+ * @param context - The defaults and the action catalog.
+ */
+function holdActions(
+  settings: AgentPermissions,
+  reference: AgentPermissions | undefined,
+  context: NarrowingContext
+): AgentPermissions {
+  if (!settings.areas && !settings.actions && !reference?.areas && !reference?.actions) {
+    return settings;
+  }
+  const pins: Record<string, PermissionState> = {};
+  for (const [id, info] of context.actions) {
+    if (!info.area) continue;
+    const { area, tier } = info;
+    // Both kinds of turn, since a stranger's reads an area's Allowed as Ask.
+    for (const strangerTurn of [false, true]) {
+      const answer = (agent: AgentPermissions | undefined): PermissionState =>
+        resolvePermission({
+          area,
+          actionId: id,
+          tier,
+          config: context.config,
+          agent,
+          strangerTurn,
+          consent: info.consent,
+          ...(info.alwaysAsks ? { alwaysAsks: true } : {}),
+        }).state;
+      const least = answer(reference);
+      if (STATE_RANK[answer(settings)] < STATE_RANK[least]) {
+        pins[id] = stricterState(pins[id] ?? least, least);
+      }
+    }
+  }
+  if (Object.keys(pins).length === 0) return settings;
+  return { ...settings, actions: { ...settings.actions, ...pins } };
 }
 
 /**
@@ -140,7 +187,9 @@ function stricterState(a: PermissionState, b: PermissionState): PermissionState 
  * whatever a person chose.
  *
  * A result equal to the default is left out unless one side set it outright,
- * so the agent keeps following a default it never overrode.
+ * so the agent keeps following a default it never overrode. Allowed counts only
+ * where a person set it, and no action ends up looser than a person's settings
+ * answer it ({@link holdActions}).
  *
  * @param file - The settings the agent's folder holds.
  * @param floor - What a person last set, or `undefined` for the defaults.
@@ -163,7 +212,8 @@ export function stricterPermissions(
     const a = file?.areas?.[areaId];
     const b = floor?.areas?.[areaId];
     const result = stricterState(a ?? base, b ?? base);
-    if (result === a || result === b) out.areas = { ...out.areas, [areaId]: result };
+    if (result === b || (result === a && a !== 'allowed'))
+      out.areas = { ...out.areas, [areaId]: result };
   }
 
   const actions = new Set([
@@ -192,7 +242,7 @@ export function stricterPermissions(
       const only = (a ?? b)!;
       result = only === 'allowed' ? undefined : only;
     }
-    if (result && (result === a || result === b)) {
+    if (result && (result === b || (result === a && a !== 'allowed'))) {
       out.actions = { ...out.actions, [id]: result };
     }
   }
@@ -237,6 +287,7 @@ export function stricterPermissions(
       : (personText ?? (ownText === 'ask' ? ownText : undefined));
   if (text) out.outsideText = text;
 
-  const empty = !out.areas && !out.actions && !out.filesAndCommands && !out.outsideText;
-  return empty ? undefined : out;
+  const held = holdActions(out, floor, context);
+  const empty = !held.areas && !held.actions && !held.filesAndCommands && !held.outsideText;
+  return empty ? undefined : held;
 }

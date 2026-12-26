@@ -46,8 +46,11 @@ export interface AccountIdDeps {
   db: Db;
   /** This install's stable id (`lib/instance-id.ts`). */
   installId: string;
-  /** The account that owns this install, or `null` while nobody has one. */
-  readOwnerAccount: () => { id: string; name: string } | null;
+  /**
+   * The account that owns this install, or `null` while nobody has one. Left out
+   * by the command line, which cannot say who the owner is and never names them.
+   */
+  readOwnerAccount?: () => { id: string; name: string } | null;
 }
 
 /** The name the log gives the owner when no account names them. */
@@ -86,7 +89,7 @@ export class AccountIds {
    * the install itself.
    */
   owner(): AuditActor {
-    const account = this.deps.readOwnerAccount();
+    const account = this.deps.readOwnerAccount?.();
     return account
       ? { accountId: account.id, kind: 'person', name: account.name || OWNER_NAME }
       : { accountId: this.installAccountId(), kind: 'person', name: OWNER_NAME };
@@ -120,7 +123,7 @@ export class AccountIds {
    * @param userId - The account id the request proved.
    */
   forUser(userId: string): AuditActor {
-    const owner = this.deps.readOwnerAccount();
+    const owner = this.deps.readOwnerAccount?.();
     return owner && owner.id === userId
       ? this.owner()
       : { accountId: userId, kind: 'person', name: 'Person' };

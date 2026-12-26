@@ -353,8 +353,8 @@ export function sourcesPassedUnheld(sessionId: string): readonly ReadMarkSource[
 // first outside time is unknown makes every such read carry its sources, and one with no recorded
 // sources an unknown one. The runtimes' read checks ask through a port set at startup
 // (`runtimes/shared/tools/cleared-file-reads.ts`). The launcher and its first outside time live in
-// memory only; across a restart (or past the memory bound) the chat's own row, written before the
-// yes is spent, says it started cleared ({@link setClearedStartRecord}), and then every file read,
+// memory only; across a restart (or past the memory bound) the chat's own row, written at its
+// launch, says it started cleared ({@link setClearedStartRecord}), and then every file read,
 // search or shell command it makes carries an unknown source, since the launcher's are gone.
 
 /** How many cleared chats are remembered; the oldest is forgotten first. */
@@ -373,10 +373,10 @@ interface ClearedLaunch {
 const cleared = new Map<string, ClearedLaunch>();
 
 /**
- * Note that a chat started cleared of its launcher's carried mark. Called only by `session_start`
- * after a person's yes was spent on the launch, under the id it minted and again under the id the
- * chat settled on.
+ * Note that a chat started cleared of its launcher's carried mark. No launch clears one any more
+ * (DOR-3349): only a rename of a chat already noted calls it.
  *
+ * @internal Exported for testing only.
  * @param chat - The cleared chat.
  * @param launcher - The chat that started it.
  * @param claudeRoot - The Claude config folder it was launched on, when it runs on Claude Code.
@@ -386,16 +386,6 @@ export function noteClearedSpinOff(chat: string, launcher: string, claudeRoot?: 
   cleared.set(chat, { launcher, ...(claudeRoot !== undefined ? { claudeRoot } : {}) });
   while (cleared.size > CLEARED_MEMORY) cleared.delete(cleared.keys().next().value!);
   rememberOnRecord(chat, true);
-}
-
-/**
- * Forget a launch that never started, under the id it was minted with: nothing will read it again.
- *
- * @param chat - The id the launch was minted under.
- */
-export function forgetClearedSpinOff(chat: string): void {
-  cleared.delete(chat);
-  onRecord.delete(chat);
 }
 
 /**
@@ -425,8 +415,8 @@ function rememberOnRecord(chat: string, wasCleared: boolean): void {
 }
 
 /**
- * Hand over how the durable record of a chat's start is read and written (startup, where the card
- * can be raised), or `undefined` for none: then no chat here can be, or have been, cleared.
+ * Hand over how the durable record of a chat's start is read and written (at startup),
+ * or `undefined` for none: then no chat here can be, or have been, cleared.
  *
  * @param next - Reads and writes a chat's start, and writes a cleared chat's rename.
  */
@@ -437,8 +427,8 @@ export function setClearedStartRecord(next: ClearedStartRecord | undefined): voi
 }
 
 /**
- * Write how a launch started, once, before its yes is spent: `false` when it is not on the record
- * (no record here, or it could not be written), and then the launch must not clear. Never throws.
+ * Write how a launch started, once, before its first turn: `false` when it is not on the record
+ * (no record here, or it could not be written). Never throws.
  *
  * @param chat - The new chat, by the id its launch minted.
  * @param value - How it starts.
@@ -492,7 +482,7 @@ export function chatWasCleared(sessionId: string): boolean {
  *
  * @param launcher - The launching chat, by any id it answers to.
  */
-export function launcherOutsideSince(launcher: string): number | undefined {
+function launcherOutsideSince(launcher: string): number | undefined {
   return firstOutsideAtOf(primaryOf(launcher));
 }
 

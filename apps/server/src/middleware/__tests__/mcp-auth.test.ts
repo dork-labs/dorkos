@@ -736,16 +736,19 @@ describe('honoMcpAuth — another device needs a key even with the password off'
   const OTHER_DEVICES: Array<[string, Origin]> = [
     ['a phone on the network', NETWORK],
     ['the own tunnel', OWN_TUNNEL],
+    ['managed remote access', { ...THIS_COMPUTER, ingress: 'managed' }],
     ['a same-host proxy that forwards', FORWARDED],
   ];
 
-  it.each(OTHER_DEVICES)('401s tokenless discovery from %s', async (_name, from) => {
+  it.each(OTHER_DEVICES)('401s tokenless discovery and reads from %s', async (_name, from) => {
     mockConfig({ authEnabled: false });
     const next = vi.fn() as NextFunction;
-    const res = createMockRes();
-    await mcpAuth(createMockReq({ body: rpc('tools/list'), from }), res, next);
+    for (const body of [rpc('tools/list'), rpc('tools/call', 'activity_list')]) {
+      const res = createMockRes();
+      await mcpAuth(createMockReq({ body, from }), res, next);
+      expect(res.statusCode).toBe(401);
+    }
     expect(next).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(401);
   });
 
   it.each(OTHER_DEVICES)('does not accept the local token from %s', async (_name, from) => {
@@ -792,12 +795,7 @@ describe('honoMcpAuth — another device needs a key even with the password off'
     expect(res.locals.user).toEqual(KEY_USER);
   });
 
-  it.each([
-    ['the own tunnel', OWN_TUNNEL],
-    ['managed remote access', { ...THIS_COMPUTER, ingress: 'managed' } as Origin],
-    ['a phone on the network', NETWORK],
-    ['a forwarding proxy', FORWARDED],
-  ])(
+  it.each(OTHER_DEVICES)(
     'never takes a sign-in cookie from %s, on /mcp or /a2a: only a key (DOR-3650)',
     async (_where, from) => {
       mockConfig({ authEnabled: false });

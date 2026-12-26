@@ -89,5 +89,9 @@ export function conformanceMountMoveSamples(
     },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
+    // Testing, adding and saving a chat connection (DOR-4978).
+    'relay.test_connection': { type: 'webhook', config: {} },
+    'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
+    'relay.save_connection': { id: 'conformance-connection', config: {} },
   };
 }

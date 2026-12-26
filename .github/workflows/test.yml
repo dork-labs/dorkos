@@ -2490,10 +2490,16 @@ jobs:
           /usr/bin/bwrap --unshare-user --unshare-net --ro-bind / / --proc /proc --dev /dev -- /bin/true
       - name: Build the server's workspace dependencies
         run: pnpm exec turbo run build --filter='@dorkos/server^...'
+      # One file at a time (--no-file-parallelism). These files share the runner's
+      # real /tmp, and bubblewrap below Full makes a short-lived /tmp/.git there.
+      # Side by side, a turn in another file adds that folder to its rules, then
+      # Codex fails to start because it is gone. Moving the fixtures out of /tmp
+      # would weaken them: at Edit, some rows prove a rule holds although /tmp is
+      # writable.
       - name: Run the real Codex binary and protected-file controls
         timeout-minutes: 20
         run: |
-          pnpm vitest run apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/protocol-snapshot.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/background-endings.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/full-start-hidden-paths.binary.test.ts apps/server/src/services/runtimes/codex/__tests__/credits-provider.binary.test.ts --reporter=default --reporter=json --outputFile=vitest-shard-report.json
+          pnpm vitest run apps/server/src/services/runtimes/codex/app-server/__tests__/app-server.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/protocol-snapshot.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/default-permissions.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/background-endings.binary.test.ts apps/server/src/services/runtimes/codex/app-server/__tests__/full-start-hidden-paths.binary.test.ts apps/server/src/services/runtimes/codex/__tests__/credits-provider.binary.test.ts --no-file-parallelism --reporter=default --reporter=json --outputFile=vitest-shard-report.json
       - name: Require both protected probes and reject missing binaries or skipped tests
         run: |
           node --input-type=module <<'NODE'

@@ -23,6 +23,8 @@ import {
 
 import type { RequestFacts } from '../http/request-facts.js';
 import type { ConfigWriteAuthority } from '../services/core/operator/config-write.js';
+import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import type { CallerBarCheck } from './capability-person-bars.js';
 import { requestConfigWriteAuthority } from './config-write-authority.js';
 
@@ -80,4 +82,31 @@ export function withRequestFacts(
     if (!asked.ok || clientIdOf(facts) !== undefined) return asked;
     return { ok: false, problem: problemBody('invalid_request', { detail: CLIENT_ID_REQUIRED }) };
   };
+}
+
+/**
+ * Add the request facts worked out only when a handler first reads them, and once, to the
+ * answers `capabilityRequestFacts` (`capability-dispatch.ts`) built: a fact whose check records a
+ * refusal (the person bar's missing session) must run only for a handler that asks.
+ *
+ * - `personAtThisComputer`: the person at this computer, or on an encrypted connection, with no
+ *   program credential (`presentsProgramCredential`, `requirePersonAtThisComputer`): who goes on
+ *   with no sheet while no owner exists, as the chat connection routes' `noOwnerRefusal` asked.
+ *
+ * @param answers - The answers built so far; they gain the getters.
+ * @param facts - The real inbound request's facts.
+ */
+export function withLazyRequestFacts<T extends object>(
+  answers: T,
+  facts: RequestFacts
+): T & { readonly personAtThisComputer: boolean } {
+  let personHere: boolean | undefined;
+  return Object.defineProperties(answers, {
+    personAtThisComputer: {
+      enumerable: true,
+      get: () =>
+        (personHere ??=
+          !presentsProgramCredential(facts) && requirePersonAtThisComputer(facts) === undefined),
+    },
+  }) as T & { readonly personAtThisComputer: boolean };
 }

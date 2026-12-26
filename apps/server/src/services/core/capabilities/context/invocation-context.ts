@@ -7,6 +7,7 @@
  * @module services/core/capabilities/context/invocation-context
  */
 import type { CapabilityRequestFacts } from './request-facts.js';
+import type { KeyWrites } from '../../../../lib/program-reach/key-writes.js';
 import type { SeatScope } from '../../../../lib/program-reach/program-reach.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import type { McpServerId } from '@dorkos/shared/capabilities';
@@ -218,6 +219,13 @@ export interface CapabilityInvocationContext {
    */
   seatScope?: SeatScope;
   /**
+   * What the program's key behind this call may change, by its level; absent
+   * for any other caller, a live agent included. Set by the same two doors as
+   * {@link seatScope}. It stands apart from the caller (`callerPass`) because a
+   * retry with an approval token names no caller, and must still meet it.
+   */
+  keyWrites?: KeyWrites;
+  /**
    * A person's confirmation of a confirm-first call (`confirmFirst`), minted
    * only by the HTTP mount once their step-up passed (`personConfirmed`), for
    * one capability and one input, spent on use. Opaque; no surface reads it
@@ -421,4 +429,6 @@ export interface CapabilityHandlerContext {
   connectorSurface?: 'mcp' | 'rest' | 'cli';
   /** See {@link CapabilityInvocationContext.auditSurface}. */
   auditSurface?: 'flow-cli';
+  /** See {@link CapabilityInvocationContext.wireComputer}. Only a proof the home minted. */
+  wireComputer?: WireComputerProof;
 }

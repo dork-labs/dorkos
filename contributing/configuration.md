@@ -1539,6 +1539,10 @@ dorkos config reset
 # Reset all settings to defaults
 ```
 
+In an agent's shell, only a key that agents may change can be reset. A section that holds a setting only a person can change is refused, and so is a full reset.
+
+Every reset leaves a record in the audit log and Activity that names the settings it changed. A refused one is recorded too. See [What the command line records](#what-the-command-line-records).
+
 ### `dorkos config edit`
 
 Open the config file in your `$EDITOR`. Falls back to `notepad` on Windows or `nano` on other platforms.
@@ -1546,6 +1550,8 @@ Open the config file in your `$EDITOR`. Falls back to `notepad` on Windows or `n
 ```bash
 dorkos config edit
 ```
+
+`dorkos config edit` and `dorkos init` are refused in an agent's shell.
 
 ### `dorkos config path`
 
@@ -1826,6 +1832,7 @@ Two kinds of writer, and the difference decides what each one owes you.
 | ------------------------------ | -------------------------- | ------------------------------------------------------- | ---------------------------------------------- |
 | `PATCH /api/config`            | built from the request     | the cookie bar once an owner exists, then the agent bar | `[Config] Patched by PATCH /api/config: …`     |
 | `dorkos config set`            | `LOCAL_OPERATOR_AUTHORITY` | no — the caller is the person at their own terminal     | `[Config] Patched by dorkos config set: …`     |
+| …the same, in an agent's shell | `OPERATOR_TOOL_AUTHORITY`  | always, as for `config_patch` below                     | the same line                                  |
 | `config_patch` (operator tool) | `OPERATOR_TOOL_AUTHORITY`  | always, with no approval that could unlock it           | `[Config] Patched by the config_patch tool: …` |
 
 **Why the CLI clears the operator bar.** It runs under the person's own shell, on the data directory they own — the same trust the app has in the default login-off posture, where the server admits it cannot tell the app from any other local process. Refusing the terminal what the browser is allowed would add no guarantee; it would move the person to `dorkos config edit`, which hands them the raw file with no policy and no log.
@@ -1856,11 +1863,23 @@ The section is passed explicitly because a purpose-built writer only ever moves 
 
 Since DOR-1507 the list above is **pinned by a test**: `configManager.set(` is a protected effect in `services/core/capabilities/__tests__/gate-bypass-scan.test.ts`, allowlisted module by module with the gate each one stands behind. A new purpose-built writer turns that red until its author writes down which door it is and what refuses an agent there. Two neighbours are pinned with EMPTY allowlists for the opposite reason: `configManager.setDot(` takes a caller-supplied path — a general-purpose door with none of what a door owes — and `configManager.reset(` puts a section back to defaults. No server module calls either, and the day one does it has to say why.
 
+#### What the command line records
+
+`dorkos config reset` (one section or everything), `dorkos init` and `dorkos init --yes` each leave one record: an audit row and a linked Activity line in the `permissions` category (`lib/command-line/settings-record.ts`). A default is what a fresh install carries, not always the stricter value (`runtimes.defaultTrustStop` ships as `autonomy`), so a reset is recorded like any other change.
+
+- **What it holds:** the command, whether it ran in an agent's shell or a terminal, who ran it, and the names of the settings that changed, never their values. A run that changed nothing says so. A whole-config reset also names the settings it kept (`safe-defaults/protected-state.ts`).
+- **Who ran it:** the agent when its token still resolves, otherwise `unidentified`.
+- **Refusals:** a reset, `init`, `config edit` or `config set` refused in an agent's shell leaves a record with outcome `refused`.
+- **`dorkos config set`** leaves the same `config.changed` audit row as the other settings doors, with surface `cli`.
+- **No database to write to:** the CLI never creates or migrates `dork.db`. When there is none, or it cannot take the row, the record waits in `pending-settings-records.jsonl` in the data directory. The server adds it once at its next start, marked as reported by the command line. A file the server cannot read is renamed and kept, so it never blocks the next one. The command itself always goes ahead.
+
 #### What still writes without a line, and why that is a decision
 
-- **`dorkos config reset`, `dorkos config edit`, `dorkos init`, `dorkos auth`, `dorkos telemetry`, `dorkos cloud`.** Every one is a verb a person typed, naming the thing it changes; none can be pointed at an arbitrary path. `config reset` additionally cannot produce a permissive value — it moves settings TO the shipped defaults, which are the protective side by rule (ADR 260727-181825), and a whole-config reset keeps the protections a person moved (`safe-defaults/protected-state.ts`). `config edit` hands over the raw file, so nothing here can see it at all.
+- **`dorkos config edit`, `dorkos auth`, `dorkos telemetry`, `dorkos cloud`.** Every one is a verb a person typed, naming the thing it changes; none can be pointed at an arbitrary path. `config edit` hands over the raw file, so nothing here can see what changed in it.
 
-  **These are not small settings, so do not round the list up in user-facing copy.** `dorkos telemetry enable` moves six `operator-only` leaves; `dorkos auth enable` moves `auth.enabled`; `dorkos cloud link` moves the account token and name. All silent. Any sentence promising that "your log names what changed a setting" has to say `dorkos config set`, not "the command line" — reproduced during review, and the changelog and `docs/guides/action-approvals.mdx` were both narrowed for it.
+  **These are not small settings, so do not round the list up in user-facing copy.** `dorkos telemetry enable` moves six `operator-only` leaves; `dorkos auth enable` moves `auth.enabled`; `dorkos cloud link` moves the account token and name. All silent. Any sentence promising that "your log names what changed a setting" has to name the commands that leave a record, not "the command line" — reproduced during review, and the changelog and `docs/guides/action-approvals.mdx` were both narrowed for it.
+
+- **The `dorkos harness` commands that save a hooks or global choice** call `logConfigWrite`, but add no audit row, because the command line connects the audit log only for `dorkos config set`.
 
 - **A hand edit or a restored backup.** Config content DorkOS did not write. Same class as `config edit`.
 

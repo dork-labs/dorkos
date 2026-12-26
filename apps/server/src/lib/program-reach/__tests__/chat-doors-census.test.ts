@@ -34,6 +34,12 @@ import {
 
 const BASELINE = path.resolve(__dirname, '../../../http/__tests__/route-census.baseline.json');
 
+/**
+ * Every `/api` route with no row, where a key with `own` reach meets the route's
+ * own rules. Adding a route here is a decision, made in the PR that adds it.
+ */
+const OPEN_ROUTES = path.resolve(__dirname, 'open-routes.baseline.json');
+
 /** A route that looks like a chat door by what its path names. */
 const LOOKS_LIKE_A_CHAT =
   /session|chat|transcript|approvals|rooms|relay|inbox|messages|history|^GET \/api\/events$/i;
@@ -50,7 +56,6 @@ const NAMES_A_PATH = /^(cwd|dir|directory|folder|roots?|path|source|.*Paths?|.*R
  * page doors read a folder for a person or an agent only.
  */
 const PATHS_LEFT_OPEN: readonly string[] = [
-  'agent.current',
   'agents.create_agent',
   'extensions.follow_folder',
   'harness.status',
@@ -65,13 +70,8 @@ const PATHS_LEFT_OPEN: readonly string[] = [
   'mesh.deny_path',
   'mesh.discover_agents',
   'mesh.register_folder',
-  'operator.get_agent',
   'operator.sidebar_add_to_group',
   'operator.sidebar_remove_from_group',
-  'operator.update_agent',
-  'operator.update_agent_boundaries',
-  'operator.update_agent_config',
-  'operator.update_agent_execution',
   'page.preview',
   'page.publish',
   'templates.create',
@@ -119,6 +119,15 @@ describe('chat doors census', () => {
     expect(unanswered(routes)).toEqual([]);
   });
 
+  it('keeps everything a mini app serves the person’s, under any path or name', () => {
+    for (const routePath of ['/api/ext', '/api/ext/made-up', '/api/ext/made-up/proxy/a/b']) {
+      for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+        expect(chatDoorOf(method, routePath)?.answer, `${method} ${routePath}`).toBe('person');
+      }
+    }
+    expect(chatCapabilityAnswer('ext_not_registered.anything')).toBe('person');
+  });
+
   it('fails a new chat route with no answer', () => {
     expect(unanswered([...routes, 'GET /api/chat-exports/:sessionId'])).toEqual([
       'GET /api/chat-exports/:sessionId',
@@ -153,6 +162,27 @@ describe('chat doors census', () => {
     [...fieldNames(capability.input, 'input'), ...fieldNames(capability.output, 'output')].some(
       (key) => NAMES_A_CHAT.test(key)
     );
+
+  it('states an answer for every /api route, whatever its name', () => {
+    const answeredAsCapability = new Set(
+      registry.capabilities
+        .filter((c) => c.surfaces.http && chatCapabilityAnswer(c.id) !== undefined)
+        .map(
+          ({ surfaces: { http } }) =>
+            `${http!.method.toUpperCase()} ${http!.path.replace(/\{(\w+)\}/g, ':$1')}`
+        )
+    );
+    const open = routes.filter((route) => {
+      const [method, routePath] = route.split(' ') as [string, string];
+      // The test runtime's own doors are never mounted in production.
+      if (!routePath.startsWith('/api/') || routePath.startsWith('/api/test/')) return false;
+      if (notAChatDoor(method, routePath) || chatDoorOf(method, routePath)) return false;
+      // A capability's REST path answers as the capability does.
+      return !answeredAsCapability.has(route);
+    });
+    const stated = JSON.parse(readFileSync(OPEN_ROUTES, 'utf8')) as { routes: string[] };
+    expect(open).toEqual(stated.routes);
+  });
 
   it('answers every capability a key can reach, on every door', () => {
     const reachable = registry.capabilities.filter((c) => c.surfaces.http?.audience !== 'person');

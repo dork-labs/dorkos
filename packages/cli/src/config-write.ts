@@ -10,7 +10,16 @@
 import path from 'path';
 // Types only — erased before the bundle, and resolved for tsc by the
 // declaration mirror in `packages/cli/server/`.
-import type { GuardedConfigWriteResult } from '../server/services/core/operator/config-write.js';
+import type {
+  ConfigWriteAuthority,
+  GuardedConfigWriteResult,
+} from '../server/services/core/operator/config-write.js';
+import type {
+  CommandShell,
+  SettingsRecordPlace,
+} from '../server/lib/command-line/run-settings-command.js';
+import type { SettingsCommandReport } from '../server/lib/command-line/settings-record.js';
+import type { ConfigStore } from './config-commands.js';
 
 /**
  * The refusal code for a permissions key sent through `dorkos config set`, as a
@@ -43,6 +52,20 @@ export interface CliConfigWriter {
     source: string,
     fromAgentShell: boolean
   ): Promise<GuardedConfigWriteResult>;
+  /**
+   * Whether an agent's shell may put this key back to its default. A person's
+   * terminal never asks.
+   *
+   * @param key - The dot-path to reset, or undefined for every setting.
+   */
+  agentMayReset(key: string | undefined): Promise<boolean>;
+  /**
+   * Leave a settings command's record in the audit log and Activity. Never
+   * throws: a command goes ahead even when its record cannot be saved.
+   *
+   * @param report - What the command did.
+   */
+  record(report: SettingsCommandReport): Promise<void>;
 }
 
 /**
@@ -66,7 +89,9 @@ export function runsInAgentShell(): boolean {
 
 /**
  * What a terminal write adds to the guarded write: who wrote it, and, from an
- * agent's shell, the agent's door. That door lowers agent chats at once and
+ * agent's shell, the agent's door. An agent's write says an agent made it, as
+ * its `config_patch` tool does, so a display name it saves is shown as an
+ * agent's suggestion. That door lowers agent chats at once and
  * never raises it. This process holds no turn record, so the change's row
  * cannot say the turn was marked.
  *
@@ -74,18 +99,99 @@ export function runsInAgentShell(): boolean {
  * @internal Exported for testing.
  */
 export function terminalWriteFields(fromAgentShell: boolean): {
-  writer: { kind: 'unattributed' };
+  writer: { kind: 'unattributed' } | { kind: 'agent'; agentName: null };
   agentTurn?: Record<string, never>;
 } {
+  if (fromAgentShell) return { writer: { kind: 'agent', agentName: null }, agentTurn: {} };
   return {
-    // The terminal clears every AUTHORITY bar (see `createServerConfigWriter`),
+    // A person's terminal clears every AUTHORITY bar (see {@link terminalAuthority}),
     // and still cannot say who typed the command — a script an agent wrote
     // runs in the same shell. Authority and attribution are different
     // questions, and only the first one the terminal can answer. See
     // `display-name-provenance.ts`.
     writer: { kind: 'unattributed' },
-    ...(fromAgentShell ? { agentTurn: {} } : {}),
   };
+}
+
+/**
+ * Whose authority a terminal write carries: the owner's from a person's
+ * terminal, an agent's from an agent's shell. So the same settings are a
+ * person's here as in the `config_patch` tool: preferences yes, a person's
+ * settings no. This picks the write policy and nothing else.
+ *
+ * @param fromAgentShell - Whether an agent's shell runs the command ({@link runsInAgentShell}).
+ * @param authorities - The server's two authorities.
+ * @internal Exported for testing.
+ */
+export function terminalAuthority(
+  fromAgentShell: boolean,
+  authorities: { person: ConfigWriteAuthority; agent: ConfigWriteAuthority }
+): ConfigWriteAuthority {
+  return fromAgentShell ? authorities.agent : authorities.person;
+}
+
+/**
+ * Stop a command that only a person may run when an agent's shell runs it, and
+ * record that it was refused.
+ *
+ * @param command - The command, for the message and the record.
+ * @param writer - Where the record goes.
+ */
+export async function refuseInAgentShell(
+  command: SettingsCommandReport['command'],
+  writer: Pick<CliConfigWriter, 'record'>
+): Promise<void> {
+  if (!runsInAgentShell()) return;
+  await writer.record({ command, outcome: 'refused' });
+  console.error(`An agent can't run \`${command}\`. Ask the person to run it.`);
+  process.exit(1);
+}
+
+/**
+ * Make a change to the settings and record which ones moved. A change that
+ * fails partway is recorded as failed, then its error carries on.
+ *
+ * @param writer - Where the record goes.
+ * @param store - The config the change is made to.
+ * @param command - The command, and the settings it names.
+ * @param change - The change.
+ */
+export async function recordSettingsChange(
+  writer: Pick<CliConfigWriter, 'record'>,
+  store: Pick<ConfigStore, 'getAll'>,
+  command: Pick<SettingsCommandReport, 'command' | 'asked'>,
+  change: () => void
+): Promise<void> {
+  const before = store.getAll();
+  try {
+    change();
+  } catch (err) {
+    let after: unknown;
+    try {
+      after = store.getAll();
+    } catch {
+      // The config cannot be read back, so the record names no settings.
+    }
+    await writer.record({ ...command, outcome: 'failed', before, after });
+    throw err;
+  }
+  await writer.record({ ...command, outcome: 'ok', before, after: store.getAll() });
+}
+
+/** Where this command runs, for its record. The token is only ever resolved, never stored. */
+function commandShell(dorkHome: string): CommandShell {
+  // eslint-disable-next-line no-restricted-syntax -- injected into the spawned agent's env by the server, not CLI config
+  const token = process.env.DORKOS_AGENT_TOKEN?.trim();
+  return {
+    dorkHome,
+    from: runsInAgentShell() ? 'agent-shell' : 'terminal',
+    ...(token ? { token } : {}),
+  };
+}
+
+/** Say so, once, when a command's record could be saved nowhere. */
+function warnIfLost(place: SettingsRecordPlace | undefined): void {
+  if (place === 'lost') console.warn('⚠  DorkOS could not save a record of this command.');
 }
 
 /**
@@ -127,12 +233,12 @@ async function openAuditLog(dorkHome: string, level: number): Promise<void> {
 }
 
 /**
- * The production writer: the server's own guarded step, under the operator's own
- * identity.
+ * The production writer: the server's own guarded step, under the identity of
+ * whoever runs the command ({@link terminalAuthority}).
  *
- * `LOCAL_OPERATOR_AUTHORITY` carries the reasoning for that identity — briefly,
- * a person at their own terminal is the same trust the cockpit has in the
- * default posture, and the consent door still applies to them.
+ * `LOCAL_OPERATOR_AUTHORITY` carries the reasoning for a person's — briefly,
+ * a person at their own terminal is the same trust the app has in the
+ * default posture.
  *
  * The specifier is written out in full rather than held in a constant. A dynamic
  * import whose specifier is a VARIABLE is invisible to every mechanism that keeps
@@ -148,14 +254,39 @@ export function createServerConfigWriter(dorkHome: string, logLevel: number): Cl
   return {
     async guarded(patch, source, fromAgentShell) {
       await openAuditLog(dorkHome, logLevel);
-      const { applyGuardedConfigWrite, LOCAL_OPERATOR_AUTHORITY } =
+      const { applyGuardedConfigWrite, LOCAL_OPERATOR_AUTHORITY, OPERATOR_TOOL_AUTHORITY } =
         await import('../server/services/core/operator/config-write.js');
-      return applyGuardedConfigWrite({
-        patch,
-        authority: LOCAL_OPERATOR_AUTHORITY,
-        source,
-        ...terminalWriteFields(fromAgentShell),
-      });
+      const { runRecordedConfigSet } =
+        await import('../server/lib/command-line/run-settings-command.js');
+      const { result, place } = await runRecordedConfigSet(commandShell(dorkHome), () =>
+        applyGuardedConfigWrite({
+          patch,
+          authority: terminalAuthority(fromAgentShell, {
+            person: LOCAL_OPERATOR_AUTHORITY,
+            agent: OPERATOR_TOOL_AUTHORITY,
+          }),
+          source,
+          ...terminalWriteFields(fromAgentShell),
+        })
+      );
+      warnIfLost(place);
+      return result;
+    },
+    async agentMayReset(key) {
+      const { agentMayResetConfig } =
+        await import('../server/services/core/operator/operator-only-refusal.js');
+      return agentMayResetConfig(key);
+    },
+    async record(report) {
+      let place: SettingsRecordPlace = 'lost';
+      try {
+        const { recordSettingsCommand } =
+          await import('../server/lib/command-line/run-settings-command.js');
+        place = await recordSettingsCommand(commandShell(dorkHome), report);
+      } catch {
+        // Said below: the command itself goes ahead.
+      }
+      warnIfLost(place);
     },
   };
 }

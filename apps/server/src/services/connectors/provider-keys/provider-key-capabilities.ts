@@ -58,7 +58,12 @@ const listProvidersCapability = defineCapability({
   input: z.object({}),
   output: ConnectorProvidersResourceSchema,
   surfaces: {
-    http: { method: 'get', path: '/api/connectors/providers', precheck: 'connector-store' },
+    http: {
+      method: 'get',
+      path: '/api/connectors/providers',
+      stability: 'stable',
+      precheck: 'connector-store',
+    },
   },
   invoke: async (deps) => {
     const { bootstrapper } = providerKeyDepsOf(deps);

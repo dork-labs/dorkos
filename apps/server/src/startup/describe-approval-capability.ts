@@ -12,13 +12,36 @@ import { describeAgentRaiseCapability } from '../services/core/approvals/agent-r
 import { setSettableActionLookup } from '../services/core/approvals/always-offered.js';
 import { permissionActions } from '../services/core/permissions/index.js';
 import { describeComputerAskCapability } from '../services/core/approvals/computer-asks/index.js';
-import { describeSpinOffClearCapability } from '../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
+import type { ApprovalService } from '../services/core/approvals/index.js';
 import { describeNativeAskCapability } from './computers/native-card-approvals.js';
 import { describeGlobalActivationCapability } from '../services/marketplace/consent/ask-withheld-global-plugins.js';
 import {
   describeTemplateCreationCapability,
   describeWorkspaceCreationCapability,
 } from '../services/marketplace-mcp/confirmation-provider.js';
+
+/**
+ * The card DorkOS no longer raises, asking to start a chat without its starting chat's mark
+ * (DOR-3349): the cards and answers an earlier version saved still read by this title.
+ */
+const RETIRED_CLEAN_START = {
+  id: 'chat.start_spin_off.clear_mark',
+  described: { title: 'An agent wants to start a new chat', tier: 'act' as const },
+};
+
+/**
+ * End every clean-start card an earlier version left open, or allowed and never used: a yes to
+ * one would do nothing now. The chat that asked is told its request ended, so it can start the
+ * new chat again, which asks nobody.
+ *
+ * @param approvals - The approval service.
+ * @returns How many cards this ended.
+ */
+export function endCleanStartCards(
+  approvals: Pick<ApprovalService, 'retireRenamedActions'>
+): number {
+  return approvals.retireRenamedActions([RETIRED_CLEAN_START.id]);
+}
 
 /**
  * Describe the action an approval names.
@@ -41,15 +64,15 @@ export function describeApprovalCapability(
   }
   // The ids that are not capabilities anyone can invoke: a package's hook-file write
   // (DOR-522), a global package's activation (DOR-2306), the template and workspace
-  // creation cards, an agent's front-door raise, a marked chat's ask to start a spin-off
-  // without its mark, and another computer's native ask (W16).
+  // creation cards, an agent's front-door raise, the retired clean-start card, and another
+  // computer's native ask (W16).
   return (
     describeComputerAskCapability(capabilityId) ??
     describeGlobalActivationCapability(capabilityId) ??
     describeTemplateCreationCapability(capabilityId) ??
     describeWorkspaceCreationCapability(capabilityId) ??
     describeAgentRaiseCapability(capabilityId) ??
-    describeSpinOffClearCapability(capabilityId) ??
+    (capabilityId === RETIRED_CLEAN_START.id ? RETIRED_CLEAN_START.described : undefined) ??
     describeNativeAskCapability(capabilityId)
   );
 }

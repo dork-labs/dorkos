@@ -1,0 +1,61 @@
+/**
+ * The census of what a program's key may change: every capability that changes
+ * something, and is not a person's alone, has a stated answer in `KEY_WRITES`.
+ * A new one with no answer fails here, and is refused to every key until
+ * someone states one.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { extensionDomainName } from '@dorkos/shared/capabilities';
+import { composeCapabilityRegistryForDocs } from '../../../services/core/self-description/dorkos-registry.js';
+import { installProgramReach } from '../program-reach.js';
+import { KEY_WRITES, keyWriteAnswer, keyWritesOf } from '../key-writes.js';
+import { installPrograms, keyUser } from './program-fixture.js';
+
+const all = composeCapabilityRegistryForDocs().capabilities;
+/** A person's own capability refuses every key already (`person_only`). */
+const writes = all
+  .filter((capability) => capability.tier !== 'observe')
+  .filter((capability) => capability.surfaces.http?.audience !== 'person')
+  .map((capability) => capability.id);
+
+describe('what a key may change, census', () => {
+  it('answers every capability that changes something', () => {
+    expect(writes.length).toBeGreaterThan(100);
+    expect(writes.filter((id) => keyWriteAnswer(id) === undefined)).toEqual([]);
+  });
+
+  it('has no row for a capability that is gone', () => {
+    const ids = all.map((capability) => capability.id);
+    const used = (row: string) =>
+      ids.some((id) => (row.endsWith('.*') ? id.startsWith(row.slice(0, -1)) : id === row));
+    expect(Object.keys(KEY_WRITES).filter((row) => !used(row))).toEqual([]);
+  });
+});
+
+describe('a key', () => {
+  beforeEach(() => {
+    installPrograms([
+      { id: 'full', row: { reach: 'all', levelJson: '{"asks":"never","reach":"everything"}' } },
+      { id: 'unreadable', row: { reach: 'all', levelJson: '{"asks":"never"}' } },
+    ]);
+  });
+  afterEach(() => installProgramReach(null));
+
+  const codeFor = (user: Parameters<typeof keyWritesOf>[0]['user'], id: string) =>
+    keyWritesOf({ user })?.refusal(id, 'act')?.code;
+
+  it('is refused a tool with no stated answer, whatever its level', () => {
+    expect(codeFor(keyUser('full'), 'invented.change_it')).toBe('person_only');
+  });
+
+  it('is Read only when its level cannot be read or it has no record id', () => {
+    expect(codeFor(keyUser('unreadable'), 'operator.update_agent')).toBe('key_read_only');
+    expect(codeFor({ credential: 'api-key' }, 'operator.update_agent')).toBe('key_read_only');
+  });
+
+  it('meets its level on a mini app’s tool', () => {
+    const tool = `${extensionDomainName('northwind')}.send_order`;
+    expect(codeFor(keyUser('full'), tool)).toBeUndefined();
+    expect(codeFor(keyUser('no-level'), tool)).toBe('key_read_only');
+  });
+});

@@ -226,6 +226,12 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.turn_off_connection',
       // Turning one back on (DOR-4978) is held behind "Confirm it's you"; agents use relay_enable_adapter.
       'relay.turn_on_connection',
+      // Testing, adding and saving one, and the owner's confirm of its settings (DOR-4978).
+      'relay.test_connection',
+      'relay.add_connection',
+      'relay.save_connection',
+      'relay.confirm_connection_settings',
+      'relay.unconfirm_connection_settings',
       'relay_list_adapters',
       'relay_enable_adapter',
       'relay_disable_adapter',

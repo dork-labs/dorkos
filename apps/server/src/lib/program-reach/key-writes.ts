@@ -1,0 +1,346 @@
+/**
+ * What a program's key may change through a DorkOS tool, by the level its owner
+ * set (spec `send-to-an-agent` §7.3).
+ *
+ * | Level         | A tool that changes something                                      |
+ * | ------------- | ------------------------------------------------------------------ |
+ * | Read only     | refused; also a key with no level, or one that cannot be read      |
+ * | Ask first     | a person is asked, each time                                       |
+ * | Act           | a person is asked for a destructive one, or new agent instructions |
+ * | Full autonomy | runs, by the same permission gate as any caller                    |
+ *
+ * It holds on the outside `/mcp` server and on `POST /api/capabilities/{id}/invoke`,
+ * with one exception there: the command line's saved key, used at this computer,
+ * works as its owner's own command line and is refused only what no key may do.
+ * A capability's own REST path keeps its own bars.
+ *
+ * {@link KEY_WRITES} holds the answer for every capability that changes
+ * something and is not a person's alone. One with no answer is refused to every
+ * key, and the census (`__tests__/key-writes-census.test.ts`) fails until
+ * someone states one. The rule only tightens: the permission gate still runs.
+ *
+ * It asks who is calling. A live agent has its own level, so no rule is made for one.
+ *
+ * @module lib/program-reach/key-writes
+ */
+import { isExtensionCapabilityId, type CapabilityTier } from '@dorkos/shared/capabilities';
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { namedInstructionFields } from '../../services/core/operator/agent-file-inputs.js';
+import { LOWEST_LEVEL, isSavedKey, programTurnOf } from './program-reach.js';
+
+/**
+ * A capability's answer for a program's key.
+ *
+ * - `level`: the table above.
+ * - `person`: never a key, whatever its level.
+ * - `own`: the capability holds the key to a rule of its own.
+ * - `reads`: its tier says `act`, but it changes nothing.
+ * - `narrows`: it only closes a way in, so every key may, whatever its level.
+ */
+type KeyWriteAnswer = 'level' | 'person' | 'own' | 'reads' | 'narrows';
+
+/** The capabilities a key runs by its level. */
+const BY_LEVEL = [
+  'agent.pause',
+  'agent.resume',
+  'agents.create_agent',
+  'approvals.withdraw',
+  'chat.send',
+  'chat.start_spin_off',
+  'chat.stop',
+  'config.set_default_agent',
+  'config.update',
+  'connectors.approve_request',
+  'connectors.cancel_held_action',
+  'connectors.execute_destructive',
+  'connectors.execute_write',
+  'connectors.narrow_agent_access',
+  'connectors.narrow_own_access',
+  'connectors.request_connection',
+  'connectors.undo_access_change',
+  'diff.revert',
+  'errors.report',
+  'extensions.create_extension',
+  'extensions.follow_folder',
+  'extensions.init_server',
+  'extensions.reload_extensions',
+  'extensions.rescan',
+  'extensions.test_extension',
+  'files.copy',
+  'heartbeat.end_beat',
+  'local_browser.act',
+  'local_browser.ask_person',
+  'marketplace.check_files',
+  'marketplace.clear_cache',
+  'marketplace.create_package',
+  'marketplace.create_source_refresh',
+  'marketplace.install',
+  'marketplace.link',
+  'marketplace.prune_cache',
+  'marketplace.review_held_back',
+  'marketplace.uninstall',
+  'marketplace.update',
+  'mcp.add',
+  'mcp.disable',
+  'mcp.enable',
+  'mcp.import',
+  'mcp.poll_signin',
+  'mcp.remove',
+  'mcp.set_client',
+  'mcp.signin',
+  'mcp.test',
+  'mcp.update',
+  'memory.write',
+  'mesh.deny_path',
+  'mesh.discover_agents',
+  'mesh.register_folder',
+  'mesh.unregister_agent',
+  'notifications.mark_all_read',
+  'notifications.mark_read',
+  'operator.config_patch',
+  'operator.sidebar_add_to_group',
+  'operator.sidebar_remove_from_group',
+  'operator.update_agent',
+  'operator.update_agent_boundaries',
+  'operator.update_agent_config',
+  'operator.update_agent_execution',
+  'page.list_add',
+  'page.new_password',
+  'page.publish',
+  'page.share_link',
+  'page.share_password',
+  'page.take_down',
+  'page.unshare',
+  'page.update',
+  'permissions.change',
+  'permissions.request_access',
+  'profile.link_identity',
+  'profile.remove_photo',
+  'profile.unlink_identity',
+  'profile.update',
+  'push.remove_subscription',
+  'push.save_subscription',
+  'read-cursors.advance',
+  'relay.add_connection',
+  'relay.add_mailbox',
+  'relay.block_unclaimed_chat',
+  'relay.create_binding',
+  'relay.delete_binding',
+  'relay.disable_adapter',
+  'relay.enable_adapter',
+  'relay.ignore_unclaimed_chat',
+  'relay.leave_unclaimed_chat',
+  'relay.notify_user',
+  'relay.reload_adapters',
+  'relay.reload_connections',
+  'relay.save_connection',
+  'relay.test_connection',
+  'relay.turn_off_connection',
+  'relay.turn_on_connection',
+  'relay.update_binding',
+  'runs.clear_turn_usage',
+  'runtime-control.cancel',
+  'runtime-control.prepare',
+  'runtime-control.release',
+  'runtimes.probe_account_usage',
+  'runtimes.set_max_agent_chats',
+  'session.compact',
+  'sessions.report_stream_health',
+  'tasks.create_task',
+  'tasks.delete_task',
+  'tasks.update_task',
+  'templates.create',
+  'templates.delete',
+  'terminal.close',
+  'todo_promises.add',
+  'todo_promises.update',
+  'todos.add',
+  'todos.run_again',
+  'todos.update',
+  'ui.approve_doc_route',
+  'ui.click',
+  'ui.configure_doc_channel',
+  'ui.control',
+  'ui.patch_canvas_state',
+  'ui.press',
+  'ui.record_start',
+  'ui.record_stop',
+  'ui.revoke_doc_route',
+  'ui.screenshot',
+  'ui.scroll',
+  'ui.send_canvas_event',
+  'ui.type',
+  'wakes.cancel',
+  'work-claims.claim',
+  'work-claims.release',
+  'work-graph.record-pr',
+  'work-queue.configure',
+] as const;
+
+/**
+ * The answer for each capability that changes something, by id, or by
+ * `<domain>.*` for a whole domain. An id wins.
+ *
+ * @internal Exported for testing.
+ */
+export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
+  // A room shows who wrote each thing, and a key has no name there. The room
+  // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
+  'rooms.*': 'person',
+  ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
+  // Only a program may call these, and only for its own claims.
+  'work-claims.create_program_claim': 'own',
+  'work-claims.delete_program_claim': 'own',
+  // Closing a way in is open to every caller, and asks nobody.
+  'remote-access.close': 'narrows',
+  'tunnel.close_tunnel': 'narrows',
+  'work-queue.read_agent': 'reads',
+  'workbench.check_port': 'reads',
+  'workspaces.read_ports': 'reads',
+};
+
+/** A tool call a key may not make, as the tool error it answers. */
+interface KeyRefusal {
+  /** A sentence for the caller. */
+  readonly error: string;
+  /** `key_read_only`, or `person_only` for what no key may do. */
+  readonly code: 'key_read_only' | 'person_only';
+}
+
+/** One capability call, as the rule reads it. */
+interface KeyCall {
+  /** The capability's id. */
+  readonly id: string;
+  /** The tier the call is decided at. */
+  readonly tier: CapabilityTier;
+  /** The call's parsed input. */
+  readonly input: unknown;
+}
+
+/** What one key may change, as the door that verified it built it. */
+export interface KeyWrites {
+  /** Why the key may not run this capability, or `undefined` when it may. */
+  refusal(id: string, tier: CapabilityTier): KeyRefusal | undefined;
+  /** Whether a person is asked before the key makes this call. */
+  asks(call: KeyCall): boolean;
+}
+
+const READ_ONLY: KeyRefusal = {
+  error:
+    'This key is Read only, so it can’t change anything. Its owner can raise its level in ' +
+    'DorkOS: Settings → Login & security → Programs.',
+  code: 'key_read_only',
+};
+
+const PERSON_ONLY: KeyRefusal = {
+  error: 'A key can’t do this, whatever its level. Do it in the DorkOS app.',
+  code: 'person_only',
+};
+
+/**
+ * The Read only refusal's entry in the HTTP doors' table (`routes/capability-refusals.ts`),
+ * keyed by tool code.
+ */
+export const KEY_WRITE_TOOL_REFUSALS = {
+  KEY_READ_ONLY: { code: 'forbidden', detail: READ_ONLY.error },
+} as const;
+
+/** What a key reads for what no key may do: the HTTP doors say it as it is. */
+export const KEY_PERSON_ONLY_SENTENCE = PERSON_ONLY.error;
+
+/**
+ * The stated answer for a capability, or `undefined` for one without.
+ *
+ * @param id - The capability's id.
+ *
+ * @internal Exported for testing.
+ */
+export function keyWriteAnswer(id: string): KeyWriteAnswer | undefined {
+  // A mini app's tools share one answer: DorkOS can't know what each one does.
+  if (isExtensionCapabilityId(id)) return 'level';
+  if (Object.hasOwn(KEY_WRITES, id)) return KEY_WRITES[id];
+  const domain = `${id.split('.')[0]}.*`;
+  return Object.hasOwn(KEY_WRITES, domain) ? KEY_WRITES[domain] : undefined;
+}
+
+/** Whether a call only reads: an `observe` capability, unless it has a row of its own. */
+function onlyReads(id: string, tier: CapabilityTier): boolean {
+  return tier === 'observe' && !Object.hasOwn(KEY_WRITES, id);
+}
+
+/** Who a door's credential check resolved. */
+interface KeyCallerFacts {
+  /** The agent its token resolved to, if any. */
+  readonly identity?: { readonly inactive?: unknown };
+  /** The session gate's user. */
+  readonly user?: { readonly credential?: string; readonly credentialId?: string | undefined };
+}
+
+/** The verified key behind a call with no live agent, or `undefined` when there is none. */
+function keyBehind({ identity, user }: KeyCallerFacts): { readonly id?: string } | undefined {
+  if (identity !== undefined && identity.inactive === undefined) return undefined;
+  if (user?.credential !== 'api-key') return undefined;
+  return user.credentialId ? { id: user.credentialId } : {};
+}
+
+/** The rule for a key at the level `level` answers. */
+function byLevel(level: () => TurnPermissionLevel): KeyWrites {
+  return {
+    refusal(id, tier) {
+      if (onlyReads(id, tier)) return undefined;
+      const answer = keyWriteAnswer(id);
+      if (answer === undefined || answer === 'person') return PERSON_ONLY;
+      return answer === 'level' && level().reach === 'read' ? READ_ONLY : undefined;
+    },
+    asks({ id, tier, input }) {
+      // The one read with a row, a request for access, asks a person itself.
+      if (tier === 'observe' || keyWriteAnswer(id) !== 'level') return false;
+      const { asks } = level();
+      if (asks !== 'when-risky') return asks === 'always';
+      return tier === 'destructive' || rewritesInstructions(id, input);
+    },
+  };
+}
+
+/** Whether a call changes the words an agent runs on. */
+function rewritesInstructions(id: string, input: unknown): boolean {
+  return id === 'operator.update_agent' && namedInstructionFields(input).length > 0;
+}
+
+/** The rule for the command line's saved key at this computer. */
+const SAVED_KEY_HERE: KeyWrites = {
+  refusal: (id, tier) =>
+    !onlyReads(id, tier) && keyWriteAnswer(id) === 'person' ? PERSON_ONLY : undefined,
+  asks: () => false,
+};
+
+/**
+ * The rule for a key, or `undefined` for any other caller. The level is read on
+ * each question, so a change holds at once.
+ *
+ * @param caller - Who the door's credential check resolved.
+ */
+export function keyWritesOf(caller: KeyCallerFacts): KeyWrites | undefined {
+  const key = keyBehind(caller);
+  if (!key) return undefined;
+  const { id } = key;
+  // A key with no record id has no level to read, so it is Read only.
+  return byLevel(() => (id === undefined ? LOWEST_LEVEL : programTurnOf(id).bound));
+}
+
+/**
+ * The rule for a key on `POST /api/capabilities/{id}/invoke`: {@link keyWritesOf},
+ * but the command line's saved key at this computer is refused only what no key
+ * may do. A key the server can't tell is the saved one is any other key.
+ *
+ * @param caller - Who the session gate resolved.
+ * @param atThisComputer - Whether the request came from this computer (`isAtThisComputer`).
+ */
+export async function invokeKeyWritesOf(
+  caller: KeyCallerFacts,
+  atThisComputer: () => boolean
+): Promise<KeyWrites | undefined> {
+  const id = keyBehind(caller)?.id;
+  if (id !== undefined && atThisComputer() && (await isSavedKey(id))) return SAVED_KEY_HERE;
+  return keyWritesOf(caller);
+}

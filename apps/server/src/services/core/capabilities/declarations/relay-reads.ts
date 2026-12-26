@@ -45,4 +45,11 @@ export const RELAY_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.turn_on_connection': 'local',
   'relay.list_connection_events': 'outside',
   'relay.list_connection_chats': 'outside',
+  // Adding, saving and confirming a connection answer `{ ok }` (DOR-4978). A test answers what
+  // the platform said back: its own error text and the bot name it gave.
+  'relay.test_connection': 'outside',
+  'relay.add_connection': 'local',
+  'relay.save_connection': 'local',
+  'relay.confirm_connection_settings': 'local',
+  'relay.unconfirm_connection_settings': 'local',
 };

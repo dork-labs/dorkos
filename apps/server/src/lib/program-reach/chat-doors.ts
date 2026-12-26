@@ -20,6 +20,8 @@
  * @module lib/program-reach/chat-doors
  */
 
+import { isExtensionCapabilityId } from '@dorkos/shared/capabilities';
+
 /** A door's answer for a seat-bound caller. */
 type ChatDoorAnswer = 'seat' | 'person';
 
@@ -91,6 +93,23 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'ALL /api/extensions/:id/prefs', answer: 'person' },
   { door: 'ALL /api/agent-instructions', answer: 'person' },
   { door: 'ALL /api/agents/:id/instructions', answer: 'person' },
+  { door: 'PATCH /api/agents/current', answer: 'person' },
+  { door: 'PATCH /api/mesh/agents/:id', answer: 'person' },
+  // A mini app's own routes, and the rooms the person picked for it.
+  { door: 'ALL /api/ext/*', answer: 'person' },
+  { door: 'ALL /api/extensions/:id/room-access', answer: 'person' },
+  // What the person set in a mini app, read or written.
+  { door: 'ALL /api/extensions/:id/settings/*', answer: 'person' },
+  { door: 'ALL /api/extensions/:id/project-settings', answer: 'person' },
+  { door: 'ALL /api/extensions/:id/secrets/*', answer: 'person' },
+  // A report the person sends, which may carry a chat.
+  { door: 'POST /api/feedback', answer: 'person' },
+  // An action held for the person to stop.
+  { door: 'DELETE /api/connectors/holds/:holdId', answer: 'person' },
+  // Running this computer's server, and installing programs on it.
+  { door: 'ALL /api/admin/*', answer: 'person' },
+  { door: 'POST /api/runtimes/:type/provision', answer: 'person' },
+  { door: 'POST /api/runtimes/opencode/ollama/*', answer: 'person' },
   // Traces of every chat, and the history of what was allowed in them.
   { door: 'ALL /api/debug/*', answer: 'person' },
   { door: 'ALL /api/permissions/history', answer: 'person' },
@@ -114,6 +133,10 @@ export const PERSON_DOORS: readonly ChatDoor[] = [
   { door: 'ALL /api/git/*', answer: 'person' },
   { door: 'ALL /api/directory', answer: 'person' },
   { door: 'ALL /api/directory/*', answer: 'person' },
+  { door: 'POST /api/agents/lookups', answer: 'person' },
+  { door: 'ALL /api/discovery/*', answer: 'person' },
+  { door: 'POST /api/harness/syncs', answer: 'person' },
+  { door: 'POST /api/harness/adopt', answer: 'person' },
   { door: 'ALL /api/projects', answer: 'person' },
   { door: 'ALL /api/projects/*', answer: 'person' },
   { door: 'ALL /api/workspaces', answer: 'person' },
@@ -252,8 +275,20 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'team.member_rooms': 'person',
   'cloud.check_move_room': 'person',
   'cloud.get_move': 'person',
+  // What the person set in a mini app, as its routes are.
+  'extensions.list_settings': 'person',
+  'extensions.get_project_settings': 'person',
+  'extensions.list_secrets': 'person',
   // A mini app's open decisions are the person's Inbox, with the chat each came from.
   'extensions.list_decisions': 'person',
+  // What an agent is told every turn: its files and its persona.
+  'agent.current': 'person',
+  'agent.migrate_persona': 'person',
+  'operator.update_agent': 'person',
+  'operator.get_agent': 'person',
+  'operator.update_agent_boundaries': 'person',
+  'operator.update_agent_config': 'person',
+  'operator.update_agent_execution': 'person',
   'permissions.view_outside_text': 'person',
   'permissions.view_agent_outside_text': 'person',
   'work-graph.record-pr': 'person',
@@ -348,8 +383,8 @@ export const NOT_CHAT_DOMAINS: Readonly<Record<string, string>> = {
 
 /**
  * How a seat-bound caller meets a capability: its row, else open when it is a
- * program's own door, else its domain's person answer, else `undefined` (no
- * chat door).
+ * program's own door, else the person's for a mini app's tool, else its
+ * domain's person answer, else `undefined` (no chat door).
  *
  * @param capabilityId - The capability.
  */
@@ -357,6 +392,8 @@ export function chatCapabilityAnswer(capabilityId: string): ChatCapabilityAnswer
   const row = CHAT_CAPABILITIES[capabilityId];
   if (row !== undefined) return row;
   if (PROGRAM_CAPABILITIES[capabilityId] !== undefined) return undefined;
+  // A mini app's tools do what its routes do (`ALL /api/ext/*`).
+  if (isExtensionCapabilityId(capabilityId)) return 'person';
   const domain = capabilityId.split('.')[0]!;
   return PERSON_DOMAINS[domain] === undefined ? undefined : 'person';
 }

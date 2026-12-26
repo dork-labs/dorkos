@@ -143,7 +143,14 @@ const listAccessChangesCapability = defineCapability({
   areaNote: PERSON_ONLY_NOTE,
   input: ConnectorAccessChangeListQuerySchema,
   output: ConnectorAccessChangeListSchema,
-  surfaces: { http: { method: 'get', path: '/api/connectors/access-changes', ...OWNER_BAR } },
+  surfaces: {
+    http: {
+      method: 'get',
+      path: '/api/connectors/access-changes',
+      stability: 'stable',
+      ...OWNER_BAR,
+    },
+  },
   invoke: async (deps, query, context) =>
     ConnectorAccessChangeListSchema.parse(
       accessDepsOf(deps).ledger.page(ownerOf(context), query, invalidCursor)
@@ -163,7 +170,12 @@ const getAccessChangeCapability = defineCapability({
   input: z.object({ changeId: z.string().min(1).describe('The change’s id.') }),
   output: ConnectorAccessChangeSchema,
   surfaces: {
-    http: { method: 'get', path: '/api/connectors/access-changes/{changeId}', ...OWNER_BAR },
+    http: {
+      method: 'get',
+      path: '/api/connectors/access-changes/{changeId}',
+      stability: 'stable',
+      ...OWNER_BAR,
+    },
   },
   invoke: async (deps, { changeId }, context) => {
     const change = accessDepsOf(deps).ledger.find(ownerOf(context), changeId);
@@ -188,6 +200,7 @@ const getWritesBackCapability = defineCapability({
     http: {
       method: 'get',
       path: '/api/connectors/connections/{connectionId}/writes-back',
+      stability: 'stable',
       ...OWNER_BAR,
     },
   },
@@ -219,7 +232,14 @@ const listMiniAppAccessCapability = defineCapability({
   areaNote: PERSON_ONLY_NOTE,
   input: z.object({}),
   output: MiniAppAccessListSchema,
-  surfaces: { http: { method: 'get', path: '/api/connectors/mini-app-access', ...OWNER_BAR } },
+  surfaces: {
+    http: {
+      method: 'get',
+      path: '/api/connectors/mini-app-access',
+      stability: 'stable',
+      ...OWNER_BAR,
+    },
+  },
   invoke: async (deps, _input, context) => {
     ownerOf(context);
     return accessDepsOf(deps).miniAppAccess()?.list() ?? { waiting: [], allowed: [] };
@@ -242,6 +262,7 @@ const revokeMiniAppAccessCapability = defineCapability({
     http: {
       method: 'delete',
       path: '/api/connectors/mini-app-access/{approvalId}',
+      stability: 'stable',
       ...OWNER_BAR,
     },
   },
@@ -283,6 +304,7 @@ const setChatConnectionCapability = defineCapability({
     http: {
       method: 'put',
       path: '/api/connectors/sessions/{sessionId}/connections/{connectionId}',
+      stability: 'stable',
       ...OWNER_BAR,
     },
   },

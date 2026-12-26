@@ -6,7 +6,7 @@
  * (`lib/instance-id.ts`). The install id also salts agent ids, owns this
  * computer's connections and names the owner in the audit log, so it must never
  * change. This one can: "Forget this install" in Settings › Privacy & data gives
- * it a new value and asks dorkos.ai to delete what was sent under the old one.
+ * it a new value and asks for what was sent under the old one to be deleted.
  *
  * The first time it is needed, it is seeded from the install id, so usage data
  * already sent keeps one id. A marker file records that seeding happened, and
@@ -27,6 +27,13 @@ const TELEMETRY_ID_FILENAME = 'telemetry-id';
 /** File name (under dorkHome) whose presence says the id was seeded once. */
 const TELEMETRY_ID_SEEDED_MARKER = 'telemetry-id.seeded';
 
+/**
+ * File name (under dorkHome) holding a new id a forget got ready but doesn't use
+ * yet. Never read back: if the app stops partway, the old id is still the one in
+ * use, and the next forget overwrites this.
+ */
+const TELEMETRY_ID_STAGED_FILENAME = 'telemetry-id.next';
+
 /** Called with the new id whenever the usage-data id changes. */
 export type TelemetryIdListener = (id: string) => void;
 
@@ -36,6 +43,10 @@ const TELEMETRY_SEND_SETTLE_MS = 5_000;
 const cache = new Map<string, string>();
 const listeners = new Set<TelemetryIdListener>();
 const inFlight = new Set<Promise<unknown>>();
+// Ids a forget replaced: no send may start under one again.
+const retired = new Set<string>();
+// While set, sends wait: a forget is asking whether the id may change.
+let sendsHeld: Promise<void> | null = null;
 let processOnlyId: string | undefined;
 // Bumped on every change, so a read that started before one never caches the old id.
 let generation = 0;
@@ -127,13 +138,33 @@ export async function getOrCreateTelemetryId(dorkHome: string): Promise<string> 
  * @param send - The send under way.
  * @returns The same send.
  */
-export function trackTelemetrySend<T>(send: Promise<T>): Promise<T> {
+function trackTelemetrySend<T>(send: Promise<T>): Promise<T> {
   inFlight.add(send);
   void send.then(
     () => inFlight.delete(send),
     () => inFlight.delete(send)
   );
   return send;
+}
+
+/** Wait until no forget holds sends back. Read live consent after it, not before. */
+export async function telemetrySendsOpen(): Promise<void> {
+  while (sendsHeld) await sendsHeld;
+}
+
+/**
+ * Start one send that carries the usage-data id: at once, or once a forget
+ * holding sends back has its answer. If that forget replaced the id, the send
+ * is dropped instead, so nothing leaves under a forgotten id.
+ *
+ * @param id - The usage-data id the payload carries.
+ * @param send - Starts the send.
+ */
+export async function sendUnderTelemetryId(id: string, send: () => Promise<void>): Promise<void> {
+  // Not `telemetrySendsOpen()`: no gap may open between the last check and the send.
+  while (sendsHeld) await sendsHeld;
+  if (retired.has(id)) return;
+  await trackTelemetrySend(send());
 }
 
 /** Wait for every tracked send, at most {@link TELEMETRY_SEND_SETTLE_MS}. */
@@ -168,9 +199,73 @@ export async function rotateTelemetryId(
   const current = randomUUID();
   await writeId(dorkHome, current);
   await fs.writeFile(path.join(dorkHome, TELEMETRY_ID_SEEDED_MARKER), '', 'utf8');
+  retired.add(previous);
   setCurrent(dorkHome, current);
   await settleTelemetrySends();
   return { previous, current };
+}
+
+/** A new usage-data id, on disk but not in use yet ({@link stageTelemetryIdChange}). */
+export interface StagedTelemetryIdChange {
+  /** The id in use until {@link commit}. */
+  readonly previous: string;
+  /** Put the new id in use: work queued under the old one is dropped, and sends start again. */
+  commit(): Promise<void>;
+  /** Keep the old id: sends start again, and nothing queued is lost. */
+  cancel(): Promise<void>;
+}
+
+/**
+ * Get a new usage-data id ready without using it yet, for a forget that may
+ * only change the id once it is accepted (DOR-5797). Until the caller commits
+ * or cancels, every usage-data send waits; ones already under way are waited for
+ * first. Feedback a person sends doesn't wait: a forget never deletes it.
+ * The new id is written to disk here, so a full disk fails before anyone is
+ * asked to delete anything.
+ *
+ * The desktop shell and the CLI send crash reports on their own and don't
+ * wait: one sent before the commit carries the old id.
+ *
+ * @param dorkHome - The resolved dorkHome path.
+ */
+export async function stageTelemetryIdChange(dorkHome: string): Promise<StagedTelemetryIdChange> {
+  const previous = await getOrCreateTelemetryId(dorkHome);
+  const current = randomUUID();
+  const idPath = path.join(dorkHome, TELEMETRY_ID_FILENAME);
+  const staged = path.join(dorkHome, TELEMETRY_ID_STAGED_FILENAME);
+  try {
+    await fs.writeFile(staged, current, 'utf8');
+    await fs.writeFile(path.join(dorkHome, TELEMETRY_ID_SEEDED_MARKER), '', 'utf8');
+  } catch (err) {
+    await fs.rm(staged, { force: true }).catch(() => {});
+    throw err;
+  }
+  let release!: () => void;
+  sendsHeld = new Promise((resolve) => {
+    release = () => {
+      sendsHeld = null;
+      resolve();
+    };
+  });
+  await settleTelemetrySends();
+  return {
+    previous,
+    async commit() {
+      try {
+        await fs.rename(staged, idPath);
+      } catch {
+        // The old id must not come back at the next start: with no file, a new one is made.
+        await fs.rm(idPath, { force: true }).catch(() => {});
+      }
+      retired.add(previous);
+      setCurrent(dorkHome, current);
+      release();
+    },
+    async cancel() {
+      release();
+      await fs.rm(staged, { force: true }).catch(() => {});
+    },
+  };
 }
 
 /**
@@ -182,6 +277,7 @@ export async function rotateTelemetryId(
  */
 export async function restoreTelemetryId(dorkHome: string, id: string): Promise<void> {
   await writeId(dorkHome, id);
+  retired.delete(id);
   setCurrent(dorkHome, id);
 }
 
@@ -259,7 +355,7 @@ export async function noteLinkCarriesNoTelemetryId(dorkHome: string): Promise<vo
  * ({@link markTelemetryIdLinked}) and a hold pending on it lifts
  * ({@link releaseAccountLinkHoldOnLink}). With none, the new account got no id,
  * so an older link's marker stops counting; its id stays on the sent list, so
- * "Forget this install" stays off for it. Server and CLI both call it at the
+ * "Forget this install" never asks dorkos.ai about it. Server and CLI both call it at the
  * key save.
  *
  * @param dorkHome - The resolved dorkHome path.
@@ -285,7 +381,8 @@ const HOLD_PENDING = 'pending';
 
 /**
  * Hold usage events back from joining the account until the next account link
- * (DOR-5723). The owner's door writes it when it turns the account link on: the
+ * (DOR-5723). A forget on a linked computer writes it for the new id (DOR-5797),
+ * and the owner's door writes it when it turns the account link on: the
  * yes only records the choice, so a computer already linked must not start
  * joining events to the account before a link runs again. A link that
  * carries the id marks it pending ({@link noteLinkCarriesTelemetryId}), and only
@@ -321,8 +418,8 @@ async function releaseAccountLinkHoldOnLink(dorkHome: string): Promise<void> {
 
 /**
  * Whether the usage-data id in use now was ever handed to an account link,
- * completed or not: "Forget this install" stays off for it, since dorkos.ai
- * may have merged it into an account.
+ * completed or not: "Forget this install" asks the account about it, never
+ * dorkos.ai, which may have merged it into an account.
  *
  * @param dorkHome - The resolved dorkHome path.
  */
@@ -383,5 +480,7 @@ export function resetTelemetryIdForTests(): void {
   cache.clear();
   listeners.clear();
   inFlight.clear();
+  retired.clear();
+  sendsHeld = null;
   processOnlyId = undefined;
 }

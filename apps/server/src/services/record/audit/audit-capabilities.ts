@@ -114,8 +114,8 @@ function requireAuditDeps(deps: CapabilityDeps): AuditDeps {
  * context's `seatScope`) reads only the chats seated under it. An identified agent reads as itself. A call that presented an agent token
  * nobody could resolve, or an in-session call with no identity, is an agent
  * we cannot name: it reads as `unidentified`, which sees what any agent sees
- * and nothing private. Everything else (the app, a person's own API key or the
- * owner's local token over `/mcp`) is the owner of this one-person install.
+ * and nothing private. Everything else (the app, or a person's own API key
+ * with `all` reach) is the owner of this one-person install.
  *
  * @param audit - The audit deps, for naming the agent.
  * @param context - The invocation context.

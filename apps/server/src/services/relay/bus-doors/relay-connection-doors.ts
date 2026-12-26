@@ -1,5 +1,7 @@
 /**
- * Five chat-connection doors the mount serves on `/api/relay/adapters` (DOR-4978):
+ * The chat-connection doors the mount serves on `/api/relay/adapters` (DOR-4978): these five,
+ * and testing, adding and saving a connection and confirming its settings
+ * (`relay-connection-writes.ts`).
  *
  * | Capability                     | Path                                        |
  * | ------------------------------ | ------------------------------------------- |
@@ -9,7 +11,7 @@
  * | `relay.list_connection_events` | `GET /api/relay/adapters/{id}/events`       |
  * | `relay.list_connection_chats`  | `GET /api/relay/adapters/{id}/chats`        |
  *
- * Apart from turning one back on, none of the hand routes asked who was
+ * Apart from turning one back on, none of these five hand routes asked who was
  * calling, so none is person-only and none has a permission area: an agent or
  * a key reaches them as before, now
  * also through `dorkos call`, and gets no MCP tool for them (the agent tools
@@ -43,6 +45,7 @@ import {
   tracesOf,
 } from './relay-bus-deps.js';
 import { turnOnConnectionCapability } from './relay-connection-turn-on.js';
+import { RELAY_CONNECTION_WRITES } from './relay-connection-writes.js';
 
 /** The chat-connection manager the hand routes held. */
 const managerOf = (deps: CapabilityDeps) => relayConnectionDoorDepsOf(deps).adapterManager;
@@ -214,5 +217,6 @@ export const relayConnectionDoorsDomain: CapabilityDomain = {
     turnOnConnectionCapability,
     listConnectionEventsCapability,
     listConnectionChatsCapability,
+    ...RELAY_CONNECTION_WRITES,
   ],
 };

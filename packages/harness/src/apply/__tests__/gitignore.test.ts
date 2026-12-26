@@ -8,11 +8,19 @@
  * in a person's repo. The second drives `missingGitignoreLines` against real
  * staged trees, because "is this covered" is a question about a file on disk.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   appendGitignoreLines,
   canonicalLayerIgnoredBy,
@@ -28,6 +36,7 @@ let checkout = '';
 let dorkHome = '';
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const d of [checkout, dorkHome]) if (d) rmSync(d, { recursive: true, force: true });
   repo = '';
   checkout = '';
@@ -121,9 +130,9 @@ function plan(): ReturnType<typeof project> {
  * points at a personal ignore file (`~/.config/git/ignore` by default) whose
  * lines apply to every repository on the machine. A contributor who ignores
  * `.claude/` there would watch these cases go red for a rule that is not in any
- * fixture — so both config files are pointed at `/dev/null` and the comparison
- * is against the `.gitignore` files the case actually wrote, which is what the
- * engine reads (DOR-1957 review).
+ * fixture — so both config files and the folder the default personal file lives
+ * in are pointed at `/dev/null`, and the comparison is against the files the case
+ * actually wrote (DOR-1957 review).
  */
 const SEALED_GIT_ENV = {
   // The environment of a CHILD PROCESS, not this package's configuration: git
@@ -132,6 +141,7 @@ const SEALED_GIT_ENV = {
   ...process.env,
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_SYSTEM: '/dev/null',
+  XDG_CONFIG_HOME: '/dev/null',
 };
 
 /**
@@ -453,4 +463,245 @@ describe('canonicalLayerIgnoredBy', () => {
       }
     }
   );
+});
+
+/**
+ * Git reads two more files of rules than the `.gitignore`s, and the audit used
+ * to read neither: it told people to add lines to a tracked file for paths git
+ * already ignored (DOR-2063). Every case here is checked against git's own
+ * answer, in the same settings the engine reads.
+ */
+describe.skipIf(!hasGit())('the ignore files outside the project', () => {
+  /** Every line the plugin stage needs, so an empty answer means all were read. */
+  const ALL = '.dork/plugins/\n.agents/skills/*__*\n.claude/skills/*__*\n';
+  const LINK = '.claude/skills/acme__greet';
+
+  /** Stage a project in a real repository, so git can be asked too. */
+  function stageRealRepo(opts: StageOptions = {}): void {
+    stageRepo({ ...opts, plugin: true, git: false });
+    git(checkout, 'init', '-q');
+  }
+
+  function git(cwd: string, ...args: string[]): void {
+    execFileSync('git', args, { cwd, stdio: 'ignore' });
+  }
+
+  /** git's verdict in this process's own settings, which the case has set. */
+  function gitIgnores(path: string): boolean {
+    try {
+      git(repo, 'check-ignore', '-q', '--', path);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Make `body` the personal ignore file, at git's default place for it. */
+  function stagePersonalIgnore(body: string): void {
+    const config = join(dorkHome, 'config');
+    writeFileAt(join(config, 'git', 'ignore'), body);
+    vi.stubEnv('XDG_CONFIG_HOME', config);
+  }
+
+  it('AP-09: honours `.git/info/exclude`', () => {
+    stageRealRepo();
+    expect(missingGitignoreLines(repo, plan())).not.toEqual([]);
+
+    writeFileAt(join(checkout, '.git', 'info', 'exclude'), ALL);
+
+    expect(gitIgnores(LINK)).toBe(true);
+    expect(missingGitignoreLines(repo, plan())).toEqual([]);
+  });
+
+  it('AP-09: honours the shared `info/exclude` from inside a linked worktree', () => {
+    stageRealRepo();
+    const main = join(dorkHome, 'main');
+    mkdirSync(main);
+    git(main, 'init', '-q');
+    git(
+      main,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.com',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'x'
+    );
+    const linked = join(dorkHome, 'linked');
+    git(main, 'worktree', 'add', '-q', linked);
+    // The staged project, standing in the linked worktree.
+    rmSync(join(checkout, '.git'), { recursive: true });
+    writeFileSync(join(checkout, '.git'), readFileSync(join(linked, '.git'), 'utf8'));
+    expect(missingGitignoreLines(repo, plan())).not.toEqual([]);
+
+    writeFileAt(join(main, '.git', 'info', 'exclude'), ALL);
+
+    expect(gitIgnores(LINK)).toBe(true);
+    expect(missingGitignoreLines(repo, plan())).toEqual([]);
+  });
+
+  it('AP-09: honours the personal ignore file at its default place', () => {
+    stageRealRepo();
+    stagePersonalIgnore(ALL);
+
+    expect(gitIgnores(LINK)).toBe(true);
+    expect(missingGitignoreLines(repo, plan())).toEqual([]);
+  });
+
+  it('AP-09: honours a `core.excludesFile` set in the global settings', () => {
+    stageRealRepo();
+    // The default file is not read once the setting names another.
+    stagePersonalIgnore('.agents/\n');
+    const mine = join(dorkHome, 'my-ignores');
+    writeFileSync(mine, ALL);
+    const settings = join(dorkHome, 'gitconfig');
+    execFileSync('git', ['config', '--file', settings, 'core.excludesFile', mine]);
+    vi.stubEnv('GIT_CONFIG_GLOBAL', settings);
+
+    expect(gitIgnores(LINK)).toBe(true);
+    expect(missingGitignoreLines(repo, plan())).toEqual([]);
+    expect(gitIgnores('.agents/harness.manifest.json')).toBe(false);
+    expect(canonicalLayerIgnoredBy(repo)).toBeUndefined();
+  });
+
+  it('AP-09: honours a `core.excludesFile` the repository sets, relative to its root', () => {
+    stageRealRepo({ nest: 'packages/app' });
+    writeFileSync(join(checkout, 'team-ignores'), ALL.replace(/^/gm, '**/').replace(/\*\*\/$/, ''));
+    git(checkout, 'config', 'core.excludesFile', 'team-ignores');
+
+    expect(gitIgnores(LINK)).toBe(true);
+    expect(missingGitignoreLines(repo, plan())).toEqual([]);
+  });
+
+  it('AP-09: reads no personal file when the setting is empty', () => {
+    stageRealRepo();
+    stagePersonalIgnore(ALL);
+    git(checkout, 'config', 'core.excludesFile', '');
+
+    expect(gitIgnores(LINK)).toBe(false);
+    expect(missingGitignoreLines(repo, plan())).not.toEqual([]);
+  });
+
+  it('AP-09: honours a `core.excludesFile` set for one linked worktree', () => {
+    stageRealRepo();
+    git(checkout, 'config', 'extensions.worktreeConfig', 'true');
+    writeFileSync(join(checkout, 'mine'), ALL);
+    git(checkout, 'config', '--worktree', 'core.excludesFile', 'mine');
+
+    expect(gitIgnores(LINK)).toBe(true);
+    expect(missingGitignoreLines(repo, plan())).toEqual([]);
+  });
+
+  it('AP-09: ignores a leftover worktree setting once worktree settings are off', () => {
+    stageRealRepo();
+    stagePersonalIgnore('');
+    git(checkout, 'config', 'extensions.worktreeConfig', 'true');
+    writeFileSync(join(checkout, 'mine'), ALL);
+    git(checkout, 'config', '--worktree', 'core.excludesFile', 'mine');
+    git(checkout, 'config', 'extensions.worktreeConfig', 'false');
+
+    expect(gitIgnores(LINK)).toBe(false);
+    expect(missingGitignoreLines(repo, plan())).not.toEqual([]);
+  });
+
+  it('asks about the person\u2019s settings, not the repository a git hook names', () => {
+    stageRealRepo();
+    stagePersonalIgnore('');
+    const other = join(dorkHome, 'other');
+    mkdirSync(other);
+    git(other, 'init', '-q');
+    writeFileSync(join(other, 'all'), ALL);
+    git(other, 'config', 'core.excludesFile', join(other, 'all'));
+    const staged = plan();
+    vi.stubEnv('GIT_DIR', join(other, '.git'));
+
+    expect(missingGitignoreLines(repo, staged)).not.toEqual([]);
+  });
+
+  it('sees an include that shares its line with another section', () => {
+    stageRealRepo();
+    stagePersonalIgnore(ALL);
+    writeFileSync(join(checkout, 'more'), '[core]\n\texcludesFile = none\n');
+    appendFileSync(join(checkout, '.git', 'config'), '[core][include] path = ../more\n');
+
+    expect(gitIgnores(LINK)).toBe(false);
+    expect(missingGitignoreLines(repo, plan())).not.toEqual([]);
+  });
+
+  it('assumes no personal file when the repository includes other settings', () => {
+    // The included file may name another ignore file, and guessing the default
+    // would hide a path git tracks.
+    stageRealRepo();
+    stagePersonalIgnore(ALL);
+    writeFileSync(join(checkout, 'more'), '[core]\n\texcludesFile = none\n');
+    git(checkout, 'config', 'include.path', '../more');
+
+    expect(gitIgnores(LINK)).toBe(false);
+    expect(missingGitignoreLines(repo, plan())).not.toEqual([]);
+  });
+
+  // Red when: one of these is read without checking what it is. The read would
+  // wait for good, and the server makes it at boot (DOR-2063 review).
+  it
+    .skipIf(process.platform === 'win32')
+    .each(['.git/config', '.git/commondir', '.git/info/exclude', '.gitignore'])(
+    'is not held up by a pipe at %s',
+    (name) => {
+      stageRepo({ plugin: true });
+      const staged = plan();
+      mkdirSync(dirname(join(checkout, name)), { recursive: true });
+      execFileSync('mkfifo', [join(checkout, name)]);
+
+      expect(missingGitignoreLines(repo, staged)).not.toEqual([]);
+    }
+  );
+
+  // Windows allows no such file name.
+  it.skipIf(process.platform === 'win32')(
+    'AP-15: never prints a control character from a file name',
+    () => {
+      stageRealRepo();
+      const odd = join(dorkHome, 'odd\u001b[31mname');
+      writeFileSync(odd, '.agents/\n');
+      git(checkout, 'config', 'core.excludesFile', odd);
+
+      expect(canonicalLayerIgnoredBy(repo)).toMatch(/odd\?\[31mname$/);
+    }
+  );
+
+  it('lets a `.gitignore` overrule both, and `info/exclude` overrule the personal file', () => {
+    stageRealRepo({ gitignore: '!.claude/skills/*__*\n' });
+    stagePersonalIgnore(ALL);
+    writeFileAt(join(checkout, '.git', 'info', 'exclude'), '!.agents/skills/*__*\n');
+
+    expect(gitIgnores(LINK)).toBe(false);
+    expect(gitIgnores('.agents/skills/acme__greet')).toBe(false);
+    expect(missingGitignoreLines(repo, plan())).toEqual([
+      '.agents/skills/*__*',
+      '.claude/skills/*__*',
+    ]);
+  });
+
+  it('AP-15: does not call the layer ignored when only its manifest is', () => {
+    // What an older room worktree's `info/exclude` holds. A skill moved into
+    // `.agents/skills` there is tracked, so nothing may refuse the move.
+    stageRealRepo();
+    writeFileAt(join(checkout, '.git', 'info', 'exclude'), '/.agents/harness.manifest.json\n');
+
+    expect(gitIgnores('.agents/harness.manifest.json')).toBe(true);
+    expect(gitIgnores('.agents/skills/mine/SKILL.md')).toBe(false);
+    expect(canonicalLayerIgnoredBy(repo)).toBeUndefined();
+  });
+
+  it('AP-15: names whichever of the two hides `.agents/`', () => {
+    stageRealRepo({ nest: 'packages/app' });
+    stagePersonalIgnore('.agents/\n');
+    expect(canonicalLayerIgnoredBy(repo)).toMatch(/config\/git\/ignore$/);
+
+    writeFileAt(join(checkout, '.git', 'info', 'exclude'), '.agents/\n');
+    expect(canonicalLayerIgnoredBy(repo)).toBe('../../.git/info/exclude');
+  });
 });

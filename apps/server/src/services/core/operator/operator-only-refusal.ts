@@ -1,10 +1,12 @@
 /**
  * The refusal an agent reads when its config patch names an operator-only
- * setting. Split out of `config-write-policy.ts`, which holds the policy table,
- * so that file stays inside its line budget.
+ * setting, and which settings its shell may reset. Split out of
+ * `config-write-policy.ts`, which holds the policy table, so that file stays
+ * inside its line budget.
  *
  * @module services/core/operator/operator-only-refusal
  */
+import { CONFIG_WRITE_POLICY } from './config-write-policy.js';
 import { OPERATOR_ONLY_STAKES } from './operator-only-stakes.js';
 import { personSettingGuidance } from './person-setting-guidance.js';
 
@@ -50,4 +52,27 @@ export function describeOperatorOnlyRefusal(paths: readonly string[]): string {
     personSettingGuidance(paths, 'Ask the person to change them in DorkOS Settings.'),
     'If your patch also had ordinary settings in it, send those again on their own and they will go through.',
   ].join(' ');
+}
+
+/**
+ * Whether an agent's shell may reset this key.
+ *
+ * An agent may reset what it may also write. A default is not always the stricter
+ * value, so resetting a person's setting is changing it.
+ *
+ * Yes only when the key names at least one known setting and every setting at or
+ * under it is `agent-writable`. No key means the whole config, which holds a
+ * person's settings, so that is a no. So is a key the policy does not list,
+ * including an escaped or bracketed spelling of one it does: the store could read
+ * such a key as a person's setting.
+ *
+ * @param key - The dot-path given to the command, or undefined for a full reset.
+ * @returns True when nothing under the key is a person's to choose.
+ */
+export function agentMayResetConfig(key: string | undefined): boolean {
+  if (!key) return false;
+  const covered = Object.entries(CONFIG_WRITE_POLICY).filter(
+    ([path]) => path === key || path.startsWith(`${key}.`) || path.startsWith(`${key}[]`)
+  );
+  return covered.length > 0 && covered.every(([, access]) => access === 'agent-writable');
 }
