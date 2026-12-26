@@ -12466,6 +12466,10 @@
                           "color": {
                             "type": "string"
                           },
+                          "nickname": {
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "imageUrl": {
                             "type": "string"
                           },
@@ -45978,6 +45982,11 @@
                         "minLength": 1
                       }
                     },
+                    "confirmLabel": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
                     "expiresAt": {
                       "type": "string",
                       "format": "date-time"
@@ -53639,6 +53648,9 @@
             "type": "string"
           },
           "color": {
+            "type": "string"
+          },
+          "nickname": {
             "type": "string"
           },
           "imageUrl": {

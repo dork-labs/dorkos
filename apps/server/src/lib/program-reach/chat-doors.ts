@@ -465,6 +465,14 @@ export const PROGRAM_CAPABILITIES: Readonly<Record<string, ProgramCapability>> =
   'work-claims.create_program_claim': OWN_CLAIMS,
   'work-claims.delete_program_claim': OWN_CLAIMS,
   'work-claims.list_program_claims': OWN_CLAIMS,
+  // A direct send and its run (§4.5, §9.5). A send picks its chat by the caller's own seat, and
+  // a run is answered only to the caller key that started it (`services/runs/sends/run-reader.ts`).
+  'agent.send': {
+    heldBy: 'handler',
+    why: 'names an agent, never a chat; the seat rule picks the caller’s own',
+  },
+  'runs.get': { heldBy: 'handler', why: 'answers a run only to the caller that started it' },
+  'runs.halt': { heldBy: 'handler', why: 'stops a run only for the caller that started it' },
 };
 
 /**
@@ -482,6 +490,7 @@ export const NOT_CHAT_DOORS: Readonly<Record<string, string>> = {
   'DELETE /api/devices/sessions': 'sign-in sessions of devices',
   'DELETE /api/devices/sessions/:id': 'sign-in sessions of devices',
   'PUT /api/devices/sessions/:id/runs-agents': 'whether a device runs agents',
+  'POST /api/messages': 'names an agent, never a chat; `agent.send` answers for it',
   'GET /api/extensions/pending-approvals': 'extension installs waiting for a yes',
   'GET /api/extensions/stale-approvals': 'extension installs waiting for a yes',
   'POST /api/test/fake-inference/v1/chat/completions': 'a test stand-in for a model',
@@ -504,7 +513,11 @@ const CHAT_ID = /^(?::[A-Za-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
  * @param method - The request's method, or the census entry's (`ALL` for any).
  * @param path - The request's path, or the census entry's.
  */
-export function doorMatches(door: ChatDoor, method: string, path: string): boolean {
+export function doorMatches(
+  door: Pick<ChatDoor, 'door'> & Partial<ChatDoor>,
+  method: string,
+  path: string
+): boolean {
   const [doorMethod, doorPath] = door.door.split(' ') as [string, string];
   if (doorMethod !== 'ALL' && doorMethod !== method.toUpperCase()) return false;
   const wildcard = doorPath.endsWith('/*');

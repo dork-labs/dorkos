@@ -48,6 +48,8 @@ import {
   installRemoteRunRules,
   type RemoteRunInputs,
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
+import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { hasMarks, marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
@@ -63,12 +65,14 @@ import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.j
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
+import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
 import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
+import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
 import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 import { composeRemotePauses } from './remote-pauses.js';
@@ -272,10 +276,19 @@ function isLiveRun(runId: string): boolean {
 function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept: RemoteRunRules } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) =>
+      buildTurnRules({
+        ...input,
+        chatIds: everyIdOf(input.sessionId),
+        heldTools: toolsHeldInAMarkedTurn(),
+      }),
     rules: () => home!,
     channel: liveChannel,
     levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
+    toolsOf: async (inputs) => {
+      const home = levels.agentPath(inputs.agentId);
+      return home ? turnToolList(resolveAgentHome(home), inputs.sessionId) : undefined;
+    },
     // A pause rides each live run's copy as `paused: true` (W19).
     paused: (agentId) => agentPause()?.isPaused(agentId) !== undefined,
   });

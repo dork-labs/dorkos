@@ -21,6 +21,7 @@ import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
 import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
+import { SEND_TOOL_REFUSALS } from '../services/runs/sends/send-refusals.js';
 import {
   KEY_PERSON_ONLY_SENTENCE,
   KEY_WRITE_TOOL_REFUSALS,
@@ -355,6 +356,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...MESH_TOOL_REFUSALS,
   // The owner's programs (DOR-5313).
   ...PROGRAM_TOOL_REFUSALS,
+  // Sending to an agent directly, and reading its runs (spec send-to-an-agent §4.4, §9.5).
+  ...SEND_TOOL_REFUSALS,
   ...PROGRAM_CLAIM_TOOL_REFUSALS,
   ...KEY_WRITE_TOOL_REFUSALS,
   // The permission reads and writes kept the hand routes' codes and sentences (DOR-4978), an

@@ -30,6 +30,7 @@ import {
 } from '../../capabilities/capability-definition.js';
 import { QUIET_FAILURE_ERRORS, quietly } from '../../../../lib/http/quiet-failure.js';
 import type { ApprovalService } from '../approval-service.js';
+import { withReaderAskLess } from './reader-ask-less.js';
 import {
   CONFIG_PATCH_CAPABILITY,
   configPatchCardTouchesFrontDoor,
@@ -78,7 +79,7 @@ const listPendingApprovals = defineCapability({
       const { approvals, resolveProjects } = deps.pendingApprovalDeps ?? {};
       const request = context.request;
       const caller = request?.callerFacts;
-      if (!approvals || !resolveProjects || !caller?.answeringFrom) {
+      if (!approvals || !resolveProjects || !request || !caller?.answeringFrom) {
         throw new Error('The pending approvals are read over HTTP, once approvals are kept.');
       }
       const from = await caller.answeringFrom();
@@ -88,8 +89,9 @@ const listPendingApprovals = defineCapability({
       // Resolve the asking folders' projects first (spec `flow-multiproject` §6.2), so every card
       // this read builds carries its project.
       await resolveProjects(approvals.pendingFolders());
-      // Names in a card's reason, only for a reader the live event sends them to.
-      const rows = approvals.listPending(request?.notAnAgentCaller === true);
+      // Names in a card's reason, and what it may offer, only for a reader the live event sends
+      // names to.
+      const rows = approvals.listPending(request.notAnAgentCaller === true);
       const page = keysetPage(
         LIST,
         rows,
@@ -108,7 +110,9 @@ const listPendingApprovals = defineCapability({
             caller.goesOnWithoutSheet !== true;
           const hint = from ?? (deskConfirms ? 'this computer' : undefined);
           return {
-            ...card,
+            // A save goes on with no sheet only while no owner exists, and then the front-door
+            // bar lets nobody but the person at this computer through.
+            ...withReaderAskLess(card, request, caller.goesOnWithoutSheet !== true),
             answerNeedsStepUp: !here || deskConfirms,
             ...(hint ? { answeringFrom: hint } : {}),
           };

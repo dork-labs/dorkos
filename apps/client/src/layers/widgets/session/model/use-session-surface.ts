@@ -96,6 +96,7 @@ export function useSessionSurface(
   const rowName = name ?? dmAgent.keptName ?? null;
   const emoji = dmAgent.visual?.emoji ?? null;
   const color = dmAgent.visual?.color ?? null;
+  const nickname = dmAgent.visual?.nickname;
 
   // One object per change of what it says, never per render: the transcript
   // keys its author resolver on it, and a fresh one each render would lay the
@@ -118,7 +119,7 @@ export function useSessionSurface(
           : {
               id: id ?? `unknown-agent:${agentPath}`,
               displayName: rowName,
-              ...(emoji !== null && color !== null ? { emoji, color } : {}),
+              ...(emoji !== null && color !== null ? { emoji, color, nickname } : {}),
             },
       humanName,
       settled: true,
@@ -134,6 +135,7 @@ export function useSessionSurface(
     rowName,
     emoji,
     color,
+    nickname,
     humanName,
     dmAgent.pending,
   ]);

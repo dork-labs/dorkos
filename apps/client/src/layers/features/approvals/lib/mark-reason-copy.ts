@@ -72,6 +72,15 @@ function nameOf(read: ApprovalMarkRead): string | undefined {
   }
 }
 
+/**
+ * One read by its name, or by its kind when it has none.
+ *
+ * @param read - The read, from the card's reason.
+ */
+export function readName(read: ApprovalMarkRead): string {
+  return nameOf(read) ?? KIND_WORDS[read.kind];
+}
+
 /** What the agent read, as one phrase: the first two entries, and a count of the rest. */
 function readsPhrase(reason: Extract<ApprovalMarkReason, { kind: 'reads' }>): string {
   const [only] = reason.reads;

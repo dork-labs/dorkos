@@ -18,7 +18,7 @@ vi.mock('@/layers/shared/model', async (importOriginal) => {
 });
 
 import { TransportProvider, useEventSubscription } from '@/layers/shared/model';
-import { usePendingApprovals } from '../model/use-pending-approvals';
+import { useListedAskLess, usePendingApprovals } from '../model/use-pending-approvals';
 
 /** Build a pending approval, overriding only what a test cares about. */
 function buildApproval(overrides: Partial<PendingApproval> = {}): PendingApproval {
@@ -128,6 +128,46 @@ describe('usePendingApprovals', () => {
     expect(result.current.approvals[0].answeringFrom).toBeUndefined();
     expect(listPendingApprovals).toHaveBeenCalledTimes(1);
     expect(result.current.approvals[0].summary).toBe('Uninstall "sentry-monitor"');
+  });
+
+  it('learns what a live card may offer from one read after the event', async () => {
+    const live = buildApproval({
+      markReason: { kind: 'reads', reads: [{ kind: 'app', app: 'GitHub' }], more: 0 },
+    });
+    const askLess = { offers: [{ kind: 'trust-settings' as const }] };
+    const transport = createMockTransport({
+      listPendingApprovals: vi
+        .fn()
+        .mockResolvedValueOnce({ approvals: [] })
+        .mockResolvedValue({ approvals: [{ ...live, askLess }] }),
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Two lists are mounted, as the bell and Home are, and each hears the event.
+    const heard: ((raw: unknown) => void)[] = [];
+    vi.mocked(useEventSubscription).mockImplementation((event, handler) => {
+      if (event === 'approval_pending') heard.push(handler as (raw: unknown) => void);
+    });
+    const { result } = renderHook(
+      () => {
+        const first = usePendingApprovals();
+        usePendingApprovals();
+        return { ...first, askLess: useListedAskLess(live.approvalId) };
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>
+            <TransportProvider transport={transport}>{children}</TransportProvider>
+          </QueryClientProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.askLess).toBeUndefined();
+
+    act(() => heard.slice(-2).forEach((handler) => handler(live)));
+
+    await waitFor(() => expect(result.current.askLess).toEqual(askLess));
+    expect(transport.listPendingApprovals).toHaveBeenCalledTimes(2);
   });
 
   it('keeps both an arriving card and older requests when the bootstrap read finishes', async () => {

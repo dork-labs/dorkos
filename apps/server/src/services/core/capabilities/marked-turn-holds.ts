@@ -25,7 +25,9 @@ import type { ApprovalServiceAction } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
-import { markedHoldByInput } from './pre-gate-refusals.js';
+import type { MarkGate } from '../turn-power/mark-record/card-reason.js';
+import type { CallPermission } from './permission-enforcement.js';
+import { actionsHeldByInput, markedHoldByInput } from './pre-gate-refusals.js';
 
 /** Actions that ask in a marked turn, by capability id or hand-registered tool name. */
 export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
@@ -99,6 +101,20 @@ export function markedTurnCardArea(
 }
 
 /**
+ * Whether some call of this action could ask a person in a marked turn though it declares no
+ * area, whatever its arguments. Its tool then takes the approval token, so a yes that arrives
+ * after the call stopped waiting can still be used (`canRaiseApproval`).
+ *
+ * @param actionId - The action's id.
+ */
+export function mayAskInMarkedTurn(actionId: string): boolean {
+  return (
+    Object.prototype.hasOwnProperty.call(CARD_AREA_WITHOUT_ONE, actionId) ||
+    actionsHeldByInput().includes(actionId)
+  );
+}
+
+/**
  * Whether a marked turn's call of an action with an area of its own asks a person: a held action
  * always, below Full; one held by its arguments (`registerMarkedHoldByInput`), such as a merge
  * into a room with a guest in it, below Full and, when it reaches outside the team, at Full too,
@@ -149,4 +165,28 @@ export function withOutsideWordsReason(
 ): ApprovalServiceAction | undefined {
   if (!serviceAction || !forOutsideWords || serviceAction.keptCardBecause) return serviceAction;
   return { ...serviceAction, keptCardBecause: 'outside-words' };
+}
+
+/**
+ * What the gate decided about a card the turn's mark raised, for the card's reason and what it may
+ * offer (spec `fewer-asks` §8.4). The mark counts as alone only when nothing else keeps the card: not
+ * a paid run or open network access. A destructive connected-app call kept from its cancel window by
+ * the mark alone (`destructive-hold-window.ts`) reaches an outside account, so its gate is `kept`.
+ *
+ * @param call - The gate's request: the resolved permission, and what the connector preflight says.
+ */
+export function markGateOf(call: {
+  permission: Pick<CallPermission, 'forOutsideWords' | 'teamWriteWhy' | 'markAlone'> | null;
+  serviceAction?: Pick<ApprovalServiceAction, 'keptCardBecause'>;
+  spendAsk?: unknown;
+}): MarkGate {
+  const { permission, serviceAction, spendAsk } = call;
+  const because = serviceAction?.keptCardBecause;
+  const teamWrite =
+    permission?.teamWriteWhy !== undefined ? { teamWriteWhy: permission.teamWriteWhy } : {};
+  if (spendAsk !== undefined || (because !== undefined && because !== 'outside-words')) {
+    return teamWrite;
+  }
+  const alone = permission?.forOutsideWords ? permission.markAlone : because && ('kept' as const);
+  return { ...teamWrite, ...(alone ? { markAlone: alone } : {}) };
 }

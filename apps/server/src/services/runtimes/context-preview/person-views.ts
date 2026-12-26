@@ -14,8 +14,9 @@ import {
   type InstructionsRuntime,
   type InstructionsView,
 } from '@dorkos/shared/agent-instructions-schemas';
-import { homeOf } from '@dorkos/shared/agent-facts';
+import { homeOf, type HomeResolution } from '@dorkos/shared/agent-facts';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import { runtimeFacts } from '../agent-facts.js';
 
 /** What the views read, resolved per call. */
@@ -24,6 +25,8 @@ export interface PersonViewSources {
   agentPath(agentId: string): string | undefined;
   /** The runtime an agent at a folder runs on. */
   runtimeType(agentPath: string): Promise<string>;
+  /** The list the space computes for an agent's turns; `undefined` when it could not. */
+  tools(home: HomeResolution): Promise<Omit<TurnRulesTools, 'held'> | undefined>;
   /** The agent registry, or `undefined` before boot finishes. */
   meshCore(): AgentRegistryPort | undefined;
 }
@@ -64,15 +67,16 @@ export function personInstructionsViews(sources: PersonViewSources): PersonInstr
       (await build())({ runtime: runtime ?? 'claude-code', place, level, audience: 'person' }),
     agent: async (id, { runtime, place, level }) => {
       const folder = sources.agentPath(id);
-      const home = folder ? homeOf(runtimeFacts().home(folder)) : undefined;
-      if (!folder || !home) return undefined;
+      const anchor = folder ? runtimeFacts().home(folder) : undefined;
+      const home = anchor && homeOf(anchor);
+      if (!folder || !anchor || !home) return undefined;
       const shown = runtime ?? viewerRuntime(await sources.runtimeType(folder));
       return (await build())({
         runtime: shown,
         place,
         level,
         audience: 'person',
-        agent: { id, home, cwd: folder },
+        agent: { id, home, cwd: folder, tools: await sources.tools(anchor) },
         meshCore: sources.meshCore() ?? null,
       });
     },

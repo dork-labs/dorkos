@@ -38,6 +38,8 @@ const RULES: RulesCopyRules = {
   ownBounds: null,
   tier: 'owner',
   marks: { outsider: false, teammate: [] },
+  outsideText: { note: false, letThrough: false, chatRead: false },
+  tools: { built: true, hidden: [], held: [], blockedAreas: [], blockedNote: '' },
   chosenFull: false,
   unattended: false,
   areas: {},
@@ -176,6 +178,14 @@ describe('the copy', () => {
       marks: {
         outsider: true,
         teammate: [{ roomId: '01KJXYKJYW4N8QGQ5W4GB6RM01', authorId: 'user-jordan-lee' }],
+      },
+      outsideText: { note: true, letThrough: false, chatRead: true },
+      tools: {
+        built: true,
+        hidden: ['tasks_create'],
+        held: ['update_agent'],
+        blockedAreas: ['tasks'],
+        blockedNote: 'Tasks & schedules is blocked for you.',
       },
       chosenFull: false,
       unattended: true,

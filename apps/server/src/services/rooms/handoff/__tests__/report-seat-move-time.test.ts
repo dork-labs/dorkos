@@ -12,9 +12,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  chatLinks,
   eq,
   roomMembers,
   roomReportOutbox,
+  roomSeatMoves,
   sessionStartedBy,
   turnEffects,
   type Db,
@@ -30,6 +32,7 @@ import {
   ChatReportBack,
   type ChatReportBackDeps,
 } from '../../../conversations/chat-messages/chat-report-back.js';
+import { ChatMessageError } from '../../../conversations/chat-messages/chat-message-error.js';
 import { HandoffOutboxStore } from '../outbox/handoff-outbox-store.js';
 import { reportSeatScope } from '../outbox/report-seat-scope.js';
 import {
@@ -200,6 +203,47 @@ describe('a saved report from a spin-off of a moved seat (DOR-3753)', () => {
     expect(onUndelivered).not.toHaveBeenCalled();
   });
 
+  it('refused by the chat, is saved as failed with the reason, never as maybe delivered (DOR-5677)', async () => {
+    startChild('old-seat', FIRST_MOVE + 60_000);
+    const { service } = chatServiceOn(db);
+    vi.spyOn(service, 'send').mockRejectedValue(
+      new ChatMessageError('NOT_ALLOWED', 'That chat went on elsewhere.', 'chat_moved')
+    );
+    const onUndelivered = vi.fn().mockResolvedValue(undefined);
+
+    await reportBack('old-seat', service, seatTakes, onUndelivered).onTurnEnd('child', null, {
+      to: NOW,
+    });
+    service.stop();
+
+    expect(db.select().from(roomReportOutbox).get()).toMatchObject({
+      state: 'declined',
+      terminalReason: 'That chat went on elsewhere.',
+    });
+    expect(onUndelivered).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sessionId: 'child', deliveryUnknown: false })
+    );
+  });
+
+  it('failing any other way once handed over, is still saved as maybe delivered', async () => {
+    startChild('old-seat', FIRST_MOVE + 60_000);
+    const { service } = chatServiceOn(db);
+    vi.spyOn(service, 'send').mockRejectedValue(
+      new ChatMessageError('NOT_ALLOWED', 'The chat could not take the message.')
+    );
+    const onUndelivered = vi.fn().mockResolvedValue(undefined);
+
+    await reportBack('old-seat', service, seatTakes, onUndelivered).onTurnEnd('child', null, {
+      to: NOW,
+    });
+    service.stop();
+
+    expect(db.select().from(roomReportOutbox).get()!.state).toBe('interrupted');
+    expect(onUndelivered).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sessionId: 'child', deliveryUnknown: true })
+    );
+  });
+
   it('with an unknown start, never reaches the seat and comes back into the old chat', async () => {
     startChild('old-seat', FIRST_MOVE + 60_000);
     db.update(sessionStartedBy).set({ createdAt: 'not a time' }).run();
@@ -274,6 +318,31 @@ describe('a saved report from a spin-off of a moved seat (DOR-3753)', () => {
       expect(row.state).toBe('delivered');
       expect(onUndelivered).not.toHaveBeenCalled();
     }
+  });
+
+  it('saved for the chat, then its account link leads to a seat: the seat gets it (DOR-5677)', async () => {
+    db.delete(roomSeatMoves).run();
+    startChild('old-seat', FIRST_MOVE - 60_000);
+    let asked = 0;
+    const { dispatched, row, saved } = await reportFrom('old-seat', async (_parent, r) => {
+      if (asked++ > 0) return r.beforeRun?.() ?? false;
+      db.insert(chatLinks)
+        .values({
+          toSessionId: 'seat-now',
+          fromSessionId: 'old-seat',
+          why: 'account_out',
+          fromRuntime: 'claude-code',
+          toRuntime: 'claude-code',
+          createdAt: iso(FIRST_MOVE),
+        })
+        .run();
+      throw new Error('The report did not reach the room seat.');
+    });
+
+    expect(saved.seat).toEqual(SEAT);
+    expect(asked).toBe(2);
+    expect(chatsReached(dispatched)).toEqual([]);
+    expect(row.state).toBe('delivered');
   });
 
   it('saved for the reopened old chat and recovered after a restart, is delivered there', async () => {

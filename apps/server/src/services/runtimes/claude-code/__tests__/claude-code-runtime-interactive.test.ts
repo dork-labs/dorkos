@@ -92,6 +92,12 @@ function withQueryMethods<T extends object>(obj: T): T {
   });
 }
 
+/**
+ * Wait until a turn has reached the SDK. A send reads real files on its way there, so flushing
+ * the fake clock's microtasks alone is not enough.
+ */
+const launched = () => vi.waitFor(() => expect(mockedQuery).toHaveBeenCalled(), { interval: 1 });
+
 describe('ClaudeCodeRuntime interactive tools', () => {
   let manager: ClaudeCodeRuntime;
   let settingsDb: ReturnType<typeof createTestDb> | undefined;
@@ -171,11 +177,10 @@ describe('ClaudeCodeRuntime interactive tools', () => {
       const gen = manager.sendMessage('sess-1', 'hello');
       // Pull the first value to kick off the generator (it will block on SDK)
       const _firstResult = gen.next();
-      // Flush microtasks so the generator passes its awaits (per-cwd plugin
-      // resolution, boundary validation) and parks on the never-resolving SDK
+      // Let the generator pass its awaits and park on the never-resolving SDK
       // iterator while the query mock is still in scope — otherwise it would
       // resume after afterEach restores the mock and hit an undefined query.
-      await vi.advanceTimersByTimeAsync(0);
+      await launched();
 
       // Advance past the in-flight bound. The turn above never finishes, and a
       // running turn is not idle at thirty-one minutes (DOR-2681); it is
@@ -372,16 +377,13 @@ describe('ClaudeCodeRuntime interactive tools', () => {
 
       // Start consuming sendMessage
       const gen = manager.sendMessage('sess-1', 'ask me');
-      const _collectedEvents: StreamEvent[] = [];
-
       // Pull the first event (init is consumed internally, no yield)
       // The generator will block on the second SDK next() call,
       // but we need canUseTool to fire first.
       // We need to advance: pull from gen which races SDK next + queue
       const pullPromise = gen.next();
 
-      // Flush microtasks so validateBoundary() resolves and query() is called
-      await vi.advanceTimersByTimeAsync(0);
+      await launched();
 
       // Now invoke canUseTool as if the SDK called it
       const questions = [
@@ -443,8 +445,7 @@ describe('ClaudeCodeRuntime interactive tools', () => {
       const gen = manager.sendMessage('sess-1', 'do something');
       const pullPromise = gen.next();
 
-      // Flush microtasks so validateBoundary() resolves and query() is called
-      await vi.advanceTimersByTimeAsync(0);
+      await launched();
 
       // Trigger canUseTool for a regular tool (not AskUserQuestion)
       const permissionPromise = canUseToolFn!(
@@ -530,8 +531,7 @@ describe('ClaudeCodeRuntime interactive tools', () => {
       const gen = manager.sendMessage('sess-1', 'do something');
       const pullPromise = gen.next();
 
-      // Flush microtasks so validateBoundary() resolves and query() is called
-      await vi.advanceTimersByTimeAsync(0);
+      await launched();
 
       const permissionPromise = canUseToolFn!(
         'Bash',
@@ -593,7 +593,7 @@ describe('ClaudeCodeRuntime interactive tools', () => {
       mockedQuery.mockImplementation(captureCanUseTool as unknown as typeof query);
       const gen = manager.sendMessage(sessionId, 'do something');
       const pullPromise = gen.next();
-      await vi.advanceTimersByTimeAsync(0);
+      await launched();
       const permission = canUseToolFn!(
         'Bash',
         { command: 'rm -rf node_modules' },
@@ -683,7 +683,7 @@ describe('ClaudeCodeRuntime interactive tools', () => {
       const gen = manager.sendMessage('sess-1', 'ask');
       gen.next(); // kick off
 
-      await vi.advanceTimersByTimeAsync(0);
+      await launched();
 
       const permissionPromise = canUseToolFn!(
         'AskUserQuestion',

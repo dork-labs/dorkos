@@ -25,7 +25,7 @@ vi.mock('../../lib/reveal-in-file-manager.js', () => ({
   revealInFileManager: vi.fn().mockResolvedValue(undefined),
 }));
 
-import request from '@dorkos/test-utils/supertest';
+import request, { type Test } from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -62,6 +62,59 @@ describe('Workbench file routes — real boundary + symlink escapes', () => {
   });
   afterEach(async () => {
     await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it.each<[string, () => Test]>([
+    [
+      'create file',
+      () => request(testServer).post('/api/files').send({ cwd, path: 'f/x', type: 'file' }),
+    ],
+    [
+      'create folder',
+      () => request(testServer).post('/api/files').send({ cwd, path: 'f/x', type: 'dir' }),
+    ],
+    ['delete', () => request(testServer).delete('/api/files').query({ cwd, path: 'f/x' })],
+    [
+      'rename',
+      () => request(testServer).post('/api/files/rename').send({ cwd, from: 'src', to: 'f/x' }),
+    ],
+    [
+      'rename, deeper',
+      () => request(testServer).post('/api/files/rename').send({ cwd, from: 'src', to: 'f/x/y' }),
+    ],
+    [
+      'copy',
+      () => request(testServer).post('/api/files/copies').send({ cwd, from: 'src', to: 'f/x' }),
+    ],
+    ['content', () => request(testServer).get('/api/files/content').query({ cwd, path: 'f/x' })],
+    ['raw', () => request(testServer).get('/api/files/raw').query({ cwd, path: 'f/x.png' })],
+    [
+      'save',
+      () =>
+        request(testServer)
+          .put('/api/files/content')
+          .send({ cwd, path: 'f/x', content: 'y', expectedContent: 'x' }),
+    ],
+    [
+      'create file, deeper',
+      () => request(testServer).post('/api/files').send({ cwd, path: 'f/a/x', type: 'file' }),
+    ],
+    [
+      'create folder, deeper',
+      () => request(testServer).post('/api/files').send({ cwd, path: 'f/a/x', type: 'dir' }),
+    ],
+    [
+      'copy, deeper',
+      () => request(testServer).post('/api/files/copies').send({ cwd, from: 'src', to: 'f/a/x' }),
+    ],
+  ])('%s refuses a path that runs through a file (400)', async (_name, send) => {
+    await fs.writeFile(path.join(cwd, 'f'), 'kept');
+    await fs.writeFile(path.join(cwd, 'src'), 'x');
+    const res = await send();
+    expect(res.status).toBe(400);
+    expect(res.body.detail).toBe('That path can’t be followed.');
+    expect(await fs.readFile(path.join(cwd, 'f'), 'utf8')).toBe('kept');
+    expect(await fs.readFile(path.join(cwd, 'src'), 'utf8')).toBe('x');
   });
 
   it('POST create through a symlinked parent cannot escape cwd (403)', async () => {

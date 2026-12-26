@@ -25,6 +25,7 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../agent-identity/__tests__/agent-home-fixture.js';
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import type { AgentIdentity } from '../../../agent-identity/agent-identity-service.js';
 import { crossAgentRefusal } from '../../../../tasks/approvals/cross-agent.js';
 import { ownExtensionsWritable } from '../../../../runtimes/claude-code/folder-settings/agent-extensions-deny.js';
@@ -133,10 +134,10 @@ describe('setup and extensions folders (D9 group 2)', () => {
   it('at Off, a read the switch let through still keeps the agent out of its own mini apps folder', async () => {
     const clean = fresh();
     await turn(clean);
-    expect(ownExtensionsWritable({}, clean, WREN)).toBe(WREN);
+    expect(ownExtensionsWritable(heldTestSession(clean), clean, WREN)).toBe(WREN);
 
     const chat = await readAtOff();
-    expect(ownExtensionsWritable({}, chat, WREN)).toBeUndefined();
+    expect(ownExtensionsWritable(heldTestSession(chat), chat, WREN)).toBeUndefined();
   });
 });
 

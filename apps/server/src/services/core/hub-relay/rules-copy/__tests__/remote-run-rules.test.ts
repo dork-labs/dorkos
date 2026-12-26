@@ -7,11 +7,13 @@
  * a new copy at a higher version (G9). A renewal is not a change. A level the
  * home cannot read fails closed, to the strictest level.
  */
+import { setSwitchReadDrafts } from '../../../turn-power/chat-outside-words.js';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import type { RelayError } from '@dorkos/shared/session-relay';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
 import { SESSIONS } from '../../../../../config/constants.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
@@ -37,6 +39,8 @@ const FULL = level('bypassPermissions');
 let levels: Map<string, TurnPermissionLevel | null | 'unreadable'>;
 /** Every rules.put the computer received, as the copy it carried. */
 let puts: RulesCopy[];
+/** The tools the home lists for a run now; `undefined` is no list, `'unreadable'` a failed read. */
+let tools: Omit<TurnRulesTools, 'held'> | undefined | 'unreadable';
 let channel: RulesChannel;
 let home: HomeRules;
 let kept: RemoteRunRules;
@@ -53,6 +57,7 @@ beforeEach(() => {
     [OTHER, FULL],
   ]);
   puts = [];
+  tools = undefined;
   channel = {
     computerId: COMPUTER,
     async sendControl(_features, encode, parse) {
@@ -67,13 +72,17 @@ beforeEach(() => {
   };
   const versions = new Map<string, number>();
   kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) => buildTurnRules({ ...input, chatIds: [input.sessionId] }),
     rules: () => home,
     channel: () => channel,
     levelOf: async (_runId, inputs) => {
       const level = levels.get(inputs.agentId) ?? null;
       if (level === 'unreadable') throw new Error('The agent file could not be read.');
       return level;
+    },
+    toolsOf: async () => {
+      if (tools === 'unreadable') throw new Error('The permissions could not be read.');
+      return tools;
     },
     paused: (agentId) => pausedAgents.has(agentId),
   });
@@ -114,6 +123,22 @@ describe('a remote run’s rules', () => {
     await startRun(1, AGENT, { permissionCeiling: EDITS });
     expect(putsFor(1)[0]?.rules.level).toEqual([EDITS, FULL]);
     expect(putsFor(1)[0]?.rules.tier).toBe('owner');
+  });
+
+  it('carry the list of tools the home computed, and none when it could not (C23b part 3, C)', async () => {
+    // Red when: the copy drops the list, or a failed read passes for a list that hides nothing.
+    tools = {
+      built: true,
+      hidden: ['relay_send'],
+      blockedAreas: ['relay'],
+      blockedNote: 'Blocked.',
+    };
+    await startRun(1);
+    expect(putsFor(1)[0]?.rules.tools).toEqual({ ...tools, held: [] });
+
+    tools = 'unreadable';
+    await startRun(2);
+    expect(putsFor(2)[0]?.rules.tools.built).toBe(false);
   });
 
   it('hold a copy signed before any level read to the strictest level', async () => {
@@ -193,6 +218,21 @@ describe('G9: two live turns of one agent, then a lowered level', () => {
     if (!renewed.ok) throw new Error(renewed.reason);
     expect(renewed.copy.rules.level).toEqual(FULL);
     expect(renewed.copy.version).toBeGreaterThan(putsFor(1)[0]!.version);
+  });
+});
+
+describe('a run whose marks the home cannot read', () => {
+  it('gets no copy signed', async () => {
+    await startRun(1);
+    expect(home.renewalsFor(COMPUTER)).toHaveLength(1);
+    setSwitchReadDrafts(() => {
+      throw new Error('disk I/O error');
+    });
+    try {
+      expect(home.renewalsFor(COMPUTER)).toEqual([]);
+    } finally {
+      setSwitchReadDrafts(undefined);
+    }
   });
 });
 

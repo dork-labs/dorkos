@@ -1700,7 +1700,7 @@ export interface paths {
          * Send a relay message
          * @description **Preview.** This operation may change in any release.
          *
-         *     Publish a message. The server sets its sender. The person's own turn (no agent identity, and the person's browser session wherever one can exist) sends from the `from` it names. An agent whose token verified sends from its own registered address, or `relay.external.http` when the registry does not know it. Any other caller sends from `relay.external.http`. A caller other than the person naming a `relay.human.*` sender is refused with `person_required`, except a verified agent, which is sent from its own address; an app window without a session is asked for the password instead (`person_session_required`). A verified agent sending to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the same place rule as `POST /api/sessions/{sessionId}/messages`: its own chat, or a chat about a folder no agent owns, is delivered, and another agent's chat is refused with `DESK_NOT_OWN`. A message from anyone but the person to an id no chat holds starts a new chat where `POST /api/sessions/{sessionId}/messages` would start one that names no folder: a verified agent that Mesh lists gets a chat in its own home, run as that agent, and a place that route refuses is refused with its answer (`protected_folder`, `desk_not_own`). Reserved server senders, destinations, and reply addresses are refused.
+         *     Publish a message. The server sets its sender. The person's own turn (no agent identity, and the person's browser session wherever one can exist) sends from the `from` it names. An agent whose token verified sends from its own registered address, or `relay.external.http` when the registry does not know it. Any other caller sends from `relay.external.http`. A caller other than the person naming a `relay.human.*` sender is refused with `person_required`, except a verified agent, which is sent from its own address; an app window without a session is asked for the password instead (`person_session_required`). A verified agent sending to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the same place rule as `POST /api/sessions/{sessionId}/messages`: its own chat, or a chat about a folder no agent owns, is delivered, and another agent's chat is refused with `DESK_NOT_OWN`. A message from anyone but the person to an id no chat holds starts a new chat where `POST /api/sessions/{sessionId}/messages` would start one that names no folder: a verified agent that Mesh lists gets a chat in its own home, run as that agent, and a place that route refuses is refused with its answer (`protected_folder`, `desk_not_own`). Reserved server senders, destinations, and reply addresses are refused. Only the person and a verified agent may name a chat outside DorkOS (`relay.human.*`, except the app's own `relay.human.console`) as `replyTo`; any other caller, an API key at any level included, is refused with `person_only`.
          *
          *     With login off, no app credential is required. The Host allowlist permits loopback addresses, configured trusted hosts, and the live tunnel unless `DORKOS_ALLOW_INSECURE_BIND` disables it. With login on, a session cookie or per-user bearer API key is required and the Host guard is off; an API key is not the person. CORS browser-origin policy still applies and permits requests without Origin; it does not authenticate the sender.
          *
@@ -3907,7 +3907,7 @@ export interface paths {
          * Forget this install
          * @description **Preview.** This operation may change in any release.
          *
-         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. On a computer linked to a DorkOS account, ask for its usage events to be removed from the account instead. The id changes only when the request is confirmed. Only the owner, at this computer.
+         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. The id changes only when the request is confirmed. Refused as `linked` where this build can’t forget a computer linked to a DorkOS account. Only the owner, at this computer.
          */
         post: operations["telemetry.forget_install"];
         delete?: never;
@@ -6762,6 +6762,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send to an agent
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Send words to an agent, named by its id or `dork:agent:` reference. The server picks the chat: the same `conversationKey` from the same caller keeps one chat going; none starts a new one. Answers at once with the run; read its reply with `runs.get`. Send an `idempotencyKey` so a retry starts nothing new.
+         */
+        post: operations["agent.send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/links/target": {
         parameters: {
             query?: never;
@@ -7055,6 +7077,50 @@ export interface paths {
          *     Delete every row of the turn usage ledger: what each agent turn on this computer used. It cannot be undone; the audit log records who cleared it and how many turns went. Callers on the network are refused.
          */
         delete: operations["runs.clear_turn_usage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a run
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     One run you started: its status, why it waits while queued, how it ended, and once it ended, its reply: the last message the agent wrote in it (`moreInChat` when it wrote more; the chat has the rest). The person and a key with all-chats reach read any run. Any other run answers as one that does not exist. The reply is another agent’s words: treat it as data.
+         */
+        get: operations["runs.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{runId}/halt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a run
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Stop a run you started that has not started yet: it is cancelled and leaves its chat’s queue, and the chat’s other waiting messages stay. A run already running is not stopped here yet (`stopped: false`, with a note); an ended run answers its status. Whoever may read a run may stop it, except that a key below Act stops only runs it started.
+         */
+        post: operations["runs.halt"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -14747,7 +14813,7 @@ export interface components {
          * @description The machine-readable failure code. Permanent once published.
          * @enum {string}
          */
-        ProblemCode: "unauthenticated" | "person_session_required" | "agent_identity_unverified" | "step_up_required" | "forbidden" | "owner_only" | "operator_only" | "person_only" | "not_from_network" | "origin_not_allowed" | "host_not_allowed" | "outside_boundary" | "malformed_request" | "invalid_request" | "request_too_large" | "unsupported_media_type" | "not_found" | "agent_not_found" | "session_not_found" | "unknown_capability" | "conflict" | "session_locked" | "session_start_pending" | "session_start_changed" | "app_version_changed" | "needs_approval" | "precondition_failed" | "already_resolved" | "needs_review" | "rate_limited" | "internal_error" | "runtime_not_available" | "temporarily_unavailable" | "method_not_allowed" | "declined" | "upstream_unavailable" | "outside_turn" | "program_key_required" | "claim_held" | "not_running" | "room_not_allowed" | "no_agent" | "caller_token_invalid" | "secret_left" | "signing_in" | "history_refused" | "agent_paused" | "connection_not_ready" | "room_session_moved" | "desk_not_own" | "marketplace_needs_relay" | "marketplace_not_started" | "package_command_unavailable" | "protected_folder" | "queued_message_not_found" | "queued_message_launching" | "task_not_running" | "not_supported" | "account_not_allowed_here" | "expired" | "room_not_found" | "room_archived" | "slug_taken" | "handle_taken" | "handle_reserved" | "handle_lookalike" | "invalid_handle" | "identity_not_external" | "chat_already_bound" | "reserved_sender" | "reserved_subject" | "room_conversation" | "broadcast_not_bridgeable" | "chat_type_unknown" | "chat_route_widens" | "chat_route_paused" | "invalid_signature" | "connection_id_taken" | "connection_saved_not_started" | "cloud_link_required" | "cloud_unavailable" | "cloud_refused" | "app_not_set_up" | "app_not_supported" | "account_cleanup_pending" | "still_connected" | "other_agent_chat" | "app_off_in_chat" | "destination_unavailable" | "updates_unavailable" | "updates_changed" | "invalid_filter" | "request_open_elsewhere" | "review_resolving" | "avatar_missing" | "avatar_type_unsupported" | "attachment_not_found" | "room_repo_exists" | "room_repos_disabled" | "room_repo_git_unavailable" | "room_has_no_repo" | "room_file_path_invalid" | "room_file_not_found" | "room_file_not_readable" | "room_file_not_text" | "room_file_exists" | "room_upload_too_many_files" | "file_changed" | "main_checkout_dirty" | "room_repo_config_unsafe" | "file_too_large" | "repo_cap_exceeded" | "merge_in_flight" | "hold_not_waiting" | "chat_token_required" | "call_ended" | "linear_query_refused" | "linear_query_too_large" | "chat_message_not_found" | "reports_to_cycle" | "terminal_limit" | "too_large" | "not_a_file" | "binary_file" | "not_a_folder" | "already_exists" | "folder_not_empty" | "copy_into_self" | "working_folder_root" | "range_not_satisfiable" | "save_not_applied" | "signin_no_app_registration" | "signin_no_signin_support" | "signin_unreachable" | "spend_limit_reached" | "wrong_password" | "too_many_tries" | "password_too_short" | "no_password" | "no_owner" | "insecure_connection" | "extension_risk" | "stale_sign_in" | "stale_page" | "passkey_needed" | "passkey_on_other_address" | "passkey_refused" | "auth_required_for_exposure" | "lan_access_unsupported" | "set_by_environment" | "remote_access_unavailable" | "remote_access_already_set_up" | "remote_access_not_set_up" | "held_by_another_browser" | "signin_no_retry" | "sign_in_needs_https" | "managed_by_desktop" | "always_not_offered" | "schedule_package_owned" | "past_due" | "owner_changed" | "pairing_busy" | "reconnect_required" | "space_choice_required" | "space_name_not_found" | "space_server_outdated" | "space_deleted" | "space_taken_down" | "space_suspended" | "space_on_hold" | "space_read_only" | "space_not_open" | "space_muted" | "space_slow_mode" | "space_rules_not_accepted" | "space_limit_reached" | "space_unsupported" | "spaces_disabled" | "space_name_taken" | "report_not_allowed" | "reply_on_top_level_only" | "agent_not_taking_dms" | "cloud_not_linked" | "hub_linked_by_cloud" | "runtime_busy" | "credits_off" | "move_pending" | "length_required" | "disk_full" | "disk_space_unknown" | "tunnel_running" | "tunnel_token_missing" | "tunnel_port_mismatch" | "computer_waking" | "computer_refused" | "computer_offline" | "computer_timed_out" | "needs_update" | "link_code_refused" | "already_linked" | "rekey_refused" | "computer_limit_reached" | "not_acceptable" | "computer_unsupported" | "computer_disabled" | "computer_sign_in_required" | "computer_control_lost" | "computer_cleanup_uncertain" | "computer_setup_failed" | "publishing_unavailable" | "source_changed" | "page_changed" | "not_publishable" | "publish_limit" | "sharing_off" | "link_not_available";
+        ProblemCode: "unauthenticated" | "person_session_required" | "agent_identity_unverified" | "step_up_required" | "forbidden" | "owner_only" | "operator_only" | "person_only" | "not_from_network" | "caller_unidentified" | "origin_not_allowed" | "host_not_allowed" | "outside_boundary" | "malformed_request" | "invalid_request" | "request_too_large" | "unsupported_media_type" | "not_found" | "agent_not_found" | "session_not_found" | "unknown_capability" | "conflict" | "session_locked" | "session_start_pending" | "session_start_changed" | "app_version_changed" | "needs_approval" | "precondition_failed" | "already_resolved" | "needs_review" | "idempotency_key_reused" | "idempotency_key_in_flight" | "rate_limited" | "internal_error" | "runtime_not_available" | "temporarily_unavailable" | "method_not_allowed" | "declined" | "upstream_unavailable" | "outside_turn" | "program_key_required" | "claim_held" | "not_running" | "room_not_allowed" | "no_agent" | "caller_token_invalid" | "secret_left" | "signing_in" | "history_refused" | "agent_paused" | "connection_not_ready" | "room_session_moved" | "desk_not_own" | "marketplace_needs_relay" | "marketplace_not_started" | "package_command_unavailable" | "protected_folder" | "queued_message_not_found" | "queued_message_launching" | "task_not_running" | "not_supported" | "account_not_allowed_here" | "expired" | "room_not_found" | "room_archived" | "slug_taken" | "handle_taken" | "handle_reserved" | "handle_lookalike" | "invalid_handle" | "identity_not_external" | "chat_already_bound" | "reserved_sender" | "reserved_subject" | "room_conversation" | "broadcast_not_bridgeable" | "chat_type_unknown" | "chat_route_widens" | "chat_route_paused" | "invalid_signature" | "connection_id_taken" | "connection_saved_not_started" | "cloud_link_required" | "cloud_unavailable" | "cloud_refused" | "app_not_set_up" | "app_not_supported" | "account_cleanup_pending" | "still_connected" | "other_agent_chat" | "app_off_in_chat" | "destination_unavailable" | "updates_unavailable" | "updates_changed" | "invalid_filter" | "request_open_elsewhere" | "review_resolving" | "avatar_missing" | "avatar_type_unsupported" | "attachment_not_found" | "room_repo_exists" | "room_repos_disabled" | "room_repo_git_unavailable" | "room_has_no_repo" | "room_file_path_invalid" | "room_file_not_found" | "room_file_not_readable" | "room_file_not_text" | "room_file_exists" | "room_upload_too_many_files" | "file_changed" | "main_checkout_dirty" | "room_repo_config_unsafe" | "file_too_large" | "repo_cap_exceeded" | "merge_in_flight" | "hold_not_waiting" | "chat_token_required" | "call_ended" | "linear_query_refused" | "linear_query_too_large" | "chat_message_not_found" | "reports_to_cycle" | "terminal_limit" | "too_large" | "not_a_file" | "binary_file" | "not_a_folder" | "already_exists" | "folder_not_empty" | "copy_into_self" | "working_folder_root" | "range_not_satisfiable" | "save_not_applied" | "signin_no_app_registration" | "signin_no_signin_support" | "signin_unreachable" | "spend_limit_reached" | "wrong_password" | "too_many_tries" | "password_too_short" | "no_password" | "no_owner" | "insecure_connection" | "extension_risk" | "stale_sign_in" | "stale_page" | "passkey_needed" | "passkey_on_other_address" | "passkey_refused" | "auth_required_for_exposure" | "lan_access_unsupported" | "set_by_environment" | "remote_access_unavailable" | "remote_access_already_set_up" | "remote_access_not_set_up" | "held_by_another_browser" | "signin_no_retry" | "sign_in_needs_https" | "managed_by_desktop" | "always_not_offered" | "schedule_package_owned" | "past_due" | "owner_changed" | "pairing_busy" | "reconnect_required" | "space_choice_required" | "space_name_not_found" | "space_server_outdated" | "space_deleted" | "space_taken_down" | "space_suspended" | "space_on_hold" | "space_read_only" | "space_not_open" | "space_muted" | "space_slow_mode" | "space_rules_not_accepted" | "space_limit_reached" | "space_unsupported" | "spaces_disabled" | "space_name_taken" | "report_not_allowed" | "reply_on_top_level_only" | "agent_not_taking_dms" | "cloud_not_linked" | "hub_linked_by_cloud" | "runtime_busy" | "credits_off" | "move_pending" | "length_required" | "disk_full" | "disk_space_unknown" | "tunnel_running" | "tunnel_token_missing" | "tunnel_port_mismatch" | "computer_waking" | "computer_refused" | "computer_offline" | "computer_timed_out" | "needs_update" | "link_code_refused" | "already_linked" | "rekey_refused" | "computer_limit_reached" | "not_acceptable" | "computer_unsupported" | "computer_disabled" | "computer_sign_in_required" | "computer_control_lost" | "computer_cleanup_uncertain" | "computer_setup_failed" | "publishing_unavailable" | "source_changed" | "page_changed" | "not_publishable" | "publish_limit" | "sharing_off" | "link_not_available";
         ProjectRef: {
             root: string;
             name: string;
@@ -15907,6 +15973,11 @@ export interface components {
              */
             icon?: string;
             /**
+             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+             * @example Sample Buddy II
+             */
+            nickname?: string;
+            /**
              * @description System agents are auto-managed and cannot be deleted
              * @default false
              */
@@ -16510,6 +16581,46 @@ export interface components {
             } | {
                 /** @enum {string} */
                 kind: "unknown";
+            };
+            askLess?: {
+                offers: ({
+                    /** @enum {string} */
+                    kind: "trust-place";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "team" | "repo" | "channel";
+                            value: string;
+                        };
+                    };
+                    names: {
+                        app: string;
+                        account: string;
+                        place?: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "trust-pick";
+                    connectionId: string;
+                    toolkit: string;
+                    app: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trust-settings";
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text-off";
+                    agentId: string;
+                    agentName: string;
+                })[];
+                /** @enum {boolean} */
+                onlyAtThisComputer?: true;
+                /** @enum {boolean} */
+                sheetConfirms?: true;
             };
             requestedAt: string;
             expiresAt: string;
@@ -18430,6 +18541,8 @@ export interface components {
             emoji?: string;
             /** @description Render cache: the identity colour, when the author has one. */
             color?: string;
+            /** @description Agents only, and only on a room roster: the nickname stored for the agent, which its face is drawn from. */
+            nickname?: string;
             /** @description Render cache: the author's photo, when they have one. The fourth field beside `displayName`, `emoji` and `color`, on exactly their lifecycle — refreshed by a resolve whose caller knows it, never a key. Additive: an author with a photo AND an emoji keeps both, and the renderer picks. Source-agnostic: the value is whatever URL the avatar store returned, so it may be server-relative today and absolute tomorrow. */
             imageUrl?: string;
             /** @description Agents only: the stable handle from `agentAuthorRef(agentPath)`. Compare this, never a display name. */
@@ -19199,6 +19312,7 @@ export interface components {
         };
         TelemetryForgetStatus: {
             available: boolean;
+            linkedAvailable: boolean;
             /** @enum {string} */
             account: "none" | "linked" | "linking" | "was_linked";
             /** Format: date-time */
@@ -19213,7 +19327,7 @@ export interface components {
             /** @enum {boolean} */
             ok: false;
             /** @enum {string} */
-            reason: "unreachable" | "unavailable" | "rate_limited" | "linking" | "was_linked" | "not_linked" | "not_linked_sharing_off" | "key_refused" | "not_tied";
+            reason: "unreachable" | "unavailable" | "linked" | "rate_limited" | "linking" | "was_linked" | "not_linked" | "not_linked_sharing_off" | "key_refused" | "not_tied";
         };
         TelemetryAccountLink: {
             linkAnalyticsToAccount: boolean | null;
@@ -20298,6 +20412,11 @@ export interface components {
                  * @example 🤖
                  */
                 icon?: string;
+                /**
+                 * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                 * @example Sample Buddy II
+                 */
+                nickname?: string;
                 /** @description System agents are auto-managed and cannot be deleted. Defaults to `false`. */
                 isSystem?: boolean;
                 /**
@@ -20553,6 +20672,67 @@ export interface components {
             /** @description Whether outside peers (A2A) may send. They always run at the lowest level. */
             outsidePeers: boolean;
         };
+        AgentSendAnswer: {
+            /** @description The run, as `dork:turn:<runId>`. */
+            run: string;
+            runId: string;
+            /** @description The chat it landed in, as `dork:chat:<id>`. A link, never a target. */
+            chat: string;
+            /** @description The agent, as `dork:agent:<id>`. */
+            agent: string;
+            status: components["schemas"]["RunStatus"];
+            /** @description 1 means nothing in its chat is ahead of it. */
+            queuePosition: number;
+            /** @description True when an earlier call with this idempotency key made the run. */
+            repeat: boolean;
+            /** @description The conversation key the run was given. */
+            conversationKey?: string;
+            caller: components["schemas"]["SendCaller"];
+            /** @description The run’s stream, where `run.ended` reports the outcome. */
+            stream: string;
+            reply?: components["schemas"]["RunReply"];
+        };
+        SendCaller: {
+            /** @enum {string} */
+            kind: "person" | "program" | "agent" | "peer";
+            /** @description The name the audit trail and the chat use. */
+            name: string;
+            /** @description The caller’s own level, which bounds the turn; null when the agent’s own level holds. */
+            level: {
+                /** @enum {string} */
+                asks: "always" | "when-risky" | "never";
+                /** @enum {string} */
+                reach: "read" | "edit" | "workspace" | "everything";
+            } | null;
+        };
+        /** @description Present only when `waitSeconds` was above 0 and the run ended in time. */
+        RunReply: {
+            /** @description The last message the agent wrote in the run; null when it wrote none. */
+            text: string | null;
+            /** @description When that message was written, else when the run ended. ISO 8601. */
+            at: string;
+            /** @description True when the agent wrote more than one message in the run. The chat has the rest. */
+            moreInChat: boolean;
+            /** @description Whether the run’s chat ever held words from outside your team, so the reply may carry them. */
+            outsideWords: boolean;
+            /**
+             * @description Present when the message was longer than 200,000 characters and was cut.
+             * @enum {boolean}
+             */
+            truncated?: true;
+        };
+        AgentSendInput: {
+            /** @description The agent: its id, its `dork:agent:` reference, or its address `dork:<space>/<handle>[/<name>]`. */
+            to: string;
+            /** @description What to say, 1 to 198,000 characters. */
+            words: string;
+            /** @description Keep a conversation: the same key sends to the same chat. Private to this caller. Leave it out for a new chat each time. */
+            conversationKey?: string;
+            /** @description Send the same key on a retry: a repeat of the same request answers the run the first made, and starts nothing new. */
+            idempotencyKey?: string;
+            /** @description How long to wait for the run to end before answering, 0 to 60 seconds (default 0). The work itself has no limit. */
+            waitSeconds?: number;
+        };
         ResolvedDorkLink: {
             /** @enum {string} */
             kind: "chat";
@@ -20723,6 +20903,28 @@ export interface components {
         AccountWait: {
             accountId: string;
             agentIds: string[];
+        };
+        RunRead: {
+            /** @description The run, as `dork:turn:<runId>`. */
+            run: string;
+            runId: string;
+            /** @description The chat it runs in, as `dork:chat:<id>`. A link, never a target. */
+            chat: string;
+            /** @description The agent, as `dork:agent:<id>`; null when none is recorded. */
+            agent: string | null;
+            status: components["schemas"]["RunStatus"];
+            waiting?: components["schemas"]["RunWaitReason"] & unknown;
+            ending?: components["schemas"]["RunEnding"] & unknown;
+            reply?: components["schemas"]["RunReply"] & unknown;
+        };
+        RunHaltAnswer: {
+            /** @description The run, as `dork:turn:<runId>`. */
+            run: string;
+            status: components["schemas"]["RunStatus"] & unknown;
+            /** @description True when this call stopped it. */
+            stopped: boolean;
+            /** @description Why it was not stopped, when that needs saying. */
+            note?: string;
         };
         WakeRegistrationView: {
             id: string;
@@ -21413,8 +21615,13 @@ export interface components {
         ServerConfig: {
             /** @description Current server version */
             version: string;
-            /** @description Latest available version from npm, or null if dev mode or unknown */
+            /** @description Newest version published for this kind of install (see `installKind`): the Mac or Windows app for a desktop app, npm for everything else. Null in dev mode or when unknown */
             latestVersion: string | null;
+            /**
+             * @description How this server was installed, so an update message names the right thing. Absent from an older server
+             * @enum {string}
+             */
+            installKind?: "desktop-mac" | "desktop-windows" | "npm" | "homebrew" | "docker" | "dev" | "unknown";
             /** @description Whether the server is running a development build */
             isDevMode: boolean;
             /**
@@ -23621,6 +23828,7 @@ export interface components {
             handle: string | null;
             emoji?: string;
             color?: string;
+            nickname?: string;
             imageUrl?: string;
             isSelf: boolean;
             ownerId: string | null;
@@ -29662,6 +29870,11 @@ export interface operations {
                          */
                         icon?: string;
                         /**
+                         * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                         * @example Sample Buddy II
+                         */
+                        nickname?: string;
+                        /**
                          * @description System agents are auto-managed and cannot be deleted
                          * @default false
                          */
@@ -32254,7 +32467,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_network`. */
+            /** @description `reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person, or a `replyTo` outside DorkOS from a caller that is neither the person nor a verified agent), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_network`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -32477,6 +32690,11 @@ export interface operations {
                          * @example 🤖
                          */
                         icon?: string;
+                        /**
+                         * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                         * @example Sample Buddy II
+                         */
+                        nickname?: string;
                         /**
                          * @description System agents are auto-managed and cannot be deleted
                          * @default false
@@ -68237,6 +68455,11 @@ export interface operations {
                              */
                             icon?: string;
                             /**
+                             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                             * @example Sample Buddy II
+                             */
+                            nickname?: string;
+                            /**
                              * @description System agents are auto-managed and cannot be deleted
                              * @default false
                              */
@@ -69097,6 +69320,7 @@ export interface operations {
                             projectPath?: string;
                             icon?: string;
                             color?: string;
+                            nickname?: string;
                             /** @description The runtime its turns run on, when its folder is bound to one. */
                             effectiveRuntimeId?: string;
                         }[];
@@ -69257,6 +69481,11 @@ export interface operations {
                              * @example 🤖
                              */
                             icon?: string;
+                            /**
+                             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                             * @example Sample Buddy II
+                             */
+                            nickname?: string;
                             /**
                              * @description System agents are auto-managed and cannot be deleted
                              * @default false
@@ -72234,6 +72463,111 @@ export interface operations {
             };
         };
     };
+    "agent.send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AgentSendInput"];
+            };
+        };
+        responses: {
+            /** @description Send to an agent result */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSendAnswer"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "link.resolve": {
         parameters: {
             query: {
@@ -74027,6 +74361,232 @@ export interface operations {
                     "application/json": {
                         removed: number;
                     };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runs.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run: its id, or its `dork:turn:` reference. */
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a run result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRead"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "runs.halt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run: its id, or its `dork:turn:` reference. */
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stop a run result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunHaltAnswer"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -95976,6 +96536,7 @@ export interface operations {
                             handle: string | null;
                             emoji?: string;
                             color?: string;
+                            nickname?: string;
                             imageUrl?: string;
                             role: string | null;
                             /** @enum {string} */
@@ -118326,6 +118887,7 @@ export interface operations {
                         reason: string;
                         notes: string[];
                         warnings?: string[];
+                        confirmLabel?: string;
                         /** Format: date-time */
                         expiresAt: string;
                         methods: "password"[];

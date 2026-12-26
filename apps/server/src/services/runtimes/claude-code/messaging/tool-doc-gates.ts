@@ -41,7 +41,7 @@ export interface ToolDocGates {
 /**
  * The tool-doc gates for an agent, from the areas that are Blocked for it.
  *
- * @param blockedAreas - The Blocked areas, from `resolveToolVisibility`.
+ * @param blockedAreas - The Blocked areas, from the turn's rules object (`turnShownTools`).
  * @returns Which blocks this agent is given.
  */
 export function toolDocGates(blockedAreas: readonly PermissionAreaId[]): ToolDocGates {
