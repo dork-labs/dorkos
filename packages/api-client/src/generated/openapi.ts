@@ -1626,14 +1626,14 @@ export interface paths {
         post?: never;
         /**
          * Remove a waiting message
-         * @description Takes a waiting message off the queue; it will not run. Any client may remove any message on the session's queue. A message another chat sent is marked not delivered, naming the person who removed it, so its sender sees why.
+         * @description Takes a waiting message off the queue; it will not run. A message another chat sent is marked not delivered, naming the person who removed it, so its sender sees why.
          */
         delete: operations["sessions.deleteQueue"];
         options?: never;
         head?: never;
         /**
          * Edit or move a waiting message
-         * @description Changes a waiting message's words, its place in the queue, or both. A move names another message to land before or after rather than an index, because an index means something different to every window the moment anybody else edits the queue. The queue belongs to the SESSION: any client may edit any message on it, whichever client enqueued it — except that a message another chat sent may be moved but never reworded (409).
+         * @description Changes a waiting message's words, its place in the queue, or both. A move names another message to land before or after rather than an index, because an index changes whenever anybody else edits the queue. Any window the person has open may edit any message, but one another chat sent may be moved, never reworded (409).
          */
         patch: operations["sessions.updateQueue"];
         trace?: never;
@@ -31771,6 +31771,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Not the person or the chat’s own agent, or under limits */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description No such message on this queue */
             404: {
                 headers: {
@@ -31818,6 +31827,15 @@ export interface operations {
             };
             /** @description Invalid ids, or a body that asks for no change */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not the person or the chat’s own agent, or under limits */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
