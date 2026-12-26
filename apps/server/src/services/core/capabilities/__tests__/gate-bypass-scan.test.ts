@@ -368,8 +368,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'points this install at a package feed it will fetch and run code from',
     call: 'sourceManager.add(',
     allowed: {
-      'routes/marketplace/sources.ts':
-        'the cockpit + CLI REST route — refuses any caller the agent bar (resolveDecisionAuthority) turns away, with no approval that could unlock it (DOR-502). Deliberately NOT the cookie bar: `dorkos marketplace add` is a terminal verb whose only credential is an API key, so demanding a cookie is a lockout (source-write-policy.ts)',
+      'services/marketplace/doors/marketplace-source-write-capabilities.ts':
+        '`marketplace.add_source` on `POST /api/marketplace/sources` (DOR-4978) — behind the `package-source` caller bar the mount runs first, with no approval that could unlock it (DOR-502), then "Confirm it\'s you"; `registry.invoke` refuses it with no pass from that bar',
       'services/marketplace-mcp/personal-marketplace.ts':
         'the boot-time bootstrap of the local personal marketplace; no request reaches it and the source it registers is always a file:// URL under this dork home',
     },
@@ -378,8 +378,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'drops a package feed, silently taking away every package it served',
     call: 'sourceManager.remove(',
     allowed: {
-      'routes/marketplace/sources.ts':
-        'the cockpit + CLI REST route — refuses any caller the agent bar (resolveDecisionAuthority) turns away (DOR-502); see the add entry above for why the cookie bar is not copied here',
+      'services/marketplace/doors/marketplace-source-write-capabilities.ts':
+        '`marketplace.remove_source` on `DELETE /api/marketplace/sources` (DOR-4978) — behind the same `package-source` caller bar as the add above; it runs at once',
     },
   },
   {
@@ -685,9 +685,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/marketplace/updates.ts':
         'a person applying the updates they were shown in their own cockpit, which asks no second time',
       'routes/marketplace/dev-links.ts':
-        'a person unlinking a dev link (the same bar as deciding an approval card), and recording that a link the gate let through was made by the person rather than on an agent card',
-      'routes/marketplace/held-back.ts':
-        'a person deciding a held-back package in their own terminal or app, the same bar as deciding an approval card (`routes/approvals.ts`)',
+        'recording that a link the gate let through was made by the person rather than on an agent card',
       'routes/agents.ts':
         'a person creating an agent from a template or a marketplace package in their own app (DOR-2325). It does not skip a gate: a person is SHOWN what a template brings (409 `needs_review`) and creates it with the hash they saw, and a package is held to the preview they saw. Everyone else gets an approval card for a template and is refused a package',
       'routes/workspaces.ts':

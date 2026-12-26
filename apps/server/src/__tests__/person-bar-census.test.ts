@@ -69,7 +69,6 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'lib/http/person-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
   'services/extensions/inbox/extension-inbox-context.ts': ['assessPerson'],
   'routes/marketplace/package-actions.ts': ['trustedCaller'],
-  'routes/marketplace/held-back.ts': ['trustedCaller'],
   'routes/connector-management.ts': ['resolveConnectorOperator'],
   'routes/connector-resources.ts': ['resolveConnectorOperator'],
   'routes/extensions-rooms-bar.ts': ['personSessionRequired'],
@@ -82,7 +81,7 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // A relay message's sender is the person's only on the chat route's own reading (DOR-5151).
   'routes/relay.ts': ['relayMessageSender'],
   'routes/relay-message-sender.ts': ['sessionLauncherOf', 'launcherTurnCeiling'],
-  'routes/marketplace/context.ts': ['trustedCaller', 'refuseUntrustedSourceWrite'],
+  'routes/marketplace/context.ts': ['trustedCaller'],
   // `PATCH /api/mesh/agents/:id` moved out of routes/mesh.ts with its bar (DOR-4355).
   'routes/mesh-agent-patch-http.ts': ['clearsTheAgentBar'],
   // A server for every agent runs in every session (DOR-3213, Security's M1).

@@ -303,6 +303,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.skip_security_update': 'local',
   // A person's undo answers with the version now installed (DOR-4852); no agent reaches it.
   'marketplace.revert_update': 'local',
+  // The person's own marketplace writes (DOR-4978), which no agent reaches: what the person
+  // sent back, file names, and which copy is installed now.
+  'marketplace.remove_source': 'local',
+  'marketplace.decide_held_back': 'local',
+  'marketplace.keep_files': 'local',
+  'marketplace.delete_dev_link': 'local',
+  'marketplace.add_source': 'local',
   // ...and its checks carry a security fix's summary, the marketplace's words (DOR-3069).
   'marketplace.update': orAuditFinding(anySecuritySummary('checks')),
   'marketplace.uninstall': 'local',
