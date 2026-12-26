@@ -62,6 +62,8 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  * - `signedInSession`: whether a browser session signed in, so a sheet has someone to ask.
  * - `goesOnWithoutSheet`: whether the person at this computer needs no "Confirm it's you".
  * - `answeringFrom`: the name of the other device an approval is answered from.
+ * - `signInAsked`: whether the session gate asked this request for a credential. It says nothing
+ *   about who answered, and an open gate asks nobody.
  * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
  */
 export const HTTP_CALLER_FACTS = [
@@ -75,6 +77,7 @@ export const HTTP_CALLER_FACTS = [
   'signedInSession',
   'goesOnWithoutSheet',
   'answeringFrom',
+  'signInAsked',
   'signInLifetime',
 ] as const;
 

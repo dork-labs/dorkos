@@ -22,7 +22,7 @@ import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonAtTheApp } from '../lib/caller-authority.js';
 import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
-import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import { credentialGated, isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { registerLiveConnection } from '../services/core/auth/sessions/live-connections.js';
 import type { LiveConnectionKind } from '../services/core/auth/sessions/live-holds.js';
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
@@ -64,6 +64,7 @@ const FACTS: {
   signedInSession: (facts) => facts.user?.credential === 'cookie' && !!facts.user.sessionId,
   goesOnWithoutSheet: (facts) => deskGoesOnWithoutSheet(facts),
   answeringFrom: (facts) => async () => (await remoteAnswerDevice(facts))?.label,
+  signInAsked: (facts) => credentialGated(facts),
   signInLifetime: (facts) =>
     Object.freeze({
       closeWith: (close: () => void, kind: LiveConnectionKind) => {

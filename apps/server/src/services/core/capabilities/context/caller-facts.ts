@@ -75,6 +75,11 @@ export interface HttpCallerFacts {
    * `undefined` at this computer or with no session.
    */
   readonly answeringFrom?: () => Promise<string | undefined>;
+  /**
+   * Whether the session gate asked this request for a credential (`credentialGated`), read per
+   * request. Not a check on the caller: a `true` says a sign-in was asked for, never whose it is.
+   */
+  readonly signInAsked?: boolean;
   /** End what this call opened when the sign-in that opened it ends. */
   readonly signInLifetime?: SignInLifetimeFact;
 }
