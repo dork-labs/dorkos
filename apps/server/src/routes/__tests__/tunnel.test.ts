@@ -79,6 +79,10 @@ import request from '@dorkos/test-utils/supertest';
 import { listeningServer, swappableServer } from '@dorkos/test-utils/listening-server';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createTunnelDomain } from '../../services/core/remote/doors/tunnel-close-capability.js';
 import { env } from '../../env.js';
 import { logger } from '../../lib/logger.js';
 import tunnelRouter from '../tunnel.js';
@@ -89,7 +93,13 @@ import { canExpose } from '../../services/core/auth/exposure-guard.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 
 const admission = new MainRequestAdmission();
-const server = listeningServer(composedListener(admission));
+/** `PUT /api/tunnel`, which the capability mount serves with the opener `routes/tunnel.ts` installs. */
+const tunnelDoors = createTunnelDomain();
+const server = listeningServer(
+  composedListener(admission, {
+    capabilities: composeRegistry([tunnelDoors], { logger: noopLogger }),
+  })
+);
 const callerTarget = swappableServer();
 
 /**
@@ -107,7 +117,7 @@ const callerTarget = swappableServer();
 function appWithCaller(user: RequestUser | undefined) {
   return callerTarget.mount(
     honoGroupListener(
-      { path: '/api/tunnel', routes: tunnelRouter },
+      [capabilityGroup(tunnelDoors), { path: '/api/tunnel', routes: tunnelRouter }],
       {
         before: async (c, next) => {
           if (user) c.set('user', user);

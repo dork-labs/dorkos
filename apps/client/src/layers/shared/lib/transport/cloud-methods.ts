@@ -103,8 +103,8 @@ export function createCloudMethods(baseUrl: string) {
       return (await api.call('cloud.cancel_link_flow', {})) as CloudLinkStatus;
     },
 
-    unlinkCloud(): Promise<{ ok: boolean }> {
-      return api.call('cloud.unlink_account', {});
+    async unlinkCloud(): Promise<{ ok: boolean }> {
+      return (await api.call('cloud.unlink_account', {})) as { ok: boolean };
     },
 
     async getCloudStatus(): Promise<CloudLinkSummary> {

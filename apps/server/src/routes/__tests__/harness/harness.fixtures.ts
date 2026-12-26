@@ -1,12 +1,13 @@
 /**
- * Shared setup for the `/api/harness` route tests: the REAL router, the REAL
+ * Shared setup for the `/api/harness` route tests: the REAL capabilities, the REAL
  * boundary module and real `mkdtemp` trees, because every claim in them is about
  * a seam: what the validator resolves, what the status model then reads, and
  * what is left on disk afterwards. A mocked filesystem or validator would let the
  * fixture and the route agree with each other while both were wrong, which is
  * exactly how DOR-678 shipped.
  *
- * The router takes its hook-decision reader as a dependency, and these suites
+ * The mount serves `harness.status` and its two writes (DOR-4978), the write domain over the real
+ * `agentFileWrites`. They take their hook-decision reader as a dependency, and these suites
  * pass {@link harnessState}'s. The pieces that need login on or the shipped
  * decisions reader (`harness.sync.test.ts`) stub the config store and the session
  * gate from that same state; the others open a real config store in a folder of
@@ -32,10 +33,12 @@ import type {
 } from '../../../services/core/approvals/approval-service.js';
 import { hookApprovalEntry, type HookDecisions } from '../../../services/harness/hook-consent.js';
 import { scanHookRequests } from '../../../services/harness/project-with-consent.js';
-import { createHarnessRoutes } from '../../harness.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../../http/__tests__/capability-group.js';
 import { harnessStatusDomain } from '../../../services/core/runtime-doors/harness-status-capability.js';
+import { harnessWriteDomain } from '../../../services/core/runtime-doors/settings/harness-write-capabilities.js';
+import { agentFileWrites } from '../../../services/harness/agent-files/agent-file-writes.js';
+import { createComputerAsks } from '../../../services/core/approvals/computer-asks/index.js';
 import {
   harnessStatusReader,
   type HarnessStatusReadOptions,
@@ -83,7 +86,7 @@ export function stubConfigGet(key: string): unknown {
     };
   }
   if (key === 'permissions') return { preset: harnessState.storedPreset };
-  throw new Error(`the harness router read config.${key} instead of its injected dependency`);
+  throw new Error(`the harness routes read config.${key} instead of its injected dependency`);
 }
 
 /**
@@ -164,18 +167,17 @@ export function useHarnessRoutes(options: { realConfig?: boolean } = {}): Harnes
     paths.emptyClaudeRoot = join(paths.outside, 'claude-root-that-is-not-there');
     pinEmptyClaudeRoot();
     const { dorkHome } = paths;
-    // ONE hand mount per server: the first group matching a path serves it, so a
-    // second `/api/harness` group beside this one would be dead code. The status
-    // read is `harness.status` on the capability mount (DOR-4978), beside it.
     const mount = (options: HarnessStatusReadOptions, approvals?: typeof gateway) =>
       honoGroupListener([
         capabilityGroup(harnessStatusDomain, {
           harnessStatusDeps: { read: harnessStatusReader(options) },
         }),
-        {
-          path: '/api/harness',
-          routes: createHarnessRoutes({ ...options, ...(approvals ? { approvals } : {}) }),
-        },
+        capabilityGroup(harnessWriteDomain, {
+          harnessWriteDeps: agentFileWrites({
+            ...options,
+            ...(approvals ? { asks: createComputerAsks(approvals) } : {}),
+          }),
+        }),
       ]);
     app = mount(
       {

@@ -26,7 +26,7 @@ const READ_401 = {
 
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
 
-/** The person's own tunnel's status. Turning it off is `tunnel.close_tunnel`. */
+/** The person's own tunnel's status. Turning it on and off are `tunnel.open_tunnel` and `tunnel.close_tunnel`. */
 function registerTunnelOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',

@@ -27,7 +27,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { registerSessionApprovalStepUpCases } from './session-approval-step-up.cases.js';
 import { registerApprovalStepUpCases } from './approvals-step-up.cases.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalGroups } from './approval-groups.js';
 import { PermissionError } from '../../services/core/permissions/index.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createPermissionWorld } from '../../services/core/permissions/__tests__/permission-fixtures.js';
@@ -103,7 +103,7 @@ describe('approvals routes', () => {
         });
       },
     } as unknown as ActivityService;
-    const routes = createApprovalsRoutes(approvals, {
+    const groups = approvalGroups(approvals, {
       activity,
       permissions: world.service,
       isLoginEnabled: () => options.loginEnabled === true,
@@ -115,16 +115,13 @@ describe('approvals routes', () => {
             : undefined,
     });
     return target.mount(
-      honoGroupListener(
-        { path: '/api/approvals', routes },
-        {
-          before: async (c, next) => {
-            if (options.agentIdentity) c.set('agentIdentity', AGENT_IDENTITY);
-            if (options.user) c.set('user', options.user);
-            await next();
-          },
-        }
-      )
+      honoGroupListener(groups, {
+        before: async (c, next) => {
+          if (options.agentIdentity) c.set('agentIdentity', AGENT_IDENTITY);
+          if (options.user) c.set('user', options.user);
+          await next();
+        },
+      })
     );
   }
 
@@ -525,16 +522,6 @@ describe('approvals routes', () => {
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('person_only');
         expect(approvals.consume(ticket.token, BINDING).outcome).toBe('pending');
-      });
-
-      it('still lets a key holder READ what is pending', async () => {
-        // Deliberately unchanged. The bar is on ANSWERING, and widening it to the
-        // reads would be a different decision than DOR-474 asked for. Pinned so
-        // that a later "harden the whole router" change has to argue for it.
-        const keyApp = buildApp({ loginEnabled: true, user: PROGRAM });
-        requestOne();
-
-        expect((await request(keyApp).get('/api/approvals/pending')).status).toBe(200);
       });
     });
 

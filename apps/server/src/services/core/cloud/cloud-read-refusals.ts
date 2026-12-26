@@ -31,6 +31,7 @@ export const CLOUD_READ_SENTENCES = {
   // `doors/hosted-space-reads.ts`).
   notAFileSize: 'That isn’t a file size.',
   noNotice: 'Name the notice to dismiss.',
+  unlinkFailed: 'Couldn’t unlink this computer. Try again.',
 } as const;
 
 /** One refusal: its problem code, its fixed sentence, and the other sentences it may say. */
@@ -61,4 +62,5 @@ export const CLOUD_READ_TOOL_REFUSALS: Readonly<Record<string, CloudReadRefusal>
   CLOUD_SPACE_KEEP_INVALID: { code: 'invalid_request', detail: S.nothingToKeep },
   CLOUD_MOVE_SIZE_INVALID: { code: 'invalid_request', detail: S.notAFileSize },
   CLOUD_CREDITS_NOTICE_INVALID: { code: 'invalid_request', detail: S.noNotice },
+  CLOUD_UNLINK_FAILED: { code: 'internal_error', detail: S.unlinkFailed },
 };

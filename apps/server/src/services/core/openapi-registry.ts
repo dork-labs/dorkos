@@ -90,12 +90,7 @@ import {
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
-import {
-  HarnessAdoptBodySchema,
-  HarnessAdoptResponseSchema,
-  HarnessSyncBodySchema,
-  HarnessSyncResponseSchema,
-} from '@dorkos/shared/harness-schemas';
+import {} from '@dorkos/shared/harness-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
   AddRoomMemberRequestSchema,
@@ -2306,19 +2301,6 @@ const CloudLinkStatusSchema = z.object({
   }),
 });
 
-/** The owner bar's 403 on a DorkOS account write (`routes/cloud-owner-bar.ts`, DOR-2652). */
-const CLOUD_OWNER_ONLY = {
-  403: problemResponse(
-    'Only the owner of this DorkOS may do this: never an agent (`person_only`), and with ' +
-      'login on never an API key or another signed-in account (`owner_only`).'
-  ),
-};
-
-/** A hub's account link belongs to DorkOS Cloud, so it is never linked or unlinked here. */
-const HUB_LINKED_BY_CLOUD_409 = {
-  409: problemResponse('This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`)'),
-};
-
 /** A read that can only fail inside the server. */
 const INTERNAL_ONLY = { 500: { $ref: '#/components/responses/InternalErrorProblem' } };
 
@@ -2339,24 +2321,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/cloud/account-link',
-  operationId: 'cloud.unlink_account',
-  tags: ['Cloud'],
-  summary: 'Unlink this instance (best-effort cloud revoke, then clear local state)',
-  responses: {
-    200: {
-      description: 'Unlinked',
-      content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    ...HUB_LINKED_BY_CLOUD_409,
-    500: problemResponse('Unlinking failed on this computer (`internal_error`)'),
-  },
-});
-
-// `GET /api/cloud/status`, `DELETE /api/cloud/link-flows/current` and
+// `DELETE /api/cloud/account-link`, `GET /api/cloud/status`, `DELETE /api/cloud/link-flows/current` and
 // `POST /api/cloud/account-link/checks` are capabilities the mount describes (DOR-4978).
 
 // The billing page, export and deletion writes are account doors the mount describes
@@ -4326,112 +4291,7 @@ registry.registerPath({
 
 // --- Harness Sync status (spec `harness-sync-status` §2.1) ---
 
-// `GET /api/harness/status` is `harness.status`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/harness/syncs',
-  operationId: 'harness.create_sync',
-  tags: ['Harness'],
-  summary: 'Share this project’s agent files with every agent tool it has turned on',
-  description:
-    'Writes what is missing and rewrites what is out of date, then answers with the status ' +
-    'recomputed after the write — so the caller renders the tree this call left, not the one it ' +
-    'found. ' +
-    '**It also removes files.** Links whose skill is gone, a generated hooks file nothing ' +
-    'projects hooks to any more, the command wrappers of a package that is no longer installed: ' +
-    'each is removed only when DorkOS can prove it wrote it, and every path it takes comes back ' +
-    'in `swept` — with the sentence saying why it went in `removals`. The exact same list is ' +
-    'readable BEFORE the call, as `sweepPreview` and `removals` on ' +
-    '`GET /api/harness/status`, and the two are equal rather than one being a sample of the ' +
-    'other. One path in the list is not a deletion: `.claude/settings.local.json` keeps every ' +
-    'key you own and loses only the hook entries DorkOS added, and its reason says so. ' +
-    '**A person, not an agent.** A caller naming itself an agent, or holding an approval token, ' +
-    'is refused: this writes into somebody’s project, so it is a decision a person makes. ' +
-    '**A package whose hooks nobody has allowed does not hold up the answer.** Its commands are ' +
-    'left out, an approval card goes up, and the package is named in `askedAbout`; the status ' +
-    'carries the same packages under `pendingApproval`. When somebody allows one, the projection ' +
-    'runs again on its own. ' +
-    '`projectPath` must be absolute, and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: HarnessSyncBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What the sync did, and the status recomputed after it',
-      content: { 'application/json': { schema: HarnessSyncResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative. `not_a_folder`: it named ' +
-        'something that is not a directory'
-    ),
-    403: problemResponse(
-      '`person_only`: the caller named itself an agent or held an approval token. ' +
-        '`outside_boundary`: `projectPath` resolves outside the boundary and `{dorkHome}/agents`'
-    ),
-    404: problemResponse('`not_found`: no directory there'),
-    409: problemResponse(
-      '`conflict`: this project has no `.agents/harness.manifest.json`, so ' +
-        'there is nothing to share yet. `dorkos harness sync --fix` in the folder sets it up'
-    ),
-    500: problemResponse('`internal_error`: the sync failed. The reason is logged, never echoed'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/harness/adopt',
-  tags: ['Harness'],
-  summary: 'Move one skill into `.agents/skills`, where every agent reads it',
-  description:
-    'Moves one skill, by name, out of the folder only some agent tools look in and into ' +
-    '`.agents/skills` — one `rename(2)`, plus the link Claude Code reads it through when this ' +
-    'project has Claude Code turned on. It answers with the status recomputed after the move, ' +
-    'inside the same lock the move ran in, so the caller renders the tree this call left. ' +
-    '**A refusal is a `200`.** A skill that is not there, one that is already canonical, one ' +
-    'whose settings only Claude Code understands, a target that already has something in it: ' +
-    'each comes back in `refusals` with one plain sentence saying what to do about it, because a ' +
-    'refusal is an answer rather than a failure. ' +
-    '**A person, not an agent.** A caller naming itself an agent, or holding an approval token, ' +
-    'is refused: this moves a file a person wrote. ' +
-    'With `claudeOnly: true` nothing moves — the skill is recorded in the manifest as belonging ' +
-    'to Claude Code, with the reason written out in words, and the other tools are told why they ' +
-    'do not get it. ' +
-    '`projectPath` must be absolute, and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: HarnessAdoptBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description:
-        'What the adopt did — or the one sentence saying why it did not — and the status ' +
-        'recomputed after it',
-      content: { 'application/json': { schema: HarnessAdoptResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative, or `name` was missing. ' +
-        '`not_a_folder`: `projectPath` named something that is not a directory'
-    ),
-    403: problemResponse(
-      '`person_only`: the caller named itself an agent or held an approval token. ' +
-        '`outside_boundary`: `projectPath` resolves outside the directory boundary and outside ' +
-        '`{dorkHome}/agents`'
-    ),
-    404: problemResponse('`not_found`: no directory there'),
-    409: problemResponse(
-      '`conflict`: this project has no `.agents/harness.manifest.json`, so ' +
-        'there is nothing to move a skill within. `dorkos harness sync --fix` in the folder sets ' +
-        'it up'
-    ),
-    500: problemResponse('`internal_error`: the adopt failed. The reason is logged, never echoed'),
-  },
-});
+// `/api/harness` is the `harness` domain, described by the mount (DOR-4978).
 
 // --- Notifications (spec `notification-system`) ---
 

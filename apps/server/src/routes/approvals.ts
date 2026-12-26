@@ -1,10 +1,10 @@
 /**
  * Approvals routes (spec `agent-trust` §3.3).
  *
- * The app's side of the approval primitive: list what is waiting, then say
- * yes or no.
+ * The app's side of the approval primitive: say yes or no to what is waiting.
+ * The list itself, `GET /api/approvals/pending`, is `approvals.list_pending` on
+ * the capability mount (DOR-4978).
  *
- * - `GET /api/approvals/pending` — approvals still waiting on a person, a page at a time
  * - `GET /api/approvals/:id/full-detail` — the full list behind a pending
  *   Marketplace summary card (DOR-3070), as readable as the card itself
  * - `POST /api/approvals/:id/decision` — `{ answer: 'once' | 'always' }` allows
@@ -140,9 +140,6 @@ import {
 import { permissionProblemBody, writerForPosture } from './permissions.js';
 import { isProblem, type Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
-import { answerPage } from '../lib/paging/hand-route-page.js';
-import { oldestFirstKey } from '../lib/paging/keyset-page.js';
-import { projectsOfFolders } from '../services/projects/project-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import {
   problem,
@@ -152,8 +149,6 @@ import {
   validationProblem,
 } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import { readCallerPrincipal } from '../lib/caller-principal.js';
-import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { NETWORK_DENY_REASON_REFUSAL } from './session-answer-network.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
@@ -510,37 +505,7 @@ export function createApprovalsRoutes(
     return result({ ok: true, approvalId, outcome: 'granted', answer });
   };
 
-  // GET /pending -- approvals still waiting on a person, a page at a time,
-  // oldest first on when each was asked (DOR-4982). Every reader sees the same
-  // cards, so the cursor is plain; only the answer hints below differ.
-  router.get('/pending', async (c) => {
-    const facts = honoRequestFacts(c);
-    const from = await answeringFrom(facts);
-    return answerPage(c, {
-      list: 'approvals-pending',
-      noun: 'approvals',
-      // Resolve the asking folders' projects first (spec `flow-multiproject`
-      // §6.2), so every card this read builds carries its project.
-      read: async () => {
-        await projectsOfFolders(approvals.pendingFolders());
-        // Names in a card's reason, only for a reader the live event sends them to.
-        return approvals.listPending(operatorAudience(readCallerPrincipal(facts)));
-      },
-      keyOf: (card) => oldestFirstKey([card.requestedAt, card.approvalId]),
-      show: (card) => {
-        // A front-door settings card is confirmed at this computer too, so its
-        // card says so there rather than springing the sheet (Security M1 on #3878).
-        const deskConfirms =
-          isAtThisComputer(facts) &&
-          card.capabilityId === CONFIG_PATCH_CAPABILITY &&
-          configPatchCardTouchesFrontDoor(card.approvalId) &&
-          !deskGoesOnWithoutSheet(facts);
-        const hint = from ?? (deskConfirms ? 'this computer' : undefined);
-        const stepUp = !isAtThisComputer(facts) || deskConfirms;
-        return { ...card, answerNeedsStepUp: stepUp, ...(hint ? { answeringFrom: hint } : {}) };
-      },
-    });
-  });
+  // GET /pending is `approvals.list_pending` on the capability mount (DOR-4978).
 
   // GET /:id/full-detail -- the full list behind a Marketplace summary card.
   // Open like `/pending`: it is the same card's text, swept the same way.

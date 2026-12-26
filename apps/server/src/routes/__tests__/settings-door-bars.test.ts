@@ -1,0 +1,88 @@
+/**
+ * Who may use the seven settings and agent-file doors that stand behind a person's bar (DOR-4978):
+ * every kind of caller, on each door's REST path, gets the status, code and sentence its hand route
+ * answered, pinned in `__snapshots__/settings-door-bars.json`; and `/invoke` answers the same, but
+ * for the reads' callers `expectParity` names. An API key signed in as the owner may use the two
+ * agent-file writes on their paths only: by id each is refused to a key. The network's row for
+ * those two is the mount's own refusal; the app's network list refuses it in front of both.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  barParityHarness,
+  CALLERS,
+  expectParity,
+  type Answer,
+  type HandRoute,
+} from './bar-parity-harness.js';
+import { KEY_PERSON_ONLY_SENTENCE } from '../../lib/program-reach/key-writes.js';
+import { ownerFactorsDomain } from '../../services/core/auth/factors/owner-factors-capability.js';
+import { harnessWriteDomain } from '../../services/core/runtime-doors/settings/harness-write-capabilities.js';
+import { instructionsViewDomain } from '../../services/core/runtime-doors/settings/instructions-view-capabilities.js';
+import {
+  harnessWriteRoutes,
+  instructionsViewRoutes,
+  ownerFactorsRoutes,
+  tunnelOpenDomain,
+  tunnelOpenRoutes,
+  unlinkDomain,
+  unlinkRoutes,
+} from './settings-door-routes.js';
+
+const DOORS = [
+  ['cloud.unlink_account', unlinkDomain, 'DELETE', '/api/cloud/account-link', unlinkRoutes],
+  ['tunnel.open_tunnel', tunnelOpenDomain, 'PUT', '/api/tunnel', tunnelOpenRoutes],
+  ['owner-factors.list', ownerFactorsDomain, 'GET', '/api/owner-factors', ownerFactorsRoutes],
+  ['harness.create_sync', harnessWriteDomain, 'POST', '/api/harness/syncs', harnessWriteRoutes],
+  ['harness.move_skill', harnessWriteDomain, 'POST', '/api/harness/adopt', harnessWriteRoutes],
+  [
+    'instructions.view_template',
+    instructionsViewDomain,
+    'GET',
+    // A runtime it does not know, so a person is refused by the query, past the bar.
+    '/api/agent-instructions?runtime=made-up',
+    instructionsViewRoutes,
+  ],
+  [
+    'instructions.view_agent',
+    instructionsViewDomain,
+    'GET',
+    '/api/agents/made-up/instructions?runtime=made-up',
+    instructionsViewRoutes,
+  ],
+] as const;
+
+/** The writes an API key may use on their paths and never by id. */
+const KEYS_ON_THE_PATH_ONLY: ReadonlySet<string> = new Set([
+  'harness.create_sync',
+  'harness.move_skill',
+]);
+
+/** Each door's REST answer to each caller, collected for the pin. */
+const answers: Record<string, Record<string, Answer>> = {};
+
+describe.each(DOORS)('%s', (id, domain, method, url, routes) => {
+  const harness = barParityHarness([...domain.capabilities] as never);
+  const hand: HandRoute = { method, at: '', url, routes };
+
+  it.each(Object.entries(CALLERS))('answers %s alike on both doors', async (kind, who) => {
+    const { hand: rest, invoke } = await harness.ask(who, id, hand);
+    (answers[id] ??= {})[kind] = rest;
+    if (KEYS_ON_THE_PATH_ONLY.has(id) && who.user === CALLERS['a verified key, login on']!.user) {
+      // Asked by id, a key hears the bar's refusal or, past it, that no key may do this. An agent
+      // computer refuses both to everyone first, with its own code (`hub-owned.test.ts`).
+      expect(invoke).toEqual(
+        rest === 'past the bar' && !who.agentComputer
+          ? { status: 403, code: 'person_only', detail: KEY_PERSON_ONLY_SENTENCE }
+          : rest
+      );
+      return;
+    }
+    expectParity(who, hand, { hand: rest, rest, invoke });
+  });
+});
+
+it('answers each caller on the REST path as the hand route did', async () => {
+  await expect(`${JSON.stringify(answers, null, 2)}\n`).toMatchFileSnapshot(
+    './__snapshots__/settings-door-bars.json'
+  );
+});

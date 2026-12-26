@@ -56,6 +56,7 @@ import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/c
 import { PUBLISHING_TOOL_REFUSALS } from '../services/publishing/publishing-refusals.js';
 import { ONBOARDING_TOOL_REFUSALS } from '../services/core/onboarding/welcome-capability.js';
 import { FRONT_DOOR_TOOL_REFUSALS } from '../services/core/remote/doors/front-door-refusals.js';
+import { QUIET_FAILURE_TOOL_REFUSALS } from '../lib/http/quiet-failure.js';
 import { LINEAR_QUERY_TOOL_REFUSALS } from '../services/connectors/execution/linear-query/linear-query-refusals.js';
 import { PERMISSION_TOOL_REFUSALS } from './permission-refusals.js';
 import {
@@ -87,7 +88,7 @@ interface Refusal {
    * The refusal's own fields sent beside the sentence as extension members, when
    * a client needs them to recover (a stale save's file as it is now). Only the
    * names listed here, and only string values or one flat object of strings, are
-   * sent. Three entries use it, `FILE_CHANGED_SINCE_OPENED` (`files.save`),
+   * sent. Four entries use it, `TUNNEL_RUNNING` (where the link already is), `FILE_CHANGED_SINCE_OPENED` (`files.save`),
    * `CHAT_ALREADY_BOUND` (the chat route writes) and `LINEAR_QUERY_REFUSED` (the rule a
    * checked Linear query broke, DOR-5645); {@link codesThatCarry} pins that.
    */
@@ -361,6 +362,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // Undo's `conflicts` too (`PERMISSIONS_UNKNOWN_AGENT` among them).
   ...PERMISSION_TOOL_REFUSALS,
   HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
+  INSTRUCTIONS_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
   HEARTBEATS_UNAVAILABLE: {
     code: 'temporarily_unavailable',
     detail: 'Heartbeats are not running on this server yet.',
@@ -412,6 +414,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // DorkBot's welcome, remote access and your own tunnel kept their hand routes' words (DOR-4978).
   ...ONBOARDING_TOOL_REFUSALS,
   ...FRONT_DOOR_TOOL_REFUSALS,
+  // A read that keeps its error's words out of the log answers the server's generic failure.
+  ...QUIET_FAILURE_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */

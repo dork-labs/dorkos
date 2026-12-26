@@ -19,7 +19,7 @@ import { ApprovalService } from '../../services/core/approvals/index.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { operatorAudience } from '../../services/notifications/notification-entitlement.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalGroups } from './approval-groups.js';
 
 const NAMED: ApprovalMarkReason = {
   kind: 'reads',
@@ -57,8 +57,8 @@ beforeEach(() => {
     summary: 'Send an email',
     markReason: NAMED,
   }).approvalId;
-  const routes = createApprovalsRoutes(approvals, { isLoginEnabled: () => false });
-  app = target.mount(honoGroupListener({ path: '/api/approvals', routes }));
+  const groups = approvalGroups(approvals, { isLoginEnabled: () => false });
+  app = target.mount(honoGroupListener(groups));
 });
 afterAll(() => {
   vi.restoreAllMocks();

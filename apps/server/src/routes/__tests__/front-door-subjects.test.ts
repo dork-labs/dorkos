@@ -1,18 +1,16 @@
 /**
- * The `front-door` bar's subjects that a hand route still serves: for every kind of caller, a
- * capability declaring the subject answers on its REST path and on `/invoke` with the status, code
- * and sentence of that hand route's own person check, asked side by side, and lets the same
+ * The `front-door` bar's subjects: for every kind of caller, a capability declaring the subject
+ * answers on its REST path and on `/invoke` with the status, code and sentence of that subject's
+ * own route, a hand route or the capability that replaced it (`settings-door-bars.test.ts` pins
+ * those answers), asked side by side, and lets the same
  * callers past. `front-door-bar.test.ts` pins the bar itself and its two served subjects.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { FrontDoorSubject } from '@dorkos/shared/capabilities';
 
-import cloudRoutes from '../cloud.js';
 import { createExtensionsRoutes } from '../extensions.js';
-import { createOwnerFactorRoutes } from '../owner-factors.js';
 import { createRuntimesRoutes } from '../runtimes.js';
 import { createSessionRelayRoutes } from '../session-relay.js';
-import tunnelRoutes from '../tunnel.js';
 import {
   barParityHarness,
   barredCapability,
@@ -20,16 +18,17 @@ import {
   expectParity,
   type HandRoute,
 } from './bar-parity-harness.js';
+import { ownerFactorsRoutes, tunnelOpenRoutes, unlinkRoutes } from './settings-door-routes.js';
 
 const extensions = () => createExtensionsRoutes({} as never);
 
-/** Each subject with a hand route that runs it, and what that route tells an agent. */
+/** Each subject with a route that runs it, and what that route tells an agent. */
 const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>> = {
   'your own tunnel': {
     method: 'PUT',
-    at: '/api/tunnel',
-    url: '',
-    routes: () => tunnelRoutes,
+    at: '',
+    url: '/api/tunnel',
+    routes: tunnelOpenRoutes,
     agent: 'Only a person can change those settings.',
   },
   'which sources DorkOS trusts': {
@@ -41,16 +40,16 @@ const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>>
   },
   'the DorkOS account link': {
     method: 'DELETE',
-    at: '/api/cloud',
-    url: '/account-link',
-    routes: () => cloudRoutes,
+    at: '',
+    url: '/api/cloud/account-link',
+    routes: unlinkRoutes,
     agent: 'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
   },
   'sign-in checks': {
     method: 'GET',
-    at: '/api/owner-factors',
-    url: '',
-    routes: createOwnerFactorRoutes,
+    at: '',
+    url: '/api/owner-factors',
+    routes: ownerFactorsRoutes,
     agent: 'Only the owner can change sign-in checks, in the app.',
   },
   "a runtime's sign-in": {
@@ -93,7 +92,7 @@ describe.each(rows)('$subject', ({ subject, hand, id }) => {
     ([, who]) => !(who.hub && CLOSED_ON_A_HUB.includes(subject))
   );
 
-  it.each(callers)('%s: the hand route’s own answer, on both doors', async (_kind, who) => {
+  it.each(callers)('%s: its route’s own answer, on both doors', async (_kind, who) => {
     ran.mockClear();
     const answer = await harness.ask(who, id, hand);
     expect(ran).toHaveBeenCalledTimes(expectParity(who, hand, answer));
