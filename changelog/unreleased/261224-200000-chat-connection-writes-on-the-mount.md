@@ -28,6 +28,7 @@ covers:
   - "fix(api): a capability's declared headers go out on every refusal its handler gives"
   - 'refactor(server): give package sources a caller bar of their own'
   - 'refactor(server): the shared mount pieces pass the import and person-bar checks'
+  - 'refactor(server): a capability can ask only that its caller is at this computer'
 ---
 
 ### Changed

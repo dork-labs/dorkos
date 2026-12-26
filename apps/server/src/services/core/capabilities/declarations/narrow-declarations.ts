@@ -10,6 +10,7 @@ import {
   FRONT_DOOR_SUBJECTS,
   LOCAL_BROWSER_PERSON_ONLY,
   PACKAGE_SOURCE_WRITES,
+  PLACE_SENTENCES,
   runsPersonBar,
 } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
@@ -289,7 +290,8 @@ export function assertNarrowDeclarations(
  * Refuse a caller bar (`http.callerBar`, DOR-4978) anywhere an agent could
  * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
  * passes, so it has its own rules ({@link assertChatTurnBar}), and so does the
- * `program` bar, the one only a program passes ({@link assertProgramBar}). Every other bar
+ * `program` bar, the one only a program passes ({@link assertProgramBar}), and the `place` bar,
+ * which anyone at this computer passes ({@link assertPlaceBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
  * agents), and takes no MCP surface and no network mode but `handler-rules`
  * (on the routes `http/hand-routes/network-reach.baseline.json` marks barred,
@@ -343,6 +345,9 @@ function assertCallerBar(
   if (http?.packageSourceWrite !== undefined && bar !== 'package-source') {
     fail('names a package-source write but not the package-source bar');
   }
+  if (http?.placeSentence !== undefined && bar !== 'place') {
+    fail('names a place sentence but not the place bar');
+  }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
   // `configWrite` is the settings write's own per-setting bar, so it stands alone there only.
   const barless = capability.id === 'config.update' ? ['configWrite'] : [];
@@ -352,6 +357,7 @@ function assertCallerBar(
   if (bar === undefined) return;
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
   if (bar === 'program') return assertProgramBar(capability, fail);
+  if (bar === 'place') return assertPlaceBar(capability, fail);
   if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');
@@ -448,5 +454,33 @@ function assertProgramBar(
   if (capability.network !== undefined) fail('has the program bar, so it has no network mode');
   if (capability.confirmFirst !== undefined) {
     fail('has the program bar, so it has no confirm-first hold');
+  }
+}
+
+/**
+ * The `place` bar (DOR-4978) asks only where the caller is, so a person, an agent and a program at
+ * this computer all pass it. It proves nobody's authority, so it takes nothing that would let it be
+ * read as proof of a person, or let anyone elsewhere in: no person-only audience or hint, no MCP
+ * surface (a tool call names no place), no network mode, and no hold, which is a person's yes. It
+ * names its sentence from the closed list. Another bar's own words are refused by
+ * {@link assertCallerBar} before this runs.
+ *
+ * @param capability - The capability being composed, declaring the bar.
+ * @param fail - Throws naming what the declaration may not have.
+ */
+function assertPlaceBar(
+  capability: Pick<CapabilityDefinition, 'network' | 'confirmFirst' | 'surfaces'>,
+  fail: (why: string) => never
+): void {
+  const http = capability.surfaces.http!;
+  if (!PLACE_SENTENCES.some((sentence) => sentence === http.placeSentence)) {
+    fail('has the place bar, so it names its sentence from the closed list');
+  }
+  if (http.audience !== undefined) fail('has the place bar, so it has no audience');
+  if (http.agentsUse !== undefined) fail('has the place bar, so it names no hint');
+  if (capability.surfaces.mcp !== undefined) fail('has the place bar, so it has no MCP surface');
+  if (capability.network !== undefined) fail('has the place bar, so it has no network mode');
+  if (capability.confirmFirst !== undefined || http.stepUp !== undefined) {
+    fail('has the place bar, so it has no confirm-it’s-you hold');
   }
 }

@@ -6,6 +6,7 @@
  */
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
+export * from './capability-place-bar.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -65,6 +66,11 @@ export * from './capability-package-source.js';
  *   the function `/api/marketplace/sources` runs, for the declared write
  *   (`HttpSurface.packageSourceWrite`): the person's session (`person_only`), then never an agent or
  *   the holder of an approval token, then this computer (both `operator_only`).
+ * - `place`: only where the caller is, never who (`lib/http/place-bar.ts`, DOR-4978): at this
+ *   computer (`isAtThisComputer`), else `operator_only` in the capability's own sentence
+ *   (`HttpSurface.placeSentence`). A person, an agent and a program here all pass, so it proves
+ *   nobody's authority: never with an audience, a network mode, a hold or an MCP surface. Not the
+ *   `this-computer` bar, which is a person's: this one admits a container-port request with a cookie.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -78,7 +84,8 @@ export type HttpCallerBar =
   | 'front-door'
   | 'local-browser'
   | 'decision-authority'
-  | 'package-source';
+  | 'package-source'
+  | 'place';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =

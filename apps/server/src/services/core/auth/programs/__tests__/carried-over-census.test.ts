@@ -64,6 +64,7 @@ import { assessFrontDoor } from '../../../../../lib/http/front-door-bar.js';
 import { assessDecisionAuthority } from '../../../../../lib/http/decision-authority-bar.js';
 import { assessDecisionSubject } from '../../../../../lib/http/decision-subject-bar.js';
 import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
+import { assessPlace } from '../../../../../lib/http/place-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
@@ -185,6 +186,7 @@ type Verdict =
   | 'local-browser'
   | 'decision-authority'
   | 'package-source'
+  | 'place'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -276,6 +278,10 @@ async function verdictOf(
   if (http.callerBar === 'package-source') {
     const refused = refuseUntrustedSourceWrite(keyFacts(http.method), http.packageSourceWrite!);
     return refused ? 'package-source' : 'reached';
+  }
+  // Where the caller is, never who: the key's request is from this computer, so it goes on.
+  if (http.callerBar === 'place') {
+    return assessPlace(keyFacts(http.method), http.placeSentence!) ? 'place' : 'reached';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

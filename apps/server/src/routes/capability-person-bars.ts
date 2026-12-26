@@ -6,7 +6,8 @@
  * subject (`http.frontDoorSubject`); and the `local-browser` bar, with the surface's person
  * sentence where it names one (`http.localBrowserPersonOnly`); and the `decision-authority` bar,
  * in its one sentence, or as the surface's declared subject says (`http.decisionSubject`); and the
- * `package-source` bar, for the surface's declared write (`http.packageSourceWrite`). Each runs on
+ * `package-source` bar, for the surface's declared write (`http.packageSourceWrite`); and the `place`
+ * bar, which asks only where the caller is, in the surface's sentence (`http.placeSentence`). Each runs on
  * the real inbound request the dispatcher hands it (`capability-dispatch.ts`), on the REST path and on `/invoke`
  * alike, and on a pass mints that bar's own pass, never a person proof.
  *
@@ -26,6 +27,7 @@ import { assessLocalBrowser } from '../lib/http/local-browser-bar.js';
 import { assessDecisionAuthority } from '../lib/http/decision-authority-bar.js';
 import { assessDecisionSubject } from '../lib/http/decision-subject-bar.js';
 import { refuseUntrustedSourceWrite } from '../lib/http/package-source-bar.js';
+import { assessPlace } from '../lib/http/place-bar.js';
 import {
   accountOwnerPassed,
   frontDoorPassed,
@@ -38,11 +40,13 @@ import {
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
 import { decisionAuthorityPassed } from '../services/core/capabilities/context/decision-authority-pass.js';
+import { placePassed, type PlacePass } from '../services/core/capabilities/context/place-pass.js';
 
 /** The passes a caller bar mints, as `registry.invoke` takes them. */
 export interface CallerBarPasses {
   accountDecision?: AccountDecisionPass;
   personBar?: PersonBarPass;
+  placePass?: PlacePass;
 }
 
 /**
@@ -185,8 +189,22 @@ function packageSourceCheck(http: HttpSurface): CallerBarCheck {
 }
 
 /**
+ * The `place` bar: whether the real request is at this computer, in the surface's own sentence
+ * (compose requires it). It never asks who is calling, so its tag names nobody.
+ *
+ * @param http - The capability's HTTP surface.
+ */
+function placeCheck(http: HttpSurface): CallerBarCheck {
+  return (facts) => {
+    const refused = assessPlace(facts, http.placeSentence!);
+    if (refused) return { ok: false, problem: refused };
+    return { ok: true, tag: 'place-bar', passes: { placePass: placePassed() } };
+  };
+}
+
+/**
  * The `person`, `this-computer`, `account-owner`, `person-at-this-computer`, `front-door`,
- * `local-browser`, `decision-authority` or `package-source` bar for a surface that declares one, or `undefined`.
+ * `local-browser`, `decision-authority`, `package-source` or `place` bar for a surface that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
  */
@@ -198,6 +216,7 @@ export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
   if (bar === 'local-browser') return localBrowserCheck(http);
   if (bar === 'decision-authority') return decisionAuthorityCheck(http);
   if (bar === 'package-source') return packageSourceCheck(http);
+  if (bar === 'place') return placeCheck(http);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {
