@@ -46,10 +46,15 @@ describe('the approvals waiting on a person, asked for with an API key', () => {
       summary: 'Uninstall "sentry-monitor"',
       requestedBy: 'dorkbot',
     });
-    installPrograms([
-      { id: 'key-all', row: { reach: 'all' } },
-      { id: 'key-own', row: { reach: 'own' } },
-    ]);
+    installPrograms(
+      [
+        { id: 'key-all', row: { reach: 'all' } },
+        { id: 'key-own', row: { reach: 'own' } },
+        { id: 'key-saved', row: { reach: 'own' } },
+      ],
+      [],
+      'key-saved'
+    );
   });
   afterEach(() => installProgramReach(null));
 
@@ -87,8 +92,11 @@ describe('the approvals waiting on a person, asked for with an API key', () => {
     expect(JSON.stringify(invoked.body)).toContain(rest.body.approvals[0].approvalId);
   });
 
-  it('refuses a key that reaches its own chats only', async () => {
-    const app = askedWith('key-own');
+  it.each([
+    ['a key', 'key-own'],
+    ['the command line’s saved key', 'key-saved'],
+  ])('refuses %s that reaches its own chats only', async (_who, keyId) => {
+    const app = askedWith(keyId);
     for (const res of [
       await request(app).get('/api/approvals/pending'),
       await request(app).post(byId).send({}),
