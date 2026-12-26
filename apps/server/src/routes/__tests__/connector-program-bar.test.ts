@@ -89,6 +89,10 @@ const KEYS_AND_MORE: Readonly<Record<string, Caller>> = {
   'a key from the network': { ...KEY, peer: '192.168.1.20', ingress: 'lan' },
   'a key with no id': { ...KEY, user: { userId: 'user-owner', credential: 'api-key' } },
 };
+const SESSION_NAMING_A_KEY: Caller = {
+  ...KEY,
+  user: { userId: 'user-owner', credential: 'cookie', credentialId: 'key-1' },
+};
 const EVERYONE = Object.entries({ ...CALLERS, ...KEYS_AND_MORE });
 
 const refusal = (status: number, code: string, detail: string) => ({ status, code, detail });
@@ -113,6 +117,7 @@ describe('access', () => {
     ['nobody', CALLERS['the app, first run']!, ACCESS_KEY],
     ['the owner’s session', CALLERS['the owner’s cookie, login on']!, ACCESS_KEY],
     ['a key with no id', KEYS_AND_MORE['a key with no id']!, ACCESS_KEY],
+    ['a session that names a key', SESSION_NAMING_A_KEY, ACCESS_KEY],
     [
       'an agent first, key or not',
       KEYS_AND_MORE['a key with an agent’s header']!,
