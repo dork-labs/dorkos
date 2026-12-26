@@ -21,7 +21,7 @@ import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/prog
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { programReachGate } from '../../middleware/program-reach-gate.js';
 import { ApprovalService, hashApprovalInput } from '../../services/core/approvals/index.js';
-import { pendingApprovalsDomain } from '../../services/core/approvals/pending/approval-pending-capability.js';
+import { pendingApprovalsDomain } from '../../services/core/approvals/doors/approval-pending-capability.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';

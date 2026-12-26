@@ -74,9 +74,11 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 264 -> 263: saving settings (`PATCH /api/config`) moved onto the mount (DOR-4978).
 // 263 -> 258: a mini app's secrets list, settings, decisions, project settings and server start moved onto the mount (DOR-4978).
 // 258 -> 253: testing, adding and saving a chat connection, and confirming its settings (DOR-4978).
-// 253 -> 245: unlinking the DorkOS account, the instructions views, the approvals waiting, the sign-in
+// 253 -> 231: 22 routes for computers, mini apps, room files, chats, app keys, the marketplace and
+// settings moved onto the mount (DOR-4978).
+// 231 -> 223: unlinking the DorkOS account, the instructions views, the approvals waiting, the sign-in
 // checks, turning on the own tunnel, and a project's two agent-file writes (DOR-4978).
-const PENDING_CEILING = 245;
+const PENDING_CEILING = 223;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

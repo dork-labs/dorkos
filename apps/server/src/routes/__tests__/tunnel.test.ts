@@ -85,7 +85,7 @@ import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { createTunnelDomain } from '../../services/core/remote/doors/tunnel-close-capability.js';
 import { env } from '../../env.js';
 import { logger } from '../../lib/logger.js';
-import tunnelRouter from '../tunnel.js';
+import '../tunnel.js';
 import { tunnelManager } from '../../services/core/tunnel-manager.js';
 import { TunnelPortMismatchError } from '../../services/core/remote/own-tunnel-ingress.js';
 import { configManager } from '../../services/core/config-manager.js';
@@ -116,15 +116,12 @@ const callerTarget = swappableServer();
  */
 function appWithCaller(user: RequestUser | undefined) {
   return callerTarget.mount(
-    honoGroupListener(
-      [capabilityGroup(tunnelDoors), { path: '/api/tunnel', routes: tunnelRouter }],
-      {
-        before: async (c, next) => {
-          if (user) c.set('user', user);
-          await next();
-        },
-      }
-    )
+    honoGroupListener(capabilityGroup(tunnelDoors), {
+      before: async (c, next) => {
+        if (user) c.set('user', user);
+        await next();
+      },
+    })
   );
 }
 
@@ -599,66 +596,7 @@ describe('Tunnel Route', () => {
     });
   });
 
-  describe('GET /api/tunnel/status', () => {
-    it('answers a person only: an agent never reads the public address (DOR-3650)', async () => {
-      (tunnelManager as unknown as Record<string, unknown>).status = {
-        ...defaultTunnelStatus,
-        enabled: true,
-        connected: true,
-        url: 'https://made-up.ngrok.io',
-      };
-      const res = await request(server)
-        .get('/api/tunnel/status')
-        .set('x-dorkos-agent', 'agent-token');
-      expect(res.status).toBe(403);
-      expect(JSON.stringify(res.body)).not.toContain('made-up.ngrok.io');
-    });
-
-    it('returns current tunnel status', async () => {
-      (tunnelManager as unknown as Record<string, unknown>).status = {
-        ...defaultTunnelStatus,
-        enabled: true,
-        connected: true,
-        url: 'https://abc.ngrok.io',
-      };
-
-      const res = await request(server).get('/api/tunnel/status');
-
-      expect(res.status).toBe(200);
-      expect(res.body.enabled).toBe(true);
-      expect(res.body.connected).toBe(true);
-      expect(res.body.url).toBe('https://abc.ngrok.io');
-    });
-
-    it('returns default status when tunnel is not started', async () => {
-      const res = await request(server).get('/api/tunnel/status');
-
-      expect(res.status).toBe(200);
-      expect(res.body.enabled).toBe(false);
-      expect(res.body.connected).toBe(false);
-      expect(res.body.isRunning).toBe(false);
-    });
-
-    it('carries isRunning, so a reader can tell reconnecting from off (DOR-1738)', async () => {
-      // The half-dead tunnel, as it looks over HTTP. Through `connected` alone
-      // this is indistinguishable from no tunnel at all, which is how a reader
-      // ends up showing Remote Access off and offering a start that is refused
-      // as already running.
-      (tunnelManager as unknown as Record<string, unknown>).status = {
-        ...defaultTunnelStatus,
-        enabled: true,
-        isRunning: true,
-        connected: false,
-        url: 'https://reconnecting.ngrok.io',
-      };
-
-      const res = await request(server).get('/api/tunnel/status');
-
-      expect(res.status).toBe(200);
-      expect(res.body.isRunning).toBe(true);
-      expect(res.body.connected).toBe(false);
-    });
-  });
-  // `DELETE /api/tunnel` is `tunnel.close_tunnel` on the capability mount (DOR-4978);
-  // `front-door-closes.test.ts` pins it.
+  // `DELETE /api/tunnel` and `GET /api/tunnel/status` are `tunnel.close_tunnel` and
+  // `tunnel.get_status` on the capability mount (DOR-4978); `front-door-closes.test.ts` and
+  // `status-read-doors.test.ts` pin them.
 });

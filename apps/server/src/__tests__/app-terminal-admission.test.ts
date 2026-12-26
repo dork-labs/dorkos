@@ -359,13 +359,15 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/page-views');
     // 68 -> 67: remote access's last actions moved there too (DOR-4978).
     // 67 -> 66: sharing agent files moved there too, so `/api/harness` is asked for by hand.
-    expect(mounts).toHaveLength(66);
+    // 66 -> 65: the own tunnel moved there too, so `/api/tunnel` is asked for by hand.
+    expect(mounts).toHaveLength(65);
     const byHand = [
       '/',
       '/x/fixture',
       '/assets/fixture.js',
       '/api/openapi.json',
       '/api/harness',
+      '/api/tunnel',
       '/api/docs',
       '/api/connectors/providers',
       '/.well-known/agent-card.json',

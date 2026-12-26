@@ -135,7 +135,8 @@ import {
 } from '../routes/unclaimed-chats.js';
 import { createTestControlRoutes, type TestControlDeps } from '../routes/test-control.js';
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
-import tunnelRoutes from '../routes/tunnel.js';
+// Serves no route: it hands the capability mount the person's own tunnel when it loads.
+import '../routes/tunnel.js';
 import { createLanAccessRoutes } from '../routes/lan-access.js';
 import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-store.js';
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
@@ -410,8 +411,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/uploads', uploadRoutes);
   // Always mounted; its account rules record changes in the activity feed when handed one.
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
-  // Owner-only front doors (tunnel, remote access, DorkOS account), behind the same chain.
-  app.route('/api/tunnel', tunnelRoutes);
+  // Owner-only front doors (network access, DorkOS account), behind the same chain.
   app.route('/api/lan-access', createLanAccessRoutes());
   app.route('/api/cloud', cloudRoutes);
   // Settings → Backups: its own group, beside config (DOR-4253).

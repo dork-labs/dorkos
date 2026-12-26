@@ -13,7 +13,7 @@
  * With no request to ask about (below the mount) it fails rather than guess at those answers. A
  * card can quote a chat, so a failure's own words never reach the log.
  *
- * @module services/core/approvals/pending/approval-pending-capability
+ * @module services/core/approvals/doors/approval-pending-capability
  */
 import { PageQuerySchema } from '@dorkos/shared/paging';
 import { PendingApprovalsPageSchema } from '@dorkos/shared/approval-schemas';
@@ -28,7 +28,7 @@ import {
   invalidCursor,
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
-import { quietly } from '../../../../lib/http/quiet-failure.js';
+import { QUIET_FAILURE_ERRORS, quietly } from '../../../../lib/http/quiet-failure.js';
 import type { ApprovalService } from '../approval-service.js';
 import {
   CONFIG_PATCH_CAPABILITY,
@@ -72,6 +72,7 @@ const listPendingApprovals = defineCapability({
       callerFacts: ['answeringFrom', 'atThisComputer', 'goesOnWithoutSheet'],
     },
   },
+  httpErrors: QUIET_FAILURE_ERRORS,
   invoke: async (deps, query, context) =>
     quietly('approvals.list_pending', async () => {
       const { approvals, resolveProjects } = deps.pendingApprovalDeps ?? {};

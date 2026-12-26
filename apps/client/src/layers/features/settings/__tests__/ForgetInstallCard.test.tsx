@@ -39,7 +39,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const ON: TelemetryForgetStatus = { available: true, linked: false, forgottenAt: null };
+const ON: TelemetryForgetStatus = { available: true, account: 'none', forgottenAt: null };
 
 /** The card over a mock transport answering `status`, with any forget answer given. */
 function renderCard(status: TelemetryForgetStatus, overrides: Partial<Transport> = {}) {
@@ -76,17 +76,84 @@ describe('ForgetInstallCard', () => {
     expect(button).not.toHaveAttribute('aria-disabled');
   });
 
-  it('turns the button off, still focusable, while linked to an account', async () => {
-    renderCard({ ...ON, linked: true });
+  it.each([
+    ['linking', 'A link to a DorkOS account is waiting for approval. Finish or cancel it first.'],
+    [
+      'was_linked',
+      'This computer was linked to a DorkOS account, but isn’t now. Link it to that account again to use this (Settings › DorkOS account).',
+    ],
+  ] as const)('turns the button off, still focusable, when %s', async (account, line) => {
+    renderCard({ ...ON, account });
     const button = await screen.findByRole('button', { name: 'Forget…' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).not.toBeDisabled();
-    expect(button).toHaveAccessibleDescription(
-      'Not available while this computer is linked to a DorkOS account. Its usage data stays until you delete the account (Settings › DorkOS account).'
-    );
+    expect(button).toHaveAccessibleDescription(line);
 
     await userEvent.click(button);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('never says dorkos.ai deletes the data of a computer that was linked once', async () => {
+    renderCard({ ...ON, account: 'was_linked' });
+    expect(await screen.findByText(/removed from your account/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('dorkos.ai');
+  });
+
+  it('offers it to a linked computer, in words about the account and never dorkos.ai', async () => {
+    renderCard({ ...ON, account: 'linked' });
+    const button = await screen.findByRole('button', { name: 'Forget…' });
+    expect(button).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(button);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('This computer’s usage events leave your account.');
+    // What stays is said before the person confirms.
+    expect(dialog).toHaveTextContent('Daily ping and install records stay.');
+    // What came before the link is not promised.
+    expect(dialog).toHaveTextContent('Usage events from before you linked may stay.');
+    expect(document.body).not.toHaveTextContent('dorkos.ai');
+  });
+
+  it.each([
+    [
+      'not_linked',
+      [
+        'Use Link again in Settings › DorkOS account, then forget this install.',
+        'If you use remote access through your account, linking again turns it off.',
+      ],
+    ],
+    [
+      'not_linked_sharing_off',
+      [
+        'Turn on feature-usage events and “Link usage data to your account” in Privacy & data.',
+        'If you use remote access through your account, linking again turns it off.',
+      ],
+    ],
+    [
+      'key_refused',
+      [
+        'Your DorkOS account didn’t accept this computer. Nothing was forgotten.',
+        'Use Link again in Settings › DorkOS account, then forget this install.',
+        'If you use remote access through your account, linking again turns it off.',
+      ],
+    ],
+    ['not_tied', ['isn’t tied to your account.', 'There’s nothing there to remove.']],
+    ['rate_limited', ['Too many tries. Nothing changed. Try again later.']],
+    ['unavailable', ['Linked computers can’t be forgotten yet. Nothing changed.']],
+    ['unreachable', ['Couldn’t confirm this with your DorkOS account.', 'Try again.']],
+  ] as const)('says what to do when a linked computer is answered %s', async (reason, lines) => {
+    renderCard(
+      { ...ON, account: 'linked' },
+      { forgetTelemetryInstall: vi.fn().mockResolvedValue({ ok: false, reason }) }
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Forget…' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Forget this install' }));
+
+    const alert = await screen.findByRole('alert');
+    for (const line of lines) expect(alert).toHaveTextContent(line);
+    // With no clear answer the account may have taken it, so that one never says nothing changed.
+    if (reason === 'unreachable') expect(alert).not.toHaveTextContent('Nothing changed');
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('asks first, with focus on Cancel', async () => {

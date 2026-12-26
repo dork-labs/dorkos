@@ -35,4 +35,5 @@ export const FRONT_DOOR_READS: Readonly<Record<string, DorkosToolRead>> = {
   'tunnel.close_tunnel': 'local',
   'tunnel.open_tunnel': 'local',
   'owner-factors.list': 'local',
+  'tunnel.get_status': 'local',
 };

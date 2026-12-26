@@ -35,7 +35,7 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
-import { quietly } from '../../../../lib/http/quiet-failure.js';
+import { QUIET_FAILURE_ERRORS, quietly } from '../../../../lib/http/quiet-failure.js';
 
 /** What the two views read. */
 interface InstructionsViewDeps {
@@ -75,6 +75,7 @@ const AREA_NOTE = 'the person’s own view; no agent can call it';
 
 /** The refusals both views document. */
 const REFUSALS = {
+  ...QUIET_FAILURE_ERRORS,
   400: { description: '`invalid_request`: `runtime`, `place` or `level` is not one listed.' },
   401: { description: '`unauthenticated`: login is on and no one is signed in.' },
   403: { description: '`person_only`: the caller is not a person in a browser.' },

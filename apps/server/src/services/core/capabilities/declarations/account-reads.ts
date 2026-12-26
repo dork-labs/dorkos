@@ -24,6 +24,7 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.list_hosted_communities': 'local',
   'cloud.check_move_room': 'local',
   'cloud.get_move': 'local',
+  'cloud.get_account_link': 'local',
   // Its held writes (DOR-4978): the account's own answers, or the service's refusal.
   'cloud.start_link_flow': 'local',
   'cloud.assign_seat': 'local',

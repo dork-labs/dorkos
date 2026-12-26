@@ -6,7 +6,7 @@
  * @module routes/__tests__/approval-groups
  */
 import type { ApprovalService } from '../../services/core/approvals/index.js';
-import { pendingApprovalsDomain } from '../../services/core/approvals/pending/approval-pending-capability.js';
+import { pendingApprovalsDomain } from '../../services/core/approvals/doors/approval-pending-capability.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
 import { projectsOfFolders } from '../../services/projects/project-registry.js';

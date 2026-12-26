@@ -15,12 +15,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { noopLogger } from '@dorkos/shared/logger';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
+import { pendingApprovalsDomain } from '../../services/core/approvals/doors/approval-pending-capability.js';
 import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../../services/telemetry/reporters/client-error-capability.js';
@@ -29,9 +31,11 @@ import {
   chatWindowDomain,
   setChatWindowControl,
 } from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import { setAppResourceControl } from '../../services/core/runtime-doors/chat-doors/chat-app-resource-capability.js';
 import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
 import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
+import { shapeListDomain } from '../../services/shapes/shape-list-capability.js';
 import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
 
 const REVOKED: AgentIdentity = {
@@ -49,6 +53,7 @@ setChatWindowControl({
   pendingInteractions: ran,
   reportStreamHealth: ran,
 });
+setAppResourceControl({ mayReadChat: () => true, read: ran });
 const server = listeningServer(
   honoGroupListener(
     [
@@ -63,20 +68,38 @@ const server = listeningServer(
       }),
       capabilityGroup(clientErrorDomain, { clientErrorDeps: { capture: ran } }),
       capabilityGroup(workbenchPortCheckDomain, {
-        portCheckDeps: { probe: ran, personalComputer: () => true },
+        portCheckDeps: { probe: ran, personalComputer: () => true, frameScripts: ran as never },
       }),
       capabilityGroup(chatWindowDomain),
       capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
-      // Two reads the hand routes answered whoever asked (DOR-4978): they still do.
+      // Three reads the hand routes answered whoever asked (DOR-4978): they still do.
+      capabilityGroup(pendingApprovalsDomain, {
+        pendingApprovalDeps: {
+          approvals: { pendingFolders: () => [], listPending: () => [] },
+          resolveProjects: async () => undefined,
+        },
+      }),
       capabilityGroup(harnessStatusDomain, {
         harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
       }),
       capabilityGroup(extensionListDomain, {
-        extensionPersonDeps: { manager: {} as never, broadcastReloaded: () => undefined },
+        extensionPersonDeps: {
+          manager: {} as never,
+          broadcastReloaded: () => undefined,
+          personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
+        },
       }),
       // The claim feed (A1 train t6): Ignore ran for a revoked agent on the hand route.
       capabilityGroup(claimFeedDomain, {
         claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
+      }),
+      // Forking a Shape, whose handler would read the active Shape through `ran`.
+      capabilityGroup(shapeListDomain, {
+        shapeListDeps: {
+          dorkHome: '/nowhere',
+          activeShape: ran,
+          forkDeps: { dorkHome: '/nowhere', logger: noopLogger, getActiveShape: ran },
+        },
       }),
     ],
     {
@@ -103,14 +126,22 @@ describe('a revoked agent on the moved doors', () => {
     ['post', '/api/push/subscriptions', { endpoint: 'https://push.example/1', keys: {} }],
     ['post', '/api/errors', { name: 'TypeError' }],
     ['post', '/api/workbench/port-checks', { port: 5173 }],
+    ['post', '/api/workbench/bridge', { kind: 'proxy', port: 5173, path: '/' }],
     // A window's missed-turn report (the chats train, t3).
     [
       'post',
       '/api/sessions/00000000-0000-4000-8000-000000000001/stream-health',
       { kind: 'silent-turn', silentMs: 1, lastSeq: 0, connectionState: 'connected' },
     ],
+    // A tool server's app, which the server opens a client to read.
+    [
+      'post',
+      '/api/sessions/00000000-0000-4000-8000-000000000001/mcp-app/resource',
+      { serverName: 'made-up', uri: 'ui://made-up' },
+    ],
     ['delete', '/api/terminal/t-1', {}],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
+    ['post', '/api/shapes/made-up/fork', { name: 'my-copy' }],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
     expect(res.status).toBe(403);
@@ -125,6 +156,7 @@ describe('a revoked agent on the moved doors', () => {
 
   it.each([
     ['/api/harness/status?projectPath=/nowhere', 404],
+    ['/api/approvals/pending', 200],
     ['/api/extensions/trusted-sources', 200],
   ] as const)('reads %s as the hand route let it', async (path, status) => {
     const res = await request(server).get(path);

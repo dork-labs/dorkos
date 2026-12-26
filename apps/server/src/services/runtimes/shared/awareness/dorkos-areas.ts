@@ -114,8 +114,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'ui.read_network',
       'ui.record_start',
       'ui.record_stop',
-      // Whether a dev server listens on a port, before the canvas frames it (DOR-4978).
+      // Whether a dev server listens on a port, before the canvas frames it, and whether the
+      // framed page has DorkOS's scripts (DOR-4978).
       'workbench.check_port',
+      'workbench.check_frame_scripts',
       // A document's reads (DOR-5595) ride here with no words of their own: the app's doors,
       // where an agent reads only its own documents, as through its own tools.
       'canvas.',
@@ -329,8 +331,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too; its two
       // writes are a person's only.
       'harness.',
-      // The installed Shapes (DOR-4978) ride here too, with no words of their own.
-      'shapes.list',
+      // The installed Shapes and forking one (DOR-4978) ride here too, with no words of their own.
+      'shapes.',
       // This computer's own reads (diagnostics, runtime needs, memory backend, shell check,
       // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).
       'debug.',
@@ -366,6 +368,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'approvals.withdraw',
       // The approvals waiting on a person (DOR-4978) ride here with no words of their own.
       'approvals.list_pending',
+      // The full list behind a waiting card (DOR-4978) rides here too, with no words of its own:
+      // no MCP tool.
+      'approvals.get_full_detail',
       'operator.config_',
       // How many agent chats run at once (DOR-3441 follow-up) is a setting with its own action.
       'runtimes.set_max_agent_chats',
@@ -440,8 +445,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'config.set_default_agent',
       // The settings write (DOR-4978): the app's own door; agents use `config_patch`.
       'config.update',
-      // Settings → Backups' list (DOR-4978): person-only, no MCP tool.
+      // Settings → Backups' list and Remove (DOR-4978): person-only, no MCP tool.
       'config.list_backups',
+      'config.remove_backup',
     ],
     areas: ['settings', 'permissions'],
   },

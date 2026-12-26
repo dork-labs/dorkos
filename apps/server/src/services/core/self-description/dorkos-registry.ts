@@ -153,7 +153,7 @@ import { workspaceKitTools } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
 import { settingsDoors } from '../runtime-doors/settings/settings-doors.js';
-import { pendingApprovalsDomain } from '../approvals/pending/approval-pending-capability.js';
+import { pendingApprovalsDomain } from '../approvals/doors/approval-pending-capability.js';
 import { ownerFactorsDomain } from '../auth/factors/owner-factors-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
@@ -254,16 +254,16 @@ async function readRemoteAccessReport() {
   return managedRemoteCoordinator.report();
 }
 
-/**
- * The DorkOS account's reads and doors (DOR-4978), handed the link manager and the hosted-space
- * switch here, which live in other domains.
- */
 /** The doors a server serves only with their dependency, as their hand routes were mounted. */
 const doors = settingsDoors({
   pendingApprovalDeps: pendingApprovalsDomain,
   shapeListDeps: shapeListDomain,
 });
 
+/**
+ * The DorkOS account's reads and doors (DOR-4978), handed the link manager and the hosted-space
+ * switch here, which live in other domains.
+ */
 const cloudDomains = createCloudDomains({
   ...CLOUD_FOLDER_READS,
   linkSummary: () => getCloudLinkManager().getSummary(),

@@ -14,7 +14,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { createTestDb } from '@dorkos/test-utils/db';
 
 import { logger } from '../logger.js';
-import { pendingApprovalsDomain } from '../../services/core/approvals/pending/approval-pending-capability.js';
+import { pendingApprovalsDomain } from '../../services/core/approvals/doors/approval-pending-capability.js';
 import { ownerFactorsDomain } from '../../services/core/auth/factors/owner-factors-capability.js';
 import { initAuth } from '../../services/core/auth/index.js';
 import { instructionsViewDomain } from '../../services/core/runtime-doors/settings/instructions-view-capabilities.js';
@@ -23,7 +23,9 @@ import type { CapabilityDeps, CapabilityDomain } from '../../services/core/capab
 const MARKER = 'made-up private words';
 
 /** The error class a broken dependency throws here, so its name is findable in the log. */
-class BrokenStoreError extends Error {}
+class BrokenStoreError extends Error {
+  override name = 'BrokenStoreError';
+}
 
 const broken = () => {
   throw new BrokenStoreError(MARKER);
@@ -67,7 +69,7 @@ describe('a settings read that fails', () => {
     'keeps the error’s words out of the log and the answer',
     async (domain, id, input) => {
       const { thrown, logged } = await failing(domain, id, input);
-      expect(thrown.payload).toMatchObject({ code: 'READ_FAILED' });
+      expect(thrown.payload).toMatchObject({ code: 'UNEXPECTED_FAILURE' });
       expect(`${thrown.message}${JSON.stringify(thrown.payload)}`).not.toContain(MARKER);
       expect(logged).toContain(id);
       expect(logged).toContain('BrokenStoreError');
@@ -85,7 +87,7 @@ describe('a settings read that fails', () => {
       );
       db.run(sql`DROP TABLE owner_factors`);
       const { thrown, logged } = await failing(ownerFactorsDomain, 'owner-factors.list', {});
-      expect(thrown.payload).toMatchObject({ code: 'READ_FAILED' });
+      expect(thrown.payload).toMatchObject({ code: 'UNEXPECTED_FAILURE' });
       expect(logged).toContain('owner-factors.list');
       expect(logged).not.toMatch(/owner_factors|no such table/);
     } finally {

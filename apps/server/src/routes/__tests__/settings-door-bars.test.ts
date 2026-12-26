@@ -86,3 +86,14 @@ it('answers each caller on the REST path as the hand route did', async () => {
     './__snapshots__/settings-door-bars.json'
   );
 });
+
+it('tells a person there is no such agent, as the hand route did', async () => {
+  const incoming = { headers: { host: 'localhost' }, socket: { remoteAddress: '127.0.0.1' } };
+  const res = await instructionsViewRoutes().request(
+    '/api/agents/made-up/instructions',
+    {},
+    { incoming, outgoing: { headersSent: false } }
+  );
+  expect(res.status).toBe(404);
+  expect(await res.json()).toMatchObject({ code: 'not_found', detail: 'No agent with that id.' });
+});

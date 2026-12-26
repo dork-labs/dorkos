@@ -21,7 +21,7 @@ import {
   defineCapability,
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
-import { quietly } from '../../../../lib/http/quiet-failure.js';
+import { QUIET_FAILURE_ERRORS, quietly } from '../../../../lib/http/quiet-failure.js';
 import { listOwnerFactors, readFactorOwner } from './owner-factors.js';
 import { everHadRemoteFactor, worksFromOtherDevices } from './owner-passkeys.js';
 
@@ -60,6 +60,7 @@ const listOwnerFactorsCapability = defineCapability({
     },
   },
   httpErrors: {
+    ...QUIET_FAILURE_ERRORS,
     403: {
       description:
         'Not the owner, in the app, at the computer DorkOS runs on or signed in over https ' +

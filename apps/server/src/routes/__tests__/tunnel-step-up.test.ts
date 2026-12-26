@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import tunnelRouter from '../tunnel.js';
+import '../tunnel.js';
 import { tunnelManager } from '../../services/core/tunnel-manager.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { createTunnelDomain } from '../../services/core/remote/doors/tunnel-close-capability.js';
@@ -7,10 +7,7 @@ import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 describe('tunnel confirmation', () => {
-  const owner = frontDoorStepUpHarness(() => [
-    capabilityGroup(createTunnelDomain()),
-    { path: '/api/tunnel', routes: tunnelRouter },
-  ]);
+  const owner = frontDoorStepUpHarness(() => [capabilityGroup(createTunnelDomain())]);
   beforeEach(() => {
     configManager.set('tunnel', {
       ...configManager.get('tunnel'),

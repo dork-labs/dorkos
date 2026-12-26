@@ -56,7 +56,6 @@ import { CONTINUE_OPTIONS_TOOL_REFUSALS } from '../services/core/runtime-doors/c
 import { PUBLISHING_TOOL_REFUSALS } from '../services/publishing/publishing-refusals.js';
 import { ONBOARDING_TOOL_REFUSALS } from '../services/core/onboarding/welcome-capability.js';
 import { FRONT_DOOR_TOOL_REFUSALS } from '../services/core/remote/doors/front-door-refusals.js';
-import { QUIET_FAILURE_TOOL_REFUSALS } from '../lib/http/quiet-failure.js';
 import { LINEAR_QUERY_TOOL_REFUSALS } from '../services/connectors/execution/linear-query/linear-query-refusals.js';
 import { PERMISSION_TOOL_REFUSALS } from './permission-refusals.js';
 import {
@@ -414,8 +413,6 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // DorkBot's welcome, remote access and your own tunnel kept their hand routes' words (DOR-4978).
   ...ONBOARDING_TOOL_REFUSALS,
   ...FRONT_DOOR_TOOL_REFUSALS,
-  // A read that keeps its error's words out of the log answers the server's generic failure.
-  ...QUIET_FAILURE_TOOL_REFUSALS,
 };
 
 /** How a tool code ends or starts, and the family that spelling means. */

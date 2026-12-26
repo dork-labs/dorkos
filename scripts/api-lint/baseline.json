@@ -9,7 +9,6 @@
       "apps/server/src/services/browser/profile-scan-openapi.ts": 1,
       "apps/server/src/services/canvas/doc-channel/route-controls/openapi.ts": 1,
       "apps/server/src/services/canvas/doc-channel/writes/file-save-recovery/openapi.ts": 1,
-      "apps/server/src/services/computers/computer-openapi.ts": 1,
       "apps/server/src/services/connectors/access/exclusions-openapi.ts": 2,
       "apps/server/src/services/connectors/events/openapi.ts": 5,
       "apps/server/src/services/connectors/execution/holds-openapi.ts": 1,

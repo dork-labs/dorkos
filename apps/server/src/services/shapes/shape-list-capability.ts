@@ -1,8 +1,8 @@
 /**
  * The installed Shapes, as the capability the mount serves on `GET /api/shapes`
- * (DOR-4978), a page at a time (DOR-4982). Applying and forking a Shape stay
- * hand routes (`routes/shapes.ts`): applying waits on an approval or "Confirm
- * it's you", and both refuse in words that name the Shape.
+ * (DOR-4978), a page at a time (DOR-4982). Forking one is beside it
+ * (`shape-fork-capability.ts`). Applying one stays a hand route
+ * (`routes/shapes.ts`): it waits on an approval or "Confirm it's you".
  *
  * ## Who may read it: the hand route's readers
  *
@@ -27,14 +27,18 @@ import {
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import { assertPageCursor, keysetPage, listPosition } from '../../lib/paging/keyset-page.js';
+import type { ForkShapeDeps } from './fork.js';
+import { forkShapeCapability } from './shape-fork-capability.js';
 import { listInstalledShapes } from './shape-services.js';
 
-/** What the Shape list reads. */
+/** What the Shape list reads, and what a fork works with. */
 export interface ShapeListDeps {
   /** The resolved data directory, whose `shapes/` holds each installed Shape. */
   readonly dorkHome: string;
   /** The name of the Shape applied now (`ui.shapes.active`), if any. */
   readonly activeShape: () => string | null;
+  /** The collaborators of `shapes.fork`. */
+  readonly forkDeps: ForkShapeDeps;
 }
 
 declare module '../core/capabilities/capability-definition.js' {
@@ -55,17 +59,22 @@ function shapeListDepsOf(deps: CapabilityDeps): ShapeListDeps {
 }
 
 /**
- * The list's deps from the Shape routes' own, so both read the same data
- * directory and the same `ui.shapes.active`.
+ * The list's and the fork's deps from the Shape routes' own, so all read the same
+ * data directory and the same `ui.shapes.active`.
  *
  * @param shapes - What the Shape routes were mounted with.
  */
 export function shapeListDepsFrom(shapes: {
   readonly dorkHome: string;
   readonly applyDeps: { readonly configStore: { getShapePrefs(): { active: string | null } } };
+  readonly forkDeps: ForkShapeDeps;
 }): ShapeListDeps {
-  const { dorkHome, applyDeps } = shapes;
-  return { dorkHome, activeShape: () => applyDeps.configStore.getShapePrefs().active };
+  const { dorkHome, applyDeps, forkDeps } = shapes;
+  return {
+    dorkHome,
+    activeShape: () => applyDeps.configStore.getShapePrefs().active,
+    forkDeps,
+  };
 }
 
 /** The list name, bound into its cursors. Every reader sees the same Shapes: a plain cursor. */
@@ -117,9 +126,9 @@ const listShapesCapability = defineCapability({
   },
 });
 
-/** The Shape list, served on `/api/shapes` by the mount. */
+/** The Shape list and the fork, served on `/api/shapes` by the mount. */
 export const shapeListDomain: CapabilityDomain = {
   name: 'shapes',
   assertDeps: shapeListDepsOf,
-  capabilities: [listShapesCapability],
+  capabilities: [listShapesCapability, forkShapeCapability],
 };

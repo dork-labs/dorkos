@@ -8,7 +8,6 @@
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import type { ReactNode } from 'react';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
@@ -23,6 +22,7 @@ vi.mock('@/layers/shared/model', async (importOriginal) => {
 import { TransportProvider } from '@/layers/shared/model';
 import { discardSettlingApprovals } from '@/layers/features/approvals';
 import { RoomApprovalCards } from '../ui/RoomApprovalCards';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 /** A Rooms request DorkBot's turn in `room-lunar` raised. */
 function roomRequest(overrides: Partial<PendingApproval> = {}): PendingApproval {
@@ -112,7 +112,7 @@ describe('RoomApprovalCards', () => {
       grantApproval,
     });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Always allow' }));
+    await pressAnswer(await screen.findByRole('button', { name: 'Always allow' }));
 
     expect(grantApproval).toHaveBeenCalledWith('01JZ00000000000000000000R1', { answer: 'always' });
     expect(await screen.findByText('Always allowed for DorkBot: Open a room')).toBeInTheDocument();
