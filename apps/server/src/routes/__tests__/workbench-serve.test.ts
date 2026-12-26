@@ -520,10 +520,8 @@ describe('POST /api/workbench/sign — dev-server preview', () => {
 
 describe('POST /api/workbench/bridge — why a served page has no frame scripts (DOR-3131)', () => {
   const token = () => workbenchTokenSigner.mint({ kind: 'serve', cwd: root });
-  const ask = (filePath: string, cwd = root) =>
-    request(questionServer)
-      .post('/api/workbench/bridge')
-      .send({ kind: 'serve', cwd, path: filePath });
+  const post = (body: object) => request(questionServer).post('/api/workbench/bridge').send(body);
+  const ask = (filePath: string, cwd = root) => post({ kind: 'serve', cwd, path: filePath });
 
   it('says the scripts went into a page whose body is hundreds of inline SVG icons', async () => {
     const icons = Array.from({ length: 300 }, (_, n) => `<svg><path d="M${n} 0"/></svg>`).join('');
@@ -572,7 +570,7 @@ describe('POST /api/workbench/bridge — why a served page has no frame scripts 
       { kind: 'serve', path: 'icons.html' },
       {},
     ]) {
-      const res = await request(questionServer).post('/api/workbench/bridge').send(body);
+      const res = await post(body);
       expect([res.status, res.body.code]).toEqual([400, 'invalid_request']);
       expect(res.body.issues).toBeDefined();
     }
