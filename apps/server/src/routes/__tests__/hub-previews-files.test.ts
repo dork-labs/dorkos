@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 
-const role = vi.hoisted(() => ({ value: 'computer' as 'computer' | 'hub' }));
+const role = vi.hoisted(() => ({ value: 'computer' as 'computer' | 'hub' | 'agent-computer' }));
 vi.mock('../../lib/server-role.js', () => ({ currentServerRole: () => role.value }));
 // The front door and the sign-in are not what this file is about.
 vi.mock('../../services/core/hub/hub-serving.js', async (importOriginal) => ({
@@ -47,6 +47,9 @@ import { workbenchTokenSigner } from '../../services/workbench-serve/index.js';
 import workbenchRoutes, { workbenchDoorDeps } from '../workbench-serve.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { workbenchPortCheckDomain } from '../../services/core/runtime-doors/port-check-capability.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { noopLogger } from '@dorkos/shared/logger';
 import { createFileRoutes } from '../files.js';
 import uploadRoutes from '../uploads.js';
 import { servesInlineHere } from '../../lib/file-route-guards.js';
@@ -62,6 +65,15 @@ const server = listeningServer(
     capabilityGroup(workbenchPortCheckDomain, {
       portCheckDeps: workbenchDoorDeps,
     }),
+    {
+      path: '/api/capabilities',
+      routes: createCapabilitiesInvokeRoutes(
+        composeRegistry([workbenchPortCheckDomain], {
+          logger: noopLogger,
+          portCheckDeps: workbenchDoorDeps,
+        })
+      ),
+    },
     { path: '/api/workbench', routes: workbenchRoutes },
     { path: '/api/files', routes: createFileRoutes() },
     { path: '/api/uploads', routes: uploadRoutes },
@@ -203,6 +215,26 @@ describe('uploads', () => {
     expect(res.headers['content-type']).toBe('application/octet-stream');
     expect(res.headers['content-disposition']).toBe('attachment');
     expect((await upload('photo.png')).headers['content-type']).toBe('image/png');
+  });
+});
+
+describe('why a framed page has no DorkOS scripts, by path and by id', () => {
+  const ask = (url: string) =>
+    request(server).post(url).send({ kind: 'serve', cwd: root, path: 'photo.png' });
+  const byId = '/api/capabilities/workbench.check_frame_scripts/invoke';
+
+  it.each(['computer', 'hub'] as const)('answers both doors on a %s', async (value) => {
+    role.value = value;
+    for (const url of ['/api/workbench/bridge', byId]) {
+      const res = await ask(url);
+      expect([res.status, res.body]).toEqual([200, { bridge: 'unknown' }]);
+    }
+  });
+
+  it('refuses the call by id on an agent computer', async () => {
+    role.value = 'agent-computer';
+    const res = await ask(byId);
+    expect([res.status, res.body.code, res.body.approvable]).toEqual([403, 'forbidden', false]);
   });
 });
 

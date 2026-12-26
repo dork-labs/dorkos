@@ -455,34 +455,42 @@ describe('computer routes from the network', () => {
     leaseId: 'l',
     generation: 1,
   };
-  const call = (route: 'input' | 'frame', headers: Record<string, string>) =>
-    route === 'input'
-      ? request(networkServer).post('/api/computers/input').set(headers).send(input)
-      : request(networkServer).get('/api/computers/frame').set(headers);
+  const doors = {
+    input: () => request(networkServer).post('/api/computers/input').send(input),
+    frame: () => request(networkServer).get('/api/computers/frame'),
+    release: () => request(networkServer).delete('/api/computers/control').send({ leaseId: 'l' }),
+    'release by id': () =>
+      request(networkServer)
+        .post('/api/capabilities/computers.return_control/invoke')
+        .send({ leaseId: 'l' }),
+  };
+  type Door = keyof typeof doors;
+  const routes = Object.keys(doors) as Door[];
+  const call = (route: Door, headers: Record<string, string>) => doors[route]().set(headers);
+  const reached = (route: Door) => service[route === 'release by id' ? 'release' : route];
   beforeEach(() => {
     // Login off at this computer: only the network path asks for the session.
     const config = UserConfigSchema.parse({ version: 1 });
     vi.mocked(configManager.get).mockImplementation((key) => config[key] as never);
   });
   const cells = (['lan', 'own-tunnel', 'managed'] as const).flatMap((via) =>
-    (['input', 'frame'] as const).map((route) => ({ via, route }))
+    routes.map((route) => ({ via, route }))
   );
 
   it.each(cells)('$via, no owner session: $route is refused', async ({ via, route }) => {
     const response = await call(route, { 'x-fixture-via': via, 'X-Client-Id': 'web-tab-a' });
     expect(response.status).toBe(403);
     expect(response.body.code).toBe('person_only');
-    expect(service.input).not.toHaveBeenCalled();
-    expect(service.frame).not.toHaveBeenCalled();
+    expect(reached(route)).not.toHaveBeenCalled();
   });
 
   it.each(cells)('$via, owner session: $route gets through', async ({ via, route }) => {
     const response = await call(route, { 'x-fixture-via': via, ...ownerHeaders });
     expect(response.status, JSON.stringify(response.body)).not.toBe(403);
-    expect(route === 'input' ? service.input : service.frame).toHaveBeenCalledOnce();
+    expect(reached(route)).toHaveBeenCalledOnce();
   });
 
-  it.each(['input', 'frame'] as const)(
+  it.each(routes)(
     'insecure bind before an owner exists is refused until the owner signs up (%s)',
     async (route) => {
       owner.exists = false;
@@ -496,8 +504,7 @@ describe('computer routes from the network', () => {
         };
         const response = await call(route, headers);
         expect(response.status, JSON.stringify(response.body)).toBe(403);
-        expect(service.input).not.toHaveBeenCalled();
-        expect(service.frame).not.toHaveBeenCalled();
+        expect(reached(route)).not.toHaveBeenCalled();
       } finally {
         env.DORKOS_ALLOW_INSECURE_BIND = was;
       }
