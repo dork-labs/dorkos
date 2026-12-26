@@ -50,7 +50,7 @@ let versions: Map<string, number>;
 function homeProcess(level: TurnPermissionLevel = FULL) {
   const ref: { home: HomeRules | null } = { home: null };
   const kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) => buildTurnRules({ ...input, chatIds: [input.sessionId] }),
     rules: () => ref.home!,
     channel: () => channel,
     levelOf: async () => level,

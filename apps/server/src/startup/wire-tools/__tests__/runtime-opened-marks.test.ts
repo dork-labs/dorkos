@@ -313,7 +313,7 @@ describe('a runtime-opened turn after a marked one (C1)', () => {
 });
 
 describe('a mark the computer reports as a record (C1)', () => {
-  it.each(['outsider', 'outside_text', 'room_words'])(
+  it.each(['outsider', 'outside_text', 'room_words', 'cleared_read'])(
     'raised as %s after its run ended, holds the next runtime-opened turn',
     async (mark) => {
       const lost = cleanRun('ended');
@@ -415,7 +415,7 @@ describe('a mark the computer reports as a record (C1)', () => {
     expect(await heldForACard(runtimeOpens())).toBe(true);
   });
 
-  it.each(['outsider', 'outside_text', 'room_words'])(
+  it.each(['outsider', 'outside_text', 'room_words', 'cleared_read'])(
     'raised as %s on a live run, is kept on its row, by its run or its chat',
     (mark) => {
       setRecordPorts({
@@ -423,6 +423,7 @@ describe('a mark the computer reports as a record (C1)', () => {
         outsider: () => {},
         outsideText: () => {},
         roomWords: () => {},
+        clearedRead: () => {},
       });
       const byRun = cleanRun('running');
       report(markRaised(byRun, mark));

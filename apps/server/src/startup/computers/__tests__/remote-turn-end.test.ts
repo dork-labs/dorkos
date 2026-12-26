@@ -86,7 +86,7 @@ beforeEach(async () => {
   };
   let version = 0;
   kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) => buildTurnRules({ ...input, chatIds: [input.sessionId] }),
     rules: () => home,
     channel: () => channel,
     levelOf: async () => {
