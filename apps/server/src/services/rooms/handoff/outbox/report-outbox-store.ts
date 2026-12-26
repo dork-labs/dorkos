@@ -18,7 +18,8 @@ import {
   reportTargetFromStore,
 } from '../../../conversations/chat-messages/report-back/report-target.js';
 import { epoch, payload, type ReportCarry, type SavedReport } from './report-payload.js';
-import { reportSeatScope } from './report-seat-scope.js';
+import { reportSeatScope, type ReportSeatScope } from './report-seat-scope.js';
+import { RoomSessionLedger } from '../../session-bindings/room-session-ledger.js';
 import { OUTBOX_RETENTION_MS } from './outbox-retention.js';
 import { mergeMarks } from '../../../core/turn-power/turn-marks.js';
 import { heldHere, outboxLeases, settleLease } from './outbox-leases.js';
@@ -268,28 +269,48 @@ export class ReportOutboxStore {
   }
 
   /**
-   * Save a report checked for a seat as no seat's once that seat is gone: the agent left the room
-   * or the room was removed while the report waited (DOR-3753). It then goes to the chat that
-   * started its spin-off as a chat message, as a live report, or one saved after the leave, does.
-   * Only a seat that is gone: any other change of scope still fails {@link valid}.
+   * Put a waiting report where it belongs now, when that changed in one of the two ways that may
+   * change it: its seat is gone, or it was saved before its chat's account moves were followed and
+   * they lead to a seat (DOR-5677). Any other change of scope still fails {@link valid}: a chat
+   * that has since become a room's seat itself never takes what was saved for the chat.
+   *
+   * A seat is gone when the agent left the room or the room was removed while the report waited
+   * (DOR-3753). The report then goes to the chat that started its spin-off as a chat message, as a
+   * live report, or one saved after the leave, does.
    *
    * @param row - A waiting report.
    * @returns The report as saved now, or null when nothing changed.
    */
-  releaseGoneSeat(row: ReportOutboxRow): SavedReport | null {
+  followSeat(row: ReportOutboxRow): SavedReport | null {
     try {
       const saved = this.decode(row);
-      if (saved.seat === null || saved.seat === 'unavailable') return null;
+      if (saved.seat === 'unavailable') return null;
       const parent = reportTargetFromStore(this.starts, row.sourceSessionId)?.parentSessionId;
-      if (parent !== row.parentSessionId || this.seatScope(row.sourceSessionId, parent) !== null)
-        return null;
-      const released = { ...saved, seat: null };
-      return this.update(row.id, row.state === 'deferred' ? 'deferred' : 'ready', released)
-        ? released
+      if (parent !== row.parentSessionId) return null;
+      const seat = this.seatScope(row.sourceSessionId, parent);
+      const changed = saved.seat === null ? this.linkedOnly(row, seat) : seat === null;
+      if (!changed) return null;
+      const followed = { ...saved, seat };
+      return this.update(row.id, row.state === 'deferred' ? 'deferred' : 'ready', followed)
+        ? followed
         : null;
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Whether `seat` was found through the chat's account moves alone, not held or recorded here, and
+   * was a seat already when the report was saved: what was saved for a private chat stays private
+   * when a room takes that chat on later.
+   */
+  private linkedOnly(row: ReportOutboxRow, seat: ReportSeatScope): boolean {
+    if (seat === null || seat === 'unavailable') return false;
+    const ledger = new RoomSessionLedger(this.db);
+    const parent = row.parentSessionId;
+    if (ledger.bindingForSession(parent) || ledger.seatMovedFrom(parent)) return false;
+    const madeAt = ledger.seatMadeAt(seat.roomId, seat.authorId);
+    return madeAt !== undefined && madeAt <= row.enqueuedAt;
   }
 
   update(
@@ -468,8 +489,8 @@ export class ReportOutboxStore {
             continue;
           }
           leases?.hold(KIND, row.id, row.enqueuedAt + REPORT_NOT_AFTER_MS);
-          // A seat gone while the server was down: the chat that started it takes it (DOR-3753).
-          const current = this.releaseGoneSeat(row) ? (this.get(row.id) ?? row) : row;
+          // Its seat went, or was found, while the server was down (DOR-3753, DOR-5677).
+          const current = this.followSeat(row) ? (this.get(row.id) ?? row) : row;
           if (!this.valid(current)) {
             this.set(row.id, {
               state: 'quarantined',
