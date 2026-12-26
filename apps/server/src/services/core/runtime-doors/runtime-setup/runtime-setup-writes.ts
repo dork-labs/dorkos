@@ -70,7 +70,7 @@ const startLoginCapability = defineCapability({
   areaNote: AREA_NOTE,
   input: z
     .object({
-      type: z.string().describe('The runtime: `claude-code` or `codex`.'),
+      runtime: z.string().describe('The runtime: `claude-code` or `codex`.'),
       accountId: z.string().min(1).optional().describe('A registered Claude account’s id.'),
       sessionId: z.string().min(1).optional().describe('Sign in to the account this chat is on.'),
     })
@@ -87,15 +87,15 @@ const startLoginCapability = defineCapability({
       audience: 'person',
       callerBar: 'front-door',
       frontDoorSubject: "a runtime's sign-in",
-      // A `type` in the body was refused by hand; one that differs from the path's still is.
-      bodyMustMatchPath: true,
+      // Named apart from the path's segment, so a `type` in the body is refused, as by hand.
+      params: { type: 'runtime' },
       inputRefusal: { detail: 'Choose an account from Runtimes.', issues: true },
     },
   },
   httpErrors: { ...loginRefusals.httpErrors, ...UNEXPECTED_FAULT_ERRORS },
-  invoke: (_deps, { type, ...pin }) =>
+  invoke: (_deps, { runtime: asked, ...pin }) =>
     orUnexpectedFault('runtimes.start_login', async () => {
-      const runtime = LOGIN_RUNTIME_TYPES.find((each) => each === type);
+      const runtime = LOGIN_RUNTIME_TYPES.find((each) => each === asked);
       if (!runtime) throw loginRefusals.refuse('LOGIN_NOT_SUPPORTED');
       const outcome = await runtimeSetup().startLogin(runtime, pin);
       if (outcome.kind === 'account-unusable') throw loginRefusals.refuse('LOGIN_ACCOUNT_UNUSABLE');

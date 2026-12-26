@@ -136,7 +136,7 @@ const DOORS: readonly Door[] = [
     method: 'post',
     path: '/api/runtimes/claude-code/login',
     body: { accountId: 'work' },
-    input: { type: 'claude-code', accountId: 'work' },
+    input: { runtime: 'claude-code', accountId: 'work' },
     answer: { ok: true },
     work: 'startLogin',
     called: ['claude-code', { accountId: 'work' }],
@@ -235,6 +235,30 @@ describe.each(DOORS)('$id', (door) => {
   });
 });
 
+it('puts each door behind its own hand route’s check, in that route’s words', () => {
+  // What each check answers every kind of caller is held to the hand routes in `place-bar.test.ts`,
+  // `front-door-subjects.test.ts` and `decision-subjects.test.ts`.
+  const connect = 'Runtime connect actions are only available on this computer.';
+  const bars = DOORS.map(({ id }) => {
+    const http = registry.get(id)!.surfaces.http!;
+    const words = http.placeSentence ?? http.frontDoorSubject ?? http.decisionSubject;
+    return [id, http.callerBar, words];
+  });
+  expect(bars).toEqual([
+    [
+      'runtimes.list_doe_credits_models',
+      'place',
+      'Model setup is only available on this computer.',
+    ],
+    ['runtimes.find_ollama', 'place', connect],
+    ['runtimes.list_ollama_models', 'place', connect],
+    ['runtimes.start_login', 'front-door', "a runtime's sign-in"],
+    ['runtimes.set_doe_inference', 'front-door', 'model settings'],
+    ['runtimes.check_account_usage', 'decision-authority', "an account's usage check"],
+    ['runtimes.dismiss_found_folder', 'decision-authority', 'which account folders are hidden'],
+  ]);
+});
+
 describe('refusals in the hand routes’ words, on both doors', () => {
   const door = (id: string) => DOORS.find((each) => each.id === id)!;
 
@@ -243,16 +267,16 @@ describe('refusals in the hand routes’ words, on both doors', () => {
     const refused = (sentence: string) => Array(2).fill([400, 'invalid_request', sentence]);
     expect(
       await bothRefusals({ ...login, path: '/api/runtimes/opencode/login' }, undefined, {
-        type: 'opencode',
+        runtime: 'opencode',
       })
     ).toEqual(refused('This app does not support sign-in.'));
     const folder = { accountRoot: '/made-up' };
-    expect(await bothRefusals(login, folder, { type: 'claude-code', ...folder })).toEqual(
+    expect(await bothRefusals(login, folder, { runtime: 'claude-code', ...folder })).toEqual(
       refused('Choose an account from Runtimes.')
     );
     expect(port.startLogin).not.toHaveBeenCalled();
     port.startLogin.mockResolvedValue({ kind: 'account-unusable' });
-    expect(await bothRefusals(login, {}, { type: 'claude-code' })).toEqual(
+    expect(await bothRefusals(login, {}, { runtime: 'claude-code' })).toEqual(
       refused('This account cannot be used. Choose another in Runtimes.')
     );
     port.startLogin.mockResolvedValue({ kind: 'no-accounts' });
@@ -261,10 +285,21 @@ describe('refusals in the hand routes’ words, on both doors', () => {
     );
   });
 
-  it('a body that names another runtime than the path', async () => {
-    const res = await onPath(door('runtimes.start_login'), { type: 'codex', accountId: 'work' });
-    expect(res.status).toBe(400);
+  it('a sign-in whose body names a runtime, after the caller check', async () => {
+    const login = door('runtimes.start_login');
+    for (const type of ['codex', 'claude-code']) {
+      const res = await onPath(login, { type, accountId: 'work' });
+      expect([res.status, res.body.detail]).toEqual([400, 'Choose an account from Runtimes.']);
+      const agent = await onPath(login, { type }).set('X-DorkOS-Agent', 'made-up');
+      expect([agent.status, agent.body.code]).toEqual([403, 'operator_only']);
+    }
     expect(port.startLogin).not.toHaveBeenCalled();
+  });
+
+  it('a usage check sent a list, which the mount never reads as input', async () => {
+    const res = await onPath(door('runtimes.check_account_usage'), []);
+    expect([res.status, res.body.code]).toEqual([400, 'invalid_request']);
+    expect(port.checkAccountUsage).not.toHaveBeenCalled();
   });
 
   it('a usage check of an account nobody registered, and before the store runs', async () => {
