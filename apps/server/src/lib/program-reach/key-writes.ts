@@ -35,8 +35,9 @@ import { LOWEST_LEVEL, isSavedKey, programTurnOf } from './program-reach.js';
  * - `person`: never a key, whatever its level.
  * - `own`: the capability holds the key to a rule of its own.
  * - `reads`: its tier says `act`, but it changes nothing.
+ * - `narrows`: it only closes a way in, so every key may, whatever its level.
  */
-type KeyWriteAnswer = 'level' | 'person' | 'own' | 'reads';
+type KeyWriteAnswer = 'level' | 'person' | 'own' | 'reads' | 'narrows';
 
 /** The capabilities a key runs by its level. */
 const BY_LEVEL = [
@@ -134,7 +135,6 @@ const BY_LEVEL = [
   'relay.turn_off_connection',
   'relay.turn_on_connection',
   'relay.update_binding',
-  'remote-access.close',
   'runs.clear_turn_usage',
   'runtime-control.cancel',
   'runtime-control.prepare',
@@ -154,7 +154,6 @@ const BY_LEVEL = [
   'todos.add',
   'todos.run_again',
   'todos.update',
-  'tunnel.close_tunnel',
   'ui.approve_doc_route',
   'ui.click',
   'ui.configure_doc_channel',
@@ -189,6 +188,9 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',
   'work-claims.delete_program_claim': 'own',
+  // Closing a way in is open to every caller, and asks nobody.
+  'remote-access.close': 'narrows',
+  'tunnel.close_tunnel': 'narrows',
   'work-queue.read_agent': 'reads',
   'workbench.check_port': 'reads',
   'workspaces.read_ports': 'reads',
