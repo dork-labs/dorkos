@@ -23,7 +23,10 @@
  *   receipt was swept is never written twice (architect's S1). One more than
  *   {@link WIRE_REPORT_SKEW_MS} ahead of the home's clock is refused without a
  *   receipt and never answered as taken ({@link WireReportAheadError}), so the
- *   computer keeps it and sends it again (W17, D18).
+ *   computer keeps it and sends it again (W17, D18). A run of them is told once
+ *   ({@link WireReceiverDeps.ahead}), whatever good reports come in between: it
+ *   lasts until the home's clock reaches the furthest of them, or a day after
+ *   the last.
  * - **Run facts** are the remote facts' (`remote-runs/remote-facts.ts`): each
  *   counts only for a run that boot owns.
  *
@@ -62,6 +65,9 @@ const ASK_EXPIRED = { outcome: 'expired' } as const;
 
 /** How far ahead of the home's clock a report's id may be; one further ahead is dropped. */
 export const WIRE_REPORT_SKEW_MS = 5 * 60 * 1_000;
+
+/** Longest a run of reports ahead of the home's clock lasts after its latest one. */
+const AHEAD_QUIET_MS = 24 * 60 * 60 * 1_000;
 
 /**
  * Most UTF-8 bytes of an answer a receipt keeps: the largest answer one call may return.
@@ -194,8 +200,22 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
   const { db, store, writers, facts, usage } = deps;
   const now = deps.now ?? Date.now;
   const drops = new Map<string, number>();
-  /** The computers whose latest report was ahead of the home's clock. */
-  const aheadOf = new Set<string>();
+  /** Until when a computer's reports ahead of the home's clock are one run of them, already told. */
+  const aheadUntil = new Map<string, number>();
+
+  /**
+   * A report ahead of the home's clock, tried again until that clock reaches it.
+   * A good report from another run does not end the run of them: it says nothing
+   * of the one still waiting.
+   */
+  function noteAhead(hostId: string, made: number): void {
+    const at = now();
+    const until = aheadUntil.get(hostId);
+    const told = until !== undefined && at < until;
+    const next = Math.min(made - WIRE_REPORT_SKEW_MS, at + AHEAD_QUIET_MS);
+    aheadUntil.set(hostId, told ? Math.max(until, next) : next);
+    if (!told) deps.ahead?.(hostId);
+  }
 
   function dropped(caller: WireCaller, op: WireReceiptOp, why: string): void {
     drops.set(caller.hostId, (drops.get(caller.hostId) ?? 0) + 1);
@@ -258,13 +278,9 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       // An id from the future would outlive its receipt's sweep and read as fresh again, so it
       // is not taken now; nor is it answered as taken, or the computer would let it go (D18).
       if (made > now() + WIRE_REPORT_SKEW_MS) {
-        if (!aheadOf.has(caller.hostId)) {
-          aheadOf.add(caller.hostId);
-          deps.ahead?.(caller.hostId);
-        }
+        noteAhead(caller.hostId, made);
         throw new WireReportAheadError();
       }
-      aheadOf.delete(caller.hostId);
       const runId = op === 'run.fact' ? runIdOf(report_.fact) : runIdOf(report_.record);
       let why: string | undefined;
       store.transaction(() => {

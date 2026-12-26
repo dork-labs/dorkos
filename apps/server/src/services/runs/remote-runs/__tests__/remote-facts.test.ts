@@ -41,6 +41,7 @@ let stopOn: ReturnType<typeof vi.fn<RemoteFactPorts['stopOn']>>;
 let ahead: ReturnType<typeof vi.fn<(hostId: string) => void>>;
 let receiver: WireReceiver;
 let bound: Map<string, string>;
+let clock = NOW;
 let counter = 0;
 const chat = () => `chat-remote-${(counter += 1)}`;
 
@@ -66,7 +67,7 @@ function receiverWith(over: Partial<RemoteFactPorts> = {}): WireReceiver {
       createRunBackgroundWork(db, store)
     ),
     usage: createTurnUsageStore(db, store),
-    now: () => NOW,
+    now: () => clock,
     ahead,
   });
 }
@@ -110,6 +111,7 @@ const outcomes = () =>
     .map((row) => row.outcome);
 
 beforeEach(() => {
+  clock = NOW;
   db = createTestDb();
   store = new RunStore(db, { epoch: EPOCH, now: () => NOW });
   leases = new RemoteLeases(() => 0);
@@ -385,9 +387,40 @@ describe('a report ahead of the home’s clock (D18)', () => {
     expect(store.get(run.id)!.status).toBe('running');
     expect(ahead).toHaveBeenCalledTimes(1);
     // Taken once the clocks agree; a later run of refusals is told again.
-    send({ kind: 'delivered', runId: run.id });
+    clock = NOW + 60 * 60 * 1_000;
+    early();
     expect(db.select().from(wireReceipts).all()).toHaveLength(1);
-    expect(early).toThrow(WireReportAheadError);
+    const later = () =>
+      send({ kind: 'delivered', runId: run.id }, BOOT, ulid(clock + 60 * 60 * 1_000));
+    expect(later).toThrow(WireReportAheadError);
+    expect(ahead).toHaveBeenCalledTimes(2);
+  });
+
+  it('is told once while it waits, whatever other reports are taken meanwhile', () => {
+    const waiting = runOf(chat(), 'running');
+    const other = runOf(chat(), 'running');
+    const early = ulid(NOW + 60 * 60 * 1_000);
+    for (let round = 0; round < 20; round += 1) {
+      clock = NOW + round * 60_000;
+      expect(() => send({ kind: 'delivered', runId: waiting.id }, BOOT, early)).toThrow(
+        WireReportAheadError
+      );
+      send({ kind: 'delivered', runId: other.id }, BOOT, ulid(clock));
+    }
+    expect(ahead).toHaveBeenCalledTimes(1);
+  });
+
+  it('is told again after a day with none, when its time is years away', () => {
+    const run = runOf(chat(), 'running');
+    const early = ulid(NOW + 5 * 365 * 24 * 60 * 60 * 1_000);
+    const resend = () => send({ kind: 'delivered', runId: run.id }, BOOT, early);
+    expect(resend).toThrow(WireReportAheadError);
+    clock = NOW + 23 * 60 * 60 * 1_000;
+    expect(resend).toThrow(WireReportAheadError);
+    expect(ahead).toHaveBeenCalledTimes(1);
+    // Quiet for a day, then ahead again: a new run of them.
+    clock += 24 * 60 * 60 * 1_000;
+    expect(resend).toThrow(WireReportAheadError);
     expect(ahead).toHaveBeenCalledTimes(2);
   });
 });
