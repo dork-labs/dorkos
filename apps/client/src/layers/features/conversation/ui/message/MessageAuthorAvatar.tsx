@@ -5,7 +5,13 @@
  */
 import type { KeyboardEvent } from 'react';
 import { getRuntimeDescriptor } from '@/layers/entities/runtime';
-import { cn, hashToHslColor, initialOf, type IdentityOrigin } from '@/layers/shared/lib';
+import {
+  cn,
+  hashToHslColor,
+  initialOf,
+  useBlockBuddies,
+  type IdentityOrigin,
+} from '@/layers/shared/lib';
 import { IdentityAvatar } from '@/layers/shared/ui';
 import type { MessageAuthor } from '@/layers/shared/model';
 
@@ -41,6 +47,11 @@ export interface MessageAuthorAvatarProps {
    * apostrophe: "Open your profile".
    */
   isSelf?: boolean;
+  /**
+   * True where `className` holds the face to a small slot, so a Block Buddy draws
+   * its mini face there (DOR-3065). Changes nothing for any other face.
+   */
+  small?: boolean;
   className?: string;
 }
 
@@ -97,8 +108,10 @@ export function MessageAuthorAvatar({
   author,
   onViewProfile,
   isSelf = false,
+  small = false,
   className,
 }: MessageAuthorAvatarProps) {
+  const buddies = useBlockBuddies();
   const brand = author.emoji || !author.runtime ? null : getRuntimeDescriptor(author.runtime);
   const BrandMark = brand?.icon;
   const color = brand?.accent ?? author.color ?? hashToHslColor(author.id);
@@ -140,6 +153,8 @@ export function MessageAuthorAvatar({
       color={color}
       emoji={author.emoji}
       imageUrl={author.imageUrl}
+      nickname={author.nickname}
+      size={small && buddies.draws(author.nickname) ? 'xs' : undefined}
       fallback={BrandMark ? <BrandMark size={BRAND_MARK_SIZE} /> : initialOf(author.displayName)}
       kind={author.kind}
       origin={origin}

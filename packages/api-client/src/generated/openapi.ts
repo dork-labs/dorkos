@@ -15931,6 +15931,11 @@ export interface components {
              */
             icon?: string;
             /**
+             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+             * @example Sample Buddy II
+             */
+            nickname?: string;
+            /**
              * @description System agents are auto-managed and cannot be deleted
              * @default false
              */
@@ -18549,6 +18554,8 @@ export interface components {
             emoji?: string;
             /** @description Render cache: the identity colour, when the author has one. */
             color?: string;
+            /** @description Agents only, and only on a room roster: the nickname stored for the agent, which its face is drawn from. */
+            nickname?: string;
             /** @description Render cache: the author's photo, when they have one. The fourth field beside `displayName`, `emoji` and `color`, on exactly their lifecycle — refreshed by a resolve whose caller knows it, never a key. Additive: an author with a photo AND an emoji keeps both, and the renderer picks. Source-agnostic: the value is whatever URL the avatar store returned, so it may be server-relative today and absolute tomorrow. */
             imageUrl?: string;
             /** @description Agents only: the stable handle from `agentAuthorRef(agentPath)`. Compare this, never a display name. */
@@ -20386,6 +20393,11 @@ export interface components {
                  * @example 🤖
                  */
                 icon?: string;
+                /**
+                 * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                 * @example Sample Buddy II
+                 */
+                nickname?: string;
                 /** @description System agents are auto-managed and cannot be deleted. Defaults to `false`. */
                 isSystem?: boolean;
                 /**
@@ -23673,6 +23685,7 @@ export interface components {
             handle: string | null;
             emoji?: string;
             color?: string;
+            nickname?: string;
             imageUrl?: string;
             isSelf: boolean;
             ownerId: string | null;
@@ -29897,6 +29910,11 @@ export interface operations {
                          */
                         icon?: string;
                         /**
+                         * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                         * @example Sample Buddy II
+                         */
+                        nickname?: string;
+                        /**
                          * @description System agents are auto-managed and cannot be deleted
                          * @default false
                          */
@@ -32793,6 +32811,11 @@ export interface operations {
                          * @example 🤖
                          */
                         icon?: string;
+                        /**
+                         * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                         * @example Sample Buddy II
+                         */
+                        nickname?: string;
                         /**
                          * @description System agents are auto-managed and cannot be deleted
                          * @default false
@@ -68345,6 +68368,11 @@ export interface operations {
                              */
                             icon?: string;
                             /**
+                             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                             * @example Sample Buddy II
+                             */
+                            nickname?: string;
+                            /**
                              * @description System agents are auto-managed and cannot be deleted
                              * @default false
                              */
@@ -69205,6 +69233,7 @@ export interface operations {
                             projectPath?: string;
                             icon?: string;
                             color?: string;
+                            nickname?: string;
                             /** @description The runtime its turns run on, when its folder is bound to one. */
                             effectiveRuntimeId?: string;
                         }[];
@@ -69365,6 +69394,11 @@ export interface operations {
                              * @example 🤖
                              */
                             icon?: string;
+                            /**
+                             * @description Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.
+                             * @example Sample Buddy II
+                             */
+                            nickname?: string;
                             /**
                              * @description System agents are auto-managed and cannot be deleted
                              * @default false
@@ -94963,6 +94997,7 @@ export interface operations {
                             handle: string | null;
                             emoji?: string;
                             color?: string;
+                            nickname?: string;
                             imageUrl?: string;
                             role: string | null;
                             /** @enum {string} */

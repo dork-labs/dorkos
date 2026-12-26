@@ -45,6 +45,7 @@ export {
   useSetPanelTabPlacement,
   type SetPanelTabPlacement,
 } from './model/use-panel-tab-placements';
+export { useBlockBuddiesSync } from './model/use-block-buddies-sync';
 export { useComposerRichText, useUpdateComposerPrefs } from './model/use-composer-prefs';
 export {
   useDmViewEnabled,

@@ -12548,6 +12548,10 @@
                           "color": {
                             "type": "string"
                           },
+                          "nickname": {
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "imageUrl": {
                             "type": "string"
                           },
@@ -52783,6 +52787,9 @@
             "type": "string"
           },
           "color": {
+            "type": "string"
+          },
+          "nickname": {
             "type": "string"
           },
           "imageUrl": {
