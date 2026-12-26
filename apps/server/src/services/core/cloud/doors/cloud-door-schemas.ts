@@ -88,7 +88,7 @@ export const CreditsStatusSchema = z.object({
     .describe('How far a link has got towards running the DorkOS runtime on credits.'),
 });
 
-/** `DELETE /api/cloud/link-flows/current`: the link flow's state as it settled. */
+/** `GET /api/cloud/account-link`, and `DELETE …/link-flows/current` as it settled: the link flow. */
 export const CloudLinkStatusSchema = z.object({
   state: z.enum(['idle', 'pending', 'linked', 'expired', 'denied', 'unlinked']),
   accountLabel: z.string().optional(),

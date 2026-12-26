@@ -145,10 +145,10 @@ describe('shapes router', () => {
       getEnabledExtensions: () => ['linear-issues'],
     };
 
-    // The list is `shapes.list` on the capability mount (DOR-4978), beside the hand routes.
+    // The list and the fork are on the capability mount (DOR-4978), beside the hand route.
     const app = honoGroupListener([
       capabilityGroup(shapeListDomain, {
-        shapeListDeps: shapeListDepsFrom({ dorkHome, applyDeps }),
+        shapeListDeps: shapeListDepsFrom({ dorkHome, applyDeps, forkDeps }),
       }),
       { path: '/api/shapes', routes: createShapesRoutes({ dorkHome, applyDeps, forkDeps }) },
     ]);

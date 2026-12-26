@@ -45,9 +45,8 @@ export function initAuditTrail(trail: AuditTrail): void {
 }
 
 /**
- * Forget the audit trail. For tests.
- *
- * @internal Exported for testing.
+ * Forget the audit trail: a command that opened the database for one write is
+ * done with it (`lib/command-line/run-settings-command.ts`), or a test is.
  */
 export function resetAuditTrail(): void {
   active = undefined;

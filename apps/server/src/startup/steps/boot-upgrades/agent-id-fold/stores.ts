@@ -528,6 +528,8 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'path-trust-seen.json': notKeyed('mini app path trust, by path'),
   'pin.json': notKeyed('a session relay pin, by device'),
   'pipes.json': notKeyed('Mac home pipes'),
+  'pending-settings-records.importing.jsonl': notKeyed('settings records, by agent path'),
+  'pending-settings-records.jsonl': notKeyed('settings records, by agent path'),
   'plugin.json': notKeyed('a plugin manifest'),
   'policy-limits.json': notKeyed("a runtime account's limits"),
   'prefs.json': notKeyed('mini app preferences, by extension'),

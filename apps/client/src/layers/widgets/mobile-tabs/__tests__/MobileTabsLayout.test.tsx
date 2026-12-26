@@ -33,6 +33,7 @@ import {
   quietFixture,
 } from '@/layers/features/dashboard-sidebar/model/fixtures';
 import { clearAskReceipts } from '@/layers/entities/attention';
+import { pressAnswer } from '@/test-helpers/press-answer';
 import { LIVE_REGION_DEBOUNCE_MS } from '../model/use-live-region-text';
 
 // ── Router ────────────────────────────────────────────────────────────────── **The subscription
@@ -414,7 +415,7 @@ describe('MobileTabsLayout', () => {
       ).toBeTruthy();
 
       const before = mockHref;
-      await user.click(screen.getByRole('button', { name: /^Allow$/ }));
+      await pressAnswer(screen.getByRole('button', { name: /^Allow$/ }));
       await waitFor(() => expect(transport.grantApproval).toHaveBeenCalledWith('ap-1', undefined));
       // The route did not change and no navigation was committed.
       expect(mockHref).toBe(before);

@@ -22,7 +22,7 @@ import type {
   AuditVisibility,
 } from '@dorkos/shared/audit-schemas';
 import { canonicalJson } from './canonical-json.js';
-import { redactAuditText, redactChange } from './audit-redaction.js';
+import { redactAuditText, redactChange, storableText } from './audit-redaction.js';
 
 /** What the first row links to: 64 zeros. */
 export const GENESIS_HASH = '0'.repeat(64);
@@ -140,6 +140,19 @@ export function computeAuditHash(row: Omit<AuditRow, 'hash'>): string {
 }
 
 /**
+ * The row with every text column as SQLite stores it, so the hash is taken over
+ * what a verifier reads back.
+ */
+function asStored(row: Omit<AuditRow, 'hash'>): Omit<AuditRow, 'hash'> {
+  return Object.fromEntries(
+    Object.entries(row).map(([column, value]) => [
+      column,
+      typeof value === 'string' ? storableText(value) : value,
+    ])
+  ) as Omit<AuditRow, 'hash'>;
+}
+
+/**
  * Append one event inside the caller's transaction. Throws on anything it
  * refuses or cannot write, so the caller's transaction rolls back with it.
  *
@@ -163,7 +176,7 @@ export function appendAuditRow(tx: DbTransaction, input: AuditInput): AuditRow {
     .orderBy(desc(auditEvents.seq))
     .limit(1)
     .get();
-  const unhashed: Omit<AuditRow, 'hash'> = {
+  const unhashed = asStored({
     seq: (last?.seq ?? 0) + 1,
     id: ulid(),
     at: input.at ?? new Date().toISOString(),
@@ -197,7 +210,7 @@ export function appendAuditRow(tx: DbTransaction, input: AuditInput): AuditRow {
     member: input.member ?? null,
     approver: input.approver ? json(input.approver) : null,
     prevHash: last?.hash ?? GENESIS_HASH,
-  };
+  });
   const stored: AuditRow = { ...unhashed, hash: computeAuditHash(unhashed) };
   tx.insert(auditEvents).values(stored).run();
   return stored;

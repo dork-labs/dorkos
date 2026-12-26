@@ -10,15 +10,9 @@ import {
 } from '@dorkos/shared/approval-schemas';
 import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
 import { getPermissionArea, isFloorArea } from '@dorkos/shared/permissions';
-import { Badge, Button, RequestCode } from '@/layers/shared/ui';
-import { useNow } from '@/layers/shared/model';
+import { Badge, Button } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib';
-import {
-  AskCard,
-  askExitTransition,
-  formatTimeLeft,
-  NETWORK_ALWAYS_ALLOW_LINE,
-} from '@/layers/features/ask';
+import { AskCard, askExitTransition, NETWORK_ALWAYS_ALLOW_LINE } from '@/layers/features/ask';
 import { PaidActionMarker } from '@/layers/entities/connectors';
 import { agentLabelFrom } from '../lib/agent-label';
 import { receiptFor, suggestionLine } from '../lib/answer-words';
@@ -31,28 +25,15 @@ import {
   type ApprovalDecision,
 } from '../model/settling-approvals';
 import { useChatCardNames, useSettledCard, type SettledCard } from '../model/use-settled-card';
+import { ApprovalAnswers } from './ApprovalAnswers';
 import { breakAtDots, SettingsLines } from './ApprovalDetailText';
 import { ApprovalMarkReasonLine } from './ApprovalMarkReasonLine';
 import { ApprovalMarketplaceSummary } from './ApprovalMarketplaceSummary';
+import { ApprovalRequesterRow } from './ApprovalRequesterRow';
 import { ApprovalServiceAction } from './ApprovalServiceAction';
 import { ApprovalSpendLine, SPEND_LIMIT_CODE, spendReceipt } from './ApprovalSpend';
 import { ApprovalSubject } from './ApprovalSubject';
 import { RequestingAgent } from './RequestingAgent';
-
-/** Past this, a card has no deadline worth counting down: it waits for the person. */
-const NO_DEADLINE_AFTER_MS = 365 * 24 * 60 * 60 * 1000;
-
-/**
- * What a card says where its countdown goes. A row that never runs out (a
- * package Full held back, DOR-3427) says it waits rather than counting years.
- *
- * @param expiresAt - The approval's expiry.
- * @param now - The current time in epoch milliseconds.
- */
-function approvalTimeLeft(expiresAt: string, now: number): string {
-  if (Date.parse(expiresAt) - now > NO_DEADLINE_AFTER_MS) return 'waiting for you';
-  return formatTimeLeft(expiresAt, now);
-}
 
 const staggerItem = {
   initial: { opacity: 0, y: 8 },
@@ -172,6 +153,8 @@ export interface ApprovalCardProps {
  * What arrives late can add a line above the answers, and a tap aimed at one
  * would land on another. So the answers stay hidden, keeping their place, until
  * everything late is in, and the card then holds still (`useSettledCard`).
+ * What is around the card can still move it, so a tap just after a move does
+ * nothing (`useStillAnswers`).
  */
 export function ApprovalCard(props: ApprovalCardProps) {
   // Keyed: a card settles once, for one approval.
@@ -228,10 +211,10 @@ function CapabilityApprovalCard({
   approval,
   onNetwork,
   settled,
+  fonts,
   onDecided,
   inChat,
 }: ApprovalCardProps & SettledCard) {
-  const now = useNow(30_000);
   const grant = useGrantApproval();
   const deny = useDenyApproval();
   const dismissSuggestion = useDismissSuggestion();
@@ -323,6 +306,7 @@ function CapabilityApprovalCard({
         }),
       }}
       className="@container/approval min-w-0 overflow-hidden"
+      style={fonts}
     >
       {/* A Marketplace summary stays stacked at every width, so its answers
           come after the list rather than beside it (DOR-3070, call 10). */}
@@ -514,12 +498,12 @@ function CapabilityApprovalCard({
               settled={settled}
             />
           )}
-          {/* One shape per width, never per name (DOR-5711): on a phone, who asked
-          on one line and the time under it; from md up, one line, where only
-          who asked is cut and the time stays. */}
-          <div
-            data-slot="approval-requester-row"
-            className="mt-1.5 flex min-w-0 flex-col items-start gap-1 md:flex-row md:items-center md:gap-2"
+          <ApprovalRequesterRow
+            className="mt-1.5"
+            approval={approval}
+            decided={decision !== null}
+            waiting={inChat}
+            showCode={approval.answerNeedsStepUp === true || awaitingSheet}
           >
             <RequestingAgent
               className="max-w-full"
@@ -528,18 +512,7 @@ function CapabilityApprovalCard({
               origin={approval.origin}
               via={approval.requestedVia}
             />
-            <span className="flex shrink-0 flex-wrap items-center gap-2">
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {approvalTimeLeft(approval.expiresAt, now)}
-              </span>
-              {inChat && !decision && (
-                <span className="text-muted-foreground text-xs">Waiting for your yes</span>
-              )}
-              {(approval.answerNeedsStepUp || awaitingSheet) && approval.requestCode && (
-                <RequestCode code={approval.requestCode} />
-              )}
-            </span>
-          </div>
+          </ApprovalRequesterRow>
         </div>
 
         {/* The answers, or the receipt that replaces them. On a phone they
@@ -582,94 +555,91 @@ function CapabilityApprovalCard({
                 </p>
               )}
               <ApprovalStepUpNote approval={approval} onNetwork={onNetwork} />
-              <AskCard.Actions
-                className={cn(
-                  'w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center',
-                  !settled && 'invisible'
-                )}
-              >
-                {/* A device on the network may only deny: the detail above stays, so the person sees what they refuse. */}
-                {!approval.cannotAllow && !onNetwork && (
-                  <Button
-                    size="sm"
-                    data-slot="approval-allow"
-                    className={ANSWER_BUTTON}
-                    disabled={deciding}
-                    aria-busy={deciding || undefined}
-                    aria-describedby={spend ? spendLineId : undefined}
-                    onClick={() =>
-                      answer('granted', (callbacks) =>
-                        grant.mutate(
-                          {
-                            approvalId: approval.approvalId,
-                            ...(waitsForServer(approval, 'granted')
-                              ? { receipt: approval, onDecided }
-                              : {}),
-                          },
-                          {
-                            onError: (error) =>
-                              // The limit stopped it at the tap: the card is answered, nothing spent.
-                              (error as { code?: unknown } | null)?.code === SPEND_LIMIT_CODE
-                                ? holdDecidedApproval(approval, 'spend-refused')
-                                : callbacks.onError(),
-                          }
+              <ApprovalAnswers settled={settled} className="w-full md:w-auto">
+                <AskCard.Actions className="w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center">
+                  {/* A device on the network may only deny: the detail above stays, so the person sees what they refuse. */}
+                  {!approval.cannotAllow && !onNetwork && (
+                    <Button
+                      size="sm"
+                      data-slot="approval-allow"
+                      className={ANSWER_BUTTON}
+                      disabled={deciding}
+                      aria-busy={deciding || undefined}
+                      aria-describedby={spend ? spendLineId : undefined}
+                      onClick={() =>
+                        answer('granted', (callbacks) =>
+                          grant.mutate(
+                            {
+                              approvalId: approval.approvalId,
+                              ...(waitsForServer(approval, 'granted')
+                                ? { receipt: approval, onDecided }
+                                : {}),
+                            },
+                            {
+                              onError: (error) =>
+                                // The limit stopped it at the tap: the card is answered, nothing spent.
+                                (error as { code?: unknown } | null)?.code === SPEND_LIMIT_CODE
+                                  ? holdDecidedApproval(approval, 'spend-refused')
+                                  : callbacks.onError(),
+                            }
+                          )
                         )
-                      )
-                    }
-                  >
-                    {spend ? 'Allow once' : 'Allow'}
-                  </Button>
-                )}
-                {offersAlways && (
+                      }
+                    >
+                      {spend ? 'Allow once' : 'Allow'}
+                    </Button>
+                  )}
+                  {offersAlways && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      data-slot="approval-always"
+                      data-suggested={suggest ? 'true' : undefined}
+                      className={cn(
+                        ANSWER_BUTTON,
+                        suggest && 'border-primary/60 bg-primary/5 text-foreground'
+                      )}
+                      disabled={deciding}
+                      aria-busy={deciding || undefined}
+                      onClick={() =>
+                        answer('granted-always', (callbacks) =>
+                          grant.mutate(
+                            {
+                              approvalId: approval.approvalId,
+                              answer: 'always',
+                              ...(waitsForServer(approval, 'granted-always')
+                                ? { receipt: approval, onDecided }
+                                : {}),
+                            },
+                            callbacks
+                          )
+                        )
+                      }
+                    >
+                      Always allow
+                    </Button>
+                  )}
                   <Button
                     variant="secondary"
                     size="sm"
-                    data-slot="approval-always"
-                    data-suggested={suggest ? 'true' : undefined}
-                    className={cn(
-                      ANSWER_BUTTON,
-                      suggest && 'border-primary/60 bg-primary/5 text-foreground'
-                    )}
+                    data-slot="approval-deny"
+                    className={ANSWER_BUTTON}
                     disabled={deciding}
                     aria-busy={deciding || undefined}
                     onClick={() =>
-                      answer('granted-always', (callbacks) =>
-                        grant.mutate(
-                          {
-                            approvalId: approval.approvalId,
-                            answer: 'always',
-                            ...(waitsForServer(approval, 'granted-always')
-                              ? { receipt: approval, onDecided }
-                              : {}),
-                          },
-                          callbacks
-                        )
+                      answer('denied', (callbacks) =>
+                        deny.mutate({ approvalId: approval.approvalId }, callbacks)
                       )
                     }
                   >
-                    Always allow
+                    {approval.cannotAllow && !approval.serviceAction
+                      ? 'Decline'
+                      : onNetwork
+                        ? 'Deny'
+                        : 'Don’t allow'}
                   </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  data-slot="approval-deny"
-                  className={ANSWER_BUTTON}
-                  disabled={deciding}
-                  aria-busy={deciding || undefined}
-                  onClick={() =>
-                    answer('denied', (callbacks) =>
-                      deny.mutate({ approvalId: approval.approvalId }, callbacks)
-                    )
-                  }
-                >
-                  {approval.cannotAllow && !approval.serviceAction
-                    ? 'Decline'
-                    : onNetwork
-                      ? 'Deny'
-                      : 'Don’t allow'}
-                </Button>
-              </AskCard.Actions>
+                </AskCard.Actions>
+              </ApprovalAnswers>
             </>
           )}
           {/* Why Always allow is missing, said once, and only where a setting

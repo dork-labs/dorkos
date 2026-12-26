@@ -72,7 +72,7 @@ export function createMarketplaceMethods(baseUrl: string) {
       name: string,
       marketplace?: string
     ): Promise<MarketplacePackageDetail> {
-      return (await api.call('marketplace.getPackages', {
+      return (await api.call('marketplace.read_package', {
         path: { name },
         query: { marketplace },
       })) as MarketplacePackageDetail;

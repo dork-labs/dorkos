@@ -57,6 +57,7 @@ import {
 } from '@/layers/features/schedule-approval';
 import { discardSettlingApprovals } from '@/layers/features/approvals';
 import { InboxBell } from '../ui/InboxBell';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 /**
  * Renders the state the marker is derived from, so a test can wait for the reads to have LANDED
@@ -366,7 +367,7 @@ describe('InboxBell', () => {
     renderIndicator({ listPendingApprovals, grantApproval });
 
     await userEvent.click(await screen.findByTestId('inbox-bell'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+    await pressAnswer(await screen.findByRole('button', { name: 'Allow' }));
 
     // Waits for the queue to be genuinely EMPTY — the cache rewritten and the popover re-rendered
     // off it.

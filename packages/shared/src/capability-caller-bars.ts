@@ -129,8 +129,10 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *   alone, answered `operator_only`.
  * - `your own tunnel`: opening it (`PUT /api/tunnel`): the cookie bar, the trusted-caller bar,
  *   then the front door, in that route's own words. Not `remote access`, which has a connection bar.
- * - `which sources DorkOS trusts`: trusting a code source, or stopping
- *   (`/api/extensions/trusted-sources`): the `person` bar, then the front door.
+ * - `which sources DorkOS trusts`: trusting, or no longer trusting, a code source
+ *   (`extensions.trust_source`, `extensions.stop_trusting_source`, once
+ *   `/api/extensions/trusted-sources`' hand routes): the person bar in their words, then
+ *   `refuseFrontDoorChange`, answered `operator_only`.
  * - `the DorkOS account link`: unlinking (`DELETE /api/cloud/account-link`): the `account-owner`
  *   bar, then the front door.
  * - `sign-in checks`: reading the owner's (`GET /api/owner-factors`): the front door, then a
@@ -251,6 +253,9 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner of this DorkOS can clear dead letters.',
   // The person's Claude sign-in list (`runtimes.*_signin*`, DOR-4978): one sentence for both.
   'Only you can change Claude sign-ins, in the app.',
+  // Removing a key DorkOS reaches apps with (`connectors.remove_provider_key`, DOR-4978).
+  'Only you can change the keys DorkOS uses to reach apps, in the app.',
+  'Only the owner of this DorkOS can change the keys it uses.',
   // A chat connection's person settings: confirming them (`relay.confirm_connection_settings`,
   // `relay.unconfirm_connection_settings`) and handing them over (`relay.add_connection`,
   // `relay.save_connection`, `relay.test_connection`), as their hand routes said them (DOR-4978).
@@ -332,10 +337,10 @@ export interface PersonAtThisComputerCopy {
  *   `how DorkOS is set up`: an Owner-only front-door setting in a settings patch, by its stake
  *   (`FRONT_DOOR_STAKES`, `front-door-settings.ts`), as `PATCH /api/config` held it. Its
  *   statement names one per call (`StepUpStatement.subject`, from `subjects`).
- * - `which sources DorkOS trusts`: trusting code from one more place
- *   (`POST /api/extensions/trusted-sources`).
- * - `which extensions run`: turning on an extension that runs code here
- *   (`PUT /api/extensions/:id/enabled`).
+ * - `which extensions run`: turning a mini app on (`extensions.enable_extension`, DOR-4978), as
+ *   `PUT /api/extensions/:id/enabled` held it.
+ * - `which sources DorkOS trusts`: trusting a code source (`extensions.trust_source`, DOR-4978),
+ *   as `POST /api/extensions/trusted-sources` held it.
  * - `which code runs here`: a package's code starting to run here: an install, an update, a dev
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
@@ -419,6 +424,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send enabled or excludedAgents.',
   // The agent computer's desktop actions (`computers.send_input`).
   'That isn’t a desktop action.',
+  // Returning control of the agent computer (`computers.return_control`, DOR-4978).
+  'Send the control lease to return.',
   // Removing a group of Relay's dead letters (`relay.remove_dead_letters`).
   'Send both `source` and `reason`.',
   // The person's Claude sign-in list (`runtimes.*_signin*`, DOR-4978).
@@ -431,6 +438,9 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Choose off, byo or managed.',
   // A connection's notifications (`connectors.*_event_*`, DOR-4978), never with `issues`.
   'Check the notification settings and try again.',
+  // Trusting a code source, or no longer (`extensions.trust_source`, `extensions.stop_trusting_source`).
+  'Send the source to trust, like owner/repo.',
+  'Send the source to stop trusting, like owner/repo.',
   // Which Claude accounts work in which projects (`runtimes.set_project_accounts` and siblings).
   'Send the project folder as `project` and the account ids as `allow` (or null).',
   'Send the project folders as `projects` (or null for any project).',

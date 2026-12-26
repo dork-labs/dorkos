@@ -10,6 +10,7 @@
  *
  * @module services/runtimes/claude-code/folder-settings/own-folder-watch
  */
+import path from 'node:path';
 import { logger } from '../../../../lib/logger.js';
 import {
   observeOwnFolder,
@@ -21,6 +22,12 @@ import {
 
 /** The parts of a Claude Code agent's setup it can open and watch. */
 export const CLAUDE_SETUP = ['.claude', '.agents', '.mcp.json'] as const;
+/**
+ * The lock Claude Code writes for its own scheduler, so a change to it is nobody's change to the
+ * setup. Only this watch leaves it out, and only while it is a regular file: the check for links
+ * leading outside the home still sees it. Exactly this path; never widen it to a pattern.
+ */
+const CLAUDE_LOCK = path.join('.claude', 'scheduled_tasks.lock');
 /** How many files a line names before "and N more". */
 const NAMED_IN_LINE = 5;
 
@@ -100,7 +107,7 @@ function wordsFor(
  */
 export async function noteOwnFolderChanges(watch: LookOwner, when: LookTime): Promise<void> {
   try {
-    await observeOwnFolder(watch, CLAUDE_SETUP, when, async (found) => {
+    const record = async (found: LookFinding): Promise<boolean> => {
       const { changed, lastLookSessionId } = found;
       const words = wordsFor(found, watch.agentName);
       const saved = await writeLine?.({
@@ -124,7 +131,8 @@ export async function noteOwnFolderChanges(watch: LookOwner, when: LookTime): Pr
         });
       }
       return saved === true;
-    });
+    };
+    await observeOwnFolder(watch, CLAUDE_SETUP, when, record, CLAUDE_LOCK);
   } catch (err) {
     logger.warn("[OwnFolder] Could not check an agent's own folder setup for changes", {
       home: watch.home,

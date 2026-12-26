@@ -2,8 +2,8 @@
  * The marketplace's bookkeeping doors on `/api/marketplace/*` as capabilities
  * the mount serves (DOR-4978, ADR 261123-170830): clearing and pruning the
  * package cache, raising a held-back package's card again, checking the
- * files of a package an older DorkOS installed, and checking a source now. The same paths, bodies,
- * statuses and refusals the hand routes had.
+ * files of a package an older DorkOS installed, checking a source now, and reading
+ * one package. The same paths, bodies, statuses and refusals the hand routes had.
  *
  * The writes that change where code comes from or what runs are the person's
  * alone and have their own files (`marketplace-source-write-capabilities.ts`,
@@ -15,8 +15,8 @@
  * its own, `http/hand-routes/network-reach.baseline.json`). Raising a card only
  * asks a person, who decides. No MCP surface.
  *
- * Previewing a package stays by hand: an invalid package's refusal carries
- * `errors` and `codes`, which the mount cannot send.
+ * Previewing a package stays by hand: a request with no body is refused there,
+ * and the mount reads no body as `{}`, which would run it.
  *
  * @module services/marketplace/doors/marketplace-door-capabilities
  */
@@ -47,6 +47,7 @@ import {
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
 import { marketplaceOf } from './marketplace-read-capabilities.js';
 import { skipSecurityUpdate } from '../update-notices/update-notices.js';
+import { marketplaceReadPackageCapability } from './marketplace-package-capability.js';
 import { marketplaceRevertUpdateCapability } from './marketplace-revert-capability.js';
 import { marketplaceSourceRefreshCapability } from './marketplace-source-refresh-capability.js';
 import {
@@ -298,7 +299,7 @@ const marketplaceSkipSecurityUpdateCapability = defineCapability({
 });
 
 /**
- * The marketplace's bookkeeping doors: a third `marketplace` domain beside the
+ * The marketplace's bookkeeping doors and one package's detail: a third `marketplace` domain beside the
  * reads and the tools, over the same services, which the composition root adds
  * whenever it adds those.
  */
@@ -318,5 +319,6 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceDecideHeldBackCapability,
     marketplaceKeepFilesCapability,
     marketplaceDeleteDevLinkCapability,
+    marketplaceReadPackageCapability,
   ],
 };

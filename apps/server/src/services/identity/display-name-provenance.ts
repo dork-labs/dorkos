@@ -16,18 +16,19 @@
  * So the name stays writable and the WRITE gets recorded. A surface can then say
  * "Suggested by DorkBot" until the person saves a name themselves.
  *
- * ## Three doors, and what each of them may claim
+ * ## Four doors, and what each of them may claim
  *
- * There are exactly three ways a display name is written, and they do not have
+ * There are four ways a display name is written, and they do not have
  * equal standing. Only one can prove a person is behind it.
  *
  * | Door | May claim | Why |
  * | --- | --- | --- |
  * | `PATCH /api/profile` | `operator` | The only door that REFUSES an agent (`operatorOrRefuse` plus the ownership check). A save here is a person's, so it is the one gesture that dismisses the hint — {@link OPERATOR_SAVE_SOURCE}. |
  * | `config_patch` | `agent` | The agent-facing capability. It knows an agent asked and usually which one. |
- * | `PATCH /api/config`, `dorkos config set` | nothing — `unattributed` | General-purpose doors that cannot tell who is calling. |
+ * | `dorkos config set` in an agent's shell | `agent` | The shell says an agent runs it, not which one. |
+ * | `PATCH /api/config`, `dorkos config set` in a terminal | nothing — `unattributed` | General-purpose doors that cannot tell who is calling. |
  *
- * **That third row is a decision, not an omission.** These doors used to stamp
+ * **That last row is a decision, not an omission.** These doors used to stamp
  * `operator`, on the argument that the app and the terminal ARE the person.
  * With local login off — the default (ADR-0320) — the server cannot tell the app
  * from any other process running as the same user (`caller-authority.ts`), so an
@@ -95,7 +96,7 @@ import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
  * person, and answering `operator` unconditionally is what makes the note
  * dismissable by somebody who is happy with the name an agent picked.
  *
- * Exported from this module so the whole rule — all three doors — is stated in
+ * Exported from this module so the whole rule — every door — is stated in
  * one place, and `routes/profile.ts` cites it rather than restating it.
  */
 export const OPERATOR_SAVE_SOURCE: DisplayNameSource = Object.freeze({ kind: 'operator' });
@@ -115,7 +116,7 @@ export const OPERATOR_SAVE_SOURCE: DisplayNameSource = Object.freeze({ kind: 'op
  */
 export type DisplayNameWriter =
   | {
-      /** An agent, through the `config_patch` capability. */
+      /** An agent, through the `config_patch` capability or `dorkos config set` in its shell. */
       kind: 'agent';
       /**
        * The writing agent's own name, or `null` when this install could not
@@ -130,7 +131,7 @@ export type DisplayNameWriter =
     }
   | {
       /**
-       * A general config door — `PATCH /api/config` or `dorkos config set` —
+       * A general config door — `PATCH /api/config`, or `dorkos config set` in a terminal —
        * which cannot say whether a person or a process is behind it.
        */
       kind: 'unattributed';

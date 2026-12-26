@@ -43,6 +43,7 @@ describe('contract: the marketplace groups with Relay off', () => {
     ['GET', '/api/marketplace/updates', undefined],
     ['GET', '/api/marketplace/sources', undefined],
     ['GET', '/api/marketplace/installed', undefined],
+    ['GET', '/api/marketplace/packages/demo-pkg', undefined],
     ['POST', '/api/marketplace/packages/demo-pkg/preview', {}],
     ['POST', '/api/marketplace/packages/demo-pkg/install', { yes: true }],
     ['POST', '/api/marketplace/packages/demo-pkg/update', {}],

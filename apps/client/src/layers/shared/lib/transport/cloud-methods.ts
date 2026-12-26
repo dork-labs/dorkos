@@ -95,8 +95,8 @@ export function createCloudMethods(baseUrl: string) {
       )) as StartLinkResult;
     },
 
-    getCloudLinkStatus(): Promise<CloudLinkStatus> {
-      return api.call('cloud.get_account_link', {});
+    async getCloudLinkStatus(): Promise<CloudLinkStatus> {
+      return (await api.call('cloud.get_account_link', {})) as CloudLinkStatus;
     },
 
     async cancelCloudLink(): Promise<CloudLinkStatus> {

@@ -58,6 +58,7 @@ The request scope is lazy: the actor and credential are read the first time some
 | `mcp.<tool>` (act/destructive tools that ran; `links.approvalId` when a granted token was spent)                                                                        | the registry, for a capability that keeps its old tool's `auditAction`                               |
 | `capability.invoked/failed` by an unidentified caller (act tier)                                                                                                        | `core/agent-identity/capability-attribution.ts`, audit only, not Activity                            |
 | `config.changed` with per-leaf before/after                                                                                                                             | `core/operator/config-write.ts` (both the guarded write and `logConfigWrite`)                        |
+| `config.reset`, `config.initialized`, and refused `config.changed`/`config.edited`, by setting name only                                                                | `lib/command-line/settings-record.ts` (the CLI, or the server for a record that waited)              |
 | `marketplace.installed/updated/uninstalled` (version and short commit before/after), `marketplace.update_failed` (`remove` when the old version is gone, else `modify`) | `MarketplaceInstaller.install/update`, `UninstallFlow.uninstall` (not the removal half of an update) |
 | `auth.signed_in/signed_out/session_revoked/session_expired/session_ended/sign_in_failed/sign_in_rate_limited` (admins), `account.linked`, `api_key.created/revoked`     | `core/auth/auth-audit.ts`, Better Auth hooks, `middleware/auth-rate-limit.ts`                        |
 | `agent_token.minted/revoked`                                                                                                                                            | `agent-identity/agent-token-env.ts`, `unregister-cascade.ts`                                         |
@@ -104,6 +105,8 @@ A choke point records an action in ONE of two ways:
 
 - It writes Activity (`activityService.emit`). The tee copies the row into the audit log with `links.activityId`.
 - It calls `auditLog.record(...)` directly, for actions that have no place in the human feed.
+
+A third form exists for the command line: `lib/command-line/settings-record.ts` writes both rows itself, linked and in one transaction, for `dorkos config reset` and `dorkos init`. It goes around `emit`, so the tee adds nothing.
 
 Doing both records the action twice. If you add a direct `record` call next to an existing `emit`, remove one of them.
 

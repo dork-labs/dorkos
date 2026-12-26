@@ -42,7 +42,7 @@ All notable changes to DorkOS are documented here. This project follows [Semanti
 - When a chat your agent started needs you to answer several cards, the chat that started it now hears about it once, not once per card. If you answer and a new card then waits two minutes, it hears again (DOR-5677)
 - The `SOUL.md`, `NOPE.md` and `HEARTBEAT.md` files DorkOS sets up for a new agent now pass a Prettier check, so they no longer fail it in your repo. Saving `SOUL.md` or `HEARTBEAT.md` keeps the layout Prettier expects around your words. A `SOUL.md` an older version wrote is tidied the next time you save the agent's instructions or personality.
 - `dorkos harness sync --fix --write-gitignore` no longer adds lines to your `.gitignore` for files git already ignores through `.git/info/exclude` or your personal ignore file.
-- The buttons on a card that asks for your OK no longer move after they appear. Before, a detail that loaded late could push them down, so on a phone a tap meant for "Don't allow" could land on "Allow". The buttons now show once those details are in.
+- The buttons on a card that asks for your OK no longer move when a name or other detail loads late.
 
 ## [0.162.1] - 2026-12-25
 

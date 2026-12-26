@@ -7,12 +7,12 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import type { Transport } from '@dorkos/shared/transport';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { buildApproval, installApprovalCardSuite, renderCard } from './ApprovalCard.fixtures';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 installApprovalCardSuite();
 
@@ -68,7 +68,7 @@ describe('a card that can be answered holds still', () => {
     await waitFor(() => expect(answerable()).toBe(true));
     expect(drawn(container)).toContain('staging.eu.example.com');
 
-    await userEvent.click(deny());
+    await pressAnswer(deny());
     expect(transport.denyApproval).toHaveBeenCalledTimes(1);
     expect(transport.grantApproval).not.toHaveBeenCalled();
   });

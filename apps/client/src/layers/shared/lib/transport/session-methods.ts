@@ -554,7 +554,7 @@ export function createSessionMethods(
       sessionId: string,
       request: McpAppResourceRequest
     ): Promise<McpAppResourceResponse> {
-      return (await api.call('sessions.createMcpAppResource', {
+      return (await api.call('sessions.read_app_resource', {
         path: { sessionId },
         body: request,
       })) as McpAppResourceResponse;

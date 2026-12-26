@@ -26,7 +26,6 @@ import type { DevLinkService } from '../services/marketplace/dev-links/index.js'
 import { createRouteContext } from './marketplace/context.js';
 import { mountDevLinkRoutes } from './marketplace/dev-links.js';
 import { mountPackageActionRoutes } from './marketplace/package-actions.js';
-import { mountPackageRoutes } from './marketplace/packages.js';
 import { mountUpdateRoutes } from './marketplace/updates.js';
 
 /** Dependencies injected into {@link createMarketplaceRoutes}. */
@@ -96,17 +95,16 @@ export type MarketplaceRoutes = Hono<ApiEnv>;
 /**
  * Create the marketplace management routes.
  *
- * Registers the marketplace's writes, and one package's detail, under the
- * caller-chosen mount point (typically `/api/marketplace`). The reads
+ * Registers the marketplace's writes under the caller-chosen mount point
+ * (typically `/api/marketplace`). The reads
  * (`GET /sources`, `/cache`, `/packages`, `/installed`, `/installed/:name`,
  * `/updates`, `/held-back`, `/dev-links`) are capabilities the mount serves
  * (`services/marketplace/doors/marketplace-read-capabilities.ts`, DOR-4978), and
  * so are clearing and pruning the cache, adding, removing and checking a
  * source, a held-back package's card and its decision, checking a package's
- * files and keeping its leftover ones, and unlinking a dev link
- * (`marketplace-door-capabilities.ts`).
+ * files and keeping its leftover ones, unlinking a dev link, and one package's
+ * detail (`marketplace-door-capabilities.ts`).
  *
- * - `GET /packages/:name` — fetch and validate a single package
  * - `POST /packages/:name/previews` — build a permission preview without installing
  * - `POST /packages/:name/install` — install a package
  * - `POST /packages/:name/uninstall` — uninstall a package
@@ -123,7 +121,6 @@ export function createMarketplaceRoutes(deps: MarketplaceRouteDeps): Marketplace
   const ctx = createRouteContext(deps);
   // Registered in this order. No two groups share a path, so the order changes
   // no answer.
-  mountPackageRoutes(app, deps, ctx);
   mountPackageActionRoutes(app, deps, ctx);
   mountUpdateRoutes(app, deps, ctx);
   mountDevLinkRoutes(app, deps, ctx);

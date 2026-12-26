@@ -2,13 +2,12 @@
  * The `front-door` bar's subjects that a hand route still serves: for every kind of caller, a
  * capability declaring the subject answers on its REST path and on `/invoke` with the status, code
  * and sentence of that hand route's own person check, asked side by side, and lets the same
- * callers past. `front-door-bar.test.ts` pins the bar itself and its two served subjects.
+ * callers past. `front-door-bar.test.ts` pins the bar itself and the subjects capabilities serve.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { FrontDoorSubject } from '@dorkos/shared/capabilities';
 
 import cloudRoutes from '../cloud.js';
-import { createExtensionsRoutes } from '../extensions.js';
 import { createOwnerFactorRoutes } from '../owner-factors.js';
 import { createRuntimesRoutes } from '../runtimes.js';
 import { createSessionRelayRoutes } from '../session-relay.js';
@@ -21,8 +20,6 @@ import {
   type HandRoute,
 } from './bar-parity-harness.js';
 
-const extensions = () => createExtensionsRoutes({} as never);
-
 /** Each subject with a hand route that runs it, and what that route tells an agent. */
 const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>> = {
   'your own tunnel': {
@@ -31,13 +28,6 @@ const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>>
     url: '',
     routes: () => tunnelRoutes,
     agent: 'Only a person can change those settings.',
-  },
-  'which sources DorkOS trusts': {
-    method: 'DELETE',
-    at: '/api/extensions',
-    url: '/trusted-sources',
-    routes: extensions,
-    agent: 'Nothing changed. Only a person trusts a source, in the app.',
   },
   'the DorkOS account link': {
     method: 'DELETE',
