@@ -9,8 +9,10 @@
  * | `extensions.list_trusted_sources` | `GET /api/extensions/trusted-sources` |
  *
  * Its domain also carries the two rescans (`extension-folder-capabilities.ts`), the
- * approval and step-up lists (`extension-approval-list-capabilities.ts`), and one mini
- * app's own reads and server start (`extension-store-capabilities.ts`).
+ * approval and step-up lists (`extension-approval-list-capabilities.ts`), one mini
+ * app's own reads and server start (`extension-store-capabilities.ts`), a person's
+ * switches for one (`extension-switch-capabilities.ts`) and the writes to the trusted
+ * sources (`extension-trust-capabilities.ts`).
  *
  * ## Who may read them: the hand routes' readers
  *
@@ -55,6 +57,8 @@ import {
 } from './extension-folder-capabilities.js';
 import { extensionApprovalListCapabilities } from './extension-approval-list-capabilities.js';
 import { extensionStoreCapabilities } from './extension-store-capabilities.js';
+import { extensionSwitchCapabilities } from './extension-switch-capabilities.js';
+import { extensionTrustCapabilities } from './extension-trust-capabilities.js';
 
 /** Why these reads need no permission area. */
 const AREA_NOTE = 'reading which mini apps the team installed';
@@ -145,8 +149,8 @@ const listApprovalSetsCapability = defineCapability({
 /**
  * `extensions.list_trusted_sources`: the code sources a person trusts outright.
  * The hand route asked nobody who was calling, and the list names `owner/repo`
- * only, so any caller reads it. Trusting and stopping stay hand routes
- * (`routes/extensions-trusted-sources.ts`).
+ * only, so any caller reads it. Trusting and stopping are the owner's alone
+ * (`extension-trust-capabilities.ts`).
  */
 const listTrustedSourcesCapability = defineCapability({
   id: 'extensions.list_trusted_sources',
@@ -182,8 +186,9 @@ const listTrustedSourcesCapability = defineCapability({
 });
 
 /**
- * The mini app lists, the trusted sources, the two rescans, the approval
- * and step-up lists, and one mini app's own reads, served on `/api/extensions` by the mount.
+ * The mini app lists, the trusted sources, the two rescans, the approval and step-up
+ * lists, one mini app's own reads and a person's switches for one, served on
+ * `/api/extensions` by the mount.
  */
 export const extensionListDomain: CapabilityDomain = {
   name: 'extensions',
@@ -196,5 +201,7 @@ export const extensionListDomain: CapabilityDomain = {
     followFolderCapability,
     ...extensionApprovalListCapabilities,
     ...extensionStoreCapabilities,
+    ...extensionSwitchCapabilities,
+    ...extensionTrustCapabilities,
   ],
 };

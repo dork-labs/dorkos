@@ -1,10 +1,9 @@
 import { configureComputerMesh } from '../startup/computer-agent.js';
 import type { MeshCore } from '@dorkos/mesh';
 import { getComputerService, computerSetupFailed } from '../startup/computers.js';
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { z } from 'zod';
 import { type ComputerService, ComputerRefusal } from '../services/computers/computer-service.js';
-import { COMPUTER_PROBLEMS } from '../services/core/runtime-doors/agent-computer-refusals.js';
 import {
   computerPort,
   setComputerPort,
@@ -13,14 +12,13 @@ import {
 import { recordAudit } from '../services/record/audit/audit-trail.js';
 import { refuseUnlessAccountOwner } from '../lib/caller-authority.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { problem, problemBody, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { logger, logError } from '../lib/logger.js';
+import { problem, problemBody } from '@dorkos/http-kit';
 import { env } from '../env.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { CapabilityDoorPorts } from './capability-dispatch.js';
 import { API_NOT_FOUND_DETAIL } from '../http/problems/api-not-found.js';
 
-/** Narrow service boundary for the authenticated computer routes and the reads' doors. */
+/** Narrow service boundary for the agent computer's capability doors. */
 export type ComputerRoutesService = Pick<
   ComputerService,
   | 'status'
@@ -34,7 +32,6 @@ export type ComputerRoutesService = Pick<
   | 'release'
   | 'input'
 >;
-const releaseSchema = z.object({ leaseId: z.string().min(1).max(128) }).strict();
 const clientSchema = z
   .string()
   .min(1)
@@ -42,14 +39,12 @@ const clientSchema = z
   .regex(/^[A-Za-z0-9_-]+$/);
 
 /**
- * Mount what is left of the owner-only local computer actions under `/api/computers`: returning
- * control, whose lease travels in a DELETE body (the mount reads one only where a capability
- * declares `http.deleteBody`, and this one has not moved yet). Every other
- * computer path is a capability the mount serves
- * (`services/core/runtime-doors/agent-computer-capabilities.ts`), behind the same owner bar and
- * window check, declared (DOR-4978).
+ * The guard in front of every path under `/api/computers` that no capability serves: the owner
+ * bar, then the window check, before the `/api` 404. Every computer path that does something is
+ * a capability the mount serves (`services/core/runtime-doors/agent-computer-capabilities.ts`),
+ * behind the same owner bar and window check, declared (DOR-4978).
  */
-export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEnv> {
+export function createComputerRoutes(): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
   routes.use('*', async (c, next) => {
     const facts = honoRequestFacts(c);
@@ -62,29 +57,6 @@ export function createComputerRoutes(service: ComputerRoutesService): Hono<ApiEn
     if (!client.success)
       return problem(c, 'invalid_request', { detail: 'Open this from the DorkOS app.' });
     await next();
-  });
-  const owner = (c: Context<ApiEnv>) =>
-    JSON.stringify([
-      honoRequestFacts(c).user?.userId ?? 'local-owner',
-      c.req.header('X-Client-Id'),
-    ]);
-  routes.delete('/control', async (c) => {
-    const body = releaseSchema.safeParse(await readJsonBody(c));
-    if (!body.success)
-      return validationProblem(c, body.error, { detail: 'Send the control lease to return.' });
-    try {
-      await service.release(owner(c), body.data.leaseId);
-      recordComputerControl('computers.control_returned', 'Returned control of the agent computer');
-      return c.json({ ok: true });
-    } catch (error) {
-      if (error instanceof ComputerRefusal) {
-        const { code, detail } = COMPUTER_PROBLEMS[error.code];
-        return problem(c, code, { detail });
-      }
-      logger.warn('[Computers] A computer action failed', logError(error));
-      const { code, detail } = COMPUTER_PROBLEMS.unavailable;
-      return problem(c, code, { detail });
-    }
   });
   return routes;
 }
@@ -114,8 +86,8 @@ function recordComputerControl(action: ComputerControlAction, summary: string): 
 const LEASES_REMEMBERED = 64;
 
 /**
- * The computer as the capability doors reach it, recording control taken and each lease's first
- * desktop action (never a keystroke, never what it was).
+ * The computer as the capability doors reach it, recording control taken and returned and each
+ * lease's first desktop action (never a keystroke, never what it was).
  *
  * @param service - The computer the routes hold.
  * @returns The port.
@@ -134,6 +106,10 @@ function computerPortFor(service: ComputerRoutesService): ComputerPort {
       const lease = await service.acquire(who);
       recordComputerControl('computers.control_taken', 'Took control of the agent computer');
       return lease;
+    },
+    release: async (who, leaseId) => {
+      await service.release(who, leaseId);
+      recordComputerControl('computers.control_returned', 'Returned control of the agent computer');
     },
     input: async (who, action) => {
       await service.input(who, action);
@@ -177,9 +153,9 @@ function unavailableComputerService(): ComputerRoutesService {
 }
 
 /**
- * Mount the current startup service, or an explicit route-test service, and hand the same one to
- * the computer's capability doors (`setComputerPort`), which answer the `/api` 404 where
- * these routes are not mounted.
+ * Hand the current startup service, or an explicit route-test service, to the computer's
+ * capability doors (`setComputerPort`), and mount the guard in front of their group. Where this
+ * server holds no computer the doors answer the `/api` 404 and no guard is mounted.
  */
 export function mountComputerRoutes(
   app: Hono<ApiEnv>,
@@ -194,7 +170,7 @@ export function mountComputerRoutes(
     getComputerService() ??
     (computerSetupFailed() || env.DORKOS_TEST_RUNTIME ? unavailableComputerService() : undefined);
   setComputerPort(service && computerPortFor(service));
-  if (service) app.route('/api/computers', createComputerRoutes(service));
+  if (service) app.route('/api/computers', createComputerRoutes());
 }
 
 /**

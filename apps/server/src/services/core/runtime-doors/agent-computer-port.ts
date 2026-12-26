@@ -3,8 +3,8 @@
  * through, the surface every door declares, the refusals they document, and how one call runs.
  *
  * The computer itself is computer-side code (`services/computers`), so the doors take it through
- * {@link ComputerPort}, which `routes/computers.ts` hands over where it mounts the computer's
- * routes, and which records the audit rows the control doors leave.
+ * {@link ComputerPort}, which `routes/computers.ts` hands over while this server holds one, and
+ * which records the audit rows the control doors leave.
  *
  * @module services/core/runtime-doors/agent-computer-port
  */
@@ -17,7 +17,7 @@ import { CapabilityToolError } from '../capabilities/capability-definition.js';
 import type { CapabilityHttpError } from '../capabilities/declarations/refusal-sentences.js';
 import { COMPUTER_PROBLEMS, computerSays, computerToolCode } from './agent-computer-refusals.js';
 
-/** What the doors reach: the computer the hand routes hold, as they called it. */
+/** What the doors reach: the computer this server holds. */
 export interface ComputerPort {
   /** The computer's state. */
   readonly status: () => Promise<unknown>;
@@ -35,25 +35,27 @@ export interface ComputerPort {
   readonly session: () => Promise<unknown>;
   /** Take control for the named window; the port records that control started. */
   readonly acquire: (owner: string) => Promise<unknown>;
+  /** Return the named window's control; the port records that control ended. */
+  readonly release: (owner: string, leaseId: string) => Promise<void>;
   /** Send one desktop action under the window's lease; the port records a lease's first only. */
   readonly input: (owner: string, action: ComputerInput) => Promise<void>;
   /** The computer refusal a thrown error is, or `undefined` when it is none. */
   readonly refusalOf: (error: unknown) => ComputerErrorCode | undefined;
 }
 
-/** The computer the routes mounted (`routes/computers.ts`), or none: the doors' precheck reads it. */
+/** The computer this server holds (`routes/computers.ts`), or none: the doors' precheck reads it. */
 let mounted: ComputerPort | undefined;
 
 /**
- * Install the computer the routes mounted on this server, or clear it.
+ * Install the computer this server holds, or clear it.
  *
- * @param port - The computer the hand routes hold, or `undefined` where they are not mounted.
+ * @param port - The computer, or `undefined` where this server holds none.
  */
 export function setComputerPort(port: ComputerPort | undefined): void {
   mounted = port;
 }
 
-/** The computer the routes mounted on this server, if any. */
+/** The computer this server holds, if any. */
 export function computerPort(): ComputerPort | undefined {
   return mounted;
 }

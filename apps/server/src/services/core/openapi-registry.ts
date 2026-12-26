@@ -47,9 +47,7 @@ import { registerExtensionApprovalSetOpenApi } from '../extensions/groups/extens
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
-  PermissionModeSchema,
   SessionUpdateResponseSchema,
-  SessionListResponseSchema,
   UpdateSessionRequestSchema,
   SendMessageRequestSchema,
   SendMessageResponseSchema,
@@ -59,9 +57,6 @@ import {
   UpdateQueuedMessageResponseSchema,
   SteerQueuedChatMessageResponseSchema,
   UiActionRequestSchema,
-  McpAppResourceRequestSchema,
-  McpAppResourceResponseSchema,
-  ListSessionsQuerySchema,
   HealthResponseSchema,
   AuthRequiredBodySchema,
   HistoryReadSchema,
@@ -74,11 +69,8 @@ import {
   CreateTaskRequestSchema,
   UpdateTaskRequestSchema,
   TriggerTaskRequestSchema,
-  ForkShapeRequestSchema,
   WorkbenchSignRequestSchema,
   WorkbenchSignResponseSchema,
-  WorkbenchBridgeStatusRequestSchema,
-  WorkbenchBridgeStatusResponseSchema,
 } from '@dorkos/shared/schemas';
 import {
   RelayDeliveryReceiptSchema,
@@ -131,13 +123,7 @@ import {
   RoomFileChangeResponseSchema,
   RoomFileConflictResponseSchema,
   RoomFileContentQuerySchema,
-  RoomFileDeleteRequestSchema,
-  RoomFileFromAttachmentRequestSchema,
-  RoomFileMoveRequestSchema,
-  RoomFileSaveRequestSchema,
-  RoomFileSaveResponseSchema,
 } from '@dorkos/shared/room-files';
-import { RoomMainRepairRequestSchema, RoomMainRepairResultSchema } from '@dorkos/shared/room-repo';
 import { ProfileAvatarResponseSchema } from '@dorkos/shared/team-schemas';
 import {
   SearchQuerySchema,
@@ -151,8 +137,6 @@ import { registerApprovalsOpenApi } from './approvals/approval-openapi.js';
 import {
   ApproveExtensionRequestSchema,
   ExtensionTrustOfferSchema,
-  TrustedSourceRequestSchema,
-  TrustedSourcesResponseSchema,
 } from '@dorkos/shared/extension-approval-schemas';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
 import { composeCapabilityRegistryForDocs } from './self-description/dorkos-registry.js';
@@ -187,7 +171,11 @@ import {
 import { z } from 'zod';
 import { AccountUsageSchema, DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
 import { PackageTypeSchema } from '@dorkos/marketplace';
-import { DisclosedEffectsSchema } from '../marketplace/preview/disclosed-effects.js';
+import {
+  ConflictReportSchema,
+  DisclosedEffectsSchema,
+  PermissionPreviewSchema,
+} from '../marketplace/doors/marketplace-package-schemas.js';
 import {
   INTERNAL_ERROR_RESPONSE,
   PERMISSION_WRITE_REFUSALS,
@@ -380,142 +368,6 @@ const DevLinkStatusSchema = z.object({
 });
 
 /**
- * Simplified documentation mirror of {@link import('../marketplace/types.js').ConflictReport}.
- * Keep in sync with `apps/server/src/services/marketplace/types.ts`.
- */
-const LocalConflictReportSchema = z.object({
-  level: z.enum(['error', 'warning']),
-  type: z.enum(['package-name', 'slot', 'skill-name', 'task-name', 'cron-collision', 'adapter-id']),
-  description: z.string(),
-  conflictingPackage: z.string().optional(),
-});
-
-/**
- * Simplified documentation mirror of {@link import('../marketplace/types.js').PermissionPreview}.
- * Keep in sync with `apps/server/src/services/marketplace/types.ts`.
- */
-const LocalPermissionPreviewSchema = z.object({
-  fileChanges: z.array(
-    z.object({
-      path: z.string(),
-      action: z.enum(['create', 'modify', 'delete']),
-    })
-  ),
-  extensions: z.array(
-    z.object({
-      id: z.string(),
-      slots: z.array(z.string()),
-      isolation: z
-        .object({
-          runtime: z.enum(['in-process', 'subprocess']),
-          net: z.array(z.string()),
-          run: z.array(z.string()),
-          agents: z.boolean(),
-        })
-        .optional()
-        .describe(
-          'Where the extension runs and what it may reach: in-process is inside DorkOS ' +
-            'with full access (empty lists); subprocess is limited to the lists.'
-        ),
-    })
-  ),
-  hooks: z.array(
-    z.object({
-      event: z.string(),
-      matcher: z.string().optional(),
-      command: z.string(),
-      source: z.string().optional(),
-    })
-  ),
-  unreadableHooks: z.array(z.object({ path: z.string(), event: z.string().optional() })),
-  mcpServers: z.array(
-    z.object({
-      name: z.string(),
-      transport: z.string(),
-      command: z.string().optional(),
-      args: z.array(z.string()).optional(),
-      url: z.string().optional(),
-    })
-  ),
-  lspServers: z.array(
-    z.object({ name: z.string(), command: z.string(), args: z.array(z.string()) })
-  ),
-  monitors: z.array(
-    z.object({ name: z.string(), command: z.string(), when: z.string().optional() })
-  ),
-  executables: z.array(z.string()),
-  skillTools: z.array(
-    z.object({
-      source: z.string(),
-      skill: z.string(),
-      tools: z.array(z.string()),
-      reason: z.string().optional(),
-    })
-  ),
-  skillCommands: z
-    .array(
-      z.object({
-        source: z.string(),
-        skill: z.string(),
-        form: z.enum(['inline', 'block']),
-        command: z.string(),
-        usesArguments: z
-          .boolean()
-          .describe(
-            'Names $ARGUMENTS, $N or a named $name, which are filled with the text typed after ' +
-              'the command before it runs.'
-          ),
-      })
-    )
-    .describe(
-      "Shell commands a skill's or command's text runs when it is used: `!`cmd`` and a " +
-        'fenced block whose info string is `!`, verbatim. Claude Code runs them as it loads ' +
-        'the skill, before the model sees it.'
-    ),
-  unreadableDeclarations: z.array(
-    z.object({
-      path: z.string(),
-      kind: z.enum(['mcp-server', 'lsp-server', 'monitor']),
-      entry: z.string().optional(),
-    })
-  ),
-  skippedLinks: z.array(z.object({ path: z.string(), message: z.string() })),
-  schedules: z.array(
-    z.object({
-      name: z.string(),
-      cron: z.string().nullable(),
-      permissionMode: PermissionModeSchema,
-      startsEnabled: z.boolean(),
-    })
-  ),
-  secrets: z.array(
-    z.object({
-      key: z.string(),
-      required: z.boolean(),
-      description: z.string().optional(),
-    })
-  ),
-  npmDependencies: z.array(NpmLibrarySchema),
-  externalHosts: z.array(z.string()),
-  requires: z.array(
-    z.object({
-      type: z.string(),
-      name: z.string(),
-      version: z.string().optional(),
-      satisfied: z.boolean(),
-    })
-  ),
-  conflicts: z.array(LocalConflictReportSchema),
-  appsLeftOut: z
-    .object({
-      version: z.string(),
-      sharedVersion: z.string().nullable(),
-      description: z.string(),
-    })
-    .optional(),
-});
-
-/**
  * Simplified documentation mirror of {@link import('../marketplace/flows/update.js').UpdateResult}.
  * Keep in sync with `apps/server/src/services/marketplace/flows/update.ts`.
  */
@@ -593,26 +445,7 @@ registry.registerPath({
 
 // --- Sessions ---
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions',
-  tags: ['Sessions'],
-  summary: 'List all sessions',
-  description:
-    'One page of the chats in a folder, aggregated across every registered runtime (ADR-0310), latest activity first (`updatedAt`, then id); pass `nextCursor` as `cursor` for the next page. A chat updated while paging can repeat or be missed. A caller presenting `X-DorkOS-Agent` lists agent work only, filtered before the page is cut, and its cursor works only for it; a cursor another caller got, or one from before a restart, is refused 400. Runtimes that fail or time out degrade to `warnings[]` entries with partial results. Each session carries its `accountId`, its live `status` (lifecycle and any usage limit; absent when the session is not live and has no stored limit, read as idle), and its flow `trackerItems` (every item it works on, newest first, including work it started in chats of their own); the envelope carries `accountUsage` for the distinct accounts on the page, omitted when there are none.',
-  request: {
-    query: ListSessionsQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'One page of the session list (merged across runtimes, latest activity first)',
-      content: {
-        'application/json': { schema: SessionListResponseSchema },
-      },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
+// `GET /api/sessions` is `sessions.list`, described by the mount (DOR-4978).
 
 // `GET /api/sessions/pending-interactions` is `sessions.list_pending_interactions`, described
 // by the mount (DOR-4978).
@@ -1089,30 +922,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/mcp-app/resource',
-  tags: ['Sessions'],
-  summary: 'Read a ui:// MCP App resource',
-  description:
-    "Reads a `ui://` MCP App resource (SEP-1865) for client rendering. The server opens its own short-lived MCP client using connection config it captured internally — the stdio/http config never travels to the client. Enforces the `ui://` scheme, `text/html` mime, and that the server belongs to the session's MCP set.",
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-    body: {
-      content: { 'application/json': { schema: McpAppResourceRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The resource body plus its sandbox metadata',
-      content: { 'application/json': { schema: McpAppResourceResponseSchema } },
-    },
-    400: problemResponse('Validation error or non-ui:// URI'),
-    404: problemResponse('Session, server, or captured config not found'),
-    415: problemResponse('Resource is not renderable HTML'),
-    502: problemResponse('`upstream_unavailable`: the MCP server did not send the resource'),
-  },
-});
+// `POST /api/sessions/{sessionId}/mcp-app/resource` is `sessions.read_app_resource`, described by
+// the mount (DOR-4978).
 
 // --- Account usage ---
 
@@ -1207,31 +1018,8 @@ registry.registerPath({
   },
 });
 
-// `POST /api/workbench/port-checks` is `workbench.check_port`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/workbench/bridge',
-  tags: ['Workbench'],
-  summary: 'Why a framed page has no DorkOS scripts',
-  description:
-    'Reports whether DorkOS added its frame scripts (the page channel and the DevTools ' +
-    'shim) the last time it served this page into the embedded browser, and the stable ' +
-    'reason when it did not. Names a file under a `cwd` the way the sign route does, or a ' +
-    'path on a dev server port. `unknown` when DorkOS has not served that page as HTML.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: WorkbenchBridgeStatusRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The recorded decision for that page',
-      content: { 'application/json': { schema: WorkbenchBridgeStatusResponseSchema } },
-    },
-    400: { $ref: '#/components/responses/ValidationProblem' },
-  },
-});
+// `POST /api/workbench/port-checks` and `/bridge` are `workbench.check_port` and
+// `workbench.check_frame_scripts`, described by the mount (DOR-4978).
 
 // `GET /api/workbench/serve/{token}` and its files are pages a browser renders, which the API
 // document leaves out on purpose (`keptOut` in `http/hand-routes/allowlist.ts`, DOR-4978).
@@ -1726,39 +1514,7 @@ registry.registerPath({
 // `DELETE /api/marketplace/cache` and `POST /api/marketplace/cache/prune` are
 // `marketplace.clear_cache` and `marketplace.prune_cache`, described by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/marketplace/packages/{name}',
-  tags: ['Marketplace'],
-  summary: 'Get package details (fetches, validates, builds a preview)',
-  request: {
-    params: z.object({ name: z.string() }),
-    query: z.object({ marketplace: z.string().optional() }),
-  },
-  responses: {
-    200: {
-      description: 'Package manifest, staged path, permission preview, and optional README',
-      content: {
-        'application/json': {
-          schema: z.object({
-            manifest: MarketplacePackageManifestSchema,
-            packagePath: z.string(),
-            preview: LocalPermissionPreviewSchema,
-            disclosed: DisclosedEffectsSchema,
-            contentHash: z.string(),
-            // Raw README markdown read from the staged clone; omitted when the
-            // package ships no README (see routes/marketplace/packages.ts readPackageReadme).
-            readme: z.string().optional(),
-          }),
-        },
-      },
-    },
-    400: problemResponse(
-      '`invalid_request`: validation error or invalid package (`errors` and `codes` say what failed)'
-    ),
-    404: problemResponse('`not_found`: marketplace or package not found'),
-  },
-});
+// `GET /api/marketplace/packages/{name}` is `marketplace.read_package`, described by the mount.
 
 registry.registerPath({
   method: 'post',
@@ -1778,7 +1534,7 @@ registry.registerPath({
       content: {
         'application/json': {
           schema: z.object({
-            preview: LocalPermissionPreviewSchema,
+            preview: PermissionPreviewSchema,
             manifest: MarketplacePackageManifestSchema,
             packagePath: z.string(),
             disclosed: DisclosedEffectsSchema.describe(
@@ -1828,7 +1584,7 @@ registry.registerPath({
               .describe(
                 'The waiting card, which the agent may withdraw once it no longer needs it.'
               ),
-            preview: LocalPermissionPreviewSchema,
+            preview: PermissionPreviewSchema,
             message: z.string(),
           }),
         },
@@ -1843,7 +1599,7 @@ registry.registerPath({
       content: {
         [PROBLEM_CONTENT_TYPE]: {
           schema: ProblemSchema.extend({
-            conflicts: z.array(LocalConflictReportSchema).optional(),
+            conflicts: z.array(ConflictReportSchema).optional(),
           }),
         },
       },
@@ -2267,44 +2023,6 @@ registry.registerPath({
 
 // --- Cloud (device-link) ---
 
-const CloudLinkStateSchema = z.enum(['idle', 'pending', 'linked', 'expired', 'denied', 'unlinked']);
-
-const StartLinkResultSchema = z.object({
-  userCode: z
-    .string()
-    .openapi({ description: 'The 8-character code the human enters at the cloud.' }),
-  verificationUri: z.string().openapi({ description: 'Where the human goes to approve the link.' }),
-  verificationUriComplete: z.string().optional().openapi({
-    description: 'The approval page with the code already filled in, when the service sent one.',
-  }),
-  expiresAt: z.string().openapi({ description: 'ISO timestamp after which the code is dead.' }),
-  deviceName: z.string().optional().openapi({
-    description: 'The name the account will call this computer once the code is approved.',
-  }),
-});
-
-const CloudLinkStatusSchema = z.object({
-  state: CloudLinkStateSchema,
-  accountLabel: z.string().optional(),
-  lastHeartbeatAt: z.string().optional(),
-  relinkOutcome: z.enum(['denied', 'expired', 'failed']).optional().openapi({
-    description:
-      'Present while linked after a relink ended without replacing the key: this computer stayed linked.',
-  }),
-  pending: StartLinkResultSchema.optional().openapi({
-    description:
-      'The codes of the flow waiting for approval. Present only while pending, and only to the owner of this DorkOS.',
-  }),
-  approvedCode: z.string().optional().openapi({
-    description:
-      'The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link.',
-  }),
-  suggestedDeviceName: z.string().optional().openapi({
-    description:
-      'The name a link started now with no name would send. Present only while `idle` or `expired`, and only to the owner of this DorkOS.',
-  }),
-});
-
 /** The owner bar's 403 on a DorkOS account write (`routes/cloud-owner-bar.ts`, DOR-2652). */
 const CLOUD_OWNER_ONLY = {
   403: problemResponse(
@@ -2318,25 +2036,8 @@ const HUB_LINKED_BY_CLOUD_409 = {
   409: problemResponse('This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`)'),
 };
 
-/** A read that can only fail inside the server. */
-const INTERNAL_ONLY = { 500: { $ref: '#/components/responses/InternalErrorProblem' } };
-
-// `POST /api/cloud/link-flows` is `cloud.start_link_flow`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/cloud/account-link',
-  operationId: 'cloud.get_account_link',
-  tags: ['Cloud'],
-  summary: 'Current device-link flow state',
-  responses: {
-    200: {
-      description: 'Link-flow state machine',
-      content: { 'application/json': { schema: CloudLinkStatusSchema } },
-    },
-    ...INTERNAL_ONLY,
-  },
-});
+// `POST /api/cloud/link-flows` and `GET /api/cloud/account-link` are `cloud.start_link_flow` and
+// `cloud.get_account_link`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'delete',
@@ -2415,17 +2116,6 @@ const LocalApplyShapeResultSchema = z
   })
   .openapi('ApplyShapeResult');
 
-/** Simplified documentation mirror of {@link import('../shapes/fork.js').ForkShapeResult}. */
-const LocalForkShapeResultSchema = z
-  .object({
-    ok: z.literal(true),
-    name: z.string(),
-    forkedFrom: z.string(),
-    installPath: z.string(),
-    manifest: z.record(z.string(), z.unknown()),
-  })
-  .openapi('ForkShapeResult');
-
 registry.registerPath({
   method: 'post',
   path: '/api/shapes/{name}/applications',
@@ -2446,29 +2136,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/shapes/{name}/fork',
-  tags: ['Shapes'],
-  summary: 'Fork an installed Shape',
-  description:
-    'Clones an installed Shape into a new, independently-editable one and stamps `lineage`. `captureCurrent` snapshots the live arrangement when forking the active Shape: the currently-enabled extensions (read server-side) plus the caller’s `liveLayout`. `liveLayout` is a PARTIAL chrome snapshot merged field-wise over the source Shape’s `layout` — every field the caller omits keeps the source’s value, so a client never overwrites chrome it cannot observe.',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: { content: { 'application/json': { schema: ForkShapeRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The forked Shape descriptor',
-      content: { 'application/json': { schema: LocalForkShapeResultSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: not a Shape name, or the forked manifest is not valid'
-    ),
-    404: problemResponse('`not_found`: the source Shape is not installed'),
-    409: problemResponse('`conflict`: the fork name is taken or the same as the source'),
-  },
-});
+// `POST /api/shapes/{name}/fork` is `shapes.fork`, described by the mount (DOR-4978).
 
 // --- Connectors ---
 // Response shapes come from the same strict shared schemas consumed by the
@@ -2505,26 +2173,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorProviderStatusSchema } },
     },
     400: problemResponse('Unknown provider or empty secret'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/connectors/providers/{provider}/credential',
-  tags: ['Connectors'],
-  summary: 'Remove a provider vendor key (idempotent) and unregister the provider',
-  description:
-    'Deletes the stored key and reloads the provider, which unregisters it. Idempotent — a ' +
-    'missing key still answers 200 with the (unconfigured) status.',
-  request: {
-    params: z.object({ provider: z.string() }),
-  },
-  responses: {
-    200: {
-      description: 'The provider status after the reload',
-      content: { 'application/json': { schema: ConnectorProviderStatusSchema } },
-    },
-    400: problemResponse('Unknown provider'),
   },
 });
 
@@ -2834,62 +2482,8 @@ registry.registerPath({
   },
 });
 
-const TRUSTED_SOURCE_BAR_RESPONSES = {
-  400: problemResponse('`invalid_request`: the body does not name a GitHub `owner/repo`'),
-  401: problemResponse('`unauthenticated`: login is on and the caller is not signed in'),
-  403: problemResponse(
-    '`person_only` (an agent or another site) or `operator_only` (not the owner at this computer)'
-  ),
-} as const;
-
-// `GET /api/extensions/trusted-sources` is `extensions.list_trusted_sources`, described by the
-// mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/extensions/trusted-sources',
-  tags: ['Extensions'],
-  summary: 'Trust every extension from a source',
-  description:
-    'Answers "Next time, trust everything from <source>?" with yes. Only a source that some ' +
-    'installed copy provably comes from can be trusted. Trusting a new code source is one of ' +
-    'the asks only a person can answer: a caller naming itself an agent is refused in every ' +
-    'posture, and a signed-in person is required when login is on. Only the app’s own screens ' +
-    'call this; there is no MCP tool or extension API for it.',
-  request: {
-    body: { content: { 'application/json': { schema: TrustedSourceRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'Trusted (or already trusted); the full list',
-      content: { 'application/json': { schema: TrustedSourcesResponseSchema } },
-    },
-    ...TRUSTED_SOURCE_BAR_RESPONSES,
-    409: problemResponse('`conflict`: nothing installed provably comes from that source'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/extensions/trusted-sources',
-  tags: ['Extensions'],
-  summary: 'Stop trusting a source',
-  description:
-    'Extensions from the source that are turned on stay on exactly as they are: each gets its ' +
-    'own approval, pinned to that copy. A newer copy or a new extension from the source waits ' +
-    'for a person again. The same person bar as trusting applies.',
-  request: {
-    body: { content: { 'application/json': { schema: TrustedSourceRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'No longer trusted; the remaining list',
-      content: { 'application/json': { schema: TrustedSourcesResponseSchema } },
-    },
-    ...TRUSTED_SOURCE_BAR_RESPONSES,
-    404: problemResponse('`not_found`: that source is not trusted'),
-  },
-});
+// The trusted sources (`/api/extensions/trusted-sources`) are capabilities the mount describes
+// (`extensions.trust_source` and its siblings, DOR-4978).
 
 // === Permissions (spec `agent-permissions` D10) ===
 
@@ -3560,49 +3154,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'put',
-  path: '/api/rooms/{id}/files/content',
-  tags: ['Rooms'],
-  summary: "Save one of a room's files",
-  description:
-    "Writes one file into the room's own copy and commits it, **as one commit authored by the person who saved it**. The file is named in the body rather than the URL, so a save and a read spell a path the same way. **People only**: a member AGENT is refused 403 `person_only` — it has a working copy of its own and `merge_to_room_main` to bring work back through, and a second writer in the integration tree is the one-writer rule undone. Membership is still asked first, so a non-member gets the same 404 an unknown room gets. **Optimistic locking is about the FILE**: `baseCommit` is the commit the editor read it at, and the save is refused 409 `file_changed` only if THAT PATH changed since — not merely because the room moved on, which it does every time anybody merges. That refusal carries `conflict` — the commit `main` is at now, and who last touched the file — which is what a reload / keep-mine choice is drawn from; sending the conflict's own commit back as `baseCommit` is how a person overwrites deliberately. Saving text that is byte-for-byte what the file already held commits nothing and answers `committed: false`. A save that commits posts one quiet entry in the room (`body.fileChange`, `kind: 'edit'` or `'add'`) that addresses nobody and wakes no agent. With login on, the commit is authored as the signed-in person (`person-<authorId>@dorkos.local`); with login off, as the operator. Refused otherwise with: `room_file_path_invalid` (a path that could mean somewhere else, or that names the room's own git directory in any of its spellings), `room_file_not_readable` (a folder, a link, or another repository — a save never writes through a link — or a name that differs only in capital letters from a file or folder the room already has, which is the same name on macOS and Windows; the message names the real one), **missing folders above the file are created**, and a folder in the path that is really a file is `room_file_path_invalid`, `room_file_not_text` (a `NUL` byte, which would make the file unreadable through the read route), `file_too_large` and `repo_cap_exceeded` against the room's own frozen caps, `main_checkout_dirty` while something outside DorkOS has written in the room's copy, and `room_archived`. **Two ceilings, two answers**: the request body limit is 1 MB, below the default file cap, so a very large save never reaches the room's own cap at all — it is refused 413 `request_too_large` by the request parser, where a save that fits the request and not the room is refused 409 `file_too_large`.",
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: RoomFileSaveRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The file is on the room’s `main`',
-      content: { 'application/json': { schema: RoomFileSaveResponseSchema } },
-    },
-    400: problemResponse(
-      'The path could have meant somewhere else, names something that is not a file, or the contents would not be text'
-    ),
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is an agent; only people save a room’s files (`person_only`)'),
-    404: problemResponse(
-      'No such room, or the caller is not a member of it (`room_not_found`) — the same answer for both'
-    ),
-    409: {
-      description:
-        'The file changed while it was being edited — `file_changed`, and ONLY that code carries `conflict` — or the save was refused for one of the room-state reasons above (`main_checkout_dirty`, `file_too_large`, `repo_cap_exceeded`, `room_archived`, `room_has_no_repo`, `room_repos_disabled`, `room_repo_git_unavailable`), which answer with the code and the sentence alone. Switch on `code`, never on the presence of a field',
-      content: {
-        'application/problem+json': {
-          schema: z.union([RoomFileConflictResponseSchema, ProblemSchema]),
-        },
-      },
-    },
-    413: problemResponse(
-      'The request body is over the server’s 1 MB limit (`request_too_large`). That limit is below the room’s own file cap, so a very large save meets this one first'
-    ),
-    429: problemResponse(
-      'Another write held the room’s queue and the wait ran out (`merge_in_flight`)'
-    ),
-  },
-});
-
-/** The shared answers of the four file-change routes below (spec `agent-home-desk` §7.1). */
+/** What an upload into a room's files answers (spec `agent-home-desk` §7.1). */
 const roomFileChangeResponses = {
   200: {
     description:
@@ -3655,94 +3207,6 @@ registry.registerPath({
     },
   },
   responses: roomFileChangeResponses,
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/{id}/files',
-  operationId: 'rooms.update_file',
-  tags: ['Rooms'],
-  summary: "Rename or move one of a room's files or folders",
-  description:
-    "One commit, `Rename <from> to <to>` (a folder is written with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'rename'`). `baseCommit` is required: every file under `from` must be unchanged since it, or 409 `file_changed` with the conflict. `to` must not exist (409 `room_file_exists`); missing folders above it are created, and a folder segment that differs only in capitals from one the room has is refused, naming the real one. A file keeps its executable bit. A link or another repository inside a moved folder is refused rather than carried. A rename that only changes capitals is allowed.",
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: RoomFileMoveRequestSchema } } },
-  },
-  responses: roomFileChangeResponses,
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/rooms/{id}/files',
-  operationId: 'rooms.delete_file',
-  tags: ['Rooms'],
-  summary: "Delete one of a room's files or folders",
-  description:
-    "One commit, `Delete <path>` (a folder with a trailing `/`), authored as the person, and one quiet room entry (`kind: 'delete'`). `baseCommit` is required, and every file under `path` must be unchanged since it — nobody deletes a file they have not seen — or 409 `file_changed`. The room's history keeps what was deleted: it is a commit, so an agent or git can bring it back. `path` and `baseCommit` ride in the query, since a DELETE body is one proxies may drop.",
-  request: {
-    params: RoomIdParams,
-    query: RoomFileDeleteRequestSchema,
-  },
-  responses: roomFileChangeResponses,
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/files/from-attachment',
-  tags: ['Rooms'],
-  summary: "Keep a chat attachment as one of the room's files",
-  description:
-    "Copies a file somebody attached to a message in THIS room into the room's files, under `name` (the attachment's own name when omitted) in `dir`. One commit, `Add <path> from the chat`, authored as the person, and one quiet room entry (`kind: 'from-attachment'`). The attachment must be on a posted message in this room — another room's attachment, an unposted upload and an unknown id are all 404 `attachment_not_found`, the attachments route's own answer. A name the folder already holds is 409 `room_file_exists`.",
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: RoomFileFromAttachmentRequestSchema } } },
-  },
-  responses: {
-    ...roomFileChangeResponses,
-    404: problemResponse(
-      'No such room, or the caller is not a member of it (`room_not_found`), or no such attachment on a message in this room (`attachment_not_found`)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/repo/main/repair',
-  tags: ['Rooms'],
-  summary: 'Deal with changes somebody made outside DorkOS',
-  description:
-    'A room’s own copy has one writer and it is DorkOS, so anything uncommitted in it came from outside — a person with a terminal — and while it is there, every merge and every save in the room refuses `main_checkout_dirty`. This is the way out. `{"action":"commit"}` keeps everything as one commit authored by you; `{"action":"discard","paths":[…]}` throws away exactly the files named, and every one of them has to be a path `GET /repo/status` is reporting as changed right now — anything else is 404, so a screen drawn ten minutes ago cannot delete something that arrived since. Committing keeps work and loses nothing, which is why it needs no list; discarding is the only irreversible act on this surface, which is why it demands one. **Operator-only** (403 `operator_only`). A room’s copy that is on some other branch is refused rather than fixed — DorkOS does not check out over work it did not put there. `clean` in the answer says whether the room is unstuck: discarding some of the changes and not others leaves it paused, honestly.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: RoomMainRepairRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'What was done, and whether the room’s files are clean now',
-      content: {
-        'application/json': {
-          // Derived from the shared schema, the same way the status shapes
-          // above are: the Transport port promises this type to every client,
-          // so a fourth hand-written copy of it here is a fourth thing to keep
-          // in step.
-          schema: z.object(RoomMainRepairResultSchema.shape),
-        },
-      },
-    },
-    400: problemResponse('Neither action was named, or a discard named no files'),
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not the person who owns this install (`operator_only`)'),
-    404: problemResponse(
-      'No such room (`room_not_found`), or a named path is not one of the changes waiting (`room_file_not_found`)'
-    ),
-    409: problemResponse(
-      'The room has no files (`room_has_no_repo`), its copy is on another branch (`main_checkout_dirty`), or room files are switched off (`room_repos_disabled`)'
-    ),
-    429: problemResponse(
-      'A merge or a save held the room’s queue and the wait ran out (`merge_in_flight`) — a repair takes the same one lane every other write to a room’s files takes'
-    ),
-  },
 });
 
 /** `:id` plus the `:documentId` a canvas route addresses. */

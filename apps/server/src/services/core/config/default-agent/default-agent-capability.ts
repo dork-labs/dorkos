@@ -20,7 +20,7 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
-import { listBackupsCapability } from '../backups/backup-capabilities.js';
+import { listBackupsCapability, removeBackupCapability } from '../backups/backup-capabilities.js';
 import {
   patchSettingsCapability,
   type SettingsPatchDeps,
@@ -90,12 +90,17 @@ const setDefaultAgentCapability = defineCapability({
 
 /**
  * The default agent, on `/api/config/agents/defaultAgent` wherever boot hands its writer in,
- * Settings → Backups' list on `/api/config/backups` (`../backups/backup-capabilities.ts`), and the
- * settings write on `PATCH /api/config` (`../settings-patch/settings-patch-capability.ts`), which
+ * Settings → Backups' list and Remove on `/api/config/backups` (`../backups/backup-capabilities.ts`),
+ * and the settings write on `PATCH /api/config` (`../settings-patch/settings-patch-capability.ts`), which
  * boot composes with it.
  */
 export const defaultAgentDomain: CapabilityDomain = {
   name: 'config',
   assertDeps: defaultAgentDepsOf,
-  capabilities: [setDefaultAgentCapability, listBackupsCapability, patchSettingsCapability],
+  capabilities: [
+    setDefaultAgentCapability,
+    listBackupsCapability,
+    removeBackupCapability,
+    patchSettingsCapability,
+  ],
 };

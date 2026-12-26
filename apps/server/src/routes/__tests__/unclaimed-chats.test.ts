@@ -181,11 +181,13 @@ describe('unclaimed-chats router', () => {
     expect(res.status).toBe(400);
   });
 
-  it('claim 404s for an unknown chat id', async () => {
-    const res = await request(app)
-      .post('/api/relay/unclaimed-chats/does-not-exist/binding')
-      .send({ agentId: 'agent-a' });
-    expect(res.status).toBe(404);
+  it('claim 404s for an unknown chat id, whatever the body holds', async () => {
+    const path = '/api/relay/unclaimed-chats/does-not-exist/binding';
+    for (const body of [{ agentId: 'agent-a' }, { agentId: 7 }, [], [{ agentId: 'agent-a' }]]) {
+      const res = await request(app).post(path).send(body);
+      expect(res.status).toBe(404);
+      expect(res.body.detail).toBe('That chat isn’t waiting to be claimed.');
+    }
   });
 
   it('POST /:id/ignore mutes a chat, idempotently', async () => {

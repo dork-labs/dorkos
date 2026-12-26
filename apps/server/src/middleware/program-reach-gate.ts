@@ -10,7 +10,7 @@
  * `403 person_only` (or as a chat that does not exist, where the door takes a
  * chat id), a seat-checked door answers a chat without the key's seat as one
  * that does not exist, and a new chat by a name it chose is refused. The list
- * of chats filters itself (`routes/session-lists.ts`).
+ * of chats filters itself (`sessions.list`).
  *
  * @module middleware/program-reach-gate
  */

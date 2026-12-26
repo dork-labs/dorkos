@@ -141,6 +141,9 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'GET /api/sessions/:sessionId skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/recent skips ALL /api/sessions/:id/*':
     'The session read guard acts only on a session id, and `recent` is not one.',
+  // A tool server's app (`runtime-doors/chat-doors/chat-app-resource-capability.ts`).
+  'POST /api/sessions/:sessionId/mcp-app/resource skips ALL /api/sessions/:id/*':
+    SESSION_READS_FOLD_THE_GUARD,
   'POST /api/sessions/:sessionId/stream-health skips ALL /api/sessions/:id/*':
     '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.',
   // A chat's own reads fold it in too (`runtime-doors/chat-detail-capabilities.ts`).
@@ -152,19 +155,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     'The session read guard acts only on an agent, and `sessions.get_continue_options` is a person’s: every agent is refused before it runs.',
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
-  'GET /api/connectors/connections/:connectionId/disconnect-impact skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'PATCH /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'DELETE /api/connectors/connections/:connectionId/listing skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/authentication-flows/:flowId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/reviews/:reviewRequestId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/agent-requests/:requestId/authentication-flows/:flowId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'DELETE /api/connectors/connections/:connectionId/every-agent skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/usage/operator skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'GET /api/connectors/spending skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
@@ -184,11 +175,16 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
   'GET /api/connectors/connections skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
   'DELETE /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
     CONNECTOR_GATE_FOLDED_IN,
-  'POST /api/connectors/connections/:connectionId/pause skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
   // The account bucket's connector doors (DOR-4978, DOR-5645) fold the same gate in.
   ...Object.fromEntries(
     [
+      'GET /api/connectors/connections/:connectionId/disconnect-impact',
+      'DELETE /api/connectors/connections/:connectionId/listing',
+      'DELETE /api/connectors/connections/:connectionId/every-agent',
+      'POST /api/connectors/connections/:connectionId/pause',
+      'GET /api/connectors/authentication-flows/:flowId',
+      'GET /api/connectors/reviews/:reviewRequestId',
+      'PATCH /api/connectors/connections/:connectionId',
       'GET /api/connectors/access-changes',
       'POST /api/connectors/reconciliation/revisions',
       'GET /api/connectors/access-changes/:changeId',
@@ -226,8 +222,15 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     ])
   ),
   // The providers group's own gate, and the one in front of every group, folded in the same way.
-  'GET /api/connectors/providers skips ALL /api/connectors/providers/*': CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/providers skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
+  ...Object.fromEntries(
+    [
+      'GET /api/connectors/providers',
+      'DELETE /api/connectors/providers/:provider/credential',
+    ].flatMap((door) => [
+      [`${door} skips ALL /api/connectors/providers/*`, CONNECTOR_GATE_FOLDED_IN],
+      [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN],
+    ])
+  ),
   // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
   'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
     '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
@@ -264,6 +267,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/extensions/:id/decisions',
       'GET /api/extensions/:id/project-settings',
       'POST /api/extensions/:id/init-server',
+      'PUT /api/extensions/:id/enabled',
+      'DELETE /api/extensions/:id/enabled',
+      'DELETE /api/extensions/:id/run-approval',
+      'POST /api/extensions/:id/move-out',
     ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
   // The agent computer's doors (DOR-4978) fold the group's guard in: the `account-owner` bar in its
@@ -278,6 +285,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'POST /api/computers/sign-in-window',
       'POST /api/computers/sessions',
       'POST /api/computers/control',
+      'DELETE /api/computers/control',
       'POST /api/computers/input',
     ].map((door) => [
       `${door} skips ALL /api/computers/*`,

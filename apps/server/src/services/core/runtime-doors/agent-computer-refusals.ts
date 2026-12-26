@@ -1,7 +1,6 @@
 /**
  * Each agent computer refusal as a problem code and sentence (DOR-4979), one table for the
- * hand routes left under `/api/computers` and the capability doors beside them
- * (`agent-computer-capabilities.ts`, DOR-4978).
+ * capability doors under `/api/computers` (`agent-computer-capabilities.ts`, DOR-4978).
  *
  * @module services/core/runtime-doors/agent-computer-refusals
  */
