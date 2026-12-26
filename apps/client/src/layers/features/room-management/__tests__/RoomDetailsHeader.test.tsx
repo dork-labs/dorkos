@@ -6,7 +6,6 @@ import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import type { Transport } from '@dorkos/shared/transport';
-import { setBlockBuddiesEnabled, type AgentVisual } from '@/layers/shared/lib';
 import { TransportProvider } from '@/layers/shared/model';
 import type { RoomDetailsRoom } from '../model/room-details';
 import { RoomDetailsHeader } from '../ui/RoomDetailsHeader';
@@ -31,11 +30,7 @@ const CHANNEL: RoomDetailsRoom = {
   createdAt: '2026-07-26T10:00:00.000Z',
 };
 
-function renderHeader(
-  overrides: Partial<RoomDetailsRoom> = {},
-  transport?: Transport,
-  visuals: readonly AgentVisual[] | null = null
-) {
+function renderHeader(overrides: Partial<RoomDetailsRoom> = {}, transport?: Transport) {
   const port = transport ?? createMockTransport();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
@@ -49,7 +44,7 @@ function renderHeader(
     <RoomDetailsHeader
       room={{ ...CHANNEL, ...overrides }}
       participants={null}
-      visuals={visuals}
+      visuals={null}
       startTopicEditing={false}
     />,
     { wrapper }
@@ -88,30 +83,9 @@ async function expectNothingElseWrote(transport: Transport): Promise<void> {
   expect(transport.updateRoom).toHaveBeenCalledTimes(1);
 }
 
-afterEach(() => {
-  cleanup();
-  act(() => setBlockBuddiesEnabled(false));
-});
+afterEach(cleanup);
 
 describe('RoomDetailsHeader', () => {
-  it.each([
-    [7, 2, '+5'],
-    [3, 3, null],
-  ])('draws a group of %i as %i whole faces with Block Buddies on', async (agents, drawn, more) => {
-    const faces = Array.from({ length: agents }, (_, i) => ({
-      color: '#7c3aed',
-      emoji: '🐙',
-      nickname: `Example ${i + 1}`,
-    }));
-    renderHeader({ kind: 'dm', slug: null, title: 'Everyone' }, undefined, faces);
-    act(() => setBlockBuddiesEnabled(true));
-    await waitFor(() =>
-      expect(document.querySelectorAll('[data-slot="avatar-view"] svg')).toHaveLength(drawn)
-    );
-    const count = document.querySelector('[data-slot="room-avatar-more"]');
-    expect(count?.textContent ?? null).toBe(more);
-  });
-
   it('names the line by what pressing it does', async () => {
     // The visible name is a BUTTON, and a button's name has to say what
     // pressing it does rather than repeat the room. The surface itself is named

@@ -87,7 +87,6 @@ function PendingBar() {
             <AgentAvatar
               color={agentVisual.color}
               emoji={agentVisual.emoji}
-              nickname={agentVisual.nickname}
               size="xs"
               badge={null}
             />

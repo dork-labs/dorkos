@@ -11,7 +11,6 @@
 // decisionModelConformance is exported via '@dorkos/test-utils/decision-model-conformance'
 // only: its one consumer is @dorkos/decisions, and keeping it off the barrel keeps
 // every other suite from loading the decision-model port it never uses.
-export * from './block-buddy-vectors.js';
 export * from './capability-conformance.js';
 export * from './community-conformance.js';
 export * from './directory-membership-vectors.js';

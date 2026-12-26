@@ -6,7 +6,7 @@
 import { cva } from 'class-variance-authority';
 import { Hash } from 'lucide-react';
 import type { AuthorRef, Room } from '@dorkos/shared/room-schemas';
-import { cn, initialOf, useBlockBuddies, type AgentVisual } from '@/layers/shared/lib';
+import { cn, initialOf, type AgentVisual } from '@/layers/shared/lib';
 import { IdentityAvatar } from '@/layers/shared/ui';
 import { authorColor, dmCounterpart } from '../lib/room-display';
 
@@ -105,8 +105,6 @@ export interface RoomAvatarProps {
    * drawn at {@link RoomAvatarProps.size}, as everywhere else.
    */
   faceClassName?: string;
-  /** A single face's Block Buddy side on a phone, for a slot that grows there (DOR-3065). */
-  buddyPhoneSize?: number;
   /**
    * Whether an agent in this direct message is working right now. Draws a soft
    * live dot on the face's top-right corner; ignored for a channel, whose `#`
@@ -126,121 +124,17 @@ export interface RoomAvatarProps {
  *
  * Decoration only: the mark it sits on is hidden from assistive technology, so
  * the row that draws the mark says "working" in words of its own.
- *
- * On a buddy it is smaller and sits outside the corner. A buddy's eyes reach
- * near its edge, and the emoji's dot covered one on most of them.
  */
-function WorkingFaceDot({ onBuddy }: { onBuddy: boolean }) {
+function WorkingFaceDot() {
   return (
     <span
       aria-hidden
       data-slot="room-avatar-working"
       className={cn(
         'ring-sidebar absolute -top-px -right-px size-2 rounded-full ring-2',
-        'bg-status-success motion-safe:animate-pulse',
-        onBuddy && '-top-[3px] -right-[3px] size-1.5 ring-1 max-md:-top-1 max-md:-right-1'
+        'bg-status-success motion-safe:animate-pulse'
       )}
     />
-  );
-}
-
-/** What both of the experiment's group marks draw from. */
-interface BuddyGroupProps {
-  /** The agents' faces, in roster order. */
-  faces: readonly AgentVisual[];
-  /** Whether to draw the group's one live dot. */
-  working: boolean;
-  className?: string;
-}
-
-/**
- * A group's small mark while Block Buddies is on (DOR-3065): one whole face, with
- * a second tile peeking out behind it. Never two half-faces.
- *
- * Both tiles are the slot less 2px, so one rule covers the 18px slot and the
- * 24px one a phone's sidebar has. They keep the mini drawing at either size.
- * Any number of agents looks the same, because the title beside it names them.
- */
-function BuddyGroupMark({ faces, working, className }: BuddyGroupProps) {
-  const [front, back] = faces as [AgentVisual, AgentVisual];
-  return (
-    <span
-      aria-hidden
-      data-slot="room-avatar"
-      className={cn('relative size-[18px] shrink-0', className)}
-    >
-      <IdentityAvatar
-        kind="agent"
-        size="xs"
-        badge={null}
-        color={back.color}
-        // No emoji: too little of this tile shows to read one, so an agent with
-        // no buddy shows its colour here.
-        nickname={back.nickname}
-        className="absolute -top-px -left-px size-[calc(100%-2px)]"
-      />
-      <IdentityAvatar
-        kind="agent"
-        size="xs"
-        badge={null}
-        color={front.color}
-        emoji={front.emoji}
-        nickname={front.nickname}
-        className="text-2xs absolute right-0 bottom-0 size-[calc(100%-2px)] max-md:text-xs"
-      />
-      {working && <WorkingFaceDot onBuddy />}
-    </span>
-  );
-}
-
-/** The most agents a large group mark draws in full. More than this and it counts. */
-const LARGE_GROUP_LIMIT = 3;
-
-/**
- * A group's large mark while Block Buddies is on (DOR-3065): faces side by side,
- * never overlapped, because a full buddy's eyes reach near its edge.
- *
- * Past {@link LARGE_GROUP_LIMIT} it draws two faces and says how many it left out.
- * An agent whose face could not be found is counted too, never dropped.
- */
-function BuddyGroupRow({
-  faces,
-  agentCount,
-  size,
-  working,
-  className,
-}: BuddyGroupProps & { agentCount: number; size: Exclude<RoomAvatarSize, 'xs'> }) {
-  const shown = agentCount > LARGE_GROUP_LIMIT ? faces.slice(0, 2) : faces;
-  const left = agentCount - shown.length;
-  return (
-    <span
-      aria-hidden
-      data-slot="room-avatar"
-      className={cn('relative flex shrink-0 items-center gap-1', className)}
-    >
-      {shown.map((face, i) => (
-        <IdentityAvatar
-          key={i}
-          kind="agent"
-          size={size}
-          color={face.color}
-          emoji={face.emoji}
-          nickname={face.nickname}
-        />
-      ))}
-      {left > 0 && (
-        <span
-          data-slot="room-avatar-more"
-          className={cn(
-            'bg-muted text-muted-foreground flex shrink-0 items-center justify-center rounded-[19%] text-xs font-medium',
-            size === 'md' ? 'size-9' : 'size-7'
-          )}
-        >
-          +{left}
-        </span>
-      )}
-      {working && <WorkingFaceDot onBuddy />}
-    </span>
   );
 }
 
@@ -248,9 +142,7 @@ function BuddyGroupRow({
  * A room's mark: `#` for a channel, and for a direct message the agent it is
  * with — the same emoji and colour that agent carries everywhere else in the
  * cockpit. A conversation with several agents in it draws them as a stack, so a
- * group reads as a group before you read its name. While Block Buddies is on, a
- * group takes one of the two marks above instead, and `maxFaces`, `overlap` and
- * `faceClassName` are not read.
+ * group reads as a group before you read its name.
  *
  * **A DM's face is an agent's face, and is drawn as one** — the filled square
  * with the bot mark, not the round person disc. The mark said "agent" in its
@@ -273,12 +165,9 @@ export function RoomAvatar({
   maxFaces = FACE_STACK[size].maxFaces,
   overlap = FACE_STACK[size].overlap,
   faceClassName,
-  buddyPhoneSize,
   working = false,
   className,
 }: RoomAvatarProps) {
-  const buddies = useBlockBuddies();
-
   // Everything that is not a direct message is a place, and a place is drawn
   // `#`. Written as "not a DM" rather than "is a channel" because the fallback
   // matters more than the match: a DM's mark is a person's face, and the one
@@ -308,28 +197,10 @@ export function RoomAvatar({
         size={size}
         color={faces[0]!.color}
         emoji={faces[0]!.emoji}
-        nickname={faces[0]!.nickname}
-        buddyPhoneSize={buddyPhoneSize}
         className={className}
       >
-        {working && <WorkingFaceDot onBuddy={buddies.draws(faces[0]!.nickname)} />}
+        {working && <WorkingFaceDot />}
       </IdentityAvatar>
-    );
-  }
-
-  if (faces.length > 1 && visuals && buddies.on) {
-    if (size === 'xs') {
-      return <BuddyGroupMark faces={visuals} working={working} className={className} />;
-    }
-    const agents = participants?.filter((author) => author.kind === 'agent').length ?? 0;
-    return (
-      <BuddyGroupRow
-        faces={visuals}
-        agentCount={Math.max(visuals.length, agents)}
-        size={size}
-        working={working}
-        className={className}
-      />
     );
   }
 
@@ -351,11 +222,10 @@ export function RoomAvatar({
             size={size}
             color={face.color}
             emoji={face.emoji}
-            nickname={face.nickname}
             className={faceClassName}
           />
         ))}
-        {working && <WorkingFaceDot onBuddy={false} />}
+        {working && <WorkingFaceDot />}
       </span>
     );
   }
@@ -378,12 +248,9 @@ export function RoomAvatar({
       // render cache holds for them reaches the disc.
       imageUrl={counterpart?.imageUrl}
       fallback={initialOf(counterpart?.displayName ?? room.title)}
-      // An open room's roster carries it, so its header needn't wait for the fleet.
-      nickname={counterpart?.nickname}
-      buddyPhoneSize={buddyPhoneSize}
       className={className}
     >
-      {working && <WorkingFaceDot onBuddy={buddies.draws(counterpart?.nickname)} />}
+      {working && <WorkingFaceDot />}
     </IdentityAvatar>
   );
 }

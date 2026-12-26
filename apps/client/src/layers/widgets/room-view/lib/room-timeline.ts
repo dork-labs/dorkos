@@ -180,7 +180,6 @@ export function toMessageAuthor(
       emoji: author?.emoji,
       color: author?.color,
       imageUrl: author?.imageUrl,
-      nickname: author?.nickname,
     },
     override: author?.agentRef === undefined ? null : facesByRef?.get(author.agentRef),
   });
@@ -190,7 +189,6 @@ export function toMessageAuthor(
     displayName: author?.displayName ?? 'Unknown',
     emoji: face.emoji,
     imageUrl: face.imageUrl,
-    nickname: face.nickname,
     color: face.color,
     isExternal: typeof author?.origin === 'object' && author?.origin !== null,
     // Only ever `true`: an author the room could not name at all is unknown,

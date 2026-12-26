@@ -58,7 +58,6 @@ export function teamMemberFace(member: TeamMember): IdentityFace {
       displayName: member.displayName,
       ...(emoji ? { emoji } : {}),
       ...(member.color ? { color: member.color } : {}),
-      ...(member.nickname ? { nickname: member.nickname } : {}),
       ...(member.imageUrl ? { imageUrl: member.imageUrl } : {}),
     },
     origin: member.origin,

@@ -163,7 +163,6 @@ export function listWithPaths(deps: AgentManagementDeps): Array<{
   projectPath: string;
   icon?: string;
   color?: string;
-  nickname?: string;
 }> {
   return deps.registry.list().map((e) => ({
     id: e.id,
@@ -172,7 +171,6 @@ export function listWithPaths(deps: AgentManagementDeps): Array<{
     projectPath: e.projectPath,
     icon: e.icon,
     color: e.color,
-    nickname: e.nickname,
   }));
 }
 
@@ -352,20 +350,11 @@ export async function update(
     }
   }
   const base = diskManifest ?? toManifest(entry);
-  // Never set or moved by an update, and read again here: the lazy write may
-  // have landed since the file was read, and this write would drop it (DOR-3065).
-  const { nickname: _ignored, ...changes } = partial;
-  const nickname = deps.registry.get(agentId)?.nickname ?? base.nickname;
-  const merged: AgentManifest = {
-    ...base,
-    ...changes,
-    id: entry.id,
-    ...(nickname ? { nickname } : {}),
-  };
+  const merged: AgentManifest = { ...base, ...partial, id: entry.id };
   await writeManifest(entry.projectPath, merged);
 
   // Then update DB cache
-  deps.registry.update(agentId, changes);
+  deps.registry.update(agentId, partial);
   const updatedEntry = deps.registry.get(agentId);
   if (!updatedEntry) return undefined;
   return toManifest(updatedEntry);

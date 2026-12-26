@@ -23,11 +23,6 @@
   "auth": {
     "enabled": false
   },
-  "avatars": {
-    "blockBuddies": {
-      "enabled": false
-    }
-  },
   "browser": {
     "enabled": false
   },

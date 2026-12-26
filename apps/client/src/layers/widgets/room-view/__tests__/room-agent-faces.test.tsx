@@ -34,7 +34,7 @@
  * stable.
  */
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
-import { act, render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
@@ -42,9 +42,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import type { Transport } from '@dorkos/shared/transport';
 import { agentAuthorRef, type RoomEntry, type RoomRosterEntry } from '@dorkos/shared/room-schemas';
-import { setBlockBuddiesEnabled } from '@/layers/shared/lib';
 import { TransportProvider } from '@/layers/shared/model';
-import { IdentityAvatar, TooltipProvider } from '@/layers/shared/ui';
+import { TooltipProvider } from '@/layers/shared/ui';
 import { Conversation } from '@/layers/features/conversation';
 import { RoomPanelBody } from '@/layers/features/room-management';
 import { ROOM_CAPABILITIES } from '@/layers/widgets/room-view';
@@ -80,10 +79,7 @@ beforeAll(() => {
   });
 });
 
-afterEach(() => {
-  cleanup();
-  act(() => setBlockBuddiesEnabled(false));
-});
+afterEach(cleanup);
 
 const KAI_PATH = '/w/kai';
 const KAI_MANIFEST_ID = '01JKAIMANIFESTULID';
@@ -248,40 +244,6 @@ describe('an agent wears its own face across a room', () => {
 
     expect(await screen.findByText(/ask/)).toBeInTheDocument();
     await waitFor(() => expect(glyphsOf('message-author-avatar')).toEqual([KAI_ICON]));
-  });
-
-  it('draws the stored nickname’s buddy in the gutter once Block Buddies is on', async () => {
-    // The roster's nickname, for an agent the fleet read has no face for: the
-    // gutter has to join it from the roster, because no message carries one.
-    const nickname = 'Example 1';
-    const ghost = { ...GHOST_MEMBER, author: { ...GHOST_MEMBER.author, nickname } };
-    renderIn(
-      <>
-        <RoomFlow
-          roomId="room-1"
-          roomName="general"
-          viewerAuthorId="author-you"
-          entries={[{ ...ENTRY, authorId: 'author-ghost' }]}
-          members={[KAI_MEMBER, ghost]}
-          lastReadSeq={null}
-          reactionFrequents={[]}
-          isLoading={false}
-          error={null}
-          onAddAgents={vi.fn()}
-          onOpenThread={vi.fn()}
-        />
-        <IdentityAvatar data-slot="expected" kind="agent" color="#888888" nickname={nickname} />
-      </>,
-      fleetAnswering()
-    );
-    await screen.findByText(/ask/);
-    expect(glyphsOf('message-author-avatar')).toEqual(['G']);
-
-    act(() => setBlockBuddiesEnabled(true));
-    const drawing = (slot: string) =>
-      document.querySelector(`[data-slot="${slot}"] [data-slot="avatar-view"]`)?.innerHTML;
-    await waitFor(() => expect(drawing('message-author-avatar')).toContain('<svg'));
-    expect(drawing('message-author-avatar')).toBe(drawing('expected'));
   });
 
   it('draws the same manifest face on the hover card a mention opens', async () => {

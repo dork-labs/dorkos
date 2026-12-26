@@ -79,8 +79,6 @@ import { PackageNameSchema } from '@dorkos/marketplace';
 /** Minimal MeshCore interface for sync-on-write. */
 interface MeshCoreLike {
   syncFromDisk(projectPath: string): Promise<SyncFromDiskResult>;
-  /** Gives every agent its nickname before its face is served (DOR-3065). */
-  ensureNicknames?(): Promise<void>;
 }
 
 /**
@@ -206,7 +204,6 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
       if (!result.success) {
         return validationProblem(c, result.error);
       }
-      await meshCore?.ensureNicknames?.();
       const agents: Record<string, AgentManifest | null> = {};
       await Promise.all(
         result.data.paths.map(async (p) => {

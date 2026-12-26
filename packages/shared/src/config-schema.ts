@@ -760,22 +760,6 @@ export const UserConfigSchema = z.object({
     })
     .default(() => ({ agentModeControl: true })),
   /**
-   * Agent avatars. `blockBuddies.enabled` draws each agent as its Block Buddy
-   * instead of its emoji (DOR-3065).
-   *
-   * An experiment, OFF by default: while it is off the client never loads the
-   * package and every avatar is drawn exactly as before. Read from the config
-   * cache, so a change takes effect at once. The server reads it too: only while
-   * it is on does an agent made before nicknames get one written to its file.
-   */
-  avatars: z
-    .object({
-      blockBuddies: z
-        .object({ enabled: z.boolean().default(false) })
-        .default(() => ({ enabled: false })),
-    })
-    .default(() => ({ blockBuddies: { enabled: false } })),
-  /**
    * Letting agents on other systems talk to the agents on this one.
    *
    * A2A is a shared language for agents built by different people. Turn this on

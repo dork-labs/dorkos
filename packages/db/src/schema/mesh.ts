@@ -29,9 +29,6 @@ export const agents = sqliteTable('agents', {
   isSystem: integer('is_system', { mode: 'boolean' }).notNull().default(false),
   color: text('color'),
   icon: text('icon'),
-  // Names the agent's Block Buddy, mirrored from `.dork/agent.json` (DOR-3065).
-  // NULL = not named yet.
-  nickname: text('nickname'),
   // Execution defaults the agent carries (spec `execution-defaults` E2). Cached
   // here, not only on the manifest, because the agent LIST is what the Settings
   // exceptions strip reads to name every agent that differs from the server

@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest';
-import { act, render, cleanup, waitFor } from '@testing-library/react';
+import { render, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { setBlockBuddiesEnabled } from '@/layers/shared/lib';
 import type { MessageAuthor } from '@/layers/shared/model';
 import { MessageAuthorAvatar } from '../ui/message/MessageAuthorAvatar';
 
-afterEach(() => {
-  cleanup();
-  act(() => setBlockBuddiesEnabled(false));
-});
+afterEach(cleanup);
 
 /**
  * The disc `MessageAuthorAvatar` draws. Its own `data-slot` overrides
@@ -37,17 +33,6 @@ const EXTERNAL_HUMAN: MessageAuthor = {
 };
 
 describe('MessageAuthorAvatar', () => {
-  it('ignores a nickname, and `small`, until Block Buddies is on', async () => {
-    const known: MessageAuthor = { ...AGENT, emoji: '🐙', nickname: 'Example 1' };
-    const { container: today } = render(<MessageAuthorAvatar author={{ ...AGENT, emoji: '🐙' }} />);
-    const { container } = render(<MessageAuthorAvatar author={known} small />);
-    expect(container.innerHTML).toBe(today.innerHTML);
-
-    act(() => setBlockBuddiesEnabled(true));
-    await waitFor(() => expect(discOf(container).getAttribute('data-face')).toBe('buddy'));
-    expect(discOf(today).getAttribute('data-face')).toBe('🐙');
-  });
-
   describe('shape, fill and badge — mirrors IdentityHoverCard kind-by-kind', () => {
     it('draws an agent as a filled square with a Bot badge', () => {
       const { container } = render(<MessageAuthorAvatar author={AGENT} />);

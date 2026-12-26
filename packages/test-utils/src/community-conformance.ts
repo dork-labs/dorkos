@@ -71,7 +71,6 @@ import { describe } from 'vitest';
 import type { CommunityAdapter } from '@dorkos/shared/community-adapter';
 import { registerCapabilityBranchedAssertions } from './community-conformance-branched.js';
 import { registerConductAssertions } from './community-conformance-conduct.js';
-import { registerNicknameAssertions } from './community-conformance-nickname.js';
 import {
   createCommunityConformanceContext,
   type CommunityConformanceOpts,
@@ -104,6 +103,5 @@ export function communityConformance(
     registerUniversalAssertions(ctx);
     registerCapabilityBranchedAssertions(ctx);
     registerConductAssertions(ctx);
-    registerNicknameAssertions(ctx);
   });
 }

@@ -422,12 +422,6 @@ export const AuthorRefSchema = z
       .string()
       .optional()
       .describe('Render cache: the identity colour, when the author has one.'),
-    nickname: z
-      .string()
-      .optional()
-      .describe(
-        'Agents only, and only on a room roster: the nickname stored for the agent, which its face is drawn from.'
-      ),
     imageUrl: z
       .string()
       .optional()

@@ -129,21 +129,6 @@ describe('GET /api/team', () => {
     expect(res.body.warnings).toBeUndefined();
   });
 
-  it('waits for nicknames, then serves each agent’s own', async () => {
-    // Ana has none until the registry is asked, as on the first read after an upgrade.
-    let ana = ANA;
-    const meshCore: TeamMeshReader = {
-      listWithHealth: () => [ana, DORKBOT],
-      listWithPaths: () => [],
-      ensureNicknames: async () => {
-        ana = { ...ANA, nickname: 'Example Name' };
-      },
-    };
-    const res = await request(fixtureTarget.mount(app({ meshCore }))).get('/api/team');
-    const nicknames = res.body.members.map((m: { nickname?: string }) => m.nickname);
-    expect(nicknames).toEqual([undefined, 'Example Name', undefined]);
-  });
-
   it('names the operator and marks their row as the self row', async () => {
     const res = await request(fixtureTarget.mount(app())).get('/api/team');
     const self = res.body.members.find((m: { isSelf: boolean }) => m.isSelf);

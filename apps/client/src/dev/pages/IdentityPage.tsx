@@ -1,7 +1,6 @@
 import { PlaygroundPageLayout } from '../PlaygroundPageLayout';
 import { PAGE_CONFIGS } from '../playground-config';
 import { IdentityShapeMatrixShowcase } from '../showcases/IdentityMatrixShowcases';
-import { BlockBuddyShowcases } from '../showcases/BlockBuddyShowcases';
 import { IdentityMotionShowcases } from '../showcases/IdentityMotionShowcases';
 import { AgentIdentityShowcases } from '../showcases/AgentIdentityShowcases';
 import { TeamShowcases } from '../showcases/TeamShowcases';
@@ -35,7 +34,6 @@ export function IdentityPage() {
       sections={CONFIG.sections}
     >
       <IdentityShapeMatrixShowcase />
-      <BlockBuddyShowcases />
       <IdentityMotionShowcases />
       <AgentIdentityShowcases />
       <TeamShowcases />

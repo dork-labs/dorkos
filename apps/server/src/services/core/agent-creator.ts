@@ -63,8 +63,6 @@ interface MeshCoreLike {
   listDenied?(): { path: string }[];
   /** Lift a denial. */
   undeny?(projectPath: string): Promise<void>;
-  /** The nickname a new agent is born with (DOR-3065). */
-  mintNickname?(agentId: string): string | undefined;
 }
 
 /**
@@ -519,8 +517,6 @@ export async function createAgentWorkspace(
     // agent looks like instead of leaving every surface to guess.
     const face = seedAgentFace(id, { color: opts.color, icon: opts.icon });
 
-    const nickname = adoptedManifest ? undefined : meshCore?.mintNickname?.(id);
-
     const manifest: AgentManifest = adoptedManifest ?? {
       id,
       name: opts.name,
@@ -530,7 +526,6 @@ export async function createAgentWorkspace(
       capabilities: opts.capabilities ?? [],
       color: face.color,
       icon: face.icon,
-      ...(nickname ? { nickname } : {}),
       // Written only when asked for. An absent key is what "inherit the server
       // default" looks like on disk, so writing the resolved value here instead
       // would freeze today's default into every agent ever created.

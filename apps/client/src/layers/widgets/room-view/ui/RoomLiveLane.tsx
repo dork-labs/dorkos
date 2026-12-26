@@ -40,7 +40,7 @@ import {
   type LaneSilentFinish,
   type LivePeekRow,
 } from '@/layers/features/conversation';
-import { activitySentence, cn, toSession, useBlockBuddies } from '@/layers/shared/lib';
+import { activitySentence, toSession } from '@/layers/shared/lib';
 import { usePendingInteractions } from '@/layers/entities/attention';
 import { InteractionAsk } from '@/layers/features/ask';
 import { ROOM_CAPABILITIES } from '../model/room-capabilities';
@@ -361,21 +361,15 @@ export function RoomLiveLane({
     }));
     return [...working, ...waiting];
   }, [claims, held, authors, agents.faces, excerptOf, rowIdFor, sessionByAuthor]);
-  const { on: buddiesOn } = useBlockBuddies();
   const faces = useMemo(() => {
     if (claims.length === 0) return null;
     const shown = claims.slice(0, FACE_LIMIT);
     return (
-      // Buddies stand side by side: an overlap can cover an eye (DOR-3065).
-      <span
-        aria-hidden="true"
-        className={cn('flex shrink-0', buddiesOn ? 'space-x-1' : '-space-x-1')}
-      >
+      <span aria-hidden="true" className="flex shrink-0 -space-x-1">
         {shown.map((claim) => (
           <MessageAuthorAvatar
             key={claim.authorId}
             author={toMessageAuthor(claim.authorId, authors, agents.faces)}
-            small
             className="ring-background size-4 ring-2"
           />
         ))}
@@ -386,7 +380,7 @@ export function RoomLiveLane({
         )}
       </span>
     );
-  }, [claims, authors, agents.faces, buddiesOn]);
+  }, [claims, authors, agents.faces]);
 
   return (
     <Conversation.LiveLane

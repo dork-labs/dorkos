@@ -337,7 +337,6 @@ export {
 export { classifyContent, type ContentType } from './classify-content';
 export { resolveAgentVisual } from './resolve-agent-visual';
 export type { AgentVisual, AgentVisualSource } from './resolve-agent-visual';
-export { setBlockBuddiesEnabled, useBlockBuddies } from './avatar-package/store';
 export type { IdentityOrigin } from './identity-origin';
 export { resolveIdentityFace } from './identity-face';
 export type {

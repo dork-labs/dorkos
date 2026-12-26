@@ -26,7 +26,6 @@ import { notify } from '../../services/notifications/notification-service.js';
 import { deadLetterPayload } from '../../services/notifications/emitters/dead-letter.js';
 import { MeshCore } from '@dorkos/mesh';
 import { isUnfitAgentFolderPath } from '../../lib/fs/agent-folder.js';
-import { blockBuddyNamer } from '../../services/mesh/nicknames/block-buddy-namer.js';
 import { recordAgentIdSet } from './boot-upgrades/fold-agent-ids.js';
 import { registerConnectorAgentCleanup } from '../../services/connectors/agent-access-cleanup.js';
 import {
@@ -250,12 +249,6 @@ export async function startSearchRelayAndMesh(
       isSharedFolder: isUnfitAgentFolderPath,
       logger,
       onAgentIdSet: recordAgentIdSet(activityService),
-      // Every new agent gets a nickname. An older one's file is written only
-      // while the Block Buddies experiment is on, read per call (DOR-3065).
-      nicknames: {
-        namer: blockBuddyNamer,
-        enabled: () => configManager.get('avatars').blockBuddies.enabled,
-      },
     });
     logger.info('[Mesh] MeshCore initialized');
 

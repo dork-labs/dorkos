@@ -115,8 +115,6 @@ export interface MessageAuthor {
    * the emoji. Carried as the resolver received it; nothing here builds a URL.
    */
   imageUrl?: string;
-  /** Agents only: the stored nickname its Block Buddy is drawn from (DOR-3065). */
-  nickname?: string;
   /** Runtime brand key, when the identity falls back to a runtime. */
   runtime?: string;
   /**

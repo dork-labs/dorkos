@@ -123,8 +123,6 @@ interface AgentIdentityBaseProps extends VariantProps<typeof agentIdentityVarian
    * `onClick` button) when there is no room to draw it.
    */
   nameHidden?: boolean;
-  /** The agent's stored nickname, for its Block Buddy (DOR-3065). From `resolveAgentVisual`. */
-  nickname?: string;
   className?: string;
   /**
    * When provided, wraps the identity in a button element.
@@ -152,7 +150,6 @@ export function AgentIdentity({
   size,
   status,
   nameHidden,
-  nickname,
   className,
   onClick,
   onAvatarClick,
@@ -180,7 +177,6 @@ export function AgentIdentity({
       imageUrl={imageUrl}
       size={size}
       status={status}
-      nickname={nickname}
       className={cn(marksIdentity && identityMarkRing.group)}
     />
   );

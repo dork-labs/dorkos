@@ -283,8 +283,6 @@ export const TeamMemberSchema = z
     emoji: z.string().optional(),
     /** Render cache: the identity colour, when this identity has one. */
     color: z.string().optional(),
-    /** Agents only: the stored nickname its Block Buddy is drawn from (DOR-3065). */
-    nickname: z.string().optional(),
     /** Render cache: an uploaded photo, when this identity has one. */
     imageUrl: z.string().optional(),
     /**

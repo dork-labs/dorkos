@@ -41,17 +41,6 @@ describe('resolveAgentVisual', () => {
     });
   });
 
-  // DOR-3065: a face drawn from an id would change the day the nickname arrived.
-  it('passes on a stored nickname, and never makes one up from the id', () => {
-    const id = '01JKABC0000100000000000000';
-    expect(resolveAgentVisual({ id, nickname: 'Example Name' }).nickname).toBe('Example Name');
-    expect(resolveAgentVisual({ id })).not.toHaveProperty('nickname');
-    // "Draw no glyph" wants no buddy either.
-    expect(resolveAgentVisual({ id, icon: '', nickname: 'Example Name' })).not.toHaveProperty(
-      'nickname'
-    );
-  });
-
   it('produces same output for same id', () => {
     const a = resolveAgentVisual({ id: 'stable-id' });
     const b = resolveAgentVisual({ id: 'stable-id' });

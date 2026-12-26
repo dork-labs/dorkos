@@ -10,7 +10,6 @@ import { marketplaceKeys } from '@/layers/entities/marketplace';
 import { RoomAvatar } from '@/layers/entities/room';
 import {
   SectionHeader,
-  SIDEBAR_FACE,
   SIDEBAR_FACE_STACK,
   SidebarGroup,
   SidebarMenu,
@@ -156,30 +155,15 @@ function SidebarRowShowcase() {
                 <RoomAvatar
                   room={{ id: 'dm-demo-sidebar', kind: 'dm', title: 'Ana and Kai' }}
                   visuals={[
-                    { color: '#7c3aed', emoji: '🐙', nickname: 'Example 1' },
-                    { color: '#3ca078', emoji: '🔔', nickname: 'Example 2' },
+                    { color: '#7c3aed', emoji: '🐙' },
+                    { color: '#3ca078', emoji: '🔔' },
                   ]}
-                  className={SIDEBAR_FACE}
                   overlap={SIDEBAR_FACE_STACK.overlap}
                   faceClassName={SIDEBAR_FACE_STACK.face}
                 />
               }
               title="Ana, Kai"
               dataSlot="sidebar-geometry-sidebar-stack-row"
-            />
-            {/* A one-to-one, which a group's row has to match in height and in
-                where its name starts, with Block Buddies on or off. */}
-            <SidebarRow
-              glyph={
-                <RoomAvatar
-                  room={{ id: 'dm-demo-solo', kind: 'dm', title: 'Ana' }}
-                  visuals={[{ color: '#7c3aed', emoji: '🐙', nickname: 'Example 1' }]}
-                  className={SIDEBAR_FACE}
-                  buddyPhoneSize={24}
-                />
-              }
-              title="Ana"
-              dataSlot="sidebar-geometry-solo-row"
             />
           </SidebarMenu>
           {/* A hand-made section, flush with everything above it: it is a peer

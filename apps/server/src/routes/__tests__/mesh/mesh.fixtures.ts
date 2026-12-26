@@ -38,7 +38,6 @@ export function createMockMeshCore(): MockMeshCore {
     list: vi.fn().mockReturnValue([]),
     listWithHealth: vi.fn().mockReturnValue([]),
     listWithPaths: vi.fn().mockReturnValue([]),
-    ensureNicknames: vi.fn().mockResolvedValue(undefined),
     get: vi.fn().mockReturnValue(undefined),
     listDenied: vi.fn().mockReturnValue([]),
     update: vi.fn().mockReturnValue(undefined),
@@ -61,7 +60,6 @@ export type MockMeshCore = Record<
   | 'list'
   | 'listWithHealth'
   | 'listWithPaths'
-  | 'ensureNicknames'
   | 'get'
   | 'listDenied'
   | 'update'

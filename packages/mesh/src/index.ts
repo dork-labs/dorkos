@@ -22,7 +22,6 @@ export type { AdoptedAgent } from './mesh-discovery.js';
 export { InsideRoomFilesError, SharedAgentFolderError } from './folder-guards.js';
 export { writeBackFoldedId, patchJsonFile, type AgentIdSet } from './agent-id-write-back.js';
 export { patchRawJson, type RawJsonPatch } from './raw-json-patch.js';
-export type { NicknameNamer } from './agent-nicknames.js';
 export { UNIFIED_EXCLUDE_PATTERNS } from './discovery/types.js';
 
 // Strategies

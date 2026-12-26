@@ -144,7 +144,6 @@ export interface TeamAgentSource {
   model?: string;
   icon?: string;
   color?: string;
-  nickname?: string;
   /**
    * The namespace used for cross-agent messaging permissions.
    *
@@ -617,7 +616,6 @@ function agentRow(
     handle: author?.handle ?? null,
     ...(agent.icon ? { emoji: agent.icon } : {}),
     ...(agent.color ? { color: agent.color } : {}),
-    ...(agent.nickname ? { nickname: agent.nickname } : {}),
     // The mesh knows an agent's emoji and colour; only its author row knows a
     // photo, because that is the row an avatar store writes.
     ...(author?.imageUrl ? { imageUrl: author.imageUrl } : {}),
