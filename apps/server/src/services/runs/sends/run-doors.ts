@@ -10,10 +10,11 @@
  * by the same rule `chat.read` reads a chat (read class `self`).
  *
  * `runs.halt` cancels a `queued` run from the run record, as removing its
- * queue row does: only that run, the chat's other waiting runs stay where they
- * are. A run that has started cannot be stopped here yet (step D8 brings the
- * stop for one run), so it answers a plain note and changes nothing. An ended
- * run answers its status.
+ * queue row does, and stops a run that has started through the space face's
+ * stop for one run (§9.6, D8): either way only that run, and the chat's other
+ * waiting runs stay where they are, in order. The stop request names the
+ * caller, so the run's ending detail says who stopped it. An ended run answers
+ * its status.
  *
  * @module services/runs/sends/run-doors
  */
@@ -26,12 +27,14 @@ import {
   type RunRead,
 } from '@dorkos/shared/agent-send-schemas';
 import { dorkReferenceOrNull, formatDorkReference } from '@dorkos/shared/dork-ref';
+import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import { LIVE_RUN_STATUSES } from '@dorkos/shared/run-schemas';
 import { runReference } from '@dorkos/shared/turn-port';
 import type {
   CapabilityHandlerContext,
   CapabilityInvocationContext,
 } from '../../core/capabilities/index.js';
+import type { CallerIdentity } from '../../core/capabilities/context/caller.js';
 import {
   CapabilityToolError,
   callerContext,
@@ -40,8 +43,8 @@ import {
   type CapabilityDefinition,
 } from '../../core/capabilities/capability-definition.js';
 import type { TurnRun } from '../run-types.js';
-import type { DirectSendDeps } from './send-deps.js';
 import { cardNameOf } from './send-caller.js';
+import { callerKeyOf, type DirectSendDeps } from './send-deps.js';
 import { mayStop, readableRun, visibleRun } from './run-reader.js';
 import { sendRefusal } from './send-refusals.js';
 import { runReplyOf } from './run-reply.js';
@@ -49,8 +52,11 @@ import { runReplyOf } from './run-reply.js';
 /** Why a run this door cancelled ended, kept as its `cancelledBecause`. */
 const STOPPED_BY_CALLER = 'stopped_by_caller';
 
-/** What `runs.halt` says of a run that has started, until D8. */
-const RUNNING_NOTE = "This run is running and can't be stopped from here yet. Stop it in the app.";
+/** What `runs.halt` says of a run still starting: its stop is on the record, and is asked then. */
+const STARTING_NOTE = 'It is still starting. It will be stopped once it has started.';
+
+/** What `runs.halt` says when a run's computer could not confirm the stop. */
+const UNCONFIRMED_NOTE = 'Its computer did not confirm the stop. Read the run again to see.';
 
 /** The deps, or `NOT_READY` while boot has not built them. */
 function sendDepsOf(deps: CapabilityDeps): DirectSendDeps {
@@ -116,22 +122,55 @@ async function readRun(
 }
 
 /**
- * `runs.halt`: cancel a run that has not started; answer any other as it is (§9.6).
+ * Who asked a stop, as the run's ending detail names them: a `dork:` reference
+ * to the person, the program or the agent. A peer has none, so it is named by
+ * its credential (`peer:local-token`).
+ *
+ * @param caller - Who is calling, as the server set it.
+ */
+function stopperOf(caller: CallerIdentity | undefined): string | undefined {
+  switch (caller?.kind) {
+    case 'person':
+      return caller.accountId
+        ? (dorkReferenceOrNull('person', caller.accountId) ?? undefined)
+        : undefined;
+    case 'program':
+      return dorkReferenceOrNull('program', caller.keyId) ?? undefined;
+    case 'agent':
+      return dorkReferenceOrNull('agent', caller.agentId) ?? undefined;
+    case 'peer':
+      return callerKeyOf(caller);
+    default:
+      return undefined;
+  }
+}
+
+/** Whether a receipt proves the turn stopped (ADR 260823-021312). */
+const confirmsStop = (receipt: InterruptReceipt | undefined): boolean =>
+  receipt?.outcome === 'acked' || receipt?.outcome === 'closed';
+
+/**
+ * `runs.halt`: cancel a run that has not started, stop one that has, and answer
+ * an ended one as it is (§9.6).
+ *
+ * A run still launching has no turn to stop yet: its stop is written on it, so
+ * it is never built again, and asked of its computer the moment it has started
+ * (`stopTurn`). Nothing has stopped yet, so the answer says so, with a note.
  *
  * @param deps - The direct-send deps.
  * @param input - The run.
  * @param context - Who is calling.
  */
-function haltRun(
+async function haltRun(
   deps: DirectSendDeps,
   input: RunIdInput,
   context: CapabilityHandlerContext
-): RunHaltAnswer {
+): Promise<RunHaltAnswer> {
   let run = readableRun(deps, context.caller, input.runId);
   if (context.caller && !mayStop(deps, context.caller, run.id)) throw sendRefusal('RUN_NOT_YOURS');
   const ref = runReference(run.id);
+  const port = deps.port();
   if (run.status === 'queued') {
-    const port = deps.port();
     const taken = port?.withdraw(run.id, STOPPED_BY_CALLER) === true;
     run = port?.get(run.id) ?? run;
     // A run with a queue row was cancelled by its row leaving, as a person's Remove cancels
@@ -143,8 +182,18 @@ function haltRun(
     }
     if (taken) return { run: ref, status: run.status, stopped: true };
   }
-  const live = LIVE_RUN_STATUSES.includes(run.status);
-  return { run: ref, status: run.status, stopped: false, ...(live ? { note: RUNNING_NOTE } : {}) };
+  if (!port || !LIVE_RUN_STATUSES.includes(run.status)) {
+    return { run: ref, status: run.status, stopped: false };
+  }
+  const receipt = await port.stopTurn(run.id, stopperOf(context.caller));
+  let now = port.get(run.id) ?? run;
+  // Its launch was lost and it went back in line: it is taken back from there.
+  const takenBack = now.status === 'queued' && port.withdraw(run.id, STOPPED_BY_CALLER);
+  if (takenBack) now = port.get(run.id) ?? now;
+  const stopped = takenBack || confirmsStop(receipt) || now.ending === 'stopped';
+  const note = now.status === 'starting' ? STARTING_NOTE : UNCONFIRMED_NOTE;
+  const live = LIVE_RUN_STATUSES.includes(now.status);
+  return { run: ref, status: now.status, stopped, ...(!stopped && live ? { note } : {}) };
 }
 
 /**
@@ -192,10 +241,10 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     id: 'runs.halt',
     title: 'Stop a run',
     description:
-      'Stop a run you started that has not started yet: it is cancelled and leaves its ' +
-      'chat’s queue, and the chat’s other waiting messages stay. A run already running is ' +
-      'not stopped here yet (`stopped: false`, with a note); an ended run answers its status. ' +
-      'Whoever may read a run may stop it, except that a key below Act stops only runs it started.',
+      'Stop a run you started. One still waiting is cancelled and leaves its chat’s queue; ' +
+      'one running is stopped. Either way only that run: the chat’s other waiting messages ' +
+      'stay, in order. An ended run answers its status. Whoever may read a run may stop it, ' +
+      'except that a key below Act stops only runs it started.',
     tier: 'act',
     area: 'messages',
     approvalBindsCaller: true,
@@ -209,3 +258,22 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     invoke: async (deps, input, context) => haltRun(sendDepsOf(deps), input, context),
   }),
 ];
+
+let streamDeps: DirectSendDeps | undefined;
+
+/**
+ * Hand the direct-send deps to the run stream (`run-stream.ts`, §9.2). Boot
+ * calls it where it builds them (`startup/steps/agent-persona-deps.ts`); only
+ * the stream's route reads them back, so the stream stays off the computer
+ * side's import closure.
+ *
+ * @param deps - The deps, or `undefined` to clear them.
+ */
+export function setRunStreamDeps(deps: DirectSendDeps | undefined): void {
+  streamDeps = deps;
+}
+
+/** The deps boot handed the run stream, or `undefined` while it has not. */
+export function runStreamDeps(): DirectSendDeps | undefined {
+  return streamDeps;
+}

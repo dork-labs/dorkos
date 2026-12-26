@@ -617,6 +617,7 @@ export const OPERATION_ROUTES = {
   "runs.chat_runs": { method: "GET", path: "/sessions/{sessionId}/runs" },
   "runs.clear_turn_usage": { method: "DELETE", path: "/runs/turn-usage" },
   "runs.get": { method: "GET", path: "/runs/{runId}" },
+  "runs.getEvents": { method: "GET", path: "/runs/{runId}/events" },
   "runs.halt": { method: "POST", path: "/runs/{runId}/halt" },
   "runs.turn_usage": { method: "GET", path: "/runs/turn-usage" },
   "runtime-control.cancel": { method: "POST", path: "/runtime-control/starts/{leaseId}/cancellations" },
