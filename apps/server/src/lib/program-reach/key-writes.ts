@@ -12,7 +12,8 @@
  * It holds on the outside `/mcp` server and on `POST /api/capabilities/{id}/invoke`,
  * with one exception there: the command line's saved key, used at this computer,
  * works as its owner's own command line and is refused only what no key may do.
- * A capability's own REST path keeps its own bars.
+ * A capability's own REST path keeps its own bars, and a route written by hand has
+ * a rule of its own over the same levels (`key-level-gate.ts`).
  *
  * {@link KEY_WRITES} holds the answer for every capability that changes
  * something and is not a person's alone. One with no answer is refused to every
@@ -229,6 +230,11 @@ export interface KeyWrites {
   refusal(id: string, tier: CapabilityTier): KeyRefusal | undefined;
   /** Whether a person is asked before the key makes this call. */
   asks(call: KeyCall): boolean;
+  /**
+   * Whether the key makes any change with nobody asked: at Full autonomy only.
+   * For a route with no card to ask with (`key-level-gate.ts`).
+   */
+  runsUnasked(): boolean;
 }
 
 const READ_ONLY: KeyRefusal = {
@@ -305,6 +311,10 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
       if (asks !== 'when-risky') return asks === 'always';
       return tier === 'destructive' || rewritesInstructions(id, input);
     },
+    runsUnasked() {
+      const { asks, reach } = level();
+      return asks === 'never' && reach === 'everything';
+    },
   };
 }
 
@@ -318,6 +328,7 @@ const SAVED_KEY_HERE: KeyWrites = {
   refusal: (id, tier) =>
     !onlyReads(id, tier) && keyWriteAnswer(id) === 'person' ? PERSON_ONLY : undefined,
   asks: () => false,
+  runsUnasked: () => true,
 };
 
 /**

@@ -5,7 +5,7 @@
  * only) and `GET /updates` (every installation, scanned once).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mkdirSync, symlinkSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The update doors must scan every scope ONCE per request, so the one record
@@ -145,6 +145,18 @@ describe('POST /packages/:name/update-checks', () => {
       expect(res.body).toMatchObject({ status, detail });
       expect(JSON.stringify(res.body)).not.toContain(url);
     }
+  });
+
+  it('answers a projectPath that goes through a file, outside or inside the boundary', async () => {
+    // Purpose: neither may end in a 500; inside, it answers as a folder that isn't there does.
+    writeFileSync(join(h.dorkHome, 'a-file'), 'x');
+    const outside = await update({ projectPath: '/etc/hosts/below' });
+    expect(outside.status).toBe(403);
+    expect(outside.body.code).toBe('outside_boundary');
+    const inside = await update({ projectPath: join(h.dorkHome, 'a-file', 'below') });
+    const missing = await update({ projectPath: join(h.dorkHome, 'missing', 'below') });
+    expect(missing.status).toBe(200);
+    expect([inside.status, inside.body]).toEqual([missing.status, missing.body]);
   });
 
   it('returns 403 when projectPath is outside the boundary', async () => {

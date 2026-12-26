@@ -260,8 +260,8 @@ importers:
         specifier: 0.8.0
         version: 0.8.0(mermaid@12.4.1)(prosemirror-model@1.25.11)(prosemirror-state@1.4.4)(prosemirror-view@1.42.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(y-prosemirror@1.3.7(prosemirror-model@1.25.11)(prosemirror-state@1.4.4)(prosemirror-view@1.42.3)(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       blockbuddies:
-        specifier: 1.11.0
-        version: 1.11.0
+        specifier: 1.11.2
+        version: 1.11.2
       canvas-confetti:
         specifier: ^1.9.4
         version: 1.9.4
@@ -825,8 +825,8 @@ importers:
         specifier: ^12.11.1
         version: 12.11.1
       blockbuddies:
-        specifier: 1.11.0
-        version: 1.11.0
+        specifier: 1.11.2
+        version: 1.11.2
       body-parser:
         specifier: ^2.3.0
         version: 2.4.0
@@ -7586,8 +7586,8 @@ packages:
       yjs:
         optional: true
 
-  blockbuddies@1.11.0:
-    resolution: {integrity: sha512-wzvcx7ZA3CRlh5afjwUIBJ5cybBvcv6K+Q5z4A4Xv6GMTj37xIz27A/ovtUnhJNv7fpqqLaXB732nQpMRGVRfA==}
+  blockbuddies@1.11.2:
+    resolution: {integrity: sha512-eq5wqGgY52dI+QrjezrLv3NYcs/umMMl+StxHL0EMprMCaNPznkohCDSG/Wv2KAdy4ji/I3VNhdfmtFotk0i7g==}
     engines: {node: '>=18'}
 
   bluebird@3.7.2:
@@ -18910,7 +18910,7 @@ snapshots:
       - supports-color
       - typescript
 
-  blockbuddies@1.11.0: {}
+  blockbuddies@1.11.2: {}
 
   bluebird@3.7.2: {}
 

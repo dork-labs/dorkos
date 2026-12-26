@@ -26,7 +26,7 @@ import {
   TrustedSourcesSection,
   type RowDisclosure,
 } from '@/layers/features/permissions';
-import { useSettingsDeepLink } from '@/layers/shared/model';
+import { useDeepLinkScroll, useSettingsDeepLink } from '@/layers/shared/model';
 import { Button, FieldCard, FieldCardContent } from '@/layers/shared/ui';
 import { useTrustStopWrites } from '../../model/use-trust-stop-writes';
 
@@ -61,7 +61,10 @@ function FilesAndCommandsSetting(row: RowDisclosure) {
 /** Settings → Permissions. */
 export function PermissionsTab() {
   const navigate = useNavigate();
-  const { close } = useSettingsDeepLink();
+  const { close, section } = useSettingsDeepLink();
+  // `trusted-sources`, or `trusted-sources:<account>` from a card that read one account.
+  const [anchor = null, account] = section?.split(/:(.*)/s) ?? [];
+  useDeepLinkScroll(anchor);
   const changeCount = usePermissions().data?.changeCount;
   const [onlyChanges, setOnlyChanges] = useState(false);
   // With nothing changed the toggle is gone, so the whole list comes back with it.
@@ -99,7 +102,9 @@ export function PermissionsTab() {
         </FieldCardContent>
       </FieldCard>
 
-      <TrustedSourcesSection />
+      <TrustedSourcesSection
+        accountId={anchor === 'trusted-sources' && account ? account : undefined}
+      />
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">{OWNER_MADE_SECTION_TITLE}</h3>

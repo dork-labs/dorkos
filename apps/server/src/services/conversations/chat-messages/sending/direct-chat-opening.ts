@@ -22,7 +22,12 @@
 import type { MeshCore } from '@dorkos/mesh';
 import type { SpaceTurnPort, TurnRun } from '../../../runs/index.js';
 import type { ChatMessageStore } from '../chat-message-store.js';
-import { CHAT_MESSAGE_SOURCE, chatMessageWords, type ChatTurnPort } from './chat-turn-hand-over.js';
+import {
+  CHAT_MESSAGE_SOURCE,
+  CHAT_MOVED,
+  chatMessageWords,
+  type ChatTurnPort,
+} from './chat-turn-hand-over.js';
 
 /** Why the run record cancels a message that joined a chat which never opened (`start-turns.ts`). */
 const CHAT_NOT_OPENED = 'chat_not_opened';
@@ -34,6 +39,13 @@ const CHAT_NOT_OPENED = 'chat_not_opened';
  */
 export const CHAT_NOT_OPENED_REASON =
   'The new chat it was joining never opened, so it was not delivered. Send it again.';
+
+/** What a sender is told, by why the run record cancelled its waiting message. */
+const UNSENT_REASONS: Partial<Record<string, string>> = {
+  [CHAT_NOT_OPENED]: CHAT_NOT_OPENED_REASON,
+  // It waited, and the chat it was sent to moved on meanwhile to one it can't reach (DOR-5677).
+  chat_moved: CHAT_MOVED,
+};
 
 /** A chat message's run that has not started yet, its words not yet a queue row. */
 function notStarted(run: TurnRun): boolean {
@@ -69,7 +81,8 @@ export function openingChatAgent(
 /**
  * Register chat messaging with a space face: its receipts as the words of its
  * waiting runs, and a watcher that fails the receipt of a message cancelled
- * because the new chat it joined never opened, and points a receipt at the
+ * because the new chat it joined never opened or its chat went on in one it
+ * can't reach, and points a receipt at the
  * chat its run followed a moved chat to (DOR-5190), so the agent there can
  * answer it by id.
  *
@@ -84,10 +97,12 @@ export function attachChatRuns(
   const unregister = port.registerSource(CHAT_MESSAGE_SOURCE, chatMessageWords(deps.store));
   const unwatch = port.watch((run) => {
     if (run.endingDetail.sentTo !== undefined) followReceipts(deps, run);
-    if (run.status !== 'cancelled' || run.endingDetail.cancelledBecause !== CHAT_NOT_OPENED) return;
+    if (run.status !== 'cancelled') return;
+    const reason = UNSENT_REASONS[run.endingDetail.cancelledBecause ?? ''];
+    if (reason === undefined) return;
     for (const row of deps.store.listByQueueMessage(run.id)) {
       if (row.status !== 'queued') continue;
-      deps.store.update(row.id, { status: 'failed', failureReason: CHAT_NOT_OPENED_REASON });
+      deps.store.update(row.id, { status: 'failed', failureReason: reason });
       deps.emitActivity(row.fromSessionId);
     }
   });

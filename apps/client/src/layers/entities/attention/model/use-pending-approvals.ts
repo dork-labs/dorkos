@@ -13,6 +13,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import {
   ApprovalMarkReasonSchema,
   PendingApprovalSchema,
+  type ApprovalAskLess,
   type PendingApproval,
   type PendingApprovalsResponse,
 } from '@dorkos/shared/approval-schemas';
@@ -105,6 +106,51 @@ function pruneExpired(queryClient: QueryClient): boolean {
 }
 
 /**
+ * The one read of the list, which every hook here shares.
+ *
+ * @param options.select - The part a caller wants.
+ * @param options.enabled - `false` to follow the list without ever asking for it.
+ */
+function usePendingQuery<T = PendingApprovalsResponse>(
+  options: { select?: (list: PendingApprovalsResponse) => T; enabled?: boolean } = {}
+) {
+  const transport = useTransport();
+  const queryClient = useQueryClient();
+  return useQuery({
+    ...options,
+    queryKey: PENDING_APPROVALS_QUERY_KEY,
+    queryFn: async () => {
+      const atStart = new Set(
+        queryClient
+          .getQueryData<PendingApprovalsResponse>(PENDING_APPROVALS_QUERY_KEY)
+          ?.approvals.map((a) => a.approvalId)
+      );
+      const snapshot = await transport.listPendingApprovals();
+      const fetchedIds = new Set(snapshot.approvals.map((a) => a.approvalId));
+      const arrivals = (
+        queryClient.getQueryData<PendingApprovalsResponse>(PENDING_APPROVALS_QUERY_KEY)
+          ?.approvals ?? []
+      ).filter((a) => !atStart.has(a.approvalId) && !fetchedIds.has(a.approvalId));
+      return { ...snapshot, approvals: [...snapshot.approvals, ...arrivals] };
+    },
+  });
+}
+
+/**
+ * What one waiting card may offer so the next isn't raised, once the list has it. The live event
+ * never carries it, so a card that arrives while the app is open learns it from the read after.
+ *
+ * @param approvalId - The card.
+ */
+export function useListedAskLess(approvalId: string): ApprovalAskLess | undefined {
+  const { data } = usePendingQuery({
+    enabled: false,
+    select: (list) => list.approvals.find((a) => a.approvalId === approvalId)?.askLess ?? null,
+  });
+  return data ?? undefined;
+}
+
+/**
  * Approvals waiting on a person, kept live.
  *
  * The list is fetched on mount and then kept in step by the global event stream:
@@ -123,37 +169,26 @@ function pruneExpired(queryClient: QueryClient): boolean {
  * would otherwise sit there looking answerable.
  */
 export function usePendingApprovals(): PendingApprovalsState {
-  const transport = useTransport();
   const queryClient = useQueryClient();
-
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: PENDING_APPROVALS_QUERY_KEY,
-    queryFn: async () => {
-      const atStart = new Set(
-        queryClient
-          .getQueryData<PendingApprovalsResponse>(PENDING_APPROVALS_QUERY_KEY)
-          ?.approvals.map((a) => a.approvalId)
-      );
-      const snapshot = await transport.listPendingApprovals();
-      const fetchedIds = new Set(snapshot.approvals.map((a) => a.approvalId));
-      const arrivals = (
-        queryClient.getQueryData<PendingApprovalsResponse>(PENDING_APPROVALS_QUERY_KEY)
-          ?.approvals ?? []
-      ).filter((a) => !atStart.has(a.approvalId) && !fetchedIds.has(a.approvalId));
-      return { ...snapshot, approvals: [...snapshot.approvals, ...arrivals] };
-    },
-  });
+  const { data, isLoading, isError, refetch } = usePendingQuery();
 
   useEventSubscription('approval_pending', (raw) => {
     const parsed = StreamPendingApprovalSchema.safeParse(raw);
     if (!parsed.success) return;
+    let added = false;
     // Cards read this browser's context from config. The neutral queue update
     // needs no refetch; the read above preserves arrivals during bootstrap.
     queryClient.setQueryData<PendingApprovalsResponse>(PENDING_APPROVALS_QUERY_KEY, (current) => {
       const approvals = current?.approvals ?? [];
       if (approvals.some((a) => a.approvalId === parsed.data.approvalId)) return current;
+      added = true;
       return { approvals: [...approvals, parsed.data] };
     });
+    // What such a card may offer comes only with the person's own read. The hook that added the
+    // card asks, once, however many are mounted.
+    if (added && parsed.data.markReason?.kind === 'reads') {
+      void queryClient.invalidateQueries({ queryKey: PENDING_APPROVALS_QUERY_KEY });
+    }
   });
 
   useEventSubscription('approval_resolved', () => {

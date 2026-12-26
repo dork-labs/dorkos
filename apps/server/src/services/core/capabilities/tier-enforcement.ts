@@ -122,7 +122,7 @@ import {
   turnReadOutsideWords,
 } from '../turn-power/mark-record/card-reason.js';
 import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
-import { cardNotesOutsideWords } from './marked-turn-holds.js';
+import { cardNotesOutsideWords, markGateOf } from './marked-turn-holds.js';
 import { BLOCKED_LIMIT_REASON, blockedLimitMessage } from './blocked-limit-message.js';
 import {
   blockedPermissionMessage,
@@ -948,7 +948,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
         ...(callRaisesPermissions(action, input) ? { raisesPermissions: true } : {}),
         // Why it asks, for a card the mark raised (spec `fewer-asks` §8.4). A connector call that
         // came with its principal alone names its chat there.
-        ...(markCaused ? { markReason: markReasonOf(markTurn, permission?.teamWriteWhy) } : {}),
+        ...(markCaused ? { markReason: markReasonOf(markTurn, markGateOf(request)) } : {}),
         // Where to tell the answer, when the surface had a session at all. Not
         // read by any decision here — see the field's own docblock.
         ...(requestingSession ? { requestingSession } : {}),

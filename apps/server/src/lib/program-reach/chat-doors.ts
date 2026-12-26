@@ -513,7 +513,11 @@ const CHAT_ID = /^(?::[A-Za-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
  * @param method - The request's method, or the census entry's (`ALL` for any).
  * @param path - The request's path, or the census entry's.
  */
-export function doorMatches(door: ChatDoor, method: string, path: string): boolean {
+export function doorMatches(
+  door: Pick<ChatDoor, 'door'> & Partial<ChatDoor>,
+  method: string,
+  path: string
+): boolean {
   const [doorMethod, doorPath] = door.door.split(' ') as [string, string];
   if (doorMethod !== 'ALL' && doorMethod !== method.toUpperCase()) return false;
   const wildcard = doorPath.endsWith('/*');
