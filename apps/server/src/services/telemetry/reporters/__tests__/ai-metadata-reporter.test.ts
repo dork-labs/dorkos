@@ -18,7 +18,7 @@ const { mockGetOrCreateTelemetryId, mockSetBridge } = vi.hoisted(() => ({
 vi.mock('../../../../lib/identity/telemetry-id.js', () => ({
   getOrCreateTelemetryId: mockGetOrCreateTelemetryId,
   onTelemetryIdChange: () => () => {},
-  trackTelemetrySend: <T>(send: Promise<T>) => send,
+  sendUnderTelemetryId: (_id: string, send: () => Promise<void>) => send(),
 }));
 
 vi.mock('../../index.js', () => ({

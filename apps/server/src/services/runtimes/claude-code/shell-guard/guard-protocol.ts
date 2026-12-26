@@ -6,7 +6,7 @@
 import type { HeldFolders } from '../folder-settings/dev-link-deny.js';
 import type { ShellCheckAnswer } from './shell-check.js';
 import { isShellWriteVerdict } from './verdict.js';
-import type { UnclearWhy } from './word-exactness.js';
+import { ENV_PARTS, type UnclearWhy } from './word-exactness.js';
 
 /** The reasons a child may give for `unclear`. */
 const UNCLEAR_WHYS: readonly UnclearWhy[] = [
@@ -80,6 +80,7 @@ export function answerFrom(message: unknown, id: number): ShellCheckAnswer | nul
     write: answer.write,
     reaches: answer.reaches,
     ...(why ? { why } : {}),
+    ...(ENV_PARTS.includes(answer.part as never) ? { part: answer.part } : {}),
     ...(ANSWER_ABOUTS.includes(answer.about as never) ? { about: answer.about } : {}),
   };
 }

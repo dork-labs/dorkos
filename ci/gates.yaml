@@ -313,7 +313,7 @@ gates:
   # --- queue-flake-rerun.yml ---
   - id: wf.queue-flake-rerun.rerun
     source: .github/workflows/queue-flake-rerun.yml
-    purpose: Never gates a merge. When a pull request's test run fails, runs from main and re-runs its failed jobs once per head, only when every failed job is a test shard, a codex-sandbox job failed at its binary-suite step, or the test fan-in, every failing test file the shard logs name is on main's ci/known-flakes.txt, and each failed codex-sandbox log holds a fixed-string signature from main's ci/known-job-flakes.txt; anything unreadable or unlisted stays red (DOR-5098). A 30-minute sweep applies the same verdict to open pull requests (not draft, fork or held) at their current head, at most 5 re-runs per sweep. Its own workflow token, actions write and pull requests read.
+    purpose: Never gates a merge. When a pull request's test run fails, runs from main and re-runs its failed jobs once per head, only when every failed job is a test shard, a codex-sandbox job failed at its binary-suite step, or the test fan-in, every failing test file the shard logs name is on main's ci/known-flakes.txt, and each failed codex-sandbox log holds a fixed-string signature from main's ci/known-job-flakes.txt; or, when the only loss is one test shard GitHub ended at its time limit after a checkout step of 180 seconds or more, re-runs that shard; anything unreadable or unlisted stays red (DOR-5098). A 30-minute sweep applies the same verdict to open pull requests (not draft, fork or held) at their current head, at most 5 re-runs per sweep. Its own workflow token, actions write and pull requests read.
 
   # --- queue-required-workflows-on-label.yml ---
   - id: wf.queue-required-workflows-on-label.rerun

@@ -57,7 +57,10 @@ import {
 } from '@dorkos/shared/telemetry-events';
 
 import { env } from '../../../env.js';
-import { getOrCreateTelemetryId, trackTelemetrySend } from '../../../lib/identity/telemetry-id.js';
+import {
+  getOrCreateTelemetryId,
+  sendUnderTelemetryId,
+} from '../../../lib/identity/telemetry-id.js';
 import { logger, logError } from '../../../lib/logger.js';
 import { getUserById } from '../../core/auth/index.js';
 
@@ -199,12 +202,12 @@ export async function sendFeedback(options: SendFeedbackOptions): Promise<{ ok: 
     fetchImpl,
   });
 
-  // Best-effort metrics continuity — fired for its side effect only. Its
-  // outcome (success, non-OK response, or thrown error) never changes the
-  // `ok` this function returns; the durable post above is the guarantee.
+  // Best-effort metrics continuity: its outcome never changes the `ok` this
+  // function returns; the durable post above is the guarantee.
   const metricsArgs = { submission, instanceId, dorkosVersion, identity, fetchImpl };
-  // Tracked, so a forget waits for it before asking dorkos.ai to delete.
-  await trackTelemetrySend(postMetricsFeedback({ ...metricsArgs, endpoint: metricsEndpoint }));
+  await sendUnderTelemetryId(instanceId, () =>
+    postMetricsFeedback({ ...metricsArgs, endpoint: metricsEndpoint })
+  );
 
   return { ok: durableOk };
 }

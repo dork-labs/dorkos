@@ -35,7 +35,7 @@ import { createErrorRateLimiter, type ErrorRateLimiter } from '@dorkos/shared/er
 import {
   getOrCreateTelemetryId,
   onTelemetryIdChange,
-  trackTelemetrySend,
+  sendUnderTelemetryId,
 } from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
@@ -191,8 +191,10 @@ export async function captureServerError(
   // Last, so only a report that would really send counts against the limit.
   if (!s.limiter.allow(event)) return;
   try {
-    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
-    await trackTelemetrySend(s.deliver('events', [event]));
+    // A forget waits for a send under way, and this waits for a forget that is asking.
+    await sendUnderTelemetryId(distinctId, async () => {
+      if (liveConsent(s)) await s.deliver('events', [event]);
+    });
   } catch {
     // Telemetry must never fail user operations.
   }

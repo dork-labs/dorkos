@@ -2,7 +2,8 @@
 # Fixture suite for scripts/flake-rerun.sh, which re-runs a pull request's
 # failed test shards once when every failure is on ci/known-flakes.txt, and a
 # failed codex-sandbox job once when its log holds a signature on
-# ci/known-job-flakes.txt (.github/workflows/queue-flake-rerun.yml).
+# ci/known-job-flakes.txt (.github/workflows/queue-flake-rerun.yml), and the one
+# shard that ran out of time behind a slow checkout.
 #
 # Both ways it can be wrong are pinned. Re-running when it should not hides a
 # real break behind a second roll of the dice, or re-runs a head twice.
@@ -380,6 +381,134 @@ d=$(codex_dir codex-head-rerun)
 edit "$d/head-runs.json" '.workflow_runs += [{id: 99, workflow_id: 55, head_sha: "'"$HEAD"'", run_attempt: 2}]'
 check 'codex-sandbox signature at a head already re-run: skip' 'SKIP head-already-rerun' "$(verdict "$d")"
 
+# --- checkout timeouts: one shard GitHub ended at its time limit --------------
+#
+# Shaped on run 51872268428 (#6258, 2026-12-26): the shard's checkout took 548
+# seconds, the job was `cancelled` at 45 minutes, the fan-in failed over it and
+# the run's own conclusion was `cancelled`.
+
+timeout_jobs_json() {
+  jq -n '{total_count: 5, jobs: [
+    {id: 1, name: "test-shard-count", conclusion: "success", steps: []},
+    {id: 2, name: "test-shard (5/6)", conclusion: "success", steps: []},
+    {id: 30, name: "test-shard (4/6)", conclusion: "cancelled", steps: [
+      {name: "Set up job", status: "completed", conclusion: "success",
+       started_at: "2026-12-26T00:41:12Z", completed_at: "2026-12-26T00:41:13Z"},
+      {name: "Run actions/checkout@v7", status: "completed", conclusion: "success",
+       started_at: "2026-12-26T00:41:13Z", completed_at: "2026-12-26T00:50:21Z"},
+      {name: "Run the affected packages'"'"' test suites (shard 4/6)", status: "completed", conclusion: "success",
+       started_at: "2026-12-26T00:50:52Z", completed_at: "2026-12-26T01:26:11Z"},
+      {name: "Post Run actions/checkout@v7", status: "completed", conclusion: "success",
+       started_at: "2026-12-26T01:26:11Z", completed_at: "2026-12-26T01:26:11Z"}]},
+    {id: 4, name: "community-pg", conclusion: "skipped", steps: []},
+    {id: 9, name: "test", conclusion: "failure", steps: [
+      {name: "Require the shard plan green", conclusion: "success"},
+      {name: "Require all shards green", conclusion: "failure"}]}
+  ]}'
+}
+timeout_note() {
+  jq -n '[{path: ".github", annotation_level: "failure", title: "",
+    message: "The job has exceeded the maximum execution time of 45m0s"}]'
+}
+timeout_dir() {
+  local d
+  d=$(case_dir "$1")
+  edit "$d/run.json" '.conclusion = "cancelled"'
+  timeout_jobs_json >"$d/jobs.json"
+  rm -f "$d/logs/3.log"
+  timeout_note >"$d/annotations.json"
+  echo "$d"
+}
+SHARD='(.jobs[] | select(.id == 30))'
+CHECKOUT="($SHARD | .steps[1])"
+
+d=$(timeout_dir timeout-rerun)
+check 'timeout: one shard timed out behind a slow checkout: re-run' 'RERUN checkout-timeout' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-run-failed)
+edit "$d/run.json" '.conclusion = "failure"'
+check 'timeout: the same jobs under a run GitHub calls failed: re-run' 'RERUN checkout-timeout' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-in-checkout)
+edit "$d/jobs.json" "$CHECKOUT"' |= (.conclusion = "cancelled" | .completed_at = "2026-12-26T01:26:11Z") | '"$SHARD"'.steps |= .[:2]'
+check 'timeout: the checkout never finished on its own: re-run' 'RERUN checkout-timeout' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-by-hand)
+echo '[]' >"$d/annotations.json"
+check 'timeout: cancelled by hand, no annotation: skip' 'SKIP not-timed-out' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-other-note)
+edit "$d/annotations.json" '.[0].message = "The operation was canceled."'
+check 'timeout: only some other annotation: skip' 'SKIP not-timed-out' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-notice)
+edit "$d/annotations.json" '.[0].annotation_level = "notice"'
+check 'timeout: the words in a notice are not GitHub'"'"'s failure: skip' 'SKIP not-timed-out' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-notes-unreadable)
+echo 'HTTP 502' >"$d/annotations.json"
+check 'timeout: unreadable annotations: skip' 'SKIP unreadable-annotations' "$(verdict "$d")"
+rm -f "$d/annotations.json"
+check 'timeout: no annotations at all: skip' 'SKIP unreadable-annotations' "$(verdict "$d")"
+echo '{"message": "Not Found"}' >"$d/annotations.json"
+check 'timeout: an error body for annotations: skip' 'SKIP unreadable-annotations' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-normal-checkout)
+edit "$d/jobs.json" "$CHECKOUT"'.completed_at = "2026-12-26T00:41:25Z"'
+check 'timeout: a normal checkout, so the tests were slow: skip' 'SKIP checkout-normal' "$(verdict "$d")"
+edit "$d/jobs.json" "$CHECKOUT"'.completed_at = "2026-12-26T00:44:12Z"'
+check 'timeout: a 179-second checkout: skip' 'SKIP checkout-normal' "$(verdict "$d")"
+edit "$d/jobs.json" "$CHECKOUT"'.completed_at = "2026-12-26T00:44:13Z"'
+check 'timeout: a 180-second checkout: re-run' 'RERUN checkout-timeout' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-checkout-open)
+edit "$d/jobs.json" "$CHECKOUT"' |= (.status = "in_progress" | .completed_at = null)'
+check 'timeout: a checkout step with no end: skip' 'SKIP unreadable-checkout' "$(verdict "$d")"
+edit "$d/jobs.json" "$SHARD"'.steps |= [.[] | select(.name | startswith("Run actions/checkout") | not)]'
+check 'timeout: no checkout step: skip' 'SKIP unreadable-checkout' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-two-shards)
+# shellcheck disable=SC2016  # $s is a jq variable
+edit "$d/jobs.json" "$SHARD"' as $s | .total_count = 6 | .jobs += [$s | .id = 31 | .name = "test-shard (3/6)"]'
+check 'timeout: two cancelled shards: skip' 'SKIP job-cancelled' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-and-failed-shard)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 2)) |= (.conclusion = "failure" | .steps = [
+  {name: "Run the affected packages'"'"' test suites (shard 5/6)", conclusion: "failure"}])'
+check 'timeout: another shard really failed: skip' 'SKIP job-cancelled' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-other-job)
+edit "$d/jobs.json" "$SHARD"'.name = "test-binary"'
+check 'timeout: the cancelled job is not a shard: skip' 'SKIP job-cancelled' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-and-other-job)
+edit "$d/jobs.json" '.total_count = 6 | .jobs += [{id: 6, name: "test-binary", conclusion: "cancelled", steps: []}]'
+check 'timeout: another job was cancelled beside the shard: skip' 'SKIP job-cancelled' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-shard-step-failed)
+edit "$d/jobs.json" "$SHARD"'.steps[2].conclusion = "failure"'
+check 'timeout: the shard'"'"'s own tests had failed: skip' 'SKIP other-step-failed' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-fanin-step)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 9) | .steps[0].conclusion) = "failure"'
+check 'timeout: the fan-in failed at another step too: skip' 'SKIP job-cancelled' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-fanin-cancelled)
+edit "$d/jobs.json" '(.jobs[] | select(.id == 9) | .conclusion) = "cancelled"'
+check 'timeout: the fan-in was cancelled too: skip' 'SKIP job-cancelled' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-attempt-2)
+edit "$d/run.json" '.run_attempt = 2'
+check 'timeout: a second attempt: skip' 'SKIP already-rerun' "$(verdict "$d")"
+
+d=$(timeout_dir timeout-head-rerun)
+edit "$d/head-runs.json" '.workflow_runs += [{id: 99, workflow_id: 55, head_sha: "'"$HEAD"'", run_attempt: 2}]'
+check 'timeout: a head already re-run: skip' 'SKIP head-already-rerun' "$(verdict "$d")"
+
+d=$(case_dir cancelled-run-flake)
+edit "$d/run.json" '.conclusion = "cancelled"'
+check 'a listed flake in a cancelled run with no cancelled job: skip' 'SKIP run-cancelled' "$(verdict "$d")"
+
 # --- the run, the head and the pull request ----------------------------------
 
 d=$(case_dir attempt-2)
@@ -493,6 +622,7 @@ case $path in
   */actions/workflows/55/runs*) f=head-runs.json ;;
   */pulls/7) f=pr.json ;;
   */actions/jobs/*/logs) f=logs/${path%/logs}; f=logs/${f##*/}.log ;;
+  */check-runs/30/annotations*) f=annotations.json ;;
   *) exit 1 ;;
 esac
 [ -f "$GH_FIX/$f" ] || exit 1
@@ -570,6 +700,29 @@ codex_log | grep -vF "$SIG" >"$d/logs/20.log"
 live "$d" 101
 check 'live: codex-sandbox with no listed signature is not re-run' 0 "$(posts "$d")"
 
+d=$(timeout_dir live-timeout)
+live "$d" 101
+check 'live: a checkout timeout re-runs that one job, nothing else' \
+  'api -X POST repos/acme/widgets/actions/jobs/30/rerun' "$(grep '^api -X POST' "$d/calls")"
+check 'live: and it says why' yes "$(has "$out" 'verdict=RERUN reason=checkout-timeout')"
+check 'live: in the usual words' yes "$(has "$out" "flake-rerun run=101 head=$HEAD rerun requested")"
+check 'live: and reads no log' no "$(has "$(cat "$d/calls")" '/logs')"
+
+d=$(timeout_dir live-timeout-dry)
+live "$d" 101 --dry-run
+check 'live: a checkout timeout in a dry run re-runs nothing' 0 "$(posts "$d")"
+
+d=$(timeout_dir live-timeout-unreadable)
+rm -f "$d/annotations.json"
+live "$d" 101
+check 'live: annotations GitHub refuses: skip' yes "$(has "$out" 'verdict=SKIP reason=unreadable-annotations')"
+check 'live: and not re-run' 0 "$(posts "$d")"
+
+d=$(timeout_dir live-timeout-raced)
+jq '.run_attempt = 2' "$d/run.json" >"$d/run.json.later"
+live "$d" 101
+check 'live: a checkout timeout re-run by someone else since the reads: left alone' 0 "$(posts "$d")"
+
 d=$(case_dir live-down)
 rm -f "$d/run.json" "$d/jobs.json"
 live "$d" 101
@@ -611,6 +764,7 @@ case $path in
   */actions/runs/*/jobs*) id=${path%/jobs*}; f=jobs/${id##*/}.json ;;
   */actions/runs/*) f=runs/${path##*/}.json ;;
   */actions/jobs/*/logs) id=${path%/logs}; f=logs/${id##*/}.log ;;
+  */check-runs/*/annotations*) id=${path%/annotations*}; f=notes/${id##*/}.json ;;
   *) exit 1 ;;
 esac
 [ -f "$GH_FIX/$f" ] || exit 1
@@ -742,6 +896,25 @@ check 'event leg: a run the sweep re-ran is not re-run again' yes "$(has "$out" 
 out=$(env GH="$sweep_stub" GH_FIX="$d" REPO=acme/widgets FLAKES="$d/known-flakes.txt" bash "$SCRIPT" run 72 2>&1)
 check 'event leg: another run at a head the sweep re-ran is not re-run' yes "$(has "$out" 'verdict=SKIP reason=head-already-rerun')"
 check 'event leg: neither posted' '' "$(posted "$d")"
+
+# Cancelled runs are the sweep's too: PR 61 timed out behind a slow checkout, PR
+# 62 was cancelled by hand, PR 63 timed out minutes ago.
+d=$(sweep_dir sweep-timeout)
+mkdir -p "$d/notes"
+for n in 61 62 63; do
+  add_pr "$d" "$n" "$(h "$n")"
+  add_run "$d" "${n}1" "$n" "$(h "$n")" 1 cancelled completed \
+    "$([ "$n" = 63 ] && echo 2026-12-23T17:55:00Z || echo "$SETTLED")"
+  timeout_jobs_json | jq --argjson s "${n}30" '(.jobs[] | select(.id == 30) | .id) = $s' >"$d/jobs/${n}1.json"
+  timeout_note >"$d/notes/${n}30.json"
+done
+echo '[]' >"$d/notes/6230.json"
+sweep "$d"
+check 'sweep: a cancelled run that timed out behind its checkout is picked up, once' \
+  'api -X POST repos/acme/widgets/actions/jobs/6130/rerun' "$(grep '^api -X POST' "$d/calls")"
+check 'sweep: a run cancelled by hand is left alone' not-timed-out "$(reason_for 62)"
+check 'sweep: a fresh cancelled run is the event leg'"'"'s' too-fresh "$(reason_for 63)"
+check 'sweep: it counts as one re-run' yes "$(has "$out" 'flake-rerun sweep open=3 judged=2 rerun=1 dry=false')"
 
 d=$(sweep_dir sweep-cap)
 for n in 23 21 22; do

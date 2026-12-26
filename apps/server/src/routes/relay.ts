@@ -192,7 +192,7 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
 
   // --- Adapter Management Routes ---
   if (adapterManager) {
-    router.route('/', createAdapterRoutes({ adapterManager, activity: deps.activity }));
+    router.route('/', createAdapterRoutes({ adapterManager }));
   }
 
   return router;

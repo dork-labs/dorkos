@@ -27,6 +27,20 @@ const { composeRegistry } = await import('../../capabilities/registry.js');
 const { relaySettingsAgentToolsDomain } =
   await import('../../../relay/agent-tools/relay-settings-capabilities.js');
 
+/** Relay's connection and dead letter writes, each with input its schema takes. */
+const RELAY_WRITES: [string, Record<string, unknown>][] = [
+  ['relay.test_connection', { type: 'webhook', config: {} }],
+  ['relay.add_connection', { type: 'webhook', id: 'c-1', config: {} }],
+  ['relay.save_connection', { id: 'c-1', config: {} }],
+  ['relay.confirm_connection_settings', { id: 'c-1', fingerprint: 'fp' }],
+  ['relay.unconfirm_connection_settings', { id: 'c-1' }],
+  ['relay.turn_on_connection', { id: 'c-1' }],
+  ['relay.turn_off_connection', { id: 'c-1' }],
+  ['relay.reload_connections', {}],
+  ['relay.remove_connection', { id: 'c-1' }],
+  ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
+];
+
 /** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */
 function everyAction() {
   // By the id the gate decides each as: a moved tool keeps its old name (C9a).
@@ -183,7 +197,7 @@ describe('the gates that run actions', () => {
   // The A1 train's doors (DOR-4978): the invoke route is open on an agent computer, so the
   // waiting-chats answers and the mini app rescans are named by their own ids. The code
   // AGENT_COMPUTER_HUB_OWNED is the HTTP gate's; here it is the same unapprovable refusal.
-  it.each([
+  it.each<[string, Record<string, unknown>, string]>([
     // Sending to an agent and taking back its run (DOR-5319).
     ['agent.send', { to: '01JZAGENTAAA0000000000000A', words: 'Made up.' }, 'agent messages'],
     ['runs.halt', { runId: '01JZRVNMADEVP0000000000000' }, 'runs'],
@@ -196,6 +210,12 @@ describe('the gates that run actions', () => {
     // Changing and widening a chat route (A1 ruling R6): the hub's connections.
     ['relay.update_binding', { id: 'b-1', label: 'Renamed' }, 'connections'],
     ['relay.widen_binding', { bindingId: 'b-1', canInitiate: true }, 'connections'],
+    // Relay's connection and dead letter writes.
+    ...RELAY_WRITES.map(([id, input]): [string, Record<string, unknown>, string] => [
+      id,
+      input,
+      'connections',
+    ]),
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {

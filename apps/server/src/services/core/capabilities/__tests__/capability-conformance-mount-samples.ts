@@ -95,5 +95,9 @@ export function conformanceMountMoveSamples(
     'agent.send': { to: '01J0000000000000000000000A', words: 'A probe.' },
     'runs.get': { runId: '01J0000000000000000000000A' },
     'runs.halt': { runId: '01J0000000000000000000000A' },
+    // Testing, adding and saving a chat connection (DOR-4978).
+    'relay.test_connection': { type: 'webhook', config: {} },
+    'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
+    'relay.save_connection': { id: 'conformance-connection', config: {} },
   };
 }

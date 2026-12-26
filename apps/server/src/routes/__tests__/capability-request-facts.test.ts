@@ -94,6 +94,7 @@ describe('context.request', () => {
       'notAnAgentCaller',
       'ownerOrNoAccount',
       'ownerProven',
+      'personAtThisComputer',
       'personOnRestPath',
       'trustedOrigin',
     ]);
@@ -116,6 +117,43 @@ describe('context.request', () => {
     });
     expect(await read({})).toEqual({ agentBar: true, owner: true });
   });
+
+  it('counts only the person at this computer as personAtThisComputer, on both doors, with no owner yet (DOR-4978)', async () => {
+    const registry = composeRegistry([probeDomain], { logger: noopLogger });
+    const asks = async (headers: Record<string, string>, before?: MiddlewareHandler<ApiEnv>) => {
+      const server = fixtureTarget.mount(
+        honoGroupListener(
+          [
+            capabilityGroup(probeDomain),
+            { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+          ],
+          before ? { before } : {}
+        )
+      );
+      const answers: boolean[] = [];
+      for (const call of [
+        () => request(server).get('/api/probe-echo'),
+        () => request(server).post('/api/capabilities/probe.echo/invoke').send({}),
+      ]) {
+        seen = undefined;
+        await call().set(headers).expect(200);
+        answers.push(seen!.request!.personAtThisComputer);
+      }
+      return answers;
+    };
+    const fromNetwork: MiddlewareHandler<ApiEnv> = async (c, next) => {
+      markIngress(c.env.incoming, 'lan');
+      await next();
+    };
+    expect(await asks({})).toEqual([true, true]);
+    expect(await asks({ 'X-DorkOS-Agent': 'made-up-token' })).toEqual([false, false]);
+    expect(await asks({ Authorization: 'Bearer authorization-secret-value' })).toEqual([
+      false,
+      false,
+    ]);
+    expect(await asks({}, fromNetwork)).toEqual([false, false]);
+  });
+
   it('takes the front-door and agent-bar answers from the server’s own gate, never a header (DOR-4978)', async () => {
     // Headers a caller could forge to claim the other place, or a session. (A forged
     // Origin or session cookie is refused before any capability runs, so neither is here.)
