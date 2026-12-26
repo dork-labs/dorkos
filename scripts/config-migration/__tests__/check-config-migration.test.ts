@@ -53,7 +53,7 @@ describe('checkConfigMigration', () => {
       released: '0.20.0',
       baseWaivers: entry.baseWaivers ?? [],
       headWaivers: entry.headWaivers ?? [],
-      releases: entry.releases?.map(
+      releases: (entry.releases ?? []).map(
         (edits) =>
           Object.fromEntries(
             Object.entries({ ...BASE, ...edits }).filter(([, signature]) => signature !== null)
