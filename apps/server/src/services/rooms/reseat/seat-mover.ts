@@ -425,12 +425,12 @@ export class RoomSeatMover {
    * (Security Must 6) and the seat it held (DOR-3720).
    *
    * @param seat - The seat, as it was before the move.
-   * @param entryId - The message the turn answers.
+   * @param entryId - The message the turn answers, or `null` for a side turn, which answers none.
    * @param move - The chats and accounts.
    */
   noteContinued(
     seat: Pick<Seat, 'roomId' | 'authorId'>,
-    entryId: string,
+    entryId: string | null,
     move: {
       fromChat: string;
       toChat: string;
@@ -438,7 +438,7 @@ export class RoomSeatMover {
       to: { id: string; label: string | null };
     }
   ): void {
-    this.noteMoved(seat, entryId);
+    if (entryId !== null) this.noteMoved(seat, entryId);
     this.recordSeatMove(move.fromChat, seat);
     this.deps.recordActivity({
       trigger: 'account',

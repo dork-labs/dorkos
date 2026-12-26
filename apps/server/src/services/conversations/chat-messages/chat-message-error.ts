@@ -12,6 +12,7 @@ export class ChatMessageError extends Error {
    *
    * @param code - A stable code.
    * @param message - A plain sentence for the calling agent.
+   * @param why - `chat_moved` when the chat went on in one the message can't reach: nothing started.
    */
   constructor(
     readonly code:
@@ -22,7 +23,8 @@ export class ChatMessageError extends Error {
       | 'NOT_READABLE'
       | 'INVALID_INPUT'
       | 'UNAVAILABLE',
-    message: string
+    message: string,
+    readonly why?: 'chat_moved'
   ) {
     super(message);
     this.name = 'ChatMessageError';

@@ -44,7 +44,7 @@ export function reportSeatScope(
 ): ReportSeatScope {
   const ledger = new RoomSessionLedger(db);
   const binding = ledger.bindingForSession(sessionId);
-  const moved = binding ? undefined : ledger.seatMovedFrom(sessionId);
+  const moved = binding ? undefined : ledger.reportSeatMovedFrom(sessionId);
   const seat = binding ?? moved;
   if (!seat) return null;
   // Started after the move, or at an unknown time: the reopened old chat's own work, not the seat's.

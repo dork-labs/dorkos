@@ -81,6 +81,19 @@ export interface SeatOf {
   authorId: string;
 }
 
+/** A seat a session answers for, with when the seat moved off it when it is a former one. */
+interface ResolvedSeat {
+  seat: SeatOf;
+  movedAt?: number;
+}
+
+/** The seat, when work started at `at` is its own: always for one held now (DOR-3753). */
+function seatAt(resolved: ResolvedSeat | null, at: number | undefined): SeatOf | null {
+  if (resolved === null) return null;
+  const { seat, movedAt } = resolved;
+  return movedAt === undefined || spinOffPredatesMove(at, movedAt) ? seat : null;
+}
+
 /** Spin-off reports into room seats, for one room service. */
 export class RoomSeatReports {
   /** Each seat's queue, so two reports to one seat run one after the other. */
@@ -103,14 +116,15 @@ export class RoomSeatReports {
   /**
    * The room and agent `sessionId` is the seat of, or null when it is no room's seat: the session
    * the room keeps for that agent, the one a live turn there runs on, or one that held the seat
-   * before it moved to another session (DOR-3720). A session the seat moved off answers here, but
+   * before it moved to another session (DOR-3720), also when only the chat's account moves say
+   * where it went (DOR-5677). A session the seat moved off answers here, but
    * {@link RoomSeatReports.deliver} takes a report through it only from a spin-off started at or
    * before the move (DOR-3753), and it holds no seat now ({@link RoomSeatReports.holdsSeat}).
    *
    * @param sessionId - The chat.
    */
   seatOf(sessionId: string): SeatOf | null {
-    return this.resolveSeat(sessionId)?.seat ?? null;
+    return this.resolveReportSeat(sessionId)?.seat ?? null;
   }
 
   /**
@@ -129,35 +143,46 @@ export class RoomSeatReports {
   /**
    * The seat `sessionId` spoke for at `at` (epoch ms): the seat it holds now, or one it held
    * before the seat moved, when `at` is at or before the move (DOR-3753). Null otherwise, and for
-   * a former seat when `at` is unknown. What a spin-off's report and a schedule's notice ask.
+   * a former seat when `at` is unknown. What a schedule's notice asks.
    *
    * @param sessionId - The chat.
    * @param at - When the work it speaks for started, or undefined when unknown.
    */
   seatAsOf(sessionId: string, at: number | undefined): SeatOf | null {
-    const resolved = this.resolveSeat(sessionId);
-    if (resolved === null) return null;
-    const { seat, movedAt } = resolved;
-    return movedAt === undefined || spinOffPredatesMove(at, movedAt) ? seat : null;
+    return seatAt(this.resolveSeat(sessionId), at);
   }
 
-  /** {@link seatOf}, with when the seat moved off `sessionId` when it is a former seat. */
-  private resolveSeat(sessionId: string): { seat: SeatOf; movedAt?: number } | null {
+  /** The seat `sessionId` holds now, or held before a recorded move, with when it moved. */
+  private resolveSeat(sessionId: string): ResolvedSeat | null {
+    return (
+      this.currentSeat(sessionId) ??
+      this.standing(this.core.store.sessionLedger.seatMovedFrom(sessionId))
+    );
+  }
+
+  /** {@link resolveSeat} for a spin-off's report, which follows the chat's account moves too. */
+  private resolveReportSeat(sessionId: string): ResolvedSeat | null {
+    return (
+      this.currentSeat(sessionId) ??
+      this.standing(this.core.store.sessionLedger.reportSeatMovedFrom(sessionId))
+    );
+  }
+
+  /** The seat `sessionId` holds now, by the room's own record or by a live turn. */
+  private currentSeat(sessionId: string): ResolvedSeat | null {
     const binding = this.core.store.sessionLedger.bindingForSession(sessionId);
     if (binding) return { seat: { roomId: binding.roomId, authorId: binding.authorId } };
     const claim = [...this.core.triggers.claimed.values()].find((c) => c.sessionId === sessionId);
-    if (claim) return { seat: { roomId: claim.roomId, authorId: claim.authorId } };
-    return this.seatMovedFrom(sessionId);
+    return claim ? { seat: { roomId: claim.roomId, authorId: claim.authorId } } : null;
   }
 
   /**
-   * The seat a session held before it moved, while that seat still stands: the room is live and
+   * A seat a session held before it moved, while that seat still stands: the room is live and
    * the agent has been in it since the move. One that left and came back holds a new seat, and
    * this session never held it. The agent's turn runs on the seat's session as it is now, so
    * however many moves came after, one row answers and nothing is walked.
    */
-  private seatMovedFrom(sessionId: string): { seat: SeatOf; movedAt: number } | null {
-    const moved = this.core.store.sessionLedger.seatMovedFrom(sessionId);
+  private standing(moved: (SeatOf & { movedAt: number }) | undefined): ResolvedSeat | null {
     if (!moved) return null;
     const { movedAt, ...seat } = moved;
     const room = this.core.store.getRoom(seat.roomId);
@@ -180,7 +205,7 @@ export class RoomSeatReports {
   deliver(seatSessionId: string, report: SeatReport, onSettled?: (ran: boolean) => void): boolean {
     if (this.stopped) return false;
     // A former seat speaks only for spin-offs it started while it held the seat (DOR-3753).
-    const seat = this.seatAsOf(seatSessionId, report.startedAt);
+    const seat = seatAt(this.resolveReportSeat(seatSessionId), report.startedAt);
     if (seat === null) return false;
     // A seat starts spin-offs as its own agent; a report from any other agent is not one.
     if (this.core.authors.getById(seat.authorId)?.naturalKey !== report.fromAgentPath) return false;
@@ -225,6 +250,8 @@ export class RoomSeatReports {
           entry: latest ?? roomStartAnchor(room, seat.authorId),
           authorId: seat.authorId,
           prompt: seatReportPrompt(report),
+          // Handled the way a hand-off's words are.
+          untrustedText: true,
           carried: withRoomMarks(this.core, seat.authorId, carried, room, latest),
           beforeRun: () => {
             const currentRoom = this.core.store.getRoom(seat.roomId);

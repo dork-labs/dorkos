@@ -673,7 +673,12 @@ export class RoomNoticeLog {
       if (!written) keyed.failed?.();
       return written;
     }
-    return this.write(room.id, body, about, { cascade: { root: room.id, depth: 0 } });
+    const written = this.write(room.id, body, about, {
+      cascade: { root: room.id, depth: 0 },
+      ...(keyed.sourceKey !== undefined ? { sourceKey: keyed.sourceKey } : {}),
+    });
+    if (!written) keyed.failed?.();
+    return written;
   }
 
   /**

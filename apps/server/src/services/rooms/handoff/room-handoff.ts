@@ -65,6 +65,7 @@ import { agentKey } from '../room-claims.js';
 import { nameForAgents } from '../room-context.js';
 import { RoomError } from '../room-errors.js';
 import type { AsideResult } from '../room-trigger/aside.js';
+import { followSeats } from './handoff-seat-follow.js';
 import { roomStartAnchor } from '../room-trigger/room-start-anchor.js';
 import type { RoomCore } from '../service/room-core.js';
 import type { RoomSharedFrom } from '@dorkos/shared/room-schemas';
@@ -124,6 +125,7 @@ export class RoomHandoffs {
     private readonly standIn: SeatStandInPort
   ) {
     this.reports = new RoomSeatReports(core);
+    followSeats(core, this.owned);
     this.queue = new HandoffQueue({
       run: (handoff) => this.run(handoff),
       expired: (handoff) => this.decline(handoff, WAIT_EXPIRED),

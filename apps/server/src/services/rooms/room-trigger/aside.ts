@@ -25,6 +25,7 @@ import { env } from '../../../env.js';
 import { roomLaunchStepFor } from '../repo/room-launch-step.js';
 import type { ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
 import { pendingSeatLaunch, settleSeatLaunch } from './reseat.js';
+import { followTurnChat, noteTurnChat, type SeatedTurn } from './turn-seat.js';
 import type { TurnFailure } from '../turn-guards/turn-waits.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
@@ -282,6 +283,14 @@ export async function runAsideInDispatch(
       turnContext.context,
       authorId
     );
+    // It answers no message: `entry` is only the room's newest post, so a move is not counted
+    // against it and its line goes at the room's top level.
+    const seated: SeatedTurn = {
+      room,
+      entry: null,
+      agent: { authorId, displayName },
+      fromSessionId: input.sessionId,
+    };
     const request: RoomTurnRequest = {
       room,
       authorId,
@@ -314,7 +323,7 @@ export async function runAsideInDispatch(
       // An aside turn holds a real claim, so it reports what it is doing like
       // any other turn.
       onActivity: (activity) => self.noteActivity(key, activity),
-      onSessionBound: (id) => self.noteSessionBound(room.id, authorId, id),
+      onSessionBound: (id, continued) => noteTurnChat(self, seated, id, continued),
     };
     // Read marks again after the runtime settles: tool-read provenance can arrive mid-turn.
     const replyProvenance = (): Pick<AsideResult, 'replyOutsider'> =>
@@ -342,9 +351,8 @@ export async function runAsideInDispatch(
     if (input.onStarted?.() === false) return refusedAside('gone');
     const result = await self.deps.runner.run(request);
     if (result.unanswered !== 'busy') settleSeatLaunch(self, room.id, authorId, input.sessionId);
-    if (result.sessionId !== input.sessionId) {
-      self.deps.store.rebindRoomSession(room.id, authorId, result.sessionId);
-    }
+    // Before the halt check below, or reports to a chat the seat left find no seat.
+    followTurnChat(self, seated, result);
     // **An offer somebody stopped is not made**, and this is asked BEFORE the
     // late wait for the same reason `runOne` asks before arming `deliverLate`:
     // an offer nobody will hear must not hold a claim, and an agent reading as

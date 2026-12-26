@@ -137,20 +137,20 @@ export function announceMove(
  * are named only when the room has nobody from outside (Security Must 7).
  *
  * @param room - The room.
- * @param entry - The message the turn answers.
+ * @param entry - The message the turn answers, or `null` for a side turn, which answers none.
  * @param agent - The agent whose seat moved.
  * @param continued - Where the turn's work went on, from the hand-over.
  */
 export function announceContinued(
   self: RoomTriggerDispatcher,
   room: Room,
-  entry: RoomEntry,
+  entry: RoomEntry | null,
   agent: { authorId: string; displayName: string },
   continued: NonNullable<RoomTurnResult['continued']>
 ): void {
   self.deps
     .seatMover?.()
-    ?.noteContinued({ roomId: room.id, authorId: agent.authorId }, entry.id, continued);
+    ?.noteContinued({ roomId: room.id, authorId: agent.authorId }, entry?.id ?? null, continued);
   const from = continued.from.label ?? continued.from.id;
   const to = continued.to.label ?? continued.to.id;
   const reason =

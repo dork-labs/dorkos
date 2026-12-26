@@ -25,7 +25,18 @@
  *
  * @module server/services/rooms/session-bindings/room-session-ledger
  */
-import { roomSeatMoves, roomSessions, roomSessionRetirements, eq, lt, type Db } from '@dorkos/db';
+import {
+  and,
+  chatLinks,
+  desc,
+  eq,
+  lt,
+  roomSeatMoves,
+  roomSessions,
+  roomSessionRetirements,
+  type Db,
+} from '@dorkos/db';
+import { MOVED_CHAT_MAX_HOPS } from '@dorkos/shared/turn-account';
 import { logger } from '../../../lib/logger.js';
 
 /** One `(room, agent) → session` binding, as the convergence paths read it. */
@@ -256,6 +267,74 @@ export class RoomSessionLedger {
       .from(roomSeatMoves)
       .where(eq(roomSeatMoves.fromSessionId, sessionId))
       .get();
+  }
+
+  /**
+   * The seat a spin-off's report to `sessionId` follows: the one {@link seatMovedFrom} recorded, or
+   * the one the chat's automatic account moves lead to when no move was recorded (DOR-5677).
+   *
+   * Only for reports. Anything else asking whose seat a chat held asks {@link seatMovedFrom}.
+   *
+   * @param sessionId - The chat the report is for, which holds no seat now.
+   * @returns The room, the agent's author id, and when the work left this chat (epoch ms).
+   */
+  reportSeatMovedFrom(
+    sessionId: string
+  ): { roomId: string; authorId: string; movedAt: number } | undefined {
+    return this.seatMovedFrom(sessionId) ?? this.linkedSeat(sessionId);
+  }
+
+  /**
+   * The seat a chat's `account_out` links lead to. The walk stops at the first chat that holds a
+   * seat or has a recorded move; a loop, or more than {@link MOVED_CHAT_MAX_HOPS} links, is no seat.
+   *
+   * The seat counts only when its row is at least as old as the first link, the one that left this
+   * chat: a seat made later was never this chat's, even when it now sits on a chat the links reach.
+   * That first link is also when the work left, so a spin-off started after it is not the seat's.
+   */
+  private linkedSeat(
+    sessionId: string
+  ): { roomId: string; authorId: string; movedAt: number } | undefined {
+    const passed = new Set([sessionId]);
+    let at = sessionId;
+    let leftAt: number | undefined;
+    for (let hop = 0; hop < MOVED_CHAT_MAX_HOPS; hop += 1) {
+      const link = this.db
+        .select({ to: chatLinks.toSessionId, createdAt: chatLinks.createdAt })
+        .from(chatLinks)
+        .where(and(eq(chatLinks.fromSessionId, at), eq(chatLinks.why, 'account_out')))
+        .orderBy(desc(chatLinks.createdAt))
+        .limit(1)
+        .get();
+      if (link === undefined || passed.has(link.to)) return undefined;
+      leftAt ??= Date.parse(link.createdAt);
+      const seat = this.bindingForSession(link.to) ?? this.seatMovedFrom(link.to);
+      if (seat !== undefined) {
+        const { roomId, authorId } = seat;
+        const madeAt = this.seatMadeAt(roomId, authorId);
+        return madeAt !== undefined && madeAt <= leftAt
+          ? { roomId, authorId, movedAt: leftAt }
+          : undefined;
+      }
+      passed.add(link.to);
+      at = link.to;
+    }
+    return undefined;
+  }
+
+  /**
+   * When an agent's seat in a room was made, whichever chat it is on now (epoch ms).
+   *
+   * @param roomId - The room.
+   * @param authorId - The agent whose seat it is.
+   */
+  seatMadeAt(roomId: string, authorId: string): number | undefined {
+    const row = this.db
+      .select({ createdAt: roomSessions.createdAt })
+      .from(roomSessions)
+      .where(and(eq(roomSessions.roomId, roomId), eq(roomSessions.authorId, authorId)))
+      .get();
+    return row && Date.parse(row.createdAt);
   }
 
   /**

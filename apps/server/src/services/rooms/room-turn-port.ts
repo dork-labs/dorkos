@@ -298,8 +298,10 @@ export interface RoomTurnRequest {
    * a tool post then carries none rather than carrying a wrong one.
    *
    * @param sessionId - The canonical session this turn is running on.
+   * @param continued - Where the turn's work came from, when it went on in a new chat: the room
+   *   moves the seat there now, so what that chat starts mid-turn reports to it (DOR-5677).
    */
-  onSessionBound(sessionId: string): void;
+  onSessionBound(sessionId: string, continued?: RoomTurnResult['continued']): void;
   /**
    * The run this turn is, when the run record already holds it: a trigger's
    * waiting run, let go by the turn port (T10b). Absent, the runner mints one.
