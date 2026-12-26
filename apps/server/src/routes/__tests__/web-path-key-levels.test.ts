@@ -157,7 +157,7 @@ describe('a key on a capability’s own web path', () => {
 
   it('is not refused for its level by an action with an answer of its own', async () => {
     keyAt('Read only');
-    for (const id of answered('own', 'reads', 'narrows', 'records')) {
+    for (const id of answered('own', 'reads', 'records')) {
       expect((await call(id)).text, id).not.toContain('This key is Read only');
     }
   });

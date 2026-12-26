@@ -138632,7 +138632,7 @@
           "Tunnel"
         ],
         "summary": "Turn off your own tunnel",
-        "description": "**Preview.** This operation may change in any release.\n\nStops your own tunnel and saves it as off. It never touches DorkOS managed remote access, which has its own close. Any caller may turn it off: stopping only narrows who can reach this computer.",
+        "description": "**Preview.** This operation may change in any release.\n\nStops your own tunnel and saves it as off. It never touches DorkOS managed remote access, which has its own close. A person or an agent may turn it off at any time; an API key may by its level.",
         "responses": {
           "200": {
             "description": "Turn off your own tunnel result",

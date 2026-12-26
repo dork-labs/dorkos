@@ -2,8 +2,8 @@
  * The two front-door closes on the capability mount (DOR-4978): closing managed remote access
  * (`remote-access.close`, `POST /api/remote-access/closures`) and turning off the person's own
  * tunnel (`tunnel.close_tunnel`, `DELETE /api/tunnel`). Each only narrows who can reach this
- * computer, so neither runs a bar (DOR-574): every caller the login gate lets in gets the hand
- * route's answer, the same on the REST path and on `POST /api/capabilities/{id}/invoke`. A network
+ * computer, so neither runs a bar (DOR-574): every person and agent the login gate lets in gets
+ * the hand route's answer, and an API key is held to its level, the same on the REST path and on `POST /api/capabilities/{id}/invoke`. A network
  * sign-in is refused on both doors alike, and the central list refuses the REST path first.
  *
  * Real auth over a test database and a real config file, no mocks of our own: an owner is a row in
@@ -18,10 +18,12 @@ import { Hono } from 'hono';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { user as userTable } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
+import { PROGRAM_LEVELS, type ProgramLevelName } from '@dorkos/shared/program-schemas';
 import type { RemoteAccessReport } from '@dorkos/shared/types';
 
 import type { ApiEnv } from '../../http/api-chain.js';
 import { logger } from '../../lib/logger.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { initAuth } from '../../services/core/auth/index.js';
 import {
@@ -97,6 +99,7 @@ beforeEach(() => {
   configManager.set('auth', { enabled: false });
   ownerExists(false);
   user = undefined;
+  installProgramReach(null);
   tunnelDomain = createTunnelDomain(LIVE_CLOSE);
 });
 
@@ -168,6 +171,16 @@ const OWNER: RequestUser = { userId: OWNER_ID, credential: 'cookie' };
 const MEMBER: RequestUser = { userId: 'user-member', credential: 'cookie' };
 const KEY: RequestUser = { userId: OWNER_ID, credential: 'api-key', credentialId: 'key-1' };
 
+/** Give the key a level, or none, and say whether it is the command line's saved key. */
+function keyAt(level: ProgramLevelName | 'no level', saved = false): void {
+  const set = level === 'no level' ? null : PROGRAM_LEVELS[level];
+  installProgramReach({
+    setting: () => ({ reach: 'all', level: set, wordsTrusted: false }),
+    seated: () => new Set(),
+    savedKeyId: () => (saved ? KEY.credentialId : undefined),
+  });
+}
+
 /** `[caller kind, login on, owner exists, user, caller]`: each one the hand routes let close. */
 const EVERY_CALLER: readonly (readonly [
   string,
@@ -182,7 +195,6 @@ const EVERY_CALLER: readonly (readonly [
   ['an agent beside the owner’s cookie', true, true, OWNER, { headers: { 'X-DorkOS-Agent': 'x' } }],
   ['an approval token', false, false, undefined, { headers: { 'X-DorkOS-Approval': 'a' } }],
   ['a foreign origin', false, false, undefined, { headers: { Origin: 'https://evil.example' } }],
-  ['a program key, login on', true, true, KEY, { headers: { Authorization: 'Bearer made-up' } }],
   ['no session, login on', true, true, undefined, {}],
   ['a member’s session', true, true, MEMBER, {}],
   ['a container port with the owner’s cookie', true, true, OWNER, { peer: '172.17.0.1' }],
@@ -191,36 +203,60 @@ const EVERY_CALLER: readonly (readonly [
   ['the owner over their own tunnel', true, true, OWNER, { ingress: 'own-tunnel' }],
 ];
 
-describe.each(CLOSES)('%s, open to every caller because it only narrows', (id, method, url) => {
-  const close = [id, method, url] as (typeof CLOSES)[number];
-  it.each(EVERY_CALLER)('%s', async (_kind, login, owner, who, caller) => {
-    configManager.set('auth', { enabled: login });
-    ownerExists(owner);
-    user = who;
-    const expected = close[0] === 'remote-access.close' ? REPORT : { ok: true };
-    expect(await bothDoors(close, caller)).toEqual([
-      { status: 200, body: expected },
-      { status: 200, body: expected },
-    ]);
-  });
+describe.each(CLOSES)(
+  '%s, open to people and agents because it only narrows',
+  (id, method, url) => {
+    const close = [id, method, url] as (typeof CLOSES)[number];
+    it.each(EVERY_CALLER)('%s', async (_kind, login, owner, who, caller) => {
+      configManager.set('auth', { enabled: login });
+      ownerExists(owner);
+      user = who;
+      const expected = close[0] === 'remote-access.close' ? REPORT : { ok: true };
+      expect(await bothDoors(close, caller)).toEqual([
+        { status: 200, body: expected },
+        { status: 200, body: expected },
+      ]);
+    });
 
-  it('refuses a network sign-in alike on both doors, and the central list refuses REST first', async () => {
-    configManager.set('auth', { enabled: true });
-    ownerExists(true);
-    user = OWNER;
-    const refused = {
-      status: 403,
-      body: expect.objectContaining({ code: 'not_from_network', detail: NETWORK_ACTION_REFUSAL }),
-    };
-    expect(await bothDoors(close, { peer: '192.168.1.20', ingress: 'lan' })).toEqual([
-      refused,
-      refused,
-    ]);
-    expect(matchNetworkRefusedRoute(close[1], [close[2]], false)).toBeDefined();
-    expect(coordinator.close).not.toHaveBeenCalled();
-    expect(tunnelManager.stopOwnTunnel).not.toHaveBeenCalled();
-  });
-});
+    it.each([
+      ['no level', false, {}, 403],
+      ['Read only', false, {}, 403],
+      ['Act', false, {}, 200],
+      // The command line's saved key, at this computer and through a proxy.
+      ['no level', true, {}, 200],
+      ['no level', true, { headers: { 'X-Forwarded-For': '203.0.113.7' } }, 403],
+    ] as const)('a key at %s, saved %s, %o answers %i', async (level, saved, caller, status) => {
+      configManager.set('auth', { enabled: true });
+      ownerExists(true);
+      user = KEY;
+      keyAt(level, saved);
+      const answers = await bothDoors(close, caller);
+      expect(answers.map((answer) => answer.status)).toEqual([status, status]);
+      const closed = id === 'remote-access.close' ? coordinator.close : tunnelManager.stopOwnTunnel;
+      expect(closed).toHaveBeenCalledTimes(status === 200 ? 2 : 0);
+      if (status === 403) {
+        for (const { body } of answers) expect(body.detail).toContain('This key is Read only');
+      }
+    });
+
+    it('refuses a network sign-in alike on both doors, and the central list refuses REST first', async () => {
+      configManager.set('auth', { enabled: true });
+      ownerExists(true);
+      user = OWNER;
+      const refused = {
+        status: 403,
+        body: expect.objectContaining({ code: 'not_from_network', detail: NETWORK_ACTION_REFUSAL }),
+      };
+      expect(await bothDoors(close, { peer: '192.168.1.20', ingress: 'lan' })).toEqual([
+        refused,
+        refused,
+      ]);
+      expect(matchNetworkRefusedRoute(close[1], [close[2]], false)).toBeDefined();
+      expect(coordinator.close).not.toHaveBeenCalled();
+      expect(tunnelManager.stopOwnTunnel).not.toHaveBeenCalled();
+    });
+  }
+);
 
 describe('closing managed remote access', () => {
   it('closes it, then answers the full report', async () => {

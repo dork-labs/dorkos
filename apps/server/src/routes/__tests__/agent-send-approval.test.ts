@@ -57,12 +57,15 @@ let approvals: ApprovalService;
 let probed: CapabilityHandlerContext | undefined;
 const site = swappableServer();
 
-/** Another capability that asks, and says nothing about its caller. */
+/**
+ * Another capability that asks, and says nothing about its caller. It borrows a real id that a
+ * key runs by its level.
+ */
 const probeDomain = {
-  name: 'probe',
+  name: 'templates',
   capabilities: [
     defineCapability({
-      id: 'probe.act',
+      id: 'templates.create',
       title: 'Probe',
       description: 'Records its caller.',
       tier: 'act',
@@ -240,6 +243,7 @@ describe('an approved send', () => {
   });
 
   it('leaves every other capability’s approved retry with no caller', async () => {
+    serve([{ id: BUILD.keyId, row: { reach: 'own', levelJson: JSON.stringify(EDIT) } }]);
     const token = await approved(post('/api/probe-act', {}, BUILD));
     expect((await post('/api/probe-act', {}, BUILD, token)).status).toBe(200);
     expect(probed).toBeDefined();

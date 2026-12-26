@@ -7680,7 +7680,7 @@ export interface paths {
          * Turn off your own tunnel
          * @description **Preview.** This operation may change in any release.
          *
-         *     Stops your own tunnel and saves it as off. It never touches DorkOS managed remote access, which has its own close. Any caller may turn it off: stopping only narrows who can reach this computer.
+         *     Stops your own tunnel and saves it as off. It never touches DorkOS managed remote access, which has its own close. A person or an agent may turn it off at any time; an API key may by its level.
          */
         delete: operations["tunnel.close_tunnel"];
         options?: never;
@@ -13930,7 +13930,7 @@ export interface paths {
         put?: never;
         /**
          * Close managed remote access now
-         * @description Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Answers with where remote access stands. Any caller may close it: closing only narrows who can reach this computer.
+         * @description Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Answers with where remote access stands. A person or an agent may close it at any time; an API key may by its level.
          */
         post: operations["remote-access.close"];
         delete?: never;

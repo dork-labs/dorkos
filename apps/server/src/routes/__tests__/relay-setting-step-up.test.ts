@@ -40,9 +40,12 @@ import '../../services/core/auth/install-owner.js'; // first, so it reads the mo
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { SLACK_MANIFEST, WEBHOOK_MANIFEST, toIdList } from '@dorkos/relay';
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { resetLiveOutsiderTurns } from '../../services/core/turn-power/live-outsider-turns.js';
@@ -231,10 +234,12 @@ describe.each(ROUTES)('$name with a person’s setting', ({ send, call, reason }
 });
 
 describe('a request with no person’s setting', () => {
+  beforeEach(() => everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']));
+  afterEach(() => installProgramReach(null));
   // The hold asks who is calling on every call; for these two the answer stays the hand route's.
   it.each<[string, RequestUser | null, Record<string, string>]>([
     ['an agent', null, { [AGENT[0]]: AGENT[1] }],
-    ['a key', { ...OWNER, credential: 'api-key' }, {}],
+    ['a key', { ...OWNER, credential: 'api-key', credentialId: 'key-1' }, {}],
   ])('%s saves at once as itself, as before', async (_who, user, set) => {
     const headers = { Origin: OWN_ORIGIN, ...set };
     const save = () =>

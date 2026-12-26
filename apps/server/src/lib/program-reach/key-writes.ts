@@ -37,10 +37,9 @@ import { LOWEST_LEVEL, isSavedKey, programTurnOf } from './program-reach.js';
  * - `person`: never a key, whatever its level.
  * - `own`: the capability holds the key to a rule of its own.
  * - `reads`: its tier says `act`, but it changes nothing.
- * - `narrows`: it only closes a way in, so every key may, whatever its level.
  * - `records`: it only notes what the caller saw go wrong, so every key may.
  */
-type KeyWriteAnswer = 'level' | 'person' | 'own' | 'reads' | 'narrows' | 'records';
+type KeyWriteAnswer = 'level' | 'person' | 'own' | 'reads' | 'records';
 
 /** The capabilities a key runs by its level. */
 const BY_LEVEL = [
@@ -137,6 +136,7 @@ const BY_LEVEL = [
   'relay.turn_on_connection',
   'relay.update_binding',
   'runs.clear_turn_usage',
+  'remote-access.close',
   'runtime-control.cancel',
   'runtime-control.prepare',
   'runtime-control.release',
@@ -155,6 +155,7 @@ const BY_LEVEL = [
   'todos.add',
   'todos.run_again',
   'todos.update',
+  'tunnel.close_tunnel',
   'ui.approve_doc_route',
   'ui.click',
   'ui.configure_doc_channel',
@@ -197,9 +198,6 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'notifications.mark_read': 'own',
   'push.remove_subscription': 'own',
   'push.save_subscription': 'own',
-  // Closing a way in is open to every caller, and asks nobody.
-  'remote-access.close': 'narrows',
-  'tunnel.close_tunnel': 'narrows',
   // A report of what the caller saw go wrong; it changes nothing else.
   'errors.report': 'records',
   'sessions.report_stream_health': 'records',
