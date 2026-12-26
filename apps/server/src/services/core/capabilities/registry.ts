@@ -44,8 +44,8 @@ import { callerBarContext } from './context/owner-authority.js';
 import { agentScope, surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
-import { principalTurnOf } from './marked-turn-holds.js';
-import { refuseSpend, spendPermission } from './spend-permission.js';
+import { principalTurnOf, withOutsideWordsReason } from './marked-turn-holds.js';
+import { heldPermission, refuseSpend } from './spend-permission.js';
 import { agentComputerActionRefusal, memberGateRuns } from '../agent-computer/hub-owned.js';
 import {
   capabilityCaller,
@@ -60,10 +60,10 @@ import { preGateRefusal } from './pre-gate-refusals.js';
 import { assertSubjectDeclared, subjectOfCall } from '../approvals/approval-subject.js';
 import { cardSourceOf, escalateCall, wireRefusal } from './declarations/escalation.js';
 import { gateViewOf } from './declarations/gate-action.js';
+import { approvalBoundTo, boundCallerOf } from './context/bound-caller.js';
 import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
 import { isCapabilityAuthorityBinding } from '../../connectors/principal/capability-authority-binding.js';
 import { CapabilityToolError } from './mcp-envelope.js';
-import { withOutsideWordsReason } from './marked-turn-holds.js';
 import {
   buildExtensionDefinitions,
   checkExtensionContribution,
@@ -599,6 +599,8 @@ export function composeRegistry(
             ...(supplied.identity ? { agentPath: supplied.identity.agentPath } : {}),
           });
       if (early) throw new CapabilityGateRefusal({ outcome: 'denied', payload: early });
+      // `approvalBindsCaller`: a call nobody is named for is refused before a card is raised.
+      const boundCaller = boundCallerOf(capability, supplied, deps);
 
       // Always a real object, so a handler can read `context.approval` without
       // guarding for an absent context on every call site. The adapter facts
@@ -691,7 +693,8 @@ export function composeRegistry(
         const escalated = await escalateCall(deps, capability, parsed, areaPermission, supplied);
         const { change } = escalated;
         // A paid run that must ask does so at every level (DOR-4204 PR 2).
-        const permission = spendAsks ? spendPermission(escalated.permission) : escalated.permission;
+        const { keyWrites } = supplied;
+        const permission = heldPermission(escalated, { spendAsks, keyWrites, id, input: parsed });
         // Named here rather than in the gate, which is synchronous (DOR-1929):
         // an action that can raise a card and declares its subject gets a card
         // that says WHICH thing it is about.
@@ -707,9 +710,7 @@ export function composeRegistry(
               : escalated.action,
           input: parsed,
           permission,
-          ...(named.subject ? { subject: named.subject } : {}),
-          ...(named.binding !== undefined ? { subjectBinding: named.binding } : {}),
-          ...(change !== undefined ? { change } : {}),
+          ...approvalBoundTo(named, boundCaller, change),
           ...(supplied.identity ? { identity: supplied.identity } : {}),
           ...(supplied.approvalToken ? { approvalToken: supplied.approvalToken } : {}),
           retryChannel: supplied.retryChannel ?? 'http-header',

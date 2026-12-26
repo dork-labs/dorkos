@@ -450,7 +450,12 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
     // the work behind it, and how a chat with one agent is drawn (DOR-3074);
     // and which screens the app shows, such as Published pages (DOR-5302).
     description: 'What the app shows you, and how your chats are drawn',
-    paths: ['ui.dmView', 'ui.showSessions', 'publishedPages.enabled'],
+    paths: [
+      'ui.dmView',
+      'ui.showSessions',
+      'avatars.blockBuddies.enabled',
+      'publishedPages.enabled',
+    ],
   },
   {
     stake: 'attention',

@@ -292,6 +292,39 @@ done
 # while `git worktree remove --force` deletes both.
 REGENERABLE='^(node_modules|\.turbo|dist|build|coverage|\.next|\.source|\.env|\.mcp\.json|\.DS_Store)|/(node_modules|\.turbo|dist|build|coverage|\.next|\.source)/|\.tsbuildinfo|next-env\.d\.ts'
 
+# How many ignored entries of worktree $1 are work. $2 is its
+# `git status --porcelain --ignored` output.
+#
+# A `.build/` folder (Swift build output) is rebuildable only when git ignores the
+# folder itself and tracks nothing in it. git lists it as one entry when it tracks
+# nothing there, and file by file when it does. It also lists it as one entry when
+# only the files inside are ignored, so ask about the folder too.
+#
+# -1 means "could not count", which the gate refuses. Never 0 for a failure: 0 is
+# the value that lets the worktree go. grep exits 1 when nothing is left, which is
+# an answer; anything above that is not. No here-string: it needs a temp file, and
+# a full disk is exactly when this script runs.
+count_ignored_work() {
+  local wt=$1 entries entry n=0
+  entries=$(
+    printf '%s\n' "$2" | awk '/^!! /{print substr($0,4)}' | grep -vE "$REGENERABLE"
+    [[ "${PIPESTATUS[*]}" == "0 0 "[01] ]]
+  ) || {
+    echo -1
+    return
+  }
+  local IFS=$'\n'
+  set -f
+  for entry in $entries; do
+    if [[ "$entry" == .build/ || "$entry" == */.build/ ]] &&
+      git -C "$wt" check-ignore -q -- "$entry" 2>/dev/null; then
+      continue
+    fi
+    n=$((n + 1))
+  done
+  echo "$n"
+}
+
 # How long a worktree must sit untouched before it is even a candidate. This repo
 # is routinely multi-agent and a freshly-created worktree is the most
 # reapable-LOOKING thing there is — no commits, no pull request, no branch on
@@ -341,7 +374,7 @@ PLAN='[]'
 SEEN_BRANCHES="$HELD_BRANCHES"
 
 add_entry() {
-  local branch=$1 sha=$2 localonly=$3 dirty=$4 ignored=$5 current=$6 protected=$7 detached=$8 wt=$9 active=${10}
+  local branch=$1 sha=$2 localonly=$3 dirty=$4 ignored=$5 current=$6 protected=$7 detached=$8 wt=$9 active=${10} locked=${11}
   local pr_state pr_sha on_origin payload verdict
   if [[ -n "$branch" ]]; then
     # Absent from the map means GitHub did not answer for it in full: UNKNOWN.
@@ -366,7 +399,7 @@ add_entry() {
     --argjson localOnlyCommits "$localonly" --argjson dirtyFiles "$dirty" \
     --argjson ignoredFiles "$ignored" \
     --argjson isCurrent "$current" --argjson isProtected "$protected" \
-    --argjson recentlyActive "$active" \
+    --argjson recentlyActive "$active" --argjson isLocked "$locked" \
     --argjson isDetached "$detached" --argjson existsOnOrigin "$on_origin" \
     --arg worktree "$wt" \
     '$ARGS.named')
@@ -384,14 +417,33 @@ count_local_only() {
   git rev-list --count "$1" --not --remotes=origin 2>/dev/null || echo -1
 }
 
-while IFS= read -r wt; do
-  [[ -z "$wt" ]] && continue
+WORKTREE_LIST=$(git worktree list --porcelain)
+
+# Every worktree path, one per line, in lower case: the Mac's disk ignores case and
+# git records a path as it was typed.
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+WORKTREE_PATHS=$'\n'$(lower "$(printf '%s\n' "$WORKTREE_LIST" | awk '/^worktree /{print substr($0, 10)}')")$'\n'
+
+# The branch of a locked worktree counts as seen. When its folder is gone the loop
+# below skips it, and the branch pass would plan a delete that git refuses.
+SEEN_BRANCHES+=$(awk '
+  /^worktree /{b = ""}
+  /^branch refs\/heads\//{b = substr($0, 19)}
+  /^locked( |$)/{if (b != "") printf " %s ", b}' <<<"$WORKTREE_LIST")
+
+while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
+  locked=${line%%$'\t'*}
+  wt=${line#*$'\t'}
   [[ "$HELD_WORKTREES" == *$'\n'"$wt"$'\n'* ]] && continue
   branch=$(git -C "$wt" symbolic-ref --quiet --short HEAD 2>/dev/null || echo "")
   detached=false
   [[ -z "$branch" ]] && detached=true
   head=$(git -C "$wt" rev-parse HEAD 2>/dev/null || echo "")
-  [[ -z "$head" ]] && continue
+  if [[ -z "$head" ]]; then
+    [[ "$locked" == true ]] && note "locked worktree $wt could not be read; it and its branch are left alone"
+    continue
+  fi
 
   if dirty_out=$(git -C "$wt" status --porcelain 2>/dev/null); then
     dirty=$(printf '%s' "$dirty_out" | grep -c . || true)
@@ -400,7 +452,16 @@ while IFS= read -r wt; do
     note "could not read status of $wt"
   fi
   if ignored_out=$(git -C "$wt" status --porcelain --ignored 2>/dev/null); then
-    ignored=$(printf '%s\n' "$ignored_out" | awk '/^!! /{print substr($0,4)}' | grep -vEc "$REGENERABLE" || true)
+    ignored=$(count_ignored_work "$wt" "$ignored_out")
+    # Another worktree inside this one, in an ignored folder, goes with it, and
+    # git does not object. That is somebody's work, whatever the folder is called.
+    # A list that does not even hold this worktree could not be read.
+    wt_lower=$(lower "$wt")
+    if [[ "$WORKTREE_PATHS" != *$'\n'"$wt_lower"$'\n'* ]]; then
+      ignored=-1
+    elif [[ "$ignored" -ge 0 && "$WORKTREE_PATHS" == *$'\n'"$wt_lower/"* ]]; then
+      ignored=$((ignored + 1))
+    fi
   else
     ignored=-1
   fi
@@ -411,9 +472,13 @@ while IFS= read -r wt; do
   protected=false
   [[ "$branch" == "$DEFAULT_BRANCH" || "$branch" == "$DATA_BRANCH" ]] && protected=true
   [[ "$wt" == "$PRIMARY_WT" ]] && protected=true
-  add_entry "$branch" "$head" "$localonly" "$dirty" "$ignored" "$current" "$protected" "$detached" "$wt" "$(is_recently_active "$wt")"
+  add_entry "$branch" "$head" "$localonly" "$dirty" "$ignored" "$current" "$protected" "$detached" "$wt" "$(is_recently_active "$wt")" "$locked"
   [[ -n "$branch" ]] && SEEN_BRANCHES="$SEEN_BRANCHES $branch "
-done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10)}')
+done < <(awk '
+  /^worktree /{p = substr($0, 10); l = "false"}
+  /^locked( |$)/{l = "true"}
+  /^$/{if (p != "") print l "\t" p; p = ""}
+  END{if (p != "") print l "\t" p}' <<<"$WORKTREE_LIST")
 
 while IFS= read -r branch; do
   [[ -z "$branch" ]] && continue
@@ -422,8 +487,8 @@ while IFS= read -r branch; do
   [[ -z "$head" ]] && continue
   protected=false
   [[ "$branch" == "$DEFAULT_BRANCH" || "$branch" == "$DATA_BRANCH" ]] && protected=true
-  # A branch with no worktree has no working tree to be dirty.
-  add_entry "$branch" "$head" "$(count_local_only "$branch")" 0 0 false "$protected" false "" false
+  # A branch with no worktree has no working tree to be dirty, and no lock.
+  add_entry "$branch" "$head" "$(count_local_only "$branch")" 0 0 false "$protected" false "" false false
 done < <(git for-each-ref --format='%(refname:short)' refs/heads)
 
 if [[ "$MODE" == json ]]; then

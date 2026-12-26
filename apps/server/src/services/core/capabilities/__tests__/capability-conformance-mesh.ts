@@ -11,6 +11,7 @@ export const conformanceMeshDeps: NonNullable<CapabilityDeps['meshDeps']> = {
   meshCore: {
     listWithPaths: () => [],
     listWithHealth: () => [],
+    ensureNicknames: async () => {},
     get: () => undefined,
     getProjectPath: () => undefined,
     getAgentAccess: () => undefined,

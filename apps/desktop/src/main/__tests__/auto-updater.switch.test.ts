@@ -30,6 +30,16 @@ async function loginShellExports(vars: string[]): Promise<void> {
   });
 }
 
+/** An hour later, wake the computer and focus the app: both would check. */
+async function comeBackLater(): Promise<void> {
+  const { app, powerMonitor } = await getElectronMock();
+  vi.useFakeTimers({ now: Date.now() + 60 * 60 * 1000, toFake: ['Date', 'setTimeout'] });
+  await powerMonitor.emit('resume');
+  vi.runAllTimers();
+  await app.emit('browser-window-focus');
+  vi.useRealTimers();
+}
+
 /** Set up a packaged app's updater and say whether it checked on its own. */
 async function startUpdater(): Promise<{ checked: boolean; scheduled: boolean }> {
   const { app, resetElectronMock } = await getElectronMock();
@@ -39,6 +49,7 @@ async function startUpdater(): Promise<{ checked: boolean; scheduled: boolean }>
   resetAutoUpdaterMock();
   const { setupAutoUpdater } = await import('../auto-updater');
   setupAutoUpdater(() => null);
+  await comeBackLater();
   return {
     checked: vi.mocked(autoUpdater.checkForUpdatesAndNotify).mock.calls.length > 0,
     scheduled: vi.mocked(setInterval).mock.calls.length > 0,
@@ -60,7 +71,7 @@ afterEach(() => {
 });
 
 describe('the desktop updater off switch', () => {
-  it('checks at launch and every 4 hours when no switch is on', async () => {
+  it('checks at launch and on a timer when no switch is on', async () => {
     await loginShellExports([]);
     expect(await startUpdater()).toEqual({ checked: true, scheduled: true });
   });

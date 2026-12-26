@@ -78,7 +78,7 @@ import {
 } from './approval-card.js';
 
 export { isAlwaysOffered };
-import { ownAnswerInput, storedFullDetail, withServiceAction } from './approval-storable.js';
+import { ownAnswerInput, readFullDetail, withServiceAction } from './approval-storable.js';
 import { raiseCapabilityApproval } from '../../notifications/emitters/capability-approval.js';
 import { settleApproval } from './approval-settle.js';
 import { eventFanOut } from '../event-fan-out.js';
@@ -339,8 +339,9 @@ export class ApprovalService {
     const { row, token } = this.newRow(input);
     this.db.insert(approvals).values(row).run();
 
-    // Broadcast to `operatorAudience` alone, so it carries the names in its reason.
-    const pending = this.toCard(row, true);
+    // Broadcast to `operatorAudience` alone, so it carries the names in its reason; what the card
+    // may offer waits for a read that knows its device.
+    const pending = this.toCard(row, 'live-event');
     broadcastApprovalPending(pending);
     // The escalation clock starts HERE, at the write that creates the condition
     // — the same place a parked schedule arms one, and for the same reason: an
@@ -834,7 +835,7 @@ export class ApprovalService {
    * excluded — a card nobody can act on any more is noise, not information.
    *
    * @param markNames - Whether the reader may have the names in a card's reason
-   *   (`operatorAudience`); every other reader gets the kinds alone.
+   *   (`operatorAudience`) and what the card may offer; every other reader gets the kinds alone.
    * @returns The pending approvals, without token material.
    */
   listPending(markNames = false): PendingApproval[] {
@@ -888,14 +889,12 @@ export class ApprovalService {
    * @param approvalId - ULID of the approval.
    */
   fullDetail(approvalId: string): string | undefined {
-    return storedFullDetail(
-      this.db.select().from(approvals).where(eq(approvals.id, approvalId)).get()
-    );
+    return readFullDetail(this.db, approvalId);
   }
 
   /** One stored row as the card a surface draws, without the names in its reason unless asked. */
-  private toCard(row: ApprovalRow, markNames = false): PendingApproval {
-    return toPendingApproval(row, markNames, {
+  private toCard(row: ApprovalRow, reader: boolean | 'live-event' = false): PendingApproval {
+    return toPendingApproval(row, reader, {
       roomId: this.roomFor(row.requestingSessionId),
       suggestAlways: (r) => this.suggestsAlways(r),
       lookups: this.options,

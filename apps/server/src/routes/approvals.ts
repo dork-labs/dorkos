@@ -5,8 +5,8 @@
  * yes or no.
  *
  * - `GET /api/approvals/pending` — approvals still waiting on a person, a page at a time
- * - `GET /api/approvals/:id/full-detail` — the full list behind a pending
- *   Marketplace summary card (DOR-3070), as readable as the card itself
+ * - `GET /api/approvals/:id/full-detail`, the full list behind a pending Marketplace
+ *   summary card, is `approvals.get_full_detail` on the capability mount (DOR-4978)
  * - `POST /api/approvals/:id/decision` — `{ answer: 'once' | 'always' }` allows
  *   the requested action; `{ answer: 'deny', reason? }` refuses it
  * - `POST /api/approvals/:id/dismiss-suggestion` — "Not now" on the card's
@@ -157,6 +157,7 @@ import { operatorAudience } from '../services/notifications/notification-entitle
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { NETWORK_DENY_REASON_REFUSAL } from './session-answer-network.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import { withReaderAskLess } from './approval-ask-less.js';
 import { refusePaidRunAnswer } from './approval-spend-guard.js';
 import { deskGoesOnWithoutSheet, holdForStepUp } from './step-up-guard.js';
 import { cardDecisionEffect } from '../services/core/approvals/model/runtime-tool-asks.js';
@@ -523,7 +524,8 @@ export function createApprovalsRoutes(
       // §6.2), so every card this read builds carries its project.
       read: async () => {
         await projectsOfFolders(approvals.pendingFolders());
-        // Names in a card's reason, only for a reader the live event sends them to.
+        // Names in a card's reason, and what it may offer, only for a reader the live event sends
+        // names to.
         return approvals.listPending(operatorAudience(readCallerPrincipal(facts)));
       },
       keyOf: (card) => oldestFirstKey([card.requestedAt, card.approvalId]),
@@ -537,20 +539,13 @@ export function createApprovalsRoutes(
           !deskGoesOnWithoutSheet(facts);
         const hint = from ?? (deskConfirms ? 'this computer' : undefined);
         const stepUp = !isAtThisComputer(facts) || deskConfirms;
-        return { ...card, answerNeedsStepUp: stepUp, ...(hint ? { answeringFrom: hint } : {}) };
+        const shown = withReaderAskLess(card, facts);
+        return { ...shown, answerNeedsStepUp: stepUp, ...(hint ? { answeringFrom: hint } : {}) };
       },
     });
   });
 
-  // GET /:id/full-detail -- the full list behind a Marketplace summary card.
-  // Open like `/pending`: it is the same card's text, swept the same way.
-  router.get('/:id/full-detail', (c) => {
-    const text = approvals.fullDetail(c.req.param('id'));
-    if (text === undefined) {
-      return problem(c, 'not_found', { detail: 'No waiting card has a full list.' });
-    }
-    return c.json({ text });
-  });
+  // GET /:id/full-detail is `approvals.get_full_detail` on the capability mount (DOR-4978).
 
   /** A yes, once or from now on, for a caller the person bars already let through. */
   const grant = async (c: DecisionContext, authority: Person, answer: ApprovalAnswer) => {

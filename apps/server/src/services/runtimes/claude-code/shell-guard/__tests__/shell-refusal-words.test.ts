@@ -115,6 +115,18 @@ describe('what the agent is told', () => {
     expect(said).toMatch(/write the path|from the root/i);
   });
 
+  it.each([
+    ["env -S 'rm x'", 'env -S'],
+    ['env -iC /made-up rm x', 'env -C'],
+    ['env -Z rm x', 'env option'],
+  ] as const)('for %s, names the part it couldn’t read: %s', async (command, part) => {
+    const answer = await checkShellCall(command, { ...roots, unclearRefuses: true }, false);
+    // As it comes back from the guard's own process.
+    const read = answerFrom({ type: 'answer', id: 1, answer }, 1);
+    expect(read).toMatchObject({ write: 'unclear', part });
+    expect(refusalWords(read!)).toContain(part === 'env option' ? 'options given to env' : part);
+  });
+
   it('names a write to the database, on the runtimes with the protected list on', async () => {
     const command = `sqlite3 ${data}/dork.db "delete from sessions"`;
     const listed = await checkShellCall(command, { ...roots, protectedWrites: true }, false);

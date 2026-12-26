@@ -306,6 +306,8 @@ export const HeldStepUpViewSchema = z.object({
   notes: z.array(z.string().min(1)),
   /** The notes to look at twice, which show in warning ink. Each one is in `notes` too, in its place. */
   warnings: z.array(z.string().min(1)).optional(),
+  /** The confirm button's words, when the action's kind alone doesn't say what it does. */
+  confirmLabel: z.string().min(1).max(60).optional(),
   expiresAt: z.string().datetime(),
   /** The ways this caller may confirm it, in the order to offer them. Empty when none. */
   methods: z.array(StepUpMethodSchema),

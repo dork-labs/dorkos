@@ -1,8 +1,9 @@
 /**
  * "Forget this install" (DOR-5010): give this install a new usage-data id, and
- * ask dorkos.ai to delete what was sent under the old one.
+ * ask for what was sent under the old one to be deleted. There are two paths,
+ * and a computer takes exactly one.
  *
- * The order is what makes it honest:
+ * **Never linked to an account: dorkos.ai.** The order is what makes it honest:
  *
  * 1. The new id is written first. Every reporter hears it and drops work queued
  *    under the old id, so nothing queued before the forget leaves under either.
@@ -11,10 +12,28 @@
  *    available yet") puts the old id back, so a forget that wasn't accepted
  *    changes nothing and the app never says "forgotten" for it.
  *
- * It goes even when sharing is off or `DO_NOT_TRACK` is set: it is the
- * person's own request to delete, and it goes only to dorkos.ai. It never
- * runs for an id that went into an account link, whose data only deleting the
- * account removes.
+ * It never runs for an id that went into an account link, or for a computer
+ * linked now.
+ *
+ * **Linked now: the account (DOR-5797).** Only while `LINKED_FORGET_ENABLED` is
+ * on. While it is off, a computer that is linked, was linked, or has a link
+ * waiting for approval is refused as `linked`, before anything is asked or
+ * changed. The rest of this describes the switch on. The account side acts only on the id
+ * it has on record, and may have none, so the id changes last. Usage data waits
+ * while one request goes out with this computer's link key. `requested` puts
+ * the new id in use and drops what was queued under the old one; anything else
+ * keeps the old id and lets the queue go. The new id joins no account until the
+ * next link, so its events are anonymous until then, and forgetting again before
+ * that link asks nobody: the account holds nothing under it.
+ *
+ * The account removes the usage events only: the daily ping and install records
+ * dorkos.ai keeps for the old id stay, since only the first path asks for those.
+ *
+ * Linked once but not now, there is no key to ask with, so it is refused; so is
+ * a computer whose link waits for approval.
+ *
+ * Both go even when sharing is off or `DO_NOT_TRACK` is set: it is the person's
+ * own request to delete.
  *
  * @module services/telemetry/forget/forget-install
  */
@@ -24,14 +43,18 @@ import path from 'node:path';
 import { siteUrl } from '@dorkos/shared/links';
 import {
   FORGET_INSTALL_AVAILABLE,
+  LINKED_FORGET_ENABLED,
   TELEMETRY_FORGET_PATH,
   TelemetryForgetAnswerSchema,
+  type TelemetryForgetAccountState,
   type TelemetryForgetResult,
   type TelemetryForgetStatus,
 } from '@dorkos/shared/telemetry-forget';
 import {
+  holdAccountLinkUntilNextLink,
   restoreTelemetryId,
   rotateTelemetryId,
+  stageTelemetryIdChange,
   telemetryIdIsSeededInstallId,
   telemetryIdWasLinked,
 } from '../../../lib/identity/telemetry-id.js';
@@ -41,21 +64,40 @@ import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 /** File name (under dorkHome) holding when this install was last forgotten. */
 const FORGOTTEN_AT_FILENAME = 'telemetry-id.forgotten-at';
 
-/** How long the request to dorkos.ai may take before it counts as unreachable. */
+/** How long a forget request may take before it counts as unreachable. */
 const FORGET_TIMEOUT_MS = 10_000;
+
+/**
+ * What the account side said:
+ *
+ * - `requested`: it took the request and removes the data.
+ * - `not_linked`: it has no record of this id for this link.
+ * - `unavailable`: it can't do this yet.
+ * - `rate_limited`: this computer asked too often.
+ * - `key_refused`: it didn't accept this computer's key.
+ * - `unreachable`: nothing usable came back, so it may or may not have taken the request.
+ */
+type AccountForgetAnswer =
+  'requested' | 'not_linked' | 'unavailable' | 'rate_limited' | 'key_refused' | 'unreachable';
 
 /** What a forget reads and writes. */
 export interface ForgetInstallDeps {
   /** The resolved dorkHome path. */
   readonly dorkHome: string;
-  /** Whether this computer is linked to a DorkOS account now. */
-  readonly isLinked: () => boolean;
+  /** Whether this computer is linked to a DorkOS account now, or a link waits for approval. */
+  readonly linkState: () => 'none' | 'linked' | 'linking';
   /** Whether this computer has completed a link to an account at any time, now included. */
   readonly hasLinkHistory: () => boolean;
+  /** Asks the account this computer is linked to, with its link key. Never throws. */
+  readonly askAccount: (id: string, signal: AbortSignal) => Promise<AccountForgetAnswer>;
+  /** Whether a link started now would send this computer's id. */
+  readonly linkSendsId: () => boolean;
   /** Records one audit event in the request's scope. */
   readonly audit: (input: RecordAuditInput) => void;
   /** Whether this build offers the action; {@link FORGET_INSTALL_AVAILABLE} unless a test says. */
   readonly available?: boolean;
+  /** Whether a linked computer can be forgotten; {@link LINKED_FORGET_ENABLED} unless a test says. */
+  readonly linkedAvailable?: boolean;
   /** The fetch to reach dorkos.ai with (tests). */
   readonly fetchImpl?: typeof fetch;
   /** The clock (tests). */
@@ -79,25 +121,28 @@ async function readForgottenAt(dorkHome: string): Promise<string | null> {
 }
 
 /**
- * Whether the action is off for this computer, because the id in use may be
- * merged into an account on dorkos.ai, which would skip the delete:
+ * Which path a forget takes. Anything unsure counts as joined to an account,
+ * because dorkos.ai would skip the delete for an id an account holds:
  *
- * - linked now, or the link can't be read yet (it counts as linked);
- * - or this computer completed a link at some point, and the id in use went
- *   into a link descriptor, or is still the install id it was seeded from
- *   (before this id existed, descriptors carried the install id).
+ * - a link that can't be read yet counts as linked;
+ * - a computer that completed a link at some point counts as once linked when
+ *   the id in use went into a link descriptor, or is still the install id it
+ *   was seeded from (before this id existed, descriptors carried the install id).
  */
-async function isLinkedInstall(deps: ForgetInstallDeps): Promise<boolean> {
+async function accountStateOf(deps: ForgetInstallDeps): Promise<TelemetryForgetAccountState> {
   try {
-    if (deps.isLinked()) return true;
-    if (!deps.hasLinkHistory()) return false;
+    const link = deps.linkState();
+    if (link !== 'none') return link;
+    if (!deps.hasLinkHistory()) return 'none';
   } catch {
-    return true;
+    return 'linked';
   }
-  return (
-    (await telemetryIdWasLinked(deps.dorkHome)) ||
-    (await telemetryIdIsSeededInstallId(deps.dorkHome))
-  );
+  return (await idMayBeInAccount(deps.dorkHome)) ? 'was_linked' : 'none';
+}
+
+/** Whether the id in use went into a link descriptor, or may have (see {@link accountStateOf}). */
+async function idMayBeInAccount(dorkHome: string): Promise<boolean> {
+  return (await telemetryIdWasLinked(dorkHome)) || (await telemetryIdIsSeededInstallId(dorkHome));
 }
 
 /**
@@ -108,7 +153,8 @@ async function isLinkedInstall(deps: ForgetInstallDeps): Promise<boolean> {
 export async function forgetInstallStatus(deps: ForgetInstallDeps): Promise<TelemetryForgetStatus> {
   return {
     available: deps.available ?? FORGET_INSTALL_AVAILABLE,
-    linked: await isLinkedInstall(deps),
+    linkedAvailable: deps.linkedAvailable ?? LINKED_FORGET_ENABLED,
+    account: await accountStateOf(deps),
     forgottenAt: await readForgottenAt(deps.dorkHome),
   };
 }
@@ -140,8 +186,14 @@ async function askDorkosToForget(
 
 async function runForget(deps: ForgetInstallDeps): Promise<TelemetryForgetResult> {
   if (!(deps.available ?? FORGET_INSTALL_AVAILABLE)) return { ok: false, reason: 'unavailable' };
-  if (await isLinkedInstall(deps)) return { ok: false, reason: 'linked' };
+  const account = await accountStateOf(deps);
+  if (account === 'none') return forgetFromDorkosAi(deps);
+  if (!(deps.linkedAvailable ?? LINKED_FORGET_ENABLED)) return { ok: false, reason: 'linked' };
+  return account === 'linked' ? forgetFromAccount(deps) : { ok: false, reason: account };
+}
 
+/** Never linked: the id changes first, and comes back if dorkos.ai doesn't accept. */
+async function forgetFromDorkosAi(deps: ForgetInstallDeps): Promise<TelemetryForgetResult> {
   const { previous } = await rotateTelemetryId(deps.dorkHome);
   const answer = await askDorkosToForget(deps, previous);
   if (answer !== 'accepted') {
@@ -155,12 +207,69 @@ async function runForget(deps: ForgetInstallDeps): Promise<TelemetryForgetResult
     }
     return { ok: false, reason: answer };
   }
+  return recordForgotten(
+    deps,
+    previous,
+    'Forgot this install: a new anonymous id, and dorkos.ai asked to delete the old one'
+  );
+}
 
+/** Linked now: the id changes only once the account side has taken the request. */
+async function forgetFromAccount(deps: ForgetInstallDeps): Promise<TelemetryForgetResult> {
+  if (!(await idMayBeInAccount(deps.dorkHome))) return { ok: false, reason: 'not_tied' };
+  const change = await stageTelemetryIdChange(deps.dorkHome);
+  let answer: AccountForgetAnswer | 'linking' = 'unreachable';
+  try {
+    // A link may have started, carrying this id, while sends already under way finished.
+    answer =
+      (await accountStateOf(deps)) === 'linking'
+        ? 'linking'
+        : await deps.askAccount(change.previous, AbortSignal.timeout(FORGET_TIMEOUT_MS));
+    if (answer === 'requested') await holdNewIdUntilNextLink(deps.dorkHome);
+  } finally {
+    await (answer === 'requested' ? change.commit() : change.cancel());
+  }
+  if (answer === 'not_linked') {
+    return { ok: false, reason: deps.linkSendsId() ? 'not_linked' : 'not_linked_sharing_off' };
+  }
+  if (answer === 'key_refused') {
+    // The app may have dropped the refused key meanwhile: then there is no link to renew.
+    const account = await accountStateOf(deps);
+    return { ok: false, reason: account === 'was_linked' ? account : answer };
+  }
+  if (answer !== 'requested') return { ok: false, reason: answer };
+  return recordForgotten(
+    deps,
+    change.previous,
+    'Forgot this install: a new anonymous id, and the old one’s usage events asked to be removed from the account'
+  );
+}
+
+/**
+ * The new id joined no account, so Privacy & data says the tie waits for the next
+ * link. Written before the id changes: a link waiting for this forget starts right
+ * after, and must find it there to lift it.
+ */
+async function holdNewIdUntilNextLink(dorkHome: string): Promise<void> {
+  try {
+    await holdAccountLinkUntilNextLink(dorkHome);
+  } catch {
+    // The new id's events are anonymous either way; only that line is missing.
+    logger.warn('[TelemetryForget] Could not note that the account link waits for the next link');
+  }
+}
+
+/** The date and the audit line a done forget leaves. */
+async function recordForgotten(
+  deps: ForgetInstallDeps,
+  previous: string,
+  summary: string
+): Promise<TelemetryForgetResult> {
   const forgottenAt = (deps.now?.() ?? new Date()).toISOString();
   try {
     await fs.writeFile(path.join(deps.dorkHome, FORGOTTEN_AT_FILENAME), forgottenAt, 'utf8');
   } catch {
-    // dorkos.ai accepted and the id changed: that is the answer, with or without the date.
+    // The request was taken and the id changed: that is the answer, with or without the date.
     logger.warn('[TelemetryForget] Could not record when this install was forgotten');
   }
   deps.audit({
@@ -169,7 +278,7 @@ async function runForget(deps: ForgetInstallDeps): Promise<TelemetryForgetResult
     target: { type: 'telemetry-id', id: idHash(previous) },
     outcome: 'ok',
     visibility: 'admins',
-    summary: 'Forgot this install: a new anonymous id, and dorkos.ai asked to delete the old one',
+    summary,
   });
   return { ok: true, forgottenAt };
 }
@@ -179,7 +288,7 @@ async function runForget(deps: ForgetInstallDeps): Promise<TelemetryForgetResult
  * same answer.
  *
  * @param deps - Where the id lives, how to read the link, and the audit.
- * @returns Done with its date, or refused with nothing changed.
+ * @returns Done with its date, or refused with the old id kept.
  */
 export function forgetInstall(deps: ForgetInstallDeps): Promise<TelemetryForgetResult> {
   inFlight ??= runForget(deps).finally(() => {
@@ -189,15 +298,16 @@ export function forgetInstall(deps: ForgetInstallDeps): Promise<TelemetryForgetR
 }
 
 /**
- * Whether "Forget this install" counts this computer as linked: linked now, or
- * a link waiting for approval, since dorkos.ai may merge the id that link sent
- * before its key arrives here (DOR-5745).
+ * How "Forget this install" reads the link. A link waiting for approval comes
+ * before a key already held: the id that link sent may join an account before
+ * its key arrives here (DOR-5745).
  *
  * @param link - The cloud-link manager, or anything that reads the same.
  */
-export function linkedOrLinking(link: {
+export function forgetLinkState(link: {
   isLinked(): boolean;
   getStatus(): { state: string };
-}): boolean {
-  return link.isLinked() || link.getStatus().state === 'pending';
+}): 'none' | 'linked' | 'linking' {
+  if (link.getStatus().state === 'pending') return 'linking';
+  return link.isLinked() ? 'linked' : 'none';
 }

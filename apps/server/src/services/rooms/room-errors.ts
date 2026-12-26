@@ -885,4 +885,6 @@ export interface RoomAgent {
   emoji: string | null;
   /** Identity colour, cached onto the author row for rendering. */
   color: string | null;
+  /** The stored nickname its face is drawn from (DOR-3065). Read live, never cached. */
+  nickname?: string;
 }

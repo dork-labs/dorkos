@@ -30,7 +30,16 @@ function renderRow(files: AgentPermissionsResponse['filesAndCommands']) {
       <TransportProvider transport={transport}>{children}</TransportProvider>
     </QueryClientProvider>
   );
-  render(<AgentFilesAndCommandsRow agentId="a1" agentName="warden" files={files} />, { wrapper });
+  render(
+    <AgentFilesAndCommandsRow
+      agentId="a1"
+      agentName="warden"
+      files={files}
+      open={false}
+      onOpenChange={() => {}}
+    />,
+    { wrapper }
+  );
   return transport;
 }
 

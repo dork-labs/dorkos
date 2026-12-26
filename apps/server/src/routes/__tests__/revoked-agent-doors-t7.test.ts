@@ -37,6 +37,7 @@ const server = listeningServer(
         extensionPersonDeps: {
           manager: { requestRefresh: ran, listPublic: ran, updateCwd: ran } as never,
           broadcastReloaded: ran,
+          personActor: ran,
         },
       }),
       capabilityGroup(workspacesDomain),

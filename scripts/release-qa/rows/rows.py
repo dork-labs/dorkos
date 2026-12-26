@@ -295,12 +295,7 @@ def snap(home, label):
         schema = '\n'.join(r[0] or '' for r in c.execute("select sql from sqlite_master where name not like 'sqlite_%' order by type, name"))
         integ = [r[0] for r in c.execute('pragma integrity_check')]
         fk = len(c.execute('pragma foreign_key_check').fetchall())
-        # Rows inside a retention window, with a day's margin so the minutes between snapshots don't count.
-        recent = {}
-        for t, (col, days) in RETENTION.items():
-            if t in have:
-                cut = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(time.time() - (days - 1) * 86400))
-                recent[t] = c.execute(f'select count(*) from "{t}" where "{col}" >= ?', (cut,)).fetchone()[0]
+        recent = rowlib.recent_rows(c, have, rowlib.RETENTION, RUN_START)
     finally:
         c.close()
     cfgp = home / 'config.json'
@@ -319,12 +314,11 @@ def snap(home, label):
 SNAPSHOT_SCRUBBED = {'turn_context_bodies'}
 
 
-# Tables a sweep empties by age, by design: (time column, days kept). Their rows past the window
-# may go on any boot; every row inside it, with a day's margin, must stay.
-RETENTION = {'turn_context_bodies': ('created_at', 30)}
+# The retention cut in every snapshot is measured from here (see rowlib.RETENTION).
+RUN_START = time.time()
 
 
-SHRUNK_RULES = {'shrinks': EXPECT.get('shrinks', {}), 'scrubbed': SNAPSHOT_SCRUBBED, 'retention': RETENTION, 'grows': GROWS}
+SHRUNK_RULES = {'shrinks': EXPECT.get('shrinks', {}), 'scrubbed': SNAPSHOT_SCRUBBED, 'retention': rowlib.RETENTION, 'grows': GROWS}
 
 
 def shrunk(before, after, append_only_ok=False, restored=False):
@@ -768,7 +762,7 @@ try:
                 diffs = [n for n, same in [('version', v2 == a.version), ('migrations', again['migrations'] == after['migrations']),
                                            ('schema', again['schema'] == after['schema']), ('config bytes', again['cfg_sha'] == after['cfg_sha']),
                                            ('backups', again['backups'] == after['backups']), ('rows', not shrunk(after, again))] if not same]
-                row(not diffs, 'second-boot', f'{v2} in {srv2.boot_s and round(srv2.boot_s, 1)} s; ' + ('identical: migrations, schema, config bytes, backups; nothing shrank' if not diffs else f'DIFFERS: {diffs}'))
+                row(not diffs, 'second-boot', f'{v2} in {srv2.boot_s and round(srv2.boot_s, 1)} s; ' + ('identical: migrations, schema, config bytes, backups; nothing shrank' + rowlib.aged_out(after, again, rowlib.RETENTION) if not diffs else f'DIFFERS: {diffs}'))
                 # Going back, directly: the old build on the upgraded home.
                 srv3, v3 = boot(OLD, H, 'back-direct', timeout=900)
                 st3 = call('/config')[0] if v3 else None
@@ -776,7 +770,7 @@ try:
                 back = snap(H, 'going-back-direct')
                 bad3 = shrunk(again, back)
                 row(v3 == OLD['version'] and st3 == 200 and not bad3 and back['integrity'] == ['ok'], 'going-back-direct',
-                    f'{OLD["version"]} on the upgraded home: {v3}, /config {st3}, integrity {back["integrity"][:2]}' + (f'; SHRANK {bad3}' if bad3 else '; rows kept'))
+                    f'{OLD["version"]} on the upgraded home: {v3}, /config {st3}, integrity {back["integrity"][:2]}' + (f'; SHRANK {bad3}' if bad3 else '; rows kept') + rowlib.aged_out(again, back, rowlib.RETENTION))
                 # Going back by restoring the backup the upgrade made.
                 if newb:
                     for sfx in ('', '-wal', '-shm'): (H / f'dork.db{sfx}').unlink(missing_ok=True)
@@ -790,7 +784,7 @@ try:
                         'going-back-restore',
                         f'restored {newb[0]}: {OLD["version"]} boots {v4}, migrations {rest["migrations"]} (baseline {before["migrations"]}); '
                         f'recorded turn text in the restored home {scrubbed} (the backup empties it, DOR-4001)'
-                        + (f'; SHRANK {bad4}' if bad4 else '; every other row = baseline'))
+                        + (f'; SHRANK {bad4}' if bad4 else '; every other row = baseline') + rowlib.aged_out(before, rest, rowlib.RETENTION, skip=SNAPSHOT_SCRUBBED))
                 elif not pending:
                     row(True, 'going-back-restore', 'nothing pending, so the upgrade made no backup to restore (direct going-back is the path)')
                 else:

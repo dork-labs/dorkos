@@ -1,4 +1,5 @@
 import { MCP_SERVER_OPTIONS } from '@dorkos/shared/mcp-limits';
+import type { KeyWrites } from '../../lib/program-reach/key-writes.js';
 import type { SeatScope } from '../../lib/program-reach/program-reach.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentToolDeps } from './agent-tool-kit/agent-tool-kit.js';
@@ -20,6 +21,8 @@ export interface ExternalMcpCaller {
   readonly userId?: string;
   /** Whether an `X-DorkOS-Agent` header was there at all, resolved or not. */
   readonly agentIdentityPresented?: boolean;
+  /** What the program's key behind the call may change, when a key is. */
+  readonly keyWrites?: KeyWrites;
 }
 
 /**
@@ -109,7 +112,7 @@ export function createExternalMcpServer(
   marketplaceDeps?: MarketplaceMcpDeps,
   registry?: CapabilityRegistry,
   identity?: AgentIdentity,
-  session?: Pick<ExternalMcpCaller, 'userId'>,
+  session?: Pick<ExternalMcpCaller, 'userId' | 'keyWrites'>,
   agentIdentityPresented?: boolean,
   hiddenToolNames?: ReadonlySet<string>,
   seatScope?: SeatScope
@@ -145,7 +148,11 @@ export function createExternalMcpServer(
   // so it produces neither of the other two facts, and without this one
   // `callerAuthor` would answer with the install owner. The seat scope rides too, so every
   // chat read on this server meets the caller's seats (spec `send-to-an-agent` §8.7).
-  const caller = { ...facts, ...(seatScope ? { seatScope } : {}) };
+  const caller = {
+    ...facts,
+    ...(seatScope ? { seatScope } : {}),
+    ...(session?.keyWrites ? { keyWrites: session.keyWrites } : {}),
+  };
   registerCapabilitiesAsMcpTools(server, capabilityRegistry, 'external', caller, hiddenToolNames);
 
   // ── Read-only resources ──────────────────────────────────────────────────

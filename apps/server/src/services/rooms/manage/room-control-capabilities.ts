@@ -45,6 +45,7 @@ import type { AuditOperation } from '@dorkos/shared/audit-schemas';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import { requireRoomDeps } from '../service/room-capability-answers.js';
 import { RoomError } from '../room-errors.js';
+import { RoomFileChangedError } from '../repo/room-write-refusals.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -128,7 +129,7 @@ export async function recordedRoomWrite<T>(
     recordAudit?.({ ...base, outcome: 'ok' });
     return result;
   } catch (err) {
-    const refused = err instanceof RoomError;
+    const refused = err instanceof RoomError || err instanceof RoomFileChangedError;
     recordAudit?.({
       ...base,
       outcome: refused ? 'refused' : 'failed',

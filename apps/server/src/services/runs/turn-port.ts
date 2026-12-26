@@ -288,8 +288,9 @@ export interface SpaceTurnPortDeps {
   preview?: (run: TurnRun, start: StartPayload) => WaitReason | undefined;
   /**
    * The paused agent a start is for, when it is paused (admission's own
-   * source): a mini app's send or start is refused then, as it always has
-   * been, because nobody can yet see a waiting run to take it back (§3.5).
+   * source): a mini app's send or start, or a person's own direct send, is
+   * refused then, as a mini app's always has been, because nobody can yet see
+   * a waiting run to take it back (§3.5).
    */
   pausedAgent?: (
     agentId: string | null,
@@ -329,6 +330,14 @@ export interface SpaceTurnPortDeps {
    * that cancels the run.
    */
   returnSeed?: (sessionId: string, runId: string, seedContext: string) => void;
+  /**
+   * Whether a direct send's caller may no longer send: its key was revoked,
+   * disabled or expired (spec `send-to-an-agent` §8.6). Asked only of a
+   * `direct-send` run that has not started, at admission and when its queue
+   * row drains, just before its turn would launch; true cancels the run
+   * `caller_revoked`. Absent, no caller is revoked.
+   */
+  callerRevoked?: (run: TurnRun) => boolean;
 }
 
 /** How a room reads its turn: the chat's events of that run's turn, then its end. */
@@ -415,9 +424,16 @@ export class SpaceTurnPort {
     }
     const appStart = start.origin.kind === 'extension-start';
     // A send to a chat by id names no agent or folder: its chat's agent answers.
-    // A protected source's start is saved and waits `paused` (§4.7).
+    // A protected source's start is saved and waits `paused` (§4.7). A person's own
+    // direct send is refused as a mini app's is; any other caller's waits `paused`
+    // (spec `send-to-an-agent` §18.1 item 8).
+    const { origin } = start;
+    const refusedWhenPaused =
+      appStart ||
+      origin.kind === 'extension-message' ||
+      (origin.kind === 'direct-send' && origin.caller === 'person');
     const paused =
-      (appStart || start.origin.kind === 'extension-message') && !start.protectedWords
+      refusedWhenPaused && !start.protectedWords
         ? this.deps.pausedAgent?.(start.agentId ?? null, start.cwd, start.sessionId)
         : undefined;
     if (paused) {
@@ -505,6 +521,18 @@ export class SpaceTurnPort {
     const seed = (this.deps.effects.openStartOf(run.id)?.payload as { seedContext?: unknown })
       ?.seedContext;
     if (typeof seed === 'string') this.deps.returnSeed(run.sessionId, run.id, seed);
+  }
+
+  /**
+   * Whether a run is a direct send whose caller can no longer send (§8.6 of
+   * spec `send-to-an-agent`, {@link SpaceTurnPortDeps.callerRevoked}): such a
+   * run that has not started is cancelled `caller_revoked`, and no turn starts.
+   * Any other run answers no.
+   *
+   * @param run - A run that has not started.
+   */
+  callerRevoked(run: TurnRun): boolean {
+    return run.origin?.kind === 'direct-send' && this.deps.callerRevoked?.(run) === true;
   }
 
   /**

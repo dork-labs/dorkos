@@ -22,7 +22,6 @@ import {
   noteWriteStarting,
   type ExpectedAfter,
 } from '../../../extensions/pin/path-trust-writers.js';
-import type { heldToACeiling } from '../turn-permission.js';
 import { turnHoldsFolders } from '../folder-settings/dev-link-deny.js';
 
 /** The file tools whose writes are noted. */
@@ -111,27 +110,31 @@ function createExtensionWriteNote(turn: {
  * Always answers `continue`.
  *
  * @param session - The session's ceilings and its runtime id once known.
- * @param turn - The launching session's id, the folder it stands in and its agent's home.
+ * @param turn - The launching session's id, the folder it stands in and its agent's home, and
+ *   `launchedAs`, the session as the launch read it when it was started only to stage a note.
  */
 export function noteWritesBefore(
-  session: Parameters<typeof heldToACeiling>[0] & { sdkSessionId?: string },
-  turn: { sessionId: string; cwd: string; agentHome: string | null | undefined }
+  session: Parameters<typeof turnHoldsFolders>[0],
+  turn: {
+    sessionId: string;
+    cwd: string;
+    agentHome: string | null | undefined;
+    launchedAs?: Parameters<typeof turnHoldsFolders>[0];
+  }
 ): HookCallbackMatcher {
   const agentHome = turn.agentHome ?? undefined;
-  const heldNow = () =>
-    turnHoldsFolders(session, session.sdkSessionId || turn.sessionId, agentHome);
   let latched = false;
   /** Held now, or ever before in this launch; a hold that cannot be read counts as held. */
-  const held = (): boolean => {
+  const held = (of = session): boolean => {
     try {
-      latched ||= heldNow();
+      latched ||= turnHoldsFolders(of, turn.sessionId);
     } catch {
       latched = true;
     }
     return latched;
   };
-  held();
-  const note = createExtensionWriteNote({ cwd: turn.cwd, agentHome, held });
+  held(turn.launchedAs);
+  const note = createExtensionWriteNote({ cwd: turn.cwd, agentHome, held: () => held() });
   // On every tool, not only the file tools: a held turn may write nothing itself and only start
   // the work that writes later (a helper, a timer), so any call it makes sets the latch.
   return {

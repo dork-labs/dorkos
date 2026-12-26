@@ -4,7 +4,12 @@ import path from 'path';
 import os from 'os';
 import { createHash } from 'crypto';
 import { writeManifest } from '@dorkos/shared/manifest';
-import { buildSoulContent, defaultSoulTemplate } from '@dorkos/shared/convention-files';
+import {
+  TRAIT_SECTION_END,
+  TRAIT_SECTION_START,
+  composeSoulFile,
+  defaultSoulTemplate,
+} from '@dorkos/shared/convention-files';
 import { renderTraits, DEFAULT_TRAITS } from '@dorkos/shared/trait-renderer';
 import { dorkbotClaudeMdTemplate } from '@dorkos/shared/dorkbot-templates';
 import {
@@ -25,7 +30,16 @@ const SOUL_FINGERPRINTS = ['0ae265f490efe529'];
 
 /** A SOUL.md exactly as a pre-2026-10 DorkOS wrote it, traits as given. */
 function oldSoul(name: string, traits = DEFAULT_TRAITS): string {
-  return buildSoulContent(renderTraits(traits), PREVIOUS_SOUL_PROSE[0].replace('{{name}}', name));
+  // Spelled out, not composed: the composer's blank lines changed in DOR-3025,
+  // and the files this pass exists for were written before that.
+  return [
+    TRAIT_SECTION_START,
+    '## Personality Traits\n',
+    renderTraits(traits),
+    TRAIT_SECTION_END,
+    '',
+    PREVIOUS_SOUL_PROSE[0].replace('{{name}}', name),
+  ].join('\n');
 }
 
 describe('refreshUntouchedTemplates', () => {
@@ -106,6 +120,17 @@ describe('refreshUntouchedTemplates', () => {
 
     expect(summary.souls).toBe(1);
     expect(await readSoul(dir)).toBe(defaultSoulTemplate('Scout the Second', renderTraits(traits)));
+  });
+
+  it('still updates it after a slider save, which ends the file with a newline', async () => {
+    const saved = composeSoulFile(oldSoul('Scout'), { humor: 5 });
+    expect(saved.endsWith('\n')).toBe(true);
+    const dir = await agentWithSoul('scout', saved, 'Scout');
+
+    expect((await refreshUntouchedTemplates([dir], dorkHome)).souls).toBe(1);
+    expect(await readSoul(dir)).toBe(
+      defaultSoulTemplate('Scout', renderTraits({ ...DEFAULT_TRAITS, humor: 5 }))
+    );
   });
 
   it('matches the slug when the agent has no display name', async () => {

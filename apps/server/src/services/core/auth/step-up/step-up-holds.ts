@@ -75,10 +75,14 @@ export interface StepUpActionInput {
   binding?: { hash: string; currentHash: () => string | undefined };
   /** The sheet's sentence, built by the server from `input`, never from a name an agent chose alone. */
   reason: string;
+  /** What the audit log says instead of `reason`, when that names something only the person should read. */
+  auditReason?: string;
   /** Quiet extra lines for the sheet. */
   notes?: readonly string[];
   /** The notes to look at twice. Each one is in `notes` too. */
   warnings?: readonly string[];
+  /** The confirm button's words, when the kind alone doesn't say what it does. */
+  confirmLabel?: string;
   /**
    * The confirming request's own bars, run before anything about the hold is
    * looked at (its time, its browser, the password, its one use): why they
@@ -106,8 +110,11 @@ export interface HeldStepUp {
   /** Full action identity for replacement; a display binding may be shared by distinct actions. */
   canonicalHash: string;
   reason: string;
+  /** What the audit log says it is. */
+  auditReason: string;
   notes: readonly string[];
   warnings: readonly string[];
+  confirmLabel?: string;
   /** The browser session that held it, or `null` when the caller had none. */
   sessionId: string | null;
   commit: StepUpActionInput['commit'];
@@ -215,8 +222,10 @@ export function holdStepUp(
     statement,
     canonicalHash,
     reason: action.reason,
+    auditReason: action.auditReason ?? action.reason,
     notes: action.notes ?? [],
     warnings: action.warnings ?? [],
+    ...(action.confirmLabel ? { confirmLabel: action.confirmLabel } : {}),
     sessionId,
     commit: action.commit,
     ...(action.admit ? { admit: action.admit } : {}),

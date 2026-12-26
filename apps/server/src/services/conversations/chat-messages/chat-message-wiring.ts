@@ -263,6 +263,8 @@ export interface WireChatMessagingDeps {
   turns?: ChatTurnPort;
   /** Wakes a chat whose held background work ended with no turn after it. */
   wakeHeld?: HeldWatchHooks['wake'];
+  /** Whether a DorkOS card still waits for an answer; undefined for an id that is no card. */
+  cardOpen?: (cardId: string) => boolean | undefined;
 }
 
 /**
@@ -314,7 +316,7 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     emitActivity: emitChatActivity,
     operatorName: readOperatorDisplayName,
   });
-  wireChatReportBack(service, deps.store, deps.wakeHeld);
+  wireChatReportBack(service, deps.store, deps.wakeHeld, deps.cardOpen);
   setQueuedChatCeilingResolver((messageId) => service.ceilingForQueuedMessage(messageId));
   setQueuedChatHoldResolver((messageId) => rowsHoldOf(deps.store.listByQueueMessage(messageId)));
   // What a carried hold read from, for the turn seam (spec `fewer-asks` §8.2).
@@ -452,13 +454,16 @@ export async function deliverToRoomSeat(
  * @param service - The chat-message service the reports are sent through.
  * @param store - The chat-message store.
  * @param wakeHeld - Wakes a chat whose held background work ended with no turn after it.
+ * @param cardOpen - Whether a DorkOS card still waits for an answer, by its saved state.
  * @returns A function that stops listening.
  */
 export function wireChatReportBack(
   service: ChatMessageService,
   store: ChatMessageStore,
-  wakeHeld?: HeldWatchHooks['wake']
+  wakeHeld?: HeldWatchHooks['wake'],
+  cardOpen?: WireChatMessagingDeps['cardOpen']
 ): () => void {
+  const openAskIds = (sessionId: string) => peekProjector(sessionId)?.openAskIds();
   const reportBack = new ChatReportBack({
     outbox: store.handoffOutbox,
     service,
@@ -473,6 +478,8 @@ export function wireChatReportBack(
       const runtime = await runtimeRegistry.resolveForSession(sessionId);
       return runtime.holdsBackgroundWork?.(sessionId) === true;
     },
+    openAskIds,
+    cardOpen,
     statusOf: (sessionId) => peekProjector(sessionId)?.getStatus() ?? null,
     history: chatHistoryOf,
     toRoomSeat: (parentSessionId, report) => deliverToRoomSeat(parentSessionId, report),
@@ -490,12 +497,13 @@ export function wireChatReportBack(
   });
   setChatReportBack(reportBack);
   const stopStartup = wireSpinOffStartup(reportBack);
-  // What each chat's open ask is about, kept from the interaction events so the
+  // What each open ask is about, by its chat and id (two chats can share an id), kept from the interaction events so the
   // "needs the person" report can say it; a DorkOS capability hold has none.
   const askWhat = new Map<string, string>();
   const turnStarts = new Map<string, number>();
   const offTurn = onProjectorTurnBoundary((sessionId, kind) => {
-    if (kind !== 'turn_end' || getSpinOffStartup()?.isWatching(sessionId)) return;
+    if (kind !== 'turn_end') return;
+    if (getSpinOffStartup()?.isWatching(sessionId)) return reportBack.onTurnCutOff(sessionId);
     // Read NOW, in the boundary itself: a queued message starts the next turn
     // a moment later and would change both.
     const ended = peekProjector(sessionId)?.getStatus() ?? null;
@@ -509,14 +517,13 @@ export function wireChatReportBack(
     );
   });
   // One open card is one wait, however often it re-announces (DOR-5728).
-  const reportWait = waitReporter(
-    reportBack,
-    (sessionId) => peekProjector(sessionId)?.openAskIds(),
-    (sessionId) => askWhat.get(sessionId)
+  const reportWait = waitReporter(reportBack, openAskIds, (id, card) =>
+    askWhat.get(`${id}:${card}`)
   );
   const offAsk = onProjectorInteractionChange((change) => {
-    if (change.type !== 'pending') return void askWhat.delete(change.sessionId);
-    askWhat.set(change.sessionId, describeAsk(change.interaction));
+    if (change.type !== 'pending')
+      return void askWhat.delete(`${change.sessionId}:${change.interactionId}`);
+    askWhat.set(`${change.sessionId}:${change.interaction.id}`, describeAsk(change.interaction));
     // A card opening while the chat already waits moves no lifecycle, so it reports from here.
     void reportWait(change.sessionId);
   });
@@ -528,6 +535,8 @@ export function wireChatReportBack(
       turnStarts.set(sessionId, Date.now());
     }
     if (status.lifecycle === 'blocked') void reportWait(sessionId);
+    // A turn torn down with its session ends here, with no `turn_end`.
+    if (status.lifecycle === 'interrupted') reportBack.onTurnCutOff(sessionId);
   });
   return () => {
     reportBack.stop();

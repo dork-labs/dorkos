@@ -21,7 +21,7 @@ export function createBackupsMethods(
       return (await api.call('config.list_backups', {})) as BackupCopiesResponse;
     },
     async removeBackup(name: string): Promise<void> {
-      await api.call('config.deleteBackups', { path: { name } });
+      await api.call('config.remove_backup', { path: { name } });
     },
     moveBackup(name: string, destination: string): Promise<BackupMoveResponse> {
       return moveApi.call('config.move_backup', { path: { name }, body: { destination } });

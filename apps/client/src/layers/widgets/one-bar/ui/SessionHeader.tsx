@@ -8,6 +8,7 @@ import {
   sessionDisplayTitle,
 } from '@/layers/entities/session';
 import { AccountBadge } from '@/layers/features/status';
+import { cn, useBlockBuddies } from '@/layers/shared/lib';
 import { useOneBarState } from '../model/one-bar-context';
 import { useLastKnownAgent } from '../model/use-last-known-agent';
 import { ChatWorkChip } from './ChatWorkChip';
@@ -69,6 +70,7 @@ export function SessionHeader({
     agentName,
     agentVisual
   );
+  const buddies = useBlockBuddies();
   // An agent's Direct chat is always called "Direct", never renamed, and its
   // DM is not an origin worth naming: it is this chat (rule S12).
   const { data: directChat } = useDirectChat(sessionId ?? null);
@@ -112,9 +114,14 @@ export function SessionHeader({
             <AgentAvatar
               color={heldVisual.color}
               emoji={heldVisual.emoji}
+              nickname={heldVisual.nickname}
+              buddyPhoneSize={28}
               size="xs"
               badge={null}
-              className="@max-md/bar:size-7 @max-md/bar:rounded-lg @max-md/bar:text-sm"
+              className={cn(
+                '@max-md/bar:size-7 @max-md/bar:rounded-lg @max-md/bar:text-sm',
+                buddies.draws(heldVisual.nickname) && '@max-md/bar:rounded-[19%]'
+              )}
             />
           ) : (
             <Folder

@@ -34,16 +34,14 @@ import {
   TEAM_WRITE_WHY,
   type ApprovalMarkRead,
   type ApprovalMarkReason,
+  type RaisedMarkReason,
   type TeamWriteWhy,
 } from '@dorkos/shared/approval-schemas';
 import { TRUSTED_CODE_HOSTS } from '@dorkos/shared/permissions';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import { logger } from '../../../../lib/logger.js';
-import {
-  chatReadSources as sourcesPassedOn,
-  firstIdOf,
-  turnLetOutsideTextThrough,
-} from '../chat-outside-words.js';
+import { firstIdOf, turnLetOutsideTextThrough } from '../chat-outside-words.js';
+import { holdToKeep } from './card-offers.js';
 import { trustedEntryNow } from './source-blocks.js';
 import { otherChatLetReadThrough } from './switch-reads.js';
 import { roomTurnReadOutsideWords } from '../outside-words.js';
@@ -53,6 +51,7 @@ import {
   chatEverSources,
   chatReadSources,
   chatStartSources,
+  startTakesOutsideTextSwitch,
   turnStart,
 } from '../turn-start-marks.js';
 
@@ -75,6 +74,18 @@ export interface MarkReasonTurn {
   sessionIds: readonly (string | null | undefined)[];
   /** The agent's home, from its verified identity, when known. */
   agentPath?: string | undefined;
+}
+
+/** What the gate that raised a card decided about it (`markGateOf` in `marked-turn-holds.ts`). */
+export interface MarkGate {
+  /** Which rule for team work asked, when one did; checked against the list. */
+  teamWriteWhy?: unknown;
+  /**
+   * Set when the mark is the only reason the card was raised, with the kind of gate that asked:
+   * `kept`, one the Outside text switch never lifts, or `switch`, one that follows it. Absent, the
+   * card offers nothing.
+   */
+  markAlone?: 'kept' | 'switch';
 }
 
 /** An app's name by the connection that was read, or `undefined` when the store has none. */
@@ -158,19 +169,44 @@ function readsReason(sources: readonly ReadMarkSource[] | undefined): ApprovalMa
   };
 }
 
-/** Why a turn that holds outside words itself asks. */
-function ownHoldReason(chat: string, agentPath: string | undefined): ApprovalMarkReason {
+/**
+ * Every source behind a turn that holds outside words itself, and whether it started clean, or
+ * `undefined` when its reads don't explain the whole hold.
+ */
+function ownHold(
+  chat: string,
+  agentPath: string | undefined
+): { sources: readonly ReadMarkSource[]; startedClean: boolean } | undefined {
   const start = turnStart(chat);
-  if (turnLetOutsideTextThrough(chat, agentPath)) return UNKNOWN;
-  const carried = start === 'marked' ? chatStartSources(chat) : undefined;
-  if (carried) {
-    // A source the owner trusts now is not why a carried hold stands.
-    return readsReason(
-      chatEverSources(chat)?.filter((source) => trustedEntryNow(source, agentPath) === undefined)
-    );
+  if (turnLetOutsideTextThrough(chat, agentPath)) return undefined;
+  if (start === 'marked' && chatStartSources(chat)) {
+    const sources = chatEverSources(chat);
+    return sources && { sources, startedClean: false };
   }
-  if (start !== 'clean' || roomTurnReadOutsideWords(chat)) return UNKNOWN;
-  return readsReason(chatReadSources(chat));
+  if (start !== 'clean' || roomTurnReadOutsideWords(chat)) return undefined;
+  return { sources: chatReadSources(chat), startedClean: true };
+}
+
+/** Why a turn that holds outside words itself asks, and what its card may offer. */
+function ownHoldReason(
+  chat: string,
+  agentPath: string | undefined,
+  gate: MarkGate
+): RaisedMarkReason {
+  const own = ownHold(chat, agentPath);
+  if (!own) return UNKNOWN;
+  const { sources, startedClean } = own;
+  // A source the owner trusts now is not why a carried hold stands.
+  const reason = readsReason(
+    startedClean
+      ? sources
+      : sources.filter((source) => trustedEntryNow(source, agentPath) === undefined)
+  );
+  if (reason.kind !== 'reads' || gate.markAlone === undefined) return reason;
+  const agentSetting =
+    startedClean && gate.markAlone === 'switch' && startTakesOutsideTextSwitch(chat);
+  const hold = holdToKeep(sources, agentPath, agentSetting);
+  return hold ? { ...reason, hold } : reason;
 }
 
 /** Why a change to team work asks: one of the fixed words, or `other` for anything else. */
@@ -182,42 +218,26 @@ function teamWriteReason(why: unknown): ApprovalMarkReason {
 
 /**
  * Why a card this turn's outside text caused asks. Never throws: a card is raised whatever this
- * finds, and what can't be worked out is `unknown`.
+ * finds, and what can't be worked out is `unknown`. Only a turn whose own reads explain its hold
+ * brings anything to offer (`card-offers.ts`); a change to team work never does.
  *
  * @param turn - The turn that raised the card.
- * @param teamWriteWhy - Which rule for team work asked, when one did; checked against the list.
+ * @param gate - What the gate that raised it decided.
  */
-export function markReasonOf(turn: MarkReasonTurn, teamWriteWhy?: unknown): ApprovalMarkReason {
+export function markReasonOf(turn: MarkReasonTurn, gate: MarkGate = {}): RaisedMarkReason {
   try {
-    if (teamWriteWhy !== undefined) return teamWriteReason(teamWriteWhy);
+    if (gate.teamWriteWhy !== undefined) return teamWriteReason(gate.teamWriteWhy);
     const named = turn.sessionIds.filter((id): id is string => typeof id === 'string' && id !== '');
     if (new Set(named.map(firstIdOf)).size !== 1) return UNKNOWN;
     // The turn's own level, never one read off the agent's other running turns.
     const placed = named.filter((id) => lastTurnLevelOf(id) !== undefined);
     const chat = placed.find((id) => turnReadOutsideWords(id, turn.agentPath));
-    if (chat !== undefined) return ownHoldReason(chat, turn.agentPath);
+    if (chat !== undefined) return ownHoldReason(chat, turn.agentPath, gate);
     const quiet = placed[0];
     if (quiet === undefined) return UNKNOWN;
     return turn.agentPath !== undefined && otherChatLetReadThrough(firstIdOf(quiet), turn.agentPath)
       ? { kind: 'other-chat' }
       : UNKNOWN;
-  } catch (err) {
-    logger.warn('[approvals] could not tell why a card asks; it says so', { err: String(err) });
-    return UNKNOWN;
-  }
-}
-
-/**
- * Why a card asking to start a chat without its launcher's mark asks: where the launching chat's
- * words came from, as a read of them passes it on (`chatReadSources` in `chat-outside-words.ts`).
- * A read its settings let through is not told apart there, so with one it is `unknown`. Never throws.
- *
- * @param launcher - The launching chat.
- */
-export function carriedMarkReason(launcher: string): ApprovalMarkReason {
-  try {
-    if (turnLetOutsideTextThrough(launcher, undefined)) return UNKNOWN;
-    return readsReason(sourcesPassedOn(launcher));
   } catch (err) {
     logger.warn('[approvals] could not tell why a card asks; it says so', { err: String(err) });
     return UNKNOWN;

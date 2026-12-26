@@ -124,6 +124,14 @@ export const EXPERIMENTS: readonly ExperimentEntry[] = [
     costNote: 'Early and still changing. Links find docs in the same folder tree.',
     graduationIssue: 'DOR-2993',
   },
+  {
+    // Every agent face reads this one leaf (DOR-3065), and the server gives an
+    // older agent its nickname only while it is on.
+    path: 'avatars.blockBuddies.enabled',
+    title: 'Block Buddies avatars',
+    description: 'Give each agent its own Block Buddy face.',
+    graduationIssue: 'DOR-3065',
+  },
   // `publishedPages.enabled` GRADUATED here (DOR-5302, 0.153.2): sharing pages
   // ships on, so the entry went out in the same change that flipped the default.
   // Its switch moved to the Published pages row in the Control Center.

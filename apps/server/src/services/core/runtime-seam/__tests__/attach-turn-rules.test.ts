@@ -10,6 +10,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { DEFAULT_CWD } from '../../../../lib/resolve-root.js';
 import { attachTurnRules, setTurnRulesAttach, type TurnRulesAttach } from '../attach-turn-rules.js';
 import { wireTurnRules } from '../../../../startup/runtimes/turn-rules-wiring.js';
 
@@ -106,7 +107,13 @@ describe('a turn with a run record holds its object', () => {
     expect(held).toEqual([]);
     await drain(events);
     expect(held).toEqual([
-      { computerId: 'local', runId: 'run-1', sessionId: 'chat-a', unattended: true },
+      {
+        computerId: 'local',
+        runId: 'run-1',
+        sessionId: 'chat-a',
+        cwd: DEFAULT_CWD,
+        unattended: true,
+      },
     ]);
     expect(starts).toEqual(['sendMessage']);
     expect(seen).toEqual([EVENT]);

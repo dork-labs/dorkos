@@ -22,7 +22,8 @@ import { busyFixture } from '../model/fixtures';
 // ── Server config: the version, the published latest, and the dismissals ──
 let mockConfigData: Record<string, unknown> | undefined;
 const mockUpdateConfigMutate = vi.fn();
-vi.mock('@/layers/entities/config', () => ({
+vi.mock('@/layers/entities/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/layers/entities/config')>()),
   useConfig: () => ({ data: mockConfigData }),
   useUpdateConfig: () => ({ mutate: mockUpdateConfigMutate, isPending: false }),
 }));

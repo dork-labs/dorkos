@@ -45,7 +45,7 @@ import { setAiMetadataBridge } from '../index.js';
 import {
   getOrCreateTelemetryId,
   onTelemetryIdChange,
-  trackTelemetrySend,
+  sendUnderTelemetryId,
 } from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
@@ -339,8 +339,10 @@ export async function flushAiMetadata(): Promise<void> {
     }
     for (let i = 0; i < events.length; i += AI_METADATA_BATCH_MAX) {
       if (s.idGeneration !== generation) return;
-      // Tracked, so a forget waits for it before asking dorkos.ai to delete.
-      await trackTelemetrySend(s.deliver('events', events.slice(i, i + AI_METADATA_BATCH_MAX)));
+      // A forget waits for a send under way, and this waits for a forget that is asking.
+      await sendUnderTelemetryId(distinctId, async () => {
+        if (liveConsent(s)) await s.deliver('events', events.slice(i, i + AI_METADATA_BATCH_MAX));
+      });
     }
   } catch {
     // Telemetry must never fail user operations.

@@ -50,6 +50,13 @@ export const EXTENSION_TOGGLE_BAR = {
   agent: 'Nothing changed. Only a person turns extensions on or off, in Settings.',
 } as const satisfies PersonBarCopy;
 
+/** Moving a mini app out of an agent's folder: an agent could move code it wrote anywhere. */
+export const MOVE_BAR = {
+  code: 'person_only',
+  subject: 'where a mini app’s code lives',
+  agent: 'Nothing moved. Only a person moves a mini app, in Settings.',
+} as const satisfies PersonBarCopy;
+
 /** One refusal: its problem code, its sentence, and any other sentence it may say. */
 export interface ExtensionDoorRefusal {
   /** The problem code. */

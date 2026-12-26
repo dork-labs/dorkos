@@ -197,18 +197,18 @@ test.describe('Agent permissions @permissions', () => {
     // Careful, as chosen: every row follows its table.
     await expect(picker.getByRole('radio', { name: 'Careful' })).toBeChecked();
     await expect(row('rooms').getByRole('radio', { name: 'Ask' })).toBeChecked();
-    await expect(row('messages').getByRole('radio', { name: 'Allowed' })).toBeChecked();
-    await expect(row('reach').getByRole('radio', { name: 'Blocked' })).toBeChecked();
-    // A floor area never offers Allowed.
-    await expect(row('safety').getByRole('radio', { name: 'Allowed' })).toHaveCount(0);
+    await expect(row('messages').getByRole('radio', { name: 'Allow' })).toBeChecked();
+    await expect(row('reach').getByRole('radio', { name: 'Block' })).toBeChecked();
+    // A floor area offers no Allow.
+    await expect(row('safety').getByRole('radio', { name: 'Allow' })).toHaveCount(0);
 
     // Trusted is a normal choice (ADR 261006-225605): no consent step. Every
     // area is Allowed except the two that keep asking, Safety and Reach.
     await picker.getByRole('radio', { name: 'Trusted' }).click();
     await keepTheirs();
-    await expect(row('rooms').getByRole('radio', { name: 'Allowed' })).toBeChecked();
-    await expect(row('tasks').getByRole('radio', { name: 'Allowed' })).toBeChecked();
-    await expect(row('packages').getByRole('radio', { name: 'Allowed' })).toBeChecked();
+    await expect(row('rooms').getByRole('radio', { name: 'Allow' })).toBeChecked();
+    await expect(row('tasks').getByRole('radio', { name: 'Allow' })).toBeChecked();
+    await expect(row('packages').getByRole('radio', { name: 'Allow' })).toBeChecked();
     await expect(row('reach').getByRole('radio', { name: 'Ask' })).toBeChecked();
 
     const power = await readPower(request);

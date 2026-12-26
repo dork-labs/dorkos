@@ -17,6 +17,7 @@ import {
   completeAccountLink,
   resetTelemetryIdForTests,
   rotateTelemetryId,
+  stageTelemetryIdChange,
 } from '../../../../lib/identity/telemetry-id.js';
 import type { AiTurnMetadata } from '../../index.js';
 import type { DeliverTelemetry } from '../../sink/telemetry-kinds.js';
@@ -127,6 +128,31 @@ describe('after the usage-data id changes', () => {
     expect(wire()).toContain('"runtime":"opencode"');
     expect(wire()).not.toContain('"runtime":"claude-code"');
   });
+
+  it.each(['commit', 'cancel'] as const)(
+    'the usage reporter waits while a linked forget asks, then follows its %s',
+    async (outcome) => {
+      registerUsageReporter({
+        enabled: true,
+        isConsentLive: () => true,
+        dorkHome,
+        dorkosVersion: VERSION,
+        deliver,
+        flushIntervalMs: 3_600_000,
+      });
+      const change = await stageTelemetryIdChange(dorkHome);
+      reportUsageEvent({ event: 'session_created', properties: { runtime: 'codex' } });
+      const flushing = flushUsageEvents();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(deliver).not.toHaveBeenCalled();
+
+      await change[outcome]();
+      await flushing;
+
+      // Accepted: dropped, so the old id never leaves again. Refused: sent, so nothing is lost.
+      expect(sent().map((e) => e.distinctId)).toEqual(outcome === 'commit' ? [] : [INSTALL_ID]);
+    }
+  );
 
   it('the AI-metadata reporter drops what was queued and sends only the new id', async () => {
     registerAiMetadataReporter({

@@ -8,6 +8,15 @@ export default defineConfig({
     name: 'harness',
     include: ['src/**/__tests__/**/*.test.ts'],
     globals: false,
+    // The ignore audit reads the person's own git settings and personal ignore
+    // file. Tests stage every rule they mean, so a contributor's own must not
+    // reach them (DOR-2063).
+    env: {
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      // Not on Windows, where the system file is what lets a clone make symlinks.
+      ...(process.platform === 'win32' ? {} : { GIT_CONFIG_SYSTEM: '/dev/null' }),
+      XDG_CONFIG_HOME: '/dev/null',
+    },
     // Real filesystem/Git cases can stall on Windows runners; correctness is
     // the assertion, not a five-second latency budget. Keep the bound finite
     // without changing other platforms, case counts or retry policy (DOR-1898).

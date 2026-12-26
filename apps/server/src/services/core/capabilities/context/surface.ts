@@ -32,7 +32,10 @@ import { wireComputerOf } from '../wire/wire-gate.js';
  * @param supplied - What the door handed `registry.invoke`.
  */
 export function surfaceContext(supplied: CapabilityInvocationContext) {
+  // The computer the call came from (W12), so a handler that makes a call of its own names it.
+  const wireComputer = wireComputerOf(supplied);
   return {
+    ...(wireComputer ? { wireComputer } : {}),
     ...(supplied.agentIdentityPresented ? { agentIdentityPresented: true } : {}),
     ...sessionAccountFacts(supplied),
     ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),

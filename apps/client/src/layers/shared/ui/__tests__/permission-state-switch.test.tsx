@@ -15,26 +15,26 @@ import { PermissionStateSwitch } from '../permission-state-switch';
 afterEach(() => cleanup());
 
 describe('PermissionStateSwitch', () => {
-  it('offers Blocked, Ask and Allowed, strictest first, as a radiogroup', () => {
+  it('offers Block, Ask and Allow, strictest first, as a radiogroup', () => {
     render(<PermissionStateSwitch value="ask" onChange={() => {}} aria-label="Rooms" />);
     expect(screen.getByRole('radiogroup', { name: 'Rooms' })).toBeInTheDocument();
     expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([
-      'Blocked',
+      'Block',
       'Ask',
-      'Allowed',
+      'Allow',
     ]);
     expect(screen.getByRole('radio', { name: 'Ask' })).toBeChecked();
   });
 
-  it('offers only Blocked and Ask on a floor area', () => {
+  it('offers only Block and Ask on a floor area', () => {
     render(<PermissionStateSwitch value="ask" onChange={() => {}} floor aria-label="Reach" />);
-    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Blocked', 'Ask']);
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Block', 'Ask']);
   });
 
   it('reports the state a person picks', () => {
     const onChange = vi.fn();
     render(<PermissionStateSwitch value="ask" onChange={onChange} aria-label="Rooms" />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Allowed' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Allow' }));
     expect(onChange).toHaveBeenCalledWith('allowed');
   });
 

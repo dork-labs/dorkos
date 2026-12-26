@@ -441,7 +441,7 @@ function ActionStepUpSheet({
                   ? 'Confirming…'
                   : stage.kind === 'change'
                     ? 'Change and confirm'
-                    : primaryLabel(view?.kind)}
+                    : (view?.confirmLabel ?? primaryLabel(view?.kind))}
               </Button>
             </div>
           </form>

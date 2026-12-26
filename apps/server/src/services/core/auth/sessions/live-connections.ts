@@ -11,8 +11,9 @@
  *   download on the chain), the upgrade router (every credential-gated
  *   WebSocket), `POST /mcp` and the A2A JSON-RPC routes (a streamed answer,
  *   `message/stream` included) and `POST /api/terminal` (the PTY its
- *   bearer-of-id socket attaches to). Only for a cookie credential: an API key
- *   and a gate that asked for nothing name no session.
+ *   bearer-of-id socket attaches to). A cookie credential registers here, an
+ *   API key in `../programs/live-program-connections.ts`; a gate that asked
+ *   for nothing names neither.
  * - **Not covered.** The workbench preview listener (its own port, reached by
  *   a signed token, not the cookie) and the extension bridge (an extension's
  *   own Express routes behind `/api/ext`, which may stream): neither registers,
@@ -46,6 +47,7 @@
  * @module services/core/auth/sessions/live-connections
  */
 import { logger } from '../../../../lib/logger.js';
+import { LiveHolds, type LiveConnectionKind } from './live-holds.js';
 
 /** Most live things one sign-in may hold open; the oldest closes past it. */
 export const MAX_LIVE_PER_SESSION = 128;
@@ -58,20 +60,6 @@ export const ENDED_SESSION_MEMORY_MS = 5 * 60 * 1000;
 
 /** Most ended sessions remembered at once; the oldest is forgotten past it. */
 const MAX_ENDED_REMEMBERED = 10_000;
-
-/**
- * What a registration is: a `stream` (an event stream, a socket, a streamed
- * response), which a client reopens when it drops, or a `terminal`, which
- * holds a shell and its work.
- */
-export type LiveConnectionKind = 'stream' | 'terminal';
-
-/** One live thing a sign-in holds open. */
-interface LiveEntry {
-  readonly userId: string;
-  readonly kind: LiveConnectionKind;
-  readonly close: () => void;
-}
 
 /** When this process started, for {@link inRestartWindow}. */
 let startedAt = Date.now();
@@ -102,24 +90,11 @@ export function noteAllSessionsEnded(now = Date.now()): void {
   allEndedAt = now;
 }
 
-/** Live things per session id, oldest first. */
-const bySession = new Map<string, Map<symbol, LiveEntry>>();
+/** Live things per session id. */
+const holds = new LiveHolds(MAX_LIVE_PER_SESSION);
 
 /** Ended session ids, and until when each is refused. Oldest first. */
 const ended = new Map<string, number>();
-
-/** Run one close, never letting it throw. */
-function runClose(entry: LiveEntry, sessionId: string): void {
-  try {
-    entry.close();
-  } catch (error) {
-    logger.warn('[Auth] Closing a signed-out connection failed', {
-      sessionId,
-      userId: entry.userId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
 
 /**
  * Register one live thing a cookie session holds open.
@@ -141,25 +116,7 @@ export function registerLiveConnection(
   close: () => void,
   kind: LiveConnectionKind = 'stream'
 ): () => void {
-  const key = Symbol(sessionId);
-  let entries = bySession.get(sessionId);
-  if (!entries) {
-    entries = new Map();
-    bySession.set(sessionId, entries);
-  }
-  entries.set(key, { userId, kind, close });
-  if (entries.size > MAX_LIVE_PER_SESSION) {
-    const oldestStream = [...entries].find(([, entry]) => entry.kind === 'stream');
-    if (oldestStream) {
-      entries.delete(oldestStream[0]);
-      runClose(oldestStream[1], sessionId);
-    }
-  }
-  return () => {
-    const current = bySession.get(sessionId);
-    if (!current?.delete(key)) return;
-    if (current.size === 0) bySession.delete(sessionId);
-  };
+  return holds.register(sessionId, { userId, kind, close });
 }
 
 /**
@@ -169,11 +126,7 @@ export function registerLiveConnection(
  * @returns How many were closed.
  */
 export function closeForSession(sessionId: string): number {
-  const entries = bySession.get(sessionId);
-  if (!entries) return 0;
-  bySession.delete(sessionId);
-  for (const entry of entries.values()) runClose(entry, sessionId);
-  return entries.size;
+  return holds.closeAll(sessionId, 'ended');
 }
 
 /**
@@ -239,11 +192,6 @@ export function onSessionEnded(listener: (sessionId: string) => void): () => voi
   return () => endListeners.delete(listener);
 }
 
-/** The session ids that hold something open now. */
-function registeredSessionIds(): string[] {
-  return [...bySession.keys()];
-}
-
 /**
  * Close what sessions ended elsewhere still hold open: every registered
  * session the store no longer knows as live. A store that cannot answer
@@ -255,7 +203,7 @@ function registeredSessionIds(): string[] {
 export async function sweepLiveConnections(
   liveIds: (ids: readonly string[]) => Promise<ReadonlySet<string>>
 ): Promise<number> {
-  const ids = registeredSessionIds();
+  const ids = holds.ids();
   if (ids.length === 0) return 0;
   let live: ReadonlySet<string>;
   try {
@@ -291,7 +239,7 @@ export function startLiveConnectionSweep(
  * @internal Tests only.
  */
 export function resetLiveConnectionsForTests(): void {
-  bySession.clear();
+  holds.clear();
   ended.clear();
   allEndedAt = Number.NEGATIVE_INFINITY;
 }

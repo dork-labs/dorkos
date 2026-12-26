@@ -10,18 +10,12 @@ import {
 } from '@dorkos/shared/approval-schemas';
 import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
 import { getPermissionArea, isFloorArea } from '@dorkos/shared/permissions';
-import { Badge, Button, RequestCode } from '@/layers/shared/ui';
-import { useNow } from '@/layers/shared/model';
+import { Badge, Button } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib';
-import {
-  AskCard,
-  askExitTransition,
-  formatTimeLeft,
-  NETWORK_ALWAYS_ALLOW_LINE,
-} from '@/layers/features/ask';
-import { useConfig, useOnNetwork } from '@/layers/entities/config';
+import { AskCard, askExitTransition, NETWORK_ALWAYS_ALLOW_LINE } from '@/layers/features/ask';
 import { PaidActionMarker } from '@/layers/entities/connectors';
 import { agentLabelFrom } from '../lib/agent-label';
+import { receiptFor, suggestionLine } from '../lib/answer-words';
 import { useGrantApproval, useDenyApproval } from '../model/use-approval-decision';
 import { useDismissSuggestion, useSuggestionDismissed } from '../model/use-dismiss-suggestion';
 import {
@@ -30,28 +24,17 @@ import {
   useRecordedApprovalDecision,
   type ApprovalDecision,
 } from '../model/settling-approvals';
+import { useChatCardNames, useSettledCard, type SettledCard } from '../model/use-settled-card';
+import { ApprovalAnswers } from './ApprovalAnswers';
+import { ApprovalAskLess } from './ApprovalAskLess';
 import { breakAtDots, SettingsLines } from './ApprovalDetailText';
 import { ApprovalMarkReasonLine } from './ApprovalMarkReasonLine';
 import { ApprovalMarketplaceSummary } from './ApprovalMarketplaceSummary';
+import { ApprovalRequesterRow } from './ApprovalRequesterRow';
 import { ApprovalServiceAction } from './ApprovalServiceAction';
 import { ApprovalSpendLine, SPEND_LIMIT_CODE, spendReceipt } from './ApprovalSpend';
 import { ApprovalSubject } from './ApprovalSubject';
 import { RequestingAgent } from './RequestingAgent';
-
-/** Past this, a card has no deadline worth counting down: it waits for the person. */
-const NO_DEADLINE_AFTER_MS = 365 * 24 * 60 * 60 * 1000;
-
-/**
- * What a card says where its countdown goes. A row that never runs out (a
- * package Full held back, DOR-3427) says it waits rather than counting years.
- *
- * @param expiresAt - The approval's expiry.
- * @param now - The current time in epoch milliseconds.
- */
-function approvalTimeLeft(expiresAt: string, now: number): string {
-  if (Date.parse(expiresAt) - now > NO_DEADLINE_AFTER_MS) return 'waiting for you';
-  return formatTimeLeft(expiresAt, now);
-}
 
 const staggerItem = {
   initial: { opacity: 0, y: 8 },
@@ -75,33 +58,6 @@ const ANSWER_BUTTON = 'h-11 w-full px-2.5 text-xs md:h-7 md:w-auto';
 
 /** The line a floor-area card shows in place of Always allow. */
 export const FLOOR_AREA_LINE = 'Always allow isn’t offered here. This always needs your yes.';
-
-/**
- * The line a card suggesting Always allow shows: the true count, from the
- * server.
- *
- * @param count - One-time Allows for this agent and action in the last week.
- */
-function suggestionLine(count: number): string {
-  return `You’ve allowed this ${count} ${count === 1 ? 'time' : 'times'} this week.`;
-}
-
-/**
- * The receipt line after an answer.
- *
- * @param decision - What the person answered.
- * @param agentLabel - Who asked, as the card names them.
- * @param title - The action, as the card names it.
- */
-function receiptFor(
-  decision: NonNullable<ReturnType<typeof useRecordedApprovalDecision>>,
-  agentLabel: string,
-  title: string
-): string {
-  if (decision === 'granted-always') return `Always allowed for ${agentLabel}: ${title}`;
-  if (decision === 'spend-refused') return 'Not allowed';
-  return decision === 'granted' ? 'Allowed once' : 'Not allowed';
-}
 
 export interface ApprovalCardProps {
   /** The approval waiting on a decision. */
@@ -192,23 +148,38 @@ export interface ApprovalCardProps {
  * the service marks high risk, one line saying so (DOR-2504). That block takes the
  * summary's place: the summary says the same thing in one sentence for the
  * surfaces that have no card.
+ *
+ * ## Once it can be answered, nothing moves
+ *
+ * What arrives late can add a line above the answers, and a tap aimed at one
+ * would land on another. So the answers stay hidden, keeping their place, until
+ * everything late is in, and the card then holds still (`useSettledCard`).
+ * What is around the card can still move it, so a tap just after a move does
+ * nothing (`useStillAnswers`).
  */
 export function ApprovalCard(props: ApprovalCardProps) {
-  const context = useConfig().data?.approvalAnswerContext;
-  // Stream and transcript cards are neutral. Server config classifies this
-  // browser without another list read replacing the arriving request.
-  const approval =
-    props.approval.answerNeedsStepUp === undefined && context
-      ? {
-          ...props.approval,
-          answerNeedsStepUp: context.answerNeedsStepUp,
-          answeringFrom: context.answeringFrom,
-        }
-      : props.approval;
-  return approval.capabilityId === 'harness.project_hooks' ? (
-    <HookApprovalCard {...props} approval={approval} />
+  // Keyed: a card settles once, for one approval.
+  const key = props.approval.approvalId;
+  return props.inChat && props.approval.markReason?.kind === 'reads' ? (
+    <NamedInChatCard key={key} {...props} />
   ) : (
-    <CapabilityApprovalCard {...props} approval={approval} />
+    <SettlingCard key={key} {...props} namesReady />
+  );
+}
+
+/** A chat's card whose reads have names to find in the person's own list. */
+function NamedInChatCard(props: ApprovalCardProps) {
+  const { approval, ready } = useChatCardNames(props.approval);
+  return <SettlingCard {...props} approval={approval} namesReady={ready} />;
+}
+
+/** The card, drawn from facts that hold still once it can be answered. */
+function SettlingCard({ namesReady, ...props }: ApprovalCardProps & { namesReady: boolean }) {
+  const facts = useSettledCard(props.approval, namesReady);
+  return facts.approval.capabilityId === 'harness.project_hooks' ? (
+    <HookApprovalCard {...props} {...facts} />
+  ) : (
+    <CapabilityApprovalCard {...props} {...facts} />
   );
 }
 
@@ -237,8 +208,14 @@ function waitsForServer(approval: PendingApproval, kind: ApprovalDecision): bool
   );
 }
 
-function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardProps) {
-  const now = useNow(30_000);
+function CapabilityApprovalCard({
+  approval,
+  onNetwork,
+  settled,
+  fonts,
+  onDecided,
+  inChat,
+}: ApprovalCardProps & SettledCard) {
   const grant = useGrantApproval();
   const deny = useDenyApproval();
   const dismissSuggestion = useDismissSuggestion();
@@ -302,7 +279,6 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
   const floor = approval.area !== null && isFloorArea(approval.area);
   // From the network an answer is Allow once or Deny (DOR-2969): Always allow is
   // neither offered nor suggested, and one line says where it lives.
-  const onNetwork = useOnNetwork();
   const offersAlways = approval.alwaysOffered && !onNetwork && !approval.cannotAllow && !spend;
   const suggest =
     offersAlways && approval.suggestAlways === true && !suggestionDismissed && !decision;
@@ -331,106 +307,115 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
         }),
       }}
       className="@container/approval min-w-0 overflow-hidden"
+      style={fonts}
     >
       {/* A Marketplace summary stays stacked at every width, so its answers
           come after the list rather than beside it (DOR-3070, call 10). */}
       <div
         data-slot="approval-card"
-        className={cn(
-          'border-status-warning-border bg-background/60 flex min-w-0 flex-col gap-2 rounded-lg border p-3',
-          !approval.marketplaceSummary &&
-            '@[34rem]/approval:flex-row @[34rem]/approval:items-center'
-        )}
+        className="border-status-warning-border bg-background/60 flex min-w-0 flex-col gap-2 rounded-lg border p-3"
       >
-        <div className="min-w-0 flex-1">
-          {/* The heading names what a yes grants, so it is never cut short: on a
+        <div
+          className={cn(
+            'flex min-w-0 flex-col gap-2',
+            !approval.marketplaceSummary &&
+              '@[34rem]/approval:flex-row @[34rem]/approval:items-center'
+          )}
+        >
+          <div className="min-w-0 flex-1">
+            {/* The heading names what a yes grants, so it is never cut short: on a
               narrow card it wraps and the badge moves under it (design review on
               DOR-4355 M4, after "Let someo…" at 390). */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2 gap-y-0.5">
-            <span
-              className={cn(
-                'text-foreground min-w-0 text-sm font-medium break-words',
-                approval.cannotAllow && 'break-all'
-              )}
-            >
-              {heading}
-            </span>
-            {/* A connected-app action the service marks high risk says so once, in a
+            <div className="flex min-w-0 flex-wrap items-center gap-2 gap-y-0.5">
+              <span
+                className={cn(
+                  'text-foreground min-w-0 text-sm font-medium break-words',
+                  approval.cannotAllow && 'break-all'
+                )}
+              >
+                {heading}
+              </span>
+              {/* A connected-app action the service marks high risk says so once, in a
                 sentence naming the app (`ApprovalServiceAction`), so the badge
                 would only repeat it. Approving another agent's read request gives Read and
                 nothing more, so "Changes things" would only alarm (DOR-3959). */}
-            {spend && <PaidActionMarker className="shrink-0" />}
-            {!approval.cannotAllow &&
-              !spend &&
-              !(approval.serviceAction && approval.tier === 'destructive') &&
-              approval.subject?.kind !== 'agent_request' && (
-                <Badge
-                  size="xs"
-                  className={cn(
-                    'shrink-0',
-                    approval.tier === 'destructive' && 'border-destructive/30 text-destructive'
-                  )}
-                >
-                  {approval.consequence ?? TIER_LABEL[approval.tier]}
-                </Badge>
-              )}
-          </div>
-          {/* A send that hides a recipient can only be declined, and still shows
+              {spend && <PaidActionMarker className="shrink-0" />}
+              {!approval.cannotAllow &&
+                !spend &&
+                !(approval.serviceAction && approval.tier === 'destructive') &&
+                approval.subject?.kind !== 'agent_request' && (
+                  <Badge
+                    size="xs"
+                    className={cn(
+                      'shrink-0',
+                      approval.tier === 'destructive' && 'border-destructive/30 text-destructive'
+                    )}
+                  >
+                    {approval.consequence ?? TIER_LABEL[approval.tier]}
+                  </Badge>
+                )}
+            </div>
+            {/* A send that hides a recipient can only be declined, and still shows
               who it was going to and why it can't be allowed (DOR-4592). */}
-          {approval.cannotAllow && approval.serviceAction && (
-            <ApprovalServiceAction
-              action={approval.serviceAction}
-              destructive={approval.tier === 'destructive'}
-            />
-          )}
-          {!approval.cannotAllow && (
-            <>
-              {/* An extension's tool says which extension it is from (DOR-2685),
+            {approval.cannotAllow && approval.serviceAction && (
+              <ApprovalServiceAction
+                action={approval.serviceAction}
+                destructive={approval.tier === 'destructive'}
+              />
+            )}
+            {!approval.cannotAllow && (
+              <>
+                {/* An extension's tool says which extension it is from (DOR-2685),
               right under its title. The name was checked to one plain line
               when the extension started, and is drawn as text. */}
-              {approval.source && (
-                <p
-                  data-slot="approval-source"
-                  className="text-muted-foreground mt-0.5 text-xs break-words"
-                >
-                  From {approval.source.name}
-                </p>
-              )}
-              {/* WHAT this would act on, named, directly under the title — the first
+                {approval.source && (
+                  <p
+                    data-slot="approval-source"
+                    className="text-muted-foreground mt-0.5 text-xs break-words"
+                  >
+                    From {approval.source.name}
+                  </p>
+                )}
+                {/* WHAT this would act on, named, directly under the title — the first
               thing the eye lands on after "cannot be undone". Above the summary
               and never instead of it: the summary is still the whole sentence,
               and on a destructive card it is still never clamped. Absent when
               the server could not name the target, in which case the card reads
               exactly as it did before this existed. */}
-              {/* A request past Blocked says so first, and quotes the agent. */}
-              {approval.blockedRequest && (
-                <p data-slot="approval-blocked-request" className="text-foreground mt-0.5 text-xs">
-                  {areaLabel
-                    ? `${agentLabel} is blocked from ${areaLabel} and is asking to be allowed.`
-                    : `${agentLabel} is asking to be allowed.`}
-                  {approval.requestReason && (
-                    <>
-                      {' '}
-                      It says:{' '}
-                      <q className="text-muted-foreground break-words">{approval.requestReason}</q>
-                    </>
-                  )}
-                </p>
-              )}
-              {approval.subject && <ApprovalSubject subject={approval.subject} />}
-              {spend && approval.serviceAction && (
-                <p className="text-foreground mt-0.5 text-xs break-words">
-                  {approval.serviceAction.actionName}
-                </p>
-              )}
-              {approval.serviceAction && (
-                <ApprovalServiceAction
-                  action={approval.serviceAction}
-                  destructive={approval.tier === 'destructive'}
-                />
-              )}
-              {spend && <ApprovalSpendLine spend={spend} id={spendLineId} />}
-              {/* Never clamped for an action that cannot be undone: truncating the
+                {/* A request past Blocked says so first, and quotes the agent. */}
+                {approval.blockedRequest && (
+                  <p
+                    data-slot="approval-blocked-request"
+                    className="text-foreground mt-0.5 text-xs"
+                  >
+                    {areaLabel
+                      ? `${agentLabel} is blocked from ${areaLabel} and is asking to be allowed.`
+                      : `${agentLabel} is asking to be allowed.`}
+                    {approval.requestReason && (
+                      <>
+                        {' '}
+                        It says:{' '}
+                        <q className="text-muted-foreground break-words">
+                          {approval.requestReason}
+                        </q>
+                      </>
+                    )}
+                  </p>
+                )}
+                {approval.subject && <ApprovalSubject subject={approval.subject} />}
+                {spend && approval.serviceAction && (
+                  <p className="text-foreground mt-0.5 text-xs break-words">
+                    {approval.serviceAction.actionName}
+                  </p>
+                )}
+                {approval.serviceAction && (
+                  <ApprovalServiceAction
+                    action={approval.serviceAction}
+                    destructive={approval.tier === 'destructive'}
+                  />
+                )}
+                {spend && <ApprovalSpendLine spend={spend} id={spendLineId} />}
+                {/* Never clamped for an action that cannot be undone: truncating the
             consequence is how a padded argument used to push the real one out of
             view. The server caps each value and the whole sentence, so showing it
             in full is bounded. Lower tiers stay clamped — they are routine.
@@ -443,32 +428,32 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
             card says nothing rather than repeating itself. Without a subject this
             is the whole summary, unchanged. A connected-app action draws none of
             it: its own block above already says everything the sentence would. */}
-              {(!approval.serviceAction || approval.answerNeedsStepUp) &&
-                (approval.answerNeedsStepUp
-                  ? summary
-                  : approval.subject
-                    ? approval.otherArguments
-                    : summary) !== undefined && (
-                  <p
-                    className={cn(
-                      'text-muted-foreground mt-0.5 text-xs break-words',
-                      approval.tier !== 'destructive' &&
-                        !approval.answerNeedsStepUp &&
-                        // A settings change names its riskiest setting in the
-                        // sentence; a clamp would cut it at phone widths (DOR-4778).
-                        approval.capabilityId !== CONFIG_PATCH_CAPABILITY_ID &&
-                        !approval.capabilityId.startsWith('marketplace.') &&
-                        'line-clamp-2'
-                    )}
-                  >
-                    {approval.answerNeedsStepUp
-                      ? summary
-                      : approval.subject
-                        ? approval.otherArguments
-                        : summary}
-                  </p>
-                )}
-              {/* The one argument that IS the decision, shown whole (DOR-1698).
+                {(!approval.serviceAction || approval.answerNeedsStepUp) &&
+                  (approval.answerNeedsStepUp
+                    ? summary
+                    : approval.subject
+                      ? approval.otherArguments
+                      : summary) !== undefined && (
+                    <p
+                      className={cn(
+                        'text-muted-foreground mt-0.5 text-xs break-words',
+                        approval.tier !== 'destructive' &&
+                          !approval.answerNeedsStepUp &&
+                          // A settings change names its riskiest setting in the
+                          // sentence; a clamp would cut it at phone widths (DOR-4778).
+                          approval.capabilityId !== CONFIG_PATCH_CAPABILITY_ID &&
+                          !approval.capabilityId.startsWith('marketplace.') &&
+                          'line-clamp-2'
+                      )}
+                    >
+                      {approval.answerNeedsStepUp
+                        ? summary
+                        : approval.subject
+                          ? approval.otherArguments
+                          : summary}
+                    </p>
+                  )}
+                {/* The one argument that IS the decision, shown whole (DOR-1698).
               The summary above caps every value at 80 characters so no argument
               can crowd out another — right for a package name, wrong when the
               value is the new text of a file. It is rendered preformatted and
@@ -479,221 +464,215 @@ function CapabilityApprovalCard({ approval, onDecided, inChat }: ApprovalCardPro
               phone it gets up to half the screen: the card is full width there,
               and a settings file or a script is otherwise read a few lines at a
               time (DOR-2325). */}
-              {/* Mini apps, schedules and long Marketplace lists use structured
+                {/* Mini apps, schedules and long Marketplace lists use structured
               rows (DOR-3070): every row that adds power, then a link to
               the whole list. It replaces the detail, which only restates it. */}
-              {approval.marketplaceSummary ? (
-                <ApprovalMarketplaceSummary
-                  approvalId={approval.approvalId}
-                  summary={approval.marketplaceSummary}
-                />
-              ) : (approval.capabilityId === 'marketplace.install' ||
-                  approval.capabilityId === 'marketplace.update') &&
-                approval.detail === 'DorkOS will show you what’s in it next.' ? (
-                <p className="text-muted-foreground mt-1.5 text-xs">{approval.detail}</p>
-              ) : (
-                approval.detail !== undefined && (
-                  <pre
-                    data-slot="approval-detail"
-                    className="border-border/60 bg-muted/40 text-muted-foreground mt-1.5 max-h-[50dvh] overflow-auto rounded-md border p-2 font-mono text-xs break-words whitespace-pre-wrap md:max-h-56"
-                  >
-                    {approval.capabilityId === CONFIG_PATCH_CAPABILITY_ID ? (
-                      <SettingsLines detail={approval.detail} />
-                    ) : (
-                      breakAtDots(approval.detail)
-                    )}
-                  </pre>
-                )
-              )}
-              {/* Outside the box, which holds only what changes: a name an agent
+                {approval.marketplaceSummary ? (
+                  <ApprovalMarketplaceSummary
+                    approvalId={approval.approvalId}
+                    summary={approval.marketplaceSummary}
+                  />
+                ) : (approval.capabilityId === 'marketplace.install' ||
+                    approval.capabilityId === 'marketplace.update') &&
+                  approval.detail === 'DorkOS will show you what’s in it next.' ? (
+                  <p className="text-muted-foreground mt-1.5 text-xs">{approval.detail}</p>
+                ) : (
+                  approval.detail !== undefined && (
+                    <pre
+                      data-slot="approval-detail"
+                      className="border-border/60 bg-muted/40 text-muted-foreground mt-1.5 max-h-[50dvh] overflow-auto rounded-md border p-2 font-mono text-xs break-words whitespace-pre-wrap md:max-h-56"
+                    >
+                      {approval.capabilityId === CONFIG_PATCH_CAPABILITY_ID ? (
+                        <SettingsLines detail={approval.detail} />
+                      ) : (
+                        breakAtDots(approval.detail)
+                      )}
+                    </pre>
+                  )
+                )}
+                {/* Outside the box, which holds only what changes: a name an agent
               can set, quoted and cut short by the server (DOR-4355 M4). */}
-              {approval.detailNote !== undefined && (
-                <p className="text-muted-foreground mt-1 text-xs break-words">
-                  {approval.detailNote}
-                </p>
-              )}
-            </>
-          )}
-          {/* Why it asks, on every card outside text caused (spec `fewer-asks` §8.4). */}
-          {approval.markReason && (
-            <ApprovalMarkReasonLine
+                {approval.detailNote !== undefined && (
+                  <p className="text-muted-foreground mt-1 text-xs break-words">
+                    {approval.detailNote}
+                  </p>
+                )}
+              </>
+            )}
+            {/* Why it asks, on every card outside text caused (spec `fewer-asks` §8.4). */}
+            {approval.markReason && (
+              <ApprovalMarkReasonLine
+                approval={approval}
+                reason={approval.markReason}
+                settled={settled}
+              />
+            )}
+            <ApprovalRequesterRow
+              className="mt-1.5"
               approval={approval}
-              reason={approval.markReason}
-              inChat={inChat}
-            />
-          )}
-          {/* One shape per width, never per name (DOR-5711): on a phone, who asked
-          on one line and the time under it; from md up, one line, where only
-          who asked is cut and the time stays. */}
-          <div
-            data-slot="approval-requester-row"
-            className="mt-1.5 flex min-w-0 flex-col items-start gap-1 md:flex-row md:items-center md:gap-2"
-          >
-            <RequestingAgent
-              className="max-w-full"
-              requestedBy={approval.requestedBy}
-              hasAgentPath={approval.hasAgentPath}
-              origin={approval.origin}
-              via={approval.requestedVia}
-            />
-            <span className="flex shrink-0 flex-wrap items-center gap-2">
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {approvalTimeLeft(approval.expiresAt, now)}
-              </span>
-              {inChat && !decision && (
-                <span className="text-muted-foreground text-xs">Waiting for your yes</span>
-              )}
-              {(approval.answerNeedsStepUp || awaitingSheet) && approval.requestCode && (
-                <RequestCode code={approval.requestCode} />
-              )}
-            </span>
+              decided={decision !== null}
+              waiting={inChat}
+              showCode={approval.answerNeedsStepUp === true || awaitingSheet}
+            >
+              <RequestingAgent
+                className="max-w-full"
+                requestedBy={approval.requestedBy}
+                hasAgentPath={approval.hasAgentPath}
+                origin={approval.origin}
+                via={approval.requestedVia}
+              />
+            </ApprovalRequesterRow>
           </div>
-        </div>
 
-        {/* The answers, or the receipt that replaces them. On a phone they
+          {/* The answers, or the receipt that replaces them. On a phone they
             stack full width, Allow first; from the tablet breakpoint up they
             sit in a row, end-aligned beside the summary. */}
-        <div className="flex min-w-0 shrink-0 flex-col gap-1.5 md:items-start @[34rem]/approval:items-end">
-          {decision ? (
-            <AskCard.Receipt
-              data-slot="approval-resolved"
-              tone={decision === 'denied' || decision === 'spend-refused' ? 'denied' : 'allowed'}
-              className="shrink-0"
-            >
-              {spend && decision !== 'granted-always'
-                ? spendReceipt(decision, spend)
-                : receiptFor(decision, agentLabel, approvalHeading(approval))}
-            </AskCard.Receipt>
-          ) : (
-            <>
-              {/* A send says which recipient it can't show, beside its list (DOR-4592). */}
-              {approval.cannotAllow && !approval.serviceAction && (
-                <p className="text-muted-foreground max-w-xs text-xs">
-                  {"This request can't be shown in full, so it can't be allowed yet."}
-                </p>
-              )}
-              {suggest && (
-                <p
-                  data-slot="approval-suggestion"
-                  className="text-muted-foreground text-2xs @[34rem]/approval:text-right"
-                >
-                  {suggestionLine(approval.allowedThisWeek ?? 3)}{' '}
-                  <button
-                    type="button"
-                    className="hover:text-foreground underline underline-offset-2"
-                    aria-label={`Not now: stop suggesting Always allow for ${approvalHeading(approval)}`}
-                    disabled={dismissSuggestion.isPending}
-                    onClick={() => dismissSuggestion.mutate(approval.approvalId)}
-                  >
-                    Not now
-                  </button>
-                </p>
-              )}
-              <ApprovalStepUpNote approval={approval} />
-              <AskCard.Actions className="w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center">
-                {/* A device on the network may only deny: the detail above stays, so the person sees what they refuse. */}
-                {!approval.cannotAllow && !onNetwork && (
-                  <Button
-                    size="sm"
-                    data-slot="approval-allow"
-                    className={ANSWER_BUTTON}
-                    disabled={deciding}
-                    aria-busy={deciding || undefined}
-                    aria-describedby={spend ? spendLineId : undefined}
-                    onClick={() =>
-                      answer('granted', (callbacks) =>
-                        grant.mutate(
-                          {
-                            approvalId: approval.approvalId,
-                            ...(waitsForServer(approval, 'granted')
-                              ? { receipt: approval, onDecided }
-                              : {}),
-                          },
-                          {
-                            onError: (error) =>
-                              // The limit stopped it at the tap: the card is answered, nothing spent.
-                              (error as { code?: unknown } | null)?.code === SPEND_LIMIT_CODE
-                                ? holdDecidedApproval(approval, 'spend-refused')
-                                : callbacks.onError(),
-                          }
-                        )
-                      )
-                    }
-                  >
-                    {spend ? 'Allow once' : 'Allow'}
-                  </Button>
+          <div className="flex min-w-0 shrink-0 flex-col gap-1.5 md:items-start @[34rem]/approval:items-end">
+            {decision ? (
+              <AskCard.Receipt
+                data-slot="approval-resolved"
+                tone={decision === 'denied' || decision === 'spend-refused' ? 'denied' : 'allowed'}
+                className="shrink-0"
+              >
+                {spend && decision !== 'granted-always'
+                  ? spendReceipt(decision, spend)
+                  : receiptFor(decision, agentLabel, approvalHeading(approval))}
+              </AskCard.Receipt>
+            ) : (
+              <>
+                {/* A send says which recipient it can't show, beside its list (DOR-4592). */}
+                {approval.cannotAllow && !approval.serviceAction && (
+                  <p className="text-muted-foreground max-w-xs text-xs">
+                    {"This request can't be shown in full, so it can't be allowed yet."}
+                  </p>
                 )}
-                {offersAlways && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    data-slot="approval-always"
-                    data-suggested={suggest ? 'true' : undefined}
-                    className={cn(
-                      ANSWER_BUTTON,
-                      suggest && 'border-primary/60 bg-primary/5 text-foreground'
+                {suggest && (
+                  <p
+                    data-slot="approval-suggestion"
+                    className="text-muted-foreground text-2xs @[34rem]/approval:text-right"
+                  >
+                    {suggestionLine(approval.allowedThisWeek ?? 3)}{' '}
+                    <button
+                      type="button"
+                      className="hover:text-foreground underline underline-offset-2"
+                      aria-label={`Not now: stop suggesting Always allow for ${approvalHeading(approval)}`}
+                      disabled={dismissSuggestion.isPending}
+                      onClick={() => dismissSuggestion.mutate(approval.approvalId)}
+                    >
+                      Not now
+                    </button>
+                  </p>
+                )}
+                <ApprovalStepUpNote approval={approval} onNetwork={onNetwork} />
+                <ApprovalAnswers settled={settled} className="w-full md:w-auto">
+                  <AskCard.Actions className="w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center">
+                    {/* A device on the network may only deny: the detail above stays, so the person sees what they refuse. */}
+                    {!approval.cannotAllow && !onNetwork && (
+                      <Button
+                        size="sm"
+                        data-slot="approval-allow"
+                        className={ANSWER_BUTTON}
+                        disabled={deciding}
+                        aria-busy={deciding || undefined}
+                        aria-describedby={spend ? spendLineId : undefined}
+                        onClick={() =>
+                          answer('granted', (callbacks) =>
+                            grant.mutate(
+                              {
+                                approvalId: approval.approvalId,
+                                ...(waitsForServer(approval, 'granted')
+                                  ? { receipt: approval, onDecided }
+                                  : {}),
+                              },
+                              {
+                                onError: (error) =>
+                                  // The limit stopped it at the tap: the card is answered, nothing spent.
+                                  (error as { code?: unknown } | null)?.code === SPEND_LIMIT_CODE
+                                    ? holdDecidedApproval(approval, 'spend-refused')
+                                    : callbacks.onError(),
+                              }
+                            )
+                          )
+                        }
+                      >
+                        {spend ? 'Allow once' : 'Allow'}
+                      </Button>
                     )}
-                    disabled={deciding}
-                    aria-busy={deciding || undefined}
-                    onClick={() =>
-                      answer('granted-always', (callbacks) =>
-                        grant.mutate(
-                          {
-                            approvalId: approval.approvalId,
-                            answer: 'always',
-                            ...(waitsForServer(approval, 'granted-always')
-                              ? { receipt: approval, onDecided }
-                              : {}),
-                          },
-                          callbacks
+                    {offersAlways && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        data-slot="approval-always"
+                        data-suggested={suggest ? 'true' : undefined}
+                        className={cn(
+                          ANSWER_BUTTON,
+                          suggest && 'border-primary/60 bg-primary/5 text-foreground'
+                        )}
+                        disabled={deciding}
+                        aria-busy={deciding || undefined}
+                        onClick={() =>
+                          answer('granted-always', (callbacks) =>
+                            grant.mutate(
+                              {
+                                approvalId: approval.approvalId,
+                                answer: 'always',
+                                ...(waitsForServer(approval, 'granted-always')
+                                  ? { receipt: approval, onDecided }
+                                  : {}),
+                              },
+                              callbacks
+                            )
+                          )
+                        }
+                      >
+                        Always allow
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      data-slot="approval-deny"
+                      className={ANSWER_BUTTON}
+                      disabled={deciding}
+                      aria-busy={deciding || undefined}
+                      onClick={() =>
+                        answer('denied', (callbacks) =>
+                          deny.mutate({ approvalId: approval.approvalId }, callbacks)
                         )
-                      )
-                    }
-                  >
-                    Always allow
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  data-slot="approval-deny"
-                  className={ANSWER_BUTTON}
-                  disabled={deciding}
-                  aria-busy={deciding || undefined}
-                  onClick={() =>
-                    answer('denied', (callbacks) =>
-                      deny.mutate({ approvalId: approval.approvalId }, callbacks)
-                    )
-                  }
-                >
-                  {approval.cannotAllow && !approval.serviceAction
-                    ? 'Decline'
-                    : onNetwork
-                      ? 'Deny'
-                      : 'Don’t allow'}
-                </Button>
-              </AskCard.Actions>
-            </>
-          )}
-          {/* Why Always allow is missing, said once, and only where a setting
+                      }
+                    >
+                      {approval.cannotAllow && !approval.serviceAction
+                        ? 'Decline'
+                        : onNetwork
+                          ? 'Deny'
+                          : 'Don’t allow'}
+                    </Button>
+                  </AskCard.Actions>
+                </ApprovalAnswers>
+              </>
+            )}
+            {/* Why Always allow is missing, said once, and only where a setting
               could never change it. */}
-          {onNetwork && approval.answerNeedsStepUp !== true && !decision && (
-            <p
-              data-slot="approval-network-line"
-              className="text-muted-foreground text-2xs flex items-center gap-1"
-            >
-              <Lock className="size-3" aria-hidden /> {NETWORK_ALWAYS_ALLOW_LINE}
-            </p>
-          )}
-          {floor && !decision && !onNetwork && (
-            <p
-              data-slot="approval-floor-line"
-              className="text-muted-foreground text-2xs max-w-xs @[34rem]/approval:text-right"
-            >
-              {FLOOR_AREA_LINE}
-            </p>
-          )}
+            {onNetwork && approval.answerNeedsStepUp !== true && !decision && (
+              <p
+                data-slot="approval-network-line"
+                className="text-muted-foreground text-2xs flex items-center gap-1"
+              >
+                <Lock className="size-3" aria-hidden /> {NETWORK_ALWAYS_ALLOW_LINE}
+              </p>
+            )}
+            {floor && !decision && !onNetwork && (
+              <p
+                data-slot="approval-floor-line"
+                className="text-muted-foreground text-2xs max-w-xs @[34rem]/approval:text-right"
+              >
+                {FLOOR_AREA_LINE}
+              </p>
+            )}
+          </div>
         </div>
+        {/* Under everything, so nothing it does moves an answer. */}
+        {!decision && <ApprovalAskLess approval={approval} agent={agentLabel} settled={settled} />}
       </div>
     </motion.div>
   );

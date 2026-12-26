@@ -5,7 +5,7 @@ covers:
 
 ### Changed
 
-- When an agent has no level set anywhere, a to-do it works on now starts at the lowest level, where every action past reading waits for you. Before, it started at its app's default. The same goes for a chat such an agent starts from outside a chat. An agent with a level set sees no change. Your existing API keys still reach all chats.
+- An agent with no level set anywhere now works at the lowest level in two more places. A to-do it works on starts where every action past reading waits for you. A chat it starts from outside a chat can only read, if its app has a level for that (Plan on Claude Code), or runs at Ask first at most (Codex and OpenCode). Asking for more is refused. An agent with a level set sees no change, and new installs come with one. To set one for every agent, go to Settings → Permissions → Files & commands. Your existing API keys still reach all chats.
 
 ### Fixed
 

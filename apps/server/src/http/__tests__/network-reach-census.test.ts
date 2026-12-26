@@ -13,7 +13,7 @@
  *
  * A moved `refused` row declares no caller bar and no front-door confirm-first
  * hold, but for the `this-computer` bar (or, on the Agent browser's rows, the `local-browser`
- * bar) on a row whose handler refused every other caller itself, and the `decision-authority`
+ * bar, and on the backup removal, the `person-at-this-computer` bar) on a row whose handler refused every other caller itself, and the `decision-authority`
  * bar on a refused row that names it, which the mount runs after the network line. Every rule a moved `handler-rules` handler keeps names a runnable test
  * on the REST path and one on `/invoke` (`network-reach-proofs.ts`), and no
  * `handler-rules` capability has an MCP surface.
@@ -147,6 +147,14 @@ const THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
  */
 const LOCAL_BROWSER_ROWS: ReadonlySet<string> = new Set([
   'DELETE /api/local-browser/profiles/:id/agents/:agentId',
+]);
+
+/**
+ * The only refused row whose capability may declare the `person-at-this-computer` bar, by row key:
+ * removing a backup, whose hand route ran the same bar before it read anything (DOR-4978).
+ */
+const PERSON_AT_THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
+  'DELETE /api/config/backups/:name',
 ]);
 
 /** A route with every parameter filled in, as a request would name it. */
@@ -293,12 +301,18 @@ describe('a moved route keeps its network reach', () => {
       const browser =
         LOCAL_BROWSER_ROWS.has(entry) &&
         row.reason.startsWith('This computer only: the handler refuses');
+      const backup =
+        PERSON_AT_THIS_COMPUTER_ROWS.has(entry) &&
+        row.reason.startsWith('Backups: the handler’s own person bar refuses');
       const bar = capability.surfaces.http?.callerBar;
       // The permission writes' bar runs after the network line, so every network caller of a
       // refused row it names still hears `not_from_network` first (`capability-dispatch.ts`).
       const afterNetwork = row.bar === 'decision-authority' && bar === 'decision-authority';
       const allowed =
-        (exempt && bar === 'this-computer') || (browser && bar === 'local-browser') || afterNetwork;
+        (exempt && bar === 'this-computer') ||
+        (browser && bar === 'local-browser') ||
+        (backup && bar === 'person-at-this-computer') ||
+        afterNetwork;
       expect(allowed ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
     }
@@ -312,10 +326,10 @@ describe('a moved route keeps its network reach', () => {
     if (row.bar === 'room-caller') expect(capability.surfaces.http?.roomCaller).toBe(true);
   });
 
-  it('pins the this-computer and local-browser rows to refused rows of the signed baseline', () => {
+  it('pins the rows allowed a bar of their own to refused rows of the signed baseline', () => {
     const byKey = new Map(rows);
-    for (const key of [...THIS_COMPUTER_ROWS, ...LOCAL_BROWSER_ROWS])
-      expect(byKey.get(key)?.reach, key).toBe('refused');
+    const pinned = [...THIS_COMPUTER_ROWS, ...LOCAL_BROWSER_ROWS, ...PERSON_AT_THIS_COMPUTER_ROWS];
+    for (const key of pinned) expect(byKey.get(key)?.reach, key).toBe('refused');
   });
 
   it('proves every rule a moved handler keeps, on the REST path and on /invoke (term 2)', () => {
