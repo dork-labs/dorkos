@@ -10,7 +10,7 @@
  * @module services/core/capabilities/context/caller-facts
  */
 import type { PersonRefusal } from '../../../../lib/http/person-bar.js';
-import type { LiveConnectionKind } from '../../auth/sessions/live-connections.js';
+import type { LiveConnectionKind } from '../../auth/sessions/live-holds.js';
 import type { SessionLauncher } from '../../../session/launch/launch-caller.js';
 
 /** Ask the app for the person's session, when that is all the caller is missing. */

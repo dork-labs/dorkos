@@ -23,10 +23,8 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonAtTheApp } from '../lib/caller-authority.js';
 import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
-import {
-  registerLiveConnection,
-  type LiveConnectionKind,
-} from '../services/core/auth/sessions/live-connections.js';
+import { registerLiveConnection } from '../services/core/auth/sessions/live-connections.js';
+import type { LiveConnectionKind } from '../services/core/auth/sessions/live-holds.js';
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
 import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
