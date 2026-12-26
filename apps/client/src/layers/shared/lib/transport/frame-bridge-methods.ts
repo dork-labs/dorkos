@@ -15,10 +15,13 @@ export function createFrameBridgeMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
     /** What DorkOS decided the last time it served this page into a frame. */
-    getFrameBridgeStatus(
+    async getFrameBridgeStatus(
       target: WorkbenchBridgeStatusRequest
     ): Promise<WorkbenchBridgeStatusResponse> {
-      return api.call('workbench.check_frame_scripts', { body: target });
+      // On the capability mount, whose answer type also names a card this one never raises.
+      return (await api.call('workbench.check_frame_scripts', {
+        body: target,
+      })) as WorkbenchBridgeStatusResponse;
     },
   };
 }
