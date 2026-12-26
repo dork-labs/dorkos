@@ -23,7 +23,7 @@
 import path from 'node:path';
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import type { FileRefusalRecorder } from '../audit-tool-hooks.js';
-import { folderHoldOfTurn, heldTurnIds, openHomePath } from '../folder-settings/dev-link-deny.js';
+import { folderHold, openHomePath } from '../folder-settings/dev-link-deny.js';
 import { editToolFilePath, isEditFamilyTool } from '@dorkos/shared/diff-tools';
 import {
   isInOwnExtensions,
@@ -33,7 +33,19 @@ import {
 } from '../folder-settings/agent-extensions-deny.js';
 
 /** The session's ceilings and its runtime id once known, as `ownExtensionsWritable` reads them. */
-type HookSession = Parameters<typeof ownExtensionsWritable>[0] & { sdkSessionId?: string };
+type HookSession = Parameters<typeof ownExtensionsWritable>[0];
+
+/** What the hook knows about the launching turn. */
+interface OwnExtensionsTurn {
+  /** The launching session's id. */
+  sessionId: string;
+  /** The folder the turn stands in, for relative paths. */
+  cwd: string;
+  /** Its agent's home, when it runs as one. */
+  agentHome: string | null | undefined;
+  /** The session as the launch read it, when that is not `session`: a launch only to stage a note. */
+  launchedAs?: HookSession;
+}
 
 /**
  * The hook body. Refuses a file-tool write into the agent's own mini apps folder while the
@@ -46,34 +58,30 @@ type HookSession = Parameters<typeof ownExtensionsWritable>[0] & { sdkSessionId?
  */
 export function createOwnExtensionsHook(
   session: HookSession,
-  turn: { sessionId: string; cwd: string; agentHome: string | null | undefined },
+  turn: OwnExtensionsTurn,
   recordRefusal?: FileRefusalRecorder
 ): HookCallback {
   // A home whose folder is the global one (a home of `~`) is never denied, so never refused here.
   const home = turn.agentHome && ownExtensionsDeniable(turn.agentHome) ? turn.agentHome : undefined;
-  const heldNow = (): boolean => {
+  const held = (of = session): boolean => {
     if (!home) return false;
-    // Held under either id the turn is known by: the one it launched with, or the runtime's. Each
-    // id is read on its own, so one that can't be read never hides the other's answer.
-    return heldTurnIds(session, turn.sessionId).some((id) => {
-      try {
-        return ownExtensionsWritable(session, id, home) === undefined;
-      } catch {
-        // Unreadable: the deny rule decides, as it would without this hook.
-        return false;
-      }
-    });
-  };
-  const heldAtLaunch = heldNow();
-  /** What holds the turn now, or held it at launch, for the audit line (DOR-5023). */
-  const holdNow = () => {
     try {
-      return folderHoldOfTurn(session, turn.sessionId, home);
+      return ownExtensionsWritable(of, turn.sessionId, home) === undefined;
+    } catch {
+      // Unreadable: the deny rule decides, as it would without this hook.
+      return false;
+    }
+  };
+  const heldAtLaunch = held(turn.launchedAs);
+  /** What holds the turn now, or held it at launch, for the audit line (DOR-5023). */
+  const holdNow = (of = session) => {
+    try {
+      return folderHold(of, turn.sessionId);
     } catch {
       return undefined;
     }
   };
-  const launchHold = holdNow();
+  const launchHold = holdNow(turn.launchedAs);
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse' || !home) return {};
     if (!isEditFamilyTool(hookInput.tool_name)) return {};
@@ -82,7 +90,7 @@ export function createOwnExtensionsHook(
     // The CLI opens `~` (and `$HOME`) itself, so the hook reads the path the same way (DOR-5023).
     const file = path.resolve(turn.cwd, openHomePath(target));
     if (!isInOwnExtensions(file, home)) return {};
-    if (!heldAtLaunch && !heldNow()) return {};
+    if (!heldAtLaunch && !held()) return {};
     recordRefusal?.({
       toolName: hookInput.tool_name,
       toolUseId: hookInput.tool_use_id,
@@ -112,7 +120,7 @@ export function createOwnExtensionsHook(
  */
 export function ownExtensionsMatcher(
   session: HookSession,
-  turn: { sessionId: string; cwd: string; agentHome: string | null | undefined },
+  turn: OwnExtensionsTurn,
   recordRefusal?: FileRefusalRecorder
 ): HookCallbackMatcher {
   return {

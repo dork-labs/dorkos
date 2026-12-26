@@ -2,6 +2,7 @@
  * A held turn's write into its agent's own mini apps folder is refused with the rule and the
  * personal-marketplace route named, and nothing else is touched (DOR-4851).
  */
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -9,7 +10,11 @@ import path from 'node:path';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
-import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
+import {
+  aliasTurnLevel,
+  markRunningTurnOutsider,
+  recordTurnLevels,
+} from '../../../../core/turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
 import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
 import { createOwnExtensionsHook, ownExtensionsMatcher } from '../own-extensions-hook.js';
@@ -75,7 +80,7 @@ describe('own mini apps folder refusal', () => {
     noteRoomTurnWords('own-ext-note', true);
     const recorded: Array<[string, string | undefined]> = [];
     const hook = createOwnExtensionsHook(
-      {},
+      heldTestSession('own-ext-note'),
       { sessionId: 'own-ext-note', cwd: home, agentHome: home },
       (call) => recorded.push([call.toolName, call.heldBy])
     );
@@ -119,10 +124,11 @@ describe('own mini apps folder refusal', () => {
 
   it('refuses a marked turn’s write there, a relative path and a file not yet made included', async () => {
     await ran('own-ext-2', { permissionCeiling: 'runtime-default' });
-    const hook = createOwnExtensionsHook(
-      {},
-      { sessionId: 'own-ext-2', cwd: home, agentHome: home }
-    );
+    const hook = createOwnExtensionsHook(heldTestSession('own-ext-2'), {
+      sessionId: 'own-ext-2',
+      cwd: home,
+      agentHome: home,
+    });
     expect(reasonOf(await answer(hook, 'Edit', '.dork/extensions/desk/new/index.ts'))).toContain(
       'personal marketplace'
     );
@@ -131,23 +137,24 @@ describe('own mini apps folder refusal', () => {
   it('refuses a held turn’s write whichever id the turn is known by', async () => {
     // Marked under the launch id after the runtime id is known.
     const hook = createOwnExtensionsHook(
-      { sdkSessionId: 'own-ext-ids-sdk' },
+      heldTestSession('own-ext-ids-launch', { sdkSessionId: 'own-ext-ids-sdk' }),
       { sessionId: 'own-ext-ids-launch', cwd: home, agentHome: home }
     );
     expect(await answer(hook, 'Write', path.join(app, 'index.ts'))).toEqual({});
-    await ran('own-ext-ids-launch', { permissionCeiling: 'runtime-default' });
+    markRunningTurnOutsider('own-ext-ids-launch');
     expect(reasonOf(await answer(hook, 'Write', path.join(app, 'index.ts')))).toBeDefined();
 
     // And marked under the runtime id, which arrived after launch.
-    const session: { sdkSessionId?: string } = {};
+    const session: { sdkSessionId?: string } = heldTestSession('own-ext-ids-launch-2');
     const later = createOwnExtensionsHook(session, {
       sessionId: 'own-ext-ids-launch-2',
       cwd: home,
       agentHome: home,
     });
     session.sdkSessionId = 'own-ext-ids-sdk-2';
+    aliasTurnLevel('own-ext-ids-launch-2', 'own-ext-ids-sdk-2');
     expect(await answer(later, 'Write', path.join(app, 'index.ts'))).toEqual({});
-    await ran('own-ext-ids-sdk-2', { permissionCeiling: 'runtime-default' });
+    markRunningTurnOutsider('own-ext-ids-sdk-2');
     expect(reasonOf(await answer(later, 'Write', path.join(app, 'index.ts')))).toBeDefined();
   });
 
@@ -163,10 +170,11 @@ describe('own mini apps folder refusal', () => {
   });
 
   it('answers nothing for an unheld turn, a file elsewhere, or another tool', async () => {
-    const open = createOwnExtensionsHook(
-      {},
-      { sessionId: 'own-ext-4', cwd: home, agentHome: home }
-    );
+    const open = createOwnExtensionsHook(heldTestSession('own-ext-4'), {
+      sessionId: 'own-ext-4',
+      cwd: home,
+      agentHome: home,
+    });
     expect(await answer(open, 'Write', path.join(app, 'index.ts'))).toEqual({});
 
     const held = createOwnExtensionsHook(CEILING as never, {

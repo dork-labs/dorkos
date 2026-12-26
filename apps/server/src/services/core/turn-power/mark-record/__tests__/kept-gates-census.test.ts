@@ -20,7 +20,7 @@ const SRC = path.resolve(import.meta.dirname, '../../../../..');
 
 /** A call to a check that counts a read the switch let through as marked. */
 const KEPT_CHECK =
-  /\b(?:keptGateHolds|keptMarksOf|keptOutsideWordsHold|turnIsClean|turnLetOutsideTextThrough)\b/;
+  /\b(?:keptGateHolds|keptMarksOf|turnIsClean|turnLetOutsideTextThrough|turnSetupHold)\b/;
 
 /** D9's gates, by file, with the group each belongs to. */
 const KEPT: Record<string, string> = {

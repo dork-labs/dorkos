@@ -24,12 +24,10 @@ import type {
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import type { AgentHome } from '@dorkos/shared/agent-facts';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { AgentContextSource } from '../shared/source/agent-context-source.js';
 import { buildAgentContextAppend } from '../shared/agent-context.js';
-import {
-  renderBlockedAreaLines,
-  resolveBlockedAreasFor,
-} from '../shared/permission-tool-filter.js';
+import { EVERYTHING_SHOWN, shownTools, type ShownTools } from '../shared/policy/turn-tools-held.js';
 import { loadsAgentToAgentTools } from '../shared/tools/tool-exposure-policy.js';
 import { joinFitted } from '../../session/context-window/context-fit.js';
 import { buildSystemPromptAppend } from '../claude-code/messaging/context-builder.js';
@@ -89,6 +87,8 @@ export interface PreviewAgent {
   home: AgentHome;
   /** The folder its turns run in. */
   cwd: string;
+  /** The list the space computes for its turns; `undefined` when it could not. */
+  tools: Omit<TurnRulesTools, 'held'> | undefined;
 }
 
 /** What a view is asked for. */
@@ -154,6 +154,8 @@ interface BuildInput {
   callerAppend: string;
   /** `undefined` for the template: every gate open, no area blocked. */
   agent?: PreviewAgent;
+  /** What the view is shown of DorkOS's tools. */
+  shown: ShownTools;
   meshCore?: AgentRegistryPort | null;
 }
 
@@ -170,16 +172,15 @@ interface Built {
  * @param input - The view's facts.
  */
 async function buildClaudeCode(input: BuildInput): Promise<Built> {
-  const blockedAreas = input.agent ? await resolveBlockedAreasFor(input.home) : undefined;
   const append = await buildSystemPromptAppend(
     input.home,
     input.cwd,
-    blockedAreas ? toolDocGates(blockedAreas) : allGatesOpen(),
+    input.agent ? toolDocGates(input.shown.blockedAreas) : allGatesOpen(),
     {
       agentSession: input.agent
         ? loadsAgentToAgentTools(!!input.meshCore?.getByPath(input.home))
         : true,
-      blockedAreaLines: blockedAreas ? renderBlockedAreaLines(blockedAreas) : '',
+      blockedAreaLines: input.shown.blockedNote,
       source: input.source,
     }
   );
@@ -197,11 +198,7 @@ async function buildClaudeCode(input: BuildInput): Promise<Built> {
  */
 async function buildCodex(input: BuildInput): Promise<Built> {
   const append = await buildAgentContextAppend(input.home, input.cwd, input.source);
-  const agentContext = await buildCodexAgentContext(
-    append.text,
-    true,
-    input.agent ? input.home : undefined
-  );
+  const agentContext = await buildCodexAgentContext(append.text, true, input.shown.blockedNote);
   const prompt = buildCodexPrompt(
     '',
     input.callerAppend ? { systemPromptAppend: input.callerAppend } : undefined,
@@ -221,7 +218,9 @@ async function buildOpenCode(input: BuildInput): Promise<Built> {
     true,
     input.agent ? input.home : TEMPLATE_HOME,
     input.place === 'room',
-    input.source
+    input.source,
+    undefined,
+    input.shown.blockedNote
   );
   const system = buildOpenCodeSystem(
     input.callerAppend ? { systemPromptAppend: input.callerAppend } : undefined,
@@ -240,6 +239,7 @@ async function buildDoe(input: BuildInput): Promise<Built> {
     cwd: input.cwd,
     agentPath: input.home,
     hostConnected: true,
+    shown: input.shown,
     agentToAgent: input.agent ? !!input.meshCore?.getByPath(input.home) : true,
     source: input.source,
     ...(input.callerAppend ? { opts: { systemPromptAppend: input.callerAppend } } : {}),
@@ -332,6 +332,7 @@ export async function buildInstructionsView(
     place,
     callerAppend: callerAppendFor(place, agent?.id),
     ...(agent ? { agent } : {}),
+    shown: agent ? shownTools(agent.tools) : EVERYTHING_SHOWN,
     meshCore: request.meshCore ?? null,
   });
 

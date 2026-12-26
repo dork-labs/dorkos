@@ -33,6 +33,25 @@ export function setTurnRulesReader(reader: TurnRulesReader | null): void {
   readRules = reader ?? (() => undefined);
 }
 
+/**
+ * The rules object a turn holds right now, for a check that reads its marks: found under any id the
+ * chat goes by. Read at each call, never kept.
+ *
+ * @param ids - The ids the chat may be known by.
+ * @param runId - The turn's run record.
+ */
+export function heldRulesOf(
+  ids: readonly (string | undefined)[],
+  runId: string | undefined
+): TurnRules | undefined {
+  if (runId === undefined) return undefined;
+  for (const id of ids) {
+    const rules = id ? readRules(id, runId) : undefined;
+    if (rules) return rules;
+  }
+  return undefined;
+}
+
 /** One turn, as the chosen-mode read needs it. */
 export interface ChosenModeTurn {
   /** The chat the turn runs in, when the runtime knows it. */

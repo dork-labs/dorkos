@@ -30,6 +30,7 @@ import {
   saveFullAction,
   setMarkedFullActivity,
 } from '../../services/core/turn-power/full-autonomy.js';
+import { setFullLoadWriter } from '../../services/runtimes/claude-code/folder-settings/full-load-line.js';
 import {
   noteChangesSinceLastRun,
   setOwnFolderWriter,
@@ -259,6 +260,8 @@ export async function wireConnectorEventsAndApprovals(
   setOwnFolderWriter((line) => saveFullAction(activityService, line));
   // Then each home's setup against the look the last run saved, while boot goes on.
   void noteChangesSinceLastRun();
+  // And what a launch at Full loads that a launch below it holds, tried again when it isn't saved.
+  setFullLoadWriter((line) => saveFullAction(activityService, line));
   // And the line a prompt kind writes when it lets an agent act with no card (DOR-4794).
   setShouldAskActivity(activityService);
   // The cards computer-side code asks for through the asks port: a package's

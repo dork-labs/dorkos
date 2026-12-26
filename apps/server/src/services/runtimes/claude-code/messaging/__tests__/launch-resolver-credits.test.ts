@@ -22,6 +22,7 @@ import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import type { ModelOption, StreamEvent } from '@dorkos/shared/types';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { executeSdkQuery, type MessageSenderOpts } from '../message-sender.js';
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import type { AgentSession } from '../../agent-types.js';
 import { createCloudApiClient } from '@dork-labs/cloud-api/client';
 import { __setCreditsStateForTests } from '../../../../core/cloud/credits-inference.js';
@@ -104,19 +105,15 @@ async function launch(
   extra: Partial<MessageSenderOpts> = {},
   messageOpts?: MessageOpts
 ): Promise<{ options: Options | undefined; events: StreamEvent[] }> {
-  const opts: MessageSenderOpts = {
-    cwd,
-    requiredLaunches,
-    onSdkSessionRebind: async () => {},
-    ...extra,
-  };
+  const opts = { cwd, requiredLaunches, onSdkSessionRebind: async () => {}, ...extra };
   let options: Options | undefined;
   vi.mocked(query).mockImplementation((args) => {
     options = args.options;
     return { [Symbol.asyncIterator]: async function* () {} } as unknown as ReturnType<typeof query>;
   });
+  const held = heldTestSession('s1', session); // As the registry holds rules for each send.
   const events: StreamEvent[] = [];
-  for await (const event of executeSdkQuery('s1', 'hello', session, opts, messageOpts)) {
+  for await (const event of executeSdkQuery('s1', 'hello', held, opts, messageOpts)) {
     events.push(event);
   }
   return { options, events };

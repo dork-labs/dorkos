@@ -14,9 +14,11 @@ import {
   type MessageSenderOpts,
 } from '../message-sender.js';
 import type { AgentSession } from '../../agent-types.js';
-import type { MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
 import { query } from '@anthropic-ai/claude-agent-sdk';
+import { throughTestSeam } from '../../../../../__tests__/setup/turn-rules-wiring.js';
+import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 
 const requiredLaunches = isolatedRequiredLaunchOwner();
 
@@ -67,9 +69,9 @@ vi.mock('../../../../core/config-manager.js', () => ({
   },
 }));
 
-function makeSession(): AgentSession {
+function makeSession(sdkSessionId = 'sdk-1'): AgentSession {
   return {
-    sdkSessionId: 'sdk-1',
+    sdkSessionId,
     lastActivity: Date.now(),
     permissionMode: 'default',
     hasStarted: false,
@@ -103,7 +105,14 @@ async function dispatchAndCapturePrompt(
   return (await dispatchAndCaptureMessage(content, opts, messageOpts)).message.content;
 }
 
-/** The same run, returning the whole first SDK user message (its `origin` included). */
+/** How many chats the runs below have used. */
+let chats = 0;
+
+/**
+ * The same run, returning the whole first SDK user message (its `origin` included). Sent as the
+ * registry sends it: the turn's marks recorded, then its rules object held. Each run is its own
+ * chat, so one case's marks never reach the next.
+ */
 async function dispatchAndCaptureMessage(
   content: string,
   opts: MessageSenderOpts,
@@ -119,7 +128,21 @@ async function dispatchAndCaptureMessage(
   });
 
   const events = [];
-  for await (const event of executeSdkQuery('s1', content, makeSession(), opts, messageOpts)) {
+  const bare = {
+    type: 'claude-code',
+    sendMessage: (sessionId: string, words: string, sent?: MessageOpts) =>
+      executeSdkQuery(
+        sessionId,
+        words,
+        // The runtime names the send's run on its session, as every gate reads it.
+        { ...makeSession(sessionId), turnRunId: sent?.runId },
+        opts,
+        sent
+      ),
+  } as unknown as AgentRuntime;
+  const runtime = recordTurnLevels(throughTestSeam(bare), () => undefined);
+  chats += 1;
+  for await (const event of runtime.sendMessage(`chat-${chats}`, content, messageOpts)) {
     events.push(event);
   }
 

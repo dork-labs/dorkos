@@ -25,8 +25,9 @@ export type MarkRefusalOutcome = 'refused' | 'rerouted' | 'declined';
 type MarkCardOutcome = 'asked' | 'card-granted' | 'card-denied' | 'card-expired';
 
 /**
- * The gates that refuse because a turn is marked, each by one fixed word (spec §5.3). A row names
- * its gate by one of these, never by free text.
+ * The gates that refuse because a turn is marked, each by one fixed word (spec §5.3), and
+ * `unmarked-read`: a read refused because its turn could not be marked for it. A row names its gate
+ * by one of these, never by free text.
  */
 export type MarkGate =
   | 'memory'
@@ -57,6 +58,7 @@ export type MarkGate =
   | 'run-history'
   | 'accounts'
   | 'never-ask'
+  | 'unmarked-read'
   | 'spin-off-level'
   | 'spend';
 

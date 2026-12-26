@@ -25,7 +25,7 @@
  *
  * @module services/core/turn-power/turn-levels
  */
-import { tellRunningTurnOutsider } from './running-turn-marks.js';
+import { chatMarkRose, followTurnRename, marksRose } from './running-turn-marks.js';
 import type {
   AgentRuntime,
   MessageOpts,
@@ -50,12 +50,14 @@ import {
   copyCaptureMarks,
   type RecordedTurn,
   type RecordedTurnView,
+  markedNow,
+  stricterTurn,
 } from './handoff-transfer-capture.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { noteTurnHold } from './continuation-hold.js';
 import { noteChatTeammates, noteChatTurn } from './chat-row/chat-turn-record.js';
 import { aliasRoomTurnWords } from './outside-words.js';
-import { isOwnersCleanTurn, withHeldChatMark } from './held-chat-mark.js';
+import { isOwnersCleanTurn, markHeldChats } from './held-chat-mark.js';
 import * as turnStarts from './turn-start-marks.js';
 import {
   endReadMark,
@@ -66,7 +68,7 @@ import {
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 
-import { advanceTurnSerial, aliasTurnSerial } from './turn-serials.js';
+import { advanceTurnSerial, aliasTurnSerial, isLaterTurn, turnsAtStart } from './turn-serials.js';
 import { recordTurnStartMarks } from './mark-record/mark-record.js';
 import { readLeavesTurnUnmarked } from './mark-record/unmarked-reads.js';
 import { noteCarriedStart } from './carried-sources.js';
@@ -77,7 +79,7 @@ export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.
 export { noteRoomTurnWords } from './outside-words.js';
 export { turnSerialOf } from './turn-serials.js';
 export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
-export { noteRoomOwnWords, roomFileReadSources } from './mark-record/own-room-words.js';
+export { noteRoomOwnWords } from './mark-record/own-room-words.js';
 import { ownLevelBounds } from '@dorkos/shared/turn-rules';
 import { aliasChosenTurn, noteChosenTurn } from './full-autonomy.js';
 import {
@@ -360,15 +362,13 @@ export function markRunningTurn(sessionId: string, read: TurnMarks): void {
       record.capture.marks === null
         ? null
         : copyCaptureMarks(mergeMarks(record.capture.marks, marks));
-    remember(turnLevels, sessionId, {
-      level: withMarks(record.level, marks),
-      capture: record.capture,
-    });
+    remember(turnLevels, sessionId, markedNow(record, marks));
   }
   const handOff = handOffLevels.get(sessionId);
   if (handOff !== undefined) remember(handOffLevels, sessionId, withMarks(handOff, marks));
   // On the chat's row too, so a wake after a restart keeps this limit (DOR-5752).
   noteChatTeammates(sessionId, turnLevels.get(sessionId)?.level.teammate ?? marks.teammate);
+  chatMarkRose(primaryOf(sessionId), { marks }, mergeMarks);
 }
 
 /**
@@ -419,7 +419,7 @@ export function markRunningTurnOutsider(
         record.capture.marks === null
           ? null
           : copyCaptureMarks(mergeMarks(record.capture.marks, marks));
-      remember(turnLevels, id, { level: withMarks(record.level, marks), capture: record.capture });
+      remember(turnLevels, id, markedNow(record, marks));
     }
     const handOff = handOffLevels.get(id);
     if (handOff !== undefined) remember(handOffLevels, id, withMarks(handOff, marks));
@@ -428,7 +428,7 @@ export function markRunningTurnOutsider(
   // Not the bridged-sender latch: that says a stranger spoke on a Telegram or Slack bridge, and
   // one inbox read in the owner's own linked chat must not make it a stranger's for good.
   noteTurnHold(sessionId, true);
-  tellRunningTurnOutsider([...new Set([sessionId, primaryOf(sessionId)])], primaryOf);
+  chatMarkRose(primaryOf(sessionId), { marks }, mergeMarks);
 }
 
 /**
@@ -527,12 +527,19 @@ export function entryHeldToDefault(entryId: string, roomId?: string): boolean {
  * Carry a conversation's level to the id a runtime renamed it to mid-turn, so
  * a post made under the new id finds the turn it belongs to.
  *
+ * A chat still sent under its first id reports the rename on every turn. The later turn's level
+ * then replaces the one the new id holds, as a turn sent under the new id would, but only when the
+ * space's own serials say it is a later turn of the same chat, sent after every mark the new id
+ * holds. Anything else, a late report or another chat's id, only makes the new id stricter: a
+ * rename never lifts a limit or a mark by itself (Security B3).
+ *
  * @param from - The id the turn was sent under.
  * @param to - The id the runtime renamed the session to.
  */
 export function aliasTurnLevel(from: string, to: string): void {
   const record = turnLevels.get(from);
   const target = turnLevels.get(to);
+  const later = target === undefined || isLaterTurn(record?.turns, target.turns);
   if (record !== undefined && from !== to) {
     if (target !== undefined && target.capture !== record.capture) {
       // Any distinct target needs positive ownership equivalence; ineligible/absent
@@ -540,19 +547,31 @@ export function aliasTurnLevel(from: string, to: string): void {
       target.capture.eligible = false;
       record.capture.eligible = false;
     }
-    remember(turnLevels, to, { level: record.level, capture: record.capture });
+    remember(turnLevels, to, later ? { ...record } : stricterTurn(record, target));
   }
-  if (record !== undefined) noteCarriedOutsider(from, to, record.level);
+  noteCarriedOutsider(from, to, record?.level);
   turnStarts.aliasTurnStart(from, to);
   turnStarts.aliasChainOrigin(from, to);
-  const handOff = handOffLevels.get(from);
-  if (handOff !== undefined && from !== to) remember(handOffLevels, to, handOff);
+  if (from !== to) {
+    const ours = handOffLevels.get(from);
+    const theirs = handOffLevels.get(to);
+    // A later turn brings its own answer, none included, as a turn sent under the new id would.
+    if (later && record !== undefined && ours === undefined) handOffLevels.delete(to);
+    // Anything else keeps the stricter of what each hands on: its own level when it keeps no other.
+    else if (ours !== undefined || theirs !== undefined) {
+      const [mine, held] = [ours ?? record?.level, later ? undefined : (theirs ?? target?.level)];
+      const both = mine !== undefined && held !== undefined ? stricterLevel(held, mine) : undefined;
+      remember(handOffLevels, to, (both ?? mine ?? held)!);
+    }
+  }
   if (strangerHeld.has(from) && from !== to) strangerHeld.add(to);
   aliasTurnSerial(from, to);
   // Like the level: only a turn this process recorded under `from` replaces what `to` holds.
-  if (record !== undefined) aliasChosenTurn(from, to);
+  if (record !== undefined) aliasChosenTurn(from, to, later);
   // The room turn's outside words go with it, or every check reading the new id sees none (DOR-4023).
   aliasRoomTurnWords(from, to);
+  followTurnRename(from, to);
+  marksRose();
 }
 
 /**
@@ -586,6 +605,7 @@ export function carryTurnLevel(from: string, to: string): void {
     remember(handOffLevels, to, ours === undefined ? theirs : stricterLevel(ours, theirs));
   }
   if (strangerHeld.has(from)) strangerHeld.add(to);
+  marksRose();
 }
 
 /**
@@ -593,11 +613,13 @@ export function carryTurnLevel(from: string, to: string): void {
  * reads name (DOR-4794), so it is recorded as unknown there. A rename within one conversation
  * shares its first id, and so its sources, and is left alone.
  */
-function noteCarriedOutsider(from: string, to: string, level: TurnPermissionLevel): void {
+function noteCarriedOutsider(from: string, to: string, level?: TurnPermissionLevel): void {
   const target = primaryOf(to);
   if (primaryOf(from) === target) return;
-  if (level.outsider === true || sessionReadOutsideText(primaryOf(from))) {
+  if (level?.outsider === true || sessionReadOutsideText(primaryOf(from))) {
     noteUnsourcedMark(target);
+    // With no level to carry the mark, the read record holds it for the new id.
+    if (level === undefined) noteReadMark(target, undefined, { kind: 'unknown' });
   }
 }
 
@@ -773,34 +795,6 @@ export function recordTurnLevels(
   );
 }
 
-/**
- * Outermost at the seam, so the level record and the marks both see it: a turn in a chat that
- * took in words DorkOS cannot vouch for carries the outsider mark until the owner's own clean
- * turn (`held-chat-mark.ts`, DOR-4515).
- */
-function markHeldChats(runtime: AgentRuntime): AgentRuntime {
-  return new Proxy(runtime, {
-    get(target, prop) {
-      if (
-        (prop === 'sendMessage' || prop === 'executeCommandIntent') &&
-        typeof target[prop] === 'function'
-      ) {
-        const start = (
-          target[prop] as (
-            id: string,
-            input: unknown,
-            opts?: MessageOpts
-          ) => AsyncGenerator<StreamEvent>
-        ).bind(target);
-        return (sessionId: string, input: unknown, opts?: MessageOpts) =>
-          start(sessionId, input, withHeldChatMark(sessionId, opts));
-      }
-      const value = Reflect.get(target, prop, target);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-}
-
 /** The level record alone, which {@link recordTurnLevels} wraps in the marks. */
 function recordLevels(
   runtime: AgentRuntime,
@@ -850,6 +844,7 @@ function recordLevels(
           const recorded = turnLevels.get(sessionId);
           if (recorded?.level === level) {
             recorded.capture.serial = serial;
+            recorded.turns = turnsAtStart(primaryOf(sessionId), serial);
             recorded.capture.eligible = recorded.capture.marks !== null;
           }
           return start(sessionId, content, opts);

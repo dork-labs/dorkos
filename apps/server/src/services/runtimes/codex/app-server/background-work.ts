@@ -263,8 +263,11 @@ export class CodexBackgroundWork {
     if (item.type === 'commandExecution') {
       const tracked = this.tasks.get(String(item.id));
       if (!tracked) return undefined;
-      markFinishedCommand(tracked.task.sessionId, tracked.task);
-      return { task: tracked.task, completion: commandCompletion(tracked, item) };
+      const completion = readableOrWithheld(
+        tracked.task.sessionId,
+        commandCompletion(tracked, item)
+      );
+      return { task: tracked.task, completion };
     }
     if (item.type === 'subAgentActivity') {
       if (item.kind !== 'completed' && item.kind !== 'interrupted') return undefined;
@@ -490,10 +493,9 @@ export class CodexBackgroundWork {
     const pending = this.pending.get(sessionId);
     if (!pending) return;
     this.pending.delete(sessionId);
-    for (const completion of pending.completions) markFinishedCommand(sessionId, completion);
     const wake: BackgroundWake = {
       sessionId,
-      completions: pending.completions,
+      completions: pending.completions.map((done) => readableOrWithheld(sessionId, done)),
       startTurn: pending.completions.some((completion) => completion.wakes),
       notices: pending.notices,
     };
@@ -566,6 +568,10 @@ function wakes(tracked: TrackedTask): boolean {
   return tracked.task.turnStatus === 'completed' && tracked.stopping === undefined;
 }
 
+/** What a turn reads in place of output it could not be marked for. */
+const OUTPUT_WITHHELD =
+  'DorkOS left its output out: it may hold outside text, and this turn could not be marked for it.';
+
 function commandCompletion(
   tracked: TrackedTask,
   item: Record<string, unknown>
@@ -597,6 +603,21 @@ function commandCompletion(
     wakes: wakes(tracked),
     ...(tracked.task.context !== undefined ? { context: tracked.task.context } : {}),
   };
+}
+
+/**
+ * A finished command as the turn it is handed to may read it: whole once that turn is marked for
+ * what the command read, else without its output. This runs in a stream handler and a timer, so a
+ * mark that could not be placed is never thrown from here.
+ */
+function readableOrWithheld(sessionId: string, done: BackgroundCompletion): BackgroundCompletion {
+  try {
+    markFinishedCommand(sessionId, done);
+    return done;
+  } catch {
+    const [head] = done.summary.split('\n', 1);
+    return { ...done, summary: `${head}\n${OUTPUT_WITHHELD}` };
+  }
 }
 
 /**

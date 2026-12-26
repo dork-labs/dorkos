@@ -43,6 +43,7 @@ import {
 } from './mark-record/mark-source.js';
 import { noteInheritedAtStart, recordTurnMarked } from './mark-record/mark-record.js';
 import { endSwitchReads, resetSwitchReads } from './mark-record/switch-reads.js';
+import { chatMarkRose, lateMarksOf } from './running-turn-marks.js';
 import { keepOwnRoomRecord, ownRoomSource, savedOwnRoom } from './mark-record/own-room-words.js';
 
 /** The key a turn whose agent could not be resolved is counted under. */
@@ -159,6 +160,7 @@ export function noteUnsourcedMark(sessionId: string): void {
   noteReadSource(sessionId, UNKNOWN_READ_SOURCE);
   addEverSources(sessionId, [UNKNOWN_READ_SOURCE]);
   recordTurnMarked(sessionId, undefined, { kind: 'carried' });
+  chatMarkRose(sessionId, { marks: { outsider: true } });
 }
 
 /**
@@ -216,6 +218,12 @@ export function noteReadMark(
   noteEverSource(sessionId, source, carried);
   // And writes it to the audit log once per turn (spec `fewer-asks` §5.1).
   recordTurnMarked(sessionId, agentPath, source);
+  placeReadMark(sessionId, agentPath);
+  chatMarkRose(sessionId, { marks: { outsider: true } });
+}
+
+/** Keep a session's read record, and the agent-wide entry it adds when its home resolves. */
+function placeReadMark(sessionId: string, agentPath: string | undefined): void {
   const existing = readMarks.get(sessionId);
   // A record with no agent yet takes one when a later read names it.
   if (existing || (existing === null && agentPath === undefined)) return;
@@ -455,7 +463,8 @@ export function endReadMark(sessionId: string): void {
   readMarks.delete(sessionId);
   readSources.delete(sessionId);
   unsourced.delete(sessionId);
-  endSwitchReads(sessionId);
+  // One that landed after the last turn let go is the turn starting now's to hold.
+  if (lateMarksOf(sessionId)?.letThrough !== true) endSwitchReads(sessionId);
   if (!entry) return;
   // The read-marked turn is over: path trust asks whether one ran since a moment, not only now.
   noteEnded(entry.key, entry.token.marks);

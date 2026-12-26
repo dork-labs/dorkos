@@ -266,8 +266,8 @@ describe('executeSdkQuery — catch-all error classification', () => {
       ))
         events.push(event);
     })();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(query).toHaveBeenCalled();
+    // The launch reads real files, so the fake clock alone does not carry it to the SDK.
+    await vi.waitFor(() => expect(query).toHaveBeenCalled(), { interval: 1 });
     await vi.advanceTimersByTimeAsync(INIT_TIMEOUT_MS);
     await consuming;
     expect(close).toHaveBeenCalledOnce();

@@ -1,4 +1,5 @@
 /** The file-tool hooks note mini app writes by real path, with the turn's agent and hold (DOR-4528). */
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -54,7 +55,11 @@ describe('extension write hooks', () => {
   });
 
   it('notes a relative Write, a new file included, as the turn’s agent', async () => {
-    const open = noteWritesBefore({}, { sessionId: 's1', cwd: home, agentHome: home });
+    const open = noteWritesBefore(heldTestSession('s1'), {
+      sessionId: 's1',
+      cwd: home,
+      agentHome: home,
+    });
     // On every tool, so any call a held turn makes sets the launch's hold.
     expect(open.matcher).toBeUndefined();
     await call(
@@ -70,7 +75,11 @@ describe('extension write hooks', () => {
   it('notes an Edit through a link to the folder at its real path', async () => {
     const link = path.join(root, 'link');
     await fs.symlink(folder, link);
-    const open = noteWritesBefore({}, { sessionId: 's1', cwd: root, agentHome: home });
+    const open = noteWritesBefore(heldTestSession('s1'), {
+      sessionId: 's1',
+      cwd: root,
+      agentHome: home,
+    });
     const input = { file_path: path.join(link, 'server.ts'), old_string: '1', new_string: '2' };
     await call(open, 't1', 'Edit', input, () =>
       fs.writeFile(path.join(folder, 'server.ts'), 'const a = 2;\n')
@@ -92,9 +101,10 @@ describe('extension write hooks', () => {
 
   it('a launch that was ever held keeps every later write held', async () => {
     // Held when it starts; the hold has lifted by the time something it started writes.
-    const session: { turnPermissionCeiling?: { asks: 'always'; reach: 'edit' } } = {
-      turnPermissionCeiling: { asks: 'always', reach: 'edit' },
-    };
+    const session: { turnPermissionCeiling?: { asks: 'always'; reach: 'edit' } } = heldTestSession(
+      's4',
+      { turnPermissionCeiling: { asks: 'always', reach: 'edit' } }
+    );
     const launch = noteWritesBefore(session as never, {
       sessionId: 's4',
       cwd: home,
@@ -109,7 +119,8 @@ describe('extension write hooks', () => {
   });
 
   it('a held turn that only starts later work, with no write, still holds that work’s writes', async () => {
-    const session: { turnPermissionCeiling?: { asks: 'always'; reach: 'edit' } } = {};
+    const session: { turnPermissionCeiling?: { asks: 'always'; reach: 'edit' } } =
+      heldTestSession('s5');
     const launch = noteWritesBefore(session as never, {
       sessionId: 's5',
       cwd: home,
@@ -136,7 +147,11 @@ describe('extension write hooks', () => {
   });
 
   it('a write that failed is dropped', async () => {
-    const open = noteWritesBefore({}, { sessionId: 's1', cwd: home, agentHome: home });
+    const open = noteWritesBefore(heldTestSession('s1'), {
+      sessionId: 's1',
+      cwd: home,
+      agentHome: home,
+    });
     const input = { file_path: path.join(folder, 'server.ts'), content: 'x' };
     await call(open, 't3', 'Write', input, async () => undefined, true);
     await fs.writeFile(path.join(folder, 'server.ts'), 'x');

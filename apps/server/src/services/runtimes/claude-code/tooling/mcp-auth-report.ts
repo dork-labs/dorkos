@@ -30,7 +30,7 @@ recordProducer(MCP_SIGN_IN, ['mcp_sign_in_evidence']);
  *
  * @param warn - Where evidence that cannot be sent is said.
  * @param now - The computer's clock.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function createMcpEvidenceHomeReport(
   warn: NoticeWarn,

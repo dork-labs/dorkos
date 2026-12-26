@@ -12,7 +12,7 @@ import {
 } from '../../services/runtimes/claude-code/mcp-server-config.js';
 import { createDorkOsToolServer } from '../../services/runtimes/claude-code/mcp-tools/index.js';
 import { inSessionLaunchOf, inSessionToolReach } from './in-session-tools.js';
-import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
+import { resolveToolVisibilityFor } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { chatInventoryOf } from '../steps/capability-wiring/chat-inventory.js';
 import { createAccountToolReach } from './account-tool-reach.js';
 import { createBuilderToolReach } from './builder-tool-reach.js';

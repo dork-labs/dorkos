@@ -4,6 +4,7 @@ import type { ZodObject } from 'zod';
 import type { HomeResolution } from '@dorkos/shared/agent-facts';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { ToolNameTest } from '../../shared/policy/turn-tools-held.js';
 import type { AgentSession } from '../agent-types.js';
 import type { sessionTurnFactsOf } from './session-turn-facts.js';
 
@@ -87,7 +88,7 @@ export interface InSessionToolLaunch {
    * (spec `agent-permissions` D15). Left out of the list only; the gate refuses
    * a Blocked call whatever the list says.
    */
-  readonly hiddenToolNames: ReadonlySet<string>;
+  readonly hiddenToolNames: ToolNameTest;
   /**
    * Whether to list the principal-bound connection tools, decided from facts
    * that hold for the whole session (DOR-2685).

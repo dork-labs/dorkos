@@ -7,7 +7,8 @@
  * Codex/OpenCode runtime listener, and the external `/mcp` server — so the three
  * cannot disagree about what an agent sees. It resolves with the SAME
  * `resolvePermission` the gate runs, over the same sources, so a hidden tool is
- * exactly a tool the gate would refuse.
+ * exactly a tool the gate would refuse. A turn's own runtime reads the answer from the turn's
+ * rules object (`startup/runtimes/turn-tool-list.ts`), never from here.
  *
  * The member filter (spec `member-checks` §7.4) is a second leg over the same
  * actions: a tool the caller's level refuses is hidden too, though not listed as a
@@ -28,7 +29,7 @@
  * are refused by the gate meanwhile. Codex and OpenCode build their list per
  * request, so they need nothing extra.
  *
- * @module services/runtimes/shared/permission-tool-filter
+ * @module services/core/capabilities/catalog/tool-visibility
  */
 import {
   resolvePermission,
@@ -45,7 +46,9 @@ import {
   type CapabilityCallerFacts,
   type MemberListFilter,
   type PermissionListedAction,
-} from '../../core/capabilities/index.js';
+} from '../index.js';
+import { HELD_IN_A_MARKED_TURN } from '../marked-turn-holds.js';
+import { actionsHeldByInput } from '../pre-gate-refusals.js';
 
 /** The tools one agent should not be shown, and the areas that hid them. */
 export interface ToolVisibility {
@@ -130,7 +133,7 @@ function blockedLeg(
  * @param member - The caller's member filter, built for this one list.
  * @returns The hidden tool names and the Blocked areas.
  */
-export function resolveToolVisibility(
+function resolveToolVisibility(
   agent: AgentPermissions | undefined,
   options: { inactive?: boolean },
   member: MemberListFilter
@@ -189,21 +192,20 @@ export async function resolveToolVisibilityFor(
 }
 
 /**
- * The Blocked areas alone, for the context lines of a turn whose tool list another
- * builder makes (the runtime listener's). Builds no list, so it takes no member
- * filter: a level hides tools but names no area.
- *
- * @param agentPath - The agent's directory, or `undefined` for a caller that is
- *   not an agent.
- * @param options - `inactive` for a revoked or expired identity.
+ * The tools that hold a marked turn: every action a person decides each time (`marked-turn-holds.ts`)
+ * and every one held by its arguments (`pre-gate-refusals.ts`), by the name it is listed under. The
+ * gate decides each call; this names them for the turn's rules object.
  */
-export async function resolveBlockedAreasFor(
-  agentPath: string | undefined,
-  options: { inactive?: boolean } = {}
-): Promise<readonly PermissionAreaId[]> {
-  const agent = await readAgent(agentPath);
-  if (agent === 'unreadable') return [];
-  return blockedLeg(agent, options, permissionGateSources().listActions()).blockedAreas;
+export function toolsHeldInAMarkedTurn(): string[] {
+  let actions: readonly PermissionListedAction[] = [];
+  try {
+    actions = permissionGateSources().listActions();
+  } catch {
+    // Named by action id instead: a list nobody can read must not stop a mark from landing.
+  }
+  const names = new Map(actions.map((action) => [action.id, action.toolName ?? action.id]));
+  const held = [...HELD_IN_A_MARKED_TURN, ...actionsHeldByInput()].map((id) => names.get(id) ?? id);
+  return [...new Set(held)].sort();
 }
 
 /**
@@ -212,7 +214,7 @@ export async function resolveBlockedAreasFor(
  * `agent-permissions` D15), so a hidden area is one the agent knows exists and
  * knows how to ask for.
  *
- * @param blockedAreas - From {@link resolveToolVisibility}.
+ * @param blockedAreas - From {@link resolveToolVisibilityFor}.
  */
 export function renderBlockedAreaLines(blockedAreas: readonly PermissionAreaId[]): string {
   return blockedAreas

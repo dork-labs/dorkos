@@ -267,7 +267,7 @@ export function resetPermissionGate(): void {
 
 /**
  * The wired sources, for the tool-list builders that hide a Blocked action
- * (`runtimes/shared/permission-tool-filter.ts`). The gate itself never reads
+ * (`tool-visibility.ts`). The gate itself never reads
  * through this: it resolves each call in {@link resolveCallPermission}.
  *
  * @returns The live sources.

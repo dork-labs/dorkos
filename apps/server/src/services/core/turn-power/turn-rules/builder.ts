@@ -18,11 +18,13 @@ import {
   deepFreeze,
   ownLevelBounds,
   type TurnRules,
+  type TurnRulesTools,
 } from '@dorkos/shared/turn-rules';
 import { choseFullAutonomy } from '../full-autonomy.js';
+import { marksAtBuild } from './held-marks.js';
 import {
   NO_MARKS,
-  marksOfCeiling,
+  marksForTurn,
   mergeMarks,
   teammateOrigins,
   type TurnMarks,
@@ -31,24 +33,42 @@ import {
 /** How long a Mac's rules object is good for before the run renews it. */
 export const TURN_RULES_LEASE_MS = 5 * 60_000;
 
+/** A turn the space computed no list for: its reader hides every gated tool. */
+const NO_TOOL_LIST: Omit<TurnRulesTools, 'held'> = {
+  built: false,
+  hidden: [],
+  blockedAreas: [],
+  blockedNote: '',
+};
+
 /** What the builder reads about one turn. */
 export interface TurnRulesInput {
   /** This computer's own id. */
   computerId: string;
   /** The run record the object binds to; absent when the send had none. */
   runId?: string;
-  /** The chat the turn runs in. */
+  /** The chat the turn runs in, by the id it was sent under. */
   sessionId: string;
+  /** Every id that chat goes by, `sessionId` one of them: what is kept under any of them counts. */
+  chatIds: readonly string[];
   /** The agent, by its home folder, when the chat has one. */
   agentId?: string | null;
+  /** The home the turn's agent-wide marks are read under, when it runs as an agent. */
+  home?: string;
   /** The bound the turn is sent with, after the agent-level bound and marks. */
   permissionCeiling?: TurnPermissionCeiling;
+  /** The bound is a continuation's hold, which holds the power and marks nothing (DOR-3203). */
+  continuationHold?: true;
   /**
    * Marks the turn carries beside its bound (`marksForTurn`: carried from the
    * work it continues, or from its origin). They add to the bound's own; none
    * is ever taken away.
    */
   marks?: TurnMarks;
+  /** Which DorkOS tools the turn is shown; none given means every gated tool is hidden. */
+  tools?: Omit<TurnRulesTools, 'held'>;
+  /** The tools that hold a marked turn; in the object once the turn is marked. */
+  heldTools?: readonly string[];
   /** Whether nobody can answer a card in this turn. */
   unattended?: boolean;
   /** The version; 1 for a new run. */
@@ -64,10 +84,16 @@ export interface TurnRulesInput {
  */
 export function buildTurnRules(input: TurnRulesInput): TurnRules {
   const ceiling = input.permissionCeiling;
-  const marks = mergeMarks(
-    ceiling === undefined ? NO_MARKS : marksOfCeiling(ceiling),
-    input.marks ?? NO_MARKS
-  );
+  // What the space's own stores say now; one that cannot be read throws, so the send is refused.
+  const kept = marksAtBuild(input.chatIds, input.home);
+  const marks = [
+    marksForTurn({
+      ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
+      ...(input.continuationHold ? { continuationHold: true } : {}),
+    }),
+    input.marks ?? NO_MARKS,
+    kept.marks,
+  ].reduce(mergeMarks, NO_MARKS);
   const teammate = teammateOrigins(marks).map((origin) => ({ ...origin }));
   const chosenFull = choseFullAutonomy(input.sessionId);
   const rules: TurnRules = {
@@ -81,6 +107,14 @@ export function buildTurnRules(input: TurnRulesInput): TurnRules {
     ownBounds: structuredClone(ownLevelBounds(ceiling)) ?? null,
     tier: teammate.length > 0 ? 'teammate' : 'owner',
     marks: { outsider: marks.outsider === true, teammate },
+    outsideText: {
+      ...kept.outsideText,
+      chatRead: kept.outsideText.chatRead || marks.outsider === true,
+    },
+    tools: {
+      ...structuredClone(input.tools ?? NO_TOOL_LIST),
+      held: marks.outsider === true ? [...(input.heldTools ?? [])] : [],
+    },
     chosenFull,
     unattended: input.unattended === true,
     areas: {},

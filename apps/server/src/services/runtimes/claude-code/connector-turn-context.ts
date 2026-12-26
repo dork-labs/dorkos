@@ -13,10 +13,12 @@ import type {
 } from '../../core/connections-lease/index.js';
 import type { ConnectorRuntimeTools } from '../connector-tools.js';
 import { logger } from '../../../lib/logger.js';
-import { aliasTurnLevel } from '../../core/turn-power/turn-levels.js';
+import { chatRenameReporter } from '../../core/record-producer/record-producer.js';
 import type { ConnectorTurnLeaseSupervisorHandle } from '../connectors/connector-turn-lease-supervisor.js';
 import { openTurnOrSkip, startConnectorLease } from '../connectors/open-connector-turn.js';
 import { registerChatPrincipal } from '../connectors/chat-principals.js';
+
+const reportRename = chatRenameReporter((line, data) => logger.warn(line, data));
 
 /** Inputs whose live values identify one Claude turn. */
 export interface ClaudeConnectorTurnContextOptions {
@@ -184,7 +186,7 @@ export class ClaudeConnectorTurnContext {
     // carries (the room runner's, the one-shot rekey) can run after this call or never reach
     // this id. Carry them here, so the gate reads THIS turn and never an older one.
     const sent = this.options.sentSessionId;
-    if (sent !== undefined && sent !== canonicalSessionId) aliasTurnLevel(sent, canonicalSessionId);
+    if (sent !== undefined && sent !== canonicalSessionId) reportRename(sent, canonicalSessionId);
     const binding = await openTurnOrSkip(
       this.options.tools.principals,
       {

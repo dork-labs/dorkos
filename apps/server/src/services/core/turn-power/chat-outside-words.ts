@@ -40,8 +40,8 @@ import {
 } from './live-outsider-turns.js';
 import {
   noteSwitchRead,
+  readSwitchLetThrough,
   recordOnlyReadInTurn,
-  switchLetReadThrough,
 } from './mark-record/switch-reads.js';
 import { startSourcesOf } from './carried-sources.js';
 import { everySourcePasses, trustedEntryNow } from './mark-record/source-blocks.js';
@@ -142,9 +142,24 @@ export function turnLetOutsideTextThrough(
   sessionId: string | null | undefined,
   agentPath: string | undefined
 ): boolean {
+  return readTurnLetThrough(sessionId, agentPath) !== false;
+}
+
+/**
+ * {@link turnLetOutsideTextThrough}, or `'unreadable'` when a record it needs cannot be read.
+ *
+ * @param sessionId - The calling chat, from the verified caller, when known.
+ * @param agentPath - The calling agent's home, from its verified identity.
+ */
+export function readTurnLetThrough(
+  sessionId: string | null | undefined,
+  agentPath: string | undefined
+): boolean | 'unreadable' {
   const chat = typeof sessionId === 'string' && sessionId !== '' ? primaryOf(sessionId) : undefined;
-  if (switchLetReadThrough(chat, agentPath)) return true;
-  return chat !== undefined && (postsSwitchReadDraft(sessionId!) || postsSwitchReadDraft(chat));
+  const read = readSwitchLetThrough(chat, agentPath);
+  if (read !== false || chat === undefined) return read;
+  const drafts = postsSwitchReadDraft(sessionId!);
+  return drafts === false ? postsSwitchReadDraft(chat) : drafts;
 }
 
 /** Whether a chat is a room chat posting a draft a switch-read chat handed it. */
@@ -163,12 +178,12 @@ export function setSwitchReadDrafts(next: SwitchReadDrafts | undefined): void {
   switchReadDrafts = next;
 }
 
-/** {@link SwitchReadDrafts}, failing closed: a check that throws says the chat is one. */
-function postsSwitchReadDraft(sessionId: string): boolean {
+/** {@link SwitchReadDrafts}, failing closed: a check that throws is unreadable, never `false`. */
+function postsSwitchReadDraft(sessionId: string): boolean | 'unreadable' {
   try {
     return switchReadDrafts?.(sessionId) === true;
   } catch {
-    return true;
+    return 'unreadable';
   }
 }
 

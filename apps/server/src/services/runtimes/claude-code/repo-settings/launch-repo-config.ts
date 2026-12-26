@@ -51,8 +51,8 @@ import type { McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
-import { recordFullAction } from '../../../core/turn-power/full-autonomy.js';
 import { runtimeAsks } from '../../computer-asks.js';
+import { noteFullLoad } from '../folder-settings/full-load-line.js';
 import { leaveOutFolderSettings } from '../folder-settings/launch-folder-config.js';
 import { notePaused, noteRunning } from './repo-config-activity.js';
 import {
@@ -175,11 +175,6 @@ interface Pause {
   what: string;
 }
 
-/** Folders and content a Full launch already wrote its Activity line for, newest last. */
-const fullLoadsNoted = new Set<string>();
-/** How many {@link fullLoadsNoted} remembers, oldest dropped first. */
-const FULL_LOAD_MEMORY = 10_000;
-
 /**
  * A launch at Full: load everything, and when the check says something would pause below Full
  * (or cannot say), write one Activity line, once per folder and content per server run.
@@ -196,12 +191,8 @@ async function loadAtFull(turn: RepoConfigTurn): Promise<RepoConfigLaunch> {
   }
   const parts = pausedParts(would.decision);
   const key = `${turn.cwd}\0${would.key}`;
-  if (parts.length > 0 && !fullLoadsNoted.has(key)) {
-    fullLoadsNoted.add(key);
-    if (fullLoadsNoted.size > FULL_LOAD_MEMORY) {
-      fullLoadsNoted.delete(fullLoadsNoted.values().next().value!);
-    }
-    recordFullAction({
+  if (parts.length > 0) {
+    noteFullLoad(key, {
       actionId: 'repo-config.load',
       did: `loaded ${parts.join(', ')} nobody approved in ${worktreeName(turn.cwd)}`,
       limit: 'they wait for a person',

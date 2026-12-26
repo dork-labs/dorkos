@@ -45,7 +45,7 @@ import { logger } from '../../../../lib/logger.js';
 import { parseSessionId } from '../../../../lib/route-utils.js';
 import { resolveClaudeCredentialEnv } from '../../../core/credential-env.js';
 import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
-import { inSessionCallerFacts, inSessionIdentity, runtimeFacts } from '../../agent-facts.js';
+import { inSessionIdentity, runtimeFacts } from '../../agent-facts.js';
 import { resolveCreditsLaunchEnv } from '../../../core/cloud/credits-inference.js';
 import { decideCreditsLaunchModel } from '../../../core/cloud/credits-models.js';
 // The error event a refused credits launch ends its turn with, or `null` when
@@ -81,10 +81,8 @@ import { classifierContextMatcher, isClassifierContextEnabled } from './classifi
 import { buildSystemPromptAppend } from './context-builder.js';
 import { toolDocGates } from './tool-doc-gates.js';
 import { createCanUseTool, handleElicitation } from './interactive-handlers.js';
-import {
-  renderBlockedAreaLines,
-  resolveToolVisibilityFor,
-} from '../../shared/permission-tool-filter.js';
+import { stagedLaunch, turnIsMarked } from '../../shared/policy/turn-marks-held.js';
+import { turnShownTools } from '../../shared/policy/turn-tools-held.js';
 import { prepareClaudeLaunchPermission } from '../tool-turn/launch-permission.js';
 import { resolveThinkingOptions } from './thinking-config.js';
 import {
@@ -103,8 +101,6 @@ import { turnReadRoots } from '../tool-gate/held-turn-reads.js';
 import { shellGuardMatcher } from '../shell-guard/shell-guard-launch.js';
 import { neverAskMatcher, turnOutsideChecks } from '../tool-gate/never-ask-hook.js';
 import { NOTE_WRITES_AFTER, noteWritesBefore } from '../tool-gate/extension-write-note.js';
-import { marksForTurn, marksHold } from '../../../core/turn-power/turn-marks.js';
-import { marksOf } from '../../../core/turn-power/turn-levels.js';
 import { messageOriginOf } from './launch/message-origin.js';
 import { applyFolderAllowsToLaunch } from '../folder-settings/launch-folder-allows.js';
 import {
@@ -155,6 +151,8 @@ export async function resolveLaunch(args: {
   opts: MessageSenderOpts;
   messageOpts?: MessageOpts;
   effectiveCwd: string;
+  /** The launch only stages a note: it has no run, whatever run the session last had. */
+  staged?: true;
 }): Promise<ResolvedLaunch> {
   const { sessionId, content, session, opts, messageOpts, effectiveCwd } = args;
   const statusEvents: StreamEvent[] = [];
@@ -242,28 +240,28 @@ export async function resolveLaunch(args: {
   const toolIdentity = runtimeFacts().home(session.cwd ?? effectiveCwd, forAgent);
   const toolAgentPath = homeOf(toolIdentity);
   // What a Blocked permission hides from this agent (spec `agent-permissions`
-  // D15), resolved against the SAME cwd the tool server keys the session's
-  // identity on, for the reason the agent-to-agent flag above gives. The list
-  // and the one context line per Blocked area come from one resolution, so the
-  // prompt never names an area the tools disagree with.
-  // The anchored agent or nobody: a refused session must not be shown some
-  // OTHER agent's Blocked areas off the directory it happens to stand in.
-  // And what the session's level refuses (member-checks §7.4), for the facts the
-  // in-session tool server's calls carry: the anchored agent and the chat.
+  // D15) and what its level refuses (member-checks §7.4), as the space computed
+  // both for this run (`shared/policy/turn-tools-held.ts`). The list and the one
+  // context line per Blocked area come from one answer, so the prompt never names
+  // an area the tools disagree with. A launch that only stages a note asks for what the
+  // chat's next turn would be shown, so that turn keeps the process and the note.
   const resolveIdentity = inSessionIdentity(toolIdentity);
-  const toolVisibility = await resolveToolVisibilityFor(
-    toolAgentPath,
-    {},
-    inSessionCallerFacts(await resolveIdentity(), session, sessionId)
-  );
+  const ids = [session.sdkSessionId, sessionId];
+  const staged = args.staged
+    ? await stagedLaunch({ ids, cwd: session.cwd ?? effectiveCwd })
+    : undefined;
+  const heldTurn = { ids, runId: session.turnRunId, staged };
+  // The session as this launch's folder rules read it.
+  const launching = staged ? { ...session, staged } : session;
+  const shown = turnShownTools(heldTurn);
   // The four switchable tool-doc blocks follow the same resolution: a Blocked
   // area's docs go with its tools.
-  const toolConfig = toolDocGates(toolVisibility.blockedAreas);
+  const toolConfig = toolDocGates(shown.blockedAreas);
   const baseAppend = await buildSystemPromptAppend(turnAgentPath, effectiveCwd, toolConfig, {
     agentSession: loadsAgentToAgentTools(
       !!(toolAgentPath && opts.meshCore?.getByPath(toolAgentPath))
     ),
-    blockedAreaLines: renderBlockedAreaLines(toolVisibility.blockedAreas),
+    blockedAreaLines: shown.blockedNote,
   });
   // Concatenate caller-supplied append (e.g. Tasks scheduler context) after the
   // base — onto BOTH halves, so the caller's own per-run instructions are
@@ -551,9 +549,12 @@ export async function resolveLaunch(args: {
       fastMode: true,
     };
   }
+  // The turn's marks, read per call by canUseTool and the hooks too: the status reads' outsider
+  // bound (DOR-3971, DOR-4601). Its object holds the marks the turn was sent with.
   // This turn's folder grants, merged into the same settings object, and the CLAUDE.md variable
   // stripped from the env (spec `agent-home-desk` §4.2). Throws on an invalid set, before launch.
-  const marked = marksHold(marksOf(session.sdkSessionId ?? sessionId, turnAgentPath ?? undefined));
+  const outsideChecks = turnOutsideChecks(session, sessionId);
+  const marked = turnIsMarked(heldTurn);
   const turnGrants = marked ? undefined : messageOpts?.additionalDirectories;
   // None for a marked turn (DOR-2956), whatever a caller passed: a grant widens what the turn may
   // touch, which a mark still holds back (Security, #3280); every later step takes `turnGrants`.
@@ -562,7 +563,7 @@ export async function resolveLaunch(args: {
   const ownFolder = await prepareOwnFolder(sdkOptions, {
     home: turnAgentPath ?? undefined,
     turnMode: effectivePermissionMode,
-    session,
+    session: launching,
     sessionId,
     accountRoot,
     agentName: agentDisplayName,
@@ -584,7 +585,7 @@ export async function resolveLaunch(args: {
   // trust (DOR-3068); a marked or ceilinged turn is kept out of its own too.
   // A held turn is kept out of every dev-linked folder too, whose edits run with no click (DOR-4896).
   await applyLaunchHeldFolderDeny(sdkOptions, {
-    session,
+    session: launching,
     sessionId,
     agentHome: turnAgentPath ?? undefined,
     registry: opts.meshCore,
@@ -627,7 +628,7 @@ export async function resolveLaunch(args: {
   // "Already connected to a transport" errors from reused Protocol objects.
   if (opts.mcpServerFactory) {
     sdkOptions.mcpServers = opts.mcpServerFactory(session, sessionId, {
-      hiddenToolNames: toolVisibility.hiddenToolNames,
+      hiddenToolNames: shown.hidden,
       identity: toolIdentity,
       ...(opts.connectorTools !== undefined ? { connectorTools: opts.connectorTools } : {}),
       ...(agentFileHeld ? { withholdAgentServers: true } : {}),
@@ -652,8 +653,6 @@ export async function resolveLaunch(args: {
   // tool then runs as somebody else (DOR-2091).
   const turnGrantPaths = (turnGrants ?? []).map((grant) => grant.path);
   const heldReadFolders = { cwd: effectiveCwd, roots: [effectiveCwd, ...turnGrantPaths] };
-  // The status reads' outsider bound (DOR-3971, DOR-4601), shared by canUseTool and the hook.
-  const outsideChecks = turnOutsideChecks(session, sessionId, turnAgentPath);
   const readRoots = turnReadRoots({
     cwd: effectiveCwd,
     agentHome: turnAgentPath,
@@ -717,7 +716,7 @@ export async function resolveLaunch(args: {
       // the deny rules' refusal, with the rule and, for mini apps, the route that works named.
       ...heldFolderMatchers(
         session,
-        { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath },
+        { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath, launchedAs: launching },
         createFileRefusalRecorder(auditTurn)
       ),
       // The shell's route to protected files (DOR-3300): reads ask below Full,
@@ -739,7 +738,12 @@ export async function resolveLaunch(args: {
       // per-call decision. Answers nothing in any other mode. Every guard here fails closed.
       neverAskMatcher(session, resolveIdentity, logger, ...outsideChecks, auditTurn),
       // Who wrote a mini app's files, so path trust runs only its author's unheld edits (DOR-4528).
-      noteWritesBefore(session, { sessionId, cwd: effectiveCwd, agentHome: turnAgentPath }),
+      noteWritesBefore(session, {
+        sessionId,
+        cwd: effectiveCwd,
+        agentHome: turnAgentPath,
+        launchedAs: launching,
+      }),
       editBaselineMatcher(editBaselineCapture),
       // A heavy shell job waits its turn while the computer is busy (DOR-4209). It answers
       // nothing, so the hooks above still decide; the CLI may run them all side by side, so
@@ -834,7 +838,7 @@ export async function resolveLaunch(args: {
     toolTurnSettings,
     sdkOptions,
     enrichedContent,
-    origin: messageOriginOf(marked || marksHold(marksForTurn(messageOpts)), messageOpts),
+    origin: messageOriginOf(marked, messageOpts),
     meshAgentId,
     statusEvents,
     ...(commitSubstitution ? { substitution: commitSubstitution } : {}),

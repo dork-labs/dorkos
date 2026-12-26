@@ -39,6 +39,64 @@ import type { TurnNotices } from './effects/turn-notices.js';
 import { withdrawExtensionStart } from './run-stops.js';
 import { isUniqueViolation, type RunStore, type TurnRun } from './run-store.js';
 
+// The ids a run's chat has gone by, kept as a rename moves its runs, for the records that name
+// them (`records/renamed.ts`, C23b part 3, Security B3).
+
+/** The most runs whose chat's other ids are kept; the oldest goes first. */
+const MAX_RUNS = 10_000;
+
+/** Run id → the ids its chat has gone by, besides the one on its row. */
+const chatIds = new Map<string, Set<string>>();
+/** Runs a rename moved onto an id that already held another chat's runs. */
+const onAnotherChat = new Set<string>();
+
+/** Keep one more id for a run's chat. */
+export function noteChatId(runId: string, chatId: string): void {
+  const ids = chatIds.get(runId) ?? new Set<string>();
+  ids.add(chatId);
+  chatIds.delete(runId);
+  chatIds.set(runId, ids);
+  while (chatIds.size > MAX_RUNS) {
+    const oldest = chatIds.keys().next().value!;
+    chatIds.delete(oldest);
+    onAnotherChat.delete(oldest);
+  }
+}
+
+/** Whether an id is one the run's own chat goes by or went by. */
+export function isRunsChat(store: RunStore, run: TurnRun, chatId: string): boolean {
+  return (
+    run.sessionId === chatId ||
+    store.getForChat(run.id, chatId) !== undefined ||
+    chatIds.get(run.id)?.has(chatId) === true
+  );
+}
+
+/**
+ * Move a chat's runs to its new id (`RunStore.rekeyChat`), keeping the id they
+ * left, and whether the new id already held runs of a chat that never went by
+ * the old one.
+ *
+ * @param store - The run record.
+ * @param from - The id the runs are kept under.
+ * @param to - The id they move to.
+ * @throws When both chats hold a live run, as the store does: nothing is kept then.
+ */
+function moveRunsOfChat(store: RunStore, from: string, to: string): void {
+  const moving = store.listForChat(from).filter((run) => run.sessionId === from);
+  const theirs = store.listForChat(to).some((run) => !isRunsChat(store, run, from));
+  store.rekeyChat(from, to);
+  for (const run of moving) {
+    noteChatId(run.id, from);
+    if (theirs) onAnotherChat.add(run.id);
+  }
+}
+
+/** Whether a rename moved a run onto an id that already held another chat's runs. */
+export function movedOntoAnotherChat(run: TurnRun): boolean {
+  return onAnotherChat.has(run.id);
+}
+
 /** What the sink needs of the turn port's hand-overs (`effects/start-turns.ts`). */
 export interface HandedStarts {
   /**
@@ -493,7 +551,7 @@ function dispatcherFeed(
         });
       }),
 
-    rekeyChat: (fromChatKey, toChatKey) => store.rekeyChat(fromChatKey, toChatKey),
+    rekeyChat: (fromChatKey, toChatKey) => moveRunsOfChat(store, fromChatKey, toChatKey),
 
     // The run record keeps nothing for these; the wake store does (`wakes/wake-facts.ts`).
     chatCarried: () => undefined,

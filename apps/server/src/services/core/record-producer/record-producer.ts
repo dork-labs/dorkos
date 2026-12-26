@@ -101,12 +101,20 @@ export interface ChatRun {
   runId: string;
   /** Who acts in it: the record's actor. */
   actor: ComputerRecordActor;
+  /** The run has ended and nothing has replaced it: only a chat's rename, and what the work it left running does, still name it. */
+  ended?: true;
 }
 
 /** The read that answers a chat's live run; none until startup hands it in. */
-let liveRunRead: ((chatId: string) => ChatRun | undefined) | undefined;
+let liveRunRead: LiveRunRead | undefined;
 
-/** Producer-and-chat pairs already logged as having no run, so each is logged once. */
+/**
+ * Answers a chat's live run and its actor, or the run that ended last while this process remembers
+ * it. With `stored`, a chat with neither answers the last ended run its record keeps.
+ */
+export type LiveRunRead = (chatId: string, stored?: boolean) => ChatRun | undefined;
+
+/** Producer and chat (and what it was about) already logged as having no run, each logged once. */
 const toldNoRun = new Set<string>();
 const TOLD_NO_RUN_MAX = 1_000;
 
@@ -117,7 +125,7 @@ const TOLD_NO_RUN_MAX = 1_000;
  *
  * @param read - A chat's live run and its actor, or none.
  */
-export function setLiveRunRead(read: ((chatId: string) => ChatRun | undefined) | undefined): void {
+export function setLiveRunRead(read: LiveRunRead | undefined): void {
   liveRunRead = read;
 }
 
@@ -135,25 +143,41 @@ export function setLiveRunRead(read: ((chatId: string) => ChatRun | undefined) |
  * @param kinds - The record kinds it reports.
  * @param warn - The producer's own logger.
  * @param now - The computer's clock.
+ * @param opts - `ended`: report on the run that ended last too, until the chat's next turn;
+ *   `'stored'` also when only the chat's record still knows it.
  * @returns Report one record about a chat, built on its live run, or with `runless` the record
  *   its home keeps with no run (Security's R1 ruling: a helper's tool call after its turn
  *   ended); never throws. It answers whether the record was handed to the sink, so a caller
- *   can keep its own row when not.
+ *   can keep its own row when not. `about` names what the record is about beside its chat, so a
+ *   missing run is logged once for each.
  */
 export function runRecordProducer(
   name: string,
   kinds: readonly ComputerRecordKind[],
   warn: NoticeWarn,
-  now: () => number = Date.now
+  now: () => number = Date.now,
+  opts: { ended?: boolean | 'stored' } = {}
 ): (
   chatId: string,
   build: (run: ChatRun & { at: number }) => ComputerRecord,
-  runless?: (at: number) => ComputerRecord
+  runless?: (at: number) => ComputerRecord,
+  about?: string
 ) => boolean {
   const report = recordProducer(name, kinds);
-  return (chatId, build, runless) => {
-    const run = liveRunRead?.(chatId);
-    if (run === undefined && runless !== undefined && liveRunRead !== undefined) {
+  return (chatId, build, runless, about) => {
+    let run: ChatRun | undefined;
+    try {
+      run = liveRunRead?.(chatId, opts.ended === 'stored');
+    } catch (error) {
+      // A run record that cannot be read never fails the gate or the turn that reported.
+      warn('[record-producer] the chat’s run could not be read; the record is not sent', {
+        producer: name,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
+    const named = run && (!run.ended || opts.ended) ? run : undefined;
+    if (!named && runless !== undefined && liveRunRead !== undefined) {
       try {
         report(runless(now()));
         return true;
@@ -165,19 +189,20 @@ export function runRecordProducer(
         return false;
       }
     }
-    if (run === undefined) {
-      const key = `${name}\n${chatId}`;
+    if (!named) {
+      const key = `${name}\n${chatId}\n${about ?? ''}`;
       if (toldNoRun.has(key)) return false;
       toldNoRun.add(key);
       if (toldNoRun.size > TOLD_NO_RUN_MAX) toldNoRun.delete(toldNoRun.values().next().value!);
       warn('[record-producer] no live run for the chat; the record is not sent', {
         producer: name,
         chatId: chatId.slice(0, 64),
+        ...(about !== undefined ? { about: about.slice(0, 64) } : {}),
       });
       return false;
     }
     try {
-      report(build({ ...run, at: now() }));
+      report(build({ ...named, at: now() }));
       return true;
     } catch (error) {
       warn('[record-producer] a record could not be recorded', {
@@ -290,6 +315,57 @@ export function noticeProducer(
         producer: name,
         kind: 'notice',
         notificationKind: notice.notificationKind,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+}
+
+/** The chat renames' producer, declared as this module loads so boot's check sees it (R4). */
+const CHAT_RENAMES = 'chat-renames';
+recordProducer(CHAT_RENAMES, ['chat_renamed']);
+
+/** Carries a rename of a chat with no known run; none until startup hands it in. */
+let carryRunless: ((from: string, to: string) => void) | undefined;
+
+/**
+ * Hand in how a rename is carried when its chat has no known run; `undefined` takes it back.
+ *
+ * @param next - Carries the old id's level and marks to the new id, and writes their row.
+ */
+export function setRunlessRenameWriter(next: typeof carryRunless): void {
+  carryRunless = next;
+}
+
+/**
+ * The function a runtime's chat rename is reported through (C23b part 3, Security B3): the turn's
+ * level and marks follow to the new id through a `chat_renamed` record on the chat's run. The space
+ * decides whether the new id may take them and merges only stricter. A late rename still names the
+ * run that ended last, so a stopped turn's marks are not left behind; with no known run it goes
+ * straight to startup's writer ({@link setRunlessRenameWriter}). Reporting never throws.
+ *
+ * @param warn - Where a rename that cannot be sent is said.
+ * @returns Report that a chat goes by a new id now.
+ */
+export function chatRenameReporter(warn: NoticeWarn): (from: string, to: string) => void {
+  const report = runRecordProducer(CHAT_RENAMES, ['chat_renamed'], warn, undefined, {
+    ended: true,
+  });
+  return (from, to) => {
+    if (from === to) return;
+    let run = false;
+    const build = ({ runId, actor, at }: ChatRun & { at: number }): ComputerRecord => {
+      run = true;
+      return { kind: 'chat_renamed', actor, at, runId, fromChatId: from, toChatId: to };
+    };
+    // With no run, each new id is said once: a second rename is never lost behind the first's line.
+    report(from, build, undefined, to);
+    if (run) return;
+    try {
+      carryRunless?.(from, to);
+    } catch (error) {
+      warn('[record-producer] a rename with no run could not be carried', {
+        producer: CHAT_RENAMES,
         error: error instanceof Error ? error.message : String(error),
       });
     }

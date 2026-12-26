@@ -1,10 +1,12 @@
 /**
  * The chat record kinds (spec `computer-side-starts-alone` §5.5): a room
- * seat's failed turn, a message that is not a beat, and a chat's re-key.
+ * seat's failed turn, a message that is not a beat, a chat's re-key, and the
+ * marks a renamed chat keeps.
  *
  * @module shared/computer-records/chat
  */
 import { z } from 'zod';
+import { RunIdSchema } from '../turn-port.js';
 import { RecordChatIdSchema, recordBase, RecordPathSchema, ShortTextSchema } from './base.js';
 
 /** A room chat's failed turn, kept for one recovery (`recordFailedSeatTurn`); its agent is the record's. */
@@ -34,4 +36,17 @@ export const ChatRekeyedRecordSchema = z.strictObject({
   fromChatId: RecordChatIdSchema,
   toChatId: RecordChatIdSchema,
   required: z.boolean(),
+});
+
+/**
+ * A runtime renamed the chat a run is in, so its turn's level and marks follow
+ * to the id it goes by now. The space decides from its own records that the
+ * old id is the run's chat and the new one is unknown or the same chat's, and
+ * merges into the stricter of the two; the old id keeps what it holds.
+ */
+export const ChatRenamedRecordSchema = z.strictObject({
+  ...recordBase('chat_renamed'),
+  runId: RunIdSchema,
+  fromChatId: RecordChatIdSchema,
+  toChatId: RecordChatIdSchema,
 });

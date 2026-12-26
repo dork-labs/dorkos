@@ -47,6 +47,7 @@ const hold = (ceiling: TurnPermissionCeiling | undefined, runId = 'run-a') =>
       computerId: 'computer-a',
       runId,
       sessionId: 'chat-a',
+      chatIds: ['chat-a'],
       ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
     }),
     TURN_RULES_LEASE_MS

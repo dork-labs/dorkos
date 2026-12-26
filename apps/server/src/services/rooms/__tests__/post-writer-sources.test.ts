@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { wireTestMarks } from '../../core/record-producer/__tests__/wire-test-marks.js';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulidx';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +53,7 @@ import {
 
 const XAN = '/agents/xan';
 const YU = '/agents/yu';
+wireTestMarks(XAN);
 const agents = agentLookupFor({
   [XAN]: { name: 'xan', displayName: 'Xan', responseMode: 'mention-only' },
   [YU]: { name: 'yu', displayName: 'Yu', responseMode: 'mention-only' },

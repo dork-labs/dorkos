@@ -18,17 +18,13 @@ import type {
   MessageOpts,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
+import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { attachTurnRules } from '../../services/core/runtime-seam/attach-turn-rules.js';
-import {
-  buildTurnRules,
-  TURN_RULES_LEASE_MS,
-} from '../../services/core/turn-power/turn-rules/builder.js';
-import {
-  holdTurnRulesForRun,
-  type TurnRulesHold,
-} from '../../services/session/turn-port/turn-rules/holder.js';
 import { wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
+
+const { hold } = wireTurnRules();
 
 let made = 0;
 
@@ -44,6 +40,9 @@ export function testRunOpts<T extends MessageOpts>(opts?: T): T {
   return { ...(opts ?? ({} as T)), runId: `test-run-${made}` };
 }
 
+/** A list the space computed that hides nothing: a test about tools names its own. */
+const NOTHING_HIDDEN = { built: true, hidden: [], blockedAreas: [], blockedNote: '' };
+
 /**
  * Hold a rules object for one test turn, as the registration seam does for a send, for a test
  * that drives a runtime directly rather than through the registry. Test wiring only.
@@ -56,8 +55,18 @@ export function holdTestTurnRules(turn: {
   runId: string;
   permissionCeiling?: TurnPermissionCeiling;
   unattended?: boolean;
-}): TurnRulesHold {
-  return holdTurnRulesForRun(buildTurnRules({ computerId: 'local', ...turn }), TURN_RULES_LEASE_MS);
+  cwd?: string;
+  tools?: Omit<TurnRulesTools, 'held'>;
+}): ReturnType<typeof hold> {
+  const { cwd, ...rest } = turn;
+  const home = homeOf(resolveAgentHome(cwd));
+  return hold({
+    computerId: 'local',
+    unattended: false,
+    tools: NOTHING_HIDDEN,
+    ...rest,
+    ...(home !== undefined ? { home } : {}),
+  });
 }
 
 /**
@@ -135,4 +144,16 @@ export function heldTestTurn(
   return sessionId;
 }
 
-wireTurnRules();
+/**
+ * {@link heldTestTurn} for a session made in place: the session, holding an object. Test wiring only.
+ *
+ * @param sessionId - The id the turn was sent under.
+ * @param session - The live session's fields; its `turnRunId` is set.
+ */
+export function heldTestSession<S extends object>(
+  sessionId: string,
+  session: S = {} as S
+): S & { turnRunId: string } {
+  heldTestTurn(session, sessionId);
+  return session as S & { turnRunId: string };
+}

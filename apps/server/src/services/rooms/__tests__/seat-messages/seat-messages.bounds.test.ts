@@ -16,6 +16,7 @@ import {
   marksOf,
 } from '../../../core/turn-power/turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
+import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { ownExtensionsWritable } from '../../../runtimes/claude-code/folder-settings/agent-extensions-deny.js';
 import { turnBoundsOf } from '../../limits/teammate-turn.js';
 import { holdRequesterFor } from '../../../connectors/execution/destructive-hold-window.js';
@@ -207,14 +208,16 @@ it('M4: the actual Full turn record retains level while raise and destructive ga
   );
   await seatInbox?.idle();
   const turn = turns[0]!;
+  let writable: string | undefined;
   const runtime = recordTurnLevels(
-    {
+    throughTestSeam({
       type: 'claude-code',
       getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-      async *sendMessage(): AsyncGenerator<StreamEvent> {
+      async *sendMessage(id, _content, opts): AsyncGenerator<StreamEvent> {
+        writable = ownExtensionsWritable({ turnRunId: opts?.runId }, id, '/agents/bo');
         yield { type: 'done', data: {} } as StreamEvent;
       },
-    } as unknown as AgentRuntime,
+    } as Partial<AgentRuntime> as AgentRuntime),
     () => 'bypassPermissions'
   );
   for (const [id, marked] of [
@@ -231,7 +234,7 @@ it('M4: the actual Full turn record retains level while raise and destructive ga
       /* record */
     }
     expect(lastTurnLevelOf(id)).toMatchObject(loose);
-    expect(ownExtensionsWritable({}, id, '/agents/bo')).toBe(marked ? undefined : '/agents/bo');
+    expect(writable).toBe(marked ? undefined : '/agents/bo');
     const principal = createServerPrincipal({
       kind: 'runtime',
       owner: { kind: 'local_install', installationId: 'test-install' },

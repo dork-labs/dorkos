@@ -5,6 +5,7 @@
  *
  * @vitest-environment node
  */
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,7 +17,11 @@ import { CARRIED_OUTSIDER_LEVEL } from '@dorkos/shared/permission-semantics';
 import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
 import { initConfigManager } from '../../../../core/config-manager.js';
-import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
+import {
+  aliasTurnLevel,
+  markRunningTurnOutsider,
+  recordTurnLevels,
+} from '../../../../core/turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
 import { noteRoomTurnWords } from '../../../../core/turn-power/outside-words.js';
 import { ownExtensionsReadOnlyMessage } from '../../folder-settings/agent-extensions-deny.js';
@@ -106,7 +111,8 @@ describe('a held turn’s shell and the held-only folders', () => {
   });
 
   /** The guard hook one launch registers, for the turn `sessionId`. */
-  function guard(session: object, sessionId: string) {
+  function guard(fields: object, sessionId: string) {
+    const session = heldTestSession(sessionId, { ...fields });
     const launch: ShellGuardLaunch = {
       cwd: home,
       accountRoot: path.join(root, 'claude'),
@@ -163,14 +169,15 @@ describe('a held turn’s shell and the held-only folders', () => {
   it('refuses a held turn’s shell write whichever id the turn is known by', async () => {
     // Marked under the launch id after the runtime id is known.
     const hook = guard({ sdkSessionId: 'held-ids-sdk' }, 'held-ids-launch');
-    await ran('held-ids-launch', { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
+    markRunningTurnOutsider('held-ids-launch');
     expect((await run(hook, `echo x > ${path.join(work, 'a.ts')}`))?.permissionDecision).toBe(
       'deny'
     );
 
     // And marked under the runtime id.
     const later = guard({ sdkSessionId: 'held-ids-sdk-2' }, 'held-ids-launch-2');
-    await ran('held-ids-sdk-2', { permissionCeiling: CARRIED_OUTSIDER_LEVEL });
+    aliasTurnLevel('held-ids-launch-2', 'held-ids-sdk-2');
+    markRunningTurnOutsider('held-ids-sdk-2');
     expect((await run(later, `echo x > ${path.join(work, 'b.ts')}`))?.permissionDecision).toBe(
       'deny'
     );

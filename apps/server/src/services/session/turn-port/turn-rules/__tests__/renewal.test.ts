@@ -83,12 +83,22 @@ describe("a run's rules object is renewed while held", () => {
 
   it('a newer run in the same chat holds its own object beside the older one', async () => {
     const older = holdTurnRulesForRun(
-      buildTurnRules({ computerId: 'computer-a', runId: 'run-a', sessionId: 'chat-a' }),
+      buildTurnRules({
+        computerId: 'computer-a',
+        runId: 'run-a',
+        sessionId: 'chat-a',
+        chatIds: ['chat-a'],
+      }),
       TURN_RULES_LEASE_MS
     );
     older.observe(started('task-1'));
     holdTurnRulesForRun(
-      buildTurnRules({ computerId: 'computer-a', runId: 'run-b', sessionId: 'chat-a' }),
+      buildTurnRules({
+        computerId: 'computer-a',
+        runId: 'run-b',
+        sessionId: 'chat-a',
+        chatIds: ['chat-a'],
+      }),
       TURN_RULES_LEASE_MS
     );
     older.ended();
@@ -130,7 +140,12 @@ describe("a run's object outlives its stream while its background work runs (C4)
 describe('a renamed chat carries its objects (C5)', () => {
   it('a read under the new id finds the run, named for the new id', () => {
     holdTurnRulesForRun(
-      buildTurnRules({ computerId: 'computer-a', runId: 'run-a', sessionId: 'chat-a' }),
+      buildTurnRules({
+        computerId: 'computer-a',
+        runId: 'run-a',
+        sessionId: 'chat-a',
+        chatIds: ['chat-a'],
+      }),
       TURN_RULES_LEASE_MS
     );
     aliasTurnRules('chat-a', 'chat-renamed');

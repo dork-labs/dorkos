@@ -4,11 +4,29 @@ import { runtimeFacts } from '../../agent-facts.js';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import { resolveFolderConfigForLaunch } from '../../claude-code/folder-settings/launch-folder-config.js';
 
-/** Hold changed manifests below Full without recording a Full load as approved. */
+/** The turn a managed-server launch belongs to. */
+export interface ManagedConfigTurn {
+  /** The turn runs at Full autonomy. */
+  full: boolean;
+  /** The chat it runs in; with none, it is never taken as Full. */
+  sessionId?: string;
+}
+
+/**
+ * Hold changed manifests below Full without recording a Full load as approved.
+ *
+ * With no chat it fails closed: a Full launch that belongs to no chat is checked as one below
+ * Full, so a changed manifest is held.
+ *
+ * @param home - The turn's agent home, if any; none has no manifest to hold.
+ * @param cwd - The folder the turn launches in.
+ * @param turn - Whether it runs at Full, and its chat.
+ * @param mesh - The agent registry, when the runtime has one.
+ */
 export async function managedConfigHeld(
   home: string | undefined,
   cwd: string,
-  full: boolean,
+  turn: ManagedConfigTurn,
   mesh?: AgentRegistryPort
 ): Promise<boolean> {
   if (!home) return false;
@@ -23,7 +41,7 @@ export async function managedConfigHeld(
   const decision = await resolveFolderConfigForLaunch({
     home,
     cwd,
-    full,
+    full: turn.full && turn.sessionId !== undefined,
     agent: agent ? { id: agent.id, name: agent.displayName ?? agent.name ?? agent.id } : undefined,
   });
   return decision.held.includes('manifest');

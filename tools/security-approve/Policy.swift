@@ -30,7 +30,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/connect/(credentials|doe-credentials|persist-provider-credential)\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
 ^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules)\.ts$
-^apps/server/src/startup/runtimes/turn-rules-wiring\.ts$
+^apps/server/src/startup/runtimes/turn-(rules-wiring|tool-list)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
 ^apps/server/src/services/runtimes/(codex/tool-turn/tool-turn-context|(doe|opencode)/tool-turn/context|doe/execute-turn)\.ts$
@@ -60,7 +60,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
 ^packages/shared/src/turn-port\.ts$
 ^packages/shared/src/turn-(origin|origin-marks|command-intent)\.ts$
-^packages/shared/src/turn-rules\.ts$
+^packages/shared/src/(turn-rules|session-folders|send-policy-schemas|mark-source)\.ts$
 ^packages/shared/src/(tools-port|computer-records|computer-kit|mcp-limits|secret-text)\.ts$
 ^apps/server/src/services/record/activity/runtime-config-activity\.ts$
 ^packages/shared/src/computer-records/
@@ -75,13 +75,16 @@ let gatePathEntries = #"""
 ^packages/shared/src/chat-origin\.ts$
 ^apps/server/src/startup/space-views\.ts$
 ^apps/server/src/services/core/record-producer/
-^apps/server/src/startup/records/record-ports\.ts$
+^apps/server/src/startup/records/(record-ports|live-run-read|runless-marks)\.ts$
+^apps/server/src/services/runtimes/claude-code/sessions/identity/sdk-session-rebind\.ts$
 ^apps/server/src/startup/records/relay-audit-writer\.ts$
 ^packages/shared/src/(package-runtime-state|file-digest|path-refusal|tree-disclosures)\.ts$
 ^apps/server/src/services/conversations/chat-origin/carried-level\.ts$
 ^apps/server/src/services/notifications/computer-records/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
 ^apps/server/src/services/session/turn-port/live-runs\.ts$
+^apps/server/src/services/session/resolution/session-key-registry\.ts$
+^apps/server/src/services/runtimes/codex/(tool-turn/(outside-text-reads|launch-folder)|app-server/background-work|transport/app-server-turn-failures)\.ts$
 ^scripts/in-session-direct/
 ^scripts/__tests__/check-in-session-direct\.test\.ts$
 ^apps/server/src/services/session/package-commands/
@@ -184,7 +187,7 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/steps/team-room-relay-adapters\.ts$
 ^apps/server/src/startup/steps/connector-events-approvals\.ts$
 ^apps/server/src/startup/relay-adapters\.ts$
-^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard|turn-context/tasks-tools-context)\.ts$|mcp-tools/(index|session-turn-facts|tool-exposure|helper-calls)\.ts$)|shared/(permission-tool-filter|approval-verdict-block)\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
+^apps/server/src/services/runtimes/(claude-code/(tool-gate/|turn-permission\.ts$|messaging/(interactive-handlers|launch-resolver|permission-mode-guard|turn-context/tasks-tools-context)\.ts$|mcp-tools/(index|session-turn-facts|tool-exposure|helper-calls)\.ts$)|shared/approval-verdict-block\.ts$|opencode/messaging/approvals\.ts$|doe/approvals\.ts$)
 ^apps/server/src/services/(spaces|identity|computers|memory|marketplace|marketplace-mcp|terminal|core-extensions|mcp-apps)/
 ^apps/server/src/core-extensions/
 ^apps/server/src/services/space-computers/

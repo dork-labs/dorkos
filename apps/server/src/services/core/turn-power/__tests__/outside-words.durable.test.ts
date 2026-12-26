@@ -15,6 +15,7 @@ import {
   setOutsideWordsDb,
 } from '../outside-words.js';
 import { chatReadOutsideWords } from '../chat-outside-words.js';
+import { wireTestRenames } from '../../record-producer/__tests__/wire-test-renames.js';
 import { aliasTurnLevel, carryTurnLevel } from '../turn-levels.js';
 import { runtimeRegistry } from '../../runtime-registry.js';
 import { holdBlocksSteer } from '../../../conversations/chat-messages/chat-message-ceiling.js';
@@ -35,6 +36,8 @@ afterEach(() => {
 function interactiveOrigins(): void {
   vi.spyOn(runtimeRegistry, 'getSessionLaunchOrigin').mockReturnValue('interactive');
 }
+
+wireTestRenames();
 
 describe('the outside-words note across a restart', () => {
   it('keeps a spin-off a stranger’s words reached noted after a restart', () => {

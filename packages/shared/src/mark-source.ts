@@ -92,7 +92,7 @@ export type ReadMarkSource =
       readonly place?: OutsideFilePlace;
       /**
        * The real path the read named, symlinks resolved, for the trusted-source check only. Never
-       * written to an audit row, and a computer's records never carry it; a carried hold keeps it
+       * written to an audit row; the space drops it from another computer's record; a carried hold keeps it
        * on the chat message's own stored row, so the receiver's check can judge it.
        */
       readonly path?: string;

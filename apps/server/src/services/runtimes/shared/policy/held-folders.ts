@@ -21,6 +21,24 @@ import {
 } from '../../claude-code/folder-settings/dev-link-deny.js';
 import { SHELL_WRITE_DENY_REASON } from '../../claude-code/shell-guard/shell-path-guard.js';
 
+/** A turn, as these checks know it: its chat, its run, and the ceiling it was sent with. */
+interface HeldTurn {
+  /** The DorkOS session. */
+  sessionId: string;
+  /** The run its rules object is held under (`MessageOpts.runId`); none held counts as marked. */
+  runId: string | undefined;
+  /** The ceiling the turn was sent with, when any. */
+  permissionCeiling?: TurnPermissionCeiling;
+}
+
+/** The turn's ceiling and run, as the shared hold reads them. */
+function sessionOf(turn: HeldTurn): Parameters<typeof folderHold>[0] {
+  return {
+    ...(turn.permissionCeiling ? { turnPermissionCeiling: turn.permissionCeiling } : {}),
+    ...(turn.runId !== undefined ? { turnRunId: turn.runId } : {}),
+  };
+}
+
 /**
  * The folders this turn may not write because it is held, or `undefined` when it isn't. Read at
  * each ask, so a mark that lands mid-turn, or a link made since, counts from the next one.
@@ -29,17 +47,15 @@ import { SHELL_WRITE_DENY_REASON } from '../../claude-code/shell-guard/shell-pat
  * the one of its folders that is a registered home, and every registered home is another's. An
  * agent registered mid-turn counts from the next turn, as the file rules' launch snapshot does.
  *
- * @param turn - The turn's DorkOS session and the ceiling it was sent with.
- * @param turn.sessionId - The DorkOS session.
- * @param turn.permissionCeiling - The ceiling the turn was sent with, when any.
+ * @param turn - The turn's DorkOS session, its run and the ceiling it was sent with.
  * @param roots - The turn's protected roots: its folders, every agent home, DorkOS's data folder.
  */
 export function turnHeldFolders(
-  turn: { sessionId: string; permissionCeiling?: TurnPermissionCeiling },
+  turn: HeldTurn,
   roots: ProtectedPathRoots
 ): Promise<HeldFolders | undefined> {
   return heldShellFolders({
-    session: turn.permissionCeiling ? { turnPermissionCeiling: turn.permissionCeiling } : {},
+    session: sessionOf(turn),
     sessionId: turn.sessionId,
     agentHome: ownHomeOf(roots),
     registry: {
@@ -53,17 +69,10 @@ export function turnHeldFolders(
  * Whether this turn is held ({@link turnHeldFolders} names folders for it), answered at once: a
  * caller that must not wait on an unheld turn asks this first.
  *
- * @param turn - The turn's DorkOS session and the ceiling it was sent with.
- * @param turn.sessionId - The DorkOS session.
- * @param turn.permissionCeiling - The ceiling the turn was sent with, when any.
- * @param roots - The turn's protected roots, for its agent home.
+ * @param turn - The turn's DorkOS session, its run and the ceiling it was sent with.
  */
-export function turnIsHeld(
-  turn: { sessionId: string; permissionCeiling?: TurnPermissionCeiling },
-  roots: ProtectedPathRoots
-): boolean {
-  const session = turn.permissionCeiling ? { turnPermissionCeiling: turn.permissionCeiling } : {};
-  return folderHold(session, turn.sessionId, ownHomeOf(roots)) !== undefined;
+export function turnIsHeld(turn: HeldTurn): boolean {
+  return folderHold(sessionOf(turn), turn.sessionId) !== undefined;
 }
 
 /** The turn's own agent home: the one of its folders that is a registered home. */

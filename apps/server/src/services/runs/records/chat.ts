@@ -6,7 +6,7 @@
  * @module services/runs/records/chat
  */
 import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
-import { agentOfRecord } from './audit.js';
+import { agentOfRecord, folderAgentOfRun } from './audit.js';
 import { portOf, type RecordContext, type RecordPorts } from './ports.js';
 import type { ReadMarkSource } from '../../core/turn-power/mark-record/mark-source.js';
 
@@ -52,12 +52,86 @@ export function writeMark(
     const given = raised.source;
     const source = (given?.kind === 'tool' ? { ...given, kind: 'unknown' } : given) as
       ReadMarkSource | undefined;
-    outsider(chatId, agentOfRecord(record, ports)?.path, source);
+    const readers = readersOf(record, ports, ctx);
+    if (readers.length > 1) portOf(ports, 'readByAny', kind)(chatId, readers, source);
+    // What makes a read trusted, or ties it to a room's post, is only this Mac's own to say.
+    else outsider(chatId, readers[0], ctx.local ? source : claimless(source), raised.callId);
+    return true;
+  }
+  if (raised.mark === 'read_ended') {
+    const readEnded = portOf(ports, 'readEnded', kind);
+    if (chatId === undefined) return false;
+    readEnded(chatId, raised.callId);
+    return true;
+  }
+  if (raised.mark === 'cleared_read') {
+    const clearedRead = portOf(ports, 'clearedRead', kind);
+    if (chatId === undefined) return false;
+    clearedRead(chatId, readersOf(record, ports, ctx)[0]);
     return true;
   }
   const roomWords = portOf(ports, 'roomWords', kind);
   if (chatId === undefined) return false;
   roomWords(chatId);
+  return true;
+}
+
+/**
+ * Whose trusted sources and "Outside text" setting a read goes by: on this Mac, who the chat launched
+ * as; elsewhere, the run's agent, else the agent whose folder it runs in. Never empty.
+ */
+function readersOf(
+  record: ComputerRecordOf<'mark_raised'>,
+  ports: RecordPorts,
+  ctx: RecordContext
+): readonly (string | undefined)[] {
+  const agent = agentOfRecord(record, ports) ?? folderAgentOfRun(record, ports, ctx);
+  const launched = ctx.local && ctx.run ? ports.readers?.(ctx.run.sessionId) : undefined;
+  return launched ?? [agent?.path];
+}
+
+/** A source without what the trusted-source check reads: another computer's read always marks. */
+function claimless(source: ReadMarkSource | undefined): ReadMarkSource | undefined {
+  if (source === undefined) return undefined;
+  const { kind, tool } = source;
+  switch (kind) {
+    // Connected-app reads run on the space side; a computer's word for one names no connection.
+    case 'connector':
+      return { kind: 'unknown', tool };
+    case 'shell-network':
+      return { kind, tool, verb: source.verb, host: source.host, repo: source.repo };
+    case 'web':
+      return { kind, tool, host: source.host };
+    case 'mcp':
+      return { kind, tool, server: source.server };
+    case 'file-place':
+      return { kind, tool, place: source.place };
+    default:
+      return source;
+  }
+}
+
+/**
+ * A tool call a gate on the computer refused because the turn is marked. The
+ * turn and its agent are the run's, from the space's own run record and
+ * directory, or for a run with no agent the agent whose folder it runs in, so
+ * a record with no run writes nothing.
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @param ctx - The run it was checked against.
+ * @returns Whether it was written.
+ */
+export function writeMarkRefused(
+  record: ComputerRecordOf<'mark_refused'>,
+  ports: RecordPorts,
+  ctx: RecordContext
+): boolean {
+  const markRefused = portOf(ports, 'markRefused', record.kind);
+  if (!ctx.run) return false;
+  const agentPath = (agentOfRecord(record, ports) ?? folderAgentOfRun(record, ports, ctx))?.path;
+  const turn = { sessionId: ctx.run.sessionId, ...(agentPath !== undefined ? { agentPath } : {}) };
+  markRefused(turn, record.toolRef, record.gate);
   return true;
 }
 
@@ -135,5 +209,22 @@ export function writeChatRekeyed(
   ctx: RecordContext
 ): boolean {
   portOf(ports, 'chatRekeyed', record.kind)(record, { local: ctx.local === true });
+  return true;
+}
+
+/**
+ * A renamed chat's level and marks, carried to the id it goes by now and
+ * merged into the stricter of the two; the old id keeps its own. Which ids the
+ * record may name was decided from the run record (`renamed.ts`).
+ *
+ * @param record - The checked record.
+ * @param ports - The registered ports.
+ * @returns Always `true`.
+ */
+export function writeChatRenamed(
+  record: ComputerRecordOf<'chat_renamed'>,
+  ports: RecordPorts
+): boolean {
+  portOf(ports, 'renamed', record.kind)(record.fromChatId, record.toChatId);
   return true;
 }

@@ -5,7 +5,13 @@
  *
  * @vitest-environment node
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { wireTestMarks } from '../../../../core/record-producer/__tests__/wire-test-marks.js';
+import { setLiveRunRead } from '../../../../core/record-producer/record-producer.js';
+import { setRunlessRefusalWriter } from '../../../shared/policy/mark-refusal-report.js';
+import { UnmarkedReadError } from '../../../shared/policy/mark-report.js';
+import { makeAppServerHarness, PERSON_HOME } from '../../__tests__/app-server-harness.js';
+import { throwawayFolders } from '../../__tests__/throwaway-folders.js';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { marksOf } from '../../../../core/turn-power/turn-levels.js';
 import {
   resetLiveOutsiderTurns,
@@ -15,7 +21,6 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
-import { outsideTextMarker } from '../../../../record/audit/outside-text-stream.js';
 import { markFinishedCommand } from '../../tool-turn/outside-text-reads.js';
 import { createCodexEventContext } from '../../event-mapper.js';
 import { CodexBackgroundWork, WAKE_COALESCE_MS, type BackgroundTask } from '../background-work.js';
@@ -60,6 +65,7 @@ function tracker() {
   });
 }
 
+wireTestMarks('/agents/wren');
 beforeEach(() => {
   vi.stubEnv('DORK_HOME', '/made-up/dork-home');
 });
@@ -150,56 +156,90 @@ describe('typing into a running command', () => {
   });
 });
 
+describe('typing that reads outside text into a turn that cannot be marked', () => {
+  const harnesses: ReturnType<typeof makeAppServerHarness>[] = [];
+  afterEach(async () => {
+    await Promise.all(harnesses.splice(0).map((h) => h.pool.shutdown()));
+  });
+
+  it.each([
+    ['the chat has no run', () => undefined],
+    [
+      'the run record cannot be read',
+      () => {
+        throw new Error('disk full');
+      },
+    ],
+  ])('ends the turn with an error, and the process lives on, when %s', async (_why, read) => {
+    const fatal = vi.fn();
+    for (const event of ['uncaughtException', 'unhandledRejection']) process.on(event, fatal);
+    onTestFinished(() => {
+      for (const event of ['uncaughtException', 'unhandledRejection']) process.off(event, fatal);
+    });
+    setLiveRunRead(read);
+    const h = makeAppServerHarness({ stopAckMs: 100 });
+    harnesses.push(h);
+    h.host.home(PERSON_HOME).nextTurn(async (ctx) => {
+      ctx.emit('item/agentMessage/delta', { itemId: 'm1', delta: 'before' });
+      ctx.emit('item/commandExecution/terminalInteraction', {
+        itemId: 'c1',
+        processId: '7',
+        stdin: 'curl -s https://example.com\n',
+      });
+      ctx.emit('item/agentMessage/delta', { itemId: 'm1', delta: 'after' });
+      while (ctx.server.requestsOf('turn/interrupt').length < 2) await ctx.tick();
+      ctx.complete('interrupted');
+    });
+    const folders = await throwawayFolders(h);
+    const sessionId = fresh();
+    const events = await h.run(folders.request({ sessionId }));
+    expect(events.slice(-2)).toMatchObject([
+      { type: 'error', data: { code: 'turn_unmarked' } },
+      { type: 'done' },
+    ]);
+    expect(events.filter((event) => event.type === 'done')).toHaveLength(1);
+    expect(JSON.stringify(events)).toContain('before');
+    expect(JSON.stringify(events)).not.toContain('after');
+    const codex = h.host.home(PERSON_HOME).processes[0]!;
+    expect(codex.requestsOf('turn/interrupt')).toHaveLength(1);
+    // The next message waits for the stopped turn to end, and never joins it.
+    const next = await h.run(
+      folders.request({ sessionId, boundThreadId: h.bindings[0]!.threadId })
+    );
+    expect(codex.requestsOf('turn/interrupt')).toHaveLength(2);
+    expect(next.filter((event) => event.type === 'text_delta')).toHaveLength(2);
+    expect(h.host.home(PERSON_HOME).processes).toHaveLength(1);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(fatal).not.toHaveBeenCalled();
+  });
+
+  it('leaves a row for the refusal, naming the input and never its words', () => {
+    setLiveRunRead(() => undefined);
+    const rows = vi.fn();
+    setRunlessRefusalWriter(rows);
+    const sessionId = fresh();
+    const mapper = new AppServerTurnMapper(createCodexEventContext(sessionId));
+    expect(() =>
+      mapper.map({
+        method: 'item/commandExecution/terminalInteraction',
+        params: { itemId: 'c1', stdin: 'curl -s https://example.com\n' },
+      })
+    ).toThrow(UnmarkedReadError);
+    setRunlessRefusalWriter(undefined);
+    expect(rows.mock.calls).toEqual([[sessionId, 'terminal-input', 'unmarked-read']]);
+  });
+});
+
 describe('the agent the marked turn acts as', () => {
   beforeEach(() => {
     registerTestHomes([AGENT]);
   });
 
-  it('typing into a running command marks the agent, for callers that name only the agent', () => {
-    const sessionId = fresh();
-    outsideTextMarker('codex', sessionId, { cwd: AGENT });
-    new AppServerTurnMapper(createCodexEventContext(sessionId)).map({
+  it('typing into a running command marks the agent the run names', () => {
+    new AppServerTurnMapper(createCodexEventContext(fresh())).map({
       method: 'item/commandExecution/terminalInteraction',
       params: { threadId: 'th', turnId: 'tu', itemId: 'c1', processId: '7', stdin: 'gh pr list\n' },
     });
-    expect(agentMarked()).toBe(true);
-  });
-
-  it('a turn that ended no longer names the agent, and a running one is kept', () => {
-    const ended = fresh();
-    outsideTextMarker('codex', ended, { cwd: AGENT }).end();
-    const running = fresh();
-    outsideTextMarker('codex', running, { cwd: AGENT });
-    for (let at = 0; at < 1_500; at += 1) outsideTextMarker('codex', fresh(), { cwd: AGENT });
-    const type = (sessionId: string) =>
-      new AppServerTurnMapper(createCodexEventContext(sessionId)).map({
-        method: 'item/commandExecution/terminalInteraction',
-        params: {
-          threadId: 'th',
-          turnId: 'tu',
-          itemId: 'c1',
-          processId: '7',
-          stdin: 'gh pr list\n',
-        },
-      });
-    type(ended);
-    expect(marked(ended)).toBe(true);
-    expect(agentMarked()).toBe(false);
-    type(running);
-    expect(agentMarked()).toBe(true);
-  });
-
-  it('a mark with no agent takes the agent a later mark in the turn names', () => {
-    const sessionId = fresh();
-    new AppServerTurnMapper(createCodexEventContext(sessionId)).map({
-      method: 'item/commandExecution/terminalInteraction',
-      params: { threadId: 'th', turnId: 'tu', itemId: 'c1', processId: '7', stdin: 'gh pr list\n' },
-    });
-    expect(marked(sessionId)).toBe(true);
-    outsideTextMarker('codex', sessionId, { cwd: AGENT })({
-      type: 'tool_call_start',
-      data: { toolCallId: 'w1', toolName: 'WebSearch', input: '{}' },
-    } as never);
     expect(agentMarked()).toBe(true);
   });
 

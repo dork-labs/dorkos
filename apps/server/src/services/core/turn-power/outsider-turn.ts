@@ -23,7 +23,6 @@ import { marksOf } from './turn-levels.js';
 import { turnLetOutsideTextThrough } from './chat-outside-words.js';
 import type { TurnMarks } from './turn-marks.js';
 
-export { onRunningTurnOutsider } from './running-turn-marks.js';
 // What a mark cost, on the record (spec `fewer-asks` §5.2–§5.3): every gate that reads the mark
 // here writes its refusal or card through these.
 export { recordMarkCard, recordMarkRefused } from './mark-record/mark-outcomes.js';
@@ -101,20 +100,4 @@ export function keptGateHolds(
   return (
     turnReadOutsideWords(sessionId, agentPath) || turnLetOutsideTextThrough(sessionId, agentPath)
   );
-}
-
-/**
- * Which record holds the turn, for a gate the switch never lifts: the mark, the outside-words note,
- * a read the switch let through (named as the mark), or none.
- *
- * @param sessionId - The calling chat, from the verified caller.
- * @param agentPath - The calling agent's home, from its verified identity.
- */
-export function keptOutsideWordsHold(
-  sessionId: string | null | undefined,
-  agentPath: string | undefined
-): 'mark' | 'note' | undefined {
-  const held = outsideWordsHold(sessionId, agentPath);
-  if (held !== undefined) return held;
-  return turnLetOutsideTextThrough(sessionId, agentPath) ? 'mark' : undefined;
 }

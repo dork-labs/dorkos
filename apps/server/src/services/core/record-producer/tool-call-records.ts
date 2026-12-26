@@ -90,7 +90,7 @@ recordProducer(TOOL_CALLS, ['tool_use']);
  * @param warn - Where a record that cannot be sent is said.
  * @param now - The computer's clock.
  * @returns The reporter `setToolCallReporter` takes.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function computerToolCalls(warn: NoticeWarn, now?: () => number): ToolCallReporter {
   const report = runRecordProducer(TOOL_CALLS, ['tool_use'], warn, now);

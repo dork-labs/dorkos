@@ -95,7 +95,7 @@ export const SESSION_BLOCKS: readonly ContextBlockSpec[] = [
   {
     id: 'blocked_areas',
     title: 'Blocked areas',
-    source: 'runtimes/shared/permission-tool-filter.ts',
+    source: 'core/capabilities/catalog/tool-visibility.ts',
     condition: 'setting',
     conditionNote: 'One line per permission area set to Blocked.',
     locked: true,

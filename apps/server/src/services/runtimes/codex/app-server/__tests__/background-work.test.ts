@@ -86,6 +86,18 @@ afterEach(() => {
 });
 
 describe('a background command finishing after its turn', () => {
+  it('hands over no output it could not mark the chat for, and still wakes it', () => {
+    // No run is known for the chat here, so its mark can't be placed.
+    const work = tracker();
+    work.track([task({ label: 'curl https://example.com/page' })]);
+    expect(late(work, commandDone('cmd-1', 0, 'words from a page\n'))).toBe(true);
+    vi.advanceTimersByTime(WAKE_COALESCE_MS * 2);
+    expect(wakes).toHaveLength(1);
+    expect(wakes[0]!.completions[0]).toMatchObject({ taskId: 'cmd-1', status: 'completed' });
+    expect(wakes[0]!.completions[0]!.summary).toMatch(/^Exit code 0\.\nDorkOS left its output out/);
+    expect(JSON.stringify(wakes)).not.toContain('words from a page');
+  });
+
   it('wakes the chat once, with a model turn, after a burst coalesces', () => {
     const work = tracker();
     work.track([task(), task({ taskId: 'cmd-2', processId: '4243', label: 'make' })]);
