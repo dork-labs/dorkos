@@ -33,8 +33,10 @@
  * @module routes/relay-message-sender
  */
 import {
+  AGENT_SUBJECT_PREFIX,
   CARRIED_TURN_LIMITS_FIELD,
   HTTP_RELAY_SENDER,
+  isConsoleSubject,
   requiresInitiateConsent,
   sealTurnLimits,
   TURN_SHAPING_PAYLOAD_FIELDS,
@@ -51,6 +53,9 @@ const PERSON_SENDER_REFUSAL =
 /** Why a key, or a caller DorkOS cannot name, may not have an answer sent to an outside chat. */
 const OUTSIDE_REPLY_REFUSAL =
   'Only you or one of your agents can have an answer sent to that chat. Use another reply address.';
+
+/** Where a program keeps a mailbox of its own to read answers from. */
+const MAILBOX_PREFIX = 'relay.inbox.';
 
 /** Looks up the relay address of the agent at a home, when the registry knows it. */
 export type AgentSubjectLookup = (agentPath: string) => string | undefined;
@@ -101,6 +106,28 @@ export function outsideReplyRefusal(
   if (replyTo === undefined || !requiresInitiateConsent(replyTo)) return null;
   const { kind } = sessionLauncherOf(facts);
   return kind === 'person' || kind === 'agent' ? null : { detail: OUTSIDE_REPLY_REFUSAL };
+}
+
+/**
+ * Whether a message only starts an agent's turn, with its answer kept inside
+ * DorkOS: the one a program's key sends at any level, since the turn is held to
+ * that level. Any other address reaches something no turn limit holds, so a key
+ * needs Full autonomy (`lib/program-reach/key-level-gate.ts`, DOR-5325). An
+ * address this does not know is one of those.
+ *
+ * @param data - The validated request body.
+ */
+export function staysAnAgentTurn(
+  data: Pick<RelaySendMessageRequest, 'subject' | 'replyTo'>
+): boolean {
+  const { subject, replyTo } = data;
+  if (!subject.startsWith(AGENT_SUBJECT_PREFIX)) return false;
+  return (
+    replyTo === undefined ||
+    replyTo.startsWith(AGENT_SUBJECT_PREFIX) ||
+    replyTo.startsWith(MAILBOX_PREFIX) ||
+    isConsoleSubject(replyTo)
+  );
 }
 
 /** Whether a value is a plain JSON object. */

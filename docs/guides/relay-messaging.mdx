@@ -162,6 +162,8 @@ A program that names a person's address (`relay.human.*`) is refused. When the a
 
 Only you and your agents can have an answer sent to a chat outside DorkOS, such as Telegram or Slack, by naming it as `replyTo`. A program that names one gets a `403`, and so does an API key at any level. Leave `replyTo` out, or use an address of your own such as `relay.inbox.my-script`.
 
+An API key at any level can message an agent. To send to any other address, or to have the answer sent to one that isn't an agent's or your own `relay.inbox.*`, the key needs **Full autonomy**.
+
 Your own message can shape the turn it starts with three fields:
 
 - `payload.cwd`: the working folder.

@@ -50,6 +50,7 @@ import { composeCapabilityRegistryForDocs } from '../services/core/self-descript
 import type { ApiEnv } from '../http/api-chain.js';
 import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
 import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
+import { keyLevelGate } from '../lib/program-reach/key-level-gate.js';
 import { experimentOffProblem } from './capability-prechecks.js';
 import { readQuery } from '../http/request-query.js';
 import { httpReadsBody } from '../services/core/capabilities/declarations/http-reads-body.js';
@@ -600,7 +601,8 @@ export function compareRouteSpecificity(a: string, b: string): number {
  * registered after it that is more specific on a request both match (the
  * capability would take it); and hand middleware (`ALL`) registered after it
  * on a path it covers, which would never run for the capability, unless
- * {@link SKIPPABLE_MIDDLEWARE} says why it has nothing to do there. Middleware
+ * {@link SKIPPABLE_MIDDLEWARE} says why it has nothing to do there or it is
+ * the one gate for a program's key (`keyLevelGate`). Middleware
  * registered before the mount runs first, as for every route, and is not a
  * claim. The mount's own routes are never counted against each other.
  *
@@ -620,6 +622,7 @@ export function assertNoCapabilityRouteCollisions(
     shape: routeKey(route.method, route.path),
     segments: patternSegments(route.path),
     mounted: isMountRoute(route.handler),
+    gate: (route.handler as unknown) === keyLevelGate,
   }));
   const served = capabilities.flatMap((capability) => {
     const surface = capability.surfaces.http;
@@ -641,6 +644,9 @@ export function assertNoCapabilityRouteCollisions(
       // of them never shadows another.
       if (route.mounted) continue;
       if (route.method === 'ALL') {
+        // The gate for a program's key sits behind the mount on purpose: a mounted path
+        // answers a key itself, so the gate has nothing to do there (DOR-5325).
+        if (route.gate) continue;
         const skip = `${method} ${path} skips ${route.label}`;
         if (
           route.index > at &&

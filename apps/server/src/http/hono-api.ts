@@ -38,6 +38,7 @@ import {
   mountConnectorSignedIngress,
   type ConnectorSignedIngress,
 } from '../services/connectors/events/signed-ingress.js';
+import { keyLevelGate } from '../lib/program-reach/key-level-gate.js';
 import { createA2aRoutes, type A2aRouteDeps } from '../routes/a2a.js';
 import { createAdminRoutes, type AdminDeps } from '../routes/admin.js';
 import {
@@ -378,6 +379,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps)
   );
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
+  // Holds a program's key on every hand route below, after the mount has answered (DOR-5325).
+  app.use(keyLevelGate);
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
   // Sessions, their messages and the per-session stream. Its WebSocket twin on

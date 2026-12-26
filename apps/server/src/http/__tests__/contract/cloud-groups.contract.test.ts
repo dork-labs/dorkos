@@ -39,6 +39,7 @@ import {
   stepUpAt,
   confirmSetupAt,
 } from './harness.js';
+import { raiseEveryKeyToFull } from '../program-keys.js';
 import { problemBody } from '@dorkos/http-kit';
 
 /** No ngrok token reaches any server here, whatever this shell exports. */
@@ -1068,10 +1069,9 @@ describe('contract: the same groups with login on', () => {
       OWNER.password
     );
     apiKey = { authorization: `Bearer ${created.json.key as string}` };
+    raiseEveryKeyToFull(server.dorkHome);
   }, BOOT_HOOK_TIMEOUT_MS);
-  afterAll(async () => {
-    await server?.close();
-  }, 30_000);
+  afterAll(() => server?.close(), 30_000);
 
   const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
   const COOKIE_REQUIRED = (subject: string) => ({

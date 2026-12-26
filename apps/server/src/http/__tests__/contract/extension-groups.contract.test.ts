@@ -49,7 +49,7 @@ import {
   confirmSetupAnswer,
 } from './harness.js';
 import { problemBody } from '@dorkos/http-kit';
-import { writeProgramKey } from '../program-keys.js';
+import { raiseEveryKeyToFull, writeProgramKey } from '../program-keys.js';
 
 const JSON_TYPE = { 'content-type': /^application\/json\b/ };
 /** A problem document's media type (DOR-4979). */
@@ -1481,10 +1481,9 @@ describe('contract: the extension routes with login on', () => {
       OWNER.password
     );
     apiKey = { authorization: `Bearer ${created.json.key as string}` };
+    raiseEveryKeyToFull(server.dorkHome);
   }, BOOT_HOOK_TIMEOUT_MS);
-  afterAll(async () => {
-    await server?.close();
-  }, 30_000);
+  afterAll(() => server?.close(), 30_000);
 
   it('refuses a caller with no credential at the session gate', async () => {
     for (const [method, url] of [

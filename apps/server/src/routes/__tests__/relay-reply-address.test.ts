@@ -151,13 +151,13 @@ const CALLERS = {
   'a live agent': () => (as.identity = agent()),
 };
 
-/** Send a message to the agent, asking for its answer at `replyTo`. */
-function send(caller: keyof typeof CALLERS, replyTo?: string) {
+/** Send a message to `subject` (the agent), asking for its answer at `replyTo`. */
+function send(caller: keyof typeof CALLERS, replyTo?: string, subject = SCOUT) {
   CALLERS[caller]();
   return request(site.server)
     .post('/api/relay/messages')
     .send({
-      subject: SCOUT,
+      subject,
       from: 'relay.external.script',
       payload: { content: 'hello' },
       ...(replyTo === undefined ? {} : { replyTo }),
@@ -188,4 +188,20 @@ describe('an answer sent to a chat outside DorkOS', () => {
       expect(posted).toEqual([]);
     }
   );
+});
+
+describe('a message that does more than start an agent’s turn', () => {
+  it.each([
+    ['to a mailbox', undefined, 'relay.inbox.script'],
+    ['to an address DorkOS does not know', undefined, 'relay.made-up.address'],
+    ['answered at an address DorkOS does not know', 'relay.made-up.address', SCOUT],
+  ])('needs Full autonomy from a key: %s', async (_what, replyTo, subject) => {
+    const publish = vi.spyOn(relayCore, 'publish');
+    const refused = await send('a key with no level', replyTo, subject);
+    expect([refused.status, refused.body.code]).toEqual([403, 'forbidden']);
+    expect(refused.body.detail).toContain('Full autonomy');
+    expect(publish).not.toHaveBeenCalled();
+    await send('a key at Full', replyTo, subject);
+    expect(publish).toHaveBeenCalled();
+  });
 });
