@@ -99,6 +99,7 @@ import {
   HELD_IN_A_MARKED_TURN,
   markedTurnAsksInArea,
   markedTurnCardArea,
+  mayAskInMarkedTurn,
 } from './marked-turn-holds.js';
 import { connectorWriteAnswer, type ConnectorGateFacts } from '../prompts/should-ask.js';
 export { connectorGateFacts } from '../prompts/connector-gate-facts.js';
@@ -709,24 +710,23 @@ export function blockedPermissionMessage(permission: CallPermission): string {
  * what decides whether its tool advertises the `approvalToken` retry argument.
  *
  * A destructive action always can. An `act` action can when it has an area,
- * because the person may set that area to Ask. An `observe` action never asks
- * on its own, but a live preflight can require approval for spending even on a
- * read, or for outside words on an area-less write. The request tool
+ * because the person may set that area to Ask. So can one a marked turn is held
+ * on, with or without an area. An `observe` action never asks on its own, but a
+ * live preflight can require approval, even on a read. The request tool
  * (`forwardsApproval`) always can: it raises the card of whatever action it asks
  * for, and a retry presents that card's token.
  *
- * @param action - The action's tier, area and live approval hooks.
+ * @param action - The action's id, tier, area and live approval hooks.
  */
 export function canRaiseApproval(action: {
+  id: string;
   tier: GatedAction['tier'];
   area?: PermissionAreaId | null;
   forwardsApproval?: boolean;
   preflight?: (...args: never[]) => unknown;
 }): boolean {
-  // The request tool raises the card of the action it asks for, so it carries
-  // the token that answers it.
-  if (action.forwardsApproval === true) return true;
-  if (action.preflight) return true;
-  if (action.tier === 'destructive') return true;
+  // The request tool raises another action's card, so it carries the token that answers it.
+  if (action.forwardsApproval === true || action.preflight) return true;
+  if (action.tier === 'destructive' || mayAskInMarkedTurn(action.id)) return true;
   return action.tier === 'act' && action.area !== undefined && action.area !== null;
 }
