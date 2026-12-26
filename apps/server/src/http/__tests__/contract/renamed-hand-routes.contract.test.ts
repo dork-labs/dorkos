@@ -68,6 +68,8 @@ const OLD_ANSWERS: Record<string, Record<Caller, string>> = {
 
 // A new key reaches its own chats only (spec send-to-an-agent §8.7): on these the reach gate answers it first.
 const KEY_REACH_FIRST = new Set([
+  'POST /api/admin/reset/prepare',
+  'POST /api/admin/reset',
   'PUT /api/extensions/notes/rooms/r1/threads/e1/read',
   'POST /api/relay/adapters/reload',
   'POST /api/relay/bindings/b1/test',

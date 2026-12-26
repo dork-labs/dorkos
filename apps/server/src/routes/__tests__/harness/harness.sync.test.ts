@@ -6,7 +6,7 @@
  *
  * @module routes/__tests__/harness/harness.sync
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // Computer-side code reads agent facts through the port, wired as boot does.
 import '../../../services/core/agent-identity/__tests__/wire-test-facts.js';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
@@ -18,6 +18,8 @@ import {
   projectLockQueueDepth,
   withProjectLock,
 } from '../../../services/harness/project-with-consent.js';
+import { installProgramReach } from '../../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../../lib/program-reach/__tests__/program-fixture.js';
 import { recordProjectInstall } from '../../../services/marketplace/lib/project-install-index.js';
 import { installFolderDigest } from '../../../services/marketplace/lib/install-digest.js';
 import {
@@ -58,6 +60,7 @@ vi.mock('../../../services/core/config-manager.js', () => ({
 }));
 
 const servers = useHarnessRoutes();
+afterEach(() => installProgramReach(null));
 
 describe('POST /api/harness/syncs', () => {
   it('answers 409 conflict on a project with no manifest, and writes nothing', async () => {
@@ -138,6 +141,9 @@ describe('POST /api/harness/syncs', () => {
       credentialId: 'key-1',
     };
 
+    // A key that reaches its own chats only is refused; one that reaches all chats is let through.
+    expect((await syncProject(repo)).status).toBe(403);
+    everyKeyReachesAll();
     expect((await syncProject(repo)).status).toBe(200);
 
     // And the bar is still a bar in that posture: an agent holding the same
@@ -510,6 +516,9 @@ describe('POST /api/harness/syncs', () => {
       credentialId: 'key-1',
     };
 
+    // A key that reaches its own chats only is refused; one that reaches all chats is let through.
+    expect((await adoptSkill(repo, 'release-notes')).status).toBe(403);
+    everyKeyReachesAll();
     expect((await adoptSkill(repo, 'release-notes')).status).toBe(200);
   });
 });
