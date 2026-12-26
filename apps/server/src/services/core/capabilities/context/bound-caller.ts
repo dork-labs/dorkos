@@ -61,14 +61,22 @@ export function boundCallerOf(
  *
  * @param named - The subject its card names, and what that is bound by.
  * @param boundCaller - Who it is bound to, if anyone.
+ * @param change - What the call would change, in words, if it says so.
  */
 export function approvalBoundTo(
   named: { readonly subject: ApprovalSubject | undefined; readonly binding?: SubjectBinding },
-  boundCaller: BoundCaller | undefined
-): { subject?: ApprovalSubject; subjectBinding?: SubjectBinding; boundCaller?: BoundCaller } {
+  boundCaller: BoundCaller | undefined,
+  change: string | undefined
+): {
+  subject?: ApprovalSubject;
+  subjectBinding?: SubjectBinding;
+  boundCaller?: BoundCaller;
+  change?: string;
+} {
   return {
     ...(named.subject ? { subject: named.subject } : {}),
     ...(named.binding !== undefined ? { subjectBinding: named.binding } : {}),
     ...(boundCaller ? { boundCaller } : {}),
+    ...(change !== undefined ? { change } : {}),
   };
 }

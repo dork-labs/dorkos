@@ -83,6 +83,7 @@ const continueOptionsCapability = defineCapability({
     http: {
       method: 'get',
       path: '/api/sessions/{sessionId}/continue-options',
+      stability: 'stable',
       audience: 'person',
     },
   },

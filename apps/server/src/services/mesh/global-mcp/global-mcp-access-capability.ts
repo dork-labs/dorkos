@@ -129,6 +129,7 @@ export const setGlobalServerAccessCapability = defineCapability({
     http: {
       method: 'patch',
       path: '/api/mcp-servers/{name}',
+      stability: 'stable',
       params: { name: 'server' },
       audience: 'person',
       callerBar: 'front-door',

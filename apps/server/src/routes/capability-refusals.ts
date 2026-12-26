@@ -22,6 +22,10 @@ import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
 import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
 import { SEND_TOOL_REFUSALS } from '../services/runs/sends/send-refusals.js';
+import {
+  KEY_PERSON_ONLY_SENTENCE,
+  KEY_WRITE_TOOL_REFUSALS,
+} from '../lib/program-reach/key-writes.js';
 import { PROGRAM_CLAIM_TOOL_REFUSALS } from '../services/conversations/claims/program-claim-refusals.js';
 import { GLOBAL_MCP_TOOL_REFUSALS } from '../services/mesh/global-mcp/global-mcp-refusals.js';
 import { TELEMETRY_DESTINATION_TOOL_REFUSALS } from '../services/telemetry/sink/destination-refusals.js';
@@ -149,7 +153,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   PERSON_ONLY: {
     code: 'person_only',
     detail: FAMILY_DETAIL.person_only,
-    alsoSays: PERSON_ONLY_AGENT_HINTS,
+    alsoSays: [...PERSON_ONLY_AGENT_HINTS, KEY_PERSON_ONLY_SENTENCE],
   },
   AGENT_IDENTITY_UNVERIFIED: {
     code: 'agent_identity_unverified',
@@ -355,6 +359,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // Sending to an agent directly, and reading its runs (spec send-to-an-agent §4.4, §9.5).
   ...SEND_TOOL_REFUSALS,
   ...PROGRAM_CLAIM_TOOL_REFUSALS,
+  ...KEY_WRITE_TOOL_REFUSALS,
   // The permission reads and writes kept the hand routes' codes and sentences (DOR-4978), an
   // Undo's `conflicts` too (`PERMISSIONS_UNKNOWN_AGENT` among them).
   ...PERMISSION_TOOL_REFUSALS,

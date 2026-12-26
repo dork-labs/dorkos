@@ -7,7 +7,8 @@
  * @vitest-environment node
  */
 import { Hono, type MiddlewareHandler } from 'hono';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -18,6 +19,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import type { ApiEnv } from '../../../http/api-chain.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
+import { everyKeyReachesAll } from '../../../lib/program-reach/__tests__/program-fixture.js';
+import { installProgramReach } from '../../../lib/program-reach/program-reach.js';
 import { createCapabilitiesInvokeRoutes } from '../../../routes/capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../../../routes/capability-http.js';
 import { initAuth } from '../../core/auth/index.js';
@@ -97,7 +100,10 @@ beforeEach(async () => {
   }
   pageId = String((await h.publish(AS_JUNIPER, DECK)).pageId);
   sent = 0;
+  // A key its level lets change things, so the page's own check is what answers it.
+  everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']);
 });
+afterEach(() => installProgramReach(null));
 
 /** The page doors and `/invoke` behind the real chain, as one signed-in account. */
 function served(userId: string, credential: Credential) {
