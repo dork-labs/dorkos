@@ -31,9 +31,7 @@ export interface paths {
         };
         /**
          * See the updates set up for an account
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The updates one connected account sends on, and to which agent or mini app, a page at a time: pass `nextCursor` back as `cursor` for the next. Only the owner of this DorkOS.
+         * @description The updates one connected account sends on, and to which agent or mini app, a page at a time: pass `nextCursor` back as `cursor` for the next. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_event_subscriptions"];
         put?: never;
@@ -57,9 +55,7 @@ export interface paths {
         };
         /**
          * See where an account’s updates come in
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Whether one connected account’s updates come in, at which address, whether a signing secret is saved (never the secret), and which mini apps may receive them. Only the owner of this DorkOS.
+         * @description Whether one connected account’s updates come in, at which address, whether a signing secret is saved (never the secret), and which mini apps may receive them. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_event_source"];
         /**
@@ -427,9 +423,7 @@ export interface paths {
         };
         /**
          * See whether agents write back to an app without asking
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Whether an agent whose turn read only this connected app may write back to it without asking, and whether the app is offered the choice at all. Only the owner of this DorkOS.
+         * @description Whether an agent whose turn read only this connected app may write back to it without asking, and whether the app is offered the choice at all. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_writes_back"];
         /**
@@ -1936,9 +1930,7 @@ export interface paths {
         };
         /**
          * Read one agent
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One registered agent by its id. Read by another agent, it leaves out persona, conventions, permissions, MCP servers, workspace and folder.
+         * @description One registered agent by its id. Read by another agent, it leaves out persona, conventions, permissions, MCP servers, workspace and folder.
          */
         get: operations["mesh.get_agent"];
         put?: never;
@@ -3698,9 +3690,7 @@ export interface paths {
         put?: never;
         /**
          * Check a package source now
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
+         * @description Checks the source now. The name rides in the body, so a name saved by an older DorkOS that holds a `/` needs no special spelling. When the source cannot be reached but a copy is cached, answers 200 with that copy, `stale: true`, the `reason`, and `fetchedAt` set to when the copy was fetched. With nothing cached, answers 502.
          */
         post: operations["marketplace.create_source_refresh"];
         delete?: never;
@@ -4030,9 +4020,7 @@ export interface paths {
         head?: never;
         /**
          * Turn an MCP server every agent gets on or off
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Turn a server every agent gets on or off, or change which agents it skips. A change that lets more agents run it waits until the owner confirms it’s them; turning it off or keeping an agent from it is immediate. Only the owner, at this computer.
+         * @description Turn a server every agent gets on or off, or change which agents it skips. A change that lets more agents run it waits until the owner confirms it’s them; turning it off or keeping an agent from it is immediate. Only the owner, at this computer.
          */
         patch: operations["mcp.set_global_server_access"];
         trace?: never;
@@ -4170,7 +4158,7 @@ export interface paths {
          * See whether this install can be forgotten
          * @description **Preview.** This operation may change in any release.
          *
-         *     Whether "Forget this install" is offered, whether this computer is linked to an account (which turns it off), and when this install was last forgotten. Only the owner, at this computer.
+         *     Whether "Forget this install" is offered, how this computer stands with a DorkOS account, and when this install was last forgotten. Only the owner, at this computer.
          */
         get: operations["telemetry.forget_status"];
         put?: never;
@@ -4178,7 +4166,7 @@ export interface paths {
          * Forget this install
          * @description **Preview.** This operation may change in any release.
          *
-         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. Nothing changes unless dorkos.ai accepts. Off for a computer linked to an account. Only the owner, at this computer.
+         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. On a computer linked to a DorkOS account, ask for its usage events to be removed from the account instead. The id changes only when the request is confirmed. Only the owner, at this computer.
          */
         post: operations["telemetry.forget_install"];
         delete?: never;
@@ -4830,9 +4818,7 @@ export interface paths {
         put?: never;
         /**
          * Apply a reviewed change to an app’s access
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Apply a reviewed change to which agents may do what in a connected app. Taking access away from those it names is immediate when it leaves the review as settled as it was; anything that may give more waits for the owner to confirm it’s them. Only the owner of this DorkOS.
+         * @description Apply a reviewed change to which agents may do what in a connected app. Taking access away from those it names is immediate when it leaves the review as settled as it was; anything that may give more waits for the owner to confirm it’s them. Only the owner of this DorkOS.
          */
         post: operations["connectors.apply_reconciliation"];
         delete?: never;
@@ -5032,9 +5018,7 @@ export interface paths {
         };
         /**
          * See agents’ requests for an app
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Agents’ requests for a connected app, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. `state` keeps the ones still waiting (`pending`) or the ones settled (`resolved`); `sessionId` keeps one chat’s. One answered while paging with `state` can repeat or be missed. Only the owner of this DorkOS.
+         * @description Agents’ requests for a connected app, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. `state` keeps the ones still waiting (`pending`) or the ones settled (`resolved`); `sessionId` keeps one chat’s. One answered while paging with `state` can repeat or be missed. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_agent_requests"];
         put?: never;
@@ -5054,9 +5038,7 @@ export interface paths {
         };
         /**
          * See one agent’s request for an app
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One agent’s request for a connected app and where it stands. A `granted` request also names the account and what access it got; one that ran out reads `expired`. Only the owner of this DorkOS.
+         * @description One agent’s request for a connected app and where it stands. A `granted` request also names the account and what access it got; one that ran out reads `expired`. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_agent_request"];
         put?: never;
@@ -5078,9 +5060,7 @@ export interface paths {
         put?: never;
         /**
          * Preview who may use a connected account
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     A snapshot of one connected account: every action it offers, every agent, and what each may do now, for the owner to change and save. Changes nothing. Only the owner of this DorkOS.
+         * @description A snapshot of one connected account: every action it offers, every agent, and what each may do now, for the owner to change and save. Changes nothing. Only the owner of this DorkOS.
          */
         post: operations["connectors.preview_reconciliation"];
         delete?: never;
@@ -5100,9 +5080,7 @@ export interface paths {
         put?: never;
         /**
          * Undo an agent’s change to an agent’s access
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Put back the access an agent’s change took away, including letting an agent back into a share. Refused when access changed since, so a later choice is never overwritten. Waits for the owner to confirm it’s them. Only the owner of this DorkOS.
+         * @description Put back the access an agent’s change took away, including letting an agent back into a share. Refused when access changed since, so a later choice is never overwritten. Waits for the owner to confirm it’s them. Only the owner of this DorkOS.
          */
         post: operations["connectors.reverse_access_change"];
         delete?: never;
@@ -5120,9 +5098,7 @@ export interface paths {
         };
         /**
          * See what an app lets agents do
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every action an app offers at one exact service version, each with the safety class the access review stores and running it enforces. Kept for 24 hours and served at once while it refreshes. A way that can’t list trusted actions answers `unlisted`; a list that stopped part way says `complete: false`. Only the owner of this DorkOS.
+         * @description Every action an app offers at one exact service version, each with the safety class the access review stores and running it enforces. Kept for 24 hours and served at once while it refreshes. A way that can’t list trusted actions answers `unlisted`; a list that stopped part way says `complete: false`. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_app_actions"];
         put?: never;
@@ -5142,9 +5118,7 @@ export interface paths {
         };
         /**
          * See the updates an app offers
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The kinds of updates one connected app can send, a page at a time: pass `nextCursor` back as `cursor` for the next. Only the owner of this DorkOS.
+         * @description The kinds of updates one connected app can send, a page at a time: pass `nextCursor` back as `cursor` for the next. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_event_definitions"];
         put?: never;
@@ -5167,9 +5141,7 @@ export interface paths {
         post?: never;
         /**
          * Stop an account’s updates
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Stop one connected account’s updates going to an agent or mini app. Only the owner of this DorkOS; from another device, only one they let run agents.
+         * @description Stop one connected account’s updates going to an agent or mini app. Only the owner of this DorkOS; from another device, only one they let run agents.
          */
         delete: operations["connectors.remove_event_subscription"];
         options?: never;
@@ -6452,9 +6424,7 @@ export interface paths {
         };
         /**
          * Read one agent’s health
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
+         * @description Whether the agent is active, inactive, stale or unreachable, and when it was last seen. It carries no private fields, so every caller reads the same answer.
          */
         get: operations["mesh.agent_health"];
         put?: never;
@@ -7822,9 +7792,7 @@ export interface paths {
         };
         /**
          * List the accounts a chat that ran out of usage could continue on
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The chat’s current plan, and the accounts to offer in order, each with its usage and a plain-words reason. The account that ran out is left out. `advised` says whether the account advisor’s ranking was used. A person may pick any listed account, including one marked not eligible. Only a person: an agent or a program holding a key is refused.
+         * @description The chat’s current plan, and the accounts to offer in order, each with its usage and a plain-words reason. The account that ran out is left out. `advised` says whether the account advisor’s ranking was used. A person may pick any listed account, including one marked not eligible. Only a person: an agent or a program holding a key is refused.
          */
         get: operations["sessions.get_continue_options"];
         put?: never;
@@ -8444,9 +8412,7 @@ export interface paths {
         };
         /**
          * Read the monthly spend limit
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The monthly limit on what agents may spend in connected apps without asking, each app’s price per run, and what was spent this month and where. Amounts are micro-unit integer strings. Only the owner of this DorkOS, in the DorkOS app.
+         * @description The monthly limit on what agents may spend in connected apps without asking, each app’s price per run, and what was spent this month and where. Amounts are micro-unit integer strings. Only the owner of this DorkOS, in the DorkOS app.
          */
         get: operations["connectors.get_spending"];
         put?: never;
@@ -8467,9 +8433,7 @@ export interface paths {
         get?: never;
         /**
          * Set the monthly spend limit
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Sets the monthly limit on what agents may spend in connected apps without asking, in micro-units as an integer string, or `null` to ask every time. A raise waits for the owner to confirm it’s them (`428`); a lower limit applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
+         * @description Sets the monthly limit on what agents may spend in connected apps without asking, in micro-units as an integer string, or `null` to ask every time. A raise waits for the owner to confirm it’s them (`428`); a lower limit applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
          */
         put: operations["connectors.set_spending_limit"];
         post?: never;
@@ -8489,9 +8453,7 @@ export interface paths {
         get?: never;
         /**
          * Set an app’s price per run
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Sets what one run in a connected app counts as against the monthly limit, in micro-units as an integer string, or `null` to clear it. A first or lower price lets more runs through quietly, so it waits for the owner to confirm it’s them (`428`); a higher one applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
+         * @description Sets what one run in a connected app counts as against the monthly limit, in micro-units as an integer string, or `null` to clear it. A first or lower price lets more runs through quietly, so it waits for the owner to confirm it’s them (`428`); a higher one applies at once. Answers with the spending summary. Only the owner of this DorkOS, in the DorkOS app.
          */
         put: operations["connectors.set_spending_price"];
         post?: never;
@@ -8510,9 +8472,7 @@ export interface paths {
         };
         /**
          * See what agents took away from connected apps
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     The access agents gave up in the owner’s connected apps, with each agent’s reason, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. Narrow it to one account (`connectionId`) or one agent (`agentId`). Only the owner of this DorkOS.
+         * @description The access agents gave up in the owner’s connected apps, with each agent’s reason, newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. Narrow it to one account (`connectionId`) or one agent (`agentId`). Only the owner of this DorkOS.
          */
         get: operations["connectors.list_owner_access_changes"];
         put?: never;
@@ -8532,9 +8492,7 @@ export interface paths {
         };
         /**
          * See one access change an agent made
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     One access change an agent made in a connected app, with its reason, for the Needs-you item. Only the owner of this DorkOS.
+         * @description One access change an agent made in a connected app, with its reason, for the Needs-you item. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_owner_access_change"];
         put?: never;
@@ -8554,9 +8512,7 @@ export interface paths {
         };
         /**
          * See what mini apps may read in connected apps
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Each connected app a mini app declares and may not read yet (new, files changed or reads changed), and each yes a person gave, with the account. A yes is given on its own page outside the app, never here. Only the owner of this DorkOS.
+         * @description Each connected app a mini app declares and may not read yet (new, files changed or reads changed), and each yes a person gave, with the account. A yes is given on its own page outside the app, never here. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_mini_app_access"];
         put?: never;
@@ -8579,9 +8535,7 @@ export interface paths {
         post?: never;
         /**
          * Take back a mini app’s access to a connected app
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Take back one yes and its grants, unless another live yes of the same mini app still covers that account. The mini app’s next read is refused. Only the owner of this DorkOS.
+         * @description Take back one yes and its grants, unless another live yes of the same mini app still covers that account. The mini app’s next read is refused. Only the owner of this DorkOS.
          */
         delete: operations["connectors.revoke_mini_app_access"];
         options?: never;
@@ -8599,9 +8553,7 @@ export interface paths {
         get?: never;
         /**
          * Turn one app on or off for one chat
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Off hides the app from the chat’s agent in this chat alone. On only undoes Off: the chat gets back the access it had, never more. Only apps the agent was given account-wide can be switched. Only the owner of this DorkOS.
+         * @description Off hides the app from the chat’s agent in this chat alone. On only undoes Off: the chat gets back the access it had, never more. Only apps the agent was given account-wide can be switched. Only the owner of this DorkOS.
          */
         put: operations["connectors.set_chat_connection"];
         post?: never;
@@ -8620,9 +8572,7 @@ export interface paths {
         };
         /**
          * See how DorkOS reaches apps
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Each way DorkOS can reach apps: whether its key is saved and it registered, how it holds sign-ins, and the error when a saved key was refused. `appConnections` lists every way set up to reach apps and names the one new apps use. Never carries a secret.
+         * @description Each way DorkOS can reach apps: whether its key is saved and it registered, how it holds sign-ins, and the error when a saved key was refused. `appConnections` lists every way set up to reach apps and names the one new apps use. Never carries a secret.
          */
         get: operations["connectors.list_providers"];
         put?: never;
@@ -8974,9 +8924,7 @@ export interface paths {
         put?: never;
         /**
          * Copy a file or folder
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Copy the entry at `from` to `to`, both under `cwd`, making any folders above `to`. A folder copies with everything in it, never into itself. Refused when `from` is gone or `to` is taken. Any caller the hand route answered may copy, as before.
+         * @description Copy the entry at `from` to `to`, both under `cwd`, making any folders above `to`. A folder copies with everything in it, never into itself. Refused when `from` is gone or `to` is taken. Any caller the hand route answered may copy, as before.
          */
         post: operations["files.copy"];
         delete?: never;
@@ -19380,7 +19328,8 @@ export interface components {
         };
         TelemetryForgetStatus: {
             available: boolean;
-            linked: boolean;
+            /** @enum {string} */
+            account: "none" | "linked" | "linking" | "was_linked";
             /** Format: date-time */
             forgottenAt: string | null;
         };
@@ -19393,7 +19342,7 @@ export interface components {
             /** @enum {boolean} */
             ok: false;
             /** @enum {string} */
-            reason: "unreachable" | "unavailable" | "linked";
+            reason: "unreachable" | "unavailable" | "rate_limited" | "linking" | "was_linked" | "not_linked" | "not_linked_sharing_off" | "key_refused" | "not_tied";
         };
         TelemetryAccountLink: {
             linkAnalyticsToAccount: boolean | null;

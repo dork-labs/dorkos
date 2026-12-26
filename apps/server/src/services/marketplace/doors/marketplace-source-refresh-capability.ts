@@ -74,6 +74,7 @@ export const marketplaceSourceRefreshCapability = defineCapability({
     http: {
       method: 'post',
       path: '/api/marketplace/sources/refreshes',
+      stability: 'stable',
       precheck: 'marketplace',
     },
   },

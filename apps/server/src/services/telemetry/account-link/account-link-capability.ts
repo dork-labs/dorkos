@@ -93,7 +93,7 @@ async function accountLinkView(deps: TelemetryAccountLinkDeps) {
   const stored = deps.read();
   return {
     linkAnalyticsToAccount: stored ?? null,
-    waitingForLink: stored === true && (await deps.waitingForLink()),
+    waitingForLink: stored !== false && (await deps.waitingForLink()),
   };
 }
 
