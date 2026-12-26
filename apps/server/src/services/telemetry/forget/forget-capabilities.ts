@@ -82,9 +82,9 @@ export function forgetCapabilities(auditOf: (deps: CapabilityDeps) => ForgetInst
     title: 'Forget this install',
     description:
       'Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was ' +
-      'sent under the old one. On a computer linked to a DorkOS account, ask for its usage ' +
-      'events to be removed from the account instead. The id changes only when the request is confirmed. Only ' +
-      'the owner, at this computer.',
+      'sent under the old one. The id changes only when the request is confirmed. Refused as ' +
+      '`linked` where this build can’t forget a computer linked to a DorkOS account. Only the ' +
+      'owner, at this computer.',
     tier: 'act',
     area: null,
     areaNote: PERSON_ONLY_NOTE,

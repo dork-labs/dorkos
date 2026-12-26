@@ -36,7 +36,13 @@ function stillDeleting(iso: string): boolean {
   return Date.now() - new Date(iso).getTime() < DELETE_WINDOW_MS;
 }
 
-/** Why the button is off, for the two account states that turn it off. */
+/** Why the button is off while this build can't forget a computer with an account link. */
+const LINKED_OFF_LINES: readonly string[] = [
+  'Not available while this computer is linked to a DorkOS account.',
+  'Its usage data stays until you delete the account (Settings › DorkOS account).',
+];
+
+/** Why the button is off, for the two account states that turn it off in a build that can. */
 const BLOCKED_LINES: Partial<Record<TelemetryForgetAccountState, readonly string[]>> = {
   linking: ['A link to a DorkOS account is waiting for approval. Finish or cancel it first.'],
   was_linked: [
@@ -83,6 +89,8 @@ function refusalLines(
       ];
     case 'rate_limited':
       return ['Too many tries. Nothing changed. Try again later.'];
+    case 'linked':
+      return LINKED_OFF_LINES;
     case 'linking':
     case 'was_linked':
       return BLOCKED_LINES[reason] ?? [];
@@ -105,8 +113,9 @@ function refusalLines(
  * "Forget this install" in Settings › Privacy & data (DOR-5010): a new anonymous id, and a request
  * to delete what the old one sent. dorkos.ai deletes it, or on a computer linked to a DorkOS
  * account, it is removed from the account (DOR-5797). Shown only when the build offers it, whatever
- * the sharing switches say. Off while a link waits for approval, and on a computer that was linked
- * and isn't now.
+ * the sharing switches say. Off for any computer with an account link, past, waiting or live, unless
+ * the build can forget those. Then it is off only while a link waits for approval, and on a computer
+ * that was linked and isn't now.
  */
 export function ForgetInstallCard() {
   const status = useTelemetryForgetStatus();
@@ -116,11 +125,11 @@ export function ForgetInstallCard() {
   const view = status.data;
   if (!view?.available) return null;
 
-  const { account, forgottenAt } = view;
+  const { account, linkedAvailable, forgottenAt } = view;
   const linked = account === 'linked';
   // Linked once counts too: its data is in the account, and dorkos.ai is never asked for it.
-  const inAccount = linked || account === 'was_linked';
-  const blocked = BLOCKED_LINES[account];
+  const inAccount = linkedAvailable && (linked || account === 'was_linked');
+  const blocked = account === 'none' || linkedAvailable ? BLOCKED_LINES[account] : LINKED_OFF_LINES;
 
   return (
     <FieldCard>
@@ -207,6 +216,7 @@ function ForgetInstallDialog({ linked, onClose }: { linked: boolean; onClose: ()
                   <p>
                     Daily ping and install records stay. So do the latest counts on your account.
                   </p>
+                  <p>Its saved facts, such as system and app version, stay too.</p>
                   <p>New usage data isn’t tied to your account until you link again.</p>
                 </>
               ) : (

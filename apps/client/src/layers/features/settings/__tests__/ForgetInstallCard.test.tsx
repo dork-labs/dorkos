@@ -39,7 +39,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const ON: TelemetryForgetStatus = { available: true, account: 'none', forgottenAt: null };
+/** A build that can forget a linked computer too; the switch-off tests turn that off. */
+const ON: TelemetryForgetStatus = {
+  available: true,
+  linkedAvailable: true,
+  account: 'none',
+  forgottenAt: null,
+};
 
 /** The card over a mock transport answering `status`, with any forget answer given. */
 function renderCard(status: TelemetryForgetStatus, overrides: Partial<Transport> = {}) {
@@ -67,7 +73,7 @@ describe('ForgetInstallCard', () => {
   });
 
   it('shows the row and its button when offered', async () => {
-    renderCard(ON);
+    renderCard({ ...ON, linkedAvailable: false });
     expect(await screen.findByText('Forget this install')).toBeInTheDocument();
     expect(
       screen.getByText('Get a new anonymous id. dorkos.ai deletes this computer’s past usage data.')
@@ -75,6 +81,23 @@ describe('ForgetInstallCard', () => {
     const button = screen.getByRole('button', { name: 'Forget…' });
     expect(button).not.toHaveAttribute('aria-disabled');
   });
+
+  it.each(['linked', 'was_linked', 'linking'] as const)(
+    'turns the button off when %s, while linked computers can’t be forgotten',
+    async (account) => {
+      renderCard({ ...ON, linkedAvailable: false, account });
+      const button = await screen.findByRole('button', { name: 'Forget…' });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(
+        'Not available while this computer is linked to a DorkOS account. Its usage data stays until you delete the account (Settings › DorkOS account).'
+      );
+      // Nothing about the account path shows.
+      expect(document.body).not.toHaveTextContent('removed from your account');
+
+      await userEvent.click(button);
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    }
+  );
 
   it.each([
     ['linking', 'A link to a DorkOS account is waiting for approval. Finish or cancel it first.'],
@@ -108,6 +131,7 @@ describe('ForgetInstallCard', () => {
     expect(dialog).toHaveTextContent('This computer’s usage events leave your account.');
     // What stays is said before the person confirms.
     expect(dialog).toHaveTextContent('Daily ping and install records stay.');
+    expect(dialog).toHaveTextContent('Its saved facts, such as system and app version, stay too.');
     // What came before the link is not promised.
     expect(dialog).toHaveTextContent('Usage events from before you linked may stay.');
     expect(document.body).not.toHaveTextContent('dorkos.ai');
