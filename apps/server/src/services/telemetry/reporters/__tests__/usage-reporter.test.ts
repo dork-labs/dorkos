@@ -10,8 +10,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockGetOrCreateTelemetryId } = vi.hoisted(() => ({
+const { mockGetOrCreateTelemetryId, heldBy } = vi.hoisted(() => ({
   mockGetOrCreateTelemetryId: vi.fn(),
+  // A forget holding sends back, when a test sets one.
+  heldBy: { forget: undefined as Promise<void> | undefined },
 }));
 
 vi.mock('../../../../lib/identity/telemetry-id.js', () => ({
@@ -21,7 +23,10 @@ vi.mock('../../../../lib/identity/telemetry-id.js', () => ({
   telemetryIdLinkedAs: async () => true,
   accountLinkHeldUntilNextLink: async () => false,
   onTelemetryIdChange: () => () => {},
-  trackTelemetrySend: <T>(send: Promise<T>) => send,
+  sendUnderTelemetryId: async (_id: string, send: () => Promise<void>) => {
+    await heldBy.forget;
+    await send();
+  },
 }));
 
 import {
@@ -55,6 +60,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  heldBy.forget = undefined;
   await shutdownUsageReporter();
   vi.clearAllMocks();
 });
@@ -181,6 +187,21 @@ describe('person profiles (DOR-4989)', () => {
 
     linked = false;
     for (const e of await sendAll()) expect(e.properties.$process_person_profile).toBe(false);
+  });
+
+  it('drops a linked batch when the computer is unlinked while a forget holds it', async () => {
+    let linked = true;
+    let release!: () => void;
+    heldBy.forget = new Promise((resolve) => (release = resolve));
+    registerUsageReporter(baseOptions({ isAnalyticsLinkedToAccount: () => linked }));
+    reportUsageEvent({ event: 'session_created', properties: { runtime: 'codex' } });
+    const flushing = flushUsageEvents();
+    // Long enough for the batch to be built as linked and reach the hold.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    linked = false;
+    release();
+    await flushing;
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it('stays anonymous when the link check throws', async () => {

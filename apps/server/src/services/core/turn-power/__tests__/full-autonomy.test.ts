@@ -200,6 +200,15 @@ describe('a turn’s record carried to the id the runtime renamed it to (DOR-460
     expect(turnHasNobodyToAsk(kept)).toBe(true);
   });
 
+  it('never makes the new id Full by a late report of an older turn', async () => {
+    const kept = fresh();
+    const sent = fresh();
+    await ran(sent, 'bypassPermissions');
+    await ran(kept, 'acceptEdits');
+    aliasTurnLevel(sent, kept);
+    expect(choseFullAutonomy(kept)).toBe(false);
+  });
+
   it('leaves the new id’s stored hold, launch origin and outside-words note in place', async () => {
     const kept = fresh();
     const sent = fresh();

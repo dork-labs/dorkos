@@ -9,6 +9,7 @@ import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { isSpecificPermissionRule } from '@dorkos/shared/permission-rules';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
+import { heldTestTurn } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import { markAfterDorkosTool } from '../../../../core/capabilities/dorkos-tool-reads.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { setUpScopedAuditTrail } from '../../../../record/audit/__tests__/tool-use-harness.js';
@@ -42,11 +43,12 @@ function run(rules: string[] = [RULE], extra: Partial<NeverAskSession> = {}) {
     );
   send(rules);
   Object.assign(session, extra);
+  heldTestTurn(session, sessionId);
   const hook = createNeverAskHook(
     session,
     IDENTITY,
     noopLog,
-    ...turnOutsideChecks(session, sessionId, AGENT),
+    ...turnOutsideChecks(session, sessionId),
     { sessionId, turn: { cwd: AGENT } }
   );
   const call = (toolName: string, input: Record<string, unknown> = X, mcpServer = SDK) =>

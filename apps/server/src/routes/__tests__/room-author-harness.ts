@@ -107,6 +107,8 @@ export interface RoomAuthorInstall {
   ownerId(): string;
   /** An outside account's author id, which the owner may claim. */
   externalAuthorId(): string;
+  /** The install's own database and DorkOS home, for a test that builds a store over them. */
+  stores(): { db: Db; home: string };
   /** Serve these groups from now on. */
   serve(groups: readonly MountedGroup[]): void;
 }
@@ -251,6 +253,7 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     }),
     ownerId: () => readOwnerAccount()!.id,
     externalAuthorId: () => external,
+    stores: () => ({ db, home }),
     serve,
   };
 }

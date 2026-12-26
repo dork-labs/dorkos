@@ -115,6 +115,8 @@ const meshListAgentsCapability = defineCapability({
     // rule (`agent-roster-page.ts`), so the two never order the roster apart.
     const sealedFor = callerReaderKey(context);
     assertAgentRosterCursor(filters, cursor, invalidCursor, sealedFor);
+    // The list draws faces, so an agent with no nickname yet gets it first (DOR-3065).
+    await mesh.meshCore.ensureNicknames();
     const page = agentRosterPage(
       mesh.meshCore.listWithHealth(filters),
       filters,
@@ -228,7 +230,12 @@ const meshGetAgentCapability = defineCapability({
   input: AgentIdInput,
   output: AgentAsReadSchema,
   surfaces: {
-    http: { method: 'get', path: '/api/mesh/agents/{id}', params: MESH_AGENT_PARAM },
+    http: {
+      method: 'get',
+      path: '/api/mesh/agents/{id}',
+      stability: 'stable',
+      params: MESH_AGENT_PARAM,
+    },
   },
   invoke: async (deps, { agentId }, context) => {
     const mesh = meshOf(deps);
@@ -307,7 +314,12 @@ const meshAgentHealthCapability = defineCapability({
   input: AgentIdInput,
   output: AgentHealthSchema,
   surfaces: {
-    http: { method: 'get', path: '/api/mesh/agents/{id}/health', params: MESH_AGENT_PARAM },
+    http: {
+      method: 'get',
+      path: '/api/mesh/agents/{id}/health',
+      stability: 'stable',
+      params: MESH_AGENT_PARAM,
+    },
   },
   invoke: async (deps, { agentId }) => {
     const health = meshOf(deps).meshCore.getAgentHealth(agentId);

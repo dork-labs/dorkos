@@ -42,6 +42,7 @@ import {
 } from './startup/compose/space.js';
 import { personSessionRequired } from './services/core/auth/gate-policy.js';
 import { getOrCreateInstanceId } from './lib/instance-id.js';
+import { configDoorDeps } from './routes/config.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
 import { wireProcessTokenPort } from './startup/steps/work-graph.js';
 import { wireTurnRules } from './startup/runtimes/turn-rules-wiring.js';
@@ -283,7 +284,10 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // rooms eval about the flip could only assert what the room did with a turn's
   // TEXT.
   //
-  // Deliberately the rooms domain and nothing else: every other bag
+  // The config doors ride the same mount: `PATCH /api/config` is a capability
+  // (DOR-4978), and the burst case sets its gathering window through it.
+  //
+  // Deliberately those two and nothing else: every other bag
   // `composeDorkOsCapabilityRegistry` takes is optional, and a harness that
   // composed the marketplace or the connectors would be wiring surfaces no eval
   // drives. The tier gate is left UNARMED, which is the safe direction — until
@@ -292,6 +296,7 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   const capabilities = composeDorkOsCapabilityRegistry({
     logger,
     roomDeps: { rooms: rooms.service },
+    defaultAgentDeps: configDoorDeps,
   });
   // The account-decision bar's policy, as boot hands it to the doors (`core-routes.ts`):
   // the document metrics (`debug.doc_channel_metrics`) declare that bar, and the mount

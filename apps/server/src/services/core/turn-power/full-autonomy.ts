@@ -79,14 +79,16 @@ export function noteChosenTurn(
 /**
  * Carry both answers to the id a runtime renamed a conversation to mid-turn. The turn under `from`
  * is the latest, so its answers replace whatever `to` held from an older turn, a "no" included
- * (DOR-4606): an older Full under `to` never outlives a newer turn below it.
+ * (DOR-4606): an older Full under `to` never outlives a newer turn below it. When the space cannot
+ * tell that it is the latest, `to` is Full only if both were.
  *
  * @param from - The id the turn was sent under.
  * @param to - The id the runtime renamed it to.
+ * @param latest - Whether the turn under `from` is known to be the latest of the two.
  */
-export function aliasChosenTurn(from: string, to: string): void {
+export function aliasChosenTurn(from: string, to: string, latest: boolean): void {
   if (from === to) return;
-  keep(fullChats, to, fullChats.has(from));
+  keep(fullChats, to, fullChats.has(from) && (latest || fullChats.has(to)));
   keep(unattendedChats, to, unattendedChats.has(from));
 }
 
@@ -279,12 +281,35 @@ export interface FullAction {
    * through, outside any chat (a package's hooks, DOR-3422).
    */
   summary?: string;
+  /**
+   * The whole sentence for something DorkOS noticed itself and can't put down to an agent. The row
+   * is then DorkOS's own, like {@link recordSetupObservation}'s, and names no agent or chat as its
+   * source.
+   */
+  byDorkOS?: string;
   /** Extra facts for the row, never secrets and never command text. */
   facts?: Record<string, unknown>;
 }
 
 /** The Activity row for one {@link FullAction}. */
 function fullActionRow(action: FullAction): Parameters<ActivityService['emit']>[0] {
+  if (action.byDorkOS) {
+    return {
+      actorType: 'system',
+      actorLabel: 'DorkOS',
+      category: 'agent',
+      eventType: 'agent.setup_changed',
+      resourceType: 'action',
+      resourceId: action.actionId,
+      resourceLabel: action.did,
+      summary: action.byDorkOS,
+      metadata: {
+        ...action.facts,
+        actionId: action.actionId,
+        ...(action.agentPath ? { agentPath: action.agentPath } : {}),
+      },
+    };
+  }
   const who = action.agentName ?? 'An agent';
   return {
     actorType: 'agent',

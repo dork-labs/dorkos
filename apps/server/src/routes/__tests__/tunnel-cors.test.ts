@@ -31,13 +31,21 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer, swappableServer } from '@dorkos/test-utils/listening-server';
+import { noopLogger } from '@dorkos/shared/logger';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createTunnelDomain } from '../../services/core/remote/doors/tunnel-close-capability.js';
 import { env } from '../../env.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { tunnelManager } from '../../services/core/tunnel-manager.js';
 
 const admission = new MainRequestAdmission();
-const server = listeningServer(composedListener(admission));
+// `GET /api/tunnel/status` is `tunnel.get_status` on the capability mount (DOR-4978).
+const server = listeningServer(
+  composedListener(admission, {
+    capabilities: composeRegistry([createTunnelDomain()], { logger: noopLogger }),
+  })
+);
 const localTarget = swappableServer();
 
 describe('CORS with tunnel origin', () => {

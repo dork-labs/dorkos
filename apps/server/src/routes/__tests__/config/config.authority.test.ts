@@ -8,6 +8,7 @@
  * refusal that still wrote would pass a status-only test.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import request from '@dorkos/test-utils/supertest';
 import {
   asAgent,
@@ -90,7 +91,17 @@ describe('PATCH /api/config, who may write what', () => {
     async (who) => {
       await enableLogin();
       if (who === 'an agent') asAgent();
-      else caller.signedInUser = { userId: 'user_cockpit', credential: 'api-key' };
+      else {
+        // At Full autonomy, so the setting's own bar is what answers, not the key's level.
+        const { everyKeyReachesAll } =
+          await import('../../../lib/program-reach/__tests__/program-fixture.js');
+        everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']);
+        caller.signedInUser = {
+          userId: 'user_cockpit',
+          credential: 'api-key',
+          credentialId: 'key-1',
+        };
+      }
       const before = (await store()).getDot('server.boundary');
       const refused = await request(server)
         .post('/api/capabilities/config.update/invoke')

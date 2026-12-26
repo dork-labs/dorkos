@@ -7,6 +7,7 @@
  *
  * @module services/core/approvals/approval-storable
  */
+import { approvals, eq, type Db } from '@dorkos/db';
 import {
   APPROVAL_FULL_DETAIL_MAX_LENGTH,
   APPROVAL_REQUEST_REASON_MAX_LENGTH,
@@ -268,10 +269,21 @@ export function withMarketplaceSummary(stored: string | null): {
  * @param row - The stored row's state, expiry and full list.
  * @param now - The current time in epoch milliseconds.
  */
-export function storedFullDetail(
+function storedFullDetail(
   row: { state: string; expiresAt: string; fullDetail: string | null } | undefined,
   now: number = Date.now()
 ): string | undefined {
   if (!row || row.state !== 'pending' || Date.parse(row.expiresAt) <= now) return undefined;
   return row.fullDetail ?? undefined;
+}
+
+/**
+ * The full list behind a pending Marketplace card's link (DOR-3070), or nothing when the card has
+ * none or can no longer be answered.
+ *
+ * @param db - The DorkOS database.
+ * @param approvalId - ULID of the approval.
+ */
+export function readFullDetail(db: Db, approvalId: string): string | undefined {
+  return storedFullDetail(db.select().from(approvals).where(eq(approvals.id, approvalId)).get());
 }

@@ -105,6 +105,17 @@ export const FILE_BROWSER_REFUSED: RefusedGroup = [
   ['DELETE /api/files', 'POST /api/files', 'POST /api/files/rename', 'PUT /api/files/content'],
 ];
 
+/** A person's changes to a room's own files (`rooms.*_file`), on the hub since DOR-4978. */
+export const ROOM_FILES_REFUSED: RefusedGroup = [
+  'a room’s own copy of its files is a person’s to change; an agent has a working copy and merges',
+  [
+    'DELETE /api/rooms/:id/files',
+    'PATCH /api/rooms/:id/files',
+    'POST /api/rooms/:id/files/from-attachment',
+    'PUT /api/rooms/:id/files/content',
+  ],
+];
+
 /** A person's own API keys (DOR-5313): nobody signs in on an agent computer, so nobody manages one. */
 export const PROGRAMS_REFUSED: RefusedGroup = [
   'a person’s own API keys; no person signs in here',
@@ -242,6 +253,12 @@ const TEST_WAKES_REFUSED: RefusedGroup = [
   ['POST /api/test/wakes/watch', 'POST /api/test/wakes/fire', 'POST /api/test/wakes/expire'],
 ];
 
+/** Stopping a room's agents: the room itself takes it only from a person (`room-turn-control.ts`). */
+const ROOM_HALTS_REFUSED: RefusedGroup = [
+  'stopping a room’s agents is a person’s; the room refuses an agent that asks',
+  ['POST /api/rooms/:id/halt', 'POST /api/rooms/:id/halt/:authorId'],
+];
+
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
   CONNECTIONS_REFUSED,
@@ -267,6 +284,7 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
     ],
   ],
   FILE_BROWSER_REFUSED,
+  ROOM_FILES_REFUSED,
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,
   SPACE_COMPUTERS_REFUSED,
@@ -280,4 +298,5 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   MEMORY_TIDY_REFUSED,
   WAKES_REFUSED,
   TEST_WAKES_REFUSED,
+  ROOM_HALTS_REFUSED,
 ];

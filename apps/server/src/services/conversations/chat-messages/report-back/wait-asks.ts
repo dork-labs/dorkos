@@ -3,14 +3,18 @@
  * keyed by the card's own id, and it reports once. It counts as reported only once its report
  * reached the parent or sits in the outbox to go: a try that settled without reaching it (every
  * delivery failed, or the ask was answered before it went) leaves the wait open, so the next
- * look at the same card reports it. Split from `chat-report-back.ts`, which sends the report.
+ * look at the same card reports it. When a wait reports is `wait-reports.ts`.
  *
  * @module services/conversations/chat-messages/report-back/wait-asks
  */
 import { randomUUID } from 'node:crypto';
 import { logError, logger } from '../../../../lib/logger.js';
-import type { ReportOutboxRow } from '../../../rooms/handoff/outbox/report-outbox-store.js';
+import type {
+  ReportOutboxRow,
+  SavedReport,
+} from '../../../rooms/handoff/outbox/report-outbox-store.js';
 import type { ChatReportBack, ChatReportBackDeps } from '../chat-report-back.js';
+import type { Wait } from './wait-reports.js';
 
 type Journal = NonNullable<ChatReportBackDeps['outbox']>['reports'];
 
@@ -20,61 +24,48 @@ const MAX_TRIES = 3;
 /** The most reported waits remembered in memory; the outbox keeps the rest. */
 const MAX_REMEMBERED = 5_000;
 
-/**
- * The key a chat's wait reports under: the newest open card's own id that has not reported, so
- * the agent asking again on a card, or another blocked announce while it stays open, is the same
- * wait, and a card that opens beside one already reported is a new one.
- *
- * @param sessionId - The chat.
- * @param openAskIds - Its open asks' ids, oldest first, when known.
- * @param reported - Whether a key has reported.
- * @param unnamed - A fresh key, for a wait whose card has no id here.
- */
-function waitKeyOf(
-  sessionId: string,
-  openAskIds: readonly string[] | undefined,
-  reported: (key: string) => boolean,
-  unnamed: () => string
-): string {
-  const keys = (openAskIds ?? []).map((card) => `${sessionId}:ask:${card}`).reverse();
-  return keys.find((key) => !reported(key)) ?? keys[0] ?? unnamed();
-}
-
 /** What a wait's report is about, when no open ask says it. */
 const NOTHING_SAID = 'It is waiting for the person to approve something.';
 
 /**
- * Report a chat's wait on the person, keyed by {@link waitKeyOf}. Call it whenever the chat may
- * have started waiting: its lifecycle moved to `blocked`, or a card opened while it already was.
+ * Report a chat's wait on the person: every open card, oldest first, each under its own id, so the
+ * agent asking again on a card is the same wait. Call it whenever the chat may have started
+ * waiting: its lifecycle moved to `blocked`, or a card opened while it already was.
  *
  * @param reportBack - Report-back.
  * @param openAskIds - A chat's open asks' ids, oldest first, when known.
- * @param what - What a chat's open ask is about, in plain words, when known.
+ * @param what - What a chat's open ask is about, by its id, in plain words, when known.
  * @returns The reporter: it resolves to whether a report went, and never throws.
  */
 export function waitReporter(
-  reportBack: Pick<ChatReportBack, 'onWaiting' | 'hasReported'>,
+  reportBack: Pick<ChatReportBack, 'onWaiting'>,
   openAskIds: (sessionId: string) => readonly string[] | undefined,
-  what: (sessionId: string) => string | undefined
+  what: (sessionId: string, cardId: string) => string | undefined
 ): (sessionId: string) => Promise<boolean> {
   const epoch = randomUUID();
   let unnamed = 0;
-  return (sessionId) => {
-    const key = waitKeyOf(
-      sessionId,
-      openAskIds(sessionId),
-      (seen) => reportBack.hasReported(seen),
-      () => `${sessionId}:${epoch}:${(unnamed += 1)}`
+  return async (sessionId) => {
+    const cards = openAskIds(sessionId) ?? [];
+    const waits: Wait[] = cards.map((card) => ({
+      key: `${sessionId}:ask:${card}`,
+      what: what(sessionId, card) ?? NOTHING_SAID,
+      card,
+    }));
+    // A wait whose card has no id here.
+    if (waits.length === 0)
+      waits.push({ key: `${sessionId}:${epoch}:${(unnamed += 1)}`, what: NOTHING_SAID });
+    const went = await Promise.all(
+      waits.map((wait) =>
+        reportBack.onWaiting(sessionId, wait).catch((err: unknown) => {
+          logger.warn('[chat report-back] a wait could not be reported', {
+            sessionId,
+            ...logError(err),
+          });
+          return false;
+        })
+      )
     );
-    return reportBack
-      .onWaiting(sessionId, { key, what: what(sessionId) ?? NOTHING_SAID })
-      .catch((err: unknown) => {
-        logger.warn('[chat report-back] a wait could not be reported', {
-          sessionId,
-          ...logError(err),
-        });
-        return false;
-      });
+    return went.includes(true);
   };
 }
 
@@ -98,6 +89,21 @@ export function wentToParent(journal: Journal, row: ReportOutboxRow | undefined)
     return journal.mayHaveArrived(row) || saved.seat !== null;
   } catch {
     return row.state === 'interrupted';
+  }
+}
+
+/**
+ * Whether an earlier turn or boot saved this try and nothing was sent yet, so a newer one may take
+ * it over: it waits for its look (`wait-reports.ts`), or the boot that held it is gone.
+ */
+function unsent(journal: Journal, row: ReportOutboxRow): boolean {
+  if (row.state !== 'collecting' && row.state !== 'deferred') return false;
+  if (!journal.holds(row.id)) return true;
+  if (row.state === 'collecting') return false;
+  try {
+    return journal.decode(row).wait?.dueAt !== undefined;
+  } catch {
+    return false;
   }
 }
 
@@ -153,23 +159,42 @@ export class WaitAsks {
   }
 
   /**
+   * Let a wait go with no try made to send it, so it stays open and costs no try.
+   *
+   * @param key - The wait.
+   */
+  release(key: string): void {
+    this.open.delete(key);
+  }
+
+  /**
    * Save the wait's next try. An earlier try that went ends it; one that settled without
-   * reaching the parent leaves its row, and the next try takes the next key.
+   * reaching the parent leaves its row, and the next try takes the next key. One an earlier turn
+   * or boot left unsent is taken over, and costs no try.
    *
    * @param key - The wait.
    * @param journal - The report outbox, when there is one.
-   * @param create - Saves a try under its row key.
+   * @param now - Epoch ms.
+   * @param create - Saves a try under its row key, with the one it takes over, if any.
    * @returns A fresh row, `'went'` when an earlier try went, or undefined with no saved row.
    */
   save(
     key: string,
     journal: Journal | undefined,
-    create: (rowKey: string) => ReportOutboxRow | undefined
+    now: number,
+    create: (rowKey: string, taken?: SavedReport) => ReportOutboxRow | undefined
   ): ReportOutboxRow | 'went' | undefined {
-    for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
-      const row = create(attempt === 0 ? `ask:${key}` : `ask:${key}:${attempt}`);
-      if (!row || row.state === 'collecting') return row;
-      if (!journal || wentToParent(journal, row)) return 'went';
+    let tries = 0;
+    let taken: SavedReport | undefined;
+    for (let n = 0; tries < MAX_TRIES; n += 1) {
+      const row = create(n === 0 ? `ask:${key}` : `ask:${key}:${n}`, taken);
+      if (!row || !journal) return row;
+      if (unsent(journal, row)) {
+        taken = journal.decode(row);
+        journal.dropWait(row.id, now);
+      } else if (row.state === 'collecting') return row;
+      else if (wentToParent(journal, row)) return 'went';
+      else if (row.state !== 'superseded') tries += 1;
     }
     return 'went';
   }

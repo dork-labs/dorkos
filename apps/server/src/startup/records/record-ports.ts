@@ -12,16 +12,21 @@
  */
 import type { Db } from '@dorkos/db';
 import type { MeshCore } from '@dorkos/mesh';
-import { chatAgentStateOf } from '../../services/core/agent-identity/session-agent.js';
+import {
+  chatAgentStateOf,
+  sessionAgentOf,
+} from '../../services/core/agent-identity/session-agent.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
 import { recordFullAction } from '../../services/core/turn-power/full-autonomy.js';
 import { accountAdvisorOwner } from '../../services/core/usage/account-advisor.js';
 import { noteRoomTurnWords } from '../../services/core/turn-power/outside-words.js';
 import {
+  aliasTurnLevel,
   carryTurnLevel,
   markRunningTurnOutsider,
   noteWordsWithoutSource,
 } from '../../services/core/turn-power/turn-levels.js';
+import { chatRecordKnown } from '../../services/core/turn-power/continuation-hold.js';
 import { createCarriedLevel } from '../../services/conversations/chat-origin/carried-level.js';
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
 import { writeComputerNotice } from '../../services/notifications/computer-records/notice-port.js';
@@ -31,6 +36,13 @@ import {
   setTurnMarkedSink,
   setTurnStartedSink,
 } from '../../services/core/turn-power/mark-record/mark-record.js';
+import {
+  endRuntimeRead,
+  markRuntimeRead,
+} from '../../services/core/turn-power/mark-record/tied-reads.js';
+import { markReadBySeveral } from '../../services/core/turn-power/mark-record/several-readers.js';
+import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
+import { launchHomeOf } from '../../services/core/turn-power/turn-rules/launch-home.js';
 import { writeTurnMemoryContext } from './memory-context-port.js';
 import {
   chatHoldsOutsideText,
@@ -48,6 +60,7 @@ import { outsideTextSourceOf } from '../../services/runtimes/shared/tools/outsid
 import { setClearedReadOwed } from '../../services/runtimes/shared/tools/cleared-file-reads.js';
 import { writeMarkOutcomeRow } from '../../services/record/audit/mark-outcome-rows.js';
 import {
+  recordMarkRefused,
   setMarkOutcomeSink,
   settleMarkCard,
 } from '../../services/core/turn-power/mark-record/mark-outcomes.js';
@@ -70,6 +83,7 @@ import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js'
 import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { liveRunReadOf } from './live-run-read.js';
+import { wireRunlessMarks } from './runless-marks.js';
 // declares the tool-call producer at boot so requireRecordSink covers it; W20 replaces this with the real install
 import '../../services/core/record-producer/tool-call-records.js';
 import {
@@ -100,6 +114,35 @@ export function chatAgentOf(db: Db, chatId: string): 'agent' | 'none' | 'unknown
   } catch {
     return 'unknown';
   }
+}
+
+/**
+ * The home of the agent whose folder a chat runs in, from the chat's own session record
+ * ({@link chatAgentOf}'s `'agent'`), or `undefined` when it names none or cannot be read.
+ *
+ * @param db - The DorkOS database.
+ * @param chatId - The chat.
+ */
+function chatHomeOf(db: Db, chatId: string): string | undefined {
+  try {
+    return sessionAgentOf(db, chatId);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Every agent a chat's reads may be judged by: its launches' own, and the one the chat's record
+ * holds when its last launch goes by that (`LaunchHome.byRecord`).
+ *
+ * @param db - The DorkOS database.
+ * @param chatId - The chat.
+ */
+function readersOfChat(db: Db, chatId: string): readonly (string | undefined)[] | undefined {
+  const launched = launchHomeOf(chatId);
+  if (!launched?.byRecord) return launched?.readers;
+  const recorded = everyIdOf(chatId).map((id) => chatHomeOf(db, id));
+  return [...new Set([...launched.readers, ...recorded])];
 }
 
 /**
@@ -276,7 +319,10 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     recordAudit(row);
   });
   // A computer-side record names its chat’s live run and that run’s own actor (W14).
-  setLiveRunRead(liveRunReadOf(() => getRunRecord()?.store));
+  const storeOf = () => getRunRecord()?.store;
+  setLiveRunRead(liveRunReadOf(storeOf));
+  // And what a refusal or a rename leaves in a chat with no known run.
+  wireRunlessMarks(db, storeOf);
   // Why each turn was marked, into the audit log (spec `fewer-asks` §5.1).
   setTurnMarkedSink(writeTurnMarkedRow);
   // What memory context every turn starts with, marked or not (W4).
@@ -304,11 +350,25 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   setRecordPorts({
     agentOf: (agentId) => {
       const mesh = meshCore();
-      const name = mesh?.get(agentId)?.name;
+      const agent = mesh?.get(agentId);
+      const name = agent?.name;
+      const displayName = agent?.displayName;
       const path = mesh?.getProjectPath(agentId);
-      return name !== undefined && path !== undefined ? { name, path } : undefined;
+      return name !== undefined && path !== undefined
+        ? { name, path, ...(displayName ? { displayName } : {}) }
+        : undefined;
     },
     chatAgent: (chatId) => chatAgentOf(db, chatId),
+    chatFolderAgent: (chatId) => {
+      const launched = launchHomeOf(chatId);
+      const home = launched ? launched.home : chatHomeOf(db, chatId);
+      if (home === undefined) return undefined;
+      const { name, displayName } = meshCore()?.getByPath(home) ?? {};
+      return { path: home, ...(name ? { name } : {}), ...(displayName ? { displayName } : {}) };
+    },
+    readers: (chatId) => readersOfChat(db, chatId),
+    readByAny: (chatId, homes, source) =>
+      markReadBySeveral(markRunningTurnOutsider, chatId, homes, source),
     notice: writeComputerNotice,
     configWrite: logConfigWrite,
     audit: (input) => recordAudit(input) !== undefined,
@@ -320,7 +380,17 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     advisor: accountAdvisorOwner,
     // A carried chat's line names each account by the space's own label (C6).
     accountLabel: (accountId, runtime) => accountLabelOf(accountId, null, runtime),
-    outsider: markRunningTurnOutsider,
+    outsider: (chatId, agentPath, source, callId) =>
+      // A read that names no source always marks: no trusted entry or switch can cover it.
+      source === undefined
+        ? markRunningTurnOutsider(chatId, agentPath, source)
+        : markRuntimeRead(markRunningTurnOutsider, chatId, agentPath, source, callId),
+    readEnded: (chatId, callId) => endRuntimeRead(markRunningTurnOutsider, chatId, callId),
+    // The launcher's sources are the space's own to name; with none on record, an unknown one.
+    clearedRead: (chatId, agentPath) => {
+      const owed = clearedReadOwed(chatId)?.sources ?? [{ kind: 'unknown' as const }];
+      for (const source of owed) markRunningTurnOutsider(chatId, agentPath, source);
+    },
     // The record names no source: the computer's stream saw a read it did not name.
     outsideText: (chatId) => markChatTurnOutsideText(chatId, { kind: 'unknown' }),
     // It can land mid-turn, after the start was read (Fewer asks §8.2): an unknown source too.
@@ -328,6 +398,9 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
       noteRoomTurnWords(chatId, true);
       noteWordsWithoutSource(chatId);
     },
+    chatKnown: chatRecordKnown,
+    renamed: aliasTurnLevel,
+    markRefused: (turn, toolRef, gate) => recordMarkRefused(turn, toolRef, gate),
     carryLevel: createCarriedLevel(db, chatRekeyDeps(), carryTurnLevel),
     seatFailed: recordFailedSeatTurn,
     beatNoted: noteNonBeatMessage,

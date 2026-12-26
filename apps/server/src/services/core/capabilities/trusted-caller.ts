@@ -120,6 +120,7 @@ import {
 } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from './capability-definition.js';
 import { CapabilityToolError } from './mcp-envelope.js';
+import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
 import type { SeatScope } from '../../../lib/program-reach/program-reach.js';
 import {
   resolveDecisionAuthority,
@@ -302,6 +303,8 @@ export interface SuppliedCallerProofs {
   readonly identity?: { readonly agentPath: string };
   /** Whose seats bound the caller's chat reads, when any do. */
   readonly seatScope?: SeatScope;
+  /** What the program's key behind the call may change, when a key is. */
+  readonly keyWrites?: KeyWrites;
 }
 
 /**
@@ -318,6 +321,8 @@ export interface SuppliedCallerProofs {
  *   came through (ADR 261123-170830); anything else is refused `PERSON_ONLY`.
  * - A seat-bound caller reaches only its own chats (`SeatScope.refusal`,
  *   by the table in `lib/program-reach/chat-doors.ts`).
+ * - A program's key changes only what its level allows (`KeyWrites.refusal`,
+ *   by the table in `lib/program-reach/key-writes.ts`).
  *
  * @param id - The capability id, for the error.
  * @param capability - The capability, for its audience.
@@ -328,7 +333,7 @@ export interface SuppliedCallerProofs {
  */
 export function assertCallerProofs(
   id: string,
-  capability: Pick<CapabilityDefinition, 'surfaces'>,
+  capability: Pick<CapabilityDefinition, 'surfaces' | 'tier'>,
   supplied: SuppliedCallerProofs,
   input?: unknown
 ): void {
@@ -358,4 +363,7 @@ export function assertCallerProofs(
   // A chat past a seat-bound caller's seats answers as missing; a person-only one refuses.
   const seatRefusal = supplied.seatScope?.refusal(id, input);
   if (seatRefusal) throw new CapabilityToolError(seatRefusal);
+  // A program's key changes only what its level allows.
+  const keyRefusal = supplied.keyWrites?.refusal(id, capability.tier);
+  if (keyRefusal) throw new CapabilityToolError({ ...keyRefusal });
 }

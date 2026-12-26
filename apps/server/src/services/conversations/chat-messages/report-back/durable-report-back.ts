@@ -78,7 +78,8 @@ export class DurableReportBack {
     window: TurnWindow,
     kind: SavedReport['kind'],
     detail?: string,
-    key = `${kind}:${reason}:${window.to ?? this.now()}`
+    key = `${kind}:${reason}:${window.to ?? this.now()}`,
+    wait?: SavedReport['wait']
   ): ReportOutboxRow | undefined {
     try {
       const row = this.deps.outbox?.reports.create(
@@ -93,6 +94,7 @@ export class DurableReportBack {
           detail: detail === undefined ? undefined : cutReportDetail(detail),
           outsideWords: chatCarriesOutsideWords(sessionId) || this.unsavedSources.has(sessionId),
           since: this.now(),
+          wait,
         },
         key
       );
@@ -129,6 +131,20 @@ export class DurableReportBack {
       void notify();
       return undefined;
     }
+  }
+
+  /**
+   * Bring a waiting report's carry up to now, before it sends words the chat wrote since it was
+   * saved: they may hold what the chat read since.
+   *
+   * @param jobId - The waiting report.
+   * @param marks - The chat's marks now.
+   */
+  refreshCarry(jobId: string, marks: TurnMarks): void {
+    const journal = this.deps.outbox!.reports;
+    const source = journal.get(jobId)?.sourceSessionId;
+    if (source === undefined) return;
+    journal.carryMore(jobId, { marks, outsideWords: chatCarriesOutsideWords(source) });
   }
 
   /** A ready seat report stays replayable while busy; an effect claim is never replayed. */

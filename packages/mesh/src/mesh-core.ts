@@ -22,6 +22,7 @@ import type {
 } from '@dorkos/shared/mesh-schemas';
 import type { RelayCore, SignalEmitter } from '@dorkos/relay';
 import type { DiscoveryStrategy } from './types.js';
+import { AgentNicknames, type AgentNicknamesOptions } from './agent-nicknames.js';
 import { AgentRegistry } from './agent-registry.js';
 import type { AgentIdentityChange } from './agent-registry.js';
 import { DenialList } from './denial-list.js';
@@ -83,6 +84,8 @@ export interface MeshOptions extends FolderGuardOptions {
   logger?: import('@dorkos/shared/logger').Logger;
   /** Hears each agent whose folded id was written back to its file (DOR-5604). */
   onAgentIdSet?: (fact: import('./agent-id-write-back.js').AgentIdSet) => void;
+  /** How agents get their nicknames, and whether faces are in use (DOR-3065). Absent = no names. */
+  nicknames?: Pick<AgentNicknamesOptions, 'namer' | 'enabled'>;
 }
 
 /**
@@ -95,6 +98,7 @@ export class MeshCore {
   private readonly discoveryDeps: DiscoveryDeps;
   private readonly agentDeps: AgentManagementDeps;
   private readonly denialDeps: DenialDeps;
+  private readonly nicknames: AgentNicknames | undefined;
   private readonly defaultScanRoot: string;
   /**
    * Set when `defaultScanRoot` came from the homedir safety-net fallback (no
@@ -157,6 +161,8 @@ export class MeshCore {
     this.homedirFallbackRoot = options.defaultScanRoot === undefined ? defaultScanRoot : null;
     this.agentsHomeDir = options.agentsHomeDir;
     this.logger = logger;
+    this.nicknames =
+      options.nicknames && new AgentNicknames({ registry, logger, ...options.nicknames });
     this.discoveryDeps = {
       registry,
       denialList,
@@ -171,6 +177,7 @@ export class MeshCore {
       logger,
       onAgentIdSet: options.onAgentIdSet,
       generateUlid: monotonicFactory(),
+      mintNickname: (agentId) => this.mintNickname(agentId),
       // Per-callback try/catch, so one broken reaction never costs the others
       // theirs — the same shape `onLivenessChange` fans out with.
       onAgentAdopted: (agent) => {
@@ -230,6 +237,27 @@ export class MeshCore {
     scanRoot?: string
   ): Promise<AgentManifest> {
     return discovery.registerByPath(projectPath, partial, this.discoveryDeps, approver, scanRoot);
+  }
+
+  // --- Nicknames ---
+
+  /**
+   * The nickname to write into the manifest of an agent being created, or
+   * `undefined` when it gets none. Never throws.
+   *
+   * @param agentId - The new agent's id.
+   */
+  mintNickname(agentId: string): string | undefined {
+    return this.nicknames?.mint(agentId);
+  }
+
+  /**
+   * Give every agent that has no nickname one, before its face is served. Await
+   * it on a read that draws faces: it does nothing once all have one, and
+   * nothing while faces are off. Never throws.
+   */
+  async ensureNicknames(): Promise<void> {
+    await this.nicknames?.ensure();
   }
 
   // --- Denial ---
@@ -410,6 +438,7 @@ export class MeshCore {
     projectPath: string;
     icon?: string;
     color?: string;
+    nickname?: string;
   }> {
     return agentMgmt.listWithPaths(this.agentDeps);
   }

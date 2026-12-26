@@ -1,7 +1,7 @@
 /**
- * The world the spin-off clearing tests share: one agent, turns through the real level seam, a
- * launcher marked by a real read, the real approval service over a test database, and the rows the
- * mark record writes. Nothing of ours is mocked.
+ * The world the spin-off mark tests share: one agent, turns through the real level seam, a launcher
+ * marked by a real read, a test database, and the rows the mark record writes. Nothing of ours is
+ * mocked.
  *
  * @module services/conversations/chat-messages/spin-off/__tests__/spin-off-clearing.fixture
  */
@@ -15,9 +15,6 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionMetadata, type Db } from '@dorkos/db';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
-import { ApprovalService } from '../../../../core/approvals/index.js';
-import { familyInputHash } from '../../../../core/approvals/approval-retirement.js';
-import { resolveCallPermission } from '../../../../core/capabilities/permission-enforcement.js';
 import { resetChosenTurns } from '../../../../core/turn-power/full-autonomy.js';
 import { resetLiveOutsiderTurns } from '../../../../core/turn-power/live-outsider-turns.js';
 import { resetCarriedSources } from '../../../../core/turn-power/carried-sources.js';
@@ -36,24 +33,13 @@ import {
   type TurnMarkedRow,
 } from '../../../../core/turn-power/mark-record/mark-record.js';
 import {
-  resetMarkOutcomes,
-  setMarkOutcomeSink,
-  type MarkOutcomeRow,
-} from '../../../../core/turn-power/mark-record/mark-outcomes.js';
-import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { startServices } from '../../../../../startup/agent-tool-reach/session-start.js';
 
-/** The startup's own services, which the clearing reads through as `session_start` does. */
+/** The startup's own services, as `session_start` reads them. */
 export { startServices };
-import { outsiderStartCeiling } from '../facts.js';
-import {
-  describeSpinOffClearCapability,
-  setSpinOffClearApprovals,
-  type SpinOffBinding,
-} from '../spin-off-clearing.js';
 
 /** The one agent: the launcher and every spin-off run as it. */
 export const ANA = {
@@ -73,9 +59,8 @@ let counter = 0;
 /** A fresh id for one test. */
 export const fresh = (what: string) => `spin-off-clear-${what}-${(counter += 1)}`;
 
-/** Every `turn.marked` row and mark-outcome row written since the last reset. */
-export const rows: TurnMarkedRow[] = [];
-export const outcomes: MarkOutcomeRow[] = [];
+/** Every `turn.marked` row written since the last reset. */
+const rows: TurnMarkedRow[] = [];
 
 /** One turn at Full autonomy through the real level seam. */
 export async function turn(sessionId: string, opts?: MessageOpts): Promise<void> {
@@ -130,72 +115,18 @@ export async function markedLauncher(): Promise<string> {
   return launcher;
 }
 
-/** The bound a `session_start` from `launcher` carries, as the handler reads it. */
-export function boundFrom(launcher: string) {
-  return outsiderStartCeiling(startServices, {
-    agentPath: ANA.agentPath,
-    chat: { sessionId: launcher },
-  });
-}
-
-/** The calling chat, as `session_start` resolved it: a card the registry's gate did not raise. */
-export function callerIn(launcher: string, over: Record<string, unknown> = {}) {
-  return {
-    agentPath: ANA.agentPath,
-    label: 'Ana',
-    chat: { sessionId: launcher },
-    raisedCard: false,
-    unattended: false,
-    ...over,
-  };
-}
-
-/** What a launch from `launcher` binds, with any field changed. */
-export function bindingFor(launcher: string, over: Partial<SpinOffBinding> = {}): SpinOffBinding {
-  return {
-    launcher,
-    agentPath: ANA.agentPath,
-    brief: 'Draft the release notes from the issue list.',
-    seed: 'The issue list is in the tracker.',
-    cwd: '/agents/ana/work',
-    account: null,
-    model: null,
-    mode: 'bypassPermissions',
-    ...over,
-  };
-}
-
-/** Whether a connected-app write from this chat raises a card. */
-export async function writeCards(sessionId: string): Promise<boolean> {
-  const answer = await resolveCallPermission({
-    action: { id: 'connectors.execute_write', tier: 'act', area: null },
-    identity: ANA,
-    sessionId,
-    sameSource: {
-      connectionId: 'connection-c',
-      toolkit: 'linear',
-      classification: 'write',
-      writesBackUnasked: false,
-    },
-  });
-  return answer?.state === 'ask';
-}
-
-/** The approval service a test's cards are raised through, and its database. */
+/** The database a test runs over. */
 export interface ClearWorld {
   db: Db;
-  approvals: ApprovalService;
 }
 
 /** Forget every record the tests write to. */
 function resetRecords(): void {
   rows.length = 0;
-  outcomes.length = 0;
   resetLiveOutsiderTurns();
   resetCarriedSources();
   resetClearedSpinOffs();
   resetMarkRecord();
-  resetMarkOutcomes();
   resetChosenTurns();
 }
 
@@ -212,23 +143,18 @@ export function setUp(): ClearWorld {
     rows.push(row);
     return `row-${rows.length}`;
   });
-  setMarkOutcomeSink((row) => void outcomes.push(row));
   const db = createTestDb();
-  const approvals = new ApprovalService(db, { describeCapability: describeSpinOffClearCapability });
-  setSpinOffClearApprovals(approvals, familyInputHash);
   // How each chat started, on its row in the same database, as startup wires it.
   worldDb = db;
   setClearedStartRecord(spinOffStartRecord(db));
-  return { db, approvals };
+  return { db };
 }
 
 /** Take the world down. */
 export function tearDown(): void {
-  setSpinOffClearApprovals(null);
   setClearedStartRecord(undefined);
   worldDb = undefined;
   setTurnMarkedSink(undefined);
-  setMarkOutcomeSink(undefined);
   resetRecords();
   clearTestHomes();
   vi.unstubAllEnvs();

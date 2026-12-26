@@ -3,6 +3,7 @@
  */
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { installProgramReach, programReachStoreFor } from '../program-reach.js';
 
 /** A key as Better Auth stores it, with the row its owner set, if any. */
@@ -65,10 +66,12 @@ export function keyUser(keyId: string) {
  * Every key reaches all chats at the lowest level, as every key from before
  * the reach did (spec §8.5): for a test of a door's own answer to a key, which
  * the reach would otherwise answer first. Undo with `installProgramReach(null)`.
+ *
+ * @param level - Every key's level, for a door the level would otherwise answer first.
  */
-export function everyKeyReachesAll(): void {
+export function everyKeyReachesAll(level: TurnPermissionLevel | null = null): void {
   installProgramReach({
-    setting: () => ({ reach: 'all', level: null, wordsTrusted: false }),
+    setting: () => ({ reach: 'all', level, wordsTrusted: false }),
     seated: () => new Set(),
     savedKeyId: () => undefined,
   });

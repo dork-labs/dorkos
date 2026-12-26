@@ -56,6 +56,9 @@ describe('the person gate, unwired', () => {
     expect(close).toHaveBeenCalledTimes(1);
     expect(() => unregister()).not.toThrow();
     expect(close).toHaveBeenCalledTimes(1);
+    const user = { userId: 'user-1', credential: 'api-key', credentialId: 'key-1' } as const;
+    personGate().registerWithCredential(user, close);
+    expect(close).toHaveBeenCalledTimes(2);
     // A close that throws still registers nothing.
     expect(() =>
       personGate().registerLiveConnection('session-1', 'user-1', () => {

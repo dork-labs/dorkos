@@ -20,6 +20,7 @@ const marks = (command: string) => commandReadsOutsideText(command, PLACE);
 const FILES: Record<string, string> = {
   'fetch.py': 'import urllib.request\nprint(urllib.request.urlopen(URL).read())\n',
   'get.py': '#!/usr/bin/env python3\nimport requests\nrequests.get(URL)\n',
+  'split.sh': '#!/usr/bin/env -S A=1 bash\ncurl "$1"\n',
   'fetch.js': 'const page = await fetch(process.argv[2]);\nconsole.log(await page.text());\n',
   'fetch.mjs': "import https from 'node:https';\nhttps.get(process.argv[2]);\n",
   'fetch.ts': 'const page = await fetch(Deno.args[0]);\n',
@@ -55,6 +56,7 @@ describe('a script file that fetches marks', () => {
     'python3 -u fetch.py https-less-argument',
     'python3 -W ignore fetch.py',
     './get.py',
+    './split.sh',
     'node fetch.js https-less-argument',
     'node --require ./setup.cjs fetch.mjs',
     'bun fetch.js',
@@ -73,6 +75,10 @@ describe('a script file that fetches marks', () => {
     `python3 ${PROJECT}/fetch.py`,
     'ls && bash fetch.sh',
     'env DEBUG=1 python3 fetch.py',
+    'env $VENV/bin/python fetch.py',
+    'PY=python3; env $PY fetch.py',
+    'env --unset python3 fetch.py',
+    'env -- - python3 fetch.py',
   ])('%s', (command) => {
     expect(marks(command)).toBe(true);
   });

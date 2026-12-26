@@ -1,6 +1,7 @@
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
+  handleConfigEdit,
   handleConfigGet,
   handleConfigSet,
   handleConfigReset,
@@ -8,8 +9,11 @@ import {
   handleConfigCommand,
 } from '../config-commands.js';
 import type { ConfigStore } from '../config-commands.js';
-import { terminalWriteFields, type CliConfigWriter } from '../config-write.js';
-import type { GuardedConfigWriteResult } from '../../server/services/core/operator/config-write.js';
+import { terminalAuthority, terminalWriteFields, type CliConfigWriter } from '../config-write.js';
+import type {
+  ConfigWriteAuthority,
+  GuardedConfigWriteResult,
+} from '../../server/services/core/operator/config-write.js';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 
 const MOCK_CONFIG: UserConfig = {
@@ -86,6 +90,9 @@ function createMockWriter(outcome?: {
       async (_patch: Record<string, unknown>, _source: string, _fromAgentShell: boolean) =>
         result as GuardedConfigWriteResult
     ),
+    // The real answer is the server's (`operator-only-refusal.test.ts`): one plain preference here.
+    agentMayReset: vi.fn(async (key: string | undefined) => key === 'server.port'),
+    record: vi.fn(async () => {}),
   };
 }
 
@@ -291,41 +298,55 @@ describe('the retired Full-autonomy acknowledgement (DOR-2739)', () => {
 });
 
 describe('handleConfigReset', () => {
-  it('resets all settings', () => {
+  beforeEach(() => {
+    vi.stubEnv('DORKOS_AGENT_TOKEN', '');
+    vi.stubEnv('DORKOS_SESSION_ID', '');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('resets all settings', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const store = createMockStore();
-    handleConfigReset(store);
+    await handleConfigReset(store, undefined, createMockWriter());
     expect(store.reset).toHaveBeenCalledWith();
     spy.mockRestore();
   });
 
-  it('resets specific key', () => {
+  it('resets specific key', async () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const store = createMockStore();
-    handleConfigReset(store, 'server.port');
+    await handleConfigReset(store, 'server.port', createMockWriter());
     expect(store.reset).toHaveBeenCalledWith('server.port');
     spy.mockRestore();
   });
 
-  it('refuses an agent’s shell a runtimes reset, which could raise a lowered chat cap', () => {
-    // Purpose: fails if `dorkos config reset runtimes` from an agent puts a lowered cap back up.
+  it('lets an agent’s shell reset only what an agent may write', async () => {
+    // Purpose: fails if an agent's shell can put a person's settings back to their defaults.
     // A Doe or OpenCode turn's shell: a session id, no agent token.
-    vi.stubEnv('DORKOS_AGENT_TOKEN', '');
     vi.stubEnv('DORKOS_SESSION_ID', 'made-up-chat');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('exit');
     });
     const store = createMockStore();
-    for (const key of ['runtimes', 'runtimes.maxAgentChats']) {
-      expect(() => handleConfigReset(store, key)).toThrow('exit');
+    const writer = createMockWriter();
+    for (const key of [undefined, 'permissions', 'runtimes']) {
+      await expect(handleConfigReset(store, key, writer)).rejects.toThrow('exit');
     }
     expect(store.reset).not.toHaveBeenCalled();
+    await expect(handleConfigEdit(store, writer)).rejects.toThrow('exit');
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    handleConfigReset(store, 'server.port');
+    await handleConfigReset(store, 'server.port', writer);
     expect(store.reset).toHaveBeenCalledWith('server.port');
     vi.restoreAllMocks();
-    vi.unstubAllEnvs();
+  });
+
+  it('writes with an agent’s authority from an agent’s shell, and the owner’s from a person’s', () => {
+    // Purpose: fails if an agent's shell writes settings with the owner's authority.
+    const person: ConfigWriteAuthority = { refuseOperatorOnly: () => undefined };
+    const agent: ConfigWriteAuthority = { refuseOperatorOnly: () => undefined };
+    expect(terminalAuthority(true, { person, agent })).toBe(agent);
+    expect(terminalAuthority(false, { person, agent })).toBe(person);
   });
 });
 
@@ -391,12 +412,36 @@ describe('handleConfigCommand', () => {
     );
     spy.mockRestore();
   });
+
+  it.each(['__proto__.ui.theme', 'ui.constructor', 'prototype.theme'])(
+    'treats %s as a setting DorkOS does not have',
+    async (key) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('exit');
+      });
+      const store = createMockStore();
+      const writer = createMockWriter();
+      await expect(handleConfigCommand(store, ['set', key, 'dark'], writer)).rejects.toThrow(
+        'exit'
+      );
+      await expect(handleConfigCommand(store, ['reset', key], writer)).rejects.toThrow('exit');
+      expect(error).toHaveBeenCalledWith(`Unknown config key: ${key}`);
+      expect(writer.guarded).not.toHaveBeenCalled();
+      expect(writer.record).not.toHaveBeenCalled();
+      error.mockRestore();
+      exit.mockRestore();
+    }
+  );
 });
 
 describe('terminalWriteFields', () => {
   it('makes an agent’s shell write the agent’s door, and a person’s terminal not', () => {
     // Purpose: fails if the production writer stops sending `agentTurn` for an agent's shell.
-    expect(terminalWriteFields(true)).toEqual({ writer: { kind: 'unattributed' }, agentTurn: {} });
+    expect(terminalWriteFields(true)).toEqual({
+      writer: { kind: 'agent', agentName: null },
+      agentTurn: {},
+    });
     expect(terminalWriteFields(false)).toEqual({ writer: { kind: 'unattributed' } });
   });
 });

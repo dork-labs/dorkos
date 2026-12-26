@@ -65,12 +65,6 @@ import { type SessionStartArgs, type SessionStartResult } from './input.js';
 import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { startCarriesWords } from './facts.js';
 import {
-  askToStartClean,
-  launchBoundOf,
-  spendStartClean,
-  spinOffCard,
-} from './spin-off-clearing.js';
-import {
   checkedStart,
   refuse,
   type SessionStartCallerResolver,
@@ -213,33 +207,7 @@ function createSessionStartHandler(
     const room = SEED_CONTEXT_MAX_LENGTH - own.length - (own ? 2 : 0);
     const lead = briefing && room > 0 ? briefing.slice(0, room) : null;
     const seed = [lead, own].filter((p): p is string => Boolean(p));
-    // Exactly what the new chat is given, which is what a card shows and binds (Security M4).
     const seedContext = seed.join('\n\n');
-    // A launch only its launcher's carried mark marks asks a person first, once, holding the call
-    // while they read the brief: a yes starts it unmarked, anything else marked, as before.
-    const held = await askToStartClean(services, {
-      caller,
-      marked: markedCeiling,
-      chat: sessionId,
-      binding: {
-        launcher: parentChatId ?? '',
-        agentPath,
-        brief: args.prompt,
-        seed: seedContext,
-        cwd,
-        account: account?.id ?? null,
-        model: settings.model ?? null,
-        mode: settings.permissionMode,
-      },
-    });
-    const card = held ? spinOffCard(services, held, { sessionId, agentPath }) : undefined;
-    // Stopped while a person read the card: the launch ends, with nothing started.
-    if (card && caller.signal?.aborted) {
-      card.settle('not-started');
-      reservation?.cancel();
-      getWorkClaims()?.releaseSession(sessionId, 'the chat never started');
-      return refuse('The chat was stopped before the new chat started.', 'STOPPED');
-    }
     const startup = getSpinOffStartup();
     // Widened from the UUID type: the runtime's canonical id need not be one.
     let startupId: string = sessionId;
@@ -252,7 +220,6 @@ function createSessionStartHandler(
     try {
       await services.runtimeRegistry.saveSessionSettings(sessionId, settings, claim.birth);
     } catch (err) {
-      card?.settle('not-started');
       startup?.forget(startupId);
       reservation?.cancel();
       getWorkClaims()?.releaseSession(sessionId, 'the chat never started');
@@ -274,7 +241,6 @@ function createSessionStartHandler(
         messageId
       );
     } catch (err) {
-      card?.settle('not-started');
       startup?.forget(startupId);
       reservation?.cancel();
       await discardUnstartedSession(services, sessionId);
@@ -290,9 +256,9 @@ function createSessionStartHandler(
     // A starter whose chat read outside words hands them on (DOR-4029): the new chat's turn is
     // noted as one that read them before it runs, so memory, the browser and the narrowing gate
     // hold it back as they would the starter. Read once, from server-bound state; noted right
-    // before the hand-over, unless a person's yes cleared the launch.
+    // before the hand-over.
     const carriesWords = startCarriesWords(services, caller);
-    let cleared: boolean | undefined;
+    const mark = carriesWords || markedCeiling.carriedMarks ? 'carried' : 'clean';
 
     // Who asked: the calling chat, else (the external server) the agent itself.
     const askedByRef = parentChatId
@@ -318,56 +284,17 @@ function createSessionStartHandler(
         ...(seedContext ? { seedContext } : {}),
         ...(askedByRef ? { askedByRef } : {}),
       };
-      // The yes is spent against what launches, read again here: the settings row as stored,
-      // and the folder, account, brief and background handed over. Anything else voids it.
-      const stored = held
-        ? await services.runtimeRegistry.getSessionSettings(sessionId).catch(() => null)
-        : null;
-      // The account folder whose own instruction files the new chat loads, when on Claude Code.
-      const claudeRoot = held
-        ? await services
-            .launchClaudeRoot(runtimeType, launch.cwd, launch.accountHint)
-            .catch(() => null)
-        : undefined;
-      const outcome = spendStartClean(
-        services,
-        held,
-        stored && parentChatId
-          ? {
-              launcher: parentChatId,
-              agentPath,
-              brief: args.prompt,
-              seed: launch.seedContext ?? '',
-              cwd: launch.cwd,
-              account: launch.accountHint ?? null,
-              model: stored.model ?? null,
-              mode: stored.permissionMode ?? null,
-            }
-          : undefined,
-        claudeRoot,
-        sessionId
-      );
-      cleared = outcome === 'cleared';
-      // How it starts, on its row before the hand-over (a cleared one before its yes was spent).
-      if (!cleared) {
-        const mark = carriesWords || markedCeiling.carriedMarks ? 'carried' : 'clean';
-        services.recordSpinOffStart(sessionId, mark);
-      }
-      // On the record before the hand-over, so a restart while it waits still finds it (§ Must).
-      if (outcome) card?.settle(outcome);
-      if (carriesWords && !cleared) services.noteRoomTurnWords(sessionId, true);
-      if (cleared && parentChatId)
-        services.noteClearedSpinOff(sessionId, parentChatId, claudeRoot ?? undefined);
-      const carried = launchBoundOf(markedCeiling, cleared);
+      // How it starts, on its row before the hand-over.
+      services.recordSpinOffStart(sessionId, mark);
+      if (carriesWords) services.noteRoomTurnWords(sessionId, true);
       if (caller.assertCurrent) await caller.assertCurrent();
-      // Its record names the start a spin-off when only its launcher's mark marks it, and a
-      // cleared one when a person's yes cleared it.
-      if (card || markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId, card);
+      // Its record names the start a spin-off when its launcher's mark marks it.
+      if (markedCeiling.carriedMarks) services.noteSpinOffLaunch(messageId);
       answer = await startSpinOffTurn(
         {
           origin: { kind: 'agent-launch' },
           ...launch,
-          ...carried,
+          ...markedCeiling,
           ...(caller.permissionCeiling ? { permissionCeiling: caller.permissionCeiling } : {}),
         },
         {
@@ -386,7 +313,6 @@ function createSessionStartHandler(
         }
       );
     } catch (err) {
-      card?.settle('not-started');
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
@@ -394,7 +320,6 @@ function createSessionStartHandler(
       throw err;
     }
     if (!answer || answer.kind === 'refused') {
-      card?.settle('not-started');
       startup?.forget(startupId);
       reservation?.cancel();
       settleStamp(null);
@@ -415,11 +340,9 @@ function createSessionStartHandler(
     startup?.rekey(sessionId, canonicalId);
     startupId = canonicalId;
     // Under the id the chat settled on too; a later rename is carried by `aliasTurnLevel`.
-    if (carriesWords && !cleared && canonicalId !== sessionId) {
+    if (carriesWords && canonicalId !== sessionId) {
       services.noteRoomTurnWords(canonicalId, true);
     }
-    // Cleared under the id it settled on as well, in memory and on the record a restart reads.
-    if (cleared && canonicalId !== sessionId) services.aliasClearedSpinOff(sessionId, canonicalId);
     settleStamp(canonicalId);
     if (canonicalId !== sessionId) reservation?.rekey(canonicalId);
     getWorkClaims()?.rekey(sessionId, canonicalId);
@@ -447,6 +370,7 @@ function createSessionStartHandler(
         runtime: runtimeType,
         account: account?.id ?? null,
         permissionMode: permission.mode,
+        mark,
       },
     });
     const body: SessionStartResult = {
@@ -457,6 +381,7 @@ function createSessionStartHandler(
       runtime: runtimeType,
       account: account ? { id: account.id, label: account.label } : null,
       permission,
+      mark,
       // Its first turn waits for a free slot when the machine is full, with its place.
       ...(answer.kind === 'waiting'
         ? {

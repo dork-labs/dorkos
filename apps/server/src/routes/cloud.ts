@@ -1,6 +1,6 @@
 /**
  * Cloud-link route — local HTTP API the client Settings panel uses to link this
- * instance to a DorkOS account, read the link state, and unlink
+ * instance to a DorkOS account, and unlink
  * (accounts-and-auth P2, task 2.4).
  *
  * Thin over {@link getCloudLinkManager}: each handler validates nothing beyond
@@ -10,9 +10,8 @@
  *
  * ## What is left by hand (DOR-4978)
  *
- * Reading the live link-flow state (it shows the code only to the owner), unlinking (the owner
- * bar, then the front-door bar), and choosing a credits default (held only when it turns credits
- * on). Every other account read and write is a capability the mount serves
+ * Unlinking (the owner bar, then the front-door bar), and choosing a credits default (held only
+ * when it turns credits on). Every other account read and write is a capability the mount serves
  * (`services/core/cloud/doors/cloud-domains.ts`). Each write here acts as the DorkOS account, on the
  * one key this computer holds, so it is for the owner of this DorkOS and nobody else: never an
  * agent, and with login on never an API key or another signed-in account
@@ -33,6 +32,7 @@ import { isCloudLinked } from '../services/core/cloud/v1-client.js';
 import { creditsIsDefaultFor, setCreditsDefault } from '../services/core/cloud/credits-defaults.js';
 import { creditsKilled } from '../services/core/cloud/credits-availability.js';
 import { creditsRuntimeViews, creditsStatus } from '../services/core/cloud/credits-runtimes.js';
+import { setAccountLinkReader } from '../services/core/cloud/doors/cloud-link-read.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import {
   problemRefusalUnlessOwner,
@@ -42,7 +42,7 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { refuseFrontDoorChange, refuseUnlessAccountOwner } from '../lib/caller-authority.js';
+import { refuseFrontDoorChange } from '../lib/caller-authority.js';
 import { logger, logError } from '../lib/logger.js';
 import { createCloudCommunitiesRoutes } from './cloud-communities.js';
 import { gateCloudCommunities } from '../middleware/spaces-enabled.js';
@@ -96,23 +96,21 @@ router.delete('/account-link', hubLinkWriteBar);
 // `cloud.start_link_flow` and `cloud.cancel_link_flow` on the capability mount (DOR-4978).
 
 /**
- * GET /api/cloud/account-link — the live link-flow state machine.
+ * What `cloud.get_account_link` (`GET /api/cloud/account-link`, DOR-4978) answers.
  *
  * Open to every caller, like the other reads, except for the code itself: a
  * code waiting for approval links this computer to whichever account approves
  * it, so only the person who may start a link (the owner bar) is shown it, and
  * the name a link would send, which only that person needs.
  */
-router.get('/account-link', (c) => {
+setAccountLinkReader((request) => {
   const manager = getCloudLinkManager();
   const { pending, ...status } = manager.getStatus();
-  if (refuseUnlessAccountOwner(honoRequestFacts(c)) !== undefined) return c.json(status);
-  if (pending) return c.json({ ...status, pending });
+  if (request?.accountOwner !== true) return status;
+  if (pending) return { ...status, pending };
   // Before a link starts, the name it would send, for the form to show (DOR-4991).
   const awaitsLink = status.state === 'idle' || status.state === 'expired';
-  return c.json(
-    awaitsLink ? { ...status, suggestedDeviceName: manager.suggestedDeviceName() } : status
-  );
+  return awaitsLink ? { ...status, suggestedDeviceName: manager.suggestedDeviceName() } : status;
 });
 
 /** DELETE /api/cloud/account-link — withdraw locally before best-effort server-side revoke. */

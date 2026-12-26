@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect } from '../../fixtures';
+import { pressAnswer } from '../../fixtures/press-answer';
 
 /**
  * Agent permissions, phase 4 (spec `agent-permissions`, DOR-2278): Undo from
@@ -162,7 +163,7 @@ test.describe('Undo and the Always allow suggestion @permissions', () => {
     );
     await fourth.getByRole('button', { name: /^Not now/ }).click();
     await expect(fourth.getByText(/You’ve allowed this/)).toHaveCount(0);
-    await fourth.getByRole('button', { name: 'Allow', exact: true }).click();
+    await pressAnswer(fourth.getByRole('button', { name: 'Allow', exact: true }));
     await expect(fourth.getByText('Allowed once')).toBeVisible();
 
     // Quiet for good: the fifth card has no suggestion.
@@ -170,7 +171,7 @@ test.describe('Undo and the Always allow suggestion @permissions', () => {
     const fifth = await openCard(page, fifthId);
     await expect(fifth.getByRole('button', { name: 'Always allow' })).toBeVisible();
     await expect(fifth.getByText(/You’ve allowed this/)).toHaveCount(0);
-    await fifth.getByRole('button', { name: 'Don’t allow' }).click();
+    await pressAnswer(fifth.getByRole('button', { name: 'Don’t allow' }));
     await expect(fifth.getByText('Not allowed')).toBeVisible();
   });
 });

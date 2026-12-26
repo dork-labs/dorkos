@@ -67,6 +67,17 @@ describe('resolveIdentityFace', () => {
     expect(face.fallback).toBe('W');
   });
 
+  it('takes a nickname from the override, then the record, and otherwise has none', () => {
+    const record = { ...RECORD, nickname: 'From The Room' };
+    const nicknameOf = (input: Parameters<typeof resolveIdentityFace>[0]) =>
+      resolveIdentityFace(input).nickname;
+
+    expect(nicknameOf({ record, override: { nickname: 'From The Agent' } })).toBe('From The Agent');
+    expect(nicknameOf({ record, override: { emoji: '🔍' } })).toBe('From The Room');
+    expect(nicknameOf({ record, override: { emoji: '' } })).toBeUndefined();
+    expect(resolveIdentityFace({ record: RECORD })).not.toHaveProperty('nickname');
+  });
+
   it('gives two different ids two different colours', () => {
     // A parity assertion is worthless if the source it compares answers the
     // same thing for everything.

@@ -185,6 +185,7 @@ export async function ensureDorkBot(
   await fs.mkdir(path.join(dorkbotDir, '.dork'), { recursive: true });
 
   const id = ulid();
+  const nickname = meshCore.mintNickname(id);
   const manifest: AgentManifest = {
     id,
     name: DORKBOT_AGENT_NAME,
@@ -197,6 +198,7 @@ export async function ensureDorkBot(
     // pinned to one brand emoji: DorkBot is a member of the team the operator
     // renames and re-faces at will, not a logo.
     ...seedAgentFace(id),
+    ...(nickname ? { nickname } : {}),
     isSystem: true,
     namespace: 'system',
     behavior: { responseMode: 'always' },

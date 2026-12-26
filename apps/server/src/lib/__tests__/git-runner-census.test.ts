@@ -29,6 +29,8 @@ const ALLOWED: Record<string, string> = {
   'packages/shared/src/safe-git.ts': 'The runner itself.',
   'apps/server/src/lib/git-safety.ts': '`git --version` only; it reads no repository.',
   'packages/cli/src/commands/doctor-checks.ts': '`git --version` only; it reads no repository.',
+  'packages/harness/src/apply/git-ignore-sources.ts':
+    "`git config --get` only, from the file system root, so it opens no repository: it reads one named settings file with includes off, or the person's own settings, which the runner leaves out on purpose.",
   'apps/server/src/services/rooms/repo/room-repo-git.ts':
     "Rooms' own runner: pins git to the room's repository and audits its settings first.",
   'apps/server/src/services/rooms/repo/room-git-args.ts':
