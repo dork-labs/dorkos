@@ -147,6 +147,7 @@ const BY_LEVEL = [
   'session.compact',
   'sessions.report_stream_health',
   'shapes.fork',
+  'sign-in-landings.retry',
   'tasks.create_task',
   'tasks.delete_task',
   'tasks.update_task',

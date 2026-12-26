@@ -60,6 +60,24 @@ export function conformanceMountMoveSamples(
     'rooms.list_canvas': { roomId },
     'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
     'rooms.read_canvas_diff': { roomId, documentId: 'a-conformance-document' },
+    // Runtime setup and the page a sign-in ends on: below the mount, with no bar's pass, each
+    // refuses (DOR-4978).
+    'runtimes.list_doe_credits_models': { protocol: 'openai-responses' },
+    'runtimes.find_ollama': {},
+    'runtimes.list_ollama_models': {},
+    'runtimes.start_login': { type: 'codex' },
+    'runtimes.set_doe_inference': {
+      source: 'dorkos-credits',
+      protocol: 'openai-responses',
+      endpoint: 'https://inference.example.test/v1',
+      model: 'conformance-model',
+      contextWindow: 100_000,
+      maxOutputTokens: 4096,
+    },
+    'runtimes.check_account_usage': { id: 'conformance-account' },
+    'runtimes.dismiss_found_folder': { path: '/made-up/conformance-account' },
+    'sign-in-landings.get': { id: 'conformance-landing' },
+    'sign-in-landings.retry': { id: 'conformance-landing' },
     // Which Claude accounts work in which projects (DOR-4978).
     'runtimes.set_project_accounts': { project: '/made-up/conformance-project', allow: null },
     'runtimes.set_account_only_projects': { id: 'conformance-account', projects: null },

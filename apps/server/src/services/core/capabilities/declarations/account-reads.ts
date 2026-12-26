@@ -59,4 +59,15 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.set_account_only_projects': 'local',
   'runtimes.set_account_no_auto_move': 'local',
   'runtimes.set_account_agents_may_pick': 'local',
+  // Runtime setup and the page a sign-in ends on (DOR-4978): model names, sizes and limits, a
+  // masked identity, usage readings, and the record this server wrote about a sign-in.
+  'runtimes.list_doe_credits_models': 'local',
+  'runtimes.find_ollama': 'local',
+  'runtimes.list_ollama_models': 'local',
+  'runtimes.start_login': 'local',
+  'runtimes.set_doe_inference': 'local',
+  'runtimes.check_account_usage': 'local',
+  'runtimes.dismiss_found_folder': 'local',
+  'sign-in-landings.get': 'local',
+  'sign-in-landings.retry': 'local',
 };

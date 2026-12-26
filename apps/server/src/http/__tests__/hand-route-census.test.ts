@@ -76,7 +76,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 258 -> 253: testing, adding and saving a chat connection, and confirming its settings (DOR-4978).
 // 253 -> 231: 22 routes for computers, mini apps, room files, chats, app keys, the marketplace and
 // settings moved onto the mount (DOR-4978).
-const PENDING_CEILING = 231;
+// 231 -> 222: the runtime setup screens' reads and writes, a vendor sign-in and the page a sign-in ends on (DOR-4978).
+const PENDING_CEILING = 222;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

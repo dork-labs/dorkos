@@ -399,6 +399,16 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.key_status',
       'runtimes.opencode_key_setup',
       'runtimes.doe_model_setup',
+      // The setup screens' own work and the page a sign-in ends on (DOR-4978) ride here with no
+      // words of their own: a person's, or only a browser at this computer's.
+      'runtimes.list_doe_credits_models',
+      'runtimes.find_ollama',
+      'runtimes.list_ollama_models',
+      'runtimes.start_login',
+      'runtimes.set_doe_inference',
+      'runtimes.check_account_usage',
+      'runtimes.dismiss_found_folder',
+      'sign-in-landings.',
       // The person's Claude sign-in list (DOR-4978) rides here too: the account owner only.
       'runtimes.claude_signins',
       'runtimes.add_never_use_organization',
