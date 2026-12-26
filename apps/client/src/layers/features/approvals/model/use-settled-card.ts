@@ -140,7 +140,8 @@ export function useChatCardNames(approval: PendingApproval): {
   ready: boolean;
 } {
   const { approvals, isError } = usePendingApprovals();
-  const markReason = approvals.find((a) => a.approvalId === approval.approvalId)?.markReason;
+  const listed = approvals.find((a) => a.approvalId === approval.approvalId);
+  const markReason = listed?.markReason;
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), LONGEST_WAIT_MS);

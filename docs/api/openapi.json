@@ -7314,6 +7314,198 @@
               }
             ]
           },
+          "askLess": {
+            "type": "object",
+            "properties": {
+              "offers": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "trust-place"
+                          ]
+                        },
+                        "entry": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "connection"
+                              ]
+                            },
+                            "connectionId": {
+                              "type": "string",
+                              "pattern": "^[\\w:.-]{1,200}$"
+                            },
+                            "toolkit": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_.-]{1,80}$"
+                            },
+                            "scope": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "team",
+                                    "repo",
+                                    "channel"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "value"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "connectionId",
+                            "toolkit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "names": {
+                          "type": "object",
+                          "properties": {
+                            "app": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "account": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "place": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "app",
+                            "account"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "entry",
+                        "names"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "trust-pick"
+                          ]
+                        },
+                        "connectionId": {
+                          "type": "string",
+                          "pattern": "^[\\w:.-]{1,200}$"
+                        },
+                        "toolkit": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_.-]{1,80}$"
+                        },
+                        "app": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "connectionId",
+                        "toolkit",
+                        "app"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "trust-settings"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "outside-text-off"
+                          ]
+                        },
+                        "agentId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "agentName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "agentId",
+                        "agentName"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "maxItems": 2
+              },
+              "onlyAtThisComputer": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "sheetConfirms": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "offers"
+            ],
+            "additionalProperties": false
+          },
           "requestedAt": {
             "type": "string"
           },

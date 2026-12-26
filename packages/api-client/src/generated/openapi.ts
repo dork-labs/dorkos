@@ -16569,6 +16569,46 @@ export interface components {
                 /** @enum {string} */
                 kind: "unknown";
             };
+            askLess?: {
+                offers: ({
+                    /** @enum {string} */
+                    kind: "trust-place";
+                    entry: {
+                        /** @enum {string} */
+                        kind: "connection";
+                        connectionId: string;
+                        toolkit: string;
+                        scope?: {
+                            /** @enum {string} */
+                            kind: "team" | "repo" | "channel";
+                            value: string;
+                        };
+                    };
+                    names: {
+                        app: string;
+                        account: string;
+                        place?: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    kind: "trust-pick";
+                    connectionId: string;
+                    toolkit: string;
+                    app: string;
+                } | {
+                    /** @enum {string} */
+                    kind: "trust-settings";
+                } | {
+                    /** @enum {string} */
+                    kind: "outside-text-off";
+                    agentId: string;
+                    agentName: string;
+                })[];
+                /** @enum {boolean} */
+                onlyAtThisComputer?: true;
+                /** @enum {boolean} */
+                sheetConfirms?: true;
+            };
             requestedAt: string;
             expiresAt: string;
             detail?: string;
@@ -117825,6 +117865,7 @@ export interface operations {
                         reason: string;
                         notes: string[];
                         warnings?: string[];
+                        confirmLabel?: string;
                         /** Format: date-time */
                         expiresAt: string;
                         methods: "password"[];
