@@ -21,8 +21,9 @@ export const SYSTEM_READS: Readonly<Record<string, DorkosToolRead>> = {
 };
 
 /**
- * Network and remote access, withdrawing and closing the second, and turning off the own tunnel
- * (DOR-4978): this computer's own settings and statuses, or `{ ok: true }`.
+ * Network and remote access, withdrawing and closing the second, turning the own tunnel on and off,
+ * and the owner's sign-in checks (DOR-4978): this computer's own settings and statuses, the tunnel's
+ * address, or `{ ok: true }`.
  */
 export const FRONT_DOOR_READS: Readonly<Record<string, DorkosToolRead>> = {
   'lan-access.status': 'local',
@@ -32,4 +33,6 @@ export const FRONT_DOOR_READS: Readonly<Record<string, DorkosToolRead>> = {
   'remote-access.withdraw': 'local',
   'remote-access.close': 'local',
   'tunnel.close_tunnel': 'local',
+  'tunnel.open_tunnel': 'local',
+  'owner-factors.list': 'local',
 };

@@ -93,5 +93,9 @@ export function conformanceMountMoveSamples(
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
     'relay.save_connection': { id: 'conformance-connection', config: {} },
+    // A person's instructions view and agent-file writes: behind their bar, so each refuses.
+    'instructions.view_agent': { agentId: 'conformance-agent' },
+    'harness.create_sync': { projectPath: '/conformance-no-such-project' },
+    'harness.move_skill': { projectPath: '/conformance-no-such-project', name: 'made-up' },
   };
 }

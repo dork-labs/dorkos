@@ -41,6 +41,7 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.undo_filled_credits': 'local',
   'cloud.dismiss_credits_notice': 'local',
   'cloud.cancel_move': 'local',
+  'cloud.unlink_account': 'local',
   // DorkBot's first-run welcome (DOR-4978): the #team entry this server posted.
   'onboarding.post_welcome': 'local',
   // The owner's spend limit and an app's price (DOR-4978): the spending summary DorkOS keeps.

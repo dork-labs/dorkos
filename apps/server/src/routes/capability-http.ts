@@ -247,6 +247,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'Its `hosted-spaces` precheck answers `spaces_disabled` first while spaces are off, and `noStore`.',
     ])
   ),
+  // The group's middleware also checks where a change came from, never a read
+  // (`auth/factors/owner-factors-capability.ts`).
+  'GET /api/owner-factors skips ALL /api/owner-factors/*':
+    '`owner-factors.list` sends `no-store` itself (`noStore`), and the origin check is for changes.',
   'GET /api/tasks skips ALL /api/tasks': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
   'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,

@@ -83,6 +83,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'audit.query': 'outside',
   'audit.get': 'outside',
   'audit.account_timeline': 'outside',
+  // An approval's summary can quote what a call was given (DOR-4978).
+  'approvals.list_pending': 'outside',
   // A message's trace carries its subject and what it was sent with.
   relay_get_trace: 'outside',
   // A canvas document's channel holds the events its page sent, and a page may be any site
@@ -103,7 +105,10 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'documents.list_docs': 'outside',
   'documents.find_doc': 'outside',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
+  // Its two writes answer with the same status.
   'harness.status': 'outside',
+  'harness.create_sync': 'outside',
+  'harness.move_skill': 'outside',
   // A slash command's or subagent's description may come with a plugin or a cloned repo.
   'commands.list': 'outside',
   'subagents.list': 'outside',

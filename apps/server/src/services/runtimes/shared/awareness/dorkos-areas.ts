@@ -326,7 +326,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'files.',
       // The docs in a folder (the Docs experiment's index and lookup, DOR-4978) ride here too.
       'documents.',
-      // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too.
+      // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too; its two
+      // writes are a person's only.
       'harness.',
       // The installed Shapes (DOR-4978) ride here too, with no words of their own.
       'shapes.list',
@@ -363,6 +364,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     can: 'change settings, see permissions, ask for more.',
     covers: [
       'approvals.withdraw',
+      // The approvals waiting on a person (DOR-4978) ride here with no words of their own.
+      'approvals.list_pending',
       'operator.config_',
       // How many agent chats run at once (DOR-3441 follow-up) is a setting with its own action.
       'runtimes.set_max_agent_chats',
@@ -370,7 +373,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // One agent's permissions and level (`permissions.view_agent*`, DOR-4978), any agent's,
       // and the permission history, a page at a time (`permissions.view_history`, DOR-4982).
       'permissions.',
+      // Also a person's own views of what agents are told (`instructions.view_*`, DOR-4978).
       'instructions.',
+      // The owner's sign-in checks (DOR-4978): the owner only, so no agent can call it.
+      'owner-factors.',
       'capabilities.list',
       'operator.feedback_draft',
       // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their own.

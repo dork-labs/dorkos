@@ -198,6 +198,10 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'cloud.keep_community',
   'cloud.restore_community',
   'cloud.cancel_move',
+  'cloud.unlink_account',
+  'tunnel.open_tunnel',
+  'harness.create_sync',
+  'harness.move_skill',
 ]);
 
 /** What the home does with one call from an agent computer. */

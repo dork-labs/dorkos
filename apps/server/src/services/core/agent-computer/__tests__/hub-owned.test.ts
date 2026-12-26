@@ -213,6 +213,11 @@ describe('the gates that run actions', () => {
       input,
       'connections',
     ]),
+    // A person's own settings and agent files, whose paths no agent there may call (DOR-4978).
+    ['tunnel.open_tunnel', {}, 'remote access'],
+    ['cloud.unlink_account', {}, 'DorkOS account'],
+    ['harness.create_sync', { projectPath: '/made-up' }, 'agent files'],
+    ['harness.move_skill', { projectPath: '/made-up', name: 'made-up' }, 'agent files'],
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
