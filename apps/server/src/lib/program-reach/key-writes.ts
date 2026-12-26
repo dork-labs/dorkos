@@ -9,11 +9,12 @@
  * | Act           | a person is asked for a destructive one, or new agent instructions |
  * | Full autonomy | runs, by the same permission gate as any caller                    |
  *
- * It holds on the outside `/mcp` server and on `POST /api/capabilities/{id}/invoke`,
- * with one exception there: the command line's saved key, used at this computer,
+ * It holds on the outside `/mcp` server, on `POST /api/capabilities/{id}/invoke`
+ * and on a capability's own REST path, whose other bars still run. Over HTTP
+ * there is one exception: the command line's saved key, used at this computer,
  * works as its owner's own command line and is refused only what no key may do.
- * A capability's own REST path keeps its own bars, and a route written by hand has
- * a rule of its own over the same levels (`key-level-gate.ts`).
+ * A route written by hand has a rule of its own over the same levels
+ * (`key-level-gate.ts`).
  *
  * {@link KEY_WRITES} holds the answer for every capability that changes
  * something and is not a person's alone. One with no answer is refused to every
@@ -37,8 +38,9 @@ import { LOWEST_LEVEL, isSavedKey, programTurnOf } from './program-reach.js';
  * - `own`: the capability holds the key to a rule of its own.
  * - `reads`: its tier says `act`, but it changes nothing.
  * - `narrows`: it only closes a way in, so every key may, whatever its level.
+ * - `records`: it only notes what the caller saw go wrong, so every key may.
  */
-type KeyWriteAnswer = 'level' | 'person' | 'own' | 'reads' | 'narrows';
+type KeyWriteAnswer = 'level' | 'person' | 'own' | 'reads' | 'narrows' | 'records';
 
 /** The capabilities a key runs by its level. */
 const BY_LEVEL = [
@@ -60,7 +62,6 @@ const BY_LEVEL = [
   'connectors.request_connection',
   'connectors.undo_access_change',
   'diff.revert',
-  'errors.report',
   'extensions.create_extension',
   'extensions.follow_folder',
   'extensions.init_server',
@@ -96,8 +97,6 @@ const BY_LEVEL = [
   'mesh.discover_agents',
   'mesh.register_folder',
   'mesh.unregister_agent',
-  'notifications.mark_all_read',
-  'notifications.mark_read',
   'operator.config_patch',
   'operator.sidebar_add_to_group',
   'operator.sidebar_remove_from_group',
@@ -119,8 +118,6 @@ const BY_LEVEL = [
   'profile.remove_photo',
   'profile.unlink_identity',
   'profile.update',
-  'push.remove_subscription',
-  'push.save_subscription',
   'read-cursors.advance',
   'relay.add_connection',
   'relay.add_mailbox',
@@ -146,7 +143,6 @@ const BY_LEVEL = [
   'runtimes.probe_account_usage',
   'runtimes.set_max_agent_chats',
   'session.compact',
-  'sessions.report_stream_health',
   'shapes.fork',
   'tasks.create_task',
   'tasks.delete_task',
@@ -196,9 +192,17 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A send runs at the key's own level; below Act, a halt stops only the key's own runs.
   'agent.send': 'own',
   'runs.halt': 'own',
+  // The bell and its alerts are the owner's: each handler refuses every key itself.
+  'notifications.mark_all_read': 'own',
+  'notifications.mark_read': 'own',
+  'push.remove_subscription': 'own',
+  'push.save_subscription': 'own',
   // Closing a way in is open to every caller, and asks nobody.
   'remote-access.close': 'narrows',
   'tunnel.close_tunnel': 'narrows',
+  // A report of what the caller saw go wrong; it changes nothing else.
+  'errors.report': 'records',
+  'sessions.report_stream_health': 'records',
   'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',
   'workbench.check_frame_scripts': 'reads',
@@ -346,9 +350,10 @@ export function keyWritesOf(caller: KeyCallerFacts): KeyWrites | undefined {
 }
 
 /**
- * The rule for a key on `POST /api/capabilities/{id}/invoke`: {@link keyWritesOf},
- * but the command line's saved key at this computer is refused only what no key
- * may do. A key the server can't tell is the saved one is any other key.
+ * The rule for a key over HTTP, on `POST /api/capabilities/{id}/invoke` and on a
+ * capability's own REST path: {@link keyWritesOf}, but the command line's saved
+ * key at this computer is refused only what no key may do. A key the server
+ * can't tell is the saved one is any other key.
  *
  * @param caller - Who the session gate resolved.
  * @param atThisComputer - Whether the request came from this computer (`isAtThisComputer`).
