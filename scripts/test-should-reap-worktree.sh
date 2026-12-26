@@ -30,6 +30,7 @@ GOOD='{
   "localOnlyCommits": 4,
   "dirtyFiles": 0,
   "isCurrent": false,
+  "isLocked": false,
   "recentlyActive": false,
   "isProtected": false,
   "ignoredFiles": 0,
@@ -74,6 +75,11 @@ check "main is never reaped" \
 
 check "the worktree we are running in is never reaped" \
   "KEEP current-worktree" '.isCurrent = true'
+
+# git refuses to remove a locked worktree, so a REAP here made every daily run
+# fail on finished worktrees somebody had locked on purpose.
+check "a locked worktree is kept, even with a merged PR" \
+  "KEEP locked-worktree" '.isLocked = true'
 
 # Both dirty worktrees found on 2026-08-01 had a PR that was merged or closed;
 # the uncommitted files were the only copy of that work.
@@ -143,7 +149,7 @@ check "non-numeric dirtyFiles" \
 # supplied `existsOnOrigin: false` — the permissive half of rule 2 — on the
 # caller's behalf. `{"prState":"NONE"}` answered REAP. Every required field gets
 # a case here, or that regression comes back one key at a time.
-for field in localOnlyCommits dirtyFiles ignoredFiles existsOnOrigin isCurrent recentlyActive isProtected prState branchSha; do
+for field in localOnlyCommits dirtyFiles ignoredFiles existsOnOrigin isCurrent isLocked recentlyActive isProtected prState branchSha; do
   check "missing $field is unreadable, not a default" \
     "KEEP unreadable-payload" "del(.$field)"
   check "null $field is unreadable, not a default" \
