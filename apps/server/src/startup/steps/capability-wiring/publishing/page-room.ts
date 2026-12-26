@@ -28,7 +28,7 @@ export interface PageRoomReads {
 /** The page deps' two room lookups. */
 export interface PageRooms {
   /** The id of the channel a chat's page counts for; `undefined` for none. */
-  readonly pageRoomIdOf: (chatId: string) => string | undefined;
+  readonly pageRoomIdOf: (chatId: string, savedAt?: string) => string | undefined;
   /** A channel by its id, with the name a person calls it; `undefined` for none. */
   readonly channelNamed: (roomId: string) => { roomId: string; name: string } | undefined;
 }
@@ -45,10 +45,20 @@ export function pageRoomsFor(reads: PageRoomReads): PageRooms {
     return room?.kind === 'channel' ? room : undefined;
   }
 
-  function pageRoomIdOf(chatId: string): string | undefined {
+  function pageRoomIdOf(chatId: string, savedAt?: string): string | undefined {
     const { sessionLedger } = reads.rooms;
     const own = sessionLedger.bindingForSession(chatId);
     if (own) return channel(own.roomId)?.id;
+    // A version saved earlier counts for the seat its chat held then: the rule for the chats
+    // further up, by the version's own time. An unreadable time is never taken for an early one.
+    // The seat it holds now is asked first, above: a move that was undone leaves its row behind.
+    const ownMoved = savedAt === undefined ? undefined : sessionLedger.seatMovedFrom(chatId);
+    if (savedAt !== undefined && ownMoved) {
+      const at = Date.parse(savedAt);
+      return spinOffPredatesMove(Number.isNaN(at) ? null : at, ownMoved.movedAt)
+        ? channel(ownMoved.roomId)?.id
+        : undefined;
+    }
 
     const starts = reads.starts();
     const seen = new Set([chatId]);

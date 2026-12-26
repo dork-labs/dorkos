@@ -37,7 +37,7 @@ import { defineCapability } from '../core/capabilities/capability-definition.js'
 import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
 import { withPublishClient } from './page-access.js';
 import { copyPageSource, isAgentCaller, isPersonCalling } from './page-copy.js';
-import { attributionLookup, attributionOf } from './page-attribution.js';
+import { attributionsOf, pageRowWith } from './page-attribution.js';
 import type { PageRecord } from './page-records.js';
 import { holdsOutsideWords, pageRowOf, versionOf } from './page-view.js';
 import type { PublishClient } from './publish-client.js';
@@ -172,7 +172,6 @@ export const pageListCapability = defineCapability({
     let cursor = input.cursor;
     let calls = 0;
     let records: Readonly<Record<string, PageRecord>> | undefined;
-    let attributionFor: ((pageId: string) => PageAttribution) | undefined;
     // A filter reads on through DorkOS Publish's pages until a page's worth match, or a few
     // calls ran: the answer can hold more or fewer rows than the limit.
     do {
@@ -187,8 +186,11 @@ export const pageListCapability = defineCapability({
       calls += 1;
       cursor = list.nextCursor ?? undefined;
       // One read of the records for the whole list, once DorkOS Publish has answered.
-      records ??= await publishing.records.all();
-      attributionFor ??= attributionLookup(publishing, records);
+      const all = (records ??= await publishing.records.all());
+      const attributionFor = await attributionsOf(
+        publishing,
+        Object.fromEntries(list.items.map((page) => [page.id, all[page.id]]))
+      );
       for (const page of list.items) {
         const row = pageRowOf(page, attributionFor(page.id));
         if (!filtered || matches(row)) items.push(row);
@@ -226,7 +228,7 @@ export const pageGetCapability = defineCapability({
     const record = await publishing.records.get(pageId);
     markWhenOutside(publishing, context, holdsOutsideWords(record));
     return {
-      page: pageRowOf(detail.page, attributionOf(publishing, record)),
+      page: await pageRowWith(publishing, detail.page, record),
       versions: detail.versions.map((version) => versionOf(version, record)),
       shownFiles: shown.files.map((file) => ({
         path: file.path,
