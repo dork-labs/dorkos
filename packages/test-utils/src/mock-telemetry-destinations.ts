@@ -31,6 +31,7 @@ type TelemetryDestinationMethods = Pick<
 /** What a build with "Forget this install" off answers: not offered, not linked, never forgotten. */
 const FORGET_STATUS_OFF: TelemetryForgetStatus = {
   available: false,
+  linkedAvailable: false,
   account: 'none',
   forgottenAt: null,
 };

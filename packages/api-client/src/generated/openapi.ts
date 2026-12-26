@@ -3953,7 +3953,7 @@ export interface paths {
          * Forget this install
          * @description **Preview.** This operation may change in any release.
          *
-         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. On a computer linked to a DorkOS account, ask for its usage events to be removed from the account instead. The id changes only when the request is confirmed. Only the owner, at this computer.
+         *     Give this install a new anonymous usage-data id, and ask dorkos.ai to delete what was sent under the old one. The id changes only when the request is confirmed. Refused as `linked` where this build can’t forget a computer linked to a DorkOS account. Only the owner, at this computer.
          */
         post: operations["telemetry.forget_install"];
         delete?: never;
@@ -19252,6 +19252,7 @@ export interface components {
         };
         TelemetryForgetStatus: {
             available: boolean;
+            linkedAvailable: boolean;
             /** @enum {string} */
             account: "none" | "linked" | "linking" | "was_linked";
             /** Format: date-time */
@@ -19266,7 +19267,7 @@ export interface components {
             /** @enum {boolean} */
             ok: false;
             /** @enum {string} */
-            reason: "unreachable" | "unavailable" | "rate_limited" | "linking" | "was_linked" | "not_linked" | "not_linked_sharing_off" | "key_refused" | "not_tied";
+            reason: "unreachable" | "unavailable" | "linked" | "rate_limited" | "linking" | "was_linked" | "not_linked" | "not_linked_sharing_off" | "key_refused" | "not_tied";
         };
         TelemetryAccountLink: {
             linkAnalyticsToAccount: boolean | null;

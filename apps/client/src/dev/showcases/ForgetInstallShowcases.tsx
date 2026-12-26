@@ -56,13 +56,18 @@ function Demo({
   );
 }
 
-const READY: TelemetryForgetStatus = { available: true, account: 'none', forgottenAt: null };
-const AFTER_FORGET: TelemetryForgetStatus = {
+const READY: TelemetryForgetStatus = {
   available: true,
+  linkedAvailable: true,
   account: 'none',
+  forgottenAt: null,
+};
+const AFTER_FORGET: TelemetryForgetStatus = {
+  ...READY,
   forgottenAt: new Date(Date.now() - TWO_DAYS_MS).toISOString(),
 };
 const LINKED: TelemetryForgetStatus = { ...READY, account: 'linked' };
+const LINKED_OFF: TelemetryForgetStatus = { ...LINKED, linkedAvailable: false };
 const LINKED_AFTER_FORGET: TelemetryForgetStatus = { ...AFTER_FORGET, account: 'linked' };
 const LINKING: TelemetryForgetStatus = { ...READY, account: 'linking' };
 const WAS_LINKED: TelemetryForgetStatus = { ...READY, account: 'was_linked' };
@@ -85,7 +90,11 @@ export function ForgetInstallShowcases() {
       <Demo testId="forget-install-ready" status={READY} />
       <ShowcaseLabel>Two days after a forget</ShowcaseLabel>
       <Demo testId="forget-install-after-forget" status={AFTER_FORGET} />
-      <ShowcaseLabel>Linked to an account</ShowcaseLabel>
+      <ShowcaseLabel>
+        Linked, while linked computers can’t be forgotten: the button is off
+      </ShowcaseLabel>
+      <Demo testId="forget-install-linked-off" status={LINKED_OFF} />
+      <ShowcaseLabel>Linked to an account, once they can</ShowcaseLabel>
       <Demo testId="forget-install-linked" status={LINKED} />
       <ShowcaseLabel>Linked, two days after a forget</ShowcaseLabel>
       <Demo
