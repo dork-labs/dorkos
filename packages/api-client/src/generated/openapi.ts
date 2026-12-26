@@ -16510,6 +16510,7 @@ export interface components {
             requestedBy?: string;
             requestedVia?: string;
             hasAgentPath: boolean;
+            requesterAgentId?: string;
             /** @enum {string|null} */
             area: "rooms" | "tasks" | "agents" | "messages" | "connections" | "packages" | "extensions" | "own_chat" | "todos" | "pages" | "settings" | "safety" | "permissions" | "reach" | null;
             alwaysOffered: boolean;

@@ -43,11 +43,11 @@ export function AgentOptionRow({
   selected,
   className,
 }: AgentOptionRowProps) {
-  const { color, emoji } = resolveAgentVisual(agent);
+  const visual = resolveAgentVisual(agent);
 
   return (
     <div className={cn('flex w-full min-w-0 items-center gap-2', className)}>
-      <AgentAvatar color={color} emoji={emoji} size="xs" className="shrink-0" />
+      <AgentAvatar {...visual} size="xs" className="shrink-0" />
       {/*
        * `flex-auto` (basis: auto), not `flex-1` (basis: 0%): with a 0%
        * basis, an unbounded sibling (the path below) can overflow the row

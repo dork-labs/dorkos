@@ -209,6 +209,7 @@ export function ProfileHeader({
               color={ownerFace.color}
               emoji={ownerFace.emoji}
               imageUrl={ownerFace.imageUrl}
+              nickname={ownerFace.nickname}
               fallback={ownerFace.fallback}
               origin={ownerFace.origin}
               badge={null}

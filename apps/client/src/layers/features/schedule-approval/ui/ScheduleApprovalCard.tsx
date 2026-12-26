@@ -506,8 +506,8 @@ function ScheduleApprovalContent({
             <RequestingAgent
               requestedBy={task.proposedByAgentPath ?? undefined}
               hasAgentPath={task.proposedByAgentPath !== null}
-              // This branch is only reached once DorkOS itself and a file on disk
-              // are ruled out, so an agent asked even when no path was stamped.
+              agentPath={task.proposedByAgentPath ?? undefined}
+              // DorkOS and a file on disk are ruled out above, so an agent asked.
               attributedToAgent
               name={task.proposedByName ?? undefined}
               className="shrink-0"

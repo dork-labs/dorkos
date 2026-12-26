@@ -31,12 +31,7 @@ export function ProfileTabIcon({ className }: ProfileTabIconProps) {
       data-testid="profile-tab-avatar"
       className={cn('inline-flex shrink-0', className, 'size-4')}
     >
-      <AgentAvatar
-        color={visual.color}
-        emoji={visual.emoji}
-        size="xs"
-        className="text-3xs size-4"
-      />
+      <AgentAvatar {...visual} size="xs" className="text-3xs size-4" />
     </span>
   );
 }

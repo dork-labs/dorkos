@@ -84,10 +84,15 @@ function CheckCircle({ todo, onComplete }: Pick<TodoRowProps, 'todo' | 'onComple
 
 /** Which agent has it: its face and name. The person's own to-dos say nothing here. */
 function AgentAssignee({ agentId: id, agent }: { agentId: string; agent?: AgentPathEntry }) {
-  const visual = resolveAgentVisual({ id, color: agent?.color, icon: agent?.icon });
+  const visual = resolveAgentVisual({
+    id,
+    color: agent?.color,
+    icon: agent?.icon,
+    nickname: agent?.nickname,
+  });
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
-      <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" />
+      <AgentAvatar {...visual} size="xs" />
       <span className="truncate">{agent ? getAgentDisplayName(agent) : id}</span>
     </span>
   );
