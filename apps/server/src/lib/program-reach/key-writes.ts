@@ -146,6 +146,7 @@ const BY_LEVEL = [
   'runtimes.set_max_agent_chats',
   'session.compact',
   'sessions.report_stream_health',
+  'sessions.save_location',
   'tasks.create_task',
   'tasks.delete_task',
   'tasks.update_task',

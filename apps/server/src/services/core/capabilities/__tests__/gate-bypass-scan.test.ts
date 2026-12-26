@@ -822,8 +822,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "approves an extension's code to run in the server",
     call: 'approveToRun(',
     allowed: {
-      'routes/extensions-approval.ts':
-        '`PUT /api/extensions/:id/run-approval`: held in DOR-3648 (remote approval step-up), which merges first or in the same release',
+      'services/extensions/http-capabilities/extension-approve-capabilities.ts':
+        '`PUT /api/extensions/{id}/run-approval`: a person\'s yes, held for "Confirm it\'s you" (DOR-3648)',
       'services/extensions/groups/extension-approval-set.ts':
         '`POST /api/extensions/approve-set`: held in DOR-3648, which merges first or in the same release',
       'services/extensions/extension-manager.ts': 'the definition itself',

@@ -30,6 +30,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'connectionAccessDeps'
   | 'providerKeyDeps'
   | 'terminalCloseDeps'
+  | 'sessionLocationDeps'
   | 'harnessStatusDeps'
   | 'mcpConfigDeps'
   | 'claimFeedDeps'
@@ -73,6 +74,9 @@ export const conformancePersonDoorDeps: Pick<
       get: () => undefined,
     } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
     broadcastReloaded: () => undefined,
+    personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
+    // Its saved data: no mini app is installed, so each read answers not found.
+    dorkHome: '/made-up/conformance-home',
   },
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).
@@ -112,6 +116,10 @@ export const conformancePersonDoorDeps: Pick<
   portCheckDeps: { probe: async () => false, personalComputer: () => true },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },
+  // `POST /api/session-locations`: a call with no request is refused before the store.
+  sessionLocationDeps: {
+    store: { findByCwd: () => undefined, countFor: () => 0, save: () => undefined },
+  },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
   // `/api/mcp-config`: no runtime here, and no folder is there.

@@ -76,6 +76,33 @@ export function conformanceMountMoveSamples(
       project: '/made-up/conformance-project',
     },
     'extensions.init_server': { id: 'conformance-ext' },
+    'extensions.get_data': { id: 'conformance-ext' },
+    'extensions.get_prefs': { id: 'conformance-ext' },
+    // A person's yes and their project settings: behind the person bar, refused before the handler.
+    'extensions.approve_run': {
+      id: 'conformance-ext',
+      path: '/x/conformance-ext',
+      version: '1.0.0',
+    },
+    'extensions.approve_set': {
+      plugin: 'conformance-plugin',
+      setHash: 'conformance-hash',
+      members: [
+        {
+          id: 'conformance-ext',
+          version: '1.0.0',
+          expectedDigest: 'conformance-digest',
+          permissions: { runtime: 'subprocess', net: [], run: [], agents: false },
+        },
+      ],
+    },
+    'extensions.set_project_settings': {
+      id: 'conformance-ext',
+      project: '/made-up/conformance-project',
+      value: null,
+    },
+    // Saving a chat folder: HTTP only, so below the mount it refuses, structured.
+    'sessions.save_location': { cwd: '/made-up/conformance-project' },
     // Turning a chat connection back on, and keeping credits out of a chat's project.
     'relay.turn_on_connection': { id: 'conformance-connection' },
     'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },

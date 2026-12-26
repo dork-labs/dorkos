@@ -20,6 +20,8 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The team roster and the rooms one member is in: names and statuses on this install.
   'team.list': 'local',
   'team.member_rooms': 'local',
+  // Saving a chat folder: an id, and an agent is refused.
+  'sessions.save_location': 'local',
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',

@@ -263,9 +263,16 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/extensions/:id/settings',
       'GET /api/extensions/:id/decisions',
       'GET /api/extensions/:id/project-settings',
+      'GET /api/extensions/:id/data',
+      'GET /api/extensions/:id/prefs',
+      'PUT /api/extensions/:id/run-approval',
+      'PUT /api/extensions/:id/project-settings',
       'POST /api/extensions/:id/init-server',
     ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),
+  // Saving a chat folder (`runtime-doors/session-locations/session-location-capability.ts`).
+  'POST /api/session-locations skips ALL /api/session-locations/*':
+    'The capability asks the same first-Send bar before anything else (`callerFacts: personChat`).',
   // The agent computer's doors (DOR-4978) fold the group's guard in: the `account-owner` bar in its
   // words, then the `clientId` request fact, the window check it ran next.
   ...Object.fromEntries(

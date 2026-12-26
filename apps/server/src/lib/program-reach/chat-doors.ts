@@ -260,6 +260,10 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'cloud.get_move': 'person',
   // A mini app's open decisions are the person's Inbox, with the chat each came from.
   'extensions.list_decisions': 'person',
+  // What a mini app saved, and the folders a person starts chats in, as on their paths.
+  'extensions.get_data': 'person',
+  'extensions.get_prefs': 'person',
+  'sessions.save_location': 'person',
   // What an agent is told every turn: its files and its persona.
   'agent.current': 'person',
   'agent.migrate_persona': 'person',

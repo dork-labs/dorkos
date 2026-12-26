@@ -446,6 +446,13 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send ?project=<folder>.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
+  // A person's yes to a mini app's code (`extensions.approve_run`, `extensions.approve_set`).
+  'Send the path and version of the extension you were shown.',
+  'Send the plugin and the extensions you were shown.',
+  // A mini app's settings for one project (`extensions.set_project_settings`).
+  'Send { project, value }.',
+  // Saving a folder to start chats in (`sessions.save_location`).
+  'Choose a valid chat folder.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */
