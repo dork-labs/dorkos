@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 
+import { env } from '../../../../env.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import {
   approvalConfirmationRoutes,
@@ -26,7 +27,7 @@ import { markIngress } from '../../../core/remote/ingress-mark.js';
 import type { ExtensionManager } from '../../extension-manager.js';
 import { extensionDoorRoutes } from './extension-doors-fixture.js';
 
-const ORIGIN = 'http://localhost:7777';
+const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
 const COPY = { path: '/made-up/ext', version: '1.0.0', expectedDigest: 'digest-1' };
 const VALUE = { autonomy: 'always' };
 
@@ -67,7 +68,6 @@ const call = ([method, url, body]: Door, headers: Record<string, string> = {}) =
 const savedSettings = () => fs.existsSync(path.join(home, 'extension-data', 'my-ext'));
 
 beforeEach(() => {
-  vi.stubEnv('DORKOS_PORT', '7777');
   home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ext-moved-doors-')));
   initConfigManager(home);
   digest = 'digest-1';
@@ -116,7 +116,6 @@ beforeEach(() => {
 afterEach(() => {
   setTestOwner(null);
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
   fs.rmSync(home, { recursive: true, force: true });
 });
 

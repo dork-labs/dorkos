@@ -18,8 +18,10 @@ export function createSessionLocationMethods(
 ): Pick<Transport, 'allocateSession' | 'createSessionLocation' | 'getSessionLocation'> {
   const api = createTransportApiClient(baseUrl);
   return {
-    createSessionLocation(cwd: string): Promise<{ id: string }> {
-      return api.call('sessions.save_location', { body: { cwd } });
+    async createSessionLocation(cwd: string): Promise<{ id: string }> {
+      // The document also lists the capability mount's 202 approval answer, which a
+      // person's own call never gets; the cast keeps today's type.
+      return (await api.call('sessions.save_location', { body: { cwd } })) as { id: string };
     },
 
     async allocateSession(source: SessionAllocationSource): Promise<SessionAllocationReceipt> {

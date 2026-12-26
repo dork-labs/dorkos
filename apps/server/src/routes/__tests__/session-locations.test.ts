@@ -211,14 +211,11 @@ describe('opaque session locations', () => {
 
     it.each(both)('asks who is calling before it reads the body on %s', async (door) => {
       const app = doors(sessionLocationStore(db));
-      for (const header of [
+      for (const [name, value] of [
         ['x-dorkos-agent', 'made-up-agent'],
         ['sec-fetch-site', 'cross-site'],
       ] as const) {
-        const refused = await request(app)
-          .post(door)
-          .set(...header)
-          .send({ cwd: 7 });
+        const refused = await request(app).post(door).set(name, value).send({ cwd: 7 });
         expect(refused.status).toBe(403);
         expect(refused.body.code).toBe('person_only');
       }

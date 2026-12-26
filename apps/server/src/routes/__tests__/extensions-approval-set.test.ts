@@ -49,6 +49,7 @@ import { setTestOwner } from './test-owner.js';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { approveExtensionSet } from '../../services/extensions/groups/extension-approval-set.js';
+import { NETWORK_ACTION_REFUSAL } from '../../services/core/auth/sessions/network-level.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
@@ -146,7 +147,8 @@ describe('POST /api/extensions/approve-set, part-way', () => {
     expect(response.headers['content-type']).toBe('application/problem+json');
     expect(response.body).toMatchObject({
       code: 'not_from_network',
-      detail: 'Answer at your computer or over Remote Access.',
+      // The network list's own sentence, which the server's front gate answers first too.
+      detail: NETWORK_ACTION_REFUSAL,
     });
     expect(approveExtensionSet).not.toHaveBeenCalled();
   });
