@@ -9387,26 +9387,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/session-locations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reserve a private session folder reference
-         * @description Returns a durable opaque reference scoped to the caller. Reuses an existing canonical folder reference. Only a person may reserve a folder; filesystem boundaries and cross-site checks apply.
-         */
-        post: operations["sessionLocations.create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/session-locations/{id}/chats": {
         parameters: {
             query?: never;
@@ -11211,7 +11191,7 @@ export interface paths {
          * Read the data a mini app’s server half keeps
          * @description The JSON its server half saved (`ctx.storage`), as written. `204` when it has saved nothing.
          */
-        get: operations["extensions.getData"];
+        get: operations["extensions.get_data"];
         /**
          * Save the data a mini app’s server half keeps
          * @description Replaces it with the JSON body. Writes no Activity entry: extension code calls it as often as it likes. Bound to the caller: a write stamped `X-DorkOS-Extension` must name this extension, and with login on it needs the person’s browser session or a verified agent.
@@ -11235,7 +11215,7 @@ export interface paths {
          * Read the data a mini app’s screens keep
          * @description What `api.loadData()` reads inside the mini app’s frame: its own file, kept apart from the data its server half keeps. `204` when it has saved nothing.
          */
-        get: operations["extensions.getPrefs"];
+        get: operations["extensions.get_prefs"];
         /**
          * Save the data a mini app’s screens keep
          * @description What `api.saveData()` calls inside the mini app’s frame. Replaces the saved data with the JSON body, up to 512 KB. Bound to the caller: a write stamped `X-DorkOS-Extension` must name this extension, and with login on it needs the person’s browser session or a verified agent.
@@ -11282,7 +11262,7 @@ export interface paths {
         get?: never;
         /**
          * Turn on an extension waiting to run
-         * @description Records that a person allowed this extension to run code inside DorkOS, bound to the copy on disk (its folder and the plugin that carried it), and starts it. The body is optional: send the path, version and plugin of the copy the person was shown (the Activity inbox always does), and the approval is refused with `412 precondition_failed` unless the copy on disk is still exactly that one, so an old row can never turn on a copy that took its place. Clears any "Not now" for this id. A caller naming itself an agent is refused in every posture, and a signed-in person is required when login is on. There is no MCP tool for this. When the copy provably came from a source the person does not trust yet (DorkOS’s own installer recorded where it fetched it from), the response carries `trustOffer`: the app shows "Next time, trust everything from <source>?" once, right after the answer.
+         * @description Records that a person allowed this extension to run code inside DorkOS, bound to the copy on disk (its folder and the plugin that carried it), and starts it. Send the version of the copy the person was shown, with its path, plugin, permissions and digest where the card had them: a copy that is no longer exactly that one is refused, so an old card can never turn on a copy that took its place. Clears any "Not now" for this id. It waits until the person confirms it’s them (`428`), but for the person at this computer while no owner exists. When the copy provably came from a source the person does not trust yet, the answer carries `trustOffer`, which the app shows once. Only a person.
          */
         put: operations["extensions.approve_run"];
         post?: never;
@@ -12581,10 +12561,10 @@ export interface paths {
          */
         get: operations["extensions.get_project_settings"];
         /**
-         * Change an extension’s settings for one project
-         * @description The only writer of an extension’s per-project settings (an autonomy dial lives here): the extension’s server half can read them and never write them. The project must hold a copy of the extension or have been reported by it. The value is any JSON, at most 16 KiB. Recorded as written from the extension's page, with an Activity entry. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.
+         * Change a mini app’s settings for one project
+         * @description What `api.projectSettings.set()` calls: the only writer of a mini app’s per-project settings, which its server half can read and never write. The project must hold a copy of the mini app or have been reported by it. The value is any JSON, at most 16 KB. Recorded as written from the mini app’s page, with an Activity entry. From another device it waits until the person confirms it’s them (`428`). Only a person.
          */
-        put: operations["extensions.updateProjectSettings"];
+        put: operations["extensions.set_project_settings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -12606,6 +12586,26 @@ export interface paths {
          * @description The app asks this for every mini app with a server half when a page loads. Asking again is not a restart: one already running from the same source is left alone. The yes to run code is checked here as everywhere server code starts.
          */
         post: operations["extensions.init_server"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/approve-set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow every waiting extension a plugin installed
+         * @description Derives the plugin’s waiting members from DorkOS’s own records and refuses unless the request names exactly those, and unless `setHash` (over each member’s id, version, digest and permission set) matches. Only after every check passes is each member approved, one at a time with its own digest and its own Activity entry; nothing is stored about the group. A member that fails is reported in `results`, and the rest go on. It waits until the person confirms it’s them (`428`), as allowing one does. Only a person.
+         */
+        post: operations["extensions.approve_set"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14132,6 +14132,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/session-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a folder to start chats in
+         * @description Answers a lasting id for the folder, private to the person who saved it, so a link never carries the path: `201` for a new one, `200` with the same id for a folder saved before. Only a person may, and only a folder DorkOS may use.
+         */
+        post: operations["sessions.save_location"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/extension-decisions": {
         parameters: {
             query?: never;
@@ -14226,26 +14246,6 @@ export interface paths {
          * @description What an extension’s outcome button calls (`api.startWork`). Starts one NEW chat in the project’s root on the default runtime: the prompt is sent at once as its first message, the title is set, and the chat says "Started by the <extension> extension: <reason>" as its first line. The current chat is never touched and nothing navigates. The project must hold a copy of the extension, have been reported by it, or be one the person works in. At most 10 starts per rolling hour and 3 running chats per extension, counted with the chats its chats started; the hourly count survives a restart. Recorded as started by the extension, whether or not a person clicked. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.
          */
         post: operations["extensions.startWork"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/extensions/approve-set": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Allow every waiting extension a plugin installed
-         * @description Derives the plugin’s waiting members from DorkOS’s own records and refuses unless the request names exactly those, and unless `setHash` (over each member’s id, version, digest and permission set) matches. Only after every check passes is each member approved, one at a time with its own digest: N approvals and N Activity entries, nothing stored about the group; each Activity entry is written as its member is allowed. A member that fails for any reason is reported in `results`, and the rest go on. The same person bar as approving one extension applies, and there is no MCP tool for this.
-         */
-        post: operations["extensions.approveSet"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22553,33 +22553,6 @@ export interface components {
             answer: "deny";
             reason?: string;
         };
-        ExtensionTrustOffer: {
-            source: string;
-        };
-        ApproveExtensionRequest: {
-            path?: string;
-            version: string;
-            plugin?: string | null;
-            permissions?: {
-                /** @enum {string} */
-                runtime: "in-process" | "subprocess";
-                net: string[];
-                run: string[];
-                agents: boolean;
-                apps?: string[];
-                appAccess?: {
-                    [key: string]: "reads" | "changes" | "both";
-                };
-                appOpens?: string[];
-                slots?: string[];
-                wakes?: boolean;
-                watchTools?: string[];
-                connectionEvents?: {
-                    [key: string]: string[];
-                };
-            };
-            expectedDigest?: string;
-        };
         TrustedSourcesResponse: {
             sources: components["schemas"]["TrustedSource"][];
         };
@@ -23103,6 +23076,36 @@ export interface components {
             updatedAt: string | null;
             /** @enum {string|null} */
             updatedBy: "person" | "extension-page" | null;
+        };
+        ExtensionTrustOffer: {
+            source: string;
+        };
+        ApproveExtensionSetRequest: {
+            plugin: string;
+            members: {
+                id: string;
+                version: string;
+                expectedDigest: string;
+                permissions: {
+                    /** @enum {string} */
+                    runtime: "in-process" | "subprocess";
+                    net: string[];
+                    run: string[];
+                    agents: boolean;
+                    apps?: string[];
+                    appAccess?: {
+                        [key: string]: "reads" | "changes" | "both";
+                    };
+                    appOpens?: string[];
+                    slots?: string[];
+                    wakes?: boolean;
+                    watchTools?: string[];
+                    connectionEvents?: {
+                        [key: string]: string[];
+                    };
+                };
+            }[];
+            setHash: string;
         };
         VapidPublicKeyResponse: {
             key: string | null;
@@ -23846,10 +23849,6 @@ export interface components {
         DecisionOfferRequest: {
             accept: boolean;
         };
-        PutProjectSettingsRequest: {
-            project: string;
-            value?: unknown;
-        };
         StartWorkResponse: {
             sessionId: string;
         };
@@ -23858,33 +23857,6 @@ export interface components {
             prompt: string;
             title: string;
             reason: string;
-        };
-        ApproveExtensionSetRequest: {
-            plugin: string;
-            members: {
-                id: string;
-                version: string;
-                expectedDigest: string;
-                permissions: {
-                    /** @enum {string} */
-                    runtime: "in-process" | "subprocess";
-                    net: string[];
-                    run: string[];
-                    agents: boolean;
-                    apps?: string[];
-                    appAccess?: {
-                        [key: string]: "reads" | "changes" | "both";
-                    };
-                    appOpens?: string[];
-                    slots?: string[];
-                    wakes?: boolean;
-                    watchTools?: string[];
-                    connectionEvents?: {
-                        [key: string]: string[];
-                    };
-                };
-            }[];
-            setHash: string;
         };
         ExtensionMediaTicket: {
             /** @description Where the video plays: `/api/extensions/media/<ticket>`, on this server. */
@@ -88811,74 +88783,6 @@ export interface operations {
             };
         };
     };
-    "sessionLocations.create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    cwd: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Existing reference. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                    };
-                };
-            };
-            /** @description New reference. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                    };
-                };
-            };
-            /** @description Invalid folder request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Caller, request origin or filesystem boundary refused. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Saved folder limit reached. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "sessionLocations.createChats": {
         parameters: {
             query?: never;
@@ -98524,19 +98428,19 @@ export interface operations {
             };
         };
     };
-    "extensions.getData": {
+    "extensions.get_data": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The extension id, in lowercase, like `my-extension`. */
+                /** @description The extension’s id. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The saved data */
+            /** @description Read the data a mini app’s server half keeps result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -98545,14 +98449,16 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Nothing saved yet */
-            204: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
             };
-            /** @description `invalid_request`: not a valid extension id */
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -98561,7 +98467,31 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `not_found`: no extension by that id is installed */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: no extension by that id is installed.
+             *
+             *     Says (each `{field}` is that request field, cut to 64 characters):
+             *
+             *     - `not_found` (`EXTENSION_DATA_NOT_FOUND`): “No extension named {id} is installed.”
+             */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -98570,7 +98500,57 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            500: components["responses"]["InternalErrorProblem"];
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the data could not be read; try again.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`EXTENSION_DATA_FAILED`): “Couldn’t read the extension’s data. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     "extensions.updateData": {
@@ -98632,19 +98612,19 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "extensions.getPrefs": {
+    "extensions.get_prefs": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The extension id, in lowercase, like `my-extension`. */
+                /** @description The extension’s id. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The saved data */
+            /** @description Read the data a mini app’s screens keep result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -98653,14 +98633,16 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Nothing saved yet */
-            204: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
             };
-            /** @description `invalid_request`: not a valid extension id */
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -98669,8 +98651,77 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `not_found`: no extension by that id is installed */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: no mini app by that id is installed.
+             *
+             *     Says (each `{field}` is that request field, cut to 64 characters):
+             *
+             *     - `not_found` (`EXTENSION_PREFS_NOT_FOUND`): “No app named {id} is installed.”
+             */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -98877,31 +98928,62 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The extension’s id. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["ApproveExtensionRequest"];
+                "application/json": {
+                    path?: string;
+                    version?: string;
+                    plugin?: string | null;
+                    permissions?: {
+                        /** @enum {string} */
+                        runtime: "in-process" | "subprocess";
+                        net: string[];
+                        run: string[];
+                        agents: boolean;
+                        apps?: string[];
+                        appAccess?: {
+                            [key: string]: "reads" | "changes" | "both";
+                        };
+                        appOpens?: string[];
+                        slots?: string[];
+                        wakes?: boolean;
+                        watchTools?: string[];
+                        connectionEvents?: {
+                            [key: string]: string[];
+                        };
+                    };
+                    expectedDigest?: string;
+                };
             };
         };
         responses: {
-            /** @description Turned on; the updated extension record, and a one-time trust offer if any */
+            /** @description Turn on an extension waiting to run result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        extension: {
-                            [key: string]: unknown;
-                        };
+                        extension: components["schemas"]["ExtensionListItem"];
                         trustOffer?: components["schemas"]["ExtensionTrustOffer"];
                     };
                 };
             };
-            /** @description `invalid_request`: an invalid extension id or body */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -98910,7 +98992,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `unauthenticated`: login is on and the caller is not signed in */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -98919,7 +99001,14 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `person_only`: an agent or another site cannot turn an extension on */
+            /**
+             * @description `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.
+             *
+             *     Says:
+             *
+             *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -98928,7 +99017,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `not_found`: no such extension */
+            /**
+             * @description `not_found`: no such extension.
+             *
+             *     Says (each `{field}` is that request field, cut to 64 characters):
+             *
+             *     - `not_found` (`APPROVE_NOT_INSTALLED`): “No extension named {id} is installed.”
+             */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -98937,7 +99032,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `conflict`: the extension ships with DorkOS, or its copy cannot be checked (`detail` says which) */
+            /**
+             * @description `conflict`: the extension ships with DorkOS. `conflict`: its folder links to files outside it. `conflict`: its files could not all be read.
+             *
+             *     Says (each `{field}` is that request field, cut to 64 characters):
+             *
+             *     - `conflict` (`APPROVE_IS_CORE`): “{id} ships with DorkOS, so it needs no approval.”
+             *     - `conflict` (`APPROVE_LINKED_FILES`): “Its folder links to files outside it. Copy those files in, then try again.”
+             *     - `conflict` (`APPROVE_UNREADABLE_FILES`): “DorkOS couldn't read all of its files. Check they can be read, then try again.”
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -98946,8 +99049,47 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `precondition_failed`: the copy changed since the person saw it */
+            /**
+             * @description `precondition_failed`: the copy or its files changed since the person saw it.
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`APPROVE_CHANGED`): “This extension changed since you saw it. Nothing was turned on.”
+             */
             412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: it could not be allowed; try again.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`APPROVE_FAILED`): “Couldn’t allow the extension. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104907,30 +105049,50 @@ export interface operations {
             };
         };
     };
-    "extensions.updateProjectSettings": {
+    "extensions.set_project_settings": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The extension id. */
+                /** @description The extension’s id. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PutProjectSettingsRequest"];
+                "application/json": {
+                    /** @description Any folder inside the project. */
+                    project: string;
+                    /** @description Any JSON, at most 16 KB. */
+                    value?: unknown;
+                };
             };
         };
         responses: {
-            /** @description Saved */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Change a mini app’s settings for one project result */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `invalid_request`: not `{ project, value }`, or the value is not JSON */
+            /**
+             * @description `invalid_request`: the value is not JSON.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`PROJECT_SETTINGS_NOT_JSON`): “Send project settings as plain JSON.”
+             */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -104939,7 +105101,23 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `person_only`: not a person */
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.
+             *
+             *     Says:
+             *
+             *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -104948,7 +105126,14 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `not_found`: no such extension, or it is not set up in that project */
+            /**
+             * @description `not_found`: no such extension, it is not set up in that project, or the project went away.
+             *
+             *     Says (each `{field}` is that request field, cut to 64 characters):
+             *
+             *     - `not_found` (`PROJECT_SETTINGS_NO_EXTENSION`): “No extension named {id}.”
+             *     - `not_found` (`PROJECT_SETTINGS_PROJECT_GONE`): “That project is no longer available.”
+             */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -104957,8 +105142,65 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `request_too_large`: the value is larger than 16 KiB */
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `request_too_large`: the value is larger than 16 KB.
+             *
+             *     Says:
+             *
+             *     - `request_too_large` (`PROJECT_SETTINGS_TOO_LARGE`): “Keep project settings under 16 KB.”
+             */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the settings could not be saved; try again.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`PROJECT_SETTINGS_SAVE_FAILED`): “Couldn’t save project settings. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -105056,6 +105298,155 @@ export interface operations {
                 };
             };
             /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "extensions.approve_set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveExtensionSetRequest"];
+            };
+        };
+        responses: {
+            /** @description Allow every waiting extension a plugin installed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: {
+                            id: string;
+                            name: string;
+                            ok: boolean;
+                            reason?: string;
+                        }[];
+                        /** @description True only when every member was allowed. */
+                        allAllowed: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session. `forbidden`: several at once from another device.
+             *
+             *     Says:
+             *
+             *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `forbidden` (`APPROVE_SET_FROM_AWAY`): “From another device, allow each extension on its own.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `conflict`, nothing was turned on: a member was not installed by this plugin, or too many wait.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`APPROVE_SET_TOO_MANY`): “More than 10 are waiting. Allow them one at a time.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `precondition_failed`: the set, or a member’s files or permissions, changed since the card.
+             *
+             *     Says:
+             *
+             *     - `precondition_failed` (`APPROVE_SET_CHANGED`): “These extensions changed since you saw them. Nothing was turned on.”
+             */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the set could not be allowed; try again.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`APPROVE_SET_FAILED`): “Couldn’t allow the set. Try again.”
+             */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -114828,6 +115219,149 @@ export interface operations {
             };
         };
     };
+    "sessions.save_location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The folder’s full path, as text. */
+                    cwd?: unknown;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Save a folder to start chats in result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The saved folder’s id.
+                         */
+                        id: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: no folder was sent.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`CHAT_FOLDER_INVALID`): “Choose a valid chat folder.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person may save one, from DorkOS itself. `outside_boundary`: the folder is outside the folders DorkOS may use. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `conflict`: the saved folder limit is reached.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`CHAT_FOLDERS_FULL`): “Too many saved chat folders.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: DorkOS hit an error.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "extensionDecisions.get": {
         parameters: {
             query?: {
@@ -115239,83 +115773,6 @@ export interface operations {
             };
             /** @description `temporarily_unavailable`: chats cannot be started yet */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "extensions.approveSet": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ApproveExtensionSetRequest"];
-            };
-        };
-        responses: {
-            /** @description Each member’s result; `allAllowed` only when every one was allowed */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        results: {
-                            id: string;
-                            name: string;
-                            ok: boolean;
-                            reason?: string;
-                        }[];
-                        allAllowed: boolean;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the body is not a set */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unauthenticated`: login is on and the caller is not signed in */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (an agent or another site), `not_from_network`, or `forbidden` (several at once from another device) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`, nothing was turned on: a member was not installed by this plugin, or more than 10 wait (`detail` says which) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`, nothing was turned on: the set or a member’s files or permissions changed since the card */
-            412: {
                 headers: {
                     [name: string]: unknown;
                 };
