@@ -25,6 +25,8 @@ import { initConfigManager } from '../../../core/config-manager.js';
 import { resetHeldStepUpsForTests } from '../../../core/auth/step-up/step-up-holds.js';
 import { markIngress } from '../../../core/remote/ingress-mark.js';
 import type { ExtensionManager } from '../../extension-manager.js';
+import { CapabilityToolError } from '../../../core/capabilities/capability-definition.js';
+import { allowingIsHeld, settingsChangeIsHeld } from '../extension-power-hold.js';
 import { projectSettingsStore } from '../../inbox/extension-project-settings.js';
 import { extensionDoorRoutes } from './extension-doors-fixture.js';
 
@@ -157,6 +159,28 @@ describe('every door', () => {
       expect(savedSettings()).toBe(false);
     }
   );
+});
+
+// The bar and the network list refuse such a call first; the hold still answers for itself.
+describe.each([allowingIsHeld, settingsChangeIsHeld])('the hold %o', (isHeld) => {
+  const refuse = (code: string) => new CapabilityToolError({ code });
+  const callerFacts = { atThisComputer: false, signedInSession: true, goesOnWithoutSheet: false };
+
+  it('refuses a call from the network, or one that cannot say it is not', () => {
+    for (const fromNetwork of [true, undefined]) {
+      const call = { fromNetwork, callerFacts } as Parameters<typeof isHeld>[0];
+      expect(() => isHeld(call, refuse)).toThrow(
+        expect.objectContaining({ payload: { code: 'EXTENSION_YES_FROM_NETWORK' } })
+      );
+    }
+  });
+
+  it('refuses a call that carries no caller facts', () => {
+    const call = { fromNetwork: false } as Parameters<typeof isHeld>[0];
+    expect(() => isHeld(call, refuse)).toThrow(
+      expect.objectContaining({ payload: { code: 'EXTENSION_YES_NEEDS_SIGN_IN' } })
+    );
+  });
 });
 
 describe('from another device with no signed-in session', () => {

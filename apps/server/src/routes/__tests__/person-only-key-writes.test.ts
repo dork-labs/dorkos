@@ -227,3 +227,27 @@ describe.each(IDS)('%s', (id) => {
     expect((await byId.send({ ...named, ...body })).status).toBe(200);
   });
 });
+
+/** The yeses to a mini app's code have no row of their own: their person bar refuses every key. */
+const YESES = [
+  ['put', '/api/extensions/my-ext/run-approval', { version: '1.0.0', path: '/made-up/ext' }],
+  [
+    'post',
+    '/api/capabilities/extensions.approve_run/invoke',
+    { id: 'my-ext', version: '1.0.0', path: '/made-up/ext' },
+  ],
+  ['post', '/api/extensions/approve-set', {}],
+  ['post', '/api/capabilities/extensions.approve_set/invoke', {}],
+] as const;
+
+it.each(YESES)('refuses a key a yes to a mini app’s code on %s %s', async (method, url, body) => {
+  for (const reach of ['all', 'own'] as const) {
+    keyAt('Full autonomy', true, reach);
+    const saved = await install.asProgramKeyLoginOff(method, url).send(body);
+    expect([saved.status, saved.body.code]).toEqual([403, 'person_only']);
+  }
+  keyAt('Full autonomy');
+  const full = await install.as('program key', method, url).send(body);
+  expect([full.status, full.body.code]).toEqual([403, 'person_only']);
+  expect(approvals.listPending()).toEqual([]);
+});
