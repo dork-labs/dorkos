@@ -346,6 +346,40 @@ describe('what a packaged server child is told about the machine it runs on', ()
     }
   );
 
+  it('holds a crash report until a slow login shell answers, then sends it', async () => {
+    const { loginShells, setLoginShell, shellOutput } = await getChildProcessMock();
+    setLoginShell(null);
+    vi.stubEnv('SHELL', '/bin/zsh');
+    for (const name of [...OFF_SWITCHES, 'DORKOS_TELEMETRY_SINK']) vi.stubEnv(name, undefined);
+    writeFileSync(
+      join(home, '.dork', 'config.json'),
+      JSON.stringify({ telemetry: { errorReporting: true } }),
+      'utf8'
+    );
+    // The crash reporter asks where the app is installed.
+    Object.assign((await getElectronMock()).app, { getAppPath: () => resources });
+    const send = vi.fn(async () => new Response(null, { status: 202 }));
+    vi.stubGlobal('fetch', send);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const starting = startPackagedServer();
+      await until('the shell to be asked', () => loginShells.length === 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await starting;
+
+      const { reportMainProcessError } = await import('../error-reporting');
+      reportMainProcessError(new Error('a made-up crash'));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(send).not.toHaveBeenCalled();
+
+      loginShells[0]!.answer(shellOutput('PATH=/usr/bin'));
+      await until('the held crash report', () => send.mock.calls.length > 0);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each([
     ['DO_NOT_TRACK=1', { DO_NOT_TRACK: '1', DORKOS_TELEMETRY_DISABLED: undefined }],
     [
