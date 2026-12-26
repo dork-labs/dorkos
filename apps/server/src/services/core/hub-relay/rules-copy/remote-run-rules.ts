@@ -178,7 +178,7 @@ export class RemoteRunRules {
    *
    * @param run - What the copy is for.
    */
-  rulesOf(run: RulesCopyRun): RulesCopy['rules'] | null {
+  rulesOf(run: Pick<RulesCopyRun, 'runId'>): RulesCopy['rules'] | null {
     const kept = this.kept.get(run.runId);
     if (!kept) return null;
     const ceiling = ceilingOf(kept);
@@ -203,9 +203,9 @@ export class RemoteRunRules {
     const pushed: string[] = [];
     for (const [runId, kept] of [...this.kept]) {
       if (kept.inputs.agentId !== agentId) continue;
+      const before = await this.hold(runId);
+      // Looked up only after that wait: the turn may have ended, or its copy been dropped, meanwhile.
       const view = this.deps.rules().views.live(runId);
-      const before = view ? this.rulesOf(view.run) : null;
-      await this.hold(runId);
       if (view && before !== null && (await this.pushStricter(view.run, before)))
         pushed.push(runId);
     }
@@ -247,16 +247,21 @@ export class RemoteRunRules {
     }
   }
 
-  /** Read the agent's level for a kept run, holding it at the strictest read so far. */
-  private async hold(runId: string): Promise<void> {
+  /**
+   * Read the agent's level for a kept run, holding it at the strictest read so
+   * far; the run's rules just before that, or `null` once it is forgotten.
+   */
+  private async hold(runId: string): Promise<RulesCopy['rules'] | null> {
     const kept = this.kept.get(runId);
-    if (!kept) return;
+    if (!kept) return null;
     // Fail closed: a read that throws holds the run to the strictest level.
     const read = await this.deps.levelOf(runId, kept.inputs).catch(() => READ_ONLY_LEVEL);
     const now = this.kept.get(runId);
-    if (!now) return;
+    if (!now) return null;
+    const before = this.rulesOf({ runId });
     const level = read === null ? now.level : now.level ? stricterLevel(now.level, read) : read;
     this.kept.set(runId, { ...now, read: true, level });
+    return before;
   }
 }
 

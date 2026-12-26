@@ -58,6 +58,8 @@ let level: TurnPermissionLevel;
 let now: number;
 let items: string[];
 let boot: string;
+/** What a read of the agent's level waits for; nothing, unless a test holds it. */
+let levelRead: Promise<void>;
 
 beforeEach(async () => {
   sent = [];
@@ -66,6 +68,7 @@ beforeEach(async () => {
   now = 0;
   items = ['bash-1', 'bash-2'];
   boot = BOOT;
+  levelRead = Promise.resolve();
   channel = {
     computerId: COMPUTER,
     async sendControl(_features, encode, parse) {
@@ -86,7 +89,10 @@ beforeEach(async () => {
     build: (input) => buildTurnRules(input),
     rules: () => home,
     channel: () => channel,
-    levelOf: async () => level,
+    levelOf: async () => {
+      await levelRead;
+      return level;
+    },
   });
   home = new HomeRules(
     {
@@ -123,6 +129,13 @@ async function turnEnds(
     marksOf: () => marks,
   })({ id: RUN, endingDetail } as TurnRun, { hostId: HOST, bootId });
   await new Promise((resolve) => setImmediate(resolve));
+}
+
+/** Hold each read of the agent's level from now, until the returned call lets it go. */
+function holdLevelRead(): () => void {
+  let go!: () => void;
+  levelRead = new Promise((resolve) => (go = resolve));
+  return go;
 }
 
 const lastPut = () => sent.filter((one) => one.op === 'rules.put').at(-1)!.copy!;
@@ -165,6 +178,39 @@ describe('a remote turn’s end (G13)', () => {
     expect(lastPut().rules.level).not.toEqual(
       sent.filter((one) => one.op === 'rules.put')[1]!.copy!.rules.level
     );
+  });
+
+  it('a level lowered while the turn ends reaches the background copy, never a turn’s copy again', async () => {
+    const read = holdLevelRead();
+    const changing = kept.agentChanged(AGENT);
+    await turnEnds();
+    expect(lastPut().phase).toBe('background');
+    const before = sent.length;
+    level = ASK;
+    read();
+    expect(await changing).toEqual([RUN]);
+    expect(sent.slice(before)).toEqual([
+      expect.objectContaining({
+        op: 'rules.put',
+        copy: expect.objectContaining({
+          phase: 'background',
+          backgroundWorkIds: ['bash-1', 'bash-2'],
+        }),
+      }),
+    ]);
+  });
+
+  it('a level lowered while a turn with no background work ends sends no copy after the drop', async () => {
+    items = [];
+    const read = holdLevelRead();
+    const changing = kept.agentChanged(AGENT);
+    await turnEnds();
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+    level = ASK;
+    read();
+    expect(await changing).toEqual([]);
+    expect(sent.at(-1)).toEqual({ op: 'rules.drop', runId: RUN });
+    expect(home.views.live(RUN)).toBeNull();
   });
 
   it('one item stopped re-signs it without that item, and the last stopped drops it (C10)', async () => {
