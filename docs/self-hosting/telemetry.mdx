@@ -209,7 +209,7 @@ Either one on its own is enough. When a kill switch is set, no channel sends any
 - stops the update checks: the one the `dorkos` command runs at start, the server's, which asks when it starts, then at most once an hour while it runs (sooner after a failed check), and the desktop app's;
 - is passed on to the agents: DorkOS passes `DO_NOT_TRACK=1`, `DISABLE_TELEMETRY=1`, and `DISABLE_ERROR_REPORTING=1` on to every Claude Code, Codex, and OpenCode agent it starts, and to every terminal it opens, so `claude` run there by hand gets them too. What each of those programs does with them is up to that program.
 
-On the Mac app, DorkOS reads these variables from your login shell, so setting them in your shell profile works there too. On Windows, set them as a user or system environment variable.
+On the Mac app, DorkOS reads these variables from your login shell, so setting them in your shell profile works there too. Until your shell answers, the app sends no usage data or crash reports and makes no automatic update checks. If the shell answers late, DorkOS's server still sends none until it next starts. On Windows, set them as a user or system environment variable.
 
 ### Requests that are not telemetry
 

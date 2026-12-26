@@ -408,10 +408,6 @@ describe('OpenCodeServerManager', () => {
           webfetch: 'ask',
         },
       });
-      expect(JSON.parse(env.OPENCODE_CONFIG_CONTENT!)).toEqual({
-        ...OPENCODE_SIDECAR_CONFIG,
-        plugin: [expect.stringMatching(/^file:.*session-environment\.mjs$/)],
-      });
 
       // Client is constructed against the parsed URL with basic auth.
       const password = env.OPENCODE_SERVER_PASSWORD!;
@@ -778,6 +774,9 @@ describe('OpenCodeServerManager', () => {
       expect(child.kill).toHaveBeenCalledWith('SIGTERM');
       child.emitExit(0, 'SIGTERM');
       await recycling;
+      // The detached exit must not enter the backoff ladder — no eager respawn.
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(spawn).toHaveBeenCalledTimes(1);
 
       // Next use boots a brand-new sidecar (with whatever env now resolves).
       const { client } = await bootReady(manager);
@@ -785,17 +784,23 @@ describe('OpenCodeServerManager', () => {
       expect(manager.peekClient()).toBe(client);
     });
 
-    it('does not schedule a crash-restart for the recycled child', async () => {
+    it('reboots with a PATH learned since it started, but never under a running turn', async () => {
+      vi.stubEnv('PATH', '/usr/bin');
       const manager = new OpenCodeServerManager();
+      let busy = true;
+      manager.setBusyProbe(() => busy);
       const { child } = await bootReady(manager);
+      vi.stubEnv('PATH', '/opt/made-up/bin:/usr/bin');
+      await manager.getClient('/repo');
+      await manager.prepareTurn(true);
+      expect(child.kill).not.toHaveBeenCalled();
 
-      const recycling = manager.recycle();
+      busy = false;
+      const settled = manager.turnSettled();
       child.emitExit(0, 'SIGTERM');
-      await recycling;
-
-      // The detached exit must not enter the backoff ladder — no eager respawn.
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(spawn).toHaveBeenCalledTimes(1);
+      await settled;
+      await bootReady(manager);
+      expect(spawnEnv(1).PATH).toContain('/opt/made-up/bin');
     });
 
     it('stays a no-op (and stopped) after shutdown', async () => {

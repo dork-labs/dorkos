@@ -1,12 +1,14 @@
+import { EventEmitter } from 'node:events';
 import { vi } from 'vitest';
+import { LOGIN_SHELL_PATH_MARKER } from '../../shared/login-shell-path';
 import { MockServerProcess, type SpawnOptions } from './server-child-mock';
 
 /**
  * Test double for `node:child_process`, mounted via
  * `vi.mock('node:child_process', () => import('./child-process-mock'))`.
  *
- * Covers the dev spawn path (`fork` under tsx) and the one-shot login-shell
- * probe (`spawnSync`, see `shell-path.ts`). Every forked child is recorded in
+ * Covers the dev spawn path (`fork` under tsx) and the question to the login
+ * shell (`spawn`, see `login-shell/probe.ts`). Every forked child is recorded in
  * {@link forkedChildren} in spawn order, so a test can drive the first child's
  * exit and then inspect the replacement a restart spawned.
  */
@@ -46,45 +48,66 @@ export const fork = vi.fn((entry: string, _args: string[], options: SpawnOptions
 });
 
 /**
- * What a synchronous child process reported, narrowed to what `shell-path.ts`
- * reads. `error` models a spawn that never ran (a missing shell) or one the
- * timeout killed; `signal` is set when it was killed.
+ * What a login shell prints when it exports `vars`: the marked `env -0` dump,
+ * with the noise an rc file makes around it.
  */
-export interface SpawnSyncResult {
-  status: number | null;
-  signal: NodeJS.Signals | null;
-  stdout: string;
-  stderr: string;
-  error?: Error;
+export function shellOutput(...vars: string[]): string {
+  const dump = vars.map((entry) => `${entry}\0`).join('');
+  return (
+    `nvm: using node v22.14.0\n${LOGIN_SHELL_PATH_MARKER}${dump}` +
+    `${LOGIN_SHELL_PATH_MARKER}\n(anaconda3) `
+  );
 }
+
+/** An ordinary shell that exports nothing a test cares about. */
+const PLAIN_SHELL = shellOutput('PATH=/usr/bin');
+
+/** What the next login shells do: print this, fail to start, or (`null`) hang. */
+let shellBehaviour: string | Error | null = PLAIN_SHELL;
 
 /**
- * Test double for `spawnSync`, used only by the login-shell PATH probe.
+ * Decide what every login shell started from now on does.
  *
- * The default models a shell that started and printed nothing — the branch
- * where the probe gives up and passes the inherited PATH through untouched.
- * That keeps every test that does not care about PATH resolution (the whole of
- * `server-process.test.ts`) on the behaviour it had before the probe existed;
- * tests that do care call `.mockReturnValue(...)` with a real payload.
+ * @param behaviour - What it prints before exiting, the error that kept it from
+ *   starting, or `null` for one that hangs.
  */
-/** The `spawnSync` options `shell-path.ts` passes, narrowed to what tests assert on. */
-export interface SpawnSyncOptions {
-  encoding?: string;
-  /** How long the child may run before it is killed. */
-  timeout?: number;
-  /** Signal used to kill it when the timeout fires. */
-  killSignal?: string;
-  stdio?: unknown;
+export function setLoginShell(behaviour: string | Error | null): void {
+  shellBehaviour = behaviour;
 }
 
-export const spawnSync = vi.fn(
-  (_command: string, _args: string[], _options: SpawnSyncOptions): SpawnSyncResult => ({
-    status: 0,
-    signal: null,
-    stdout: '',
-    stderr: '',
-  })
-);
+/** Every login shell that was started, in order; a test can answer a hung one. */
+export const loginShells: MockLoginShell[] = [];
+
+/** A login shell being asked for its environment (`main/login-shell/probe.ts`). */
+export class MockLoginShell extends EventEmitter {
+  readonly stdout = Object.assign(new EventEmitter(), {
+    setEncoding: vi.fn(),
+    destroy: vi.fn(),
+  });
+  readonly unref = vi.fn();
+  /** Past any real process id, so killing its group can never hit one. */
+  readonly pid = 999_999_999;
+
+  /** Print `stdout` and exit. */
+  answer(stdout: string): void {
+    this.stdout.emit('data', stdout);
+    this.emit('close', 0);
+  }
+}
+
+/** Test double for `spawn`, used only to ask the login shell. */
+export const spawn = vi.fn((_command: string, _args: string[], _options: unknown) => {
+  const shell = new MockLoginShell();
+  const behaviour = shellBehaviour;
+  loginShells.push(shell);
+  if (behaviour !== null) {
+    queueMicrotask(() => {
+      if (typeof behaviour === 'string') shell.answer(behaviour);
+      else shell.emit('error', behaviour);
+    });
+  }
+  return shell;
+});
 
 /**
  * Test double for `execFileSync`, used only by
@@ -106,6 +129,8 @@ export function resetChildProcessMock(): void {
   forkError = null;
   forkErrorIsPersistent = false;
   fork.mockClear();
-  spawnSync.mockReset();
+  loginShells.length = 0;
+  shellBehaviour = PLAIN_SHELL;
+  spawn.mockClear();
   execFileSync.mockClear();
 }

@@ -9,7 +9,12 @@ import { resolveDataDirectory } from './dork-home';
 import { SERVER_BIND_HOST } from '../shared/server-address';
 import { resolveServerCwd, type ServerWorkingDirectory } from './server-cwd';
 import { createStderrTail, type StderrTail } from './server-output';
-import { resolveChildPath, resolveChildTelemetryEnv } from './shell-path';
+import {
+  loginShellMessage,
+  resolveChildPath,
+  resolveChildSwitches,
+  whenLoginShellAnswers,
+} from './shell-path';
 import { startDesktopErrorReporting } from './error-reporting';
 
 /**
@@ -368,12 +373,13 @@ function buildServerEnv(
   // directories, which is why the packaged app could not find tools the same
   // machine's terminal finds instantly. See shell-path.ts; a no-op in dev.
   const childPath = resolveChildPath(launchEnv.PATH);
-  // A `DO_NOT_TRACK` set in the shell's rc files reaches the server too, the
-  // same way (DOR-4990). Only names this process does not already carry.
-  const telemetryEnv = resolveChildTelemetryEnv(launchEnv);
-  // The main process's own crash reports read consent with this same env, so
-  // a crash before this point is held, not sent (DOR-5012).
-  startDesktopErrorReporting(telemetryEnv);
+  // An off switch set in the shell's rc files reaches the server too, the
+  // same way (DOR-4990). Only names this process does not already carry. All
+  // on while the shell has not answered: until then, DorkOS sends nothing.
+  const offSwitches = resolveChildSwitches(launchEnv);
+  // The main process's own crash reports read consent with the shell's answer,
+  // so a crash before it is held, not sent (DOR-5012).
+  whenLoginShellAnswers(() => startDesktopErrorReporting(resolveChildSwitches(launchEnv)));
   // Dev only: tell the child which pid to watch so it can kill itself if the
   // shell dies without cleaning up (see server-entry.ts's exitWhenOrphaned).
   // It has to be handed down explicitly because the child cannot work it out
@@ -421,7 +427,7 @@ function buildServerEnv(
     ...(claudeCliPath ? { DORKOS_CLAUDE_CLI_PATH: claudeCliPath } : {}),
     ...(esbuildBinaryPath ? { ESBUILD_BINARY_PATH: esbuildBinaryPath } : {}),
     ...(childPath ? { PATH: childPath } : {}),
-    ...telemetryEnv,
+    ...offSwitches,
     // Where the cockpit opens, decided here because the server cannot work it
     // out for itself inside an app bundle (see server-cwd.ts). Packaged only:
     // in dev the server's own resolution already lands on the repo.
@@ -430,6 +436,30 @@ function buildServerEnv(
     // and inventing a value here would turn that default into a setting.
     ...(workingDirectory?.boundary ? { DORKOS_BOUNDARY: workingDirectory.boundary } : {}),
   };
+}
+
+/**
+ * Send a server that started before the login shell answered what the shell
+ * then said, so its next chat finds the person's tools. A shell that has
+ * already answered is in the environment the server started with.
+ *
+ * @param server - The server that was just started.
+ */
+function sendLateLoginShellAnswer(server: ServerChild): void {
+  let startedWithAnswer = true;
+  let running = true;
+  server.on('exit', () => {
+    running = false;
+  });
+  whenLoginShellAnswers(() => {
+    if (startedWithAnswer || !running) return;
+    try {
+      server.send(loginShellMessage(readDesktopEnv()));
+    } catch (err) {
+      log.warn('[server] Could not send the login shell PATH to the server.', err);
+    }
+  });
+  startedWithAnswer = false;
 }
 
 /**
@@ -480,7 +510,9 @@ export function spawnServer(port: number): ServerChild {
       cwd: workingDirectory?.cwd,
     });
     forwardOutputToLog(proc.stdout, proc.stderr, tail);
-    return wrapUtilityProcess(proc, tail);
+    const server = wrapUtilityProcess(proc, tail);
+    sendLateLoginShellAnswer(server);
+    return server;
   }
 
   // Dev mode: system Node via child_process.fork. The entry file is
