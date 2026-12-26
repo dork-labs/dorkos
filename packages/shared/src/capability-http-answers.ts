@@ -127,7 +127,9 @@ export interface HttpAnswerSurface {
   spanningParams?: readonly string[];
   /**
    * The input field that takes the whole JSON body, whatever its shape, so nothing in the body can
-   * fill a field the path or query fills. Absent from the input when no body was sent.
+   * fill a field the path or query fills. Absent from the input when no body was sent. The field's
+   * schema decides what reaches the handler: an open one (`z.unknown()`) lets it answer for a list
+   * or a wrong shape itself, and the definition's `httpBody` then says what the body should be.
    */
   bodyField?: string;
   /**

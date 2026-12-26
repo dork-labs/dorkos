@@ -464,6 +464,11 @@ export interface CapabilityDefinition<
    */
   roomAuthorAccess?: RoomAuthorAccess;
   /**
+   * With `http.bodyField`, the JSON body's schema for the API document, for a handler that checks
+   * the body itself (its field's own schema lets anything through). Only described, never enforced.
+   */
+  httpBody?: z.ZodType;
+  /**
    * The refusals this capability's HTTP route documents beyond the dispatcher's
    * standard ones, by status: what each means and, when the problem carries more
    * than the standard members, its schema (a stale save's file as it is now).

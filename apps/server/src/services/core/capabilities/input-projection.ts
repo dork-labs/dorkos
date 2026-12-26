@@ -3,13 +3,19 @@ import { z } from 'zod';
 import type { CapabilityDefinition } from './capability-definition.js';
 import { assertRefusalSentences } from './declarations/refusal-sentences.js';
 
+/** The object behind an input's outer preprocess pipes, or `undefined` when it is no object. */
+function inputObject(capability: CapabilityDefinition): z.ZodObject<z.ZodRawShape> | undefined {
+  let schema: z.core.$ZodType = capability.input;
+  while (schema instanceof z.ZodPipe) schema = schema.out;
+  return schema instanceof z.ZodObject ? schema : undefined;
+}
+
 /** Outer preprocess pipes validate at invocation; their output describes the public object. */
 export function capabilityInputObject(
   capability: CapabilityDefinition
 ): z.ZodObject<z.ZodRawShape> {
-  let schema: z.core.$ZodType = capability.input;
-  while (schema instanceof z.ZodPipe) schema = schema.out;
-  if (!(schema instanceof z.ZodObject))
+  const schema = inputObject(capability);
+  if (!schema)
     throw new Error(`Capability '${capability.id}' has no object input schema to project.`);
   return schema;
 }
@@ -86,8 +92,40 @@ function assertHttpInputReachable(capability: CapabilityDefinition): void {
 }
 
 /**
+ * Refuse a body field (`http.bodyField`) the API document could not describe truly: one the input
+ * does not have, or beside a field that no part of the request fills, since the body fills only
+ * that one. Refuse `httpBody` with no body field, which would describe nothing.
+ *
+ * @param capability - The capability being composed.
+ * @throws Naming what the declaration may not have.
+ */
+function assertBodyField(capability: CapabilityDefinition): void {
+  const http = capability.surfaces.http;
+  const field = http?.bodyField;
+  const fail = (why: string): never => {
+    throw new Error(`Capability registry: "${capability.id}" ${why}.`);
+  };
+  if (!http || field === undefined) {
+    if (capability.httpBody) fail('describes its body, so it takes it as a field (http.bodyField)');
+    return;
+  }
+  const shape = inputObject(capability)?.shape;
+  if (!shape) return;
+  if (!(field in shape)) fail(`takes its body as "${field}", which its input does not have`);
+  const carried = [...http.path.matchAll(/\{([^}]+)\}/g)].map(
+    ([, name]) => http.params?.[name!] ?? name!
+  );
+  const filled = new Set([field, ...carried, ...(http.query ?? [])]);
+  const unreachable = Object.keys(shape).filter((name) => !filled.has(name));
+  if (unreachable.length > 0) {
+    fail(`takes its body as "${field}", so no request can send ${unreachable.join(', ')}`);
+  }
+}
+
+/**
  * Refuse an HTTP surface that cannot be served as declared: its input must be
- * reachable ({@link assertHttpInputReachable}), and a person-only capability
+ * reachable ({@link assertHttpInputReachable}), its body field describable
+ * ({@link assertBodyField}), and a person-only capability
  * (`audience: 'person'`) may not declare an MCP surface. Every MCP caller is an
  * agent, so such a tool could only ever refuse; leaving it off MCP hides it
  * there instead. Its declared refusal sentences must be sendable as written
@@ -98,6 +136,7 @@ function assertHttpInputReachable(capability: CapabilityDefinition): void {
  */
 export function assertHttpSurface(capability: CapabilityDefinition): void {
   assertHttpInputReachable(capability);
+  assertBodyField(capability);
   assertRefusalSentences(capability);
   if (capability.surfaces.http?.audience === 'person' && capability.surfaces.mcp) {
     throw new Error(

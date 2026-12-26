@@ -9,7 +9,8 @@
  * definition, two documented doors: this path and the invoke endpoint), its
  * request schema comes from the capability's Zod `input` (each `{name}` path
  * segment as a path parameter, the remaining fields as query params for read
- * methods or a JSON body for write methods), and its response schema from the
+ * methods or a JSON body for write methods, which with `http.bodyField` is that
+ * one field's value), and its response schema from the
  * Zod `output`. Nothing is hand-mirrored: a
  * capability's own schemas go straight onto the registry, so the `Local*Schema`
  * documentation shapes in `openapi-registry.ts` have no counterpart here.
@@ -82,14 +83,31 @@ function domainTag(domain: string): string {
  * @param http - The capability's HTTP surface.
  * @param params - The path parameters, or `null` when the path has none.
  * @param rest - The input fields the path does not carry.
+ * @param httpBody - With `http.bodyField`, what the body should be, when the field's schema is open.
  * @returns The request config, or `undefined` when there is nothing to declare.
  */
 function projectRequest(
   http: HttpSurface,
   params: z.ZodObject<z.ZodRawShape> | null,
-  rest: z.ZodObject<z.ZodRawShape>
+  rest: z.ZodObject<z.ZodRawShape>,
+  httpBody?: z.ZodType
 ): RouteConfig['request'] {
   const request: NonNullable<RouteConfig['request']> = params ? { params } : {};
+  if (http.bodyField !== undefined) {
+    // The body is that one field's value, never an object that holds it.
+    const { [http.bodyField]: field, ...others } = rest.shape;
+    const schema = httpBody ?? (field as z.ZodType);
+    if (Object.keys(others).length > 0) request.query = z.object(others);
+    request.body = {
+      required: !(schema instanceof z.ZodOptional),
+      content: {
+        'application/json': {
+          schema: schema instanceof z.ZodOptional ? (schema.unwrap() as z.ZodType) : schema,
+        },
+      },
+    };
+    return request;
+  }
   const isWrite = httpReadsBody(http);
   const fields = Object.keys(rest.shape);
   const queryFields = http.query
@@ -225,7 +243,10 @@ export function registerCapabilitiesInOpenApi(
       http.path,
       http.params
     );
-    const request = withRequestFactHeaders(http, projectRequest(http, params, rest));
+    const request = withRequestFactHeaders(
+      http,
+      projectRequest(http, params, rest, capability.httpBody)
+    );
 
     registryDoc.registerPath({
       method: http.method,
