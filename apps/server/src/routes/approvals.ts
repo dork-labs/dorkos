@@ -157,6 +157,7 @@ import { operatorAudience } from '../services/notifications/notification-entitle
 import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { NETWORK_DENY_REASON_REFUSAL } from './session-answer-network.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import { withReaderAskLess } from './approval-ask-less.js';
 import { refusePaidRunAnswer } from './approval-spend-guard.js';
 import { deskGoesOnWithoutSheet, holdForStepUp } from './step-up-guard.js';
 import { cardDecisionEffect } from '../services/core/approvals/model/runtime-tool-asks.js';
@@ -523,7 +524,8 @@ export function createApprovalsRoutes(
       // §6.2), so every card this read builds carries its project.
       read: async () => {
         await projectsOfFolders(approvals.pendingFolders());
-        // Names in a card's reason, only for a reader the live event sends them to.
+        // Names in a card's reason, and what it may offer, only for a reader the live event sends
+        // names to.
         return approvals.listPending(operatorAudience(readCallerPrincipal(facts)));
       },
       keyOf: (card) => oldestFirstKey([card.requestedAt, card.approvalId]),
@@ -537,7 +539,8 @@ export function createApprovalsRoutes(
           !deskGoesOnWithoutSheet(facts);
         const hint = from ?? (deskConfirms ? 'this computer' : undefined);
         const stepUp = !isAtThisComputer(facts) || deskConfirms;
-        return { ...card, answerNeedsStepUp: stepUp, ...(hint ? { answeringFrom: hint } : {}) };
+        const shown = withReaderAskLess(card, facts);
+        return { ...shown, answerNeedsStepUp: stepUp, ...(hint ? { answeringFrom: hint } : {}) };
       },
     });
   });

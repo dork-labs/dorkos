@@ -25,7 +25,7 @@ import {
   PresetPicker,
   TrustedSourcesSection,
 } from '@/layers/features/permissions';
-import { useSettingsDeepLink } from '@/layers/shared/model';
+import { useDeepLinkScroll, useSettingsDeepLink } from '@/layers/shared/model';
 import { Button, FieldCard, FieldCardContent } from '@/layers/shared/ui';
 import { useTrustStopWrites } from '../../model/use-trust-stop-writes';
 
@@ -59,7 +59,10 @@ function FilesAndCommandsSetting() {
 /** Settings → Permissions. */
 export function PermissionsTab() {
   const navigate = useNavigate();
-  const { close } = useSettingsDeepLink();
+  const { close, section } = useSettingsDeepLink();
+  // `trusted-sources`, or `trusted-sources:<account>` from a card that read one account.
+  const [anchor = null, account] = section?.split(/:(.*)/s) ?? [];
+  useDeepLinkScroll(anchor);
 
   return (
     <div className="space-y-6">
@@ -86,7 +89,9 @@ export function PermissionsTab() {
         </FieldCard>
       </section>
 
-      <TrustedSourcesSection />
+      <TrustedSourcesSection
+        accountId={anchor === 'trusted-sources' && account ? account : undefined}
+      />
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">{OWNER_MADE_SECTION_TITLE}</h3>

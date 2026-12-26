@@ -16,7 +16,7 @@ import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { cannotAllowCard, incompletePackageLabel } from './approval-completeness.js';
 import { isAlwaysOffered } from './always-offered.js';
 import { withMarketplaceSummary, withServiceAction } from './approval-storable.js';
-import { withMarkReason } from './model/stored-mark-reason.js';
+import { withAskLess, withMarkReason, type MarkOffersNow } from './model/stored-mark-reason.js';
 import { extensionSourcePhrase } from './approval-summary.js';
 import { approvalStepUpHash } from './model/approval-step-up-binding.js';
 import { requestCodeForHash } from '../request-code/request-code.js';
@@ -81,7 +81,17 @@ export interface ApprovalCardLookups {
    * longer linked. Never a name the computer reports about itself.
    */
   computerNameOf?: (hostRef: string) => string | undefined;
+  /** What a card the turn's outside text raised may offer now; without it, cards offer nothing. */
+  markOffersNow?: MarkOffersNow;
 }
+
+/**
+ * Who a card is built for, by what its reason may carry: `false`, the kinds of place alone;
+ * `'live-event'`, the names too, on the one payload every window of the person's gets; `true`,
+ * the person's own read, which also gets what the card may offer, since that read alone knows the
+ * device it answers.
+ */
+type MarkReader = boolean | 'live-event';
 
 /** What a card reads live, beside its stored row. */
 export interface ApprovalCardContext {
@@ -109,17 +119,16 @@ function subjectOfRow(row: ApprovalRow): { subject?: PendingApproval['subject'] 
  * Project a stored row into the app-facing shape. Never includes the hash.
  *
  * @param row - The stored approval.
- * @param markNames - Whether this reader may have the names in the card's reason
- *   (`model/stored-mark-reason.ts`); the kinds alone otherwise.
+ * @param markReader - What this reader may have of the card's reason; see {@link MarkReader}.
  * @param context - What the card reads live; see {@link ApprovalCardContext}.
  */
 export function toPendingApproval(
   row: ApprovalRow,
-  markNames: boolean,
+  markReader: MarkReader,
   context: ApprovalCardContext = {}
 ): PendingApproval {
   const { roomId, suggestAlways, lookups = {} } = context;
-  const { describeCapability, projectForFolder, computerNameOf } = lookups;
+  const { describeCapability, projectForFolder, computerNameOf, markOffersNow } = lookups;
   // Read live from the capability, like the source: a badge that says what a
   // yes does, for the cards that name one (DOR-3359).
   const consequence = describeCapability?.(row.capabilityId)?.consequence;
@@ -175,7 +184,8 @@ export function toPendingApproval(
     // without one would be a clause nothing renders.
     ...(row.otherArguments && row.subjectLabel ? { otherArguments: row.otherArguments } : {}),
     ...withServiceAction(row.serviceAction),
-    ...withMarkReason(row, markNames),
+    ...withMarkReason(row, markReader !== false),
+    ...(markReader === true ? withAskLess(row, markOffersNow) : {}),
     ...withMarketplaceSummary(row.marketplaceSummary),
     // The raw path stays off the wire (see `requestedByPath`'s own comment); what
     // goes out is the one bit a surface needs, which is whether there is one.

@@ -120,6 +120,13 @@ export interface CallPermission extends ResolvedPermission {
   forOutsideWords?: true;
   /** With `forOutsideWords`, for a change to team work: which rule asked, for the card's words. */
   teamWriteWhy?: TeamWriteWhy;
+  /**
+   * Set with `forOutsideWords` when the mark is the only reason the call asks: unmarked, it would
+   * have run. It says which kind of gate asked, as this call was decided: `kept`, one the Outside
+   * text switch never lifts, or `switch`, one that follows it. For what the card may offer
+   * (spec `fewer-asks` §8.4); no gate reads it.
+   */
+  markAlone?: 'kept' | 'switch';
 }
 
 /**
@@ -446,6 +453,7 @@ export async function resolveCallPermission(
   const kept =
     request.outward !== false || turnHasNobodyToAsk(request.sessionId ?? principalTurn?.sessionId);
   const marked = markedBy(kept ? keptGateHolds : (s, a) => turnReadOutsideWords(s, a));
+  const markAlone = kept ? 'kept' : 'switch';
   // A chat set to Full autonomy asks nobody anything (DOR-3394): its mark holds nothing here.
   // Only a named chat can say it is set to Full; a caller with none keeps the mark's holds.
   const full =
@@ -537,6 +545,8 @@ export async function resolveCallPermission(
         source: 'always-asks',
         layer: 'floor',
         forOutsideWords: true,
+        // Unmarked, the tier alone decides, and it lets an `act` call run.
+        ...(action.tier === 'act' ? { markAlone } : {}),
       };
     }
     // No area: the tier decides, and an `act` call runs unasked (`execute_write`), with one line.
@@ -648,11 +658,10 @@ export async function resolveCallPermission(
   const resolved = decide(strangerTurn, heldWhenMarked);
   // The mark asked: it holds this action, or, with the turn unmarked, the call would have run (a
   // destructive action the settings allow).
-  if (
-    resolved.state === 'ask' &&
-    (heldWhenMarked || (strangerTurn && decide(false, false).state === 'allowed'))
-  ) {
+  const runsUnmarked = resolved.state === 'ask' && decide(false, false).state === 'allowed';
+  if (resolved.state === 'ask' && (heldWhenMarked || (strangerTurn && runsUnmarked))) {
     resolved.forOutsideWords = true;
+    if (runsUnmarked) resolved.markAlone = markAlone;
   }
   if (resolved.state === 'ask' && action.permissionDirectionForInput?.(request.input) === 'narrow')
     resolved.state = 'allowed';

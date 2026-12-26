@@ -7,7 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const electron = vi.hoisted(() => {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
-  const windows: Array<{ webContents: { id: number }; close: () => void }> = [];
+  const windows: Array<{
+    webContents: { id: number };
+    close: () => void;
+    contentSize: [number, number];
+    needs: (height: number) => void;
+  }> = [];
   return { handlers, windows };
 });
 
@@ -17,14 +22,18 @@ vi.mock('electron', () => {
   class BrowserWindow {
     webContents: {
       id: number;
-      on: () => void;
+      on: (name: string, listener: (event: unknown, size: { height: number }) => void) => void;
       setWindowOpenHandler: () => void;
     };
+    contentSize: [number, number] = [420, 308];
+    needs: (height: number) => void = () => undefined;
     private closedListeners: Array<() => void> = [];
     constructor() {
       this.webContents = {
         id: nextId++,
-        on: () => undefined,
+        on: (name, listener) => {
+          if (name === 'preferred-size-changed') this.needs = (height) => listener({}, { height });
+        },
         setWindowOpenHandler: () => undefined,
       };
       electron.windows.push(this);
@@ -36,6 +45,15 @@ vi.mock('electron', () => {
       return Promise.resolve();
     }
     show() {}
+    getBounds() {
+      return {};
+    }
+    getContentSize() {
+      return this.contentSize;
+    }
+    setContentSize(width: number, height: number) {
+      this.contentSize = [width, height];
+    }
     close() {
       for (const listener of this.closedListeners) listener();
     }
@@ -45,6 +63,7 @@ vi.mock('electron', () => {
   }
   return {
     BrowserWindow,
+    screen: { getDisplayMatching: () => ({ workArea: { height: 700 } }) },
     ipcMain: {
       handle: (channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) =>
         electron.handlers.set(channel, handler),
@@ -155,6 +174,18 @@ describe('the step-up window handlers', () => {
     expect(fetch.mock.calls.some(([, init]) => (init as RequestInit).method === 'POST')).toBe(
       false
     );
+  });
+
+  it('grows to fit what it says, and never shrinks while the person types', () => {
+    void handler(STEP_UP_CONFIRM_CHANNEL)(eventFrom({ id: 1 }), ID);
+    const window = electron.windows[0]!;
+    window.needs(444);
+    expect(window.contentSize).toEqual([420, 444]);
+    window.needs(292);
+    expect(window.contentSize).toEqual([420, 444]);
+    // Never taller than the screen: past that the window scrolls.
+    window.needs(2000);
+    expect(window.contentSize).toEqual([420, 660]);
   });
 
   it('a window that closed takes no more submits', async () => {
