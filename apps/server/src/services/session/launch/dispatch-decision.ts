@@ -52,7 +52,9 @@ export interface DispatchSendChecks {
  * returned stream replays the event already pulled and continues the same
  * generator; a throw surfaces from it exactly as from the runtime's own stream.
  * Closed before it was ever read, it ends the runtime's stream too: `proceed()`'s
- * promise rejects, so a runtime waiting on it stops without sending the words.
+ * promise rejects, so a runtime waiting on it stops without sending the words. The
+ * close resolves once that runtime is done, so the chat's next turn never meets a
+ * process this one was still replacing.
  *
  * @param start - Calls the runtime with the handshake
  * @param timeoutMs - Bound on waiting for an answer
@@ -110,16 +112,7 @@ export async function awaitDispatchDecision(
     (result) => result.done === true,
     () => false
   );
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    decided,
-    firstSettled,
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, timeoutMs);
-      timer.unref?.();
-    }),
-  ]);
-  clearTimeout(timer);
+  await settledWithin(Promise.race([decided, firstSettled]), timeoutMs);
   settled = true;
   if (held !== undefined) {
     // The runtime ends its stream after holding; let it finish.
@@ -139,22 +132,34 @@ export async function awaitDispatchDecision(
       read();
       return events.next();
     },
-    return: () => {
+    return: async () => {
       if (opened) return events.return(undefined);
       opened = true;
       drop(new TurnDroppedError());
-      first.catch(() => undefined);
       // Not awaited: it waits behind the first event of a runtime that never answered.
       void generator.return(undefined).catch(() => undefined);
+      // One that did answer may still be closing its old process, so its end is waited for.
+      if (proceeded) await settledWithin(firstSettled, timeoutMs);
       return events.return(undefined);
     },
   };
   // Stopped while the runtime got ready. Only one that waits on `proceed()` surely sent nothing.
   if (proceeded && stopAsked?.() === true) {
-    void iterator.return!();
+    await iterator.return!();
     return { stopped: true };
   }
   return { stream: { [Symbol.asyncIterator]: () => iterator } };
+}
+
+/** Wait for `work`, which never rejects, but no longer than `ms`. */
+async function settledWithin(work: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const bound = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+    timer.unref?.();
+  });
+  await Promise.race([work, bound]);
+  clearTimeout(timer);
 }
 
 /** What the person in the chat reads when a turn's start could not be recorded. */
@@ -202,15 +207,20 @@ export function startGate(
       ...logError(err),
     });
   };
-  const close = (): void => {
-    void Promise.resolve(events.return?.()).catch(() => undefined);
+  const close = async (): Promise<void> => {
+    try {
+      await events.return?.();
+    } catch {
+      // The turn is over either way.
+    }
   };
   async function* gated(): AsyncGenerator<StreamEvent> {
     if (failure === undefined) {
       yield* { [Symbol.asyncIterator]: () => events };
       return;
     }
-    close();
+    // Waited for: the chat's next turn may start as soon as this one ends.
+    await close();
     yield* turnNotStarted(sessionId, 'start-not-recorded', START_NOT_RECORDED, failure);
   }
   return {
@@ -232,6 +242,6 @@ export function startGate(
       refuse(err);
       return true;
     },
-    close,
+    close: () => void close(),
   };
 }

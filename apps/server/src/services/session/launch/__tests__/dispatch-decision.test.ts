@@ -12,6 +12,9 @@ const waitingOn: QueuedWaitingOn = {
 };
 const done = { type: 'done', data: {} } as StreamEvent;
 
+/** A runtime closing the process its turn was replacing. */
+const closing = () => new Promise((resolve) => setTimeout(resolve, 20));
+
 /** Drain a stream into an array. */
 async function drain(stream: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> {
   const out: StreamEvent[] = [];
@@ -99,6 +102,7 @@ describe('awaitDispatchDecision (DOR-2065)', () => {
           sent = true;
           yield done;
         } finally {
+          await closing();
           ended();
         }
       },
@@ -107,7 +111,8 @@ describe('awaitDispatchDecision (DOR-2065)', () => {
       () => stopped
     );
     expect(decision).toEqual({ stopped: true });
-    await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce());
+    // Answered only once the runtime is done, so the next turn never meets what it was closing.
+    expect(ended).toHaveBeenCalledOnce();
     expect(sent).toBe(false);
   });
 
@@ -120,12 +125,13 @@ describe('awaitDispatchDecision (DOR-2065)', () => {
         sent = true;
         yield done;
       } finally {
+        await closing();
         ended();
       }
     });
     const { stream } = decision as { stream: AsyncIterable<StreamEvent> };
     await stream[Symbol.asyncIterator]().return!();
-    await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce());
+    expect(ended).toHaveBeenCalledOnce();
     expect(sent).toBe(false);
     expect(await drain(stream)).toEqual([]);
   });
