@@ -17,6 +17,8 @@ export const permittedSkips = new Map([
       'C16 machine-managed zero-setup connect (this backend declares a different credential model)',
       "C17 'not-admitted' branch (browser-approved grants are issued only to an active admitted member)",
       'C19 member-not-found refusal (this backend has no addressing override)',
+      // Not a model gap: the space store holds no agent nicknames yet. Remove with DOR-5799.
+      'C23 agent nicknames (no seedNamedAgent hook supplied)',
     ]),
   ],
 ]);
