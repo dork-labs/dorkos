@@ -84,7 +84,7 @@ const refusals = ownRefusals({
 
 /** The refusal that names the mini app as its own manifest does. */
 const NOT_SET_UP = 'PROJECT_SETTINGS_NOT_SET_UP';
-const NotSetUpSchema = z.object({ appName: z.string().min(1).max(500) });
+const NotSetUpSchema = z.object({ appName: z.string().min(1) });
 
 /** Read that refusal back for the mount (`httpErrors.rebuilds`). */
 function notSetUp(payload: unknown): RebuiltRefusal | undefined {

@@ -3,9 +3,10 @@
  * `POST /api/session-locations` (DOR-4978, once a hand route): the id a link can carry in place
  * of the folder's path. A folder saved before answers its own id again, so a repeat adds nothing.
  *
- * Only a person may: the first-Send bar (`routes/session-person-birth.ts`) is asked before
- * anything else, the body included, on the path and by id alike, and a call that carries no such
- * answer (in-process, an agent computer) is refused. No MCP tool.
+ * Only a person may: the first-Send bar (`routes/session-person-birth.ts`) is asked before the
+ * folder is checked, on the path and by id alike, and a call that carries no such answer
+ * (in-process, an agent computer) is refused. Two refusals come from the mount before it: a body
+ * that is no object, and a revoked agent. No MCP tool.
  *
  * Reading one back and starting a chat in one stay hand routes (`routes/session-locations.ts`).
  *
@@ -120,7 +121,10 @@ const saveSessionLocationCapability = defineCapability({
   areaNote: 'a person’s own saved chat folder, which no agent may choose',
   network: 'handler-rules',
   input: z
-    .object({ cwd: z.unknown().describe('The folder’s full path, as text.') })
+    .object({
+      // Optional here only: a caller the bar refuses hears that, never that the folder is missing.
+      cwd: z.unknown().optional().describe('Required: the folder’s full path, as text.'),
+    })
     .catchall(z.unknown()),
   output: z.object({ id: z.uuid().describe('The saved folder’s id.') }),
   httpErrors: {

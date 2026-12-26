@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): approving mini apps, their project settings and saved data, and saving a chat folder move onto the capability mount'
+  - 'fix(api): saving a chat folder asks who is calling before it says the folder is missing'
 ---
 
 ### Changed

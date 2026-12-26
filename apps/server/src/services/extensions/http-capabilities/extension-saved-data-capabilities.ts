@@ -28,6 +28,7 @@ import {
   ownRefusals,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
+import { logUnexpectedFailure, UNEXPECTED_FAILURE } from '../../../lib/http/unexpected-failure.js';
 import { logger } from '../../../lib/logger.js';
 import {
   PREFS_FILENAME,
@@ -121,6 +122,7 @@ const getDataCapability = defineCapability({
 });
 
 const prefsRefusals = ownRefusals({
+  ...UNEXPECTED_FAILURE,
   EXTENSION_PREFS_NOT_FOUND: {
     status: 404,
     code: 'not_found',
@@ -151,10 +153,17 @@ const getPrefsCapability = defineCapability({
     },
   },
   invoke: async (deps, { id }, context) => {
-    const { manager, dorkHome, getCwd } = placesOf(await readyExtensionPersonDeps(deps));
-    const dir = resolveExtensionDataDir(id, manager, dorkHome, getCwd);
-    if (!dir) throw prefsRefusals.refuse('EXTENSION_PREFS_NOT_FOUND');
-    return savedJson(path.join(dir, PREFS_FILENAME), context);
+    const ready = await readyExtensionPersonDeps(deps);
+    try {
+      const { manager, dorkHome, getCwd } = placesOf(ready);
+      const dir = resolveExtensionDataDir(id, manager, dorkHome, getCwd);
+      if (!dir) throw prefsRefusals.refuse('EXTENSION_PREFS_NOT_FOUND');
+      return await savedJson(path.join(dir, PREFS_FILENAME), context);
+    } catch (error) {
+      if (error instanceof CapabilityToolError) throw error;
+      logUnexpectedFailure('extensions.get_prefs', error);
+      throw prefsRefusals.refuse('UNEXPECTED_FAILURE');
+    }
   },
 });
 

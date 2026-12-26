@@ -36,6 +36,8 @@ let home: string;
 let digest: string;
 let root: string;
 let via: 'lan' | 'own-tunnel' | undefined;
+let sessionId: string | undefined;
+let broken: boolean;
 const approveToRun = vi.fn();
 const emit = vi.fn(async (_entry: Record<string, unknown>) => {});
 
@@ -73,6 +75,8 @@ beforeEach(() => {
   digest = 'digest-1';
   root = '/made-up/project';
   via = undefined;
+  sessionId = 'made-up';
+  broken = false;
   emit.mockClear();
   resetHeldStepUpsForTests();
   const record = () => ({
@@ -85,7 +89,10 @@ beforeEach(() => {
   });
   approveToRun.mockReset().mockImplementation(async () => record());
   const manager = {
-    get: (id: string) => (id === 'my-ext' ? record() : undefined),
+    get: (id: string) => {
+      if (broken) throw new Error('made-up-raw-marker');
+      return id === 'my-ext' ? record() : undefined;
+    },
     approveToRun,
     trustOfferFor: () => null,
   } as unknown as Partial<ExtensionManager>;
@@ -106,7 +113,11 @@ beforeEach(() => {
       {
         before: async (c, next) => {
           if (via) markIngress(c.env.incoming, via);
-          c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 'made-up' });
+          c.set('user', {
+            userId: 'owner',
+            credential: 'cookie',
+            ...(sessionId ? { sessionId } : {}),
+          } as never);
           await next();
         },
       }
@@ -142,7 +153,31 @@ describe('every door', () => {
   );
 });
 
+describe('from another device with no signed-in session', () => {
+  it.each([...DOORS.approve, ...DOORS.settings])(
+    'holds nothing on %s %s and asks for a sign-in',
+    async (...door) => {
+      via = 'own-tunnel';
+      sessionId = undefined;
+      setTestOwner('owner');
+      const refused = await call(door);
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({
+        code: 'person_only',
+        detail: 'Sign in to DorkOS to decide an approval.',
+      });
+      expect(approveToRun).not.toHaveBeenCalled();
+      expect(savedSettings()).toBe(false);
+    }
+  );
+});
+
 describe('a yes to its code', () => {
+  it.each(DOORS.approve)('runs at once on %s %s while no owner exists', async (...door) => {
+    expect((await call(door)).status).toBe(200);
+    expect(approveToRun).toHaveBeenCalledTimes(1);
+  });
+
   it.each(DOORS.approve)('waits for the person on %s %s, then runs as them', async (...door) => {
     setTestOwner('owner');
     const held = await call(door);
@@ -196,6 +231,16 @@ describe('its settings for one project', () => {
 });
 
 describe('what it saved', () => {
+  it.each([
+    ['data', 'Couldn’t read the extension’s data. Try again.'],
+    ['prefs', 'DorkOS hit an error. It’s in the server log.'],
+  ])('answers a failure reading %s in its own words', async (file, detail) => {
+    broken = true;
+    const failed = await request(target.server).get(`/api/extensions/my-ext/${file}`);
+    expect(failed.status).toBe(500);
+    expect(failed.body).toMatchObject({ code: 'internal_error', detail });
+  });
+
   it.each(['data', 'prefs'])('reads %s on both doors', async (file) => {
     const byId = () =>
       request(target.server)

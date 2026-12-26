@@ -147,7 +147,7 @@ describe('POST /api/extensions/approve-set, part-way', () => {
     expect(response.headers['content-type']).toBe('application/problem+json');
     expect(response.body).toMatchObject({
       code: 'not_from_network',
-      // The network list's own sentence, which the server's front gate answers first too.
+      // The mount's own sentence. On the full server the path's network list answers before it.
       detail: NETWORK_ACTION_REFUSAL,
     });
     expect(approveExtensionSet).not.toHaveBeenCalled();
@@ -194,6 +194,23 @@ describe('POST /api/extensions/approve-set, part-way', () => {
       }
     }
   );
+
+  it('by id, refuses an agent and holds a person, as the path does', async () => {
+    vi.mocked(approveExtensionSet).mockClear();
+    mountDesk(vi.fn(), { userId: 'owner', sessionId: 'desk' });
+    setTestOwner('owner');
+    const byId = () =>
+      request(target.server).post('/api/capabilities/extensions.approve_set/invoke');
+    try {
+      const agent = await byId().set('x-dorkos-agent', 'made-up-agent').send(BODY);
+      expect(agent.status).toBe(403);
+      expect(agent.body.code).toBe('person_only');
+      expect((await byId().send(BODY)).status).toBe(428);
+      expect(approveExtensionSet).not.toHaveBeenCalled();
+    } finally {
+      setTestOwner(null);
+    }
+  });
 
   it('refuses a remote multi-member batch before any member is applied', async () => {
     vi.mocked(approveExtensionSet).mockClear();

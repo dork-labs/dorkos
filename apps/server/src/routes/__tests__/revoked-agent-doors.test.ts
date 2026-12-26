@@ -29,6 +29,7 @@ import {
   chatWindowDomain,
   setChatWindowControl,
 } from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
 import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
 import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
@@ -66,6 +67,9 @@ const server = listeningServer(
         portCheckDeps: { probe: ran, personalComputer: () => true },
       }),
       capabilityGroup(chatWindowDomain),
+      capabilityGroup(sessionLocationDomain, {
+        sessionLocationDeps: { store: { findByCwd: ran, countFor: ran, save: ran } },
+      }),
       capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
       // Two reads the hand routes answered whoever asked (DOR-4978): they still do.
       capabilityGroup(harnessStatusDomain, {
@@ -115,6 +119,7 @@ describe('a revoked agent on the moved doors', () => {
     ],
     ['delete', '/api/terminal/t-1', {}],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
+    ['post', '/api/session-locations', { cwd: '/nowhere' }],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
     expect(res.status).toBe(403);

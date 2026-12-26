@@ -224,6 +224,16 @@ describe('opaque session locations', () => {
       expect(db.select().from(sessionLocations).all()).toHaveLength(0);
     });
 
+    it.each(both)('asks who is calling before a missing folder on %s', async (door) => {
+      const app = doors(sessionLocationStore(db));
+      const agent = await request(app).post(door).set('x-dorkos-agent', 'a').send({});
+      expect(agent.status).toBe(403);
+      // A body that is no object never reaches the capability, whoever sent it.
+      const list = await request(app).post(door).set('x-dorkos-agent', 'a').send([]);
+      expect(list.status).toBe(400);
+      expect(list.body.detail).toBe('Choose a valid chat folder.');
+    });
+
     it.each(both)('refuses a body it cannot read on %s', async (door) => {
       const app = doors(sessionLocationStore(db));
       for (const body of [{}, { cwd: '' }, { cwd: 7 }, { cwd: root, extra: 1 }]) {

@@ -302,7 +302,7 @@ const setRefusals = ownRefusals({
 
 /** The refusal that names the member and plugin the request sent, as the set's check words it. */
 const NOT_IN_SET = 'APPROVE_SET_NOT_INSTALLED_BY';
-const NotInSetSchema = z.object({ notInSet: z.string().min(1).max(4000) });
+const NotInSetSchema = z.object({ notInSet: z.string().min(1) });
 
 /** Read that refusal back for the mount (`httpErrors.rebuilds`). */
 function notInSet(payload: unknown): RebuiltRefusal | undefined {
