@@ -8,8 +8,9 @@
  * token is refused `person_only`, before the body is read, so a caller that may not do this at all
  * gets one answer whatever it sent. With login on somebody has to be signed in, and an API key
  * counts on the REST path, as it did on the hand routes: the cookie bar would lock out a person's
- * own terminal (DOR-502). By id a key is refused. The central network list refuses both from the
- * network, and they declare no network mode.
+ * own terminal (DOR-502). By id every key is refused, whatever its level: `KEY_WRITES`
+ * (`lib/program-reach/key-writes.ts`) answers `person` for both. The central network list refuses
+ * both from the network, and they declare no network mode.
  *
  * If either is ever given to agents it is `act`, never `destructive`: an approval card in front of
  * every routine re-sync is the harm DOR-504 and DOR-506 refused twice. The card that matters is on

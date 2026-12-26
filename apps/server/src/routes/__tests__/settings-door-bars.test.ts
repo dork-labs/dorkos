@@ -3,8 +3,9 @@
  * every kind of caller, on each door's REST path, gets the status, code and sentence its hand route
  * answered, pinned in `__snapshots__/settings-door-bars.json`; and `/invoke` answers the same, but
  * for the reads' callers `expectParity` names. An API key signed in as the owner may use the two
- * agent-file writes on their paths only: by id each is refused to a key. The network's row for
- * those two is the mount's own refusal; the app's network list refuses it in front of both.
+ * agent-file writes on their paths only: by id each is refused to every key, the command line's
+ * saved one included. The network's row for those two is the mount's own refusal; the app's
+ * network list refuses it in front of both.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,7 +15,9 @@ import {
   type Answer,
   type HandRoute,
 } from './bar-parity-harness.js';
+import { installPrograms } from '../../lib/program-reach/__tests__/program-fixture.js';
 import { KEY_PERSON_ONLY_SENTENCE } from '../../lib/program-reach/key-writes.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { ownerFactorsDomain } from '../../services/core/auth/factors/owner-factors-capability.js';
 import { harnessWriteDomain } from '../../services/core/runtime-doors/settings/harness-write-capabilities.js';
 import { instructionsViewDomain } from '../../services/core/runtime-doors/settings/instructions-view-capabilities.js';
@@ -79,6 +82,28 @@ describe.each(DOORS)('%s', (id, domain, method, url, routes) => {
     }
     expectParity(who, hand, { hand: rest, rest, invoke });
   });
+
+  it.each(['a verified key, login on', 'a verified key, login off'] as const)(
+    'refuses the command line’s saved key by id, with its own chats: %s',
+    async (kind) => {
+      const who = CALLERS[kind]!;
+      const keyId = who.user!.credentialId!;
+      installPrograms([{ id: keyId, row: { reach: 'own' } }], [], keyId);
+      try {
+        const { invoke } = await harness.ask(who, id, hand);
+        expect(invoke).not.toBe('past the bar');
+        if (KEYS_ON_THE_PATH_ONLY.has(id)) {
+          expect(invoke).toEqual({
+            status: 403,
+            code: 'person_only',
+            detail: KEY_PERSON_ONLY_SENTENCE,
+          });
+        }
+      } finally {
+        installProgramReach(null);
+      }
+    }
+  );
 });
 
 it('answers each caller on the REST path as the hand route did', async () => {
