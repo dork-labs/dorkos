@@ -39,16 +39,13 @@ export type { LaunchFolders } from './session-folders.js';
  * types (they ride the `queue_update` event and the message routes), and a
  * second hand-written copy of a union is exactly how the two drift apart.
  */
-export type {
-  MessageDisposition,
-  DispositionDowngradeReason,
-  MessageDeliveryOutcome,
-  QueuedMessage,
-} from './types.js';
+export type { MessageDisposition, DispositionDowngradeReason } from './types.js';
+export type { MessageDeliveryOutcome, QueuedMessage } from './types.js';
 
 /**
  * The stop vocabulary of the runtime contract, re-exported here for the same
- * reason the delivery one is: one module holds the whole contract.
+ * reason the delivery one is: an adapter reads its whole contract from one
+ * module.
  *
  * Defined once as Zod in `schemas.js` — the receipt is a wire type as well as a
  * contract type (it rides the interrupt and stop-task routes).
