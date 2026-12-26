@@ -37,6 +37,7 @@ covers:
   - 'refactor(api): the API document names every status a capability declares'
   - 'refactor(api): a guarded chat route matches no body to its path'
   - "refactor(api): a person's own call may leave no audit row where it is listed"
+  - 'refactor(api): a guarded chat action runs only where its guard ran'
 ---
 
 ### Changed

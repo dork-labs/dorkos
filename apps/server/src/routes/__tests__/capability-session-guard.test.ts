@@ -42,13 +42,31 @@ const open = probe(
   Input
 );
 
+/** The same guard, on an action that takes one call a minute. */
+const limited = probe(
+  'probe.limited',
+  {
+    ...surface,
+    path: '/api/probe-limited/{chat}/canvas',
+    rateLimit: {
+      windowMs: 60_000,
+      limit: 1,
+      headers: 'standard',
+      detail: 'Too many tests. Wait a minute, then try again.',
+    },
+  },
+  run,
+  Input
+);
+
 const hand = new Hono<ApiEnv>();
 hand.use('/:id/*', guardSessionParam);
 hand.post('/:id/canvas', (c) => c.json({ ran: 0 }));
 
+let registry: ReturnType<typeof composeRegistry>;
 const install = roomAuthorInstall(() => {
-  const capabilities = [guarded, open];
-  const registry = composeRegistry([{ name: 'probe', capabilities }], { logger: noopLogger });
+  const capabilities = [guarded, open, limited];
+  registry = composeRegistry([{ name: 'probe', capabilities }], { logger: noopLogger });
   return [
     { path: '/', routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }) },
     { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
@@ -69,11 +87,8 @@ beforeEach(() => {
 });
 afterEach(() => resetSessionVisibility());
 
-/** The network may write to none of these made-up actions, so only a withheld chat answers it. */
-const KINDS = CALLER_KINDS.filter((kind) => kind !== 'network');
-
 describe('http.sessionReadGuard', () => {
-  it.each(KINDS.flatMap((kind) => [PRIVATE, WORK, RESERVED].map((id) => ({ kind, id }))))(
+  it.each(CALLER_KINDS.flatMap((kind) => [PRIVATE, WORK, RESERVED].map((id) => ({ kind, id }))))(
     '$kind, chat $id: withheld exactly when the hand guard withholds it',
     async ({ kind, id }) => {
       const want = await install.as(kind, 'post', `/api/hand/${id}/canvas`).send({});
@@ -84,6 +99,15 @@ describe('http.sessionReadGuard', () => {
       if (want.status === 404) expect(ran).toBe(0);
     }
   );
+
+  it('withholds a chat still being set up from the owner too, and no other chat', async () => {
+    const statuses = [];
+    for (const id of [RESERVED, PRIVATE, WORK]) {
+      statuses.push((await byPath('person, login on', id)).status);
+      statuses.push((await byId('person, login on', { sessionId: id, title: 'x' })).status);
+    }
+    expect(statuses).toEqual([404, 404, 200, 200, 200, 200]);
+  });
 
   it('answers an agent before its input is read, whatever shape the body has', async () => {
     for (const body of [{}, [1], { sessionId: WORK }]) {
@@ -98,6 +122,26 @@ describe('http.sessionReadGuard', () => {
   it('asks about the chat the schema reads, not only the one that was sent', async () => {
     const res = await byId('verified agent', { sessionId: ` ${PRIVATE} `, title: 'x' });
     expect([res.status, res.body.code, ran]).toEqual([404, 'session_not_found', 0]);
+  });
+
+  it('answers a withheld chat before the rate limit, and counts none of those calls', async () => {
+    const send = (id: string) =>
+      byId('verified agent', { sessionId: id, title: 'x' }, 'probe.limited');
+    expect([(await send(PRIVATE)).status, (await send(PRIVATE)).status]).toEqual([404, 404]);
+    expect([(await send(WORK)).status, (await send(WORK)).status]).toEqual([200, 429]);
+    expect((await send(PRIVATE)).status).toBe(404);
+  });
+
+  it('runs nothing for a call no HTTP door guarded, whatever pass it claims', async () => {
+    const roomCallerPass = { fact: { author: { id: 'a', kind: 'human' } } };
+    for (const context of [{}, { mcpServer: 'external' }, { roomCallerPass }]) {
+      await expect(
+        registry.invoke('probe.guarded', { sessionId: WORK, title: 'x' }, context as never)
+      ).rejects.toMatchObject({ payload: { code: 'NOT_ON_THIS_SURFACE' } });
+    }
+    expect(ran).toBe(0);
+    await registry.invoke('probe.open', { sessionId: WORK, title: 'x' });
+    expect(ran).toBe(1);
   });
 
   it('withholds nothing where it is not declared', async () => {

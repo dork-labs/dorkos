@@ -16,7 +16,10 @@ import {
 import type { CapabilityDefinition } from '../../services/core/capabilities/capability-definition.js';
 import { buildCaller } from '../../services/core/capabilities/context/caller.js';
 import { mintRoomAuthorPass } from '../../services/core/capabilities/context/room-author.js';
-import { UNRECORDED_CAPABILITY_IDS } from '../../services/core/capabilities/context/unrecorded-call.js';
+import {
+  leavesNoAuditRow,
+  UNRECORDED_CAPABILITY_IDS,
+} from '../../services/core/capabilities/context/unrecorded-call.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { resetAuditTrail } from '../../services/record/audit/audit-trail.js';
@@ -104,7 +107,7 @@ describe('personCallsUnrecorded', () => {
     );
   });
 
-  it.each<CallerKind>(['verified agent', 'program key', 'person, login off'])(
+  it.each<CallerKind>(['verified agent', 'unverified token', 'program key', 'person, login off'])(
     'records a call from %s, whom no session names a person, on its path',
     async (kind) => {
       expect((await byPath(kind)).status).toBe(200);
@@ -172,6 +175,18 @@ describe('personCallsUnrecorded', () => {
       await swallowing.invoke('probe.signal', { id: 'a' }, { userId, callerPass, roomAuthorPass });
       expect(await recorded()).toEqual([RAN]);
     });
+  });
+
+  it.each<[string, object, boolean]>([
+    ['the person alone', {}, true],
+    ['a settings allow', { approval: { via: 'permission' } }, true],
+    ['a call somebody said yes to', { approval: { via: 'approval' } }, false],
+    ['a token that did not verify', { agentIdentityPresented: true }, false],
+    ['a caller the space made no member', { member: 'outside' }, false],
+  ])('decides for %s', (_who, extra, want) => {
+    const context = { caller: { kind: 'person', accountId: 'owner' }, ...extra } as never;
+    expect(leavesNoAuditRow(signal, context, {}, true)).toBe(want);
+    expect(leavesNoAuditRow(plain, context, {}, true)).toBe(false);
   });
 
   it.each<[string, Partial<CapabilityDefinition>, RegExp]>([

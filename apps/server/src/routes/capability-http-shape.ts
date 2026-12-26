@@ -61,7 +61,7 @@ export function assertHttpShape(id: string, http: HttpSurface, holds = false): v
     if (!filled.map((name) => http.params?.[name] ?? name).includes(http.sessionReadGuard)) {
       fail('guards the chat it names, so its path fills that field');
     }
-    // With no room caller (MCP, in-process) the handler refuses, so no door goes around the guard.
+    // With no room caller (MCP, in-process) the registry refuses, so no door goes around the guard.
     if (http.roomCaller === undefined) fail('guards the chat it names, so it asks for the caller');
     // A held call runs from the confirming request, which the guard never sees.
     if (holds) fail('guards the chat it names, so it holds no call');
