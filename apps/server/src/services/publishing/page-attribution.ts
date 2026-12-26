@@ -89,7 +89,7 @@ export async function attributionsOf(
     const [version, saved] = firstOf(record) ?? [];
     if (!version || !saved || saved.room !== undefined) continue;
     const room = foundRoomOf(deps, saved);
-    if (room) found[pageId] = { version, room };
+    if (room) found[pageId] = { version, chat: saved.chat, room };
   }
   if (Object.keys(found).length > 0) {
     await deps.records.keepRooms(found).catch((error: unknown) => {

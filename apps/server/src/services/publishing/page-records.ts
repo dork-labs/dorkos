@@ -75,6 +75,8 @@ export interface SavedVersion {
 export interface FoundRoom {
   /** The version's number, as its key in the record. */
   readonly version: string;
+  /** The chat the room was worked out from, as the version names it. */
+  readonly chat: string | null;
   /** Its room, as a `dork:room:` reference. */
   readonly room: string;
 }
@@ -89,7 +91,8 @@ export interface PageRecordStore {
   saveVersion(pageId: string, saved: SavedVersion): Promise<void>;
   /**
    * Stamp rooms worked out for versions saved without a stamp, by page id, in one write. A
-   * version that is gone, or has a stamp by now ("none" included), is left as it is.
+   * version that is gone, names another chat, or has a stamp by now ("none" included), is left
+   * as it is.
    */
   keepRooms(found: Readonly<Record<string, FoundRoom>>): Promise<void>;
   /** Forget a page taken down. */
@@ -173,9 +176,9 @@ export function createPageRecordStore(
     keepRooms(found) {
       return change((all) => {
         let changed = false;
-        for (const [pageId, { version, room }] of Object.entries(found)) {
+        for (const [pageId, { version, chat, room }] of Object.entries(found)) {
           const saved = all.pages[pageId]?.versions[version];
-          if (!saved || saved.room !== undefined) continue;
+          if (!saved || saved.chat !== chat || saved.room !== undefined) continue;
           saved.room = room;
           changed = true;
         }

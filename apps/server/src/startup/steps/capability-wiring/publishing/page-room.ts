@@ -51,9 +51,11 @@ export function pageRoomsFor(reads: PageRoomReads): PageRooms {
     if (own) return channel(own.roomId)?.id;
     // A version saved earlier counts for the seat its chat held then: the rule for the chats
     // further up, by the version's own time. An unreadable time is never taken for an early one.
+    // The seat it holds now is asked first, above: a move that was undone leaves its row behind.
     const ownMoved = savedAt === undefined ? undefined : sessionLedger.seatMovedFrom(chatId);
-    if (ownMoved) {
-      return spinOffPredatesMove(Date.parse(savedAt!), ownMoved.movedAt)
+    if (savedAt !== undefined && ownMoved) {
+      const at = Date.parse(savedAt);
+      return spinOffPredatesMove(Number.isNaN(at) ? null : at, ownMoved.movedAt)
         ? channel(ownMoved.roomId)?.id
         : undefined;
     }

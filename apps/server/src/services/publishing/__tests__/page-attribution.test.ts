@@ -25,10 +25,16 @@ let roomIds: Record<string, string> = {};
 let roomsUnreadable = false;
 /** Every room lookup asked: the chat, and the time a version was saved. */
 let lookups: [string, string | undefined][] = [];
+/** When Juniper's seat moved off the chat; unset while it holds it. */
+let movedAt: string | undefined;
+/** The clock a version is saved by; unset for the real one. */
+let clock: string | undefined;
 beforeEach(() => {
   roomIds = { [AS_JUNIPER.sessionId]: ROOM.roomId };
   roomsUnreadable = false;
   lookups = [];
+  movedAt = undefined;
+  clock = undefined;
 });
 
 const h = usePageHarness({
@@ -38,8 +44,10 @@ const h = usePageHarness({
     pageRoomIdOf: (chatId, savedAt) => {
       lookups.push([chatId, savedAt]);
       if (roomsUnreadable) throw new Error('database is locked');
+      if (movedAt && !(savedAt && savedAt <= movedAt)) return undefined;
       return roomIds[chatId];
     },
+    now: () => (clock ? new Date(clock) : new Date()),
     channelNamed: (roomId) => (roomId === ROOM.roomId ? ROOM : undefined),
   }),
 });
@@ -156,6 +164,48 @@ describe('a page saved before rooms were stamped', () => {
     roomsUnreadable = true;
     expect((await listed())[0]?.room).toBeNull();
     expect(await stampOf(pageId)).toBeUndefined();
+  });
+
+  it.each([
+    ['before, then after', ['2026-12-08T09:00:00.000Z', '2026-12-10T09:00:00.000Z']],
+    ['after, then before', ['2026-12-10T09:00:00.000Z', '2026-12-08T09:00:00.000Z']],
+  ])('gets its own answer beside another page of the same chat: %s the move', async (_, times) => {
+    const saved: [string, string][] = [];
+    for (const at of times) {
+      clock = at;
+      saved.push([await olderPage(), at]);
+    }
+    movedAt = '2026-12-09T09:00:00.000Z';
+    const rows = (await listed()) as { pageId: string; room: unknown }[];
+    expect(rows).toHaveLength(2);
+    for (const [pageId, at] of saved) {
+      const before = at < movedAt;
+      expect(rows.find((row) => row.pageId === pageId)?.room).toEqual(before ? ROOM : null);
+      expect(await stampOf(pageId)).toBe(before ? `dork:room:${ROOM.roomId}` : undefined);
+    }
+  });
+
+  it('stays gone when it is taken down between the read and the write', async () => {
+    let pageId = '';
+    let writes = 0;
+    h.build({
+      records: (home) => {
+        const store = createPageRecordStore(home);
+        return {
+          ...store,
+          keepRooms: async (found) => {
+            writes += 1;
+            await store.forget(pageId);
+            await store.keepRooms(found);
+          },
+        };
+      },
+    });
+    pageId = await olderPage();
+    writes = 0;
+    await listed();
+    expect(writes).toBe(1);
+    expect(await createPageRecordStore(h.home).all()).toEqual({});
   });
 
   it('still shows its room when the stamp will not save', async () => {

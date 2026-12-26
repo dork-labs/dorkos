@@ -158,6 +158,14 @@ describe('a version saved earlier, by the chat a seat has since moved off', () =
     expect(rooms.pageRoomIdOf('seat')).toBeUndefined();
   });
 
+  it('counts for the seat the chat still holds when a recorded move was undone', () => {
+    h.store.sessionLedger.recordSeatMove('seat', launch, ana);
+    const { movedAt } = h.store.sessionLedger.seatMovedFrom('seat')!;
+    for (const at of [movedAt - 60_000, movedAt + 60_000]) {
+      expect(rooms.pageRoomIdOf('seat', iso(at))).toBe(launch);
+    }
+  });
+
   it('has no room when the seat was in a direct message', () => {
     const dm = directMessage();
     expect(h.store.rebindRoomSession(dm, ana, 'dm-seat')).toBe(true);
