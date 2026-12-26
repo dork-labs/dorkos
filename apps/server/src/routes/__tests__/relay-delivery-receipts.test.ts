@@ -459,7 +459,7 @@ it('verified ownership ignores forged body/from/replyTo and uniform404 hides oth
   const post = await send({
     ownerUserId: 'other-user',
     from: 'relay.agent.other-user',
-    replyTo: 'relay.human.other-user',
+    replyTo: 'relay.agent.other-user',
   });
   expect(post.status).toBe(200);
   expect(rows()[0].owner_user_id).toBe('install-owner');

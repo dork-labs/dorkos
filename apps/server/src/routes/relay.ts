@@ -33,6 +33,7 @@ import {
 } from './relay-delivery-receipts.js';
 import {
   outsideAgentSendRefusal,
+  outsideReplyRefusal,
   personSenderRefusal,
   relayMessageSender,
   type AgentSubjectLookup,
@@ -148,6 +149,8 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     // DOR-5151: only the person sends from a person's address.
     const personOnly = personSenderRefusal(facts, result.data.from);
     if (personOnly) return problem(c, 'person_only', personOnly);
+    const outsideReply = outsideReplyRefusal(facts, result.data.replyTo);
+    if (outsideReply) return problem(c, 'person_only', outsideReply);
     // A program's message to an agent goes through `agent.send`, not here (spec `send-to-an-agent` §12.2).
     const agentSendRefused = outsideAgentSendRefusal(facts, result.data.subject);
     if (agentSendRefused) return problem(c, 'forbidden', agentSendRefused);

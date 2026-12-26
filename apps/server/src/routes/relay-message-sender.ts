@@ -16,8 +16,10 @@
  *   ({@link outsideAgentSendRefusal}); a program uses `agent.send` for that.
  *
  * Only the person sends from a person's address: anyone else naming one is
- * refused, except a verified agent, which is sent from its own address. The
- * app's window without a session is then asked for the password by the chain
+ * refused, except a verified agent, which is sent from its own address. Only
+ * the person and a verified agent may have the answer sent to a chat outside
+ * DorkOS ({@link outsideReplyRefusal}). On either refusal, the app's window
+ * without a session is asked for the password by the chain
  * (`http/person-session-refusal.ts`). A message that is not the person's never
  * shapes the turn it starts: its folder, agent, mode and word fields, the
  * reply format it asks for (`responseContext`, which reaches the receiving
@@ -36,6 +38,7 @@ import {
   AGENT_SUBJECT_PREFIX,
   CARRIED_TURN_LIMITS_FIELD,
   HTTP_RELAY_SENDER,
+  requiresInitiateConsent,
   sealTurnLimits,
   TURN_SHAPING_PAYLOAD_FIELDS,
   type NewChatPlace,
@@ -50,6 +53,9 @@ const PERSON_SENDER_REFUSAL =
 
 /** Where a program is sent instead, when it messages an agent's address. */
 const AGENT_SEND_POINTER = 'Send to an agent with POST /api/messages.';
+/** Why a key, or a caller DorkOS cannot name, may not have an answer sent to an outside chat. */
+const OUTSIDE_REPLY_REFUSAL =
+  'Only you or one of your agents can have an answer sent to that chat. Use another reply address.';
 
 /** Looks up the relay address of the agent at a home, when the registry knows it. */
 export type AgentSubjectLookup = (agentPath: string) => string | undefined;
@@ -82,6 +88,24 @@ export function personSenderRefusal(facts: RequestFacts, from: string): { detail
   // A program is not the person either (spec `send-to-an-agent` §6.2, DOR-5325).
   const named = (kind === 'unidentified' || kind === 'program') && from.startsWith('relay.human.');
   return named ? { detail: PERSON_SENDER_REFUSAL } : null;
+}
+
+/**
+ * Why this caller may not name this reply address, or `null` when it may. An
+ * agent's answer goes to the address its message named, as the agent's own
+ * reply, so only the person and a verified agent may name a chat outside
+ * DorkOS. A key is refused at every level.
+ *
+ * @param facts - The request's facts.
+ * @param replyTo - The reply address the request names, if any.
+ */
+export function outsideReplyRefusal(
+  facts: RequestFacts,
+  replyTo: string | undefined
+): { detail: string } | null {
+  if (replyTo === undefined || !requiresInitiateConsent(replyTo)) return null;
+  const { kind } = sessionLauncherOf(facts);
+  return kind === 'person' || kind === 'agent' ? null : { detail: OUTSIDE_REPLY_REFUSAL };
 }
 
 /** Whether a value is a plain JSON object. */

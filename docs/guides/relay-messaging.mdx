@@ -181,6 +181,8 @@ A message to an address no chat has yet starts a new chat, and the chat API's fo
 
 A program that names a person's address (`relay.human.*`) is refused. When the app's own window is refused this way, it asks for your password once and then sends. A per-user API key counts as a program here, not as you.
 
+Only you and your agents can have an answer sent to a chat outside DorkOS, such as Telegram or Slack, by naming it as `replyTo`. A program that names one gets a `403`, and so does an API key at any level. Leave `replyTo` out, or use an address of your own such as `relay.inbox.my-script`.
+
 Your own message can shape the turn it starts with three fields:
 
 - `payload.cwd`: the working folder.
