@@ -98702,7 +98702,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `internal_error`: something went wrong running it */
+            /**
+             * @description `internal_error`: DorkOS hit an error.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”
+             */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -115229,7 +115235,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description The folder’s full path, as text. */
+                    /** @description Required: the folder’s full path, as text. */
                     cwd?: unknown;
                 } & {
                     [key: string]: unknown;

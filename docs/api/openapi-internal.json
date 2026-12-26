@@ -18904,7 +18904,7 @@
             }
           },
           "500": {
-            "description": "`internal_error`: something went wrong running it",
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42542,7 +42542,7 @@
                 "type": "object",
                 "properties": {
                   "cwd": {
-                    "description": "The folder’s full path, as text."
+                    "description": "Required: the folder’s full path, as text."
                   }
                 },
                 "additionalProperties": {}
