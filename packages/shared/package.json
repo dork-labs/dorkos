@@ -209,6 +209,10 @@
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
     },
+    "./agent-send-schemas": {
+      "types": "./src/agent-send-schemas.ts",
+      "default": "./dist/agent-send-schemas.js"
+    },
     "./send-policy-schemas": {
       "types": "./src/send-policy-schemas.ts",
       "default": "./dist/send-policy-schemas.js"

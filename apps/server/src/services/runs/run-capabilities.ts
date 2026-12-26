@@ -42,6 +42,7 @@ import { auditTrail, recordAudit } from '../record/audit/audit-trail.js';
 import { readableSessionIds } from '../record/audit/session-visibility.js';
 import { getRunRecord } from './index.js';
 import { turnUsageCapability } from './turn-usage/turn-usage-capability.js';
+import { runDoorCapabilities } from './sends/run-doors.js';
 
 /** The most runs one page holds. */
 const CHAT_RUNS_PAGE_LIMIT = 200;
@@ -206,5 +207,7 @@ export const runsDomain: CapabilityDomain = {
       const reader = readerFor({ accounts: auditTrail()?.accounts }, context);
       return reader.kind === 'agent' ? readableSessionIds(reader, chats) : undefined;
     }),
+    // A run read and stopped by id, for whoever may read it (send-to-an-agent §9).
+    ...runDoorCapabilities,
   ],
 };

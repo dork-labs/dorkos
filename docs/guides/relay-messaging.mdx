@@ -50,24 +50,41 @@ The examples below use port 4242, the default. If yours is different, swap it in
 </Step>
 <Step>
 
-**Send a message.** Every message needs a subject: a named address, like an email address for a message. This one is addressed to one of your agents by its ID. `GET /api/mesh/agents` lists each agent's `id`; put yours in place of `<agent-id>`:
+**Send a message to an agent.** From a program, send to an agent with `POST /api/messages`. Put the agent's ID in `to`. `GET /api/mesh/agents` lists each agent's `id`; put yours in place of `<agent-id>`:
 
 ```bash
-curl -X POST http://localhost:4242/api/relay/messages \
+curl -X POST http://localhost:4242/api/messages \
   -H 'Content-Type: application/json' \
   -d '{
-    "subject": "relay.agent.<agent-id>",
-    "payload": { "task": "Run the test suite" },
-    "from": "relay.external.my-script"
+    "to": "<agent-id>",
+    "words": "Run the test suite",
+    "conversationKey": "nightly-tests"
   }'
 ```
 
-DorkOS decides who a message is from. Read [Sending from local programs](#sending-from-local-programs) for access checks and who a message is sent as.
+`conversationKey` is optional. Messages that use the same key from the same program land in the same chat with the agent. Leave it out and each message opens a new chat.
+
+DorkOS answers `202` right away, once it has saved the message. The answer holds a `runId`. Who the message is from is set by DorkOS, not by you. Read [Sending from local programs](#sending-from-local-programs) for sign-in and who a message is sent as.
 
 </Step>
 <Step>
 
-**Check delivery.** A message sent to a `relay.agent.*` destination includes a delivery receipt and a status URL:
+**Read the reply.** Use the `runId` from the answer:
+
+```bash
+curl http://localhost:4242/api/runs/<run-id>
+```
+
+The answer says whether the agent is still working, and holds its reply once it finishes. Add `"waitSeconds": 30` to the message to have the first answer wait up to 30 seconds for the reply.
+
+</Step>
+</Steps>
+
+That is the send-and-read loop. The reply is the agent's own words. A delivery receipt (below) only records that DorkOS handed the message over.
+
+## Check delivery of a Relay message
+
+Messages you send from the DorkOS app, and messages an agent sends over Relay, go to an agent's address (`relay.agent.*`) with `POST /api/relay/messages`. Those include a delivery receipt and a status URL:
 
 ```json
 {
@@ -133,18 +150,22 @@ Receipts are authoritative delivery records in the database. Rebuilding the mess
 
 Other destinations keep their existing response without a receipt or status URL.
 
-</Step>
-</Steps>
-
-That is the publish-and-check loop. The receipt tells you the recorded delivery outcome; replies and task results remain separate.
-
 ## Reference
 
 The rest of this page is a deeper look at how Relay works: the built-in tools, the chat apps it bridges, budgets, and configuration. If you build chains of messages from your own programs, set explicit budgets (below) to keep them bounded.
 
 ### Sending from local programs
 
-`POST /api/relay/messages` lets a program send a Relay message through the HTTP API.
+`POST /api/relay/messages` lets a program send a Relay message to a subject through the HTTP API. It does not take a program's message to an agent. To message an agent from a program, use `POST /api/messages`:
+
+```bash
+curl -X POST http://localhost:4242/api/messages \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <your-api-key>' \
+  -d '{ "to": "<agent-id>", "words": "Run the test suite", "conversationKey": "nightly-tests" }'
+```
+
+It answers `202` with a `runId`. Read the agent's reply with `GET /api/runs/{runId}`. The same `conversationKey` from the same program lands in the same chat each time.
 
 With sign-in off, this endpoint needs no app credential. DorkOS checks the request's `Host` header against loopback addresses, configured trusted hosts, and the live tunnel. `DORKOS_ALLOW_INSECURE_BIND` disables that check. With sign-in on, send a valid sign-in cookie or a per-user API key as `Authorization: Bearer <key>`. The Host check is off in this mode.
 
@@ -154,9 +175,9 @@ DorkOS refuses reserved server senders, destinations, and reply addresses. It al
 
 - **You, in the app**, send from the address you choose, including a person's address such as `relay.human.console`. With nobody signed up yet, any program on this computer counts as you, because there is no one to sign in as.
 - **An agent** sends from its own address, whatever its `from` says. It can send into its own chat, but not into a chat that is another agent's, just as with the chat API. A new chat it starts, at an address no chat has yet, opens in its own folder and runs as that agent. The chat keeps that folder and agent on every later message, including after DorkOS restarts.
-- **Any other program** sends from `relay.external.http`.
+- **Any other program** sends from `relay.external.http`. It can't send to an agent's address (`relay.agent.*`) here. DorkOS refuses it with `403` and the line "Send to an agent with POST /api/messages." Nothing is sent. Send to the agent with `POST /api/messages` instead.
 
-A message to an address no chat has yet starts a new chat, and the chat API's folder rules apply to it. A program DorkOS can't name gets the default folder, so when that folder holds private files (your home folder, for example), the message is refused with `protected_folder`. Send to an agent's own address instead.
+A message to an address no chat has yet starts a new chat, and the chat API's folder rules apply to it.
 
 A program that names a person's address (`relay.human.*`) is refused. When the app's own window is refused this way, it asks for your password once and then sends. A per-user API key counts as a program here, not as you.
 
@@ -238,13 +259,13 @@ The response includes `relay.enabled: true` when Relay is active.
 
 ### Budget constraints
 
-Every message carries a budget that keeps chains of messages from running away:
+Every message carries a budget that keeps chains of messages from running away. This example sends to a mailbox you registered, `relay.inbox.my-script`. A program can't send to an agent's address here, so use `POST /api/messages` for that:
 
 ```bash
 curl -X POST http://localhost:4242/api/relay/messages \
   -H 'Content-Type: application/json' \
   -d '{
-    "subject": "relay.agent.<agent-id>",
+    "subject": "relay.inbox.my-script",
     "payload": { "task": "Refactor the auth module" },
     "from": "relay.external.my-script",
     "budget": {
