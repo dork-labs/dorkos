@@ -256,6 +256,17 @@ describe('the agent of a run a computer opened by itself', () => {
     expect(rows().map((row) => row.action)).toContain('hub.relay.run.marked_late');
   });
 
+  it('leaves its audit row when the run is refused, though the refusal undoes what it wrote', () => {
+    place(true);
+    expect(opens()).toBe('applied');
+    expect(opens()).toBe('dropped');
+    expect(rows().map((row) => row.action)).toEqual([
+      'hub.relay.run.opened',
+      'hub.relay.run.refused',
+    ]);
+    expect(rows()[1]!.reason).toContain('refused: a run id already taken');
+  });
+
   it('is nobody when that computer has not answered its facts', () => {
     place(false);
     expect(opens()).toBe('applied');

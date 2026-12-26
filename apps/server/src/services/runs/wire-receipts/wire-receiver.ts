@@ -264,6 +264,14 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
     return facts.apply(fact, { hostId: caller.hostId, bootId: report_.bootId });
   }
 
+  /** Tell the facts of one refused, after its savepoint is undone: what they write of it stays. */
+  function tellRefused(report_: WireReport, caller: WireCaller, why: string): void {
+    if (report_.op !== 'run.fact') return;
+    const parsed = WireRunFactSchema.safeParse(report_.fact);
+    if (!parsed.success) return;
+    facts.refused(parsed.data, { hostId: caller.hostId, bootId: report_.bootId }, why);
+  }
+
   return {
     receive(report_, caller) {
       const { op, id, bootId } = report_;
@@ -302,6 +310,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
         if (inserted.changes === 0) return;
         const applied = attempt(report_, caller);
         why = applied === true ? undefined : applied;
+        if (why !== undefined) tellRefused(report_, caller, why);
         db.update(wireReceipts)
           .set({ state: 'done', outcome: applied === true ? 'applied' : 'dropped' })
           .where(

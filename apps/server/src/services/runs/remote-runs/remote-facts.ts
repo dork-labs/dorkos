@@ -107,6 +107,15 @@ export interface RemoteFacts {
    * @returns `true` when applied, else why it was refused.
    */
   apply(fact: RunFact, caller: RemoteFactCaller): true | string;
+  /**
+   * Told of one fact that was refused, once whatever it began is undone: a
+   * refused turn its runtime opened is written down here, so the row stays.
+   *
+   * @param fact - The parsed fact.
+   * @param caller - The channel's computer and the report's boot.
+   * @param why - Why it was refused.
+   */
+  refused(fact: RunFact, caller: RemoteFactCaller, why: string): void;
 }
 
 const LIVE: ReadonlySet<TurnRun['status']> = new Set(['starting', 'started', 'running']);
@@ -169,24 +178,13 @@ export function createRemoteFacts(
   }
 
   function runtimeOpened(fact: Extract<RunFact, { kind: 'started' }>, caller: RemoteFactCaller) {
-    const refuse = (why: string): string => {
-      ports.opened?.({
-        kind: 'refused',
-        ...caller,
-        sessionId: fact.sessionId,
-        runId: fact.runId,
-        why,
-      });
-      return why;
-    };
-    if (!ports.knownBoot(caller.hostId, caller.bootId))
-      return refuse('a boot the home has not heard');
-    if (ports.hostOfChat(fact.sessionId) !== caller.hostId) return refuse('a chat not bound to it');
+    if (!ports.knownBoot(caller.hostId, caller.bootId)) return 'a boot the home has not heard';
+    if (ports.hostOfChat(fact.sessionId) !== caller.hostId) return 'a chat not bound to it';
     // Never joined, adopted or written again: a repeat across a restart is refused.
-    if (store.get(fact.runId)) return refuse('a run id already taken');
+    if (store.get(fact.runId)) return 'a run id already taken';
     const live = store.liveRunOf(fact.sessionId);
     if (live && (live.status !== 'starting' || !isOwnedByHost(live.ownerEpoch, caller.hostId))) {
-      return refuse('a chat with a live run');
+      return 'a chat with a live run';
     }
     // Read while a start on its way still has its owner: it may have reached the computer.
     const marks = chatMarks(store, work, fact.sessionId);
@@ -246,6 +244,12 @@ export function createRemoteFacts(
         if (now && now.status === 'ended') ports.turnEnded?.(now, caller);
       }
       return true;
+    },
+
+    refused(fact, caller, why) {
+      if (fact.kind !== 'started' || fact.openedBy !== 'runtime') return;
+      const { sessionId, runId } = fact;
+      ports.opened?.({ kind: 'refused', ...caller, sessionId, runId, why });
     },
   };
 }
