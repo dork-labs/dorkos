@@ -54,6 +54,8 @@ function createTempDir(): string {
 
 describe('runInitWizard', () => {
   let tmpDir: string;
+  // The records themselves are proven over a real database in `settings-record.test.ts`.
+  const writer = { record: vi.fn(async () => {}) };
 
   // A person's terminal, even when the suite itself runs inside an agent's shell.
   beforeEach(() => {
@@ -72,7 +74,7 @@ describe('runInitWizard', () => {
       const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       const store = createMockStore();
 
-      await runInitWizard({ yes: true, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: true, dorkHome: tmpDir, store, writer });
 
       expect(store.reset).toHaveBeenCalled();
       expect(input).not.toHaveBeenCalled();
@@ -89,7 +91,7 @@ describe('runInitWizard', () => {
       const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       const store = createMockStore();
 
-      await runInitWizard({ yes: true, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: true, dorkHome: tmpDir, store, writer });
 
       const expectedPath = path.join(tmpDir, 'config.json');
       expect(logSpy).toHaveBeenCalledWith(expect.stringContaining(expectedPath));
@@ -107,7 +109,7 @@ describe('runInitWizard', () => {
 
       vi.mocked(confirm).mockResolvedValueOnce(false);
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       expect(confirm).toHaveBeenCalledWith({
         message: 'Config already exists. Overwrite with new settings?',
@@ -135,7 +137,7 @@ describe('runInitWizard', () => {
 
       vi.mocked(select).mockResolvedValueOnce('system'); // theme
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       expect(confirm).toHaveBeenCalledTimes(2);
       expect(store.reset).toHaveBeenCalled();
@@ -154,7 +156,7 @@ describe('runInitWizard', () => {
       vi.mocked(select).mockResolvedValueOnce('dark'); // theme
       vi.mocked(confirm).mockResolvedValueOnce(false); // tunnel enabled
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       expect(store.reset).toHaveBeenCalled();
       expect(store.setDot).toHaveBeenCalledWith('server.port', 8080);
@@ -176,7 +178,7 @@ describe('runInitWizard', () => {
       vi.mocked(select).mockResolvedValueOnce('system'); // theme
       vi.mocked(confirm).mockResolvedValueOnce(false); // tunnel
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       expect(store.setDot).toHaveBeenCalledWith('server.cwd', path.resolve('/home/user/proj'));
 
@@ -194,7 +196,7 @@ describe('runInitWizard', () => {
       vi.mocked(select).mockResolvedValueOnce('light'); // theme
       vi.mocked(confirm).mockResolvedValueOnce(true); // tunnel
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       // Verify server.cwd was NOT called (only port, theme, tunnel)
       const cwdCalls = vi.mocked(store.setDot).mock.calls.filter(([key]) => key === 'server.cwd');
@@ -214,7 +216,7 @@ describe('runInitWizard', () => {
       vi.mocked(select).mockResolvedValueOnce('dark'); // theme
       vi.mocked(confirm).mockResolvedValueOnce(false); // tunnel
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       // Verify server.cwd was NOT called
       const cwdCalls = vi.mocked(store.setDot).mock.calls.filter(([key]) => key === 'server.cwd');
@@ -234,7 +236,7 @@ describe('runInitWizard', () => {
       vi.mocked(select).mockResolvedValueOnce('system'); // theme
       vi.mocked(confirm).mockResolvedValueOnce(false); // tunnel
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       // Verify path was resolved (not just passed through)
       const cwdCalls = vi.mocked(store.setDot).mock.calls.filter(([key]) => key === 'server.cwd');
@@ -256,7 +258,7 @@ describe('runInitWizard', () => {
       vi.mocked(select).mockResolvedValueOnce('light'); // theme
       vi.mocked(confirm).mockResolvedValueOnce(true); // tunnel enabled
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       expect(store.setDot).toHaveBeenCalledWith('tunnel.enabled', true);
 
@@ -274,7 +276,7 @@ describe('runInitWizard', () => {
       vi.mocked(select).mockResolvedValueOnce('system'); // theme
       vi.mocked(confirm).mockResolvedValueOnce(false); // tunnel
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       // Verify port is converted to number
       expect(store.setDot).toHaveBeenCalledWith('server.port', 3000);
@@ -305,7 +307,7 @@ describe('runInitWizard', () => {
         return false;
       });
 
-      await runInitWizard({ yes: false, dorkHome: tmpDir, store });
+      await runInitWizard({ yes: false, dorkHome: tmpDir, store, writer });
 
       expect(callOrder).toEqual([
         'input:Default port:',
