@@ -32,4 +32,5 @@ export const FRONT_DOOR_READS: Readonly<Record<string, DorkosToolRead>> = {
   'remote-access.withdraw': 'local',
   'remote-access.close': 'local',
   'tunnel.close_tunnel': 'local',
+  'tunnel.get_status': 'local',
 };

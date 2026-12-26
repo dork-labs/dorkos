@@ -71,6 +71,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // its tasks) ride here with no words of their own (DOR-4978).
     covers: [
       'chat.',
+      // Sending to an agent directly (DOR-5319): `runs.*` below reads and stops its run.
+      'agent.send',
       'session_start',
       'runtime-control.',
       'session.compact',
@@ -114,8 +116,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'ui.read_network',
       'ui.record_start',
       'ui.record_stop',
-      // Whether a dev server listens on a port, before the canvas frames it (DOR-4978).
+      // Whether a dev server listens on a port, before the canvas frames it, and whether the
+      // framed page has DorkOS's scripts (DOR-4978).
       'workbench.check_port',
+      'workbench.check_frame_scripts',
       // A document's reads (DOR-5595) ride here with no words of their own: the app's doors,
       // where an agent reads only its own documents, as through its own tools.
       'canvas.',
@@ -266,8 +270,15 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'create_agent',
       'get_agent',
       // Also a person's move of an old persona into SOUL.md (`agent.migrate_persona`,
-      // person-only, DOR-4978), and the agent a folder belongs to (`agent.current`).
-      'agent.',
+      // person-only, DOR-4978), the agent a folder belongs to (`agent.current`), and who may
+      // send to an agent. Each id by name: `agent.send` itself is a Chats act.
+      'agent.pause',
+      'agent.resume',
+      'agent.list_paused',
+      'agent.current',
+      'agent.migrate_persona',
+      'agent.get_send_policy',
+      'agent.set_send_policy',
       'operator.update_agent',
       'operator.sidebar_',
       // The agent templates a person added ride here with no words of their own (DOR-4978).
@@ -328,8 +339,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'documents.',
       // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too.
       'harness.',
-      // The installed Shapes (DOR-4978) ride here too, with no words of their own.
-      'shapes.list',
+      // The installed Shapes and forking one (DOR-4978) ride here too, with no words of their own.
+      'shapes.',
       // This computer's own reads (diagnostics, runtime needs, memory backend, shell check,
       // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).
       'debug.',
@@ -363,6 +374,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     can: 'change settings, see permissions, ask for more.',
     covers: [
       'approvals.withdraw',
+      // The full list behind a waiting card (DOR-4978) rides here too, with no words of its own:
+      // no MCP tool.
+      'approvals.get_full_detail',
       'operator.config_',
       // How many agent chats run at once (DOR-3441 follow-up) is a setting with its own action.
       'runtimes.set_max_agent_chats',
@@ -434,8 +448,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'config.set_default_agent',
       // The settings write (DOR-4978): the app's own door; agents use `config_patch`.
       'config.update',
-      // Settings → Backups' list (DOR-4978): person-only, no MCP tool.
+      // Settings → Backups' list and Remove (DOR-4978): person-only, no MCP tool.
       'config.list_backups',
+      'config.remove_backup',
     ],
     areas: ['settings', 'permissions'],
   },

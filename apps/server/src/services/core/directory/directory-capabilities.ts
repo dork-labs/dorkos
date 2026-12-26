@@ -253,6 +253,11 @@ async function createDirectory({
   try {
     await fs.mkdir(newDirPath, { recursive: true });
   } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    // A file sits where the parent, or a folder above it, should be.
+    if (code === 'ENOTDIR' || code === 'EEXIST') {
+      throw createRefusal('DIRECTORY_PARENT_MISSING', DIRECTORY_SENTENCES.parentMissing);
+    }
     logger.error('[directory] create mkdir failed', { err, newDirPath });
     throw createRefusal('DIRECTORY_NOT_MADE', DIRECTORY_SENTENCES.notMade);
   }

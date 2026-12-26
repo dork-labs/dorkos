@@ -55,6 +55,8 @@ interface VersionReport {
   server: string | null;
   /** Latest published version, or null when unknown. */
   latest: string | null;
+  /** What `latest` is a version of, when a server that is not the CLI's own answered. */
+  latestFor?: string;
   /** Where `server`/`latest` came from: the live server or the local cache. */
   source: 'server' | 'cache';
 }
@@ -83,6 +85,15 @@ export function parseVersionArgs(rawArgs: string[]): VersionArgs {
   }
   return { check: Boolean(parsed.values.check), json: Boolean(parsed.values.json) };
 }
+
+/**
+ * The apps whose server answers with its own newest version, not npm's. A
+ * terminal's `dorkos` can be talking to the Mac app's server.
+ */
+const APP_NAMES: Record<string, string> = {
+  'desktop-mac': 'Mac app',
+  'desktop-windows': 'Windows app',
+};
 
 /**
  * Read `latestVersion` from the local update-check cache. Returns `null` when
@@ -117,14 +128,17 @@ export async function runVersionCheck(
 ): Promise<number> {
   let report: VersionReport;
   try {
-    const config = await apiCall<{ version?: string; latestVersion?: string | null }>(
-      'GET',
-      '/api/config'
-    );
+    const config = await apiCall<{
+      version?: string;
+      latestVersion?: string | null;
+      installKind?: string;
+    }>('GET', '/api/config');
+    const latestFor = APP_NAMES[config.installKind ?? ''];
     report = {
       cli: cliVersion,
       server: config.version ?? cliVersion,
       latest: config.latestVersion ?? null,
+      ...(latestFor ? { latestFor } : {}),
       source: 'server',
     };
   } catch (err) {
@@ -154,7 +168,8 @@ export async function runVersionCheck(
   } else {
     console.log('Server:  not running');
   }
-  console.log(`Latest:  ${report.latest ?? 'unknown'}`);
+  const latestFor = report.latestFor ? ` (${report.latestFor})` : '';
+  console.log(`Latest:  ${report.latest ?? 'unknown'}${latestFor}`);
   return 0;
 }
 

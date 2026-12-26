@@ -16,6 +16,7 @@ import type {
   ServerPrincipalProof,
 } from '../../../core/connections-lease/index.js';
 import type { ConnectorRuntimeTools } from '../../connector-tools.js';
+import { wireTestRenames } from '../../../core/record-producer/__tests__/wire-test-renames.js';
 import { recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import { turnReadOutsideWords } from '../../../core/turn-power/outsider-turn.js';
@@ -84,6 +85,7 @@ async function openBinding(sentSessionId: string, sdkId: string) {
   await context.revoke('turn_terminal');
 }
 
+wireTestRenames();
 beforeEach(() => {
   resetChosenTurns();
   resetLiveOutsiderTurns();

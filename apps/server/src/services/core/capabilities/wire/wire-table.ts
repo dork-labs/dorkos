@@ -59,9 +59,10 @@ import { HELD_IN_A_MARKED_TURN } from '../marked-turn-holds.js';
 
 /**
  * Bucket 1: run at the agent's level, as on a Mac. A schedule, a page, the
- * sidebar, a package it writes and its own seat are the agent's work, decided
- * by the same rules wherever the agent runs; the two requests only ask a
- * person. Pausing and resuming an agent never ask, so they are never in bucket 2.
+ * sidebar, a package it writes, its own seat, and sending to another agent or
+ * taking back that run (DOR-5319) are the agent's work, decided by the same
+ * rules wherever the agent runs; the two requests only ask a person. Pausing
+ * and resuming an agent never ask, so they are never in bucket 2.
  *
  * @internal Exported for testing.
  */
@@ -69,6 +70,8 @@ export const WIRE_BUCKET_1: ReadonlySet<string> = new Set([
   'tasks_create',
   'tasks_update',
   'tasks_delete',
+  'agent.send',
+  'runs.halt',
   'permissions.request_access',
   'connectors.request_connection',
   'agent.pause',
@@ -172,8 +175,16 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'config.set_default_agent',
   'templates.create',
   'templates.delete',
+  'workbench.check_frame_scripts',
+  'shapes.fork',
   'remote-access.close',
   'tunnel.close_tunnel',
+  'rooms.save_file',
+  'rooms.update_file',
+  'rooms.delete_file',
+  'rooms.create_file_from_attachment',
+  'rooms.repair_files',
+  'sessions.read_app_resource',
   // Changed from the home's own app, or in connected apps, which no agent computer reaches yet.
   'connectors.narrow_own_access',
   'connectors.narrow_agent_access',

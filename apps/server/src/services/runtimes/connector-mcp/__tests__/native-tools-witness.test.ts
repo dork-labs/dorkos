@@ -144,7 +144,7 @@ function codexPrompt(fixture: NativeToolsWitness) {
     headers: fixture.injection.headers,
     offeredAgentTools: fixture.injection.offeredAgentTools,
   };
-  return buildCodexAgentContext('', injection, testHome(fixture.home));
+  return buildCodexAgentContext('', injection);
 }
 
 interface WitnessEntry {

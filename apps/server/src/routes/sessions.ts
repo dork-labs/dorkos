@@ -71,7 +71,6 @@ import {
 } from '../services/conversations/chat-messages/chat-message-wiring.js';
 import { recordBackgroundStop } from '../services/conversations/chat-messages/stops/background-stop-record.js';
 import { mountWindowSignalRoutes } from './session-touch-handler.js';
-import { mountSessionListRoutes } from './session-lists.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
 import { interruptSessionChat } from './session-interrupt.js';
 import { stopChatTask } from '../services/runs/intents/stop-chat-task.js';
@@ -79,7 +78,8 @@ import { sessionDevtoolsActionHandler, sessionDevtoolsIngestHandler } from './se
 import { createSessionCanvasRoutes, type SessionCanvasDeps } from './session-canvas.js';
 import { sessionDevtoolsRecordingHandler } from './session-recording.js';
 import { sessionAttachmentHandler } from './session-attachments-handler.js';
-import { sessionMcpAppResourceHandler } from './session-mcp-app-resource-handler.js';
+import { setAppResourceControl } from '../services/core/runtime-doors/chat-doors/chat-app-resource-capability.js';
+import { readAppResource } from './session-mcp-app-resource-handler.js';
 import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
 import {
   cancelContinueHandler,
@@ -246,9 +246,6 @@ export function createSessionRoutes(
   // such as `/recent` reaches it as an id that does not parse, which it passes.
   router.use('/:id/*', guardSessionParam);
 
-  // GET /api/sessions, a page at a time (`session-lists.ts`).
-  mountSessionListRoutes(router, deps);
-
   // GET /api/sessions/daily-counts, GET /api/sessions/pending-interactions and
   // POST /api/sessions/:id/stream-health are capabilities the mount serves
   // (`runtime-doors/chat-window-capabilities.ts`, DOR-4978); they act here.
@@ -262,7 +259,7 @@ export function createSessionRoutes(
   // capabilities the mount serves (`services/session/reads/session-read-capabilities.ts`,
   // DOR-4978), each with the read guard folded in.
 
-  // GET /api/sessions/:id and GET /api/sessions/recent are capabilities the mount serves
+  // GET /api/sessions, GET /api/sessions/:id and GET /api/sessions/recent are capabilities the mount serves
   // (`runtime-doors/chat-read-capabilities.ts`, DOR-4978), the read guard folded in; they read here.
   setChatReadControl(sessionReadControl(deps, sessionTurnControl.mayReadChat));
 
@@ -505,11 +502,9 @@ export function createSessionRoutes(
    */
   router.get('/:id/attachments/:file', sessionAttachmentHandler);
 
-  // POST /api/sessions/:id/mcp-app/resource — Read a ui:// MCP App resource
-  // (SEP-1865) for client rendering. The handler lives in
-  // `session-mcp-app-resource-handler.ts`; config stays server-side (ADR
-  // 260708-141143). See the handler's module doc.
-  router.post('/:id/mcp-app/resource', sessionMcpAppResourceHandler);
+  // POST /api/sessions/:id/mcp-app/resource is a capability the mount serves
+  // (`runtime-doors/chat-doors/chat-app-resource-capability.ts`, DOR-4978); it reads here.
+  setAppResourceControl({ mayReadChat: sessionTurnControl.mayReadChat, read: readAppResource });
 
   // POST /api/sessions/:id/process/switch - Switch now: run a message held for the
   // agent's background work, ending that work (spec `warm-process-lifecycle` D2a,

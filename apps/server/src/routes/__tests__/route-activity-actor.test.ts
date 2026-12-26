@@ -82,8 +82,6 @@ const FACTS_PARAMETERS: Record<string, string> = {
   // confirming request when a credits action commits.
   'tasks-create-http.ts': 'caller',
   'tasks-update-http.ts': 'caller',
-  // The held source addition records the browser that confirmed the write.
-  'extensions-trusted-sources.ts': 'confirming',
   // Held task raises record the browser that confirmed the write (DOR-4355).
   'task-file-approve.ts': 'confirming',
   'task-connector-reads.ts': 'confirming',

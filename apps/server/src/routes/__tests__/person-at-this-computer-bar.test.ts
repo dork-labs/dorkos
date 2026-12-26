@@ -1,9 +1,9 @@
 /**
  * The `person-at-this-computer` bar (DOR-4978, Security's conditions 1-4): `requirePersonAtThisComputer`
  * on the real inbound request, answered in the capability's own two whole sentences. Settings →
- * Backups' list answers every caller on its REST path and on `POST /api/capabilities/{id}/invoke`
- * with the same status, code and sentence, and each answer equals the Remove hand route's, which
- * still runs the same function. Below the mount a call with no genuine pass is refused, and so is
+ * Backups' list and Remove answer every caller on their REST paths and on
+ * `POST /api/capabilities/{id}/invoke` with the same status, code and sentence, and each answer
+ * equals the Move hand route's, which still runs the same function. Below the mount a call with no genuine pass is refused, and so is
  * a look-alike, a JSON copy or another bar's pass.
  *
  * Real auth over a test database, no mocks: an owner is a row in it. The `/api` chain is not in
@@ -36,6 +36,7 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import {
   BACKUPS_BAR_COPY,
   listBackupsCapability,
+  removeBackupCapability,
 } from '../../services/core/config/backups/backup-capabilities.js';
 import { env } from '../../env.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
@@ -55,7 +56,7 @@ const NOT_HERE = {
   detail: 'Do this on the computer DorkOS runs on.',
 };
 
-const capabilities = [listBackupsCapability];
+const capabilities = [listBackupsCapability, removeBackupCapability];
 const registry = composeRegistry([{ name: 'config', capabilities }], { logger: noopLogger });
 
 let home: string;
@@ -124,7 +125,7 @@ interface Caller {
 }
 
 /** One request, as the app's listener hands it over. */
-async function send(method: string, url: string, caller: Caller) {
+async function send(method: string, url: string, caller: Caller, body: unknown = {}) {
   const lower = Object.fromEntries(
     Object.entries(caller.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])
   );
@@ -139,7 +140,7 @@ async function send(method: string, url: string, caller: Caller) {
     {
       method,
       headers: { 'content-type': 'application/json', ...(caller.headers ?? {}) },
-      ...(method === 'GET' ? {} : { body: '{}' }),
+      ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
     },
     { incoming }
   );
@@ -148,14 +149,25 @@ async function send(method: string, url: string, caller: Caller) {
   return { status: res.status, code: parsed.code, detail: parsed.detail };
 }
 
-/** The REST path's answer, `/invoke`'s, and the Remove hand route's for a copy that isn't there. */
-async function threeDoors(caller: Caller) {
+/** A copy that isn't there. */
+const GONE = 'dork-20260101-daily.db';
+
+/**
+ * The list's two doors, then Remove's two and the Move hand route's for a copy that isn't there
+ * ({@link GONE}).
+ */
+async function everyDoor(caller: Caller) {
   return [
     await send('GET', '/api/config/backups', caller),
     await send('POST', `/api/capabilities/${ID}/invoke`, caller),
-    await send('DELETE', '/api/config/backups/dork-20260101-daily.db', caller),
+    await send('DELETE', `/api/config/backups/${GONE}`, caller),
+    await send('POST', '/api/capabilities/config.remove_backup/invoke', caller, { name: GONE }),
+    await send('PATCH', `/api/config/backups/${GONE}`, caller, { destination: home }),
   ];
 }
+
+/** Every door of {@link everyDoor} giving one refusal. */
+const onEveryDoor = (refusal: typeof NOT_HERE) => Array.from({ length: 5 }, () => refusal);
 
 const OWNER: RequestUser = { userId: OWNER_ID, credential: 'cookie' };
 const MEMBER: RequestUser = { userId: 'user-member', credential: 'cookie' };
@@ -164,7 +176,7 @@ const KEY: RequestUser = { userId: OWNER_ID, credential: 'api-key', credentialId
 /** `[name, login on, owner exists, user, caller, the refusal]`. */
 type Row = readonly [string, boolean, boolean, RequestUser | undefined, Caller, typeof NOT_HERE];
 
-describe('who it refuses: the same on the REST path, on /invoke and on the hand route', () => {
+describe('who it refuses: the same on the REST paths, on /invoke and on the hand route', () => {
   const ROWS: readonly Row[] = [
     [
       'an agent header',
@@ -239,7 +251,7 @@ describe('who it refuses: the same on the REST path, on /invoke and on the hand 
     configManager.set('auth', { enabled: login });
     ownerExists(owner);
     user = who;
-    expect(await threeDoors(caller)).toEqual([refusal, refusal, refusal]);
+    expect(await everyDoor(caller)).toEqual(onEveryDoor(refusal));
   });
 
   // Another site's page, or a null Origin, is not at this computer: the shared decision says so
@@ -251,11 +263,7 @@ describe('who it refuses: the same on the REST path, on /invoke and on the hand 
     configManager.set('auth', { enabled: true });
     ownerExists(true);
     user = OWNER;
-    expect(await threeDoors({ headers: { Origin: origin } })).toEqual([
-      NOT_HERE,
-      NOT_HERE,
-      NOT_HERE,
-    ]);
+    expect(await everyDoor({ headers: { Origin: origin } })).toEqual(onEveryDoor(NOT_HERE));
   });
 
   it('a hub, the owner’s cookie', async () => {
@@ -263,7 +271,15 @@ describe('who it refuses: the same on the REST path, on /invoke and on the hand 
     configManager.set('auth', { enabled: true });
     ownerExists(true);
     user = OWNER;
-    expect(await threeDoors({})).toEqual([NOT_HERE, NOT_HERE, NOT_HERE]);
+    expect(await everyDoor({})).toEqual(onEveryDoor(NOT_HERE));
+  });
+
+  it.each([
+    ['an agent', { headers: { 'X-DorkOS-Agent': 'x' } }],
+    ['a caller with no agent identity', {}],
+  ])('%s on an agent computer', async (_name, caller) => {
+    mutable.DORKOS_SERVER_ROLE = 'agent-computer';
+    expect(await everyDoor(caller)).toEqual(onEveryDoor(NOT_HERE));
   });
 });
 
@@ -281,14 +297,11 @@ describe('who it lets through, on every door', () => {
     configManager.set('auth', { enabled: login });
     ownerExists(owner);
     user = who;
-    const [rest, invoke, hand] = await threeDoors(caller);
+    const [rest, invoke, remove, removeInvoke] = await everyDoor(caller);
     expect([rest!.status, invoke!.status]).toEqual([200, 200]);
-    // Past the bar, the hand route finds no such copy.
-    expect(hand).toEqual({
-      status: 404,
-      code: 'not_found',
-      detail: 'That backup is no longer there.',
-    });
+    // Past the bar, Remove finds no such copy.
+    const gone = { status: 404, code: 'not_found', detail: 'That backup is no longer there.' };
+    expect([remove, removeInvoke]).toEqual([gone, gone]);
   });
 
   it('a container port with the owner’s cookie, as the hand route lets it (not the this-computer bar)', async () => {
@@ -296,8 +309,8 @@ describe('who it lets through, on every door', () => {
     configManager.set('auth', { enabled: true });
     ownerExists(true);
     user = OWNER;
-    const [rest, invoke, hand] = await threeDoors({ peer: '172.17.0.1' });
-    expect([rest!.status, invoke!.status, hand!.status]).toEqual([200, 200, 404]);
+    const doors = await everyDoor({ peer: '172.17.0.1' });
+    expect(doors.slice(0, 4).map((door) => door.status)).toEqual([200, 200, 404, 404]);
   });
 
   it('answers the list on the REST path', async () => {

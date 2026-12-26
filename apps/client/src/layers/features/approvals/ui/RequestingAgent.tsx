@@ -167,6 +167,7 @@ export function RequestingAgent({
       />
       <span
         data-slot="requesting-agent-name"
+        title={label}
         // Beside a computer the agent's name keeps its room, up to half the line.
         className={cn(
           'text-muted-foreground truncate text-xs',
@@ -175,7 +176,7 @@ export function RequestingAgent({
       >
         {label}
       </span>
-      {/* Cut at the end like the name; the whole name shows on hover. */}
+      {/* Cut at the end like the name; each shows whole on hover. */}
       {via && (
         <span
           data-slot="requesting-agent-computer"

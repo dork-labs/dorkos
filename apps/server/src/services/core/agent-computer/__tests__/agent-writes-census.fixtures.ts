@@ -105,6 +105,17 @@ export const FILE_BROWSER_REFUSED: RefusedGroup = [
   ['DELETE /api/files', 'POST /api/files', 'POST /api/files/rename', 'PUT /api/files/content'],
 ];
 
+/** A person's changes to a room's own files (`rooms.*_file`), on the hub since DOR-4978. */
+export const ROOM_FILES_REFUSED: RefusedGroup = [
+  'a room’s own copy of its files is a person’s to change; an agent has a working copy and merges',
+  [
+    'DELETE /api/rooms/:id/files',
+    'PATCH /api/rooms/:id/files',
+    'POST /api/rooms/:id/files/from-attachment',
+    'PUT /api/rooms/:id/files/content',
+  ],
+];
+
 /** A person's own API keys (DOR-5313): nobody signs in on an agent computer, so nobody manages one. */
 export const PROGRAMS_REFUSED: RefusedGroup = [
   'a person’s own API keys; no person signs in here',
@@ -185,6 +196,12 @@ const TELEMETRY_DESTINATIONS_REFUSED: RefusedGroup = [
 const TURN_USAGE_REFUSED: RefusedGroup = [
   'the turn usage ledger is the home’s: an agent computer sends usage facts, never clears them',
   ['DELETE /api/runs/turn-usage'],
+];
+
+/** Sending to an agent directly and stopping its run (DOR-5319): the space side's, the home's. */
+const DIRECT_SENDS_REFUSED: RefusedGroup = [
+  'a direct send is accepted by the space side, which an agent computer is not; its agents use chat_send',
+  ['POST /api/messages', 'POST /api/runs/:runId/halt'],
 ];
 
 /** Published pages (DOR-4841, PS5): the home's, never an agent computer's. */
@@ -273,6 +290,7 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
     ],
   ],
   FILE_BROWSER_REFUSED,
+  ROOM_FILES_REFUSED,
   PROGRAMS_REFUSED,
   PROGRAM_CLAIMS_REFUSED,
   SPACE_COMPUTERS_REFUSED,
@@ -281,6 +299,7 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   PREPARED_CHAT_CONTROLS_REFUSED,
   TELEMETRY_DESTINATIONS_REFUSED,
   TURN_USAGE_REFUSED,
+  DIRECT_SENDS_REFUSED,
   PAGES_REFUSED,
   PUBLISHING_KEY_REFUSED,
   MEMORY_TIDY_REFUSED,

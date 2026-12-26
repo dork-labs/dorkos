@@ -59,7 +59,7 @@ function show(view: StepUpWindowView): void {
   const notes = byId('notes');
   for (const note of view.notes) {
     const line = document.createElement('p');
-    line.className = 'muted';
+    line.className = view.warnings?.includes(note) ? 'warning' : 'muted';
     line.textContent = note;
     notes.append(line);
   }
@@ -93,6 +93,7 @@ function show(view: StepUpWindowView): void {
     );
     return;
   }
+  if (view.confirmLabel) byId('confirm').textContent = view.confirmLabel;
   byId('form').hidden = false;
   byId<HTMLInputElement>('password').focus();
 }

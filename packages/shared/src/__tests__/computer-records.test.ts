@@ -121,6 +121,14 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['chatId'],
   ],
+  mark_refused: [
+    { kind: 'mark_refused', ...by, runId: RUN, gate: 'unmarked-read', toolRef: 'WebFetch' },
+    ['toolRef'],
+  ],
+  chat_renamed: [
+    { kind: 'chat_renamed', ...by, runId: RUN, fromChatId: 'chat-1', toChatId: 'chat-2' },
+    ['toChatId'],
+  ],
   seat_failed: [
     {
       kind: 'seat_failed',
@@ -354,6 +362,16 @@ describe('what a record may claim', () => {
   ])('a mark record cannot %s', (_case, raised) => {
     const [sample] = samples.mark_raised;
     expect(ComputerRecordSchema.safeParse({ ...sample, raised }).success).toBe(false);
+  });
+
+  it.each([
+    ['a gate that is not on the list', { gate: 'anything' }],
+    ['a path for its tool', { toolRef: '/agents/demo/notes.md' }],
+    ['a sentence for its tool', { toolRef: 'write the plan' }],
+    ['the tool’s input', { input: '{}' }],
+  ])('a mark refusal cannot carry %s', (_case, change) => {
+    const [sample] = samples.mark_refused;
+    expect(ComputerRecordSchema.safeParse({ ...sample, ...change }).success).toBe(false);
   });
 });
 

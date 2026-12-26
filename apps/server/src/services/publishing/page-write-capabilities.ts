@@ -47,8 +47,7 @@ import {
 import { copyPageSource } from './page-copy.js';
 import { forgetOwnPageOrigins } from './page-owner-view.js';
 import { pageDoor, pageTool, pageVerb, recordedPage } from './page-read-capabilities.js';
-import { attributionOf, pageRowFor } from './page-attribution.js';
-import { pageRowOf } from './page-view.js';
+import { pageRowFor, pageRowWith } from './page-attribution.js';
 import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
 import { isAgentCaller, isPersonCalling } from './page-copy.js';
@@ -353,7 +352,7 @@ export const pageTakeDownCapability = defineCapability({
     };
     await afterCommit(publishing, context, facts, () => publishing.records.forget(pageId));
     return {
-      page: pageRowOf(detail.page, attributionOf(publishing, record)),
+      page: await pageRowWith(publishing, detail.page, record),
       takenDown: true as const,
     };
   },

@@ -31,7 +31,6 @@ export const FS_ALLOWED = [
   'src/routes/extensions.ts',
   'src/routes/files.ts',
   'src/routes/harness.ts',
-  'src/routes/marketplace/packages.ts',
   'src/routes/mesh-agent-patch-http.ts',
   'src/routes/room-canvas.ts',
   'src/routes/session-recording.ts',

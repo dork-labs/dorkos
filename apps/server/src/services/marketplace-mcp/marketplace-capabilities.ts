@@ -132,10 +132,11 @@ function callerContext(
     // §8.4); a card for package contents is raised whatever the turn read.
     ...(outsideWords && !requiresContentApproval && standingYes(context, runsWhenTrusted)
       ? {
-          markReason: markReasonOf({
-            sessionIds: [context.sessionId],
-            agentPath: context.identity?.agentPath,
-          }),
+          // Unmarked, the standing Allowed would have run it; the switch never lifts this gate.
+          markReason: markReasonOf(
+            { sessionIds: [context.sessionId], agentPath: context.identity?.agentPath },
+            { markAlone: 'kept' }
+          ),
         }
       : {}),
     // Package contents need their own digest-bound yes. Other operations

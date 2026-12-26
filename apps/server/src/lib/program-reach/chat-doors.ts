@@ -164,7 +164,7 @@ export const SEAT_DOORS: readonly ChatDoor[] = [
   // Every route under a chat id, whichever router serves it: the session
   // routes, the capability routes (`runs.chat_runs` and the rest) and the SSE stream.
   { door: 'ALL /api/sessions/:chat/*', answer: 'seat' },
-  // The list itself filters to the caller's seated chats (`routes/session-lists.ts`).
+  // The list itself filters to the caller's seated chats (`sessions.list`).
   { door: 'GET /api/sessions', answer: 'seat' },
 ];
 
@@ -228,6 +228,7 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.get_limit_history': SEAT_BY_ID,
   'sessions.get_runtime_type': SEAT_BY_ID,
   'sessions.get_settings': SEAT_BY_ID,
+  'sessions.read_app_resource': SEAT_BY_ID,
   'sessions.report_stream_health': SEAT_BY_ID,
   'sessions.runtime_move_targets': SEAT_BY_ID,
   'sessions.stop_task': SEAT_BY_ID,
@@ -428,6 +429,7 @@ export const NOT_CHAT_CAPABILITIES: Readonly<Record<string, string>> = {
   'audit.get': READS_AS_ITS_READER,
   'audit.account_timeline': READS_AS_ITS_READER,
   'link.resolve': READS_AS_ITS_READER,
+  'sessions.list': READS_AS_ITS_READER,
   'runtimes.read_account_usage_breakdown': READS_AS_ITS_READER,
   'runtime-control.release': LEASE_HOLDER,
   'runtime-control.cancel': LEASE_HOLDER,
@@ -463,6 +465,14 @@ export const PROGRAM_CAPABILITIES: Readonly<Record<string, ProgramCapability>> =
   'work-claims.create_program_claim': OWN_CLAIMS,
   'work-claims.delete_program_claim': OWN_CLAIMS,
   'work-claims.list_program_claims': OWN_CLAIMS,
+  // A direct send and its run (§4.5, §9.5). A send picks its chat by the caller's own seat, and
+  // a run is answered only to the caller key that started it (`services/runs/sends/run-reader.ts`).
+  'agent.send': {
+    heldBy: 'handler',
+    why: 'names an agent, never a chat; the seat rule picks the caller’s own',
+  },
+  'runs.get': { heldBy: 'handler', why: 'answers a run only to the caller that started it' },
+  'runs.halt': { heldBy: 'handler', why: 'stops a run only for the caller that started it' },
 };
 
 /**
@@ -480,6 +490,7 @@ export const NOT_CHAT_DOORS: Readonly<Record<string, string>> = {
   'DELETE /api/devices/sessions': 'sign-in sessions of devices',
   'DELETE /api/devices/sessions/:id': 'sign-in sessions of devices',
   'PUT /api/devices/sessions/:id/runs-agents': 'whether a device runs agents',
+  'POST /api/messages': 'names an agent, never a chat; `agent.send` answers for it',
   'GET /api/extensions/pending-approvals': 'extension installs waiting for a yes',
   'GET /api/extensions/stale-approvals': 'extension installs waiting for a yes',
   'POST /api/test/fake-inference/v1/chat/completions': 'a test stand-in for a model',
@@ -502,7 +513,11 @@ const CHAT_ID = /^(?::[A-Za-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
  * @param method - The request's method, or the census entry's (`ALL` for any).
  * @param path - The request's path, or the census entry's.
  */
-export function doorMatches(door: ChatDoor, method: string, path: string): boolean {
+export function doorMatches(
+  door: Pick<ChatDoor, 'door'> & Partial<ChatDoor>,
+  method: string,
+  path: string
+): boolean {
   const [doorMethod, doorPath] = door.door.split(' ') as [string, string];
   if (doorMethod !== 'ALL' && doorMethod !== method.toUpperCase()) return false;
   const wildcard = doorPath.endsWith('/*');

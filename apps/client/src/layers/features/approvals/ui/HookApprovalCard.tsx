@@ -1,10 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ApprovalStepUpNote } from './ApprovalStepUpNote';
-import { Button, RequestCode } from '@/layers/shared/ui';
-import { useNow } from '@/layers/shared/model';
-import { cn } from '@/layers/shared/lib';
-import { AskCard, askExitTransition, formatTimeLeft } from '@/layers/features/ask';
+import { Button } from '@/layers/shared/ui';
+import { AskCard, askExitTransition } from '@/layers/features/ask';
 import { useGrantApproval, useDenyApproval } from '../model/use-approval-decision';
 import {
   holdDecidedApproval,
@@ -16,6 +14,8 @@ import { readHookDisclosure } from '../lib/hook-disclosure';
 import { agentLabelFrom } from '../lib/agent-label';
 import type { SettledCard } from '../model/use-settled-card';
 import type { ApprovalCardProps } from './ApprovalCard';
+import { ApprovalAnswers } from './ApprovalAnswers';
+import { ApprovalRequesterRow } from './ApprovalRequesterRow';
 import { RequestingAgent } from './RequestingAgent';
 import { HookDisclosure } from './HookDisclosure';
 
@@ -24,11 +24,11 @@ export function HookApprovalCard({
   approval,
   onNetwork,
   settled,
+  fonts,
   onDecided,
   focusOnOpen = true,
 }: ApprovalCardProps & SettledCard) {
   const title = useRef<HTMLHeadingElement>(null);
-  const now = useNow(30_000);
   const grant = useGrantApproval();
   const deny = useDenyApproval();
   const reducedMotion = useReducedMotion();
@@ -65,14 +65,11 @@ export function HookApprovalCard({
         callbacks
       );
   }
-  const time =
-    Date.parse(approval.expiresAt) - now > 365 * 86400000
-      ? 'waiting for you'
-      : formatTimeLeft(approval.expiresAt, now);
   return (
     <motion.div
       data-approval-id={approval.approvalId}
       className="min-w-0 overflow-hidden"
+      style={fonts}
       exit={{
         opacity: 0,
         height: 0,
@@ -94,30 +91,33 @@ export function HookApprovalCard({
           >
             {label} wants to run code on this computer
           </h3>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs">
-            {count !== undefined && (
-              <>
-                <span data-slot="hook-count">
-                  {count} {count === 1 ? 'hook' : 'hooks'}
+          <ApprovalRequesterRow
+            approval={approval}
+            decided={!!decision}
+            showCode={approval.answerNeedsStepUp === true}
+          >
+            <span className="flex max-w-full min-w-0 items-center gap-x-1">
+              {count !== undefined && (
+                <>
+                  <span data-slot="hook-count" className="shrink-0">
+                    {count} {count === 1 ? 'hook' : 'hooks'}
+                  </span>
+                  <span aria-hidden>·</span>
+                </>
+              )}
+              {approval.requestedBy ? (
+                <span title={agentLabelFrom(approval.requestedBy)} className="min-w-0 truncate">
+                  Asked by {agentLabelFrom(approval.requestedBy)}
                 </span>
-                <span aria-hidden>·</span>
-              </>
-            )}
-            {approval.requestedBy ? (
-              <span>Asked by {agentLabelFrom(approval.requestedBy)}</span>
-            ) : (
-              <RequestingAgent
-                requestedBy={approval.requestedBy}
-                hasAgentPath={approval.hasAgentPath}
-                origin={approval.origin}
-              />
-            )}
-            <span aria-hidden>·</span>
-            <span className="tabular-nums">{time}</span>
-            {approval.answerNeedsStepUp && approval.requestCode && (
-              <RequestCode code={approval.requestCode} />
-            )}
-          </div>
+              ) : (
+                <RequestingAgent
+                  requestedBy={approval.requestedBy}
+                  hasAgentPath={approval.hasAgentPath}
+                  origin={approval.origin}
+                />
+              )}
+            </span>
+          </ApprovalRequesterRow>
         </header>
         {complete ? (
           <div
@@ -135,7 +135,9 @@ export function HookApprovalCard({
           </p>
         )}
         <footer className="border-border bg-background shrink-0 border-t p-4 pt-3">
-          {!decision && <ApprovalStepUpNote approval={approval} onNetwork={onNetwork} />}
+          {!decision && (
+            <ApprovalStepUpNote className="mb-2" approval={approval} onNetwork={onNetwork} />
+          )}
           {decision ? (
             <AskCard.Receipt
               data-slot="approval-resolved"
@@ -144,7 +146,7 @@ export function HookApprovalCard({
               {decision === 'denied' ? 'Not allowed' : 'Hooks allowed'}
             </AskCard.Receipt>
           ) : (
-            <div className={cn('@container/hook-actions', !settled && 'invisible')}>
+            <ApprovalAnswers settled={settled} className="@container/hook-actions">
               <div className="flex flex-col gap-2 @[28rem]/hook-actions:flex-row-reverse">
                 {complete && (
                   <Button
@@ -168,7 +170,7 @@ export function HookApprovalCard({
                   Decline
                 </Button>
               </div>
-            </div>
+            </ApprovalAnswers>
           )}
         </footer>
       </div>

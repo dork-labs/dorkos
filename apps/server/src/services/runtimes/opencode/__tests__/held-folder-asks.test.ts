@@ -30,6 +30,7 @@ import { answerFrom } from '../../claude-code/shell-guard/guard-protocol.js';
 import { checkShellCall } from '../../claude-code/shell-guard/refusal-words.js';
 import { SHELL_WRITE_DENY_REASON } from '../../claude-code/shell-guard/shell-path-guard.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../claude-code/runtime-constants.js';
+import { holdTestTurnRules, testRunOpts } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { enforceApprovals, PendingApprovalStore } from '../messaging/approvals.js';
 import type { ApprovalRouting } from '../messaging/approvals.js';
 import { OpenCodeSessionRegistry } from '../sessions/session-registry.js';
@@ -126,7 +127,10 @@ describe('a held OpenCode turn and the held-only folders', () => {
     input: Record<string, unknown>,
     ceiling?: typeof CEILING
   ) {
+    const runId = testRunOpts().runId!;
+    holdTestTurnRules({ sessionId, runId, ...(ceiling ? { permissionCeiling: ceiling } : {}) });
     const turn: ApprovalRouting = {
+      runId,
       sessionId,
       ocSessionId: `oc-${sessionId}`,
       cwd: home,

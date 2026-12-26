@@ -258,7 +258,7 @@ export class PendingApprovalStore {
  */
 export interface ApprovalRouting extends Pick<
   OpenCodeTurnOptions,
-  'sendPermissionMode' | 'permissionCeiling'
+  'sendPermissionMode' | 'permissionCeiling' | 'runId'
 > {
   sessionId: string;
   ocSessionId: string;
@@ -568,7 +568,7 @@ async function* decideApproval(
       return;
     }
     // A held turn may not change a folder whose code runs with no click (DOR-5023), in any mode.
-    const heldFolders = await turnHeldFolders(turn, roots);
+    const heldFolders = await turnHeldFolders({ ...turn, runId: turn.runId }, roots);
     const heldEdit = heldFolders && heldEditRefusal(turn, approval, heldFolders);
     if (heldFolders && heldEdit) {
       recordHeldRefusal(turn, approval, heldFolders.heldBy);

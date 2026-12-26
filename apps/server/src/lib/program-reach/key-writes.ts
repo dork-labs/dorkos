@@ -12,7 +12,8 @@
  * It holds on the outside `/mcp` server and on `POST /api/capabilities/{id}/invoke`,
  * with one exception there: the command line's saved key, used at this computer,
  * works as its owner's own command line and is refused only what no key may do.
- * A capability's own REST path keeps its own bars.
+ * A capability's own REST path keeps its own bars, and a route written by hand has
+ * a rule of its own over the same levels (`key-level-gate.ts`).
  *
  * {@link KEY_WRITES} holds the answer for every capability that changes
  * something and is not a person's alone. One with no answer is refused to every
@@ -146,6 +147,7 @@ const BY_LEVEL = [
   'runtimes.set_max_agent_chats',
   'session.compact',
   'sessions.report_stream_health',
+  'shapes.fork',
   'tasks.create_task',
   'tasks.delete_task',
   'tasks.update_task',
@@ -191,10 +193,15 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',
   'work-claims.delete_program_claim': 'own',
+  // A send runs at the key's own level; below Act, a halt stops only the key's own runs.
+  'agent.send': 'own',
+  'runs.halt': 'own',
   // Closing a way in is open to every caller, and asks nobody.
   'remote-access.close': 'narrows',
   'tunnel.close_tunnel': 'narrows',
+  'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',
+  'workbench.check_frame_scripts': 'reads',
   'workbench.check_port': 'reads',
   'workspaces.read_ports': 'reads',
 };
@@ -223,6 +230,11 @@ export interface KeyWrites {
   refusal(id: string, tier: CapabilityTier): KeyRefusal | undefined;
   /** Whether a person is asked before the key makes this call. */
   asks(call: KeyCall): boolean;
+  /**
+   * Whether the key makes any change with nobody asked: at Full autonomy only.
+   * For a route with no card to ask with (`key-level-gate.ts`).
+   */
+  runsUnasked(): boolean;
 }
 
 const READ_ONLY: KeyRefusal = {
@@ -299,6 +311,10 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
       if (asks !== 'when-risky') return asks === 'always';
       return tier === 'destructive' || rewritesInstructions(id, input);
     },
+    runsUnasked() {
+      const { asks, reach } = level();
+      return asks === 'never' && reach === 'everything';
+    },
   };
 }
 
@@ -312,6 +328,7 @@ const SAVED_KEY_HERE: KeyWrites = {
   refusal: (id, tier) =>
     !onlyReads(id, tier) && keyWriteAnswer(id) === 'person' ? PERSON_ONLY : undefined,
   asks: () => false,
+  runsUnasked: () => true,
 };
 
 /**

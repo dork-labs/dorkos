@@ -5112,7 +5112,7 @@
     "apps/server/src/services/runtimes/shared/__tests__/home-skills-block.test.ts": 43,
     "apps/server/src/services/runtimes/shared/__tests__/instruction-tool-names.test.ts": 66,
     "apps/server/src/services/runtimes/shared/__tests__/kickoff-first-message.test.ts": 29,
-    "apps/server/src/services/runtimes/shared/__tests__/permission-tool-filter.test.ts": 792,
+    "apps/server/src/services/core/capabilities/__tests__/tool-visibility.test.ts": 792,
     "apps/server/src/services/runtimes/shared/__tests__/project-membership.test.ts": 9,
     "apps/server/src/services/runtimes/shared/__tests__/prompt-content.test.ts": 198,
     "apps/server/src/services/runtimes/shared/__tests__/resolve-binary.test.ts": 10,

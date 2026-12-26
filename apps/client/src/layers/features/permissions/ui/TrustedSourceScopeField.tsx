@@ -6,6 +6,7 @@
  *
  * @module features/permissions/ui/TrustedSourceScopeField
  */
+import { useState } from 'react';
 import { useAllowanceTeams, useConnectorConnection } from '@/layers/entities/connectors';
 import { useRegisteredAgents } from '@/layers/entities/mesh';
 import {
@@ -24,6 +25,7 @@ import {
   REPO_SCOPE_COVERS,
   SCOPE_OTHER_WRITERS,
   TRUSTED_SOURCE_SCOPE_LABEL,
+  TRUSTED_SOURCE_SCOPE_PLACEHOLDER,
   TRUSTED_SOURCE_SLACK_CHANNEL_HELP,
   TRUSTED_SOURCE_TEAMS_EMPTY,
   TRUSTED_SOURCE_TEAMS_LOAD_ERROR,
@@ -36,6 +38,8 @@ import {
 export interface TrustedSourceScopeValue {
   value: string;
   label?: string | undefined;
+  /** The person has yet to say which: neither a place nor the whole account. */
+  unpicked?: true | undefined;
 }
 
 /** The Select's value for "Whole account": a team id is never empty. */
@@ -90,8 +94,11 @@ function TeamPicker({
   onChange: (next: TrustedSourceScopeValue) => void;
 }) {
   const choices = useTeamChoices(connectionId);
+  // Opened from a card, the person must say which, so the whole account stays pickable with no teams.
+  const [mustPick] = useState(value.unpicked === true);
+  const pickable = choices.state === 'ready' || (mustPick && choices.state !== 'loading');
   // With no control, the label names nothing: it points at no id.
-  const heading = <Label htmlFor={choices.state === 'ready' ? id : undefined}>{label}</Label>;
+  const heading = <Label htmlFor={pickable ? id : undefined}>{label}</Label>;
   if (choices.state === 'loading') {
     return (
       <>
@@ -100,10 +107,11 @@ function TeamPicker({
       </>
     );
   }
-  if (choices.state !== 'ready') {
-    return (
-      <>
-        {heading}
+  const teams = choices.state === 'ready' ? choices.teams : [];
+  return (
+    <>
+      {heading}
+      {choices.state === 'ready' ? null : (
         <div className="flex flex-wrap items-center gap-x-2">
           <p className="text-muted-foreground text-sm">
             {choices.state === 'no-reader'
@@ -118,38 +126,34 @@ function TeamPicker({
             </Button>
           ) : null}
         </div>
-      </>
-    );
-  }
-  const { teams } = choices;
-  return (
-    <>
-      {heading}
-      <Select
-        value={value.value || WHOLE}
-        onValueChange={(next) => {
-          const team = teams.find((option) => option.id === next);
-          onChange(team ? { value: team.id, label: team.name } : { value: '' });
-        }}
-      >
-        <SelectTrigger id={id} className="w-full" aria-describedby={describedBy}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={WHOLE}>{TRUSTED_SOURCE_WHOLE_ACCOUNT}</SelectItem>
-          {teams.map((team) => (
-            <SelectItem key={team.id} value={team.id}>
-              {team.name}
-              {team.key ? (
-                <>
-                  {' '}
-                  <span className="text-muted-foreground">{team.key}</span>
-                </>
-              ) : null}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      )}
+      {pickable ? (
+        <Select
+          value={value.unpicked ? '' : value.value || WHOLE}
+          onValueChange={(next) => {
+            const team = teams.find((option) => option.id === next);
+            onChange(team ? { value: team.id, label: team.name } : { value: '' });
+          }}
+        >
+          <SelectTrigger id={id} className="w-full" aria-describedby={describedBy}>
+            <SelectValue placeholder={TRUSTED_SOURCE_SCOPE_PLACEHOLDER} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={WHOLE}>{TRUSTED_SOURCE_WHOLE_ACCOUNT}</SelectItem>
+            {teams.map((team) => (
+              <SelectItem key={team.id} value={team.id}>
+                {team.name}
+                {team.key ? (
+                  <>
+                    {' '}
+                    <span className="text-muted-foreground">{team.key}</span>
+                  </>
+                ) : null}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
     </>
   );
 }

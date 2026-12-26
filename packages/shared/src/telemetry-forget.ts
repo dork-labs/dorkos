@@ -1,8 +1,9 @@
 /**
  * "Forget this install" (DOR-5010): give this install a new anonymous
  * usage-data id and ask for what was sent under the old one to be deleted. A
- * computer linked to a DorkOS account asks with its link key instead, over
- * `@dork-labs/cloud-api`'s `instancesAnalyticsForget` (DOR-5797).
+ * computer linked to a DorkOS account is refused as `linked` until
+ * {@link LINKED_FORGET_ENABLED} is on; then it asks with its link key instead,
+ * over `@dork-labs/cloud-api`'s `instancesAnalyticsForget` (DOR-5797).
  *
  * Two kinds of shape live here:
  *
@@ -25,6 +26,14 @@ extendZodWithOpenApiOnce();
  * is then refused as `unavailable`.
  */
 export const FORGET_INSTALL_AVAILABLE = true;
+
+/**
+ * Whether a computer linked to a DorkOS account can be forgotten (DOR-5797). Off because the
+ * account side isn't ready. Turn it on only once the account side can delete, and a live test has
+ * passed. While it is off, a computer that is linked, was linked, or has a link waiting for
+ * approval is refused as `linked`: its id stays and nothing is sent.
+ */
+export const LINKED_FORGET_ENABLED = false;
 
 /** The dorkos.ai path a forget goes to. */
 export const TELEMETRY_FORGET_PATH = '/api/telemetry/forget';
@@ -50,7 +59,8 @@ export const TelemetryForgetAnswerSchema = z.discriminatedUnion('accepted', [
 export type TelemetryForgetAnswer = z.infer<typeof TelemetryForgetAnswerSchema>;
 
 /**
- * How this computer stands with a DorkOS account, for a forget:
+ * How this computer stands with a DorkOS account, for a forget. Every state but
+ * `none` turns the action off while {@link LINKED_FORGET_ENABLED} is off.
  *
  * - `none`: the id in use never joined an account; dorkos.ai deletes its data.
  * - `linked`: linked now; its usage events are removed from the account.
@@ -68,6 +78,8 @@ export const TelemetryForgetStatusSchema = z
   .object({
     /** Whether this build offers the action at all ({@link FORGET_INSTALL_AVAILABLE}). */
     available: z.boolean(),
+    /** Whether that covers a computer with a DorkOS account link ({@link LINKED_FORGET_ENABLED}). */
+    linkedAvailable: z.boolean(),
     /** How this computer stands with a DorkOS account ({@link TELEMETRY_FORGET_ACCOUNT_STATES}). */
     account: z.enum(TELEMETRY_FORGET_ACCOUNT_STATES),
     /** When this install was last forgotten, or `null` if never. */
@@ -84,6 +96,8 @@ export type TelemetryForgetStatus = z.infer<typeof TelemetryForgetStatusSchema>;
  * - `unreachable`: no usable answer came back. A linked computer's account may
  *   still have taken the request; asking again is safe.
  * - `unavailable`: the other side can't delete yet.
+ * - `linked`: this computer is linked to an account, was, or has a link waiting
+ *   for approval, and {@link LINKED_FORGET_ENABLED} is off. Nobody was asked.
  * - `rate_limited`: this computer asked too often.
  * - `linking`, `was_linked`: see {@link TELEMETRY_FORGET_ACCOUNT_STATES}.
  * - `not_linked`: the account has no record of this computer's id. Linking
@@ -98,6 +112,7 @@ export type TelemetryForgetStatus = z.infer<typeof TelemetryForgetStatusSchema>;
 export const TELEMETRY_FORGET_REFUSALS = [
   'unreachable',
   'unavailable',
+  'linked',
   'rate_limited',
   'linking',
   'was_linked',

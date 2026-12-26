@@ -13,6 +13,7 @@
  * @module shared/approval-mark-reason
  */
 import { z } from 'zod';
+import { StoredMarkHoldSchema, type StoredMarkHold } from './approval-mark-offers.js';
 import {
   TrustedHostPathSchema,
   TrustedHostSchema,
@@ -94,11 +95,24 @@ export const ApprovalMarkReasonSchema = z.discriminatedUnion('kind', [
 /** Why a card a turn's outside text caused asks. */
 export type ApprovalMarkReason = z.infer<typeof ApprovalMarkReasonSchema>;
 
-/** The reason as a row keeps it: versioned, so a later shape never reads as this one. */
-export const StoredApprovalMarkReasonSchema = z.strictObject({
-  v: z.literal(1),
-  reason: ApprovalMarkReasonSchema,
-});
+/**
+ * A reason as a card is raised with it: beside it, what its offers are worked out from when the
+ * card is read (`approval-mark-offers.ts`). Only the row keeps `hold`; no reader is sent it.
+ */
+export type RaisedMarkReason = ApprovalMarkReason & { readonly hold?: StoredMarkHold };
+
+/**
+ * The reason as a row keeps it: versioned, so a later shape never reads as this one. Version 2 adds
+ * what the card's offers are worked out from; a `hold` that no longer reads costs the offers alone.
+ */
+export const StoredApprovalMarkReasonSchema = z.discriminatedUnion('v', [
+  z.strictObject({ v: z.literal(1), reason: ApprovalMarkReasonSchema }),
+  z.strictObject({
+    v: z.literal(2),
+    reason: ApprovalMarkReasonSchema,
+    hold: StoredMarkHoldSchema.optional().catch(undefined),
+  }),
+]);
 
 /**
  * The line a package card's summary opens with when the request followed outside words. A card

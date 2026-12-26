@@ -149,6 +149,7 @@ import type {
 import { COMMAND_INTENT_QUEUE_WAIT_MS } from '@dorkos/shared/command-intents';
 import { getMessageQueueStore, type QueuedMessageRecord } from './message-queue-store.js';
 import { queuedLimitsOf } from './message-dispatcher/carried-limits.js';
+import { putPersonFirst } from './message-dispatcher/join-chat-rows.js';
 import { onProjectorRekey, onProjectorTurnBoundary } from './session-state-projector.js';
 import {
   linkSessionId,
@@ -169,7 +170,6 @@ import {
   noteContextWarningBoundary,
 } from './agent-compaction/context-warning.js';
 import { SESSIONS } from '../../config/constants.js';
-import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { logger } from '../../lib/logger.js';
 import { carryBridgedSender } from '../core/turn-power/continuation-hold.js';
 import { commandIntentTurns, turnDeps } from './message-dispatcher/turn-deps.js';
@@ -605,6 +605,9 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
       // What the turn carries only in memory goes on the row, so a pause or a restart keeps
       // it (DOR-4350).
       carriedLimits: queuedLimitsOf(opts),
+      // The row carries its kind from the moment it is written: the drain join and Send now
+      // read it, since session code never reads the run record (spec `send-to-an-agent` §18.1).
+      originKind: opts.origin.kind,
     });
     // A run the turn port saved gets its row; any other caller's run is written now.
     if (runId === undefined) runId = acceptRun({ sessionId, turn: opts }, row.id, opts.startKey);
@@ -619,18 +622,8 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   });
   if (restoredId && !record) throw new RestoredCommandRefusal(RESTORED_COMMAND_WAITING);
   runId ??= acceptRun({ sessionId, turn: opts }, undefined, opts.startKey);
-  // **The person first** (spec `spin-off-chats` §3): a message a person (or
-  // anything but another chat) queues goes ahead of every row another chat
-  // sent, so a busy agent answers its person before its peers. Done as a real
-  // move, so the queue a window shows is the order it runs in, and a person can
-  // still reorder by hand afterwards.
-  if (record && !isChatClientId(clientId)) {
-    const store = getMessageQueueStore();
-    const firstChatRow = store
-      ?.list(queueKey)
-      .find((row) => row.id !== record.id && isChatClientId(row.enqueuedBy));
-    if (store && firstChatRow) store.move(record.id, { before: firstChatRow.id });
-  }
+  // The person first (spec `spin-off-chats` §3): ahead of every row another chat sent.
+  if (record) putPersonFirst(queueKey, record.id, clientId);
   const messageId = record?.id ?? opts.messageId ?? crypto.randomUUID();
   // A row gives a real position. Without one the answer depends on WHY there is
   // no row: a refusing caller is deliberately rowless and reports `0` (it is on
