@@ -207,6 +207,90 @@
         }
       ],
       "fails": []
+    },
+    {
+      "name": "a section no release has, taken back out as a revert does",
+      "delete": ["ui.composer", "ui.composer.richText"],
+      "releases": [
+        {
+          "ui.composer": null,
+          "ui.composer.richText": null
+        }
+      ],
+      "fails": []
+    },
+    {
+      "name": "a removed field the last release has",
+      "delete": ["server.port"],
+      "releases": [{}],
+      "fails": ["removed server.port"]
+    },
+    {
+      "name": "a removed field that a release cut but not tagged yet has",
+      "delete": ["server.port"],
+      "releases": [
+        {
+          "server.port": null
+        },
+        {}
+      ],
+      "fails": ["removed server.port"]
+    },
+    {
+      "name": "a removed field when no release could be read",
+      "delete": ["server.port"],
+      "releases": [],
+      "fails": ["removed server.port"]
+    },
+    {
+      "name": "an enum value no release has, taken back out",
+      "set": {
+        "ui.theme": "\"dark\" | \"light\" (default)"
+      },
+      "releases": [
+        {
+          "ui.theme": "\"dark\" | \"light\" (default)"
+        }
+      ],
+      "fails": []
+    },
+    {
+      "name": "a narrowing past what the last release accepts",
+      "set": {
+        "ui.theme": "\"dark\" (default)"
+      },
+      "releases": [
+        {
+          "ui.theme": "\"dark\" | \"light\" (default)"
+        }
+      ],
+      "fails": ["retyped ui.theme"]
+    },
+    {
+      "name": "a retype that matches the release at its top but not beneath it",
+      "set": {
+        "ui.composer": "object"
+      },
+      "releases": [
+        {
+          "ui.composer": "object",
+          "ui.composer.richText": "string (default)"
+        }
+      ],
+      "fails": ["retyped ui.composer"]
+    },
+    {
+      "name": "a rename of an unreleased field still needs its new name covered",
+      "delete": ["ui.composer.richText"],
+      "set": {
+        "ui.composer.formatting": "boolean (default)"
+      },
+      "releases": [
+        {
+          "ui.composer.richText": null
+        }
+      ],
+      "fails": ["added ui.composer.formatting"]
     }
   ]
 }
