@@ -14,8 +14,6 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { SLACK_MANIFEST } from '@dorkos/relay';
 import { RespondModeSchema } from '@dorkos/shared/relay-schemas';
-import { Hono } from 'hono';
-import type { ApiEnv } from '../../http/api-chain.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import {
   describeAgentRaiseCapability,
@@ -24,10 +22,9 @@ import {
 } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import type { AdapterManager } from '../../services/relay/adapter-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
-import { registerSettingRoutes } from '../relay-adapter-setting-routes.js';
+import { relayConnectionWritesGroup } from './relay-connection-writes-group.js';
 import { GROUP_REPLY_ORDER, groupReplyRaises } from '../relay-adapter-grants.js';
 import { setTestOwner } from './test-owner.js';
 
@@ -50,10 +47,8 @@ const manager = {
 
 /** The setting routes, as the owner over their own tunnel, or as the agent Porter. */
 function app() {
-  const relay = new Hono<ApiEnv>();
-  registerSettingRoutes(relay, { adapterManager: manager as unknown as AdapterManager });
   return target.mount(
-    honoGroupListener([{ path: '/api/relay', routes: relay }], {
+    honoGroupListener([relayConnectionWritesGroup(manager)], {
       before: async (c, next) => {
         markIngress(c.env.incoming, 'own-tunnel');
         if (c.req.header(AGENT[0]) === AGENT[1]) {

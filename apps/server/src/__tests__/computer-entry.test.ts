@@ -7,7 +7,7 @@
  * The instance lock is off under `NODE_ENV=test`, so each case that proves it
  * turns it on for itself through the parsed environment, and restores it.
  */
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Server } from 'node:net';
@@ -55,6 +55,7 @@ beforeEach(() => {
 afterEach(() => {
   Object.assign(mutableEnv, saved);
   vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true, maxRetries: 3 });
 });
 
 /** Turn the instance lock on for one case: it is off under `NODE_ENV=test`. */

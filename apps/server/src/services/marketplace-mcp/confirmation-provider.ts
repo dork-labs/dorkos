@@ -53,6 +53,7 @@ import { logger } from '../../lib/logger.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
 import { describeUpdatesInFull, UPDATE_DETAIL_MAX_LENGTH } from './update-approval-detail.js';
 import { describeInstallLibraries } from './npm-library-lines.js';
+import type { ApprovalMarkReason } from '@dorkos/shared/approval-schemas';
 import type { MarketplaceCardInput } from '../core/approvals/approval-storable.js';
 import { planMarketplaceCard } from './approval-summary-card.js';
 import { describePackageInFull } from '../marketplace/preview/extension-disclosure.js';
@@ -227,6 +228,8 @@ export interface ConfirmationRequest {
   requestedByPath?: string;
   /** Server-owned outside-words context, captured when this request is raised. */
   outsideWords?: boolean;
+  /** Why it asks, when the turn's outside text is what made it ask. Not bound. */
+  markReason?: ApprovalMarkReason;
   /** The resolved manifest's name, distinct from an install lookup alias. */
   resolvedPackageName?: string;
 }
@@ -245,6 +248,8 @@ export interface MarketplaceConfirmationContext {
   requestedByPath?: string;
   /** Read from the verified turn, never from tool arguments. */
   outsideWords?: boolean;
+  /** Set when a standing yes would have let the call run but for the turn's outside text. */
+  markReason?: ApprovalMarkReason;
   /**
    * The verified person is calling directly, or (for operations without a
    * package-content card) the capability gate already approved the action.
@@ -869,6 +874,7 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
       ...(card.marketplace && { marketplace: card.marketplace }),
       ...(req.requestedBy ? { requestedBy: req.requestedBy } : {}),
       ...(req.requestedByPath ? { requestedByPath: req.requestedByPath } : {}),
+      ...(req.markReason ? { markReason: req.markReason } : {}),
     });
     return { token: ticket.token, approvalId: ticket.approvalId };
   }

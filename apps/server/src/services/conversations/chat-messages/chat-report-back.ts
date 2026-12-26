@@ -11,8 +11,9 @@
  *   account limit (`turn_end` on its projector, whatever started the turn: the
  *   parent's message, a person typing in the spin-off, or a turn the agent
  *   started on its own when a helper finished);
- * - when it starts WAITING ON THE PERSON (an approval, a question), once per
- *   ask, because that turn does not end until somebody answers.
+ * - when it starts WAITING ON THE PERSON (an approval, a question), once for
+ *   however many cards wait together, because that turn does not end until
+ *   somebody answers (`report-back/wait-reports.ts`).
  *
  * ## When nothing goes
  *
@@ -100,7 +101,8 @@ import {
 import { deliverReport } from './report-back/deliver-report.js';
 import { isBusy, isHolding, stoppedByParent } from './report-back/report-chat-state.js';
 import { HeldWorkWatch, type HeldWatchHooks } from './report-back/held-work-watch.js';
-import { WaitAsks, wentToParent } from './report-back/wait-asks.js';
+import { wentToParent } from './report-back/wait-asks.js';
+import { WaitReports, type Wait } from './report-back/wait-reports.js';
 
 export { lastTurnText } from './report-back/report-text.js';
 export { spinOffBriefing } from './spin-off-briefing.js';
@@ -175,6 +177,10 @@ export interface ChatReportBackDeps {
   marksOfTurn?: (sessionId: string) => TurnMarks;
   /** Whether the chat's agent still holds background work. */
   holdsBackgroundWork: (sessionId: string) => Promise<boolean>;
+  /** A chat's open asks' ids, oldest first, when known. */
+  openAskIds?: (sessionId: string) => readonly string[] | undefined;
+  /** Whether a DorkOS card still waits for an answer, by its saved state; undefined for any other ask. */
+  cardOpen?: (cardId: string) => boolean | undefined;
   /** The chat's live status, or null. */
   statusOf: (sessionId: string) => SessionStatus | null;
   /** The chat's history. */
@@ -228,8 +234,6 @@ export class ChatReportBack {
   private readonly delay: (ms: number) => Promise<void>;
   private readonly now: () => number;
   private readonly later: (ms: number, run: () => void) => void;
-  /** Waits already reported, so one wait sends one report. */
-  private readonly asks = new WaitAsks();
   /** Reports waiting on background work, by chat. */
   private readonly deferred = new Map<string, DeferredReport>();
 
@@ -240,6 +244,7 @@ export class ChatReportBack {
    */
   private readonly durable: DurableReportBack;
   private readonly held: HeldWorkWatch;
+  private readonly waits: WaitReports;
   private stopped = false;
   /** End this boot’s workers; durable rows remain for the next boot. */
   stop(): void {
@@ -270,6 +275,18 @@ export class ChatReportBack {
       delay: this.delay,
       settleMs: REPORT_SETTLE_MS,
       now: this.now,
+    });
+    this.waits = new WaitReports({
+      deps,
+      durable: this.durable,
+      settleMs: REPORT_SETTLE_MS,
+      now: this.now,
+      delay: this.delay,
+      later: this.later,
+      stopped: () => this.stopped,
+      marksOf: (sessionId, earlier) => mergeMarks(this.marksOfTurn(sessionId), earlier ?? NO_MARKS),
+      send: (sessionId, target, { marks, text, what, jobId }) =>
+        this.report(sessionId, target, 'needs-you', marks, text, what, jobId),
     });
   }
 
@@ -312,18 +329,7 @@ export class ChatReportBack {
       );
     } else if (saved.kind === 'waiting') {
       // The old ask may have been answered while the server was down.
-      if (this.deps.statusOf(row.sourceSessionId)?.lifecycle !== 'blocked') {
-        journal.finish(row.id, 'delivered', this.now());
-      } else
-        await this.report(
-          row.sourceSessionId,
-          target,
-          'needs-you',
-          saved.marks,
-          lastTurnText(await this.deps.history(row.sourceSessionId).catch(() => [])),
-          saved.detail,
-          row.id
-        );
+      await this.waits.replay(row, saved, target);
     } else if (row.state === 'deferred' || saved.reason === 'finished') {
       const entry: DeferredReport = { ...saved, jobId: row.id };
       this.deferred.set(row.sourceSessionId, entry);
@@ -387,21 +393,32 @@ export class ChatReportBack {
     if (this.stopped) return null;
     // Any chat, before the spin-off check: a turn that ends holding work is watched.
     void this.held.turnEnded(sessionId, ended);
+    const { untold: unanswered, carry } = this.waits.turnEnded(sessionId);
     const target = this.deps.reportTargetOf(sessionId);
     if (!target) return null;
-    const reason = reasonOf(ended);
+    const ending = reasonOf(ended);
+    // A turn that ends on a card its parent has not heard of needs the person: say that, now.
+    const untold = ending === null || ending === 'finished' ? unanswered[0] : undefined;
+    const reason = untold ? 'needs-you' : ending;
     if (reason === null) return null;
     // This turn's ending takes any earlier wait, in this tick: the earlier report
     // can no longer go on its own. Its marks stay with the report, and this turn's are
     // read now, because the chat's next turn replaces them and a report can outlive it.
     const earlier = this.deferred.get(sessionId);
     this.deferred.delete(sessionId);
-    const marks = mergeMarks(this.marksOfTurn(sessionId), earlier?.marks ?? NO_MARKS);
-    const why = reason === 'failed' ? ended?.lastError?.message : undefined;
-    const job = this.durable.save(sessionId, target, reason, marks, window, 'turn', why);
-    if (job && job.state !== 'collecting') return null;
-    const saved = job ? this.deps.outbox!.reports.decode(job) : undefined;
-    return this.completeTurn(
+    const own = mergeMarks(this.marksOfTurn(sessionId), earlier?.marks ?? NO_MARKS);
+    // What its saved waits carried goes with it, also when it cannot be saved.
+    const marks = mergeMarks(own, carry?.marks ?? NO_MARKS);
+    const why = untold?.what ?? (reason === 'failed' ? ended?.lastError?.message : undefined);
+    const save = (key?: string) =>
+      this.durable.save(sessionId, target, reason, marks, window, 'turn', why, key);
+    // Saved under the card's own key, so the same card never reports again after a restart.
+    const journal = this.deps.outbox?.reports;
+    const job = untold ? this.waits.asks.save(untold.key, journal, this.now(), save) : save();
+    if (job === 'went' || (job && job.state !== 'collecting')) return null;
+    if (job && carry) journal!.carryMore(job.id, carry);
+    const saved = job ? journal!.decode(job) : undefined;
+    const sent = await this.completeTurn(
       sessionId,
       target,
       reason,
@@ -414,6 +431,12 @@ export class ChatReportBack {
       why,
       ended
     );
+    if (untold) {
+      const went = !job || wentToParent(journal!, journal!.get(job.id));
+      // It spoke for every card still open, once it went.
+      for (const { key } of went ? unanswered : [untold]) this.waits.asks.end(key, went);
+    }
+    return sent;
   }
 
   private async completeTurn(
@@ -626,51 +649,24 @@ export class ChatReportBack {
   }
 
   /**
-   * Whether a wait on the person has reported, so a card opening beside one
-   * that already did gets its own key (DOR-5728).
+   * A chat started waiting on the person (an approval, a question, a DorkOS
+   * capability hold). When that reports is `report-back/wait-reports.ts`.
    *
-   * @param key - The wait.
+   * @param sessionId - The chat.
+   * @param wait - A key for this wait, its card, and what it asks in plain words.
+   * @returns Whether a report went.
    */
-  hasReported(key: string): boolean {
-    return this.asks.has(key);
+  onWaiting(sessionId: string, wait: Wait): Promise<boolean> {
+    return this.waits.onWaiting(sessionId, wait);
   }
 
   /**
-   * A chat started waiting on the person (an approval, a question, a DorkOS
-   * capability hold). Reports once per wait, after a short settle and only if
-   * it is still waiting, so an ask answered at once wakes nobody.
+   * A chat's turn is over with no ending to report, so its next turn's waits start afresh.
    *
    * @param sessionId - The chat.
-   * @param wait - A key for this wait, and what it asks in plain words.
-   * @returns Whether a report went.
    */
-  async onWaiting(sessionId: string, wait: { key: string; what: string }): Promise<boolean> {
-    if (this.stopped) return false;
-    const target = this.deps.reportTargetOf(sessionId);
-    if (!target || !this.asks.begin(wait.key)) return false;
-    // Marked reported only once the report went or is queued: a failed send leaves it open.
-    let went = false;
-    try {
-      const marks = this.marksOfTurn(sessionId);
-      const job = this.asks.save(wait.key, this.deps.outbox?.reports, (key) =>
-        this.durable.save(sessionId, target, 'needs-you', marks, {}, 'waiting', wait.what, key)
-      );
-      if (job === 'went') {
-        went = true;
-        return false;
-      }
-      await this.delay(REPORT_SETTLE_MS);
-      if (this.stopped) return false;
-      if (this.deps.statusOf(sessionId)?.lifecycle !== 'blocked') {
-        if (job) this.deps.outbox?.reports.finish(job.id, 'delivered', this.now());
-        return false;
-      }
-      const text = lastTurnText(await this.deps.history(sessionId).catch(() => []));
-      went = await this.report(sessionId, target, 'needs-you', marks, text, wait.what, job?.id);
-      return went;
-    } finally {
-      this.asks.end(wait.key, went);
-    }
+  onTurnCutOff(sessionId: string): void {
+    this.waits.forgetTurn(sessionId);
   }
 
   /**

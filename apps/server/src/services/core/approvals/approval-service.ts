@@ -78,7 +78,7 @@ import {
 } from './approval-card.js';
 
 export { isAlwaysOffered };
-import { ownAnswerInput, storedFullDetail, withServiceAction } from './approval-storable.js';
+import { ownAnswerInput, readFullDetail, withServiceAction } from './approval-storable.js';
 import { raiseCapabilityApproval } from '../../notifications/emitters/capability-approval.js';
 import { settleApproval } from './approval-settle.js';
 import { eventFanOut } from '../event-fan-out.js';
@@ -339,7 +339,8 @@ export class ApprovalService {
     const { row, token } = this.newRow(input);
     this.db.insert(approvals).values(row).run();
 
-    const pending = this.toCard(row);
+    // Broadcast to `operatorAudience` alone, so it carries the names in its reason.
+    const pending = this.toCard(row, true);
     broadcastApprovalPending(pending);
     // The escalation clock starts HERE, at the write that creates the condition
     // — the same place a parked schedule arms one, and for the same reason: an
@@ -832,16 +833,18 @@ export class ApprovalService {
    * tie, ids rising in the order rows are made). Expired rows are
    * excluded — a card nobody can act on any more is noise, not information.
    *
+   * @param markNames - Whether the reader may have the names in a card's reason
+   *   (`operatorAudience`); every other reader gets the kinds alone.
    * @returns The pending approvals, without token material.
    */
-  listPending(): PendingApproval[] {
+  listPending(markNames = false): PendingApproval[] {
     const rows = this.db
       .select()
       .from(approvals)
       .where(and(eq(approvals.state, 'pending'), isNull(approvals.consumedAt)))
       .orderBy(asc(approvals.createdAt), asc(approvals.id))
       .all();
-    return rows.filter((row) => !isApprovalExpired(row)).map((row) => this.toCard(row));
+    return rows.filter((row) => !isApprovalExpired(row)).map((row) => this.toCard(row, markNames));
   }
 
   /**
@@ -867,6 +870,10 @@ export class ApprovalService {
    * expiry — the hold reads it immediately after {@link request}, and a caller
    * that wants only live rows already has {@link listPending}.
    *
+   * Its reason carries kinds alone: the session stream it goes to has readers who
+   * may not have the names (`operatorAudience`), so the app fills them in from its
+   * own list.
+   *
    * @param approvalId - ULID of the approval to read.
    */
   getPending(approvalId: string): PendingApproval | undefined {
@@ -881,14 +888,12 @@ export class ApprovalService {
    * @param approvalId - ULID of the approval.
    */
   fullDetail(approvalId: string): string | undefined {
-    return storedFullDetail(
-      this.db.select().from(approvals).where(eq(approvals.id, approvalId)).get()
-    );
+    return readFullDetail(this.db, approvalId);
   }
 
-  /** One stored row as the card a surface draws. */
-  private toCard(row: ApprovalRow): PendingApproval {
-    return toPendingApproval(row, {
+  /** One stored row as the card a surface draws, without the names in its reason unless asked. */
+  private toCard(row: ApprovalRow, markNames = false): PendingApproval {
+    return toPendingApproval(row, markNames, {
       roomId: this.roomFor(row.requestingSessionId),
       suggestAlways: (r) => this.suggestsAlways(r),
       lookups: this.options,

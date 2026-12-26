@@ -5,11 +5,13 @@
  * kept. The setup reads' table (`../setup-reads/relay-setup-words.ts`) spreads
  * this one in, so the mount's own table needs no line for it.
  *
- * Imports nothing but types, so the mount's refusal table can load it.
+ * Imports nothing but types and the connection writes' own table, so the mount's refusal table
+ * can load it.
  *
  * @module services/relay/bus-doors/relay-bus-words
  */
 import type { ProblemCode } from '@dorkos/shared/problem';
+import { CONNECTION_WRITE_TOOL_REFUSALS } from './relay-connection-write-words.js';
 
 /** Every sentence the doors refuse with, as the hand routes said it. */
 const RELAY_BUS_SENTENCES = {
@@ -37,6 +39,8 @@ const RELAY_BUS_SENTENCES = {
 export interface RelayBusRefusal {
   readonly code: ProblemCode;
   readonly detail: string;
+  /** Other fixed sentences it may say under this code. */
+  readonly alsoSays?: readonly string[];
   /** The refusal's own extension members, read from what the handler threw. */
   readonly extensions?: (payload: unknown) => Readonly<Record<string, unknown>> | undefined;
 }
@@ -74,4 +78,6 @@ export const RELAY_BUS_TOOL_REFUSALS: Readonly<Record<string, RelayBusRefusal>> 
   RELAY_TURN_ON_NOT_FOUND: { code: 'not_found', detail: S.noConnection },
   RELAY_TURN_ON_NO_RUNTIMES: { code: 'internal_error', detail: S.noRuntimes },
   RELAY_TURN_ON_FAILED: { code: 'internal_error', detail: S.turnOnFailed },
+  // Testing, adding and saving a connection, and confirming its settings (DOR-4978).
+  ...CONNECTION_WRITE_TOOL_REFUSALS,
 };

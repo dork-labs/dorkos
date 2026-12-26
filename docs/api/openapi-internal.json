@@ -18884,470 +18884,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/enabled": {
-      "delete": {
-        "operationId": "extensions.disable_extension",
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Turn an extension off",
-        "description": "Turns it off on every open window at once, and records it in Activity. An extension that ships with DorkOS and is required stays on. Behind the person bar: a page from another site, an agent or an approval token is refused, and with login on so is a caller without the person’s browser session. Refused from another device on your network.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The extension id, in lowercase, like `my-extension`."
-            },
-            "required": true,
-            "description": "The extension id, in lowercase, like `my-extension`.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Turned off; the updated extension record",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "extension": {
-                      "$ref": "#/components/schemas/ExtensionListItem"
-                    },
-                    "reloadRequired": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "extension",
-                    "reloadRequired"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid extension id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_network` (sent from another device on your network)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no extension by that id is installed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: the extension is required, so it stays on",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: it could not be turned off; try again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      },
-      "put": {
-        "operationId": "extensions.enable_extension",
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/run-approval": {
-      "delete": {
-        "operationId": "extensions.revoke_run_approval",
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Take back the yes to run an extension’s code",
-        "description": "Withdraws the approval `PUT` gave and stops its server code at once, on every open window. Recorded in Activity. There is no MCP tool for this. Behind the person bar: a page from another site, an agent or an approval token is refused, and with login on so is a caller without the person’s browser session. Refused from another device on your network.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The extension id, in lowercase, like `my-extension`."
-            },
-            "required": true,
-            "description": "The extension id, in lowercase, like `my-extension`.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Stopped; the updated extension record",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "extension": {
-                      "$ref": "#/components/schemas/ExtensionListItem"
-                    }
-                  },
-                  "required": [
-                    "extension"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid extension id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_network` (sent from another device on your network)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no extension by that id is installed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: the extension ships with DorkOS; turn it off instead",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: it could not be stopped; try again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      },
-      "put": {
-        "operationId": "extensions.approve_run",
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Turn on an extension waiting to run",
-        "description": "Records that a person allowed this extension to run code inside DorkOS, bound to the copy on disk (its folder and the plugin that carried it), and starts it. The body is optional: send the path, version and plugin of the copy the person was shown (the Activity inbox always does), and the approval is refused with `412 precondition_failed` unless the copy on disk is still exactly that one, so an old row can never turn on a copy that took its place. Clears any \"Not now\" for this id. A caller naming itself an agent is refused in every posture, and a signed-in person is required when login is on. There is no MCP tool for this. When the copy provably came from a source the person does not trust yet (DorkOS’s own installer recorded where it fetched it from), the response carries `trustOffer`: the app shows \"Next time, trust everything from <source>?\" once, right after the answer.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApproveExtensionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Turned on; the updated extension record, and a one-time trust offer if any",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "extension": {
-                      "type": "object",
-                      "additionalProperties": {}
-                    },
-                    "trustOffer": {
-                      "$ref": "#/components/schemas/ExtensionTrustOffer"
-                    }
-                  },
-                  "required": [
-                    "extension"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: an invalid extension id or body",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: login is on and the caller is not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: an agent or another site cannot turn an extension on",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such extension",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: the extension ships with DorkOS, or its copy cannot be checked (`detail` says which)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: the copy changed since the person saw it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/move-out": {
-      "post": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Move a mini app out of an agent’s folder",
-        "description": "Copies a mini app that keeps \"Confirm it’s you\" off because it sits in an agent’s folder into DorkOS’s own folder, checks the copy, and removes the original. The moved copy is not trusted again: it waits for a person’s yes. One that came with a plugin or a dev link, or ships with DorkOS, stays where it is. Recorded in Activity. Behind the person bar: a page from another site, an agent or an approval token is refused, and with login on so is a caller without the person’s browser session. Refused from another device on your network.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The extension id, in lowercase, like `my-extension`."
-            },
-            "required": true,
-            "description": "The extension id, in lowercase, like `my-extension`.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Moved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "movedTo": {
-                      "type": "string",
-                      "description": "The folder it now lives in."
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "movedTo"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid extension id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person, or not signed in while login is on) or `not_from_network` (sent from another device on your network)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: it is not in an agent’s folder, came with a plugin, holds a link, a mini app by that name is already in DorkOS’s folder, or it changed while moving (`detail` says which)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the move failed; nothing moved",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.moveOut",
-        "x-stability": "internal"
-      }
-    },
     "/api/extensions/{id}/rooms": {
       "get": {
         "tags": [
@@ -21927,89 +21463,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/sessions/{sessionId}/mcp-app/resource": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Read a ui:// MCP App resource",
-        "description": "Reads a `ui://` MCP App resource (SEP-1865) for client rendering. The server opens its own short-lived MCP client using connection config it captured internally — the stdio/http config never travels to the client. Enforces the `ui://` scheme, `text/html` mime, and that the server belongs to the session's MCP set.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/McpAppResourceRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The resource body plus its sandbox metadata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/McpAppResourceResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error or non-ui:// URI",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Session, server, or captured config not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Resource is not renderable HTML",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the MCP server did not send the resource",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.createMcpAppResource",
-        "x-stability": "internal"
-      }
-    },
     "/api/runtimes/claude-code/accounts/{id}/usage-checks": {
       "post": {
         "operationId": "runtimes.check_account_usage",
@@ -22186,41 +21639,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/workbench/bridge": {
-      "post": {
-        "tags": [
-          "Workbench"
-        ],
-        "summary": "Why a framed page has no DorkOS scripts",
-        "description": "Reports whether DorkOS added its frame scripts (the page channel and the DevTools shim) the last time it served this page into the embedded browser, and the stable reason when it did not. Names a file under a `cwd` the way the sign route does, or a path on a dev server port. `unknown` when DorkOS has not served that page as HTML.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkbenchBridgeStatusRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The recorded decision for that page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkbenchBridgeStatusResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidationProblem"
-          }
-        },
-        "operationId": "workbench.createBridge",
-        "x-stability": "internal"
-      }
-    },
     "/api/approvals/pending": {
       "get": {
         "tags": [
@@ -22281,49 +21699,6 @@
           }
         },
         "operationId": "approvals.listPending",
-        "x-stability": "internal"
-      }
-    },
-    "/api/approvals/{id}/full-detail": {
-      "get": {
-        "tags": [
-          "Approvals"
-        ],
-        "summary": "Read everything a pending Marketplace card is about",
-        "description": "The full list behind a Marketplace summary card (DOR-3070): every reinstall or install and everything it would run, written out whole and swept for secrets, as the approval is bound to it. Only while the card is pending; 404 for any other approval.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The full list",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApprovalFullDetailResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no pending card with a full list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "approvals.getFullDetail",
         "x-stability": "internal"
       }
     },
@@ -22753,126 +22128,59 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/trusted-sources": {
-      "post": {
+    "/api/extensions/{id}/run-approval": {
+      "put": {
+        "operationId": "extensions.approve_run",
         "tags": [
           "Extensions"
         ],
-        "summary": "Trust every extension from a source",
-        "description": "Answers \"Next time, trust everything from <source>?\" with yes. Only a source that some installed copy provably comes from can be trusted. Trusting a new code source is one of the asks only a person can answer: a caller naming itself an agent is refused in every posture, and a signed-in person is required when login is on. Only the app’s own screens call this; there is no MCP tool or extension API for it.",
+        "summary": "Turn on an extension waiting to run",
+        "description": "Records that a person allowed this extension to run code inside DorkOS, bound to the copy on disk (its folder and the plugin that carried it), and starts it. The body is optional: send the path, version and plugin of the copy the person was shown (the Activity inbox always does), and the approval is refused with `412 precondition_failed` unless the copy on disk is still exactly that one, so an old row can never turn on a copy that took its place. Clears any \"Not now\" for this id. A caller naming itself an agent is refused in every posture, and a signed-in person is required when login is on. There is no MCP tool for this. When the copy provably came from a source the person does not trust yet (DorkOS’s own installer recorded where it fetched it from), the response carries `trustOffer`: the app shows \"Next time, trust everything from <source>?\" once, right after the answer.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
         "requestBody": {
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TrustedSourceRequest"
+                "$ref": "#/components/schemas/ApproveExtensionRequest"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Trusted (or already trusted); the full list",
+            "description": "Turned on; the updated extension record, and a one-time trust offer if any",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TrustedSourcesResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the body does not name a GitHub `owner/repo`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: login is on and the caller is not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (an agent or another site) or `operator_only` (not the owner at this computer)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: nothing installed provably comes from that source",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
+                  "type": "object",
+                  "properties": {
+                    "extension": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "trustOffer": {
+                      "$ref": "#/components/schemas/ExtensionTrustOffer"
+                    }
+                  },
+                  "required": [
+                    "extension"
                   ]
                 }
               }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.createTrustedSources",
-        "x-stability": "internal"
-      },
-      "delete": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Stop trusting a source",
-        "description": "Extensions from the source that are turned on stay on exactly as they are: each gets its own approval, pinned to that copy. A newer copy or a new extension from the source waits for a person again. The same person bar as trusting applies.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrustedSourceRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "No longer trusted; the remaining list",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrustedSourcesResponse"
-                }
-              }
             }
           },
           "400": {
-            "description": "`invalid_request`: the body does not name a GitHub `owner/repo`",
+            "description": "`invalid_request`: an invalid extension id or body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22892,7 +22200,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (an agent or another site) or `operator_only` (not the owner at this computer)",
+            "description": "`person_only`: an agent or another site cannot turn an extension on",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22902,7 +22210,27 @@
             }
           },
           "404": {
-            "description": "`not_found`: that source is not trusted",
+            "description": "`not_found`: no such extension",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the extension ships with DorkOS, or its copy cannot be checked (`detail` says which)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the copy changed since the person saw it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22912,68 +22240,42 @@
             }
           }
         },
-        "operationId": "extensions.deleteTrustedSources",
         "x-stability": "internal"
       },
-      "get": {
-        "operationId": "extensions.list_trusted_sources",
+      "delete": {
+        "operationId": "extensions.revoke_run_approval",
         "tags": [
           "Extensions"
         ],
-        "summary": "List the code sources a person trusts",
-        "description": "Every source a person chose to trust outright, in the order they trusted it. An extension whose copy provably came from one of these (DorkOS’s own installer recorded fetching it from there) runs without asking first. A copy that only claims a source never counts. A source trusted or dropped while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
+        "summary": "Take back the yes to run an extension’s code",
+        "description": "Withdraws the approval `PUT` gave and stops its server code at once, in every open window. Recorded in Activity. Only a person.",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
             },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
           }
         ],
         "responses": {
           "200": {
-            "description": "List the code sources a person trusts result",
+            "description": "Take back the yes to run an extension’s code result",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "sources": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/TrustedSource"
-                      }
-                    },
-                    "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    "extension": {
+                      "$ref": "#/components/schemas/ExtensionListItem"
                     }
                   },
                   "required": [
-                    "sources",
-                    "nextCursor"
+                    "extension"
                   ]
                 }
               }
@@ -23020,7 +22322,7 @@
             }
           },
           "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "description": "`not_found`: no extension by that id is installed.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `not_found` (`EXTENSION_NOT_FOUND`): “No extension named {id} is installed.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23030,7 +22332,7 @@
             }
           },
           "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
+            "description": "`conflict`: the extension ships with DorkOS; turn it off instead.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `conflict` (`EXTENSION_IS_CORE`): “{id} ships with DorkOS. Turn it off instead.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23050,7 +22352,7 @@
             }
           },
           "500": {
-            "description": "`internal_error`: something went wrong running it",
+            "description": "`internal_error`: it could not be stopped; try again.\n\nSays:\n\n- `internal_error` (`EXTENSION_STOP_FAILED`): “Couldn’t stop the extension. Try again.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27150,6 +26452,478 @@
         "x-stability": "internal"
       }
     },
+    "/api/extensions/trusted-sources": {
+      "get": {
+        "operationId": "extensions.list_trusted_sources",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the code sources a person trusts",
+        "description": "Every source a person chose to trust outright, in the order they trusted it. An extension whose copy provably came from one of these (DorkOS’s own installer recorded fetching it from there) runs without asking first. A copy that only claims a source never counts. A source trusted or dropped while paging can repeat or be missed. A page at a time: pass `nextCursor` back as `cursor` for the next; a cursor this list did not give is refused with `400 invalid_request`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the code sources a person trusts result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrustedSource"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "sources",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "post": {
+        "operationId": "extensions.trust_source",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Trust every extension from a source",
+        "description": "Answers \"Next time, trust everything from <source>?\" with yes. Only a source that some installed copy provably comes from can be trusted. It waits until the owner confirms it’s them. Only the app’s own screens call this; there is no MCP tool or extension API for it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The source, like `owner/repo` or its GitHub address."
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Trust every extension from a source result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedSourcesResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: nothing installed provably comes from that source.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `conflict` (`SOURCE_UNPROVEN`): “Nothing from {source} is installed yet, so there’s nothing to trust.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the source could not be trusted; try again.\n\nSays:\n\n- `internal_error` (`SOURCE_TRUST_FAILED`): “Couldn’t trust that source. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "delete": {
+        "operationId": "extensions.stop_trusting_source",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Stop trusting a source",
+        "description": "Extensions from the source that are turned on stay on exactly as they are: each gets its own approval, pinned to that copy. A newer copy or a new extension from the source waits for a person again. The same bar as trusting applies.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The source, like `owner/repo` or its GitHub address."
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stop trusting a source result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustedSourcesResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: that source is not trusted.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `not_found` (`SOURCE_NOT_TRUSTED`): “{source} isn’t a trusted source.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the source could not be dropped; try again.\n\nSays:\n\n- `internal_error` (`SOURCE_STOP_FAILED`): “Couldn’t stop trusting that source. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/extensions/rescans": {
       "post": {
         "operationId": "extensions.rescan",
@@ -28656,6 +28430,473 @@
           },
           "500": {
             "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/enabled": {
+      "put": {
+        "operationId": "extensions.enable_extension",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Turn an extension on",
+        "description": "Compiles it and turns it on in every open window at once, and records it in Activity. It waits until the owner confirms it’s them. Code nobody allowed still doesn’t run. Only a person.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
+            },
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Turn an extension on result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "extension": {
+                      "$ref": "#/components/schemas/ExtensionListItem"
+                    },
+                    "reloadRequired": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "extension",
+                    "reloadRequired"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no extension by that id is installed, or it can’t run on this DorkOS.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `not_found` (`EXTENSION_CANNOT_TURN_ON`): “No extension named {id} can be turned on.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: it could not be turned on; try again.\n\nSays:\n\n- `internal_error` (`EXTENSION_TURN_ON_FAILED`): “Couldn’t turn the extension on. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "delete": {
+        "operationId": "extensions.disable_extension",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Turn an extension off",
+        "description": "Turns it off in every open window at once, and records it in Activity. An extension that ships with DorkOS and is required stays on. Only a person.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
+            },
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Turn an extension off result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "extension": {
+                      "$ref": "#/components/schemas/ExtensionListItem"
+                    },
+                    "reloadRequired": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "extension",
+                    "reloadRequired"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no extension by that id is installed.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `not_found` (`EXTENSION_NOT_FOUND`): “No extension named {id} is installed.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the extension ships with DorkOS and is required, so it stays on.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `conflict` (`EXTENSION_REQUIRED`): “{id} is required, so it stays on.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: it could not be turned off; try again.\n\nSays:\n\n- `internal_error` (`EXTENSION_TURN_OFF_FAILED`): “Couldn’t turn the extension off. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/move-out": {
+      "post": {
+        "operationId": "extensions.move_out",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Move a mini app out of an agent’s folder",
+        "description": "Copies a mini app that keeps \"Confirm it’s you\" off because it sits in an agent’s folder into DorkOS’s own folder, checks the copy, and removes the original. The moved copy is not trusted again: it waits for a person’s yes. One that came with a plugin or a dev link, or ships with DorkOS, stays where it is. Recorded in Activity. Only a person.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension’s id."
+            },
+            "required": true,
+            "description": "The extension’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Move a mini app out of an agent’s folder result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "movedTo": {
+                      "type": "string",
+                      "description": "The folder it now lives in."
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "movedTo"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: it is not in an agent’s folder. `conflict`: a plugin or a dev link brought it, or it ships with DorkOS. `conflict`: its folder is not one DorkOS can move. `conflict`: its folder holds a link. `conflict`: a mini app by that name is already in DorkOS’s folder. `conflict`: it changed while it was being moved.\n\nSays:\n\n- `conflict` (`MOVE_NOT_IN_AGENT_FOLDER`): “This mini app isn’t in an agent’s folder.”\n- `conflict` (`MOVE_CAME_WITH_PLUGIN`): “This mini app came with a plugin, so it can’t be moved.”\n- `conflict` (`MOVE_NOT_MOVABLE`): “This mini app can’t be moved from where it is.”\n- `conflict` (`MOVE_HAS_LINK`): “Its folder holds a link, so it can’t be moved safely.”\n- `conflict` (`MOVE_NAME_TAKEN`): “A mini app with this name is already in DorkOS’s folder.”\n- `conflict` (`MOVE_CHANGED`): “It changed while it was being moved. Nothing moved.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the move failed.\n\nSays:\n\n- `internal_error` (`MOVE_FAILED`): “That didn’t work. Nothing moved.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30423,6 +30664,141 @@
           },
           "500": {
             "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/approvals/{id}/full-detail": {
+      "get": {
+        "operationId": "approvals.get_full_detail",
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "Read everything a pending Marketplace card is about",
+        "description": "The full list behind a Marketplace summary card: every reinstall or install and everything it would run, written out whole and swept for secrets, as the approval is bound to it. Only while the card is pending; 404 for any other approval.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The approval’s id."
+            },
+            "required": true,
+            "description": "The approval’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read everything a pending Marketplace card is about result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalFullDetailResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no pending card with a full list has that id.\n\nSays:\n\n- `not_found` (`APPROVAL_FULL_LIST_NOT_FOUND`): “No waiting card has a full list.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -40009,6 +40385,168 @@
         "x-stability": "internal"
       }
     },
+    "/api/sessions/{sessionId}/mcp-app/resource": {
+      "post": {
+        "operationId": "sessions.read_app_resource",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Read a tool server’s app",
+        "description": "Reads a `ui://` MCP App resource (SEP-1865) for the app to show. The server opens its own short-lived MCP client with settings it keeps, which never travel to the caller. The address must use the `ui://` scheme, the resource must be `text/html`, and the server must be one of the chat’s MCP servers. An agent reads only for a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "serverName": {
+                    "description": "The MCP server that owns the resource, a string. Required."
+                  },
+                  "uri": {
+                    "description": "The `ui://` address to read, a string. Required."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read a tool server’s app result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpAppResourceResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the address is not a `ui://` one. `invalid_request`: the address can’t be read.\n\nSays:\n\n- `invalid_request` (`APP_SCHEME_REQUIRED`): “Resource URI must use the ui:// scheme”\n- `invalid_request` (`APP_ADDRESS_INVALID`): “That isn’t an app resource address.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: the chat is not running here, does not exist, or is not the caller’s to read. `not_found`: the chat has run no reply yet. `not_found`: the chat has no server by that name. `not_found`: the server’s settings are not known here. `not_found`: the server has no such resource.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `session_not_found` (`APP_CHAT_NOT_FOUND`): “That chat wasn’t found.”\n- `not_found` (`APP_NO_SERVERS_YET`): “This chat has no MCP servers yet.”\n- `not_found` (`APP_SERVER_NOT_FOUND`): “MCP server \"{serverName}\" not found for this chat”\n- `not_found` (`APP_SERVER_NO_SETTINGS`): “No settings for the \"{serverName}\" tool server.”\n- `not_found` (`APP_NOT_FOUND`): “That tool server has no such app.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat id matches more than one chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: the resource is not renderable HTML.\n\nSays:\n\n- `unsupported_media_type` (`APP_NOT_SHOWABLE`): “That tool server sent an app DorkOS can’t show.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something failed that DorkOS did not expect.\n\nSays:\n\n- `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the server did not send the resource.\n\nSays:\n\n- `upstream_unavailable` (`APP_READ_FAILED`): “The tool server didn’t send its app. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`runtime_not_available`: the chat’s program is not running here, or `temporarily_unavailable`: chats can’t be read right now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
     "/api/onboarding/welcome": {
       "post": {
         "operationId": "onboarding.post_welcome",
@@ -41894,6 +42432,164 @@
           },
           "409": {
             "description": "`conflict`: a hub or an agent computer looks for no dev servers.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/workbench/bridge": {
+      "post": {
+        "operationId": "workbench.check_frame_scripts",
+        "tags": [
+          "Workbench"
+        ],
+        "summary": "Why a framed page has no DorkOS scripts",
+        "description": "Reports whether DorkOS added its frame scripts (the page channel and the DevTools shim) the last time it served this page into the embedded browser, and the stable reason when it did not. Names a file under a `cwd` the way the sign route does, or a path on a dev server port. `unknown` when DorkOS has not served that page as HTML.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "serve",
+                      "proxy"
+                    ],
+                    "description": "`serve` for a file, `proxy` for a dev server page."
+                  },
+                  "path": {
+                    "type": "string",
+                    "description": "The file, or the path the frame opened on the dev server."
+                  },
+                  "cwd": {
+                    "type": "string",
+                    "description": "For `serve`: the folder the file is in."
+                  },
+                  "port": {
+                    "type": "integer",
+                    "description": "For `proxy`: the dev server’s own port (1 to 65535)."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Why a framed page has no DorkOS scripts result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkbenchBridgeStatusResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -47465,59 +48161,6 @@
           "actionId"
         ]
       },
-      "McpAppResourceResponse": {
-        "type": "object",
-        "properties": {
-          "mimeType": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "blob": {
-            "type": "string"
-          },
-          "csp": {
-            "type": "string"
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/McpAppPermission"
-            },
-            "default": []
-          }
-        },
-        "required": [
-          "mimeType"
-        ]
-      },
-      "McpAppPermission": {
-        "type": "string",
-        "enum": [
-          "camera",
-          "microphone",
-          "geolocation",
-          "clipboard-write"
-        ]
-      },
-      "McpAppResourceRequest": {
-        "type": "object",
-        "properties": {
-          "serverName": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uri": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "serverName",
-          "uri"
-        ]
-      },
       "DismissFoundFolderRequest": {
         "type": "object",
         "properties": {
@@ -47597,91 +48240,6 @@
           }
         ]
       },
-      "WorkbenchBridgeStatusResponse": {
-        "type": "object",
-        "properties": {
-          "bridge": {
-            "type": "string",
-            "enum": [
-              "added",
-              "refused",
-              "unknown"
-            ]
-          },
-          "reason": {
-            "$ref": "#/components/schemas/FrameBridgeRefusal"
-          }
-        },
-        "required": [
-          "bridge"
-        ]
-      },
-      "FrameBridgeRefusal": {
-        "type": "string",
-        "enum": [
-          "csp",
-          "encoding",
-          "oversize",
-          "no-head",
-          "markup",
-          "fixed-source"
-        ]
-      },
-      "WorkbenchBridgeStatusRequest": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "serve"
-                ]
-              },
-              "cwd": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 4096
-              },
-              "path": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 4096
-              }
-            },
-            "required": [
-              "kind",
-              "cwd",
-              "path"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "proxy"
-                ]
-              },
-              "port": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 65535
-              },
-              "path": {
-                "type": "string",
-                "maxLength": 8192
-              }
-            },
-            "required": [
-              "kind",
-              "port",
-              "path"
-            ]
-          }
-        ]
-      },
       "PendingApprovalsPage": {
         "allOf": [
           {
@@ -47716,18 +48274,6 @@
         },
         "required": [
           "approvals"
-        ]
-      },
-      "ApprovalFullDetailResponse": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 200000
-          }
-        },
-        "required": [
-          "text"
         ]
       },
       "ApprovalDecisionResponse": {
@@ -47927,49 +48473,6 @@
         },
         "required": [
           "version"
-        ]
-      },
-      "TrustedSourcesResponse": {
-        "type": "object",
-        "properties": {
-          "sources": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrustedSource"
-            }
-          }
-        },
-        "required": [
-          "sources"
-        ]
-      },
-      "TrustedSource": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "minLength": 1
-          },
-          "trustedAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "source",
-          "trustedAt"
-        ]
-      },
-      "TrustedSourceRequest": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "source"
         ]
       },
       "TrustedSourcesChangeResponse": {
@@ -49568,6 +50071,22 @@
           "hasPage"
         ]
       },
+      "TrustedSource": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "trustedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "trustedAt"
+        ]
+      },
       "PendingExtensionApprovalsPage": {
         "type": "object",
         "properties": {
@@ -50310,6 +50829,20 @@
           "updatedBy"
         ]
       },
+      "TrustedSourcesResponse": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrustedSource"
+            }
+          }
+        },
+        "required": [
+          "sources"
+        ]
+      },
       "VapidPublicKeyResponse": {
         "type": "object",
         "properties": {
@@ -50417,6 +50950,18 @@
         },
         "required": [
           "displayName"
+        ]
+      },
+      "ApprovalFullDetailResponse": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200000
+          }
+        },
+        "required": [
+          "text"
         ]
       },
       "PermissionsResponse": {
@@ -53294,6 +53839,42 @@
           "dailyCounts"
         ]
       },
+      "McpAppResourceResponse": {
+        "type": "object",
+        "properties": {
+          "mimeType": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "blob": {
+            "type": "string"
+          },
+          "csp": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpAppPermission"
+            },
+            "default": []
+          }
+        },
+        "required": [
+          "mimeType"
+        ]
+      },
+      "McpAppPermission": {
+        "type": "string",
+        "enum": [
+          "camera",
+          "microphone",
+          "geolocation",
+          "clipboard-write"
+        ]
+      },
       "DirectoryEntry": {
         "type": "object",
         "properties": {
@@ -53414,6 +53995,36 @@
         },
         "required": [
           "port"
+        ]
+      },
+      "WorkbenchBridgeStatusResponse": {
+        "type": "object",
+        "properties": {
+          "bridge": {
+            "type": "string",
+            "enum": [
+              "added",
+              "refused",
+              "unknown"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/FrameBridgeRefusal"
+          }
+        },
+        "required": [
+          "bridge"
+        ]
+      },
+      "FrameBridgeRefusal": {
+        "type": "string",
+        "enum": [
+          "csp",
+          "encoding",
+          "oversize",
+          "no-head",
+          "markup",
+          "fixed-source"
         ]
       },
       "DecisionActionResponse": {

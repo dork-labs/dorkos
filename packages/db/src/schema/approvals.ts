@@ -160,6 +160,16 @@ export const approvals = sqliteTable(
     serviceAction: text('service_action'),
 
     /**
+     * Why the card asks, when the turn's outside text made it ask (spec
+     * `fewer-asks` §8.4), as JSON matching the shared
+     * `StoredApprovalMarkReasonSchema`, or null for a card nothing outside
+     * caused. Worked out when the card is raised, because what a turn read is
+     * kept in memory only. Names and kinds, never what was read; a value that
+     * no longer parses reads as "can't tell".
+     */
+    markReason: text('mark_reason'),
+
+    /**
      * A Marketplace card's summary, as JSON matching the wire schema's
      * `MarketplaceApprovalSummary`, or null (DOR-3070). Written only when the
      * full list is too long for `detail`; read back through that schema, so a

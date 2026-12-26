@@ -143,13 +143,14 @@ same gap as the one below, and turning on **Ask for a password on this computer 
 
 The same is true of `dorkos config set` on your command line. That command is you, at your own
 computer, so it changes any of these settings, and anything else running as you can type it. What
-it cannot do is do it quietly: every change **that command** makes is written to your log at
-`~/.dork/logs/dorkos.log` by name.
+it cannot do is do it quietly: every change **that command** makes is written to your audit log, and
+to your log at `~/.dork/logs/dorkos.log` by name.
 
-Read that as being about `dorkos config set` and nothing wider. DorkOS's other commands still change
-settings without writing a line: `dorkos telemetry`, `dorkos auth`, `dorkos cloud`, `dorkos init`
-and `dorkos config reset` each change the one thing their name says, and none of them records it. So
-a quiet log is not proof a setting never moved.
+`dorkos config reset` and `dorkos init` leave a record too, in your audit log and in Activity. It
+names the settings that changed, not their values. Some of DorkOS's other commands
+still change settings without this record, such as `dorkos telemetry`, `dorkos auth`, `dorkos cloud`
+and parts of `dorkos harness`. `dorkos config edit` opens the file itself. So a quiet log is not
+proof a setting never moved.
 
 </Callout>
 

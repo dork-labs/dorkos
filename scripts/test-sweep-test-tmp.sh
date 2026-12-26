@@ -357,7 +357,123 @@ age "$root/$u2" 48
 run_sweep >/dev/null
 check "...the young and open ones go once old and free (positive control)" "$(is test ! -e "$root/$u2" -a ! -e "$root/$u3")"
 
-# 14. Nothing outside the root was ever touched by any fixture above.
+# 14. The names added on 2026-12-26, one per group. The near misses are real
+#     names that must stay: a product folder, a name one word short, and one
+#     with an extra word.
+reset_root
+added="computer-entry-AbC123 own-plan-AbC123 gate-action-id-AbC123 doe-compact-AbC123 docs-staleness-repo-AbC123"
+near="dorkos-opencode-env-AbC123 gate-action-AbC123 computer-entry-wire-AbC123 gate-action-id-AbC12 gate-action-id"
+for n in $added $near; do make_dir "$n" 48; done
+run_sweep >/dev/null
+for n in $added; do check "$n is removed" "$(gone "$n")"; done
+for n in $near; do check "$n is a near miss, kept" "$(kept "$n")"; done
+
+# 15. Vitest caches: 21 characters, and only ssr/client folders of hash files.
+#     Each keep differs from the one that goes in a single way.
+reset_root
+sha=0123456789abcdef0123456789abcdef01234567
+make_cache() { # name hours [folder]
+  mkdir -p "$root/$1/${3:-ssr}"
+  echo code >"$root/$1/${3:-ssr}/$sha"
+  age "$root/$1" "$2"
+}
+make_cache V1StGXR8_Z5jdHi6B-myT 48
+make_cache -1StGXR8_Z5jdHi6B-myT 48 client
+make_cache V2StGXR8_Z5jdHi6B-myT 2
+make_cache V3StGXR8_Z5jdHi6B-myT 48
+echo "$root/V3StGXR8_Z5jdHi6B-myT/ssr/$sha" >>"$work/open"
+make_cache V4StGXR8_Z5jdHi6B-my 48
+make_cache V5StGXR8_Z5jdHi6B-myTT 48
+make_cache V6StGXR8.Z5jdHi6B-myT 48
+make_cache V7StGXR8_Z5jdHi6B-myT 48 other
+make_cache V8StGXR8_Z5jdHi6B-myT 48
+echo mine >"$root/V8StGXR8_Z5jdHi6B-myT/notes.md"
+make_cache V9StGXR8_Z5jdHi6B-myT 48
+echo mine >"$root/V9StGXR8_Z5jdHi6B-myT/ssr/index.ts"
+make_cache VaStGXR8_Z5jdHi6B-myT 48
+mkdir -p "$root/VaStGXR8_Z5jdHi6B-myT/ssr/src/deep"
+make_cache VbStGXR8_Z5jdHi6B-myT 48
+ln -s "$outside/keep-me" "$root/VbStGXR8_Z5jdHi6B-myT/client"
+mkdir -p "$root/VcStGXR8_Z5jdHi6B-myT"
+make_cache VdStGXR8_Z5jdHi6B-myT 48
+echo mine >"$root/VdStGXR8_Z5jdHi6B-myT/ssr/${sha%?}"
+make_cache VeStGXR8_Z5jdHi6B-myT 48
+echo mine >"$root/VeStGXR8_Z5jdHi6B-myT/ssr/${sha%?}z"
+for n in V8 V9 Va Vb Vc Vd Ve; do age "$root/${n}StGXR8_Z5jdHi6B-myT" 48; done
+out="$(run_sweep)"
+check "an old Vitest cache is removed" "$(gone V1StGXR8_Z5jdHi6B-myT)"
+check "...also one whose name starts with a dash" "$(gone -1StGXR8_Z5jdHi6B-myT)"
+check "the log counts Vitest caches together" "$(is grep -q 'removed 2 Vitest caches (' <<<"$out")"
+check "a two-hour-old Vitest cache is kept" "$(kept V2StGXR8_Z5jdHi6B-myT)"
+check "a Vitest cache with an open file is kept" "$(kept V3StGXR8_Z5jdHi6B-myT)"
+check "a 20-character name is kept" "$(kept V4StGXR8_Z5jdHi6B-my)"
+check "a 22-character name is kept" "$(kept V5StGXR8_Z5jdHi6B-myTT)"
+check "a name with a dot is kept" "$(kept V6StGXR8.Z5jdHi6B-myT)"
+check "a 21-character name with another folder inside is kept" "$(kept V7StGXR8_Z5jdHi6B-myT)"
+check "...with a file beside ssr is kept" "$(kept V8StGXR8_Z5jdHi6B-myT)"
+check "...with a file in ssr that is no hash is kept" "$(kept V9StGXR8_Z5jdHi6B-myT)"
+check "...with a folder in ssr is kept" "$(kept VaStGXR8_Z5jdHi6B-myT)"
+check "...with a symlink named client is kept" "$(kept VbStGXR8_Z5jdHi6B-myT)"
+check "...with nothing inside is kept" "$(kept VcStGXR8_Z5jdHi6B-myT)"
+check "...with a 39-digit hash is kept" "$(kept VdStGXR8_Z5jdHi6B-myT)"
+check "...with a 40-character name that is not hex is kept" "$(kept VeStGXR8_Z5jdHi6B-myT)"
+: >"$work/open"
+age "$root/V2StGXR8_Z5jdHi6B-myT" 48
+run_sweep >/dev/null
+check "...the young and open ones go once old and free (positive control)" "$(is test ! -e "$root/V2StGXR8_Z5jdHi6B-myT" -a ! -e "$root/V3StGXR8_Z5jdHi6B-myT")"
+
+# A listing that fails proves nothing, so the entry stays. The stub fails only
+# the contents check, silently; the control is the same entry with a real find.
+make_cache VfStGXR8_Z5jdHi6B-myT 48
+mkdir -p "$work/badfind"
+printf '#!/bin/bash\ncase "$*" in */client/*) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v find)" >"$work/badfind/find"
+chmod +x "$work/badfind/find"
+PATH="$work/badfind:$PATH" run_sweep >/dev/null
+check "a cache whose contents could not be listed is kept" "$(kept VfStGXR8_Z5jdHi6B-myT)"
+run_sweep >/dev/null
+check "...and goes once they can be (positive control)" "$(gone VfStGXR8_Z5jdHi6B-myT)"
+
+# 16. Node's compile cache loses its old files and nothing else.
+reset_root
+cache=node-compile-cache
+ver="$cache/v24.19.0-arm64-cf738c9d-501"
+mkdir -p "$root/$ver/nested" "$root/$cache/notes"
+for f in "$ver/0a1b2c3d" "$ver/1a1b2c3d.wXhvEq" "$ver/2a1b2c3d" "$ver/3a1b2c3d" "$ver/README.md" \
+  "$ver/nested/4a1b2c3d" "$cache/5a1b2c3d" "$cache/notes/6a1b2c3d" "$ver/8a1b2c3d.json" \
+  "$ver/2a1b2c3d"$'\n'x; do make_file "$f" 48; done
+touch "$root/$ver/2a1b2c3d"
+ln -s "$outside/keep-me/file" "$root/$ver/7a1b2c3d"
+echo "$root/$ver/3a1b2c3d" >>"$work/open"
+out="$(run_sweep --dry-run)"
+check "a dry run removes no cache file" "$(kept "$ver/0a1b2c3d")"
+check "...and says how many it would" "$(is grep -q 'node compile cache: would remove 2 files' <<<"$out")"
+out="$(run_sweep)"
+check "an old cache file is removed" "$(gone "$ver/0a1b2c3d")"
+check "...and an old half-written one" "$(gone "$ver/1a1b2c3d.wXhvEq")"
+check "the log counts them" "$(is grep -q 'node compile cache: removed 2 files' <<<"$out")"
+check "a fresh cache file is kept, even beside an old name that starts the same and has a newline" "$(kept "$ver/2a1b2c3d")"
+check "an open cache file is kept" "$(kept "$ver/3a1b2c3d")"
+check "a file Node did not name is kept" "$(kept "$ver/README.md")"
+check "a file with another extension is kept" "$(kept "$ver/8a1b2c3d.json")"
+check "a file deeper than Node writes is kept" "$(kept "$ver/nested/4a1b2c3d")"
+check "a file at the top of the cache is kept" "$(kept "$cache/5a1b2c3d")"
+check "a file in a folder Node did not name is kept" "$(kept "$cache/notes/6a1b2c3d")"
+check "a symlink in the cache is kept" "$(kept "$ver/7a1b2c3d")"
+: >"$work/open"
+age "$root/$ver/2a1b2c3d" 48
+run_sweep >/dev/null
+check "...the fresh and open ones go once old and free (positive control)" "$(is test ! -e "$root/$ver/2a1b2c3d" -a ! -e "$root/$ver/3a1b2c3d")"
+check "the version folder stays" "$(kept "$ver")"
+# A cache that is itself a symlink is never entered.
+reset_root
+mkdir -p "$outside/cache/v24.19.0-arm64-cf738c9d-501"
+echo x >"$outside/cache/v24.19.0-arm64-cf738c9d-501/0a1b2c3d"
+age "$outside/cache" 48
+ln -s "$outside/cache" "$root/node-compile-cache"
+run_sweep >/dev/null
+check "a symlinked compile cache is left alone" "$(is test -f "$outside/cache/v24.19.0-arm64-cf738c9d-501/0a1b2c3d")"
+
+# 17. Nothing outside the root was ever touched by any fixture above.
 check "the outside folder survived every run" "$(is grep -qx precious "$outside/keep-me/file")"
 
 echo "sweep-test-tmp: $pass passed, $fail failed"

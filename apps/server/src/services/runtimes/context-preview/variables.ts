@@ -209,7 +209,7 @@ export async function variableValuesFor(
     else if (manifest.personaEnabled !== false && manifest.persona) {
       values['agent.persona'] = manifest.persona;
     }
-    if (nope) values['agent.boundaries'] = nope;
+    if (nope) values['agent.boundaries'] = nope.trimEnd();
   }
   const name = profile?.displayName ? _sanitizeProfileValue(profile.displayName) : '';
   if (name) values['user.name'] = name;

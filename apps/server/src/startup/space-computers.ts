@@ -78,6 +78,7 @@ import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
 import { auditTrail, recordAudit } from '../services/record/audit/audit-trail.js';
 import { notify } from '../services/notifications/notification-service.js';
 import { getRunRecord } from '../services/runs/index.js';
+import { computerUnhealthy } from './computers/remote-pauses.js';
 import { remoteRunLeases } from '../services/runs/remote-runs/remote-lease.js';
 import { reconcileRemoteRuns } from './computers/remote-reconcile.js';
 import { endLostContact } from '../services/runs/remote-runs/lost-contact.js';
@@ -161,6 +162,13 @@ export function wireComputerReads(db: Db) {
       const placed = placements.placement(agentId);
       return placed ? { hostRef: hostRefOf(placed.hostId), homePath: placed.homePath } : null;
     },
+    /** The agents placed on a computer, by its record id (W19). */
+    agentsOn: (hostId: string): string[] => placements.placedOn(hostId).map((one) => one.agentId),
+    /** The channel id of every linked computer that has one (W19). */
+    linkedChannels: (): string[] =>
+      (spaceComputerStore()?.all() ?? []).flatMap((one) =>
+        one.unlinkedAt === null && one.channelComputerId !== null ? [one.channelComputerId] : []
+      ),
   };
 }
 
@@ -363,6 +371,7 @@ export function remoteComputerStateOf(computerId: string): RemoteComputerState {
     agreed: computerConnection(computerId)?.agreedFeatures ?? [],
     bootId: report?.bootId ?? null,
     outboxFull: report?.runs.outboxFull ?? false,
+    unhealthy: computerUnhealthy(computerId),
   };
 }
 

@@ -665,6 +665,10 @@
       "types": "./src/wire/rules.ts",
       "default": "./dist/wire/rules.js"
     },
+    "./wire/pause-config": {
+      "types": "./src/wire/pause-config.ts",
+      "default": "./dist/wire/pause-config.js"
+    },
     "./wire/kit": {
       "types": "./src/wire/kit.ts",
       "default": "./dist/wire/kit.js"

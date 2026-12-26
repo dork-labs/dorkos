@@ -39,6 +39,7 @@ role.value = 'hub';
 const { initAuth, verifyRequestAuth } = await import('../../auth/index.js');
 const config = await import('../../config-manager.js');
 const live = await import('../../auth/sessions/live-connections.js');
+const programs = await import('../../auth/programs/live-program-connections.js');
 const runner = await import('../hub-assignment-runner.js');
 const serving = await import('../hub-serving.js');
 const { hubSignIn } = await import('./hub-sign-in-flow.js');
@@ -196,9 +197,13 @@ describe('after a hub signs everyone out, an old credential is refused', () => {
 
   it('an API key', async () => {
     const { key } = await auth.api.createApiKey({ body: { userId: ownerId, name: 'Script' } });
-    expect(await gate({ authorization: `Bearer ${key}` })).not.toBeNull();
+    const user = await gate({ authorization: `Bearer ${key}` });
+    expect(user).not.toBeNull();
+    const close = vi.fn();
+    programs.registerWithCredential(user!, close);
     await apply();
     expect(await gate({ authorization: `Bearer ${key}` })).toBeNull();
+    expect(close).toHaveBeenCalledExactlyOnceWith('ended');
   });
 
   it('a computer`s relay secret: one linked before the exposure must re-key, a later one is forgotten', async () => {

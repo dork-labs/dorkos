@@ -190,7 +190,10 @@ describe('editing HEARTBEAT.md through DorkOS', () => {
       body: { heartbeatContent: '---\nwake: timed\n---\nnew body' },
     });
 
-    expect(await readFile(join(dir, '.dork', 'HEARTBEAT.md'), 'utf-8')).toContain('new body');
+    // Saved with the blank line and final newline a format check expects (DOR-3025).
+    expect(await readFile(join(dir, '.dork', 'HEARTBEAT.md'), 'utf-8')).toBe(
+      '---\nwake: timed\n---\n\nnew body\n'
+    );
     const rows = db
       .select()
       .from(auditEvents)

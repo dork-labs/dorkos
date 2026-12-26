@@ -19,10 +19,11 @@ const NEEDED = {
   turn: 'turn.start.run',
 } as const satisfies Record<ServedRequest['kind'], AgentComputerFeature>;
 
-/** The feature a turn request names: a start's, or each W16 operation's own. */
+/** The feature a turn request names: a start's, each W16 operation's own, or W19's. */
 function neededFor(read: ServedRequest): AgentComputerFeature {
   if (read.kind !== 'turn' || read.frame.request.op === 'turn.start') return NEEDED[read.kind];
-  return read.frame.request.op;
+  const op = read.frame.request.op;
+  return op === 'agent.resume' ? 'agent.pause' : op;
 }
 
 /**

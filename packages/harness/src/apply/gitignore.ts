@@ -32,17 +32,12 @@
  * inside a bigger checkout — and the ignore rules that cover its projections are
  * then read from that root DOWN to it, the way git reads them.
  *
- * **What is read is `.gitignore`, and only `.gitignore`.** Git consults two more
- * sources this module does not: `.git/info/exclude`, the per-checkout untracked
- * ignore file, and whatever `core.excludesFile` points at (a person's
- * `~/.config/git/ignore` by default). DorkOS writes into the first one itself —
- * a room worktree hides its projections there rather than in a tracked file
- * (`services/rooms/repo/room-worktree-manager.ts`) — so a path this module calls
- * uncovered may well be one git already ignores. Not reading them can only
- * UNDER-report ignoredness, which is a line offered that nobody needed in the
- * AP-09 half and a silence in the AP-15 one: a `.agents/` hidden through either
- * source is not explained, and the adopt refusal that rests on it (B2) would let
- * a move through. Closing it is DOR-2063.
+ * **All three of git's sources are read**: every `.gitignore` on the way down,
+ * the checkout's own untracked `.git/info/exclude`, and the personal file
+ * `core.excludesFile` names (`~/.config/git/ignore` by default). Any `.gitignore`
+ * beats `info/exclude`, which beats the personal file, as in git
+ * (`git-ignore-sources.ts`, DOR-2063). Without the last two, `--write-gitignore`
+ * added lines to a tracked file for paths git already ignored.
  *
  * **The matcher walks the path the way git does.** A `.gitignore` is not a set
  * of patterns to test a path against — it is an ordered list applied per path
@@ -66,8 +61,10 @@
  * @module apply/gitignore
  */
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { writeFileAtomic } from './atomic-write.js';
+import { gitIgnoreSources, readRegularFile } from './git-ignore-sources.js';
 import type { ProjectionPlan } from '../plan/types.js';
 import { getActionContent } from '../plan/content-map.js';
 import { EPHEMERAL_GITIGNORE_PATTERNS, isEphemeralProvenance } from '../sources/resolve-roots.js';
@@ -88,6 +85,13 @@ const ROOT_GITIGNORE = '.gitignore';
  * the answer is the same for every one of them.
  */
 const INSTALL_ROOT_PROBE = `${PROJECT_PLUGINS_DIR}/any-package`;
+
+/**
+ * An authored skill inside the canonical layer, used beside the manifest to ask
+ * whether the LAYER is ignored. No skill is named: the answer is the same for
+ * every one a person writes.
+ */
+const CANONICAL_SKILL_PROBE = '.agents/skills/any-skill/SKILL.md';
 
 /** The comment written above the lines {@link appendGitignoreLines} adds. */
 const APPEND_HEADER = '# DorkOS harness sync — ephemeral projections';
@@ -138,9 +142,10 @@ export function isPathIgnored(
 }
 
 /**
- * One `.gitignore` in a checkout, and the directory its lines resolve against.
+ * One file of ignore rules, and the directory its lines resolve against.
  *
- * A `.gitignore` is not a free-floating list: every pattern in it is read
+ * `info/exclude` and the personal file resolve against the checkout root. A
+ * `.gitignore` is not a free-floating list: every pattern in it is read
  * relative to the directory holding the file, and it says nothing at all about
  * anything outside that directory's subtree. A checkout therefore has a CHAIN of
  * them over any one path, and this is one link of it.
@@ -151,7 +156,7 @@ interface IgnoreLayer {
    * and slash-separated; `''` is the checkout root itself.
    */
   dir: string;
-  /** The file's path, relative to the checkout root, for naming it to a person. */
+  /** The file's absolute path, for naming it to a person. */
   file: string;
   /** Its usable lines, in order, blanks and comments removed. */
   patterns: readonly string[];
@@ -295,8 +300,7 @@ function globToRegExpBody(body: string): string {
  * projections were covered when git tracks them.
  */
 function readGitignore(absPath: string): string[] {
-  if (!existsSync(absPath)) return [];
-  return readLines(readFileSync(absPath, 'utf8'));
+  return readLines(readRegularFile(absPath) ?? '');
 }
 
 /**
@@ -383,6 +387,8 @@ interface CheckoutContext {
   prefix: string;
   /** Absolute path of the project, which is what a display path is measured from. */
   project: string;
+  /** The rules outside every `.gitignore`, weakest first. They apply to every path. */
+  shared: readonly IgnoreLayer[];
 }
 
 /**
@@ -397,13 +403,19 @@ interface CheckoutContext {
 function checkoutContext(projectRoot: string): CheckoutContext | undefined {
   const project = physicalPath(projectRoot);
   const root = gitCheckoutRoot(project);
-  return root === undefined ? undefined : { root, prefix: projectPrefix(root, project), project };
+  if (root === undefined) return undefined;
+  const shared = gitIgnoreSources(root).map((file) => ({
+    dir: '',
+    file,
+    patterns: readGitignore(file),
+  }));
+  return { root, prefix: projectPrefix(root, project), project, shared };
 }
 
 /** The `.gitignore` sitting in one directory of a checkout, read off disk. */
 function ignoreLayerAt(checkoutRoot: string, dir: string): IgnoreLayer {
-  const file = dir === '' ? ROOT_GITIGNORE : `${dir}/${ROOT_GITIGNORE}`;
-  return { dir, file, patterns: readGitignore(join(checkoutRoot, ...file.split('/'))) };
+  const file = join(checkoutRoot, ...dir.split('/'), ROOT_GITIGNORE);
+  return { dir, file, patterns: readGitignore(file) };
 }
 
 /**
@@ -435,71 +447,54 @@ function ignoreChain(checkoutRoot: string, relPath: string): IgnoreLayer[] {
 }
 
 /**
- * Which `.gitignore` of a checkout ignores one path of it, if any.
+ * Which file of ignore rules keeps one path of a checkout out of git, if any.
  *
- * The internal half of {@link pathIgnoredBy}, taking a checkout root the caller
- * has already walked up to — `missingGitignoreLines` asks about a dozen paths in
- * one repo and the walk is the same every time.
+ * The engine's own answer to a question a person would put to `git
+ * check-ignore`, and it reads what that command reads: every `.gitignore` from
+ * the checkout root down to the path's own parent, where the deepest file that
+ * decides wins and inside a file the last matching line does. `info/exclude` and
+ * then the personal `core.excludesFile` decide only what no `.gitignore` did.
+ *
+ * @param checkout - the checkout, already found: a caller asks about several
+ *   paths in one repo and the walk is the same every time.
+ * @param relPath - the path being judged, relative to the checkout root.
+ * @param leafKind - what the last component is.
  */
 function ignoredBy(
-  checkoutRoot: string,
+  checkout: CheckoutContext,
   relPath: string,
   leafKind: LeafKind
 ): IgnoreLayer | undefined {
-  return ignoringLayer(ignoreChain(checkoutRoot, relPath), relPath, leafKind);
+  const layers = [...checkout.shared, ...ignoreChain(checkout.root, relPath)];
+  return ignoringLayer(layers, relPath, leafKind);
 }
 
 /**
- * Which `.gitignore` keeps a path out of git, asked from inside a project that
- * may be anywhere in a checkout.
+ * A file of ignore rules as a person standing in the PROJECT should see it.
  *
- * The engine's offline oracle for a question a person would answer with `git
- * check-ignore`. It agrees with that command over every `.gitignore` in the
- * chain: the checkout is found by walking up from the project, every
- * `.gitignore` from that root down to the path's own parent is read, the
- * deepest file that decides wins, and inside a file the last matching line does.
- *
- * **The chain is all it reads.** `.git/info/exclude` and whatever
- * `core.excludesFile` names are two more sources git consults and this does not,
- * so a path git ignores through one of those is reported here as tracked
- * (DOR-2063). DorkOS writes into `info/exclude` itself for a room worktree, so
- * this is a real gap rather than a theoretical one. It can only ever say
- * "tracked" about something ignored, never the reverse — which is noise for the
- * missing-lines half and silence for the AP-15 one.
- *
- * @param projectRoot - absolute path to the project directory.
- * @param relPath - a project-relative, slash-separated path.
- * @param leafKind - what the last component is; a file by default, which is what
- *   git calls a symlink whatever it points at.
- * @returns the deciding `.gitignore` as seen from the project (a monorepo root's
- *   file reads `../../.gitignore`), or `undefined` when git would track the path
- *   — and when this is not inside a git checkout at all.
+ * The project is where they ran the command, so a file in the checkout is
+ * `../../.gitignore` and not an absolute path off this machine. One outside it
+ * (the personal file, or a linked worktree's shared `info/exclude`) is a climb
+ * nobody can follow when spelled that way, so it is named from the home folder,
+ * or in full. Slash separated on every platform: this is display, not a path
+ * anything opens. A repository's settings can name any file, so control
+ * characters, which a terminal would obey, are shown as `?`.
  */
-export function pathIgnoredBy(
-  projectRoot: string,
-  relPath: string,
-  leafKind: LeafKind = 'file'
-): string | undefined {
-  const checkout = checkoutContext(projectRoot);
-  if (checkout === undefined) return undefined;
-  const layer = ignoredBy(checkout.root, underPrefix(checkout.prefix, relPath), leafKind);
-  return layer === undefined
-    ? undefined
-    : displayGitignorePath(checkout.project, checkout.root, layer.file);
+function displayIgnoreFile(checkout: CheckoutContext, file: string): string {
+  const slashed = (path: string): string =>
+    path
+      .split(sep)
+      .join('/')
+      .replace(/\p{Cc}/gu, '?');
+  if (isUnder(checkout.root, file)) return slashed(relative(checkout.project, file));
+  const home = homedir();
+  return isUnder(home, file) ? `~/${slashed(relative(home, file))}` : slashed(file);
 }
 
-/**
- * A checkout-relative `.gitignore` path as a person standing in the PROJECT
- * should see it.
- *
- * The project is where they ran the command, so the file that ignores their
- * skills is `../../.gitignore` and not an absolute path off this machine. Slash
- * separated on every platform: this is display, not a path anything opens.
- */
-function displayGitignorePath(projectRoot: string, checkoutRoot: string, file: string): string {
-  return relative(projectRoot, join(checkoutRoot, ...file.split('/')))
-    .split(sep)
-    .join('/');
+/** Whether an absolute path sits somewhere below an absolute folder. */
+function isUnder(dir: string, path: string): boolean {
+  const rel = relative(dir, path);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 /**
@@ -611,9 +606,9 @@ function readLines(content: string): string[] {
  * A path already covered by ANY line in the file contributes nothing — a repo
  * that ignores all of `.claude/` is not told to add `.claude/skills/*__*` — and
  * neither does one covered by a self-ignoring `.gitignore` the plan writes
- * beside it. What is left is named with the pattern from the constant that
- * covers it, or, if the constant somehow covers it with nothing, with the path
- * itself, so the answer is always a line a person can paste. Property P7 is what
+ * beside it, or by `info/exclude` or the person's own `core.excludesFile`. What
+ * is left is named with the pattern from the constant that covers it, or, if the
+ * constant somehow covers it with nothing, with the path itself, so the answer is always a line a person can paste. Property P7 is what
  * says that fallback never fires.
  *
  * The rules are read from the CHECKOUT ROOT down, so a package inside a monorepo
@@ -633,7 +628,7 @@ export function missingGitignoreLines(repoRoot: string, plan: ProjectionPlan): s
   const missing = new Set<string>();
 
   for (const { path, kind } of ephemeralPaths(plan, repoRoot)) {
-    if (ignoredBy(checkout.root, underPrefix(checkout.prefix, path), kind) !== undefined) continue;
+    if (ignoredBy(checkout, underPrefix(checkout.prefix, path), kind) !== undefined) continue;
     if (selfIgnored(plan, path)) continue;
     const covering = EPHEMERAL_GITIGNORE_PATTERNS.filter((pattern) =>
       gitignorePatternMatches(pattern, path, kind)
@@ -705,8 +700,8 @@ function withGitignoreLines(existing: string, lines: readonly string[]): string 
 }
 
 /**
- * Which `.gitignore` keeps `.agents/` — the canonical layer every projection is
- * made FROM — out of git, if any (contract AP-15).
+ * Which file of ignore rules keeps `.agents/` — the canonical layer every
+ * projection is made FROM — out of git, if any (contract AP-15).
  *
  * Some teams do ignore it, and it is not wrong, but it changes what the rest of
  * the engine's output means: the canonical skills and instructions become local
@@ -715,23 +710,34 @@ function withGitignoreLines(existing: string, lines: readonly string[]): string 
  * not have.
  *
  * The FILE is the answer rather than a boolean, because "stop ignoring it" is
- * advice a person can only act on once they know which of the two files to open
- * — and the second one, `.agents/.gitignore`, is easy to forget you wrote.
+ * advice a person can only act on once they know which file to open — and
+ * `.agents/.gitignore`, `info/exclude` and a personal ignore file are all easy to
+ * forget you wrote.
  *
- * Asked of `.agents/harness.manifest.json` rather than of the directory, so the
- * two `*__*` patterns — which ignore only installed projections inside it — are
- * never mistaken for ignoring the layer.
+ * Asked of two files in it rather than of the directory, so a rule about part of
+ * the layer is never mistaken for one about all of it: the two `*__*` patterns
+ * ignore only installed projections, and a room worktree an older release made
+ * hides the manifest alone through `info/exclude`, while a skill moved into it is
+ * tracked as usual.
  *
  * @param repoRoot - absolute path to the project directory.
- * @returns the path of the `.gitignore` that ignores the canonical layer, as
- *   seen from the project (so a monorepo root's file reads `../../.gitignore`),
- *   or `undefined` when git would track it (and when this is not inside a git
+ * @returns the path of the file that ignores the canonical layer, as seen from
+ *   the project (so a monorepo root's file reads `../../.gitignore`), or
+ *   `undefined` when git would track it (and when this is not inside a git
  *   checkout at all).
  */
 export function canonicalLayerIgnoredBy(repoRoot: string): string | undefined {
-  // The probe is the manifest FILE; `.agents/` still matches at the directory
-  // component in front of it, which is the question being asked. The chain
-  // reaches `.agents/.gitignore` as the deepest link over that path, so the file
-  // a person is told to open is whichever of them really decides.
-  return pathIgnoredBy(repoRoot, HARNESS_MANIFEST_PATH, 'file');
+  const checkout = checkoutContext(repoRoot);
+  if (checkout === undefined) return undefined;
+  // The probes are FILES; `.agents/` still matches at the directory component in
+  // front of them, which is the question being asked. The chain reaches
+  // `.agents/.gitignore` as well, so the file a person is told to open is
+  // whichever of them really decides.
+  const deciding = [HARNESS_MANIFEST_PATH, CANONICAL_SKILL_PROBE].map((probe) =>
+    ignoredBy(checkout, underPrefix(checkout.prefix, probe), 'file')
+  );
+  const [layer] = deciding;
+  return layer === undefined || deciding.includes(undefined)
+    ? undefined
+    : displayIgnoreFile(checkout, layer.file);
 }

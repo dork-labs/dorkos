@@ -26,10 +26,17 @@ import {
   movesUnclearly,
   nameState,
   namesSetBy,
+  isEnv,
+  laterEnvPart,
+  readEnvOptions,
   redefinesFolderMoves,
+  setterIn,
+  setterOf,
   shiftFacts,
   unmodelledForm,
   wordUnclear,
+  type EnvPart,
+  type RunTimeSetter,
   type UnclearWhy,
   type UnmodelledForm,
 } from './word-exactness.js';
@@ -64,7 +71,6 @@ const COMMAND_PREFIXES = new Set([
   'do',
   '!',
   '{',
-  'env',
   'sudo',
   'command',
   'builtin',
@@ -102,20 +108,29 @@ export const SHELLS: ReadonlySet<string> = new Set(['sh', 'bash', 'zsh', 'dash']
  * A segment's command name and the words after it, past keywords, `env`, `sudo` and the like.
  *
  * @param segment - One command.
+ * @returns Its name and words, and `envPart` when an `env` on the way holds one the reader can't follow.
  */
 export function commandOf(segment: ShellSegment): {
   verb: string;
   args: string[];
   viaXargs: boolean;
+  envPart?: EnvPart;
 } {
   let at = 0;
   let viaXargs = false;
+  let envAt: number | undefined;
+  let envPart: EnvPart | undefined;
   while (at < segment.words.length) {
     const word = segment.words[at]!;
     const name = path.basename(word);
     // A `$(…)` after `env` or `nohup` may fill in nothing, an assignment or an option.
     if (/^[A-Za-z_]\w*=/.test(word) || word === FILLED) {
       at += 1;
+    } else if (isEnv(name)) {
+      envAt ??= at;
+      const env = readEnvOptions(segment.words, at + 1);
+      envPart ??= env.part;
+      at = env.program;
     } else if (COMMAND_PREFIXES.has(name)) {
       viaXargs ||= name === 'xargs';
       at += 1;
@@ -128,15 +143,19 @@ export function commandOf(segment: ShellSegment): {
         else break;
       }
     } else {
+      if (envAt !== undefined) envPart ??= laterEnvPart(segment.words, envAt, at);
       return {
         // zsh's `chdir` is `cd`.
         verb: name.replace(/^python[\d.]+$/, 'python').replace(/^chdir$/, 'cd'),
         args: segment.words.slice(at + 1),
         viaXargs,
+        ...(envPart ? { envPart } : {}),
       };
     }
   }
-  return { verb: '', args: [], viaXargs };
+  // `nice -S…` leaves no word for a program, and may still be `env`'s own.
+  if (envAt !== undefined) envPart ??= laterEnvPart(segment.words, envAt, at);
+  return { verb: '', args: [], viaXargs, ...(envPart ? { envPart } : {}) };
 }
 
 /**
@@ -293,30 +312,6 @@ function madeWords(segment: ShellSegment): string[] {
   return removes ? segment.redirects : [...segment.redirects, ...args];
 }
 
-/** Which construct set a name in a way the reader doesn't follow. */
-export type RunTimeSetter =
-  | 'read'
-  | 'mapfile'
-  | 'getopts'
-  | 'unset'
-  | 'let'
-  | 'declare'
-  | 'printf-v'
-  | 'select'
-  | 'loop'
-  | 'append'
-  | 'reassigned'
-  | 'from-substitution'
-  | 'from-unclear-value';
-
-/** The setter a command is, by its name. */
-function setterOf(verb: string): RunTimeSetter {
-  if (verb === 'readarray') return 'mapfile';
-  if (verb === 'printf') return 'printf-v';
-  if (['declare', 'typeset', 'local', 'export', 'readonly'].includes(verb)) return 'declare';
-  return verb as RunTimeSetter;
-}
-
 /** What a word could name, and where to look. */
 export interface ReadCommand {
   /** Every command, nested ones included, each with the folder it runs in. */
@@ -329,18 +324,6 @@ export interface ReadCommand {
    * @param options - How to read it.
    */
   resolve: (word: string, options: ResolveOptions) => Resolved | null;
-}
-
-/** The setter of the first run-time name a word uses. */
-function setterIn(
-  word: string,
-  runTime: ReadonlyMap<string, RunTimeSetter>
-): RunTimeSetter | undefined {
-  for (const match of word.matchAll(/\$\{?([A-Za-z_]\w*)/g)) {
-    const setter = runTime.get(match[1]!);
-    if (setter) return setter;
-  }
-  return undefined;
 }
 
 /** Stands in for a `$` the shell keeps as written, so nothing here expands it. */

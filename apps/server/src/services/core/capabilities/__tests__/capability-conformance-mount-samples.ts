@@ -26,6 +26,8 @@ export function conformanceMountMoveSamples(
   roomId: string
 ): Record<string, Record<string, unknown>> {
   return {
+    'computers.return_control': { leaseId: 'conformance-lease' },
+    'workbench.check_frame_scripts': { kind: 'proxy', port: 9, path: '/' },
     // One desktop action: no agent computer is mounted here, so it answers unavailable.
     'computers.send_input': {
       kind: 'pointer',
@@ -35,6 +37,9 @@ export function conformanceMountMoveSamples(
       leaseId: 'conformance-lease',
       generation: 1,
     },
+    // One package's detail, and forking a Shape: neither is here, so each refuses.
+    'marketplace.read_package': { name: 'nonexistent-conformance-pkg' },
+    'shapes.fork': { name: 'nonexistent-conformance-shape' },
     'cloud.list_org_seats': { orgId: 'conformance-org' },
     'cloud.list_org_members': { orgId: 'conformance-org' },
     'cloud.get_move': { moveId: 'conformance-move' },
@@ -67,6 +72,17 @@ export function conformanceMountMoveSamples(
       content: 'conformance',
       expectedHash: 'a-conformance-hash',
     },
+    // A person's writes to a room's files: HTTP only, so below the mount each refuses, structured.
+    'rooms.save_file': { roomId, path: 'conformance.md', baseCommit: null, text: 'conformance' },
+    'rooms.update_file': { roomId, from: 'a.md', to: 'b.md', baseCommit: 'f'.repeat(40) },
+    'rooms.delete_file': { roomId, path: 'a.md', baseCommit: 'f'.repeat(40) },
+    'rooms.create_file_from_attachment': {
+      roomId,
+      attachmentId: 'a-conformance-attachment',
+      dir: '',
+      baseCommit: null,
+    },
+    'rooms.repair_files': { roomId, action: 'commit' },
     // One mini app's own reads and its server start: no mini app is installed here.
     'extensions.list_secrets': { id: 'conformance-ext' },
     'extensions.list_settings': { id: 'conformance-ext' },
@@ -76,8 +92,16 @@ export function conformanceMountMoveSamples(
       project: '/made-up/conformance-project',
     },
     'extensions.init_server': { id: 'conformance-ext' },
+    'extensions.enable_extension': { id: 'conformance-ext' },
+    'extensions.disable_extension': { id: 'conformance-ext' },
+    'extensions.revoke_run_approval': { id: 'conformance-ext' },
+    'extensions.move_out': { id: 'conformance-ext' },
+    'extensions.trust_source': { source: 'northwind/tools' },
+    'extensions.stop_trusting_source': { source: 'northwind/tools' },
     // Turning a chat connection back on, and keeping credits out of a chat's project.
     'relay.turn_on_connection': { id: 'conformance-connection' },
+    // Removing a key DorkOS reaches apps with: HTTP only, behind the owner bar.
+    'connectors.remove_provider_key': { provider: 'composio' },
     'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },
     // A connection's notifications: behind the account-decision bar, refused before any service.
     'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
@@ -87,7 +111,17 @@ export function conformanceMountMoveSamples(
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
     },
+    // A tool server's app: the id is not a chat's, so it refuses, structured.
+    'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
+    // Removing a backup: behind the person bar, refused below the mount. No card has that id.
+    'config.remove_backup': { name: 'dork-20260101-daily.db' },
+    'approvals.get_full_detail': { id: 'conformance-approval' },
+    'approvals.withdraw': { approvalId: 'conformance-approval' },
+    // Testing, adding and saving a chat connection (DOR-4978).
+    'relay.test_connection': { type: 'webhook', config: {} },
+    'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
+    'relay.save_connection': { id: 'conformance-connection', config: {} },
   };
 }

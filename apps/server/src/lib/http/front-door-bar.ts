@@ -24,6 +24,7 @@ import {
   requireOperatorCookieUnderLogin,
 } from '../caller-authority.js';
 import { logger } from '../logger.js';
+import { assessPerson, type PersonBarCopy } from './person-bar.js';
 import { trustedCaller } from '../../services/core/capabilities/trusted-caller.js';
 import { OPERATOR_ONLY_CONFIG_ERROR } from '../../services/core/operator/config-write-policy.js';
 import { isAtThisComputer, isOnEncryptedConnection } from '../../services/core/auth/gate-policy.js';
@@ -71,11 +72,34 @@ function refuseAtTheFrontDoor(facts: RequestFacts, subject: FrontDoorSubject): P
   return refusal ? problemBody('operator_only', { detail: refusal.error }) : undefined;
 }
 
+/** What an agent, another site or a signed-out caller is told about the trusted sources. */
+const TRUST_BAR = {
+  code: 'person_only',
+  subject: 'which code sources DorkOS trusts',
+  agent: 'Nothing changed. Only a person trusts a source, in the app.',
+} as const satisfies PersonBarCopy;
+
+/**
+ * The two bars a change to the trusted code sources clears (once
+ * `routes/extensions-trusted-sources.ts`), in this order: the person bar every mini app write
+ * runs, then the front-door check, since a trusted source is a package source setting.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+function refuseTrustedSourceChange(facts: RequestFacts): Problem | undefined {
+  return (
+    assessPerson(facts, TRUST_BAR)?.body ??
+    refuseAtTheFrontDoor(facts, 'which sources DorkOS trusts')
+  );
+}
+
 /** Each subject's one refusal function, shared with the hand routes that stay. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
   'MCP servers for every agent': (facts) =>
     refuseAtTheFrontDoor(facts, 'MCP servers for every agent'),
+  'which sources DorkOS trusts': refuseTrustedSourceChange,
 };
 
 /**

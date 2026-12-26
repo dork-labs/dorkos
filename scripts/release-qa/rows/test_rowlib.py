@@ -2,7 +2,7 @@
 
     python3 -I scripts/release-qa/rows/test_rowlib.py     (scripts/test-release-qa-rows.sh runs it)
 """
-import itertools, pathlib, statistics, sys, tempfile, unittest
+import itertools, pathlib, sqlite3, statistics, sys, tempfile, time, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import rowlib
@@ -82,6 +82,47 @@ class RowsKept(unittest.TestCase):
         ok, detail = rowlib.rows_kept(snap(self.BEFORE), snap({'agents': 3}), {'credential_marks': self.TAG}, **RULES)
         self.assertFalse(ok)
         self.assertIn('todos 5->None', detail)
+
+
+class SweptByAge(unittest.TestCase):
+    """release-qa run 51853370983: one pulse_dispatch_log row turned 7 days old mid-run and read as lost."""
+    START, DAY = 1_600_000_000, 86_400   # 2020: far from today, so a cut read from the clock fails here
+
+    def read(self, ages, turn_ages=()):
+        """A snapshot of a home whose rows are this many days old at the run's start."""
+        c = sqlite3.connect(':memory:')
+        c.execute('create table pulse_dispatch_log (scheduled_fire_time integer)')
+        c.execute('create table turn_context_bodies (created_at text)')
+        at = lambda d: self.START - d * self.DAY
+        c.executemany('insert into pulse_dispatch_log values (?)', [(int(at(d) * 1000),) for d in ages])
+        c.executemany('insert into turn_context_bodies values (?)',
+                      [(time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime(at(d))),) for d in turn_ages])
+        s = snap({'pulse_dispatch_log': len(ages), 'turn_context_bodies': len(turn_ages)})
+        s['recent'] = rowlib.recent_rows(c, set(s['counts']), rowlib.RETENTION, self.START)
+        c.close()
+        return s
+
+    def shrunk(self, before, after): return rowlib.shrunk(before, after, **RULES | {'retention': rowlib.RETENTION})
+
+    def test_a_row_that_ages_out_mid_run_is_not_a_loss(self):
+        self.assertEqual(self.shrunk(self.read([1, 5.9, 6.999]), self.read([1, 5.9])), [])
+
+    def test_a_row_inside_the_window_that_goes_is_a_loss(self):
+        self.assertEqual(self.shrunk(self.read([1, 5.9, 6.999]), self.read([1, 6.999])),
+                         ['pulse_dispatch_log rows inside its 7 days 2->1'])
+
+    def test_a_row_that_ages_out_is_named(self):
+        self.assertEqual(rowlib.aged_out(self.read([1, 6.999]), self.read([1]), rowlib.RETENTION),
+                         '; pulse_dispatch_log 2->1, aged out past 7 days (inside, less a day: 1->1)')
+        self.assertEqual(rowlib.aged_out(self.read([1]), self.read([1]), rowlib.RETENTION), '')
+
+    def test_the_days_match_the_servers(self):
+        src = (ROOT / 'apps/server/src/services/tasks/run-retention.ts').read_text()
+        self.assertIn(f"DISPATCH_LOG_TTL_MS = {rowlib.RETENTION['pulse_dispatch_log'][1]} * 24 * 60 * 60 * 1000;", src)
+
+    def test_text_times_are_still_read(self):
+        self.assertEqual(self.shrunk(self.read([], [2, 28, 29.5]), self.read([], [2])),
+                         ['turn_context_bodies rows inside its 30 days 2->1'])
 
 
 class ConfigRemovals(unittest.TestCase):

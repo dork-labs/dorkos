@@ -215,7 +215,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
       id: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean }> {
-      return await api.call('relay.createAdapters', { body: { type, id, config } });
+      return (await api.call('relay.add_connection', { body: { type, id, config } })) as {
+        ok: boolean;
+      };
     },
 
     async removeRelayAdapter(id: string): Promise<{ ok: boolean }> {
@@ -228,23 +230,28 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     ): Promise<{ ok: boolean }> {
       const path = { id };
       if (fingerprint === null) {
-        return await api.call('relay.deleteAdaptersConfirmReferences', { path });
+        return (await api.call('relay.unconfirm_connection_settings', { path })) as { ok: boolean };
       }
-      return await api.call('relay.confirmReferencesAdapters', { path, body: { fingerprint } });
+      return (await api.call('relay.confirm_connection_settings', {
+        path,
+        body: { fingerprint },
+      })) as { ok: boolean };
     },
 
     async updateRelayAdapterConfig(
       id: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean }> {
-      return await api.call('relay.updateAdaptersConfig', { path: { id }, body: { config } });
+      return (await api.call('relay.save_connection', { path: { id }, body: { config } })) as {
+        ok: boolean;
+      };
     },
 
     async testRelayAdapterConnection(
       type: string,
       config: Record<string, unknown>
     ): Promise<{ ok: boolean; error?: string; botUsername?: string }> {
-      return (await api.call('relay.test_adapter_config', { body: { type, config } })) as {
+      return (await api.call('relay.test_connection', { body: { type, config } })) as {
         ok: boolean;
         error?: string;
         botUsername?: string;

@@ -8,8 +8,8 @@
  * bar (`http/hand-routes/network-reach.baseline.json`).
  *
  * **Audit:** the registry records every call (who, by which sign-in, never the input). Taking
- * control, and a lease's first desktop action, also leave a row naming the computer, written by
- * the port (`routes/computers.ts`); never what was typed or clicked.
+ * and returning control, and a lease's first desktop action, also leave a row naming the
+ * computer, written by the port (`routes/computers.ts`); never what was typed or clicked.
  *
  * @module services/core/runtime-doors/agent-computer-writes
  */
@@ -139,6 +139,33 @@ export const computerWrites: readonly CapabilityDefinition[] = [
     invoke: (_deps, _input, context) => {
       const owner = windowOwner(context);
       return onComputer(ComputerControlLeaseSchema, (port) => port.acquire(owner));
+    },
+  }),
+  defineCapability({
+    id: 'computers.return_control',
+    title: 'Return control of the agent computer',
+    description:
+      'Returns this app window’s control lease and releases any input it held. The lease travels ' +
+      'in the body. Only the owner of this DorkOS, from the DorkOS app (`X-Client-Id`); anyone ' +
+      'else is refused `person_only` or `owner_only`.',
+    ...WRITE,
+    input: z.object({ leaseId: z.string().min(1).max(128) }).strict(),
+    output: OkSchema,
+    surfaces: {
+      http: {
+        method: 'delete',
+        path: '/api/computers/control',
+        deleteBody: true,
+        ...COMPUTER_SURFACE,
+        inputRefusal: { detail: 'Send the control lease to return.', issues: true },
+      },
+    },
+    invoke: (_deps, { leaseId }, context) => {
+      const owner = windowOwner(context);
+      return onComputer(OkSchema, async (port) => {
+        await port.release(owner, leaseId);
+        return { ok: true };
+      });
     },
   }),
   defineCapability({

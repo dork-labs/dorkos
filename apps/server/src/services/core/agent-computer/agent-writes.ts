@@ -51,7 +51,8 @@ export const AGENT_COMPUTER_WRITES: ReadonlyMap<string, string> = new Map([
   // Shared documents.
   ['POST /api/canvas/docs/:id/events', 'edits a shared document'],
   ['POST /api/canvas/docs/:id/file-saves/:eventId/recover', 'recovers a document save'],
-  // Rooms: posting and reacting, the room's canvas and files.
+  // Rooms: posting and reacting, the room's canvas, and adding a file. Every other change to a
+  // room's files is a person's, on the hub (DOR-4978).
   ['POST /api/rooms/:id/entries', 'posts in a room'],
   ['POST /api/rooms/:id/entries/:entryId/reactions', 'reacts to a room message'],
   ['POST /api/rooms/:id/threads', 'replies in a thread'],
@@ -62,16 +63,9 @@ export const AGENT_COMPUTER_WRITES: ReadonlyMap<string, string> = new Map([
   ['POST /api/rooms/:id/canvas/:documentId/thread', 'discusses a room canvas document'],
   ['POST /api/rooms/:id/canvas/:documentId/editing', 'says who is editing a document'],
   ['POST /api/rooms/:id/files', 'adds a file to a room'],
-  ['PATCH /api/rooms/:id/files', 'moves a room file'],
-  ['DELETE /api/rooms/:id/files', 'deletes a room file'],
-  ['POST /api/rooms/:id/files/from-attachment', 'keeps an attachment as a room file'],
-  ['POST /api/rooms/:id/halt', 'stops the agents in a room; anyone may'],
-  ['POST /api/rooms/:id/halt/:authorId', 'stops one agent in a room; anyone may'],
   // The terminal: an agent already has a shell here.
   ['POST /api/terminal', 'opens a terminal'],
   ['DELETE /api/terminal/:id', 'closes a terminal'],
-  // Stopping an agent.
-  ['POST /api/agents/:agentId/pause', 'pauses an agent; anyone may stop any agent'],
   // Finding agents, and saying this one is alive.
   ['POST /api/agents/lookups', 'reads agents by path; a read sent as a POST'],
   ['POST /api/mesh/agents/:id/heartbeat', 'says an agent is alive'],

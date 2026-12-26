@@ -184,6 +184,20 @@ export interface RecordPorts {
    * (`conversations/chat-origin/chat-rekey.ts`); throws to refuse.
    */
   chatRekeyed?: (record: ComputerRecordOf<'chat_rekeyed'>, source: { local: boolean }) => void;
+  /**
+   * Another computer's held trigger as an `agent.turn_held` audit row (W19):
+   * the agent stamped from this side's own run, or unknown; the row names
+   * the computer that reported it.
+   */
+  turnHeld?: (held: ComputerTurnHeldRow, agentId: string | undefined, hostId: string) => void;
+}
+
+/** A held trigger another computer reported, without any agent: the writer stamps that. */
+interface ComputerTurnHeldRow {
+  readonly via: ComputerRecordOf<'turn_held'>['via'];
+  readonly sessionId: string;
+  readonly runId?: string;
+  readonly runtime: string;
 }
 
 /** A record's writer needs a port no boot step has registered. */

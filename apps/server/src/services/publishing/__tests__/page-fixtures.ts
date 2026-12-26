@@ -41,6 +41,7 @@ import type {
   PublishCopyRequest,
 } from '../copy-port.js';
 import { createPageRecordStore, pageDomain, publishingDomain } from '../index.js';
+import '../../../__tests__/wire-member-directory.js';
 import type { PageRecordStore } from '../page-records.js';
 import type { PublishingDeps } from '../publishing-deps.js';
 import { testDocThread } from './doc-thread-fixture.js';

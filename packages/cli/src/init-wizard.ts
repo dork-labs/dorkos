@@ -1,6 +1,8 @@
 import { input, select, confirm } from '@inquirer/prompts';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import type { ConfigStore } from './config-commands.js';
+import { recordSettingsChange, refuseInAgentShell } from './config-write.js';
+import type { CliConfigWriter } from './config-write.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -12,19 +14,25 @@ interface InitOptions {
   dorkHome: string;
   /** ConfigStore instance to write config */
   store: ConfigStore;
+  /** Where the run's record goes */
+  writer: Pick<CliConfigWriter, 'record'>;
 }
 
 /**
- * Run the interactive setup wizard for DorkOS.
+ * Run the interactive setup wizard for DorkOS. It resets every setting first, so
+ * it is refused in an agent's shell. Every run leaves a record of the settings it
+ * changed, one that stops at the overwrite question included.
  *
  * @param options - Wizard options including skip flag and config store
  */
 export async function runInitWizard(options: InitOptions): Promise<void> {
-  const { yes, dorkHome, store } = options;
+  const { yes, dorkHome, store, writer } = options;
+  const command = { command: yes ? ('dorkos init --yes' as const) : ('dorkos init' as const) };
+  await refuseInAgentShell(command.command, writer);
   const configPath = path.join(dorkHome, 'config.json');
 
   if (yes) {
-    store.reset();
+    await recordSettingsChange(writer, store, command, () => store.reset());
     console.log(`Config initialized with defaults at ${configPath}`);
     return;
   }
@@ -35,6 +43,7 @@ export async function runInitWizard(options: InitOptions): Promise<void> {
       default: false,
     });
     if (!overwrite) {
+      await recordSettingsChange(writer, store, command, () => {});
       console.log('Aborted.');
       return;
     }
@@ -75,13 +84,15 @@ export async function runInitWizard(options: InitOptions): Promise<void> {
   });
 
   // Apply settings
-  store.reset();
-  store.setDot('server.port', Number(portStr));
-  store.setDot('ui.theme', theme);
-  store.setDot('tunnel.enabled', tunnelEnabled);
-  if (cwd && cwd.trim() !== '') {
-    store.setDot('server.cwd', path.resolve(cwd));
-  }
+  await recordSettingsChange(writer, store, command, () => {
+    store.reset();
+    store.setDot('server.port', Number(portStr));
+    store.setDot('ui.theme', theme);
+    store.setDot('tunnel.enabled', tunnelEnabled);
+    if (cwd && cwd.trim() !== '') {
+      store.setDot('server.cwd', path.resolve(cwd));
+    }
+  });
 
   console.log(`\nConfig saved to ${configPath}`);
 }

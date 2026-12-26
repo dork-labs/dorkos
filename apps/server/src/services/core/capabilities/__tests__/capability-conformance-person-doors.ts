@@ -3,6 +3,7 @@
  * conformance suite: each refuses or answers on its own before reaching a
  * real store, as the suite asks of a wired capability.
  */
+import { createTestDb } from '@dorkos/test-utils/db';
 import type { CapabilityDeps } from '../capability-definition.js';
 
 /**
@@ -12,7 +13,7 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * crash-report intake, no feedback reports, the port check, closing a terminal, a project's
  * agent-file status, an empty claim feed, the profile and read-state doors,
  * which refuse any call with no room author before these run, no chat
- * that ran out of usage, no document channel for a canvas document's reads, and no Agent browser.
+ * that ran out of usage, no document channel for a canvas document's reads, no approval cards, and no Agent browser.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -40,7 +41,10 @@ export const conformancePersonDoorDeps: Pick<
   | 'telemetryDestinationDeps'
   | 'publishingDeps'
   | 'localBrowserDoorDeps'
+  | 'approvalWithdrawDeps'
 > = {
+  // `/api/approvals/{id}/full-detail`: no card is kept here (DOR-4978).
+  approvalWithdrawDeps: { db: createTestDb() },
   // `/api/local-browser`: behind the `local-browser` bar, so a call with no mount pass is refused
   // before any of these run (DOR-4978).
   localBrowserDoorDeps: {
@@ -73,6 +77,7 @@ export const conformancePersonDoorDeps: Pick<
       get: () => undefined,
     } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
     broadcastReloaded: () => undefined,
+    personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
   },
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).
@@ -87,7 +92,13 @@ export const conformancePersonDoorDeps: Pick<
         ways: [],
         newApps: { status: 'setup_needed', reason: 'nothing_set_up' },
       }),
+      // Removing a key is behind the owner bar, refused before either of these runs.
+      credentialNameFor: () => undefined,
+      reload: async () => {
+        throw new Error('no provider runs in conformance');
+      },
     },
+    credentialStore: { delete: async () => undefined },
   },
   // `GET /api/notifications`: an empty Inbox (DOR-4978).
   // Its writes refuse a caller the mount handed no answer about, before these run.
@@ -105,11 +116,15 @@ export const conformancePersonDoorDeps: Pick<
   },
   // `GET /api/sessions/{id}/continue-options`: person-only; no chat ran out.
   continueOptionsDeps: { read: async () => 'no-limit' },
-  // `/api/errors` drops every report, and `/api/workbench/port-checks` finds nothing listening.
+  // `/api/errors` drops every report, and `/api/workbench` finds nothing listening and no page.
   clientErrorDeps: { capture: async () => undefined },
   // `/api/feedback/mine`: this install sent no reports.
   feedbackHistoryDeps: { list: async () => [] },
-  portCheckDeps: { probe: async () => false, personalComputer: () => true },
+  portCheckDeps: {
+    probe: async () => false,
+    personalComputer: () => true,
+    frameScripts: async () => ({ bridge: 'unknown' }),
+  },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },
   // `/api/harness/status`: no project folder is there.

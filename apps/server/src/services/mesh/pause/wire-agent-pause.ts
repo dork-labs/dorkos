@@ -14,6 +14,21 @@ import type { TaskSchedulerService } from '../../tasks/task-scheduler-service.js
 import { getRunRecord, pauseOnComputer, recordStopRequest } from '../../runs/index.js';
 import { AgentPauseService, initAgentPause } from './agent-pause.js';
 
+/** Told each pause and resume, to tell the computer the agent is placed on (W19); none, nothing. */
+let remotePauseHook: ((agentId: string, paused: boolean) => void) | undefined;
+
+/**
+ * Hand in what tells another computer of a pause or a resume (step W19), or
+ * clear it. Startup sets it where this server is a home.
+ *
+ * @param hook - Told the agent and whether it is paused now, after this computer was told.
+ */
+export function setRemotePauseHook(
+  hook: ((agentId: string, paused: boolean) => void) | undefined
+): void {
+  remotePauseHook = hook;
+}
+
 /**
  * Every runtime a pause asks to end the agent's chats: this computer's, and
  * each forwarding runtime, which ends a chat on another computer by
@@ -45,8 +60,17 @@ export function wireAgentPause(
     // Handed in here, so turn code that reaches the pause service never imports the run record.
     turnStops: {
       recordStopRequest,
-      pauseOnComputer,
-      resumeOnComputer: (agentId) => getRunRecord()?.computer()?.resume?.(agentId),
+      // The stop requests are written first, then this computer is told, then the agent's own (W19).
+      pauseOnComputer: async (pause) => {
+        const result = await pauseOnComputer(pause);
+        // A resume that came meanwhile has told the other computer already.
+        if (pauses.isPaused(pause.agentId)) remotePauseHook?.(pause.agentId, true);
+        return result;
+      },
+      resumeOnComputer: (agentId) => {
+        getRunRecord()?.computer()?.resume?.(agentId);
+        remotePauseHook?.(agentId, false);
+      },
       runRecord: getRunRecord,
     },
   });

@@ -1,21 +1,14 @@
-import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiEnv } from '../../http/api-chain.js';
-import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
-import { registerTrustedSourceRoutes } from '../extensions-trusted-sources.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 describe('trusted source confirmation', () => {
   const trustSource = vi.fn(async () => 'added' as const);
   const untrustSource = vi.fn(async () => true);
-  const owner = frontDoorStepUpHarness(() => {
-    const routes = new Hono<ApiEnv>();
-    registerTrustedSourceRoutes(routes, {
-      trustSource,
-      untrustSource,
-    } as unknown as ExtensionManager);
-    return [{ path: '/api/extensions', routes }];
-  });
+  const owner = frontDoorStepUpHarness(() => [
+    // Both are on the capability mount (DOR-4978).
+    { path: '/', routes: extensionDoorRoutes({ trustSource, untrustSource }) },
+  ]);
   beforeEach(() => vi.clearAllMocks());
 
   it.each(['direct', 'own-tunnel', 'managed'] as const)('holds trusting from %s', async (via) => {

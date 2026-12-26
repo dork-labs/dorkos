@@ -26,7 +26,7 @@ export function createComputerMethods(baseUrl: string, clientId: () => string): 
     acquireComputerControl: async () =>
       ComputerControlLeaseSchema.parse(await api.call('computers.take_control', own())),
     releaseComputerControl: async (leaseId) => {
-      await api.call('computers.deleteControl', { ...own(), body: { leaseId } });
+      await api.call('computers.return_control', { ...own(), body: { leaseId } });
     },
     sendComputerInput: async (input) => {
       await api.call('computers.send_input', { ...own(), body: input });

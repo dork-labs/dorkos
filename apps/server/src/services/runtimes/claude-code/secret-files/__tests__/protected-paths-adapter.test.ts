@@ -142,6 +142,7 @@ describe('Claude Code protected-path adapter', () => {
       'extension-snapshots',
       'cache/extensions',
       'cache/shell-guard',
+      'own-folder-looks',
       'marketplace',
       'plugins',
       'relay/mailboxes',

@@ -19,15 +19,10 @@
  * 60 operations declared no error response and 387 error responses used an
  * inline shape beside the shared `ErrorResponse`; 91 of 113 list GETs were
  * unpaged; 273 served routes were missing from the document and 25 documented
- * operations had no handler. Two of seven recent HTTP merges shipped routes
- * with no document entry, and no gate noticed. The plan (DOR-4977) migrates
- * old routes area by area; this gate (DOR-4996) stops the API from getting
- * worse while that happens. Failing every finding at once would red the build
- * on hundreds of them, so it is a ratchet like `check-own-mocks.ts`: today's
- * state is the baseline, and a count may only fall. Some rules here are
- * defined more narrowly or more widely than the review's counts (the
- * command-word list is exact; an error response with no body counts as a bad
- * shape), so the committed baseline, not the figures above, is the measure.
+ * operations had no handler. The plan (DOR-4977) migrates old routes area by
+ * area; this gate (DOR-4996) stops the API from getting worse meanwhile.
+ * It is a ratchet: the committed baseline is today's state, and a count may
+ * only fall.
  *
  * WHAT IT READS. Committed files, no server: `docs/api/openapi.json` with its
  * internal part `docs/api/openapi-internal.json` merged in (both kept fresh by
@@ -57,7 +52,9 @@
  *   - raised:    with `--base <ref>`, a blocking rule's entry is higher than
  *                the base's or is new. A rule the base's baseline did not have
  *                at all is being introduced, and is not judged. The baseline is lowered by
- *                `--update`, never raised by hand.
+ *                `--update`, never raised by hand;
+ *   - lost-stable: with `--base <ref>`, a `stable` operation is no longer
+ *                stable and no new changelog fragment says so (`lost-stable.ts`).
  *
  * ADVISORY RULES. A rule whose `blocking` is false in `RULES` (rules.ts) is
  * measured and written to the baseline, but its findings print as advisory
@@ -107,6 +104,7 @@ import { HAND_ROUTE_ALLOWLIST } from '../../apps/server/src/http/hand-routes/all
 import { ApiLintError, operations, parseCensus, parseSpec } from './document.ts';
 import { keptOutKeys, keptOutProblems } from './kept-out.ts';
 import { withoutExemptLists } from './list-paging-exemptions.ts';
+import { lostStable } from './lost-stable.ts';
 import {
   duplicateOperationIds,
   errorMissingItems,
@@ -517,7 +515,9 @@ function main(argv: string[]): number {
   const before = base ? baselineAt(root, base) : null;
   if (before) findings.push(...raisedAgainst(baseline, before));
   const queue = argv.includes('--queue');
-  const code = findings.length ? report(findings, m.items, queue) : 0;
+  const lost = base && !spec ? lostStable(root, base) : [];
+  for (const line of lost) console.error(`  ${line}`);
+  const code = (findings.length ? report(findings, m.items, queue) : 0) || (lost.length ? 1 : 0);
   const verdict = findings.length ? 'passes, advisory notes only.' : 'clean, nothing added.';
   if (code === 0) console.log(`api-lint: ${verdict} ${totals(m.counts)}`);
   return code;

@@ -220,7 +220,7 @@ export const filesCopyCapability = defineCapability({
   input: CopyEntryRequestSchema,
   output: FileMutationResponseSchema,
   // No audience: the hand route asked nobody who was calling, and the move keeps its callers.
-  surfaces: { http: { method: 'post', path: '/api/files/copies' } },
+  surfaces: { http: { method: 'post', path: '/api/files/copies', stability: 'stable' } },
   invoke: async (_deps, { cwd, from, to }) => {
     const { validatedCwd, fromResolved, toResolved } = await bothEnds(cwd, from, to, 'copy');
     if (fromResolved === validatedCwd || toResolved === validatedCwd) {

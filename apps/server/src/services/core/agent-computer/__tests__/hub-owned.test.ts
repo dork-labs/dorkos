@@ -27,6 +27,20 @@ const { composeRegistry } = await import('../../capabilities/registry.js');
 const { relaySettingsAgentToolsDomain } =
   await import('../../../relay/agent-tools/relay-settings-capabilities.js');
 
+/** Relay's connection and dead letter writes, each with input its schema takes. */
+const RELAY_WRITES: [string, Record<string, unknown>][] = [
+  ['relay.test_connection', { type: 'webhook', config: {} }],
+  ['relay.add_connection', { type: 'webhook', id: 'c-1', config: {} }],
+  ['relay.save_connection', { id: 'c-1', config: {} }],
+  ['relay.confirm_connection_settings', { id: 'c-1', fingerprint: 'fp' }],
+  ['relay.unconfirm_connection_settings', { id: 'c-1' }],
+  ['relay.turn_on_connection', { id: 'c-1' }],
+  ['relay.turn_off_connection', { id: 'c-1' }],
+  ['relay.reload_connections', {}],
+  ['relay.remove_connection', { id: 'c-1' }],
+  ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
+];
+
 /** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */
 function everyAction() {
   // By the id the gate decides each as: a moved tool keeps its old name (C9a).
@@ -36,6 +50,59 @@ function everyAction() {
     tier: c.tier,
   }));
 }
+
+type HomeOwnedRow = [id: string, input: Record<string, unknown>, what: string];
+
+/** What the home keeps to itself, by the action's own id: id, input, what it changes. */
+const HOME_OWNED: HomeOwnedRow[] = [
+  ['diff.revert', { cwd: '/made-up', path: 'a.ts', sessionId: 'made-up-chat' }, 'reviewed edits'],
+  ['relay.add_mailbox', { subject: 'made-up.mailbox' }, 'connections'],
+  ['config.set_default_agent', { value: 'scout' }, 'settings'],
+  [
+    'templates.create',
+    {
+      id: 'made-up',
+      name: 'Made up',
+      description: 'A made-up template.',
+      source: 'example/made-up',
+      category: 'custom',
+      tags: [],
+    },
+    'agent templates',
+  ],
+  ['templates.delete', { id: 'made-up' }, 'agent templates'],
+  ['shapes.fork', { name: 'made-up-shape' }, 'Shapes'],
+  ['runs.clear_turn_usage', {}, 'usage history'],
+  ['workbench.check_frame_scripts', { kind: 'proxy', port: 5173, path: '/' }, 'previews'],
+  ['remote-access.close', {}, 'remote access'],
+  ['tunnel.close_tunnel', {}, 'remote access'],
+  [
+    'rooms.save_file',
+    { roomId: 'made-up-room', path: 'a.md', baseCommit: null, text: 'made up' },
+    'room files',
+  ],
+  [
+    'rooms.update_file',
+    { roomId: 'made-up-room', from: 'a.md', to: 'b.md', baseCommit: 'f'.repeat(40) },
+    'room files',
+  ],
+  [
+    'rooms.delete_file',
+    { roomId: 'made-up-room', path: 'a.md', baseCommit: 'f'.repeat(40) },
+    'room files',
+  ],
+  [
+    'rooms.create_file_from_attachment',
+    { roomId: 'made-up-room', attachmentId: 'a-made-up-file', dir: '', baseCommit: null },
+    'room files',
+  ],
+  ['rooms.repair_files', { roomId: 'made-up-room', action: 'commit' }, 'room files'],
+  [
+    'sessions.read_app_resource',
+    { id: 'made-up-chat', serverName: 'made-up', uri: 'ui://made-up' },
+    'MCP servers',
+  ],
+];
 
 beforeEach(() => {
   role.value = 'agent-computer';
@@ -133,6 +200,7 @@ describe('the gates that run actions', () => {
     ['relay.enable_adapter', 'relay_enable_adapter', 'connections'],
     ['relay.disable_adapter', 'relay_disable_adapter', 'connections'],
     ['relay.reload_adapters', 'relay_reload_adapters', 'connections'],
+    ['mesh.discover_agents', 'mesh_discover', 'agents'],
     ['mesh.register_folder', 'mesh_register', 'agents'],
     ['mesh.deny_path', 'mesh_deny', 'agents'],
     ['mesh.unregister_agent', 'mesh_unregister', 'agents'],
@@ -157,7 +225,7 @@ describe('the gates that run actions', () => {
   // The A1 train's doors (DOR-4978): the invoke route is open on an agent computer, so the
   // waiting-chats answers and the mini app rescans are named by their own ids. The code
   // AGENT_COMPUTER_HUB_OWNED is the HTTP gate's; here it is the same unapprovable refusal.
-  it.each([
+  it.each<[string, Record<string, unknown>, string]>([
     ['relay.ignore_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['relay.block_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['relay.leave_unclaimed_chat', { id: 'c-1' }, 'connections'],
@@ -167,6 +235,14 @@ describe('the gates that run actions', () => {
     // Changing and widening a chat route (A1 ruling R6): the hub's connections.
     ['relay.update_binding', { id: 'b-1', label: 'Renamed' }, 'connections'],
     ['relay.widen_binding', { bindingId: 'b-1', canInitiate: true }, 'connections'],
+    // Relay's connection and dead letter writes.
+    ...RELAY_WRITES.map(([id, input]): [string, Record<string, unknown>, string] => [
+      id,
+      input,
+      'connections',
+    ]),
+    // An agent on an agent computer leaves what its home owns alone.
+    ...HOME_OWNED,
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();
@@ -179,6 +255,25 @@ describe('the gates that run actions', () => {
       approvable: false,
       message: `This is an agent computer. Only its hub changes its ${what}.`,
     });
+  });
+
+  it.each<HomeOwnedRow>([
+    ...HOME_OWNED,
+    ['mesh.discover_agents', { roots: ['/made-up'] }, 'agents'],
+  ])('runs %s on a normal computer, for a person and an agent', async (id, input) => {
+    role.value = 'computer';
+    const real = composeCapabilityRegistryForDocs().get(id)!;
+    const run = vi.fn(async () => ({ ran: id }));
+    const registry = composeRegistry(
+      [{ name: id.split('.')[0]!, capabilities: [{ ...real, invoke: run }] }],
+      { logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } as never }
+    );
+    const agent = { agentPath: '/projects/made-up', displayName: 'Made Up' };
+    await expect(registry.invoke(id, input)).resolves.toEqual({ ran: id });
+    await expect(
+      registry.invoke(id, input, { identity: agent, agentIdentityPresented: true } as never)
+    ).resolves.toEqual({ ran: id });
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   // A service being off is a fact about this server, like the hub's rule, and comes after it:

@@ -6,7 +6,6 @@ import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 import { PageQuerySchema } from '@dorkos/shared/paging';
 import {
   PendingApprovalsPageSchema,
-  ApprovalFullDetailResponseSchema,
   ApprovalDecisionBodySchema,
   ApprovalDecisionResponseSchema,
   DeclinedHookApprovalsPageSchema,
@@ -37,25 +36,6 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
         description: 'One page of the pending approvals',
         content: { 'application/json': { schema: PendingApprovalsPageSchema } },
       },
-    },
-  });
-
-  registry.registerPath({
-    method: 'get',
-    path: '/api/approvals/{id}/full-detail',
-    tags: ['Approvals'],
-    summary: 'Read everything a pending Marketplace card is about',
-    description:
-      'The full list behind a Marketplace summary card (DOR-3070): every reinstall or install and ' +
-      'everything it would run, written out whole and swept for secrets, as the approval is bound ' +
-      'to it. Only while the card is pending; 404 for any other approval.',
-    request: { params: z.object({ id: z.string() }) },
-    responses: {
-      200: {
-        description: 'The full list',
-        content: { 'application/json': { schema: ApprovalFullDetailResponseSchema } },
-      },
-      404: problemResponse('`not_found`: no pending card with a full list'),
     },
   });
 

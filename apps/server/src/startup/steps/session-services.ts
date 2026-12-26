@@ -60,6 +60,7 @@ import {
   type BackgroundWakeDeps,
 } from '../../services/runs/effects/background-wake.js';
 import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
+import { approvalStillOpen } from '../../services/core/approvals/index.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
 import { peekProjector } from '../../services/session/session-state-projector.js';
 import {
@@ -286,6 +287,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     // A chat message starts its turn through the turn port (T6b).
     turns: { handOver: handOverTurn, port: turnPort },
     wakeHeld: heldWorkGoneWake(backgroundWakes),
+    cardOpen: (cardId) => approvalStillOpen(db, cardId),
   });
   // The computer side's view of those rows: a rekey carries them, a history reads stops.
   wireChatRowsPort(chatMessageStore);

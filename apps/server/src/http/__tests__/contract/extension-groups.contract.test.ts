@@ -1078,7 +1078,7 @@ describe('contract: the extension routes, driven by hand (login off)', () => {
     // A live key of the caller's own rides beside the cookie and the agent header:
     // the gate verifies a presented key in every posture (DOR-5313), so only a
     // real one reaches the proxy, and none of the three may reach the upstream.
-    await writeProgramKey(path.join(dorkHome, 'dork.db'), 'caller-own-key');
+    await writeProgramKey(path.join(dorkHome, 'dork.db'), 'caller-own-key', 'all');
     await check(server, {
       path: `/api/ext/${PROXIED}/proxy/things/1?page=2`,
       headers: { cookie: 'session=mine', authorization: 'Bearer caller-own-key', ...AGENT },
@@ -1499,17 +1499,17 @@ describe('contract: the extension routes with login on', () => {
     }
   });
 
-  it('lets an API key read the list', async () => {
+  it('lets a new API key read the list, and leaves mini app routes to the owner', async () => {
     await check(server, {
       path: '/api/extensions',
       headers: apiKey,
       expect: { status: 200, schema: z.object({ extensions: EXTENSION_LIST }) },
     });
-    await check(server, {
-      path: `/api/ext/${MISSING}/anything`,
-      headers: apiKey,
-      expect: { status: 404, body: NO_ROUTES(MISSING) },
-    });
+    const url = `/api/ext/${MISSING}/anything`;
+    const refused = { status: 403, schema: COOKIE_REQUIRED };
+    await check(server, { path: url, headers: apiKey, expect: refused });
+    const passed = { status: 404, body: NO_ROUTES(MISSING) };
+    await check(server, { path: url, headers: cookie, expect: passed });
   });
 
   it('refuses an API key what only a signed-in person decides; the owner’s cookie may', async () => {

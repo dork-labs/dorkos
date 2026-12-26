@@ -47,6 +47,11 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { providerKeyDomain } from '../../services/connectors/provider-keys/provider-key-capabilities.js';
 import { connectorStoreUnavailable } from '../connector-owner-boundary.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { logger } from '../../lib/logger.js';
+import { inspect } from 'node:util';
+import { noopLogger } from '@dorkos/shared/logger';
 import {
   confirmFixtureRequest,
   FIXTURE_BROWSER_HEADER,
@@ -55,6 +60,9 @@ import {
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
+
+/** Removing a key, on its own path and on `/invoke` (DOR-4978). */
+const INVOKE_REMOVE = '/api/capabilities/connectors.remove_provider_key/invoke';
 
 const SECRET = 'ck-super-secret-composio-key';
 /** The install owner's made-up account and password, for the login-on cases. */
@@ -140,14 +148,19 @@ describe('connector-providers router', () => {
       ...hermeticClients,
       ...(opts?.testConnector && { testConnector: { create: async () => null } }),
     });
+    const doorDeps = { providerKeyDeps: { bootstrapper, credentialStore: store } };
+    const ports = { prechecks: { 'connector-store': () => connectorStoreUnavailable(registry) } };
     return honoGroupListener(
       [
-        // The statuses are `connectors.list_providers` on the mount (DOR-4978).
-        capabilityGroup(
-          providerKeyDomain,
-          { providerKeyDeps: { bootstrapper } },
-          { prechecks: { 'connector-store': () => connectorStoreUnavailable(registry) } }
-        ),
+        // The statuses and key removal are on the mount (DOR-4978).
+        capabilityGroup(providerKeyDomain, doorDeps, ports),
+        {
+          path: '/api/capabilities',
+          routes: createCapabilitiesInvokeRoutes(
+            composeRegistry([providerKeyDomain], { logger: noopLogger, ...doorDeps }),
+            ports
+          ),
+        },
         {
           path: '/api/connectors/providers',
           routes: createConnectorProvidersRoutes({ bootstrapper, credentialStore: store }),
@@ -209,10 +222,21 @@ describe('connector-providers router', () => {
         detail: 'Only you can change the keys DorkOS uses to reach apps, in the app.',
       });
       expect(saved.body).not.toHaveProperty('error');
-      await request(app)
-        .delete('/api/connectors/providers/composio/credential')
-        .set('x-dorkos-agent', 'agent-token-abc')
-        .expect(403);
+      for (const removed of [
+        await request(app)
+          .delete('/api/connectors/providers/composio/credential')
+          .set('x-dorkos-agent', 'agent-token-abc'),
+        await request(app)
+          .post(INVOKE_REMOVE)
+          .set('x-dorkos-agent', 'agent-token-abc')
+          .send({ provider: 'composio' }),
+      ]) {
+        expect(removed.status).toBe(403);
+        expect(removed.body).toMatchObject({
+          code: 'person_only',
+          detail: 'Only you can change the keys DorkOS uses to reach apps, in the app.',
+        });
+      }
       expect(await store.get('composio.apiKey')).toBeNull();
       expect(registry.resolveProvider('composio')).toBeUndefined();
     });
@@ -229,7 +253,18 @@ describe('connector-providers router', () => {
         code: 'owner_only',
         detail: 'Only the owner of this DorkOS can change the keys it uses.',
       });
-      await request(app).delete('/api/connectors/providers/composio/credential').expect(403);
+      // An unknown kind of key too: who is asking is answered first.
+      for (const removed of [
+        await request(app).delete('/api/connectors/providers/composio/credential'),
+        await request(app).delete('/api/connectors/providers/gmail/credential'),
+        await request(app).post(INVOKE_REMOVE).send({ provider: 'composio' }),
+      ]) {
+        expect(removed.status).toBe(403);
+        expect(removed.body).toMatchObject({
+          code: 'owner_only',
+          detail: 'Only the owner of this DorkOS can change the keys it uses.',
+        });
+      }
       expect(registry.resolveProvider('composio')).toBeUndefined();
     });
 
@@ -303,6 +338,16 @@ describe('connector-providers router', () => {
       .put('/api/connectors/providers/composio/credential')
       .send({ secret: SECRET });
 
+    // The store's answer comes before who is asking, on both doors.
+    for (const removed of [
+      await request(fixtureServer)
+        .delete('/api/connectors/providers/composio/credential')
+        .set('x-dorkos-agent', 'agent-token-abc'),
+      await request(fixtureServer).post(INVOKE_REMOVE).send({ provider: 'composio' }),
+    ]) {
+      expect(removed.status).toBe(503);
+      expect(removed.body.detail).toBe(put.body.detail);
+    }
     expect(get.status).toBe(503);
     expect(put.status).toBe(503);
     expect(await store.get('composio-api-key')).toBeNull();
@@ -329,6 +374,40 @@ describe('connector-providers router', () => {
     );
     expect(again.status).toBe(200);
     expect(again.body).toMatchObject({ configured: false, registered: false });
+  });
+
+  it('removes one through /invoke as on its own path', async () => {
+    const app = fixtureTarget.mount(buildApp());
+    await request(app)
+      .put('/api/connectors/providers/composio/credential')
+      .send({ secret: SECRET });
+    const removed = await request(app).post(INVOKE_REMOVE).send({ provider: 'composio' });
+    expect(removed.status).toBe(200);
+    expect(registry.resolveProvider('composio')).toBeUndefined();
+  });
+
+  it('keeps an error’s own words out of the answer and the log', async () => {
+    const marker = 'made-up-private-marker';
+    const spies = (['debug', 'info', 'warn', 'error'] as const).map((level) =>
+      vi.spyOn(logger, level)
+    );
+    vi.spyOn(store, 'delete').mockRejectedValue(new TypeError(marker));
+    const res = await request(fixtureTarget.mount(buildApp())).delete(
+      '/api/connectors/providers/composio/credential'
+    );
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({
+      code: 'internal_error',
+      detail: 'DorkOS hit an error. It’s in the server log.',
+    });
+    expect(res.text).not.toContain(marker);
+    const logged = inspect(
+      spies.flatMap((spy) => spy.mock.calls),
+      { depth: 8 }
+    );
+    expect(logged).toContain('TypeError');
+    expect(logged).not.toContain(marker);
+    vi.restoreAllMocks();
   });
 
   it('surfaces the Nango configured-but-refused error text on the status', async () => {

@@ -106,6 +106,7 @@ describe('the boot registers the record writers’ ports', () => {
       'roomWords',
       'seatFailed',
       'toolCall',
+      'turnHeld',
     ]);
   });
 
@@ -127,7 +128,7 @@ describe('the boot registers the record writers’ ports', () => {
       'utf8'
     );
     expect(step).toMatch(
-      /\bsetOwnFolderWriter\(\(line\) => saveFullAction\(activityService, line\)\)/u
+      /\bsetOwnFolderWriter\(\(line\) => saveFullAction\(activityService, line\)\);[^;]*\bnoteChangesSinceLastRun\(\)/u
     );
   });
 });

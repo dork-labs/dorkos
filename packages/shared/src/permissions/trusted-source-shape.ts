@@ -103,10 +103,10 @@ export const MAX_TRUSTED_SOURCES = 200;
 export const TrustedSourceIdSchema = z.string().regex(/^ts_[a-z0-9]{8,40}$/);
 
 /** A host name, lowercase, with no port: the same names a read's source records. */
-const HostSchema = z.string().regex(/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/);
+export const TrustedHostSchema = z.string().regex(/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/);
 
 /** `owner` or `owner/name` on a host. */
-const HostPathSchema = z.string().regex(/^[\w.-]{1,100}(?:\/[\w.-]{1,100})?$/);
+export const TrustedHostPathSchema = z.string().regex(/^[\w.-]{1,100}(?:\/[\w.-]{1,100})?$/);
 
 /** A connected account, optionally narrowed to one place inside it. */
 const ConnectionEntry = z.strictObject({
@@ -133,8 +133,8 @@ const ConnectionEntry = z.strictObject({
 /** A network host, optionally one owner or repo on it. */
 const HostEntry = z.strictObject({
   kind: z.literal('host'),
-  host: HostSchema,
-  path: HostPathSchema.optional(),
+  host: TrustedHostSchema,
+  path: TrustedHostPathSchema.optional(),
 });
 
 /** An MCP server's endpoint fingerprint: SHA-256, lowercase hex. */

@@ -110,7 +110,11 @@ import {
   type CallerBarPasses,
 } from './capability-person-bars.js';
 import { callerOfRequest } from './capability-caller.js';
-import { requestFactValues, withRequestFacts } from './capability-request-facts.js';
+import {
+  requestFactValues,
+  withLazyRequestFacts,
+  withRequestFacts,
+} from './capability-request-facts.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 import { roomCallerFor } from './room-caller-pass.js';
 import { roomErrorResponse } from './room-route.js';
@@ -439,7 +443,7 @@ async function invokeAs(
       ...(active ? { signal: active.signal } : {}),
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-      ...callerAccountFacts(facts),
+      ...(await callerAccountFacts(facts, call.rest)),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(room ? { roomCallerPass: room.pass } : {}),
@@ -475,8 +479,7 @@ async function invokeAs(
       }
       // The held call keeps no pass: the confirm earns its own.
       const { accountDecision: _owner, personBar: _person, bar, ...held } = call;
-      const stepUp = capability?.surfaces.http?.stepUp;
-      return holdWithoutPass(c, held, err, bar, stepUp, (next, confirming, confirmation) =>
+      return holdWithoutPass(c, held, err, bar, capability, (next, confirming, confirmation) =>
         invokeAs(c, registry, next, confirming, confirmation)
       );
     }
@@ -541,7 +544,7 @@ export function capabilityRequestFacts(
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
   // Frozen, so no handler can rewrite what the mount worked out (the getters still work).
-  return Object.freeze({
+  const answers = {
     get clearsAgentBar() {
       return (agentBar ??= clearsTheAgentBar(facts));
     },
@@ -589,5 +592,6 @@ export function capabilityRequestFacts(
     },
     personOnRestPath,
     ...requestFactValues(facts, http),
-  });
+  };
+  return Object.freeze(withLazyRequestFacts(answers, facts));
 }

@@ -4,7 +4,6 @@
  * Turning one off stays immediate.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createExtensionsRoutes } from '../extensions.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
@@ -29,15 +28,7 @@ describe('extension enable confirmation', () => {
     listShadowedPublic: vi.fn(() => []),
   };
   const owner = frontDoorStepUpHarness(() => [
-    {
-      path: '/api/extensions',
-      routes: createExtensionsRoutes({
-        manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-        dorkHome: '/made-up/dork-home',
-        getCwd: () => null,
-      }),
-    },
-    // Turning one off is on the capability mount (DOR-4978).
+    // Both are on the capability mount (DOR-4978).
     { path: '/', routes: extensionDoorRoutes(manager as never) },
   ]);
   beforeEach(() => {

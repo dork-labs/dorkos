@@ -21,10 +21,8 @@ import { describe, expect, it } from 'vitest';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DRIZZLE_DIR = path.join(__dirname, '../../drizzle');
 
-/** The migration under test, found in the journal by its tag. */
-const TAG = '20261225131339_w17_run_ceiling';
-/** The one it follows. */
-const PREVIOUS = '20261225104804_dor5325_keys_keep_all_chats';
+/** The migration under test, found in the journal by its name, whatever its number. */
+const NAME = '_w17_run_ceiling';
 
 /** A database at the shape the previous migration left. */
 function databaseAtPreviousShape(): Database.Database {
@@ -33,10 +31,9 @@ function databaseAtPreviousShape(): Database.Database {
   const journal = JSON.parse(
     readFileSync(path.join(DRIZZLE_DIR, 'meta/_journal.json'), 'utf-8')
   ) as { entries: { idx: number; tag: string }[] };
-  const self = journal.entries.find((entry) => entry.tag === TAG);
+  const self = journal.entries.find((entry) => entry.tag.endsWith(NAME));
   expect(self).toBeDefined();
   const before = journal.entries.filter((entry) => entry.idx < self!.idx);
-  expect(before.at(-1)?.tag).toBe(PREVIOUS);
   for (const entry of before) {
     copyFileSync(path.join(DRIZZLE_DIR, `${entry.tag}.sql`), path.join(folder, `${entry.tag}.sql`));
   }

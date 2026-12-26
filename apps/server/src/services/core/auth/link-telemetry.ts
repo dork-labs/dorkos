@@ -24,6 +24,7 @@ import {
   getOrCreateTelemetryId,
   noteLinkCarriesNoTelemetryId,
   noteLinkCarriesTelemetryId,
+  telemetrySendsOpen,
 } from '../../../lib/identity/telemetry-id.js';
 
 // The CLI's `dorkos cloud login` finishes its link through here once its key is saved.
@@ -45,6 +46,8 @@ export async function resolveLinkTelemetryInstanceId(args: {
   dorkHome: string;
   env: TelemetryEnv;
 }): Promise<string | undefined> {
+  // "Forget this install" may be asking about the id right now: link with the one it leaves in use.
+  await telemetrySendsOpen();
   // Env kill switch beats the opt-in: when either disable var is set,
   // resolveTelemetryConsent returns false no matter the flag.
   if (!resolveTelemetryConsent(args.linkAnalyticsToAccount, args.env)) {

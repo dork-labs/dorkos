@@ -62,6 +62,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'extensions.remove': 'person',
   'extensions.forget_approval': 'person',
   'extensions.restart': 'person',
+  'extensions.enable_extension': 'person',
+  'extensions.disable_extension': 'person',
+  'extensions.revoke_run_approval': 'person',
+  'extensions.move_out': 'person',
+  'extensions.trust_source': 'front-door',
+  'extensions.stop_trusting_source': 'front-door',
   'program.create': 'person',
   'program.list': 'person',
   'program.update': 'person',
@@ -111,11 +117,15 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'computers.open_sign_in_window': 'account-owner',
   'computers.start_chat': 'account-owner',
   'computers.take_control': 'account-owner',
+  'computers.return_control': 'account-owner',
   'computers.send_input': 'account-owner',
   // A person here or on an encrypted connection, in Backups' own words (DOR-4978).
   'config.list_backups': 'person-at-this-computer',
+  'config.remove_backup': 'person-at-this-computer',
   // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
   'connectors.set_spending_limit': 'account-owner',
+  // Removing a key DorkOS reaches apps with, in its hand route's words (DOR-4978).
+  'connectors.remove_provider_key': 'account-owner',
   'connectors.set_spending_price': 'account-owner',
   // The owner's own view of one of their published pages, for the canvas frame (canvas-html).
   'page.view_token': 'account-owner',
@@ -153,4 +163,6 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'runtimes.set_account_no_auto_move': 'person',
   'runtimes.set_account_agents_may_pick': 'person',
   'runtimes.keep_credits_out_of_project': 'person',
+  'relay.confirm_connection_settings': 'account-owner',
+  'relay.unconfirm_connection_settings': 'account-owner',
 };
