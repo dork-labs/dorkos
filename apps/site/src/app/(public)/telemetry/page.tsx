@@ -483,7 +483,7 @@ export default function TelemetryPage() {
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
               The Mac and Windows apps ask GitHub for updates when they open, about every half hour,
-              and when you come back to them. Set{' '}
+              when you come back to them, and when the computer wakes. Set{' '}
               <span className="font-mono">DORKOS_UPDATE_CHECK_DISABLED=1</span> to stop it;{' '}
               <span className="font-mono">DO_NOT_TRACK=1</span> stops it too. Check for Updates in
               the app menu still asks when you choose it.
