@@ -33,6 +33,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'harnessStatusDeps'
   | 'mcpConfigDeps'
   | 'claimFeedDeps'
+  | 'claimChatDeps'
   | 'profileDoorDeps'
   | 'readStateDoorDeps'
   | 'continueOptionsDeps'
@@ -121,6 +122,16 @@ export const conformancePersonDoorDeps: Pick<
       throw new Error('no folder');
     },
     pathRefusal: () => null,
+  },
+  // Claiming a waiting chat: none waits, so every id is refused.
+  claimChatDeps: {
+    store: { getById: () => undefined, claim: () => undefined },
+    bindingStore: {
+      create: async () => {
+        throw new Error('no chat route is made in conformance');
+      },
+      getById: () => undefined,
+    },
   },
   // `/api/relay/unclaimed-chats`: an empty feed, and no connection here can leave a chat.
   claimFeedDeps: {

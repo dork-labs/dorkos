@@ -76,6 +76,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.ignore_unclaimed_chat', 'connections'],
   ['relay.block_unclaimed_chat', 'connections'],
   ['relay.leave_unclaimed_chat', 'connections'],
+  ['relay.claim_chat', 'connections'],
   // Relay's other writes (DOR-4978): chat connections, mailboxes and dead letters are the hub's.
   ['relay.test_connection', 'connections'],
   ['relay.add_connection', 'connections'],
@@ -84,6 +85,8 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.unconfirm_connection_settings', 'connections'],
   ['relay.remove_connection', 'connections'],
   ['relay.remove_dead_letters', 'connections'],
+  ['relay.remove_mailbox', 'connections'],
+  ['relay.test_binding', 'connections'],
   // The home's own agents, chat edits, mailboxes, settings, templates, usage history and remote
   // access: an agent on an agent computer leaves them alone. The scan registers the agents it
   // finds, and is named as the gate names it (`gateActionId`).
@@ -134,6 +137,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['rooms.update_canvas_diff', 'rooms'],
   ['rooms.halt', 'rooms'],
   ['rooms.halt_agent', 'rooms'],
+  ['rooms.merge_work', 'rooms'],
   ['notifications.mark_read', 'notifications'],
   ['notifications.mark_all_read', 'notifications'],
   ['push.save_subscription', 'notifications'],

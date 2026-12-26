@@ -189,8 +189,9 @@ describe('the network reach baseline', () => {
   // bar (DOR-4978) are in the digest below, which Security signed at 152 rows. The three
   // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153, putting
   // a reviewed canvas file back, which the central list still refuses (DOR-4978), and row 154, the
-  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security.
-  it('holds its rows: 154, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security, as
+  // does row 155, opening a canvas document's discussion behind the room caller (DOR-4978).
+  it('holds its rows: 155, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -201,12 +202,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 154,
+      all: 155,
       list: 9,
       refused: 45,
       observe: 19,
-      handlerRules: 81,
-      barred: 31,
+      handlerRules: 82,
+      barred: 32,
       movesWith: 2,
     });
   });

@@ -39,6 +39,9 @@ const RELAY_WRITES: [string, Record<string, unknown>][] = [
   ['relay.reload_connections', {}],
   ['relay.remove_connection', { id: 'c-1' }],
   ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
+  ['relay.remove_mailbox', { subject: 'made.up' }],
+  ['relay.test_binding', { id: 'b-1' }],
+  ['relay.claim_chat', { id: 'chat-1', agentId: 'agent-1' }],
 ];
 
 /** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */
@@ -74,6 +77,7 @@ const HOME_OWNED: HomeOwnedRow[] = [
   ['runs.clear_turn_usage', {}, 'usage history'],
   ['remote-access.close', {}, 'remote access'],
   ['tunnel.close_tunnel', {}, 'remote access'],
+  ['rooms.merge_work', { roomId: 'made-up-room', summary: 'Made up work' }, 'rooms'],
 ];
 
 beforeEach(() => {

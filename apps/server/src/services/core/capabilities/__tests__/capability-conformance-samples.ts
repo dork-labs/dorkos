@@ -10,6 +10,7 @@
 import { conformanceStartInputs } from './capability-conformance-starts.js';
 import {
   conformanceConnectionSwitches,
+  conformanceRelayBus,
   conformanceMountMoveSamples,
 } from './capability-conformance-mount-samples.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
@@ -86,18 +87,7 @@ export function conformanceRestDeps(): Pick<
       },
     },
     // Relay's message and connection doors (DOR-4978): an empty bus, no traces kept.
-    relayBusDeps: {
-      relayCore: {
-        listMessages: () => ({ messages: [] }),
-        getMessageDetail: () => null,
-        listEndpoints: () => [],
-        registerEndpoint: async (subject: string) =>
-          ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
-        getDeadLetters: async () => [],
-        removeDeadLetter: async () => undefined,
-        getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
-      },
-    },
+    relayBusDeps: { relayCore: conformanceRelayBus },
     relayConnectionDoorDeps: {
       adapterManager: conformanceConnectionSwitches,
     },
