@@ -2,9 +2,9 @@
  * @vitest-environment jsdom
  */
 /**
- * The permission surfaces: a row says where its state came from and resets to
- * the default, the apply dialog never moves an agent nobody named, and the
- * exceptions chip lists who differs and resets each one.
+ * The permission surfaces around the list: the apply dialog never moves an agent
+ * nobody named, the exceptions chip lists who differs and resets each one, and
+ * one agent's own rows. Everyone's list is in `permission-list.test.tsx`.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react';
@@ -13,14 +13,9 @@ import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
-import type {
-  AgentPermissionsResponse,
-  PermissionException,
-  PermissionsResponse,
-} from '@dorkos/shared/permissions';
+import type { AgentPermissionsResponse, PermissionException } from '@dorkos/shared/permissions';
 import { TransportProvider } from '@/layers/shared/model';
 
-import { PermissionRow } from '../ui/PermissionRow';
 import { ApplyToOverridesDialog } from '../ui/ApplyToOverridesDialog';
 import { ExceptionsChip } from '../ui/ExceptionsChip';
 import { PermissionList } from '../ui/PermissionList';
@@ -56,59 +51,6 @@ const TESTER: PermissionException = {
 /** The two agents as the apply dialog lists them. */
 const DIFF_AUDITOR = { agentId: 'a1', agentName: 'security-auditor', detail: 'Blocked' };
 const DIFF_TESTER = { agentId: 'a2', agentName: 'test-bot', detail: 'Ask' };
-
-describe('PermissionRow', () => {
-  it('shows where the state came from, and a Reset only when the agent has its own', async () => {
-    const onReset = vi.fn();
-    const { rerender } = render(
-      <PermissionRow
-        areaId="rooms"
-        label="Rooms"
-        description="Make rooms"
-        floor={false}
-        value="allowed"
-        sourceText="Same as everyone (Allowed)"
-        onChange={() => {}}
-        onReset={onReset}
-      />
-    );
-    expect(screen.getByText('Same as everyone (Allowed)')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /reset to default/i })).not.toBeInTheDocument();
-
-    rerender(
-      <PermissionRow
-        areaId="rooms"
-        label="Rooms"
-        description="Make rooms"
-        floor={false}
-        value="blocked"
-        sourceText="Everyone else: Allowed"
-        changed
-        onChange={() => {}}
-        onReset={onReset}
-      />
-    );
-    await userEvent.click(screen.getByRole('button', { name: /reset to default/i }));
-    expect(onReset).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('img', { name: /set differently/i })).toBeInTheDocument();
-  });
-
-  it('offers two states and a lock on a floor area', () => {
-    render(
-      <PermissionRow
-        areaId="reach"
-        label="Reach & secrets"
-        description="Open this computer"
-        floor
-        value="ask"
-        sourceText="From Full power"
-        onChange={() => {}}
-      />
-    );
-    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Blocked', 'Ask']);
-    expect(screen.getByLabelText('Never Allowed')).toBeInTheDocument();
-  });
-});
 
 describe('ApplyToOverridesDialog', () => {
   it('pre-checks nothing, counts who follows the default, and sends exactly the chosen ids', async () => {
@@ -202,242 +144,6 @@ describe('ExceptionsChip', () => {
   });
 });
 
-describe('PermissionList (default scope)', () => {
-  const OVERVIEW: PermissionsResponse = {
-    preset: 'full',
-    defaults: { areas: {}, actions: {} },
-    changeCount: 0,
-    filesAndCommands: {
-      stop: 'autonomy',
-      presetStop: 'autonomy',
-      runtimes: [],
-      exceptions: [],
-      followingAgentIds: [],
-    },
-    areas: [
-      {
-        id: 'rooms',
-        label: 'Rooms',
-        description: 'Make rooms',
-        floor: false,
-        kind: 'state',
-        actions: [
-          {
-            id: 'rooms.create',
-            title: 'Open a room',
-            tier: 'act',
-            resolved: { area: 'rooms', state: 'allowed', source: 'preset', layer: 'default' },
-          },
-        ],
-        resolved: { state: 'allowed', source: 'preset', layer: 'default' },
-      },
-      {
-        id: 'tasks',
-        label: 'Tasks & schedules',
-        description: 'Tasks',
-        floor: false,
-        kind: 'state',
-        actions: [],
-        resolved: { state: 'allowed', source: 'preset', layer: 'default' },
-      },
-    ],
-    exceptions: [AUDITOR],
-    agentCount: 34,
-  };
-
-  it('shows every area, and asks before overriding a differing agent', async () => {
-    const { transport, wrapper } = wrap();
-    vi.mocked(transport.getPermissions).mockResolvedValue(OVERVIEW);
-    render(<PermissionList scope={{ kind: 'default' }} />, { wrapper });
-
-    const roomsRow = await screen.findByTestId('permission-row-rooms');
-    // An area with no fixed actions still takes a state.
-    expect(screen.getByTestId('permission-row-tasks')).toBeInTheDocument();
-
-    await userEvent.click(within(roomsRow).getByRole('radio', { name: 'Ask' }));
-
-    // One agent differs, so the question comes first and nothing is written yet.
-    expect(await screen.findByText('Set Rooms to Ask for everyone?')).toBeInTheDocument();
-    expect(screen.getByText('This affects 33 agents now.')).toBeInTheDocument();
-    expect(transport.patchPermissionDefaults).not.toHaveBeenCalled();
-
-    await userEvent.click(screen.getByLabelText('security-auditor: Blocked'));
-    await userEvent.click(screen.getByRole('button', { name: 'Update selected' }));
-    await waitFor(() =>
-      expect(transport.patchPermissionDefaults).toHaveBeenCalledWith({
-        areas: { rooms: 'ask' },
-        applyToAgents: ['a1'],
-        surface: 'settings',
-      })
-    );
-  });
-});
-
-describe('individual actions', () => {
-  const withActions = (
-    action: PermissionsResponse['areas'][number]['actions'][number]
-  ): PermissionsResponse => ({
-    preset: 'full',
-    defaults: { areas: {}, actions: {} },
-    changeCount: 0,
-    filesAndCommands: {
-      stop: 'autonomy',
-      presetStop: 'autonomy',
-      runtimes: [],
-      exceptions: [],
-      followingAgentIds: [],
-    },
-    areas: [
-      {
-        id: 'tasks',
-        label: 'Tasks & schedules',
-        description: 'Tasks',
-        floor: false,
-        kind: 'state',
-        actions: [action],
-        resolved: { state: 'allowed', source: 'preset', layer: 'default' },
-      },
-    ],
-    exceptions: [],
-    agentCount: 3,
-  });
-
-  it('opens every action with its own switch, and says a destructive one still asks', async () => {
-    const { transport, wrapper } = wrap();
-    vi.mocked(transport.getPermissions).mockResolvedValue(
-      withActions({
-        id: 'tasks.delete',
-        title: 'Delete a schedule',
-        tier: 'destructive',
-        resolved: {
-          area: 'tasks',
-          state: 'ask',
-          source: 'preset',
-          layer: 'default',
-          destructiveAsk: true,
-        },
-      })
-    );
-    render(<PermissionList scope={{ kind: 'default' }} />, { wrapper });
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Show individual actions' }));
-    const row = screen.getByTestId('permission-action-tasks.delete');
-    expect(within(row).getByText('Always asks unless you set it here')).toBeInTheDocument();
-
-    await userEvent.click(within(row).getByRole('radio', { name: 'Allowed' }));
-    await waitFor(() =>
-      expect(transport.patchPermissionDefaults).toHaveBeenCalledWith({
-        actions: { 'tasks.delete': 'allowed' },
-        surface: 'settings',
-      })
-    );
-  });
-
-  it('says a read lets Ask through, so nobody waits for a card (DOR-3936)', async () => {
-    const { transport, wrapper } = wrap();
-    vi.mocked(transport.getPermissions).mockResolvedValue(
-      withActions({
-        id: 'tasks_list',
-        title: 'List schedules',
-        tier: 'observe',
-        resolved: { area: 'tasks', state: 'ask', source: 'preset', layer: 'default' },
-      })
-    );
-    render(<PermissionList scope={{ kind: 'default' }} />, { wrapper });
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Show individual actions' }));
-    const row = screen.getByTestId('permission-action-tasks_list');
-    expect(within(row).getByText(/A read: Ask lets it through/)).toBeInTheDocument();
-  });
-
-  it('says nothing about reads on an action that changes something', async () => {
-    const { transport, wrapper } = wrap();
-    vi.mocked(transport.getPermissions).mockResolvedValue(
-      withActions({
-        id: 'tasks_create',
-        title: 'Create a schedule',
-        tier: 'act',
-        resolved: { area: 'tasks', state: 'ask', source: 'preset', layer: 'default' },
-      })
-    );
-    render(<PermissionList scope={{ kind: 'default' }} />, { wrapper });
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Show individual actions' }));
-    const row = screen.getByTestId('permission-action-tasks_create');
-    expect(within(row).queryByText(/A read/)).toBeNull();
-  });
-
-  it('names the extension an action came from on its row (DOR-2685)', async () => {
-    // Extension tools sit under one area, so each row says which extension
-    // added it; DorkOS's own actions say nothing extra.
-    const { transport, wrapper } = wrap();
-    vi.mocked(transport.getPermissions).mockResolvedValue(
-      withActions({
-        id: 'ext_mail_app.send_message',
-        title: 'Send an email',
-        tier: 'act',
-        source: { kind: 'extension', id: 'mail-app', name: 'Mail' },
-        resolved: { area: 'tasks', state: 'allowed', source: 'preset', layer: 'default' },
-      })
-    );
-    render(<PermissionList scope={{ kind: 'default' }} />, { wrapper });
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Show individual actions' }));
-    const row = screen.getByTestId('permission-action-ext_mail_app.send_message');
-    expect(within(row).getByText(/From Mail/)).toBeInTheDocument();
-  });
-
-  it('offers no individual actions for an area with none, like Extension tools today (DOR-2685)', async () => {
-    // Until an extension adds a tool, its area has nothing to open.
-    const { transport, wrapper } = wrap();
-    const overview = withActions({
-      id: 'tasks.create',
-      title: 'Create a schedule',
-      tier: 'act',
-      resolved: { area: 'tasks', state: 'allowed', source: 'preset', layer: 'default' },
-    });
-    overview.areas = [
-      {
-        ...overview.areas[0]!,
-        id: 'extensions',
-        label: 'Extension tools',
-        description: 'Use tools that installed extensions add',
-        actions: [],
-      },
-    ];
-    vi.mocked(transport.getPermissions).mockResolvedValue(overview);
-    render(<PermissionList scope={{ kind: 'default' }} />, { wrapper });
-
-    expect(await screen.findByText('Extension tools')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show individual actions' })).toBeNull();
-    expect(screen.queryByTestId('permission-actions-extensions')).toBeNull();
-  });
-
-  it('shows a default action change while collapsed, with a Reset', async () => {
-    const { transport, wrapper } = wrap();
-    vi.mocked(transport.getPermissions).mockResolvedValue(
-      withActions({
-        id: 'tasks.create',
-        title: 'Create a schedule',
-        tier: 'act',
-        resolved: { area: 'tasks', state: 'ask', source: 'default-action', layer: 'default' },
-      })
-    );
-    render(<PermissionList scope={{ kind: 'default' }} />, { wrapper });
-
-    expect(await screen.findByText('Except Create a schedule: Ask')).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Put Create a schedule back to Tasks & schedules' })
-    );
-    await waitFor(() =>
-      expect(transport.patchPermissionDefaults).toHaveBeenCalledWith({
-        actions: { 'tasks.create': null },
-        surface: 'settings',
-      })
-    );
-  });
-});
-
 describe("an agent's Files & commands row", () => {
   const view = (files: AgentPermissionsResponse['filesAndCommands']): AgentPermissionsResponse => ({
     agentId: 'a1',
@@ -455,8 +161,9 @@ describe("an agent's Files & commands row", () => {
     render(<PermissionList scope={{ kind: 'agent', agentId: 'a1' }} />, { wrapper });
 
     const row = await screen.findByTestId('permission-row-files');
-    expect(within(row).getByText('Same as everyone (Act)')).toBeVisible();
     expect(within(row).queryByRole('button', { name: /Reset/ })).not.toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: /^Files & commands/ }));
+    expect(within(row).getByText(/^Same as everyone \(Act\)/)).toBeVisible();
 
     await userEvent.click(within(row).getByRole('radio', { name: 'Ask first' }));
     await waitFor(() =>
@@ -475,8 +182,8 @@ describe("an agent's Files & commands row", () => {
     render(<PermissionList scope={{ kind: 'agent', agentId: 'a1' }} />, { wrapper });
 
     const row = await screen.findByTestId('permission-row-files');
-    expect(within(row).getByText('Everyone else: Act')).toBeVisible();
-    await userEvent.click(within(row).getByRole('button', { name: /Reset to default/ }));
+    expect(within(row).getByText('Everyone: Act')).toBeVisible();
+    await userEvent.click(within(row).getByRole('button', { name: 'Reset: Files & commands' }));
     await waitFor(() =>
       expect(transport.patchAgentPermissions).toHaveBeenCalledWith('a1', {
         filesAndCommands: null,
@@ -542,20 +249,27 @@ describe('PermissionList (agent scope)', () => {
     render(<PermissionList scope={{ kind: 'agent', agentId: 'a1' }} />, { wrapper });
 
     expect(
-      await screen.findByText('Changed outside DorkOS · Everyone else: Blocked')
+      await screen.findByText('Changed outside DorkOS · Everyone: Blocked')
     ).toBeInTheDocument();
   });
 
-  it('shows the plain source otherwise', async () => {
+  it('says what everyone has otherwise, and Reset goes back to it', async () => {
     const { transport, wrapper } = wrap();
     vi.mocked(transport.getAgentPermissions).mockResolvedValue(rooms(null));
     render(<PermissionList scope={{ kind: 'agent', agentId: 'a1' }} />, { wrapper });
 
-    expect(await screen.findByText('Everyone else: Blocked')).toBeInTheDocument();
+    expect(await screen.findByText('Everyone: Blocked')).toBeInTheDocument();
     expect(screen.queryByText(/Changed outside DorkOS/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset: Rooms' }));
+    await waitFor(() =>
+      expect(transport.patchAgentPermissions).toHaveBeenCalledWith('a1', {
+        areas: { rooms: null },
+        surface: 'agent-page',
+      })
+    );
   });
 
-  it('lists an Always allow under its area, with a Reset that removes only that action', async () => {
+  it('names an Always allow on the closed row, and its Reset removes only that action', async () => {
     const { transport, wrapper } = wrap();
     const base = rooms(null);
     const alwaysAllowed: AgentPermissionsResponse = {
@@ -581,7 +295,8 @@ describe('PermissionList (agent scope)', () => {
     render(<PermissionList scope={{ kind: 'agent', agentId: 'a1' }} />, { wrapper });
 
     expect(await screen.findByText('Except Open a room: Allowed')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Put Open a room back to Rooms' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Rooms/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset Open a room to Rooms' }));
     await waitFor(() =>
       expect(transport.patchAgentPermissions).toHaveBeenCalledWith('a1', {
         actions: { 'rooms.create': null },
@@ -589,14 +304,105 @@ describe('PermissionList (agent scope)', () => {
       })
     );
   });
+});
 
-  it('lists nothing extra when the agent has no action of its own', async () => {
+describe('an agent’s own actions that end up like their area', () => {
+  it('says so on the closed row, alone or after the exceptions', async () => {
     const { transport, wrapper } = wrap();
-    vi.mocked(transport.getAgentPermissions).mockResolvedValue(rooms(null));
+    const inherited = { state: 'allowed', source: 'preset', layer: 'default' } as const;
+    const ask = { ...inherited, state: 'ask' } as const;
+    const own = { state: 'allowed', source: 'agent-action', layer: 'agent' } as const;
+    const shared = { floor: false, kind: 'state', changedOutsideAt: null } as const;
+    const view: AgentPermissionsResponse = {
+      agentId: 'a1',
+      agentName: 'test-bot',
+      overrides: {
+        actions: {
+          'tasks.approve': 'allowed',
+          'rooms.create': 'allowed',
+          'rooms.list': 'allowed',
+        },
+      },
+      filesAndCommands: {
+        stop: 'act',
+        source: 'default',
+        inherited: { stop: 'act', source: 'default' },
+      },
+      areas: [
+        {
+          ...shared,
+          id: 'tasks',
+          label: 'Tasks & schedules',
+          description: 'Tasks',
+          resolved: inherited,
+          inherited,
+          actions: [
+            {
+              id: 'tasks.approve',
+              title: 'Approve a scheduled task',
+              tier: 'destructive',
+              resolved: { ...own, area: 'tasks' },
+            },
+          ],
+        },
+        {
+          ...shared,
+          id: 'rooms',
+          label: 'Rooms',
+          description: 'Make rooms',
+          resolved: ask,
+          inherited: ask,
+          actions: [
+            {
+              id: 'rooms.create',
+              title: 'Open a room',
+              tier: 'act',
+              resolved: { ...own, area: 'rooms' },
+            },
+            {
+              id: 'rooms.list',
+              title: 'List rooms',
+              tier: 'observe',
+              resolved: { ...own, area: 'rooms' },
+            },
+          ],
+        },
+      ],
+    };
+    vi.mocked(transport.getAgentPermissions).mockResolvedValue(view);
     render(<PermissionList scope={{ kind: 'agent', agentId: 'a1' }} />, { wrapper });
 
-    await screen.findByText('Everyone else: Blocked');
-    expect(screen.queryByTestId('permission-action-exceptions-rooms')).not.toBeInTheDocument();
+    const tasks = await screen.findByTestId('permission-row-tasks');
+    expect(within(tasks).getByText('1 action set for this agent')).toBeInTheDocument();
+    expect(
+      screen.getByText('Except Open a room: Allowed · 1 more set for this agent')
+    ).toBeInTheDocument();
+  });
+});
+
+describe('moving between agents', () => {
+  it('starts each agent’s list closed', async () => {
+    const { transport, wrapper } = wrap();
+    const files = { stop: 'act', source: 'default' } as const;
+    vi.mocked(transport.getAgentPermissions).mockImplementation(async (agentId) => ({
+      agentId,
+      agentName: agentId,
+      overrides: {},
+      filesAndCommands: { ...files, inherited: files },
+      areas: [],
+    }));
+    const list = (agentId: string) => <PermissionList scope={{ kind: 'agent', agentId }} />;
+    const { rerender } = render(list('a1'), { wrapper });
+    await screen.findByTestId('permission-row-files');
+    // Both agents are read once, so the switch back has its answer at hand.
+    rerender(list('a2'));
+    const row = await screen.findByTestId('permission-row-files');
+    await userEvent.click(within(row).getByRole('button', { name: /^Files & commands/ }));
+    expect(screen.getByText(/^Same as everyone \(Act\)/)).toBeInTheDocument();
+
+    rerender(list('a1'));
+    expect(await screen.findByTestId('permission-row-files')).toBeInTheDocument();
+    expect(screen.queryByText(/^Same as everyone \(Act\)/)).not.toBeInTheDocument();
   });
 });
 
