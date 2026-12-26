@@ -155,15 +155,7 @@ describe('after the home restarts (D12, D16)', () => {
       marks: { outsider: true },
     });
     await expected.kept.readLevel(runId);
-    expect(after!.rules).toEqual(
-      expected.kept.rulesOf({
-        computerId: COMPUTER,
-        agentId: AGENT,
-        runId,
-        sessionId: CHAT,
-        phase: 'turn',
-      })
-    );
+    expect(after!.rules).toEqual(expected.kept.rulesOf({ runId }));
     expect(after!.rules).not.toEqual(before!.rules);
     // Built once: a later status renews it, never signs it again from scratch.
     await restoreOver(second, [runId]).statusApplied(COMPUTER);

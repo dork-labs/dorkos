@@ -212,17 +212,22 @@ const markRaised = (runId: string, mark = 'outsider', source?: object) => ({
   },
 });
 
-/** The agent calls `mcp.add` in a run; whether it waits for a card. */
-async function heldForACard(runId: string): Promise<boolean> {
-  const abort = new AbortController();
-  const call = {
+/** The agent's call of `mcp.add` in a run. */
+const mcpAddCall = (runId: string, over: { backgroundWorkId?: string } = {}) =>
+  ({
     op: 'tools.call',
     agentId: AGENT,
     sessionId: chatId,
     runId,
     tool: 'probe_mcp_add',
     input: { name: 'ledger' },
-  } as WireToolsCall;
+    ...over,
+  }) as WireToolsCall;
+
+/** The agent calls `mcp.add` in a run; whether it waits for a card. */
+async function heldForACard(runId: string): Promise<boolean> {
+  const abort = new AbortController();
+  const call = mcpAddCall(runId);
   const answer = server().serve(call, abort.signal, caller());
   await Promise.race([answer, vi.waitFor(() => expect(approvals.listPending()).toHaveLength(1))]);
   const held = approvals.listPending().length === 1;
@@ -271,14 +276,7 @@ describe('a runtime-opened turn after a marked one (C1)', () => {
       store.create({ chatKey: chatId, status: 'queued', openedBy: 'caller', origin: null });
     }
     const runId = runtimeOpens();
-    const call = {
-      op: 'tools.call',
-      agentId: AGENT,
-      sessionId: chatId,
-      runId,
-      tool: 'probe_mcp_add',
-      input: { name: 'ledger' },
-    } as WireToolsCall;
+    const call = mcpAddCall(runId);
     const abort = new AbortController();
     const held = server().serve(call, abort.signal, caller());
     await vi.waitFor(() => expect(approvals.listPending()).toHaveLength(1));
@@ -306,14 +304,7 @@ describe('a runtime-opened turn after a marked one (C1)', () => {
       .where(eq(turnRuns.id, run.id))
       .run();
     const runId = runtimeOpens();
-    const call = {
-      op: 'tools.call',
-      agentId: AGENT,
-      sessionId: chatId,
-      runId,
-      tool: 'probe_mcp_add',
-      input: { name: 'ledger' },
-    } as WireToolsCall;
+    const call = mcpAddCall(runId);
     expect(await server().serve(call, new AbortController().signal, caller())).toMatchObject({
       ok: true,
     });
@@ -464,15 +455,7 @@ describe('a DorkOS tool call from a remote turn’s background work', () => {
     });
     report({ op: 'run.fact', fact: { kind: 'ended', runId, ending: 'completed' } });
     expect(createRunBackgroundWork(db, store).itemsOf(runId)).toEqual(['bash-1']);
-    const call = {
-      op: 'tools.call',
-      agentId: AGENT,
-      sessionId: chatId,
-      runId,
-      backgroundWorkId: 'bash-1',
-      tool: 'probe_mcp_add',
-      input: { name: 'ledger' },
-    } as WireToolsCall;
+    const call = mcpAddCall(runId, { backgroundWorkId: 'bash-1' });
     initAuditTrail({
       log: new AuditLog(db),
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
