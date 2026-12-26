@@ -473,16 +473,22 @@ describe('on an agent computer', () => {
     mutable.DORKOS_SERVER_ROLE = before;
   });
 
-  it.each(['save', 'repair'] as const)(
+  /** What each write runs, once it is let through. */
+  const runs = {
+    save: () => vi.spyOn(getRoomFileEditor(), 'save'),
+    move: () => vi.spyOn(getRoomFileEditor(), 'move'),
+    delete: () => vi.spyOn(getRoomFileEditor(), 'remove'),
+    keep: () => vi.spyOn(getRoomFileEditor(), 'saveAttachment'),
+    repair: () => vi.spyOn(getRoomRepoService(), 'repairMainCheckout'),
+  } satisfies Record<Write, () => unknown>;
+
+  it.each(EVERY_WRITE)(
     'refuses the write on its REST path and at the gate /invoke runs: %s',
     async (write) => {
       mutable.DORKOS_SERVER_ROLE = 'agent-computer';
       const [method, route, id] = WRITES[write];
       expect(agentComputerRouteRefusal(method, `/api/rooms/${rooms.A}/${route}`)).not.toBeNull();
-      const run =
-        write === 'save'
-          ? vi.spyOn(getRoomFileEditor(), 'save')
-          : vi.spyOn(getRoomRepoService(), 'repairMainCheckout');
+      const run = runs[write]();
       const refusal: unknown = await registry
         .invoke(id, { roomId: rooms.A, ...STEADY[write] })
         .catch((err) => err);

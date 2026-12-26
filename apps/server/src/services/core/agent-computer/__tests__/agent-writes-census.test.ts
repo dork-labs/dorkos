@@ -457,13 +457,16 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
   [
     'a room’s members, settings, repo and watchers are a person’s',
     [
+      'DELETE /api/rooms/:id/files',
       'DELETE /api/rooms/:id/follow',
       'DELETE /api/rooms/:id/members/:authorId',
       'PATCH /api/rooms/:id',
+      'PATCH /api/rooms/:id/files',
       'PATCH /api/rooms/:id/members/:authorId',
       'PATCH /api/rooms/authors/:authorId/handle',
       'POST /api/rooms',
       'POST /api/rooms/:id/canvas/viewing',
+      'POST /api/rooms/:id/files/from-attachment',
       'POST /api/rooms/:id/follow/view',
       'POST /api/rooms/:id/holds/:authorId/promote',
       'POST /api/rooms/:id/members',
