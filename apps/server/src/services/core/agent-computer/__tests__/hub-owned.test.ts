@@ -81,6 +81,21 @@ const HOME_OWNED: HomeOwnedRow[] = [
     { roomId: 'made-up-room', path: 'a.md', baseCommit: null, text: 'made up' },
     'room files',
   ],
+  [
+    'rooms.update_file',
+    { roomId: 'made-up-room', from: 'a.md', to: 'b.md', baseCommit: 'f'.repeat(40) },
+    'room files',
+  ],
+  [
+    'rooms.delete_file',
+    { roomId: 'made-up-room', path: 'a.md', baseCommit: 'f'.repeat(40) },
+    'room files',
+  ],
+  [
+    'rooms.create_file_from_attachment',
+    { roomId: 'made-up-room', attachmentId: 'a-made-up-file', dir: '', baseCommit: null },
+    'room files',
+  ],
   ['rooms.repair_files', { roomId: 'made-up-room', action: 'commit' }, 'room files'],
   [
     'sessions.read_app_resource',

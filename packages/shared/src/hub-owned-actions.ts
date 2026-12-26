@@ -101,6 +101,9 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['tunnel.close_tunnel', 'remote access'],
   // A room's own copy of its files: an agent has a working copy, and brings work back by merging.
   ['rooms.save_file', 'room files'],
+  ['rooms.update_file', 'room files'],
+  ['rooms.delete_file', 'room files'],
+  ['rooms.create_file_from_attachment', 'room files'],
   ['rooms.repair_files', 'room files'],
   // Opening a tool server for its app: the REST path is refused to agents on an agent computer.
   ['sessions.read_app_resource', 'MCP servers'],

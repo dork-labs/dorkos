@@ -2121,9 +2121,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a key for reaching apps
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Removes the saved key for one way of reaching apps, stops using it, and answers with the fresh status. Removing a key that isn’t there answers the same. Only the owner of this DorkOS, in the DorkOS app.
+         * @description Removes the saved key for one way of reaching apps, stops using it, and answers with the fresh status. Removing a key that isn’t there answers the same. Only the owner of this DorkOS, in the DorkOS app.
          */
         delete: operations["connectors.remove_provider_key"];
         options?: never;
@@ -3477,9 +3475,7 @@ export interface paths {
         };
         /**
          * Read one package
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Fetches and checks one package, and answers its manifest, what installing it would add and run, and its README. Nothing is installed. A package that needs a newer DorkOS is still described. `marketplace` names the source to look in; without it, every enabled source is searched.
+         * @description Fetches and checks one package, and answers its manifest, what installing it would add and run, and its README. Nothing is installed. A package that needs a newer DorkOS is still described. `marketplace` names the source to look in; without it, every enabled source is searched.
          */
         get: operations["marketplace.read_package"];
         put?: never;

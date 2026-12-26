@@ -162,6 +162,9 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'remote-access.close',
   'tunnel.close_tunnel',
   'rooms.save_file',
+  'rooms.update_file',
+  'rooms.delete_file',
+  'rooms.create_file_from_attachment',
   'rooms.repair_files',
   'sessions.read_app_resource',
   // Changed from the home's own app, or in connected apps, which no agent computer reaches yet.

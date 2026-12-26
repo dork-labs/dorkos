@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(api): a person's changes to a room's files move onto the capability mount"
+  - 'fix(api): room file writes run only on the home, and two operations stay stable'
 ---
 
 ### Changed

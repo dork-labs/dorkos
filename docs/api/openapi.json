@@ -53332,11 +53332,12 @@
       },
       "delete": {
         "operationId": "connectors.remove_provider_key",
+        "x-stability": "stable",
         "tags": [
           "Connectors"
         ],
         "summary": "Remove a key for reaching apps",
-        "description": "**Preview.** This operation may change in any release.\n\nRemoves the saved key for one way of reaching apps, stops using it, and answers with the fresh status. Removing a key that isn’t there answers the same. Only the owner of this DorkOS, in the DorkOS app.",
+        "description": "Removes the saved key for one way of reaching apps, stops using it, and answers with the fresh status. Removing a key that isn’t there answers the same. Only the owner of this DorkOS, in the DorkOS app.",
         "parameters": [
           {
             "schema": {
@@ -53509,8 +53510,7 @@
               }
             }
           }
-        },
-        "x-stability": "preview"
+        }
       }
     },
     "/api/connectors/catalog": {
@@ -85830,11 +85830,12 @@
     "/api/marketplace/packages/{name}": {
       "get": {
         "operationId": "marketplace.read_package",
+        "x-stability": "stable",
         "tags": [
           "Marketplace"
         ],
         "summary": "Read one package",
-        "description": "**Preview.** This operation may change in any release.\n\nFetches and checks one package, and answers its manifest, what installing it would add and run, and its README. Nothing is installed. A package that needs a newer DorkOS is still described. `marketplace` names the source to look in; without it, every enabled source is searched.",
+        "description": "Fetches and checks one package, and answers its manifest, what installing it would add and run, and its README. Nothing is installed. A package that needs a newer DorkOS is still described. `marketplace` names the source to look in; without it, every enabled source is searched.",
         "parameters": [
           {
             "schema": {
@@ -86774,8 +86775,7 @@
               }
             }
           }
-        },
-        "x-stability": "preview"
+        }
       }
     },
     "/api/shell/connections/{connectionId}/operations": {
