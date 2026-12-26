@@ -45,6 +45,17 @@ function mount(card = approval, history = false, overrides = {}) {
   );
   return { ...view, transport };
 }
+/**
+ * Wait until the card has moved focus to its title, which it does a frame after it opens. A key
+ * pressed before that can land on the title instead of the answer.
+ */
+async function titleFocused() {
+  await waitFor(() =>
+    expect(
+      screen.getByRole('heading', { name: 'lunar-hooks wants to run code on this computer' })
+    ).toHaveFocus()
+  );
+}
 afterEach(() => {
   cleanup();
   discardSettlingApprovals();
@@ -156,6 +167,7 @@ describe('complete hook review', () => {
       ...approval,
       detail: detail.replace(/\n\nHook 2[\s\S]*?\n\nFile:/u, '\n\nFile:'),
     });
+    await titleFocused();
     await pressAnswer(screen.getByRole('button', { name: 'Allow this hook' }));
     expect(transport.grantApproval).toHaveBeenCalledWith('hook-review', undefined);
     expect(screen.queryByRole('button')).toBeNull();
@@ -166,6 +178,7 @@ describe('complete hook review', () => {
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByText(/echo 40 spaces/)).toBeNull();
+    await titleFocused();
     await pressAnswer(screen.getByRole('button', { name: 'Decline' }));
     expect(transport.denyApproval).toHaveBeenCalled();
   });
