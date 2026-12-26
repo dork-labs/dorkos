@@ -35,6 +35,7 @@ covers:
   - 'refactor(api): a mounted write may refuse a query field it does not read'
   - 'refactor(api): a step-up hold may name the owner the server resolved'
   - 'refactor(api): the API document names every status a capability declares'
+  - 'refactor(api): a guarded chat route matches no body to its path'
 ---
 
 ### Changed

@@ -107,6 +107,7 @@ describe('http.sessionReadGuard', () => {
 
   it.each([
     ['a field the path does not fill', { sessionReadGuard: 'title' }, /path fills that field/],
+    ['a body matched to its path first', { bodyMustMatchPath: true }, /chat guard/],
     ['no room caller', { roomCaller: undefined, roomCallerDoor: undefined }, /asks for the caller/],
   ])('refuses to build a mount with %s', (_what, extra, message) => {
     const bad = probe('probe.bad', { ...surface, ...extra }, run, Input);

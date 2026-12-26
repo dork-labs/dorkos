@@ -45,8 +45,10 @@ export function assertHttpShape(id: string, http: HttpSurface, holds = false): v
     fail('refuses a query field it does not read, so it is a write');
   }
   // The mount matches the body to the path before the dispatcher, where these two answer first.
-  if (http.bodyMustMatchPath && (http.rateLimit || http.signInFirst)) {
-    fail('matches its body to the path, so it has no rate limit and asks for no sign-in first');
+  if (http.bodyMustMatchPath && (http.rateLimit || http.signInFirst || http.sessionReadGuard)) {
+    fail(
+      'matches its body to the path, so it has no rate limit or chat guard and asks for no sign-in first'
+    );
   }
   if (http.roomCallerDoor !== undefined) {
     if (http.roomCaller === undefined) fail('names a room caller door, so it asks for the caller');
