@@ -61,7 +61,12 @@ export const applyReconciliationCapability = defineCapability({
     }),
   },
   surfaces: {
-    http: { method: 'post', path: '/api/connectors/reconciliation/revisions', ...OWNER_BAR },
+    http: {
+      method: 'post',
+      path: '/api/connectors/reconciliation/revisions',
+      stability: 'stable',
+      ...OWNER_BAR,
+    },
   },
   invoke: async (deps, input, context) => {
     let answer: unknown;
