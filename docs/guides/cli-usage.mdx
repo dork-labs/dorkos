@@ -345,6 +345,8 @@ dorkos call marketplace.uninstall --input '{"name":"x"}' --approval <token>
 
 A call that needs your OK comes back with `status: approval_required` and a token instead of doing the work. Approve it in DorkOS, then run the same call again with `--approval <token>`. Change the input and the token stops matching, because one approval covers one exact action. See [Action Approvals](/docs/guides/action-approvals).
 
+If you saved an API key for the command line, `dorkos call` works with it at this computer, except that it can't change rooms. From another device that key only reads. A script that sends a key of its own follows [that key's level](/docs/integrations/mcp-server#what-it-exposes).
+
 **Checking who sent a message.** A script an agent runs inside a chat can read one message sent to that chat, with the sender DorkOS recorded. When the script guards a decision a person would make, accept only a person's message:
 
 ```bash

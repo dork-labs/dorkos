@@ -10,7 +10,9 @@
  *
  * @module services/core/capabilities/spend-permission
  */
+import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
 import type { ApprovalSpend } from '@dorkos/shared/approval-schemas';
+import type { EscalatedCapabilityCall } from './declarations/escalation.js';
 import { CapabilityToolError } from './mcp-envelope.js';
 import type { CallPermission } from './permission-enforcement.js';
 
@@ -60,10 +62,39 @@ export function refuseSpend(spend: SpendPreflight | undefined): void {
  *
  * @param resolved - What the permission gate resolved, or `null` when no area governs it.
  */
-export function spendPermission(resolved: CallPermission | null): CallPermission {
+function spendPermission(resolved: CallPermission | null): CallPermission {
   if (resolved?.state === 'blocked') return resolved;
   return {
     area: resolved?.area ?? 'connections',
+    state: 'ask',
+    source: 'always-asks',
+    layer: 'floor',
+  };
+}
+
+/**
+ * The permission a call is gated on: a card for a paid run that must ask, and
+ * for a program's key whose level asks before this call; otherwise what the
+ * permission gate resolved.
+ *
+ * @param escalated - The permission the gate resolved, and the action it decides.
+ * @param call - Whether the call spends past a limit, the key's rule, and the call itself.
+ */
+export function heldPermission(
+  escalated: Pick<EscalatedCapabilityCall, 'permission' | 'action'>,
+  call: {
+    readonly spendAsks: boolean;
+    readonly keyWrites: KeyWrites | undefined;
+    readonly id: string;
+    readonly input: unknown;
+  }
+): CallPermission | null {
+  const { permission: resolved, action } = escalated;
+  if (call.spendAsks) return spendPermission(resolved);
+  const asks = call.keyWrites?.asks({ id: call.id, tier: action.tier, input: call.input });
+  if (!asks || resolved?.state === 'blocked') return resolved;
+  return {
+    area: resolved?.area ?? 'agents',
     state: 'ask',
     source: 'always-asks',
     layer: 'floor',

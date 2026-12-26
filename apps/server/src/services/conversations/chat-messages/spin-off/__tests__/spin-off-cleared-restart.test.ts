@@ -29,21 +29,18 @@ import {
 } from '../../../../core/turn-power/live-outsider-turns.js';
 import { resetCarriedSources } from '../../../../core/turn-power/carried-sources.js';
 import { lastTurnLevelOf } from '../../../../core/turn-power/turn-levels.js';
-import { noteSpinOffLaunch } from '../../../../core/turn-power/mark-record/start-kind.js';
 import { resetMarkRecord } from '../../../../core/turn-power/mark-record/mark-record.js';
 import {
   aliasRoomTurnWords,
   setChatAliasListener,
 } from '../../../../core/turn-power/outside-words.js';
 import { rekeySessionMetadata } from '../../../../session/recovery/rekey-metadata.js';
-import { spinOffCard } from '../spin-off-clearing.js';
 import {
   ANA,
   boundRow,
   fresh,
   markedLauncher,
   setUp,
-  startServices,
   tearDown,
   turn,
 } from './spin-off-clearing.fixture.js';
@@ -92,26 +89,18 @@ function restart(): void {
 }
 
 /**
- * Clear a spin-off as `session_start` does at the hand-over: its row says `cleared` before the
- * yes is spent, the card's row is written, then the launch is noted. Its first turn (which binds
- * the row) runs only when `firstTurn` says so.
+ * A spin-off cleared as `session_start` did before DorkOS stopped asking (DOR-3349): its row said
+ * `cleared` before the yes was spent, then the launch was noted. Its first turn (which binds the
+ * row) runs only when `firstTurn` says so.
  */
 async function clearedChild(firstTurn: boolean): Promise<string> {
   const launcher = await markedLauncher();
   const child = fresh('child');
   expect(recordSpinOffStart(child, 'cleared')).toBe(true);
-  const card = spinOffCard(
-    startServices,
-    { approvalId: '01JCLEAREDCARD0000000000AB', token: 't', family: 'f', outcome: 'granted' },
-    { sessionId: child, agentPath: ANA.agentPath }
-  );
-  card.settle('cleared');
-  const messageId = fresh('run');
-  noteSpinOffLaunch(messageId, card);
   noteClearedSpinOff(child, launcher);
   if (firstTurn) {
     boundRow(child, 'clean');
-    await turn(child, { messageId, turnStarter: 'agent', cwd: dir });
+    await turn(child, { turnStarter: 'agent', cwd: dir });
   }
   return child;
 }

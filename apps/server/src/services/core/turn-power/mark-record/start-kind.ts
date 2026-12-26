@@ -17,34 +17,20 @@ import type { MarkStartKind, ReadMarkSource } from './mark-source.js';
 /** How many spin-off launches are remembered; the oldest is forgotten first. */
 const MEMORY = 10_000;
 
-/**
- * What a person's card about a spin-off's start came to (`spin-off-clearing.ts`): a yes that
- * cleared the launcher's carried mark, or no yes, and the card, which the start's row names so it
- * links to the card's own audit row.
- */
-export interface SpinOffCardNote {
-  /** Whether the launcher's carried mark was cleared, so the start runs without it. */
-  readonly cleared: boolean;
-  /** The card's approval id. */
-  readonly approvalId: string;
-}
-
-/** The message ids of `session_start` launches whose launcher held a mark, and their cards. */
-const spinOffLaunches = new Map<string, SpinOffCardNote | null>();
+/** The message ids of `session_start` launches whose launcher held a mark. */
+const spinOffLaunches = new Set<string>();
 
 /**
  * Note that the turn about to be sent with this id is a `session_start` spin-off that carries its
- * launcher's mark, or one a person cleared it for. Called only by the spin-off's own launch code,
- * with the run id the server minted for it, which the turn is sent with. No tool input reaches it,
- * so a caller cannot name its start a spin-off, or a cleared one. A restart forgets every note, and
- * that start reads `unknown`.
+ * launcher's mark. Called only by the spin-off's own launch code, with the run id the server
+ * minted for it, which the turn is sent with. No tool input reaches it, so a caller cannot name its
+ * start a spin-off. A restart forgets every note, and that start reads `unknown`.
  *
  * @param messageId - The id the spin-off's first turn is sent with.
- * @param card - What a person's card about the start came to, when one was raised.
  */
-export function noteSpinOffLaunch(messageId: string, card?: SpinOffCardNote): void {
+export function noteSpinOffLaunch(messageId: string): void {
   spinOffLaunches.delete(messageId);
-  spinOffLaunches.set(messageId, card ?? null);
+  spinOffLaunches.add(messageId);
   while (spinOffLaunches.size > MEMORY) {
     spinOffLaunches.delete(spinOffLaunches.keys().next().value!);
   }
@@ -60,18 +46,13 @@ export function forgetSpinOffLaunch(messageId: string): void {
 }
 
 /**
- * The note for the turn sent with this id, forgetting it: each launch names one start. `null` for
- * a spin-off with no card, `undefined` for a turn that was not noted.
+ * Whether the turn sent with this id was noted as a spin-off's, forgetting the note: each launch
+ * names one start.
  *
  * @param messageId - The id the turn was sent with.
  */
-export function takeSpinOffLaunch(
-  messageId: string | undefined
-): SpinOffCardNote | null | undefined {
-  if (messageId === undefined || !spinOffLaunches.has(messageId)) return undefined;
-  const note = spinOffLaunches.get(messageId)!;
-  spinOffLaunches.delete(messageId);
-  return note;
+export function takeSpinOffLaunch(messageId: string | undefined): boolean {
+  return messageId !== undefined && spinOffLaunches.delete(messageId);
 }
 
 /** How a start reads to a person. */

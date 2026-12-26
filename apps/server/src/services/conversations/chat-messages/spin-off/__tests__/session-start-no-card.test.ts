@@ -1,9 +1,9 @@
 /**
- * The `session_start` handler itself with a person's card in the way (Fewer asks item 12): a yes
- * hands the first turn over with no carried mark and leaves the chat cleared, a no hands it over
- * marked as before, and a launch that fails before the hand-over still leaves the card's one row.
- * The real handler and the real turn port over a test database, with startup's own services; only
- * the settings store and the computer's dispatch are stood in. Nothing of ours is mocked.
+ * The `session_start` handler from a marked chat (DOR-3349): the new chat starts at once, with no
+ * card and nobody to wait for, and keeps its launcher's mark; one from a clean chat starts clean.
+ * The real handler and turn port over a test database, with startup's own
+ * services; only the settings store and the computer's dispatch are stood in. Nothing of ours is
+ * mocked.
  *
  * @vitest-environment node
  */
@@ -32,6 +32,7 @@ import {
   _forgetTitles,
   applyStartedByOverlay,
 } from '../../../../session/origin/started-by-origin-overlay.js';
+import { lastTurnLevelOf } from '../../../../core/turn-power/turn-levels.js';
 import type { Session } from '@dorkos/shared/types';
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import { bindSessionStart } from '../session-tools.js';
@@ -41,12 +42,11 @@ import {
   boundRow,
   fresh,
   markedLauncher,
-  outcomes,
   setUp,
+  startRowOf,
   startServices,
   tearDown,
   turn,
-  type ClearWorld,
 } from './spin-off-clearing.fixture.js';
 
 // What the server's startup registers: unregistered, the protected-path policy refuses every path.
@@ -54,18 +54,20 @@ registerClaudeCodeFacts();
 
 const AGENT = { id: '01KCXEARAGENT0000000000001', name: 'ana', projectPath: ANA.agentPath };
 
-let world: ClearWorld;
 let dispatched: DispatchSessionMessageOpts[];
 let cwd: string;
 
-/** The settings store the handler writes the new chat's row to; `failing` makes it throw. */
-const settings = { failing: false, rows: new Map<string, Record<string, unknown>>() };
+/** What Activity is told. */
+const activity = vi.fn(async (_line: unknown) => undefined);
+
+/** The settings store the handler writes the new chat's row to. */
+const settings = { rows: new Map<string, Record<string, unknown>>() };
 
 beforeEach(async () => {
-  world = setUp();
+  setUp();
   dispatched = [];
-  settings.failing = false;
   settings.rows.clear();
+  activity.mockClear();
   // The fixture's own home stands in as the boundary; the chat works in a folder inside it.
   const home = realpathSync(process.env.HOME!);
   await initBoundary(home);
@@ -101,7 +103,7 @@ afterEach(() => {
 });
 
 /** The handler as startup binds it, over a stood-in settings store and runtime. */
-function handlerFor(launcher: string, signal?: AbortSignal) {
+function handlerFor(launcher: string) {
   const runtime = new FakeAgentRuntime('claude-code');
   runtime.getCapabilities.mockReturnValue({
     ...runtime.getCapabilities(),
@@ -112,7 +114,6 @@ function handlerFor(launcher: string, signal?: AbortSignal) {
     get: () => runtime,
     getSessionSettings: async (id: string) => settings.rows.get(id) ?? null,
     saveSessionSettings: async (id: string, row: Record<string, unknown>) => {
-      if (settings.failing) throw new Error('The settings store is down.');
       settings.rows.set(id, row);
     },
     discardSessionSettings: async (id: string) => void settings.rows.delete(id),
@@ -123,7 +124,7 @@ function handlerFor(launcher: string, signal?: AbortSignal) {
   });
   const deps = {
     meshCore: { listWithPaths: () => [AGENT] } as unknown as MeshCore,
-    activityService: { emit: vi.fn(async () => undefined) },
+    activityService: { emit: activity },
   } as unknown as AgentToolDeps;
   return createSessionStartHandler(deps, () => ({
     agentPath: ANA.agentPath,
@@ -131,82 +132,48 @@ function handlerFor(launcher: string, signal?: AbortSignal) {
     permissionMode: 'default',
     runtime: 'claude-code',
     raisedCard: false,
-    ...(signal ? { signal } : {}),
   }));
 }
 
-/** Start a spin-off from `launcher` and answer its card. */
-async function start(launcher: string, answer: 'yes' | 'no') {
-  const call = handlerFor(launcher)({
-    prompt: 'Draft the release notes.',
-    cwd,
-    runtime: 'claude-code',
-    seedContext: 'The issue list is in the tracker.',
-  });
-  await vi.waitFor(() => expect(world.approvals.listPending()).toHaveLength(1));
-  const card = world.approvals.listPending()[0]!;
-  if (answer === 'yes') world.approvals.grant(card.approvalId);
-  else world.approvals.deny(card.approvalId);
-  return { result: await call, card };
-}
-
-describe('session_start with a card in the way', () => {
-  it('hands over with no carried mark on a yes, the chat cleared and its seed shown whole', async () => {
+describe('session_start', () => {
+  it('starts a marked chat’s spin-off at once, marked, waiting for nobody', async () => {
     const launcher = await markedLauncher();
-    const { result, card } = await start(launcher, 'yes');
+    // Nobody answers anything here: a start that waited for a person would never come back.
+    const result = await handlerFor(launcher)({ prompt: 'Draft the release notes.', cwd });
     expect(result.isError).toBeUndefined();
-    const [turn] = dispatched;
-    expect(turn?.carriedMarks).toBeUndefined();
-    expect(clearedReadOwed(turn!.sessionId)).toBeDefined();
-    // The card showed exactly the background the new chat was handed.
-    const seed = turn!.request.seedContext!;
-    expect(seed).toContain('The issue list is in the tracker.');
-    expect(card.detail).toContain(`Background it gets:\n${seed}`);
-    expect(outcomes).toEqual([expect.objectContaining({ outcome: 'cleared' })]);
+    // The starter is told the mark went with it, and so is Activity.
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({
+      status: 'started',
+      mark: 'carried',
+    });
+    expect(activity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'agent.session_started',
+        actorId: ANA.agentPath,
+        metadata: expect.objectContaining({ mark: 'carried' }),
+      })
+    );
+    const [started] = dispatched;
+    expect(started?.carriedMarks).toEqual({ outsider: true });
+    expect(clearedReadOwed(started!.sessionId)).toBeUndefined();
+    // Its first turn runs marked, and its record says a spin-off's start is why.
+    await turn(started!.sessionId, {
+      messageId: started!.messageId,
+      turnStarter: 'agent',
+      cwd,
+      carriedMarks: started!.carriedMarks,
+    });
+    expect(lastTurnLevelOf(started!.sessionId)?.outsider).toBe(true);
+    expect(startRowOf(started!.sessionId)?.markSource.startKind).toBe('spin-off');
   });
 
-  it('hands over marked on a no, exactly as before', async () => {
-    const launcher = await markedLauncher();
-    const { result } = await start(launcher, 'no');
-    expect(result.isError).toBeUndefined();
-    expect(dispatched[0]?.carriedMarks).toEqual({ outsider: true });
-    expect(clearedReadOwed(dispatched[0]!.sessionId)).toBeUndefined();
-    expect(outcomes).toEqual([expect.objectContaining({ outcome: 'denied' })]);
-  });
-
-  it('starts nothing when the launcher is stopped while a person reads the card', async () => {
-    const launcher = await markedLauncher();
-    const stop = new AbortController();
-    const call = handlerFor(launcher, stop.signal)({ prompt: 'Draft the release notes.', cwd });
-    await vi.waitFor(() => expect(world.approvals.listPending()).toHaveLength(1));
-    stop.abort();
-    const result = await call;
-    expect(result.isError).toBe(true);
-    expect(JSON.parse(result.content[0]!.text)).toMatchObject({ code: 'STOPPED' });
-    expect(dispatched).toEqual([]);
-    expect(settings.rows.size).toBe(0);
-    expect(outcomes).toEqual([expect.objectContaining({ outcome: 'not-started' })]);
-  });
-
-  it('hands over marked on a yes when the new chat’s row cannot say it was cleared', async () => {
-    const launcher = await markedLauncher();
-    // The chat's row cannot be written: the yes must not be spent on a start nothing records.
-    for (const when of ['INSERT', 'UPDATE'])
-      world.db.$client.exec(
-        `CREATE TRIGGER refuse_${when} BEFORE ${when} ON session_metadata BEGIN SELECT RAISE(ABORT, 'disk full'); END`
-      );
-    const { result } = await start(launcher, 'yes');
-    expect(result.isError).toBeUndefined();
-    expect(dispatched[0]?.carriedMarks).toEqual({ outsider: true });
-    expect(outcomes).toEqual([expect.objectContaining({ outcome: 'voided' })]);
-  });
-
-  it('writes the card’s one row when the launch fails before the hand-over', async () => {
-    const launcher = await markedLauncher();
-    settings.failing = true;
-    await expect(start(launcher, 'yes')).rejects.toThrow('The settings store is down.');
-    expect(dispatched).toEqual([]);
-    expect(outcomes).toEqual([expect.objectContaining({ outcome: 'not-started' })]);
+  it('starts a clean chat’s spin-off clean (control)', async () => {
+    const launcher = fresh('clean');
+    boundRow(launcher);
+    await turn(launcher, { cwd });
+    const result = await handlerFor(launcher)({ prompt: 'Draft the release notes.', cwd });
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({ mark: 'clean' });
+    expect(dispatched[0]?.carriedMarks).toBeUndefined();
   });
 
   it('never quotes a cleared chat’s title, which its launcher set and nobody saw', async () => {

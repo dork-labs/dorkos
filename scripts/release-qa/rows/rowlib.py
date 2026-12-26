@@ -11,7 +11,7 @@ numbers (scripts/test-release-qa-rows.sh runs test_rowlib.py).
 - The memory verdict: the candidate's median resident memory against the old build's, and the
   per-process words each reading is printed with.
 """
-import json, re, statistics
+import json, re, statistics, time
 
 _COMMENT = re.compile(r'--[^\n]*|/\*.*?\*/', re.S)
 _NAME = r'[`"\[]?([A-Za-z_][A-Za-z0-9_]*)[`"\]]?'
@@ -61,6 +61,36 @@ def removed_detail(gone):
                      for t, n, tag in gone)
 
 
+# Tables a sweep empties by age, by design: (time column, days kept, how the column stores time:
+# 'iso' text or 'ms' since the epoch). Their rows past the window may go on any boot; every row
+# inside it, with a day's margin, must stay. The cut is measured from the run's start in every snapshot:
+# from each snapshot's own clock, a row crossing the cut between two of them would read as lost.
+RETENTION = {
+    'turn_context_bodies': ('created_at', 30, 'iso'),
+    'pulse_dispatch_log': ('scheduled_fire_time', 7, 'ms'),  # DISPATCH_LOG_TTL_MS, tasks/run-retention.ts
+}
+
+
+def recent_rows(conn, have, retention, start):
+    """Per table a sweep empties by age, how many rows are inside its window with a day's margin,
+    measured from `start` (epoch seconds), one fixed moment for every snapshot of a run."""
+    out = {}
+    for t, (col, days, unit) in retention.items():
+        if t not in have: continue
+        at = start - (days - 1) * 86400
+        cut = int(at * 1000) if unit == 'ms' else time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(at))
+        out[t] = conn.execute(f'select count(*) from "{t}" where "{col}" >= ?', (cut,)).fetchone()[0]
+    return out
+
+
+def aged_out(before, after, retention, skip=()):
+    """Words naming each table whose old rows a sweep took, for a row that passes; '' when none."""
+    return ''.join(f'; {t} {n}->{after["counts"].get(t)}, aged out past {retention[t][1]} days '
+                   f'(inside, less a day: {before["recent"].get(t)}->{after["recent"].get(t)})'
+                   for t, n in before['counts'].items()
+                   if t in retention and t not in skip and (after['counts'].get(t) or 0) < n)
+
+
 def shrunk(before, after, *, shrinks, scrubbed, retention, grows, append_only_ok=False, restored=False, removed=()):
     """Tables with fewer rows, and main-table ids that went missing. A table named in expect.json
     `shrinks` may shrink (its reason is printed); nothing else may. `removed` names tables a
@@ -92,7 +122,8 @@ def rows_kept(before, after, drops, **rules):
     bad = shrunk(before, after, **rules, removed=[t for t, _, _ in gone])
     detail = (f'{len(before["counts"])} tables, {sum(before["counts"].values())} -> {sum(after["counts"].values())} rows'
               + (f'; SHRANK: {bad}' if bad else '; no other table shrank, no main-table id lost' if gone else '; no table shrank, no main-table id lost')
-              + (f'; {removed_detail(gone)}' if gone else ''))
+              + (f'; {removed_detail(gone)}' if gone else '')
+              + aged_out(before, after, rules['retention'], skip=[t for t, _, _ in gone]))
     return not bad, detail
 
 

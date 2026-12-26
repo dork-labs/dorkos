@@ -2,6 +2,7 @@
 covers:
   - 'feat(api): testing, adding and saving a chat connection, and confirming its settings, move onto the capability mount'
   - "refactor(relay): an in-process chat connection write is refused in the write's own words"
+  - 'feat(api): state what a key may do with testing, adding and saving a chat connection'
   - 'feat(server): name five more things a confirm hold may guard'
   - 'refactor(server): list the owner sentences for unlinking and model setup'
   - 'refactor(server): let the front-door bar guard eight more things'

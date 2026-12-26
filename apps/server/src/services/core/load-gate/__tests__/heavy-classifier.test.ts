@@ -113,6 +113,7 @@ const BUILT_IN: readonly (readonly [string, string | null])[] = [
 /** Prefixes, chains and shells the shell guard's parser sees through. */
 const WRAPPED: readonly (readonly [string, string | null])[] = [
   ['env FOO=1 tsc', 'tsc'],
+  ['env $HOME/bin/tsc', 'tsc'],
   ['FOO=1 BAR=2 pnpm build', 'pnpm'],
   ['nice -n 10 pnpm build', 'pnpm'],
   ['timeout 600 pnpm verify', 'pnpm'],

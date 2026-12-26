@@ -36,8 +36,8 @@ import {
  * `own-room-reply` is a marked turn's post into the one room whose own words were all it took
  * (§8.2.1), let through without a card; `write-back-carried` is a write back to the one connection
  * a turn and every hold it carried read, which the owner let through unasked (`should-ask.ts`), so
- * no card stood; `cleared` is a spin-off's start a person cleared its launcher's carried mark for,
- * so it started unmarked.
+ * no card stood; `cleared` is on rows an earlier version wrote, for a spin-off's start a person
+ * cleared of its launcher's carried mark (DOR-3349).
  */
 export type MarkEffect =
   'gates' | 'trusted' | 'record-only' | 'off' | 'own-room-reply' | 'write-back-carried' | 'cleared';
@@ -440,15 +440,9 @@ export function recordTurnStartMarks(
     const agent: RowAgent = { place: placeOf(opts) };
     // Taken on every start, so a launch's note never outlives the turn it was made for.
     const spinOff = takeSpinOffLaunch(opts?.messageId);
-    // A spin-off's start names its card, so the card's own row and this one link.
-    const card = spinOff ? { approvalId: spinOff.approvalId } : {};
     if (level.outsider === true || opts?.continuationHold === true) {
-      const startKind = startKindOf(opts, spinOff !== undefined);
-      writeRow(sessionId, agent, { kind: 'start', startKind, ...card }, 'gates');
-    } else if (spinOff?.cleared === true) {
-      // A start a person's yes left without its launcher's mark: a row that marks nothing.
-      const start = { kind: 'start', startKind: 'spin-off-cleared', ...card } as const;
-      writeRow(sessionId, agent, start, 'cleared');
+      const startKind = startKindOf(opts, spinOff);
+      writeRow(sessionId, agent, { kind: 'start', startKind }, 'gates');
     }
     const inherited = pendingAtStart.get(sessionId) ?? [];
     pendingAtStart.delete(sessionId);

@@ -228,7 +228,12 @@ const meshGetAgentCapability = defineCapability({
   input: AgentIdInput,
   output: AgentAsReadSchema,
   surfaces: {
-    http: { method: 'get', path: '/api/mesh/agents/{id}', params: MESH_AGENT_PARAM },
+    http: {
+      method: 'get',
+      path: '/api/mesh/agents/{id}',
+      stability: 'stable',
+      params: MESH_AGENT_PARAM,
+    },
   },
   invoke: async (deps, { agentId }, context) => {
     const mesh = meshOf(deps);
@@ -307,7 +312,12 @@ const meshAgentHealthCapability = defineCapability({
   input: AgentIdInput,
   output: AgentHealthSchema,
   surfaces: {
-    http: { method: 'get', path: '/api/mesh/agents/{id}/health', params: MESH_AGENT_PARAM },
+    http: {
+      method: 'get',
+      path: '/api/mesh/agents/{id}/health',
+      stability: 'stable',
+      params: MESH_AGENT_PARAM,
+    },
   },
   invoke: async (deps, { agentId }) => {
     const health = meshOf(deps).meshCore.getAgentHealth(agentId);

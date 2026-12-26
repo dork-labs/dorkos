@@ -6,7 +6,7 @@
  *
  * @module startup/steps/connector-events-approvals
  */
-import { describeApprovalCapability } from '../describe-approval-capability.js';
+import { describeApprovalCapability, endCleanStartCards } from '../describe-approval-capability.js';
 import { computerNameOfRef } from '../space-computers.js';
 import { ConnectorSubscriptionStore } from '../../services/connectors/events/subscription-store.js';
 import { ConnectorEventInboxStore } from '../../services/connectors/event-inbox-store.js';
@@ -40,9 +40,7 @@ import {
   createComputerAsks,
   setAskApprovals,
 } from '../../services/core/approvals/computer-asks/index.js';
-import { setSpinOffClearApprovals } from '../../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
 import { setNativeCardApprovals } from '../computers/native-card-approvals.js';
-import { familyInputHash } from '../../services/core/approvals/approval-retirement.js';
 import {
   aliasClearedSpinOff,
   setClearedStartRecord,
@@ -268,11 +266,10 @@ export async function wireConnectorEventsAndApprovals(
   // computer-side-starts-alone §5.7). The runtime starts before this step, so
   // the asks are handed the service here.
   setAskApprovals(approvalService);
-  // The card a marked chat's spin-off raises to start unmarked (Fewer asks item 12).
-  setSpinOffClearApprovals(approvalService, familyInputHash);
   // Another computer's native asks, shown on Needs you and answered there (W16).
   setNativeCardApprovals(approvalService);
-  // And, across a restart, which chats such a card cleared: each chat's own row says so.
+  // Which chats a person let start without their starting chat's mark, before DorkOS stopped
+  // asking (DOR-3349): each chat's own row says so, and its file reads still answer for it.
   setClearedStartRecord(spinOffStartRecord(db));
   setChatAliasListener(aliasClearedSpinOff);
   // A quiet Needs-you row a restart left open is waited on again, so a yes given
@@ -289,6 +286,8 @@ export async function wireConnectorEventsAndApprovals(
     if (released > 0) {
       logger.info(`[Approvals] Released ${released} verdict claim(s) stranded by a restart`);
     }
+    // After the claims are free, so the chat that asked hears that its card ended.
+    endCleanStartCards(approvalService);
   } catch (err) {
     logger.warn('[Approvals] Failed to release stranded verdict claims (non-fatal)', {
       error: err instanceof Error ? err.message : String(err),

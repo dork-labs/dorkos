@@ -122,7 +122,7 @@ Every operation carries `x-stability`: `stable`, `preview` or `internal` (ADR `2
 **Where the value comes from**, first match wins (`services/core/openapi/stability.ts`):
 
 1. The operation's own declaration: `stability` on a capability's `http` surface, or `'x-stability'` on a hand `registerPath` call. For hand routes the place is `OPERATION_STABILITY`, one table beside the groups: the session list's paging, the session routes only the app calls, the two old streams kept until `/api/events` replaces them, and the operations public docs send people to in otherwise internal groups (a project's Claude accounts, an extension's secrets and the extension list). A key the document lacks fails the export.
-2. A capability with none is `internal` in a group marked internal, and `preview` everywhere else. A capability route is promised `stable` only by its own `stability: 'stable'`.
+2. A capability with none is `internal` in a group marked internal, and `preview` everywhere else. A capability route is promised `stable` only by its own `stability: 'stable'`, so keep the label when a hand route moves: the lint gate's `lost-stable` fails a `stable` operation that stops being one unless a new changelog fragment names it (`GET /api/x/{id}`) and its new label in one bullet.
 3. A hand route with none takes its route group's value in `GROUP_STABILITY`. A group missing from that table fails `pnpm docs:export-api`, so a new group is classified the day it is documented.
 
 **The groups**, from `GROUP_STABILITY`:
@@ -412,6 +412,7 @@ Every rule blocks except `hand-registered-path`, which is **advisory** (`blockin
 | `down to N` or `none left`                                 | You fixed something. Run `pnpm check:api-lint -- --update` and commit the lowered baseline.                                                             |
 | `baseline raised` or `added to the baseline`               | The baseline was edited upward by hand. Revert that edit and fix the finding instead.                                                                   |
 | `undocumented-route: <route> is served but not documented` | Document the route, or, if it is never a callable API, give its allowlist entry `keptOut` (above).                                                      |
+| `lost-stable: <operation> was stable and is now <label>`   | Add `stability: 'stable'` to the capability's `http` surface and regenerate the docs, or, if you mean it, say so in a new changelog fragment.           |
 | `cannot run` (exit 2)                                      | An input is missing or not valid JSON, the baseline lists an `undocumented-route` entry, or `--base` is not a commit. A gate that cannot measure fails. |
 
 ### Adding a route that passes

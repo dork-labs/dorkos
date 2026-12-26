@@ -59,7 +59,8 @@ const registry = composeRegistry(
           id: 'sessions.interrupt',
           title: 'Stop a chat',
           description: 'A made-up stop.',
-          tier: 'act',
+          // A read by tier, so only the seats decide here; levels have their own tests.
+          tier: 'observe',
           area: null,
           areaNote: 'a test',
           input: z.object({ id: z.string() }),

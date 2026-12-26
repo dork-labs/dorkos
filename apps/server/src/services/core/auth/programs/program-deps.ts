@@ -47,7 +47,13 @@ export function programDepsFor(
   const savedKey = createSavedKeyRef(db, dorkHome);
   void savedKey.refresh();
   // Every chat door reads a key's reach, level and seats from here (DOR-5325).
-  installProgramReach(programReachStoreFor(db, () => savedKey.idNow()));
+  installProgramReach(
+    programReachStoreFor(
+      db,
+      () => savedKey.idNow(),
+      () => savedKey.id()
+    )
+  );
   const swept = sweepOrphanedPrograms(db);
   if (swept > 0) logger.info('[Programs] Removed settings left by deleted keys', { count: swept });
   const look = () => {
