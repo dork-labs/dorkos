@@ -229,6 +229,7 @@ export function assertNarrowDeclarations(
   capability: Pick<
     CapabilityDefinition,
     | 'id'
+    | 'tier'
     | 'cancelWindow'
     | 'network'
     | 'confirmFirst'
@@ -310,7 +311,7 @@ export function assertNarrowDeclarations(
  * @throws Naming what the declaration may not have.
  */
 function assertCallerBar(
-  capability: Pick<CapabilityDefinition, 'id' | 'network' | 'confirmFirst' | 'surfaces'>
+  capability: Pick<CapabilityDefinition, 'id' | 'tier' | 'network' | 'confirmFirst' | 'surfaces'>
 ): void {
   const { id, surfaces } = capability;
   const http = surfaces.http;
@@ -468,7 +469,7 @@ function assertProgramBar(
  * @param fail - Throws naming what the declaration may not have.
  */
 function assertConnectorProgramBar(
-  capability: Pick<CapabilityDefinition, 'network' | 'confirmFirst' | 'surfaces'>,
+  capability: Pick<CapabilityDefinition, 'tier' | 'network' | 'confirmFirst' | 'surfaces'>,
   fail: (why: string) => never
 ): void {
   const http = capability.surfaces.http!;
@@ -476,7 +477,7 @@ function assertConnectorProgramBar(
   if (!CONNECTOR_PROGRAM_DOORS.some((door) => door === http.connectorProgramDoor)) {
     fail(`${has} names its door from the closed list`);
   }
-  if (http.method !== 'get') fail(`${has} is a read`);
+  if (http.method !== 'get' || capability.tier !== 'observe') fail(`${has} is a read`);
   if (http.audience !== undefined) fail(`${has} has no audience`);
   if (http.agentsUse !== undefined) fail(`${has} names no hint`);
   if (capability.surfaces.mcp !== undefined) fail(`${has} has no MCP surface`);

@@ -242,8 +242,12 @@ describe('compose', () => {
     ['a door with no bar', compose({ connectorProgramDoor: 'access' })],
     ['a person audience', compose({ ...bar, audience: 'person' })],
     ['a change', compose({ ...bar, method: 'post' })],
+    ['a change served as a read', compose(bar, { tier: 'act' })],
     ['an MCP tool', compose(bar, {}, { mcp: { inSession: true } })],
     ['a network mode', compose(bar, { network: 'person-held' })],
+    ['a hint for agents', compose({ ...bar, agentsUse: 'made up' as never })],
+    ['a confirm-first hold', compose(bar, { confirmFirst: { bar: 'front-door' } })],
+    ['a step-up hold', compose({ ...bar, stepUp: {} as never })],
   ])('refuses %s', (_name, made) => {
     expect(made).toThrow(/connector-program/);
   });

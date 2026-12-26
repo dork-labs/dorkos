@@ -33,6 +33,7 @@ import {
   createConnectorExecutionRoutes,
   type ConnectorExecutionRouterDeps,
 } from '../connector-execution.js';
+import { connectorStoreUnavailable } from '../connector-owner-boundary.js';
 import { managedCloudRefusalCode } from '../managed-cloud-error.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
 
@@ -64,20 +65,35 @@ const registry = composeRegistry([connectionProgramDomain, connectionCatalogDoma
     cloudRefusalCode: managedCloudRefusalCode,
   } as unknown as ConnectionOwnerDeps,
 });
-const app = honoGroupListener([
+let storeStatus: 'ready' | 'migration_failed' = 'ready';
+const store = {
+  migrationHealth: () => ({ status: storeStatus, migrated: false }) as never,
+};
+const SCOUT = { agentPath: '/agents/scout', displayName: 'Scout', createdAt: '' };
+const groups = [
   ...withOwnerDoors(
     createConnectorExecutionRoutes,
     {
       ...bar,
-      connectorRegistry: { migrationHealth: () => ({ status: 'ready', migrated: false }) },
+      connectorRegistry: store,
     } as unknown as ConnectorExecutionRouterDeps,
     services
   ),
   {
     path: '/api/capabilities',
-    routes: createCapabilitiesInvokeRoutes(registry, { connectorProgram: bar }),
+    routes: createCapabilitiesInvokeRoutes(registry, {
+      connectorProgram: bar,
+      prechecks: { 'connector-store': () => connectorStoreUnavailable(store) },
+    }),
   },
-]);
+];
+// The header `scout` is an agent the chain verified; any other value is one it could not.
+const app = honoGroupListener(groups, {
+  before: async (c, next) => {
+    if (c.req.header('x-dorkos-agent') === 'scout') c.set('agentIdentity', SCOUT);
+    await next();
+  },
+});
 const target = swappableServer();
 
 const KEY = 'Bearer program-key';
@@ -91,6 +107,7 @@ const invoke = (id: string, input: object) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  storeStatus = 'ready';
   usage.listConnections.mockResolvedValue({ connections: [{ connectionId: 'c1' }] });
   usage.listOperations.mockResolvedValue({
     connectionId: 'c1',
@@ -172,6 +189,22 @@ describe('a program’s own reads', () => {
       expect(byId.body).toEqual(byPath.body);
       expect(byPath.body.code).toBe('unauthenticated');
       expect(service).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(READS)(
+    '%s says the store did not start before it asks for a key, on both doors',
+    async (id, url, input) => {
+      storeStatus = 'migration_failed';
+      const byPath = await request(target.mount(app)).get(`/api/connectors${url}`).expect(503);
+      const byId = await request(target.mount(app))
+        .post(`/api/capabilities/${id}/invoke`)
+        .send(input)
+        .expect(503);
+      expect(byPath.body.detail).toBe(
+        'Connected apps didn’t start. Restart DorkOS, then try again.'
+      );
+      expect(byId.body).toEqual(byPath.body);
     }
   );
 
@@ -273,6 +306,11 @@ describe('a program’s own reads', () => {
     expect(usage.listOperations).not.toHaveBeenCalled();
   });
 
+  it('reads the account its path names, whatever the query names', async () => {
+    await rest('/accessible/c1/operations?agentId=agent-a&connectionId=c2').expect(200);
+    expect(usage.listOperations.mock.calls).toEqual([[OWNER, 'agent-a', 'c1']]);
+  });
+
   it('are the reads the API document marks as API-key only', () => {
     const served = connectionProgramDomain.capabilities.map(
       ({ surfaces }) => `${surfaces.http!.method.toUpperCase()} ${surfaces.http!.path}`
@@ -301,6 +339,26 @@ describe('the app catalog', () => {
       signal: expect.any(AbortSignal),
     });
     expect(query.catalog.mock.calls).toEqual([[asked], [asked]]);
+  });
+
+  it.each(['scout', 'revoked'])('answers an agent as anyone: %s', async (agent) => {
+    const { body } = await rest('/catalog').expect(200);
+    const byPath = await request(target.mount(app))
+      .get('/api/connectors/catalog')
+      .set('X-DorkOS-Agent', agent);
+    const byId = await request(target.mount(app))
+      .post('/api/capabilities/connectors.list_catalog/invoke')
+      .set('X-DorkOS-Agent', agent)
+      .send({});
+    expect([byPath.status, byPath.body]).toEqual([200, body]);
+    expect([byId.status, byId.body]).toEqual([200, body]);
+  });
+
+  it('says the store did not start, on both doors', async () => {
+    storeStatus = 'migration_failed';
+    await rest('/catalog').expect(503);
+    await invoke('connectors.list_catalog', {}).expect(503);
+    expect(query.catalog).not.toHaveBeenCalled();
   });
 
   it('sets them on a failed read too, and on no refused query', async () => {
