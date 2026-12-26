@@ -140,7 +140,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'extensions.get_prefs',
   'extensions.approve_run',
   'extensions.approve_set',
-  'extensions.set_project_settings',
   'extensions.list_inbox_decisions',
   'notifications.list',
   'notifications.mark_all_read',

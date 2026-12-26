@@ -66,6 +66,8 @@ import { fileURLToPath } from 'node:url';
  * share the name elsewhere is not read as a caller.
  */
 const FACTS_PARAMETERS: Record<string, string> = {
+  // `recordSettingsChange(activity, caller: Pick<RequestFacts, …>, …)`
+  'extension-decisions.ts': 'caller',
   // The add route binds `const caller = honoRequestFacts(c)` before a held add
   // waits for "Confirm it's you", and spreads it when the add runs.
   'relay-adapter-setting-routes.ts': 'caller',

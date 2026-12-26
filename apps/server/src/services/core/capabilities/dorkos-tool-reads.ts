@@ -350,7 +350,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.restart': 'local',
   'extensions.approve_run': 'local',
   'extensions.approve_set': 'local',
-  'extensions.set_project_settings': 'local',
   // Which mini app ids a folder change loaded and put away (DOR-4978).
   'extensions.follow_folder': 'local',
   // Whether a mini app's server half started, never why not (DOR-4978).

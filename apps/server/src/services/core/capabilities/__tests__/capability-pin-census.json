@@ -180,7 +180,6 @@
   "extensions.remove tier=act area=- audience=person mcp=-",
   "extensions.rescan tier=act area=- audience=- mcp=-",
   "extensions.restart tier=act area=- audience=person mcp=-",
-  "extensions.set_project_settings tier=act area=- audience=person mcp=-",
   "extensions.test_extension tier=act area=packages audience=- mcp=in-session,external",
   "feedback.list_mine tier=observe area=- audience=- mcp=-",
   "files.copy tier=act area=- audience=- mcp=-",

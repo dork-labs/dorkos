@@ -779,7 +779,7 @@
   "PUT /api/extensions/{id}/enabled": "extensions.enable_extension",
   "PUT /api/extensions/{id}/forward-agents": "extensions.updateForwardAgents",
   "PUT /api/extensions/{id}/prefs": "extensions.updatePrefs",
-  "PUT /api/extensions/{id}/project-settings": "extensions.set_project_settings",
+  "PUT /api/extensions/{id}/project-settings": "extensions.updateProjectSettings",
   "PUT /api/extensions/{id}/room-access": "extensions.updateRoomAccess",
   "PUT /api/extensions/{id}/rooms/{roomId}/threads/{entryId}/read-cursor": "extensions.updateRoomsThreadsReadCursor",
   "PUT /api/extensions/{id}/run-approval": "extensions.approve_run",

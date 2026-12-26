@@ -266,7 +266,6 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/extensions/:id/data',
       'GET /api/extensions/:id/prefs',
       'PUT /api/extensions/:id/run-approval',
-      'PUT /api/extensions/:id/project-settings',
       'POST /api/extensions/:id/init-server',
     ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
   ),

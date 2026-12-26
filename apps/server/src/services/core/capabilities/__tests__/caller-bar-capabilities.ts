@@ -64,7 +64,6 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'extensions.restart': 'person',
   'extensions.approve_run': 'person',
   'extensions.approve_set': 'person',
-  'extensions.set_project_settings': 'person',
   'program.create': 'person',
   'program.list': 'person',
   'program.update': 'person',

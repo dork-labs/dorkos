@@ -79,7 +79,7 @@ export function conformanceMountMoveSamples(
     'extensions.init_server': { id: 'conformance-ext' },
     'extensions.get_data': { id: 'conformance-ext' },
     'extensions.get_prefs': { id: 'conformance-ext' },
-    // A person's yes and their project settings: behind the person bar, refused before the handler.
+    // A person's yes: behind the person bar, refused before the handler.
     'extensions.approve_run': {
       id: 'conformance-ext',
       path: '/x/conformance-ext',
@@ -96,11 +96,6 @@ export function conformanceMountMoveSamples(
           permissions: { runtime: 'subprocess', net: [], run: [], agents: false },
         },
       ],
-    },
-    'extensions.set_project_settings': {
-      id: 'conformance-ext',
-      project: '/made-up/conformance-project',
-      value: null,
     },
     // Saving a chat folder: HTTP only, so below the mount it refuses, structured.
     'sessions.save_location': { cwd: '/made-up/conformance-project' },
