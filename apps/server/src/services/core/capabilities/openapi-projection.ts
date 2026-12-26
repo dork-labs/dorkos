@@ -149,7 +149,7 @@ function withRequestFactHeaders(
 }
 
 /**
- * The documented responses of a capability's route: its success, and the
+ * The documented responses of a capability's route: each success it may answer, and the
  * dispatcher's standard ones beside it.
  *
  * @param capability - The capability.
@@ -160,11 +160,17 @@ function projectSuccess(
   capability: CapabilityDefinition,
   status: HttpSuccessStatus
 ): RouteConfig['responses'] {
+  const http = capability.surfaces.http;
   const description = `${capability.title} result`;
-  const success =
-    status === 204
-      ? { description }
-      : { description, content: { 'application/json': { schema: capability.output } } };
+  // Its usual status, and each other one its handler may pick (`http.successes`).
+  const successes = Object.fromEntries(
+    [status, ...(http?.successes ?? [])].map((one) => [
+      one,
+      one === 204
+        ? { description }
+        : { description, content: { 'application/json': { schema: capability.output } } },
+    ])
+  );
   // The capability's own refusals, documented beside the standard ones they narrow.
   const own = Object.fromEntries(
     Object.entries(capability.httpErrors ?? {}).map(([code, error]) => [
@@ -176,7 +182,7 @@ function projectSuccess(
     ])
   );
   // A path behind an experiment answers the `/api` 404 while it is off; a declared 404 says more.
-  const experiment = capability.surfaces.http?.experiment;
+  const experiment = http?.experiment;
   const hidden: RouteConfig['responses'] = experiment
     ? {
         404: {
@@ -185,8 +191,17 @@ function projectSuccess(
         },
       }
     : {};
+  // Its own rate limit's answer (`http.rateLimit`); a declared 429 says more.
+  const limited: RouteConfig['responses'] = http?.rateLimit
+    ? {
+        429: {
+          description: `\`rate_limited\`: “${http.rateLimit.detail}”`,
+          content: { [PROBLEM_CONTENT_TYPE]: { schema: ProblemSchema } },
+        },
+      }
+    : {};
   // A 202 success replaces the approval entry: both mean "accepted, not done".
-  return { ...capabilityStandardResponses(), ...hidden, ...own, [status]: success };
+  return { ...capabilityStandardResponses(), ...hidden, ...limited, ...own, ...successes };
 }
 
 /**
