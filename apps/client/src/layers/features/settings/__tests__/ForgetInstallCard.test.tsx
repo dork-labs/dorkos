@@ -89,7 +89,7 @@ describe('ForgetInstallCard', () => {
       const button = await screen.findByRole('button', { name: 'Forget…' });
       expect(button).toHaveAttribute('aria-disabled', 'true');
       expect(button).toHaveAccessibleDescription(
-        'Not available while this computer is linked to a DorkOS account. Its usage data stays until you delete the account (Settings › DorkOS account).'
+        'Not available on a computer that is or was linked to a DorkOS account.'
       );
       // Nothing about the account path shows.
       expect(document.body).not.toHaveTextContent('removed from your account');
