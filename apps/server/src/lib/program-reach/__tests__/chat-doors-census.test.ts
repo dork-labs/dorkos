@@ -74,6 +74,7 @@ const PATHS_LEFT_OPEN: readonly string[] = [
   'operator.update_agent_execution',
   'page.preview',
   'page.publish',
+  'sessions.list',
   'templates.create',
 ];
 
