@@ -2,7 +2,7 @@
  * Types for `blockbuddies/names`, the part of Block Buddies the server calls
  * (DOR-3065). The package ships none of its own; this covers only what is used.
  *
- * @module types/blockbuddies
+ * @module services/mesh/nicknames/blockbuddies-names
  */
 declare module 'blockbuddies/names' {
   /** The name an agent id draws. The same id always draws the same name. */

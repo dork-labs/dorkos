@@ -6,6 +6,10 @@
  *
  * @module services/mesh/nicknames/block-buddy-namer
  */
+// The desktop app and the CLI compile this file too, and only a reference brings the types
+// along: a file that declares an untyped package cannot be imported.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+/// <reference path="./blockbuddies-names.d.ts" />
 import { nicknameForId, normalize, withSuffix } from 'blockbuddies/names';
 import type { NicknameNamer } from '@dorkos/mesh';
 
