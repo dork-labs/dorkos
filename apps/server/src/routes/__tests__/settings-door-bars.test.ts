@@ -83,12 +83,17 @@ describe.each(DOORS)('%s', (id, domain, method, url, routes) => {
     expectParity(who, hand, { hand: rest, rest, invoke });
   });
 
-  it.each(['a verified key, login on', 'a verified key, login off'] as const)(
-    'refuses the command line’s saved key by id, with its own chats: %s',
-    async (kind) => {
+  it.each([
+    ['a verified key, login on', 'own'],
+    ['a verified key, login off', 'own'],
+    ['a verified key, login on', 'all'],
+    ['a verified key, login off', 'all'],
+  ] as const)(
+    'refuses the command line’s saved key by id: %s, reaching %s chats',
+    async (kind, reach) => {
       const who = CALLERS[kind]!;
       const keyId = who.user!.credentialId!;
-      installPrograms([{ id: keyId, row: { reach: 'own' } }], [], keyId);
+      installPrograms([{ id: keyId, row: { reach } }], [], keyId);
       try {
         const { invoke } = await harness.ask(who, id, hand);
         expect(invoke).not.toBe('past the bar');
