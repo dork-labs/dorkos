@@ -157,7 +157,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     managedEventConsent,
     connectorRegistry,
     connectorManagementReviews,
-    connectorReconciliation,
     connectorOperatorQueries,
     catalogLogos,
     connectorAuthenticationFlows,
@@ -231,7 +230,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       ...connectorOwnerBoundary,
     },
     resources: {
-      query: connectorOperatorQueries,
       logos: catalogLogos,
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,

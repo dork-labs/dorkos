@@ -3,7 +3,8 @@
  * The owner's reads of agents' requests and the reconciliation preview are
  * capabilities the mount serves (`services/connectors/owner-requests/owner-request-capabilities.ts`,
  * DOR-4978), and so is applying a reviewed grant change
- * (`services/connectors/reconciliation/apply-capability.ts`).
+ * (`services/connectors/reconciliation/apply-capability.ts`) and a program's read of its own
+ * request (`services/connectors/program-doors/program-door-capabilities.ts`).
  */
 import { Hono, type Context } from 'hono';
 import {
@@ -13,7 +14,7 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { ConnectorGrantExclusionError } from '../services/connectors/access/grant-exclusions.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { resolveReviewProgram, resolveReviewRequester } from '../lib/http/connector-program-bar.js';
+import { resolveReviewRequester } from '../lib/http/connector-program-bar.js';
 import { readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import {
   ConnectorManagementReviewError,
@@ -34,7 +35,6 @@ import {
 } from './connector-problems.js';
 import { CONNECTED_APPS } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
-import { PROGRAM_KEY_ROUTES as KEY } from '../services/connectors/principal/program-key-routes.js';
 import {
   migrationHealthGate,
   resolveConnectorOperator,
@@ -111,17 +111,6 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
           : review,
         201
       );
-    } catch (error) {
-      return managementErrorResponse(c, error);
-    }
-  });
-
-  router.on(KEY.programReview.method, KEY.programReview.path, async (c) => {
-    const outcome = resolveReviewProgram(honoRequestFacts(c), deps);
-    if (!outcome.ok) return sendProblem(c, outcome.problem);
-    const requester = outcome.caller;
-    try {
-      return c.json(deps.reviews.getProgramStatus(requester, c.req.param('reviewRequestId')));
     } catch (error) {
       return managementErrorResponse(c, error);
     }

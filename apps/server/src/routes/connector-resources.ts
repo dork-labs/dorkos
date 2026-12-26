@@ -1,5 +1,5 @@
 /**
- * Provider-neutral Connections catalog, owner resources, and durable authentication routes.
+ * App logos, owner resources, and durable authentication routes for Connections.
  *
  * Seeing what disconnecting an account touches, renaming one and removing one
  * are capabilities the mount serves behind the account-decision bar
@@ -10,13 +10,10 @@
  * (`services/connectors/owner-lists/`, DOR-4982), turning one app on or off
  * for one chat (`services/connectors/owner-access/`), and what an app lets
  * agents do (`services/connectors/owner-requests/owner-request-capabilities.ts`).
+ * The app catalog is one too (`services/connectors/catalog/catalog-capability.ts`).
  */
 import { Hono, type Context } from 'hono';
-import { z, ZodError } from 'zod';
-import {
-  CONNECTOR_AUTH_SETUP_HEADER,
-  CONNECTOR_AUTH_SETUP_VERSION,
-} from '@dorkos/shared/connector-provider';
+import { ZodError } from 'zod';
 import { ConnectionIdSchema } from '@dorkos/shared/connector-schemas';
 import {
   ConnectorAuthenticationFlowCreateRequestSchema,
@@ -24,7 +21,6 @@ import {
 } from '@dorkos/shared/connector-resource-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { readQuery } from '../http/request-query.js';
 import {
   requestAbortSignal,
   resolveConnectorOperator,
@@ -38,10 +34,7 @@ import {
   ConnectorLifecycleError,
   type ConnectorLifecycleService,
 } from '../services/connectors/resources/lifecycle-service.js';
-import {
-  ConnectorOperatorQueryError,
-  type ConnectorOperatorQueryService,
-} from '../services/connectors/resources/operator-query-service.js';
+import { ConnectorOperatorQueryError } from '../services/connectors/resources/operator-query-service.js';
 import type { CatalogLogoService } from '../services/connectors/resources/catalog-logos.js';
 import { resolveConnectReturnTo } from '../services/connectors/resources/connect-return-to.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
@@ -56,18 +49,8 @@ import {
 import { CONNECTED_APPS } from './connector-step-up.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 
-const CatalogQuerySchema = z
-  .object({
-    q: z.string().max(200).optional(),
-    cursor: z.string().min(1).max(500).optional(),
-    limit: z.coerce.number().int().min(1).max(100).optional(),
-  })
-  .strict();
-
 /** Dependencies for the canonical provider-neutral Connections resource boundary. */
 export interface ConnectorResourcesRouterDeps extends ConnectorOwnerBoundaryDeps {
-  /** Account-free catalog and owner-scoped resource reads. */
-  readonly query: Pick<ConnectorOperatorQueryService, 'catalog'>;
   /** App logos, fetched once from the service's logo host and served from this server. */
   readonly logos: Pick<CatalogLogoService, 'get'>;
   /** Restart-safe provider authentication flows. */
@@ -134,31 +117,7 @@ export function createConnectorResourcesRoutes(deps: ConnectorResourcesRouterDep
   const returnTo = (raw: string | undefined) => resolveConnectReturnTo(raw, servedOrigins());
   const owner = (c: Context<ApiEnv>) => resolveConnectorOperator(c, deps);
 
-  router.get('/catalog', async (c) => {
-    try {
-      const query = CatalogQuerySchema.parse(readQuery(c));
-      // Set before the catalog is read, so a failed read answers with them too.
-      // `Origin` first: the chain varies every answer on it (`http/api-chain.ts`).
-      c.header('Vary', `Origin, ${CONNECTOR_AUTH_SETUP_HEADER}`);
-      c.header('Cache-Control', 'private, no-store');
-      return c.json(
-        await withSignal(c, (signal) =>
-          deps.query.catalog({
-            includeAuthenticationSetup:
-              c.req.header(CONNECTOR_AUTH_SETUP_HEADER) === CONNECTOR_AUTH_SETUP_VERSION,
-            ...(query.q !== undefined && { query: query.q }),
-            ...(query.cursor !== undefined && { cursor: query.cursor }),
-            ...(query.limit !== undefined && { limit: query.limit }),
-            signal,
-          })
-        )
-      );
-    } catch (error) {
-      return resourceErrorResponse(c, error);
-    }
-  });
-
-  // Same account-free posture as the catalog it belongs to: a logo says only
+  // Same account-free posture as the catalog it belongs to (`connectors.list_catalog`): a logo says only
   // which apps exist. The bytes come from the service's own logo host, so they
   // are served as inert images: never sniffed, and an SVG can run no script.
   router.get('/catalog/logos/:serviceSlug', async (c) => {
