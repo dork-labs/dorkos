@@ -170,8 +170,20 @@ async function digestOf(file: string): Promise<string | undefined> {
   return contentDigest(file, stat);
 }
 
-/** Walk one watched part, adding each file under it to `into`. */
-async function walk(home: string, rel: string, into: OwnFolderSnapshot): Promise<void> {
+/** Whether a digest is one {@link contentDigest} gives, so the entry was a regular file. */
+const isFileDigest = (digest: string): boolean => /^(?:[0-9a-f]{64}$|big:)/.test(digest);
+
+/**
+ * Walk one watched part, adding each file under it to `into`. `runtimeFile` is left out while it is
+ * a regular file. A link there is hashed like any other, and anything else is noted by itself, since
+ * an empty folder has no file under it to show it is there.
+ */
+async function walk(
+  home: string,
+  rel: string,
+  into: OwnFolderSnapshot,
+  runtimeFile?: string
+): Promise<void> {
   if (into.size >= MAX_FILES) return;
   const full = path.join(home, rel);
   let stat;
@@ -179,6 +191,10 @@ async function walk(home: string, rel: string, into: OwnFolderSnapshot): Promise
     stat = await lstat(full);
   } catch {
     return; // Not there: nothing to hash.
+  }
+  if (rel === runtimeFile) {
+    if (stat.isFile()) return;
+    if (!stat.isSymbolicLink()) into.set(rel, 'not-a-file');
   }
   if (!stat.isDirectory()) {
     try {
@@ -196,7 +212,7 @@ async function walk(home: string, rel: string, into: OwnFolderSnapshot): Promise
     into.set(rel, 'unreadable');
     return;
   }
-  for (const name of names) await walk(home, path.join(rel, name), into);
+  for (const name of names) await walk(home, path.join(rel, name), into, runtimeFile);
 }
 
 /**
@@ -205,13 +221,15 @@ async function walk(home: string, rel: string, into: OwnFolderSnapshot): Promise
  * @internal Exported for snapshot tests.
  * @param home - The agent home.
  * @param parts - Fixed setup names relative to this home, supplied by the runtime.
+ * @param runtimeFile - The one path the runtime writes itself, left out while it is a regular file.
  */
 export async function snapshotOwnFolder(
   home: string,
-  parts: readonly string[]
+  parts: readonly string[],
+  runtimeFile?: string
 ): Promise<OwnFolderSnapshot> {
   const snapshot: OwnFolderSnapshot = new Map();
-  for (const part of parts) await walk(home, part, snapshot);
+  for (const part of parts) await walk(home, part, snapshot, runtimeFile);
   return snapshot;
 }
 
@@ -402,8 +420,12 @@ export async function savedLooks(parts: readonly string[]): Promise<LookOwner[]>
   return found;
 }
 
-/** The look to compare with: this run's, or the one an earlier run saved. */
-async function lastLookAt(key: string): Promise<LastLook | undefined> {
+/**
+ * The look to compare with: this run's, or the one an earlier run saved. A saved look from before
+ * `runtimeFile` was left out may hold it; it is dropped here only where its digest says it was a
+ * regular file, so a saved link, folder or unreadable entry still counts.
+ */
+async function lastLookAt(key: string, runtimeFile?: string): Promise<LastLook | undefined> {
   const remembered = lastSeen.get(key);
   if (remembered) return remembered;
   const saved = await readSavedLook(lookFile(key));
@@ -411,7 +433,9 @@ async function lastLookAt(key: string): Promise<LastLook | undefined> {
   const { home, agentName, sessionId, files } = saved;
   return {
     look: 0,
-    snapshot: new Map(files),
+    snapshot: new Map(
+      files.filter(([file, digest]) => file !== runtimeFile || !isFileDigest(digest))
+    ),
     owner: { home, agentName, sessionId },
     onDisk: true,
     ...(savedThisRun.has(key) ? {} : { fromEarlierRun: true }),
@@ -452,20 +476,23 @@ function findingOf(
  * @param when - When the look is taken. At startup it does nothing where this run already looked:
  *   its `owner` is the earlier run's, and a change is for the chat that looked since to find.
  * @param record - Saves what the look found and answers whether it was saved.
+ * @param runtimeFile - The one path, relative to the home, that the runtime writes itself. It is
+ *   left out of both looks while it is a regular file; a link or a folder there still counts.
  */
 export async function observeOwnFolder(
   owner: LookOwner,
   parts: readonly string[],
   when: LookTime,
-  record: (found: LookFinding) => Promise<boolean>
+  record: (found: LookFinding) => Promise<boolean>,
+  runtimeFile?: string
 ): Promise<void> {
   const look = (looks += 1);
   const { home } = owner;
   const resolved = await realpath(home).catch(() => path.resolve(home));
   const key = keyOf(resolved, parts);
-  const now = await snapshotOwnFolder(resolved, parts);
+  const now = await snapshotOwnFolder(resolved, parts, runtimeFile);
   const save = (saving.get(key) ?? Promise.resolve()).then(async () => {
-    const before = await lastLookAt(key);
+    const before = await lastLookAt(key, runtimeFile);
     // A look that started later was remembered first: this one is out of date.
     if (before && before.look > look) return;
     // Asked here, in the save's turn, so a launch that looked meanwhile is seen.
