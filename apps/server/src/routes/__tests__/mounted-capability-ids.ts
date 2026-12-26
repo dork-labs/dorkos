@@ -385,7 +385,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'sessions.get',
   'sessions.list_recent',
   'sessions.get_continue_options',
-  'sessions.save_location',
   'cloud.link_summary',
   'cloud.plan',
   'cloud.usage',
@@ -462,4 +461,5 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'feedback.list_mine',
   'workbench.check_port',
   'terminal.close',
+  'sessions.save_location',
 ];
