@@ -132,10 +132,7 @@ import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
 import { createTerminalRoutes } from '../routes/terminal.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import { gateCommunityConnections, gateRemoteCommunities } from '../middleware/spaces-enabled.js';
-import {
-  createUnclaimedChatsRoutes,
-  type UnclaimedChatsRouterDeps,
-} from '../routes/unclaimed-chats.js';
+import type { ClaimFeedRouteDeps } from '../services/relay/claim-feed/claim-feed-capabilities.js';
 import { createTestControlRoutes, type TestControlDeps } from '../routes/test-control.js';
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
 import tunnelRoutes from '../routes/tunnel.js';
@@ -299,7 +296,7 @@ export interface ComposedGroupDeps {
    * {@link ComposedGroupDeps.relay}, and only when the binding subsystem came
    * up with its store.
    */
-  unclaimedChats?: UnclaimedChatsRouterDeps;
+  unclaimedChats?: ClaimFeedRouteDeps;
 }
 
 /** What the moved route groups read from the running server, handed over by `index.ts`. */
@@ -537,13 +534,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/capabilities', createCapabilitiesInvokeRoutes(deps.capabilities, ports));
   }
   app.route('/api', createApiDocsRoutes());
-  if (deps.relay) {
-    app.route('/api/relay', createRelayRoutes(deps.relay));
-    // Its own paths only, none of which the Relay routes register.
-    if (deps.unclaimedChats) {
-      app.route('/api/relay/unclaimed-chats', createUnclaimedChatsRoutes(deps.unclaimedChats));
-    }
-  }
+  if (deps.relay) app.route('/api/relay', createRelayRoutes(deps.relay));
   // A hub's owner chatting with their linked computers; the `/api` 404 elsewhere.
   app.route('/api/hub/computers', createHubComputerRoutes());
   // A computer linking with its owner's code, or re-keying; the `/api` 404 elsewhere.

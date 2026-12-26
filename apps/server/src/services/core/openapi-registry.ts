@@ -84,11 +84,8 @@ import {
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
   RelaySendMessageRequestSchema,
-  InboxQuerySchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
-  ClaimUnclaimedChatRequestSchema,
-  ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
 import {
   HarnessAdoptBodySchema,
@@ -101,7 +98,6 @@ import {
   AddRoomMemberRequestSchema,
   AuthorRefSchema,
   CreateRoomRequestSchema,
-  MergeRoomRepoRequestSchema,
   PostThreadReplyRequestSchema,
   PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
@@ -112,7 +108,6 @@ import {
   CanvasEditingRequestSchema,
   CanvasViewingRequestSchema,
   CanvasEditingResponseSchema,
-  CanvasThreadResponseSchema,
   FollowRoomMemberRequestSchema,
   PublishRoomViewRequestSchema,
   PublishRoomViewResponseSchema,
@@ -126,7 +121,6 @@ import {
   UpdateRoomRequestSchema,
 } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
-import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
   RoomFileChangeResponseSchema,
   RoomFileConflictResponseSchema,
@@ -1544,68 +1538,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/relay/endpoints/{subject}',
-  tags: ['Relay'],
-  summary: 'Unregister an endpoint',
-  request: {
-    params: z.object({ subject: z.string() }),
-  },
-  responses: {
-    200: {
-      description: 'Endpoint removed',
-      content: {
-        'application/json': { schema: z.object({ success: z.boolean() }) },
-      },
-    },
-    404: problemResponse('Endpoint not found'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/endpoints/{subject}/inbox',
-  tags: ['Relay'],
-  summary: 'Read inbox for an endpoint',
-  description:
-    'Defaults to `pending` messages only, so budget-rejected `failed` messages never surface ' +
-    'next to deliverables unless a caller explicitly opts in via `?status=`.',
-  request: {
-    params: z.object({ subject: z.string() }),
-    query: InboxQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'Inbox messages with cursor',
-      content: {
-        'application/json': {
-          schema: z.object({
-            messages: z.array(
-              z.object({
-                id: z.string(),
-                subject: z.string(),
-                endpointHash: z.string(),
-                status: z.enum(['pending', 'delivered', 'failed']),
-                createdAt: z.string(),
-                expiresAt: z.string().nullable(),
-                sender: z.string().nullable().optional(),
-                payload: z
-                  .unknown()
-                  .describe(
-                    'Envelope payload read from Maildir; null once the message is acknowledged'
-                  ),
-              })
-            ),
-            nextCursor: z.string().optional(),
-          }),
-        },
-      },
-    },
-    404: problemResponse('Endpoint not found'),
-  },
-});
-
 // --- Mesh ---
 
 registry.registerPath({
@@ -2753,37 +2685,6 @@ registry.registerPath({
 // --- Adding, changing, widening and moving a chat route are capabilities on the mount
 // (`services/relay/chat-routes/`, A1 ruling R6). ---
 
-// --- Unclaimed chats — claiming one (connection-scoping spec §Part 3). The list and
-// Ignore, Block and Leave are capabilities (`services/relay/claim-feed/`, DOR-4978). ---
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/binding',
-  operationId: 'relay.claim_chat',
-  tags: ['Relay'],
-  summary: 'Claim an unclaimed chat onto an agent',
-  description:
-    'Creates a binding through the same uniqueness-checked path a manual binding create ' +
-    'uses — a race against a manually created binding for the same chat 409s identically. ' +
-    '`bridge: true` is the claim card\'s primary action, "Answer in a channel": claim, ' +
-    'binding, and bridge in one call through the same lifecycle "Bridge to a channel" uses. ' +
-    'The claim always succeeds when the response is 201; a failed bridge step is reported as ' +
-    '`bridgeError` rather than failing the claim.',
-  request: {
-    params: z.object({ id: z.string() }),
-    body: { content: { 'application/json': { schema: ClaimUnclaimedChatRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The binding created from this claim, optionally bridged',
-      content: { 'application/json': { schema: ClaimUnclaimedChatResponseSchema } },
-    },
-    400: problemResponse('Unknown agent'),
-    404: problemResponse('Unknown unclaimed chat'),
-    409: problemResponse('The chat was bound by something else in the meantime'),
-  },
-});
-
 // --- Approvals (spec `agent-trust` §3.3) ---
 
 registerApprovalsOpenApi(registry);
@@ -3483,58 +3384,6 @@ registry.registerPath({
   },
 });
 
-/**
- * What a completed merge answers.
- *
- * **Derived from `@dorkos/shared/room-repo` rather than restated here**, so a
- * field added in shared flows through. **Rebuilt from `.shape` rather than
- * annotated in place**: `.openapi()` is a method this package teaches `zod`,
- * and the shared schemas reach the server through `packages/shared/dist`,
- * which vitest loads with its own `zod` instance, so calling `.openapi()` on
- * an imported schema throws there. Re-wrapping the shape keeps the anti-drift
- * property whole while the annotated object is one this module made.
- */
-const RoomMergeResultSchema = z
-  .object(SharedRoomMergeResultSchema.shape)
-  .openapi('RoomMergeResult');
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/repo/merge',
-  tags: ['Rooms'],
-  summary: 'Bring an agent’s work into the room',
-  description:
-    'Merges an agent’s branch into the room’s `main`, in the room’s own checkout, and posts one line in the room saying what landed. Merges into one room run **one at a time**: a second caller waits its turn, and is refused 429 `merge_in_flight` only if the wait runs out. Every other refusal is a 409 and says which: `conflict` (the working copy has changes nobody committed), `conflict` (the room has moved on — sync in your own copy first; the message says how far), `conflict`, `conflict` (a shortcut pointing outside the room’s files), `file_too_large`, `repo_cap_exceeded`, `main_checkout_dirty` (something outside DorkOS wrote in the room’s own copy), `conflict` (nothing was changed). Nothing here can rewrite history: there is no force, no reset and no push on this surface or under it. Naming a `worktree` merges somebody else’s working copy and is owner-only (403 `operator_only`); an agent omits it and merges its own.',
-  request: {
-    params: RoomIdParams,
-    body: {
-      content: { 'application/json': { schema: MergeRoomRepoRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The work is on the room’s `main`, and the room has been told once',
-      content: { 'application/json': { schema: RoomMergeResultSchema } },
-    },
-    400: problemResponse('The request did not carry a summary anybody could read'),
-    401: roomAgentUnverified,
-    403: problemResponse('Only the owner may merge somebody else’s working copy (`operator_only`)'),
-    404: roomNotFound,
-    409: problemResponse('The merge was refused; `code` says which of the reasons above it was'),
-    429: {
-      ...problemResponse(
-        'Another merge held the room’s queue and the wait ran out, or the queue was already full when this call arrived — both `merge_in_flight`, with a message saying which. `Retry-After` carries the room’s own queue wait in seconds, so a client does not have to guess a backoff.'
-      ),
-      headers: {
-        'Retry-After': {
-          description: 'Seconds to wait before merging again.',
-          schema: { type: 'integer' },
-        },
-      },
-    },
-  },
-});
-
 registry.registerPath({
   method: 'get',
   path: '/api/rooms/{id}/files/raw',
@@ -3865,29 +3714,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     404: canvasDocumentNotFound,
     409: problemResponse('The room is archived, or somebody else already holds this lock'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/canvas/{documentId}/thread',
-  tags: ['Rooms'],
-  summary: 'Open a canvas document’s discussion, or re-open it',
-  description:
-    'The first call posts one message from the room naming the document and records which message heads the discussion; every call after that hands back the discussion that is already there and posts nothing. So two people pressing "Discuss" at the same moment — or the same person pressing it next week, on another device — all end up in one conversation. It wakes nobody: the message addresses no one and starts no agent’s turn, exactly as putting the document on the table did. Replies are ordinary thread replies.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    200: {
-      description: 'The discussion was already open',
-      content: { 'application/json': { schema: CanvasThreadResponseSchema } },
-    },
-    201: {
-      description: 'The discussion was opened by this call',
-      content: { 'application/json': { schema: CanvasThreadResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
-    409: problemResponse('The room is archived'),
   },
 });
 

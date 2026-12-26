@@ -1,8 +1,6 @@
 /**
- * Relay message bus routes — send messages, a delivery receipt, an address's
- * inbox and its removal, and external adapter management. The message reads,
- * mailboxes, dead letters, metrics and traces are capabilities the mount serves
- * (`services/relay/bus-doors/`, DOR-4978).
+ * Sending a message on the Relay bus, and reading its delivery receipt. Everything else
+ * under `/api/relay` is a capability the mount serves (`services/relay/bus-doors/`, DOR-4978).
  *
  * @module routes/relay
  */
@@ -11,12 +9,10 @@ import type { AgentSessionStoreLike } from '@dorkos/relay';
 import { extractSessionIdFromSubject } from '@dorkos/relay';
 import {
   RelaySendMessageRequestSchema,
-  InboxQuerySchema,
   reachesServerDestination,
 } from '@dorkos/shared/relay-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { readQuery } from '../http/request-query.js';
 import type { TraceStore } from '../services/relay/trace-store.js';
 import { isServerOnlyPrincipal } from '../services/relay/initiate-consent.js';
 import { honoRequestFacts } from '../http/request-facts.js';
@@ -24,8 +20,6 @@ import {
   isFromNetwork,
   NETWORK_ACTION_REFUSAL,
 } from '../services/core/auth/sessions/network-level.js';
-import { createAdapterRoutes } from './relay-adapters.js';
-import { logger } from '../lib/logger.js';
 import {
   createReceiptStatusHandler,
   publishRelayMessage,
@@ -65,22 +59,16 @@ export interface RelayRouteDeps extends RelayPublishDeps {
 /** Why a message addressed to a room's own conversation is refused. */
 const ROOM_SESSION_REFUSAL = 'That conversation belongs to a room. Post in the room instead.';
 
-/** A mailbox address that names no mailbox. */
-const ENDPOINT_NOT_FOUND = 'That address has no mailbox.';
-
 /** Why a message to, or a reply address at, a server-owned destination is refused. */
 const RESERVED_SUBJECT_REFUSAL = 'DorkOS keeps that address for itself. Send somewhere else.';
 
 /**
- * The Relay routes, mounted at `/api/relay`: sending a message, its receipt, an
- * address's inbox and removal, plus the connection routes when an adapter
- * manager is handed over.
+ * The Relay routes that stay by hand, mounted at `/api/relay`: sending a message, and its receipt.
  *
  * @param deps - The bus, and the optional adapter manager, traces and activity feed.
  * @returns The routes.
  */
 export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
-  const { relayCore, adapterManager } = deps;
   const router = new Hono<ApiEnv>();
 
   // POST /messages — Send a message
@@ -156,40 +144,16 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     return publishRelayMessage(c, deps, { ...result.data, ...sent });
   });
 
-  router.get('/messages/:messageId/status', createReceiptStatusHandler(relayCore));
+  router.get('/messages/:messageId/status', createReceiptStatusHandler(deps.relayCore));
 
-  // GET /endpoints/:subject/inbox — Read inbox. The subject takes every
-  // remaining segment but the last, as dots and slashes alike may sit in it.
-  router.get('/endpoints/:subject{.+}/inbox', async (c) => {
-    const result = InboxQuerySchema.safeParse(readQuery(c));
-    if (!result.success) return validationProblem(c, result.error);
-    try {
-      const messages = await relayCore.readInbox(c.req.param('subject'), result.data);
-      return c.json(messages);
-    } catch (err) {
-      if ((err as Error & { code?: string })?.code === 'ENDPOINT_NOT_FOUND') {
-        return problem(c, 'not_found', { detail: ENDPOINT_NOT_FOUND });
-      }
-      logger.error('[relay] GET /endpoints/:subject/inbox failed', { err });
-      return problem(c, 'internal_error', { detail: 'Couldn’t read that inbox. Try again.' });
-    }
-  });
-
-  // DELETE /endpoints/:subject — Unregister endpoint (the subject takes every
-  // remaining segment)
-  router.delete('/endpoints/:subject{.+}', async (c) => {
-    const removed = await relayCore.unregisterEndpoint(c.req.param('subject'));
-    if (!removed) return problem(c, 'not_found', { detail: ENDPOINT_NOT_FOUND });
-    return c.json({ success: true });
-  });
+  // An address's inbox and removing its mailbox are capabilities on the mount
+  // (`services/relay/bus-doors/relay-address-doors.ts`, DOR-4978).
 
   // DELETE /dead-letters is `relay.remove_dead_letters` on the capability mount, behind the
   // account-owner bar (`services/relay/bus-doors/relay-dead-letter-removal.ts`, DOR-4978).
 
-  // --- Adapter Management Routes ---
-  if (adapterManager) {
-    router.route('/', createAdapterRoutes({ adapterManager }));
-  }
+  // Every chat connection and chat route path is a capability too (`services/relay/bus-doors/`,
+  // `setup-reads/`, `chat-routes/` and `agent-tools/`).
 
   return router;
 }

@@ -30,9 +30,9 @@
  * (`routes/relay-prechecks.ts`).
  *
  * Removing a group of dead letters is `relay.remove_dead_letters`, behind the
- * account-owner bar (`relay-dead-letter-removal.ts`). Sending a message, a
- * delivery receipt and the mailbox paths that take a whole address stay by hand
- * (`routes/relay.ts`).
+ * account-owner bar (`relay-dead-letter-removal.ts`). One mailbox by its whole address, and
+ * testing a chat route, are in `relay-address-doors.ts`. Sending a message and a delivery
+ * receipt stay by hand (`routes/relay.ts`).
  *
  * @module services/relay/bus-doors/relay-bus-capabilities
  */
@@ -53,6 +53,8 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import { logger } from '../../../lib/logger.js';
+import { claimChatDomain } from '../claim-feed/claim-chat.js';
+import { RELAY_ADDRESS_DOORS } from './relay-address-doors.js';
 import { listExchanges } from './relay-exchanges.js';
 import { removeDeadLettersCapability } from './relay-dead-letter-removal.js';
 import { relayConnectionDoorsDomain } from './relay-connection-doors.js';
@@ -341,14 +343,17 @@ const relayBusDomain: CapabilityDomain = {
     removeDeadLettersCapability,
     getBusMetricsCapability,
     getDeliveryMetricsCapability,
+    ...RELAY_ADDRESS_DOORS,
   ],
 };
 
 /**
- * Both domains, composed on every server: while Relay or its chat-connection manager is
+ * The message and connection doors and the claim (`claim-feed/claim-chat.ts`), composed on every
+ * server: while Relay or its chat-connection manager is
  * not running, each path's precheck answers the `/api` 404 first (`routes/relay-prechecks.ts`).
  */
 export const RELAY_BUS_DOMAINS: readonly CapabilityDomain[] = [
   relayBusDomain,
   relayConnectionDoorsDomain,
+  claimChatDomain,
 ];

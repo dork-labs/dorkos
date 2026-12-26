@@ -1,8 +1,9 @@
 /**
  * A room's own files (spec `project-rooms`, spec `agent-home-desk` §7.1): giving
  * a room files, reading its `main`, a person changing them (a save, an upload,
- * a move, a delete, keeping an attachment), dealing with changes DorkOS did not
- * make, and merging an agent's work.
+ * a move, a delete, keeping an attachment) and dealing with changes DorkOS did
+ * not make. Merging an agent's work is `rooms.merge_work` on the capability mount
+ * (`services/rooms/doors/room-merge-door.ts`).
  *
  * Mounted by `routes/rooms.ts`, so every path here starts at the room. Every
  * route asks who is calling first, through {@link roomRoute}. Listing a folder
@@ -27,23 +28,17 @@ import {
   type RoomFileConflict,
 } from '@dorkos/shared/room-files';
 import { RoomMainRepairRequestSchema } from '@dorkos/shared/room-repo';
-import { MergeRoomRepoRequestSchema } from '@dorkos/shared/room-schemas';
 import {
   getAttachmentRowStore,
   getRoomAttachmentStore,
   getRoomFileEditor,
   getRoomFilesService,
-  getRoomMergeService,
   getRoomRepoService,
   getRoomService,
   RoomError,
 } from '../services/rooms/index.js';
 import { announceFilesSetUp } from '../services/rooms/repo/room-setup-capability.js';
-import {
-  readRoomRepoConfig,
-  ROOM_REPO_EXISTS_CODE,
-  type RoomFileActor,
-} from '../services/rooms/repo/index.js';
+import { ROOM_REPO_EXISTS_CODE, type RoomFileActor } from '../services/rooms/repo/index.js';
 import { InvalidRoomAttachmentIdError } from '../services/rooms/attachments/room-attachment-store.js';
 import { describeBytes } from '../services/rooms/repo/room-file-ops.js';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -467,44 +462,6 @@ router.post('/:id/repo/main/repair', (c) =>
     const body = parseOrRefuse(c, RoomMainRepairRequestSchema, readJsonBody(c));
     if (body instanceof Response) return body;
     return c.json(await getRoomRepoService().repairMainCheckout(c.req.param('id'), viewer, body));
-  })
-);
-
-/**
- * POST /:id/repo/merge — bring an agent's work into the room's `main`
- * (spec §3.6).
- *
- * The HTTP half of `merge_to_room_main`, over the same service and therefore the
- * same queue, the same refusals and the same one merge entry. It exists because
- * the tool cannot serve the person: spec §5 Q2 puts the OWNER on the list of who
- * may merge, and the owner has no branch of their own — so they name one
- * (`worktree`), which is refused `OPERATOR_ONLY` for anybody else.
- *
- * Every refusal is a 409 except `MERGE_IN_FLIGHT`, which is the canonical 429:
- * the caller waited its turn in the room's merge queue and the room is still
- * busy, so asking again is genuinely the remedy.
- */
-router.post('/:id/repo/merge', (c) =>
-  roomRoute(c, 'POST /:id/repo/merge', async (caller) => {
-    try {
-      const viewer = caller.viewer();
-      const body = parseOrRefuse(c, MergeRoomRepoRequestSchema, readJsonBody(c));
-      if (body instanceof Response) return body;
-      const result = await getRoomMergeService().merge(c.req.param('id'), viewer, {
-        summary: body.summary,
-        ...(body.worktree !== undefined ? { worktree: body.worktree } : {}),
-      });
-      return c.json(result, 200);
-    } catch (err) {
-      // A 429 that says "come back" without saying when is a client's own guess
-      // about a backoff. The room's merge queue has a real number for it, so it
-      // is sent: the wait the NEXT caller would get, rounded up to the second
-      // the header is allowed to carry.
-      if (err instanceof RoomError && err.code === 'MERGE_IN_FLIGHT') {
-        c.header('Retry-After', String(Math.ceil(readRoomRepoConfig().mergeQueueWaitMs / 1000)));
-      }
-      throw err;
-    }
   })
 );
 

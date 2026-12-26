@@ -11,12 +11,14 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BindingStore } from '../../services/relay/binding-store.js';
 import { UnclaimedChatStore } from '../../services/relay/unclaimed-chat-store.js';
-import { createUnclaimedChatsRoutes } from '../unclaimed-chats.js';
+import { claimChatDomain } from '../../services/relay/claim-feed/claim-chat.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../services/relay/agent-tools/relay-message-capabilities.js';
-import type { CapabilityDeps } from '../../services/core/capabilities/index.js';
+import { composeRegistry, type CapabilityDeps } from '../../services/core/capabilities/index.js';
+import { noopLogger } from '@dorkos/shared/logger';
 
 const WIDEN = '/api/relay/bindings/widenings';
 
@@ -262,10 +264,14 @@ describe('claiming a chat', () => {
   let chats: UnclaimedChatStore;
   const owner = frontDoorStepUpHarness(() => {
     chats = new UnclaimedChatStore(owner.db());
+    const deps = { claimChatDeps: { store: chats, bindingStore: bindings } };
     return [
+      capabilityGroup(claimChatDomain, deps),
       {
-        path: '/api/relay/unclaimed-chats',
-        routes: createUnclaimedChatsRoutes({ store: chats, bindingStore: bindings }),
+        path: '/api/capabilities',
+        routes: createCapabilitiesInvokeRoutes(
+          composeRegistry([claimChatDomain], { logger: noopLogger, ...deps })
+        ),
       },
     ];
   });
@@ -293,5 +299,66 @@ describe('claiming a chat', () => {
       .send({ agentId: 'agent-a' });
     expect(plain.body.heldActionId).toBeUndefined();
     expect(bindings.getAll()).toHaveLength(2);
+  });
+
+  const LOOSE = { agentId: 'agent-a', permissionMode: 'bypassPermissions' };
+  const doors = [
+    ['its own path', (id: string) => [`/api/relay/unclaimed-chats/${id}/binding`, LOOSE] as const],
+    [
+      '/invoke',
+      (id: string) => ['/api/capabilities/relay.claim_chat/invoke', { id, ...LOOSE }] as const,
+    ],
+  ] as const;
+
+  it.each(doors)('holds a looser claim on %s before it looks the chat up', async (_l, door) => {
+    const [url, body] = door('no-such-chat');
+    const held = await owner.call('post', url, 'own-tunnel').send(body);
+    expect(held.status).toBe(428);
+    // The chat is looked up when the confirmed claim runs.
+    expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body).toMatchObject({
+      status: 404,
+    });
+  });
+
+  it.each(doors)('refuses an agent a looser claim on %s, with no confirm', async (_l, door) => {
+    const before = bindings.getAll().length;
+    const chat = chats.recordSighting({ adapterId: 'tg', chatId: '333', chatKind: 'dm' }).chat;
+    const [url, body] = door(chat.id);
+    const res = await owner
+      .call('post', url, 'own-tunnel')
+      .set('X-DorkOS-Agent', 'made-up-unknown-token')
+      .send(body);
+    expect(res.status).toBe(403);
+    expect(res.body.heldActionId).toBeUndefined();
+    expect(bindings.getAll()).toHaveLength(before);
+  });
+
+  it('lets an agent claim at the default mode on both doors', async () => {
+    for (const [chatId, door] of [
+      ['555', (id: string) => [`/api/relay/unclaimed-chats/${id}/binding`, {}] as const],
+      ['666', (id: string) => ['/api/capabilities/relay.claim_chat/invoke', { id }] as const],
+    ] as const) {
+      const chat = chats.recordSighting({ adapterId: 'tg', chatId, chatKind: 'dm' }).chat;
+      const [url, named] = door(chat.id);
+      const res = await owner
+        .call('post', url, 'own-tunnel')
+        .set('X-DorkOS-Agent', 'made-up-unknown-token')
+        .send({ ...named, agentId: 'agent-a' });
+      expect(res.body.binding).toMatchObject({ chatId, agentId: 'agent-a' });
+      expect(chats.getById(chat.id)?.status).toBe('claimed');
+    }
+  });
+
+  it('refuses a claim from the network on its own path and on /invoke', async () => {
+    const chat = chats.recordSighting({ adapterId: 'tg', chatId: '444', chatKind: 'dm' }).chat;
+    for (const [url, body] of [
+      [`/api/relay/unclaimed-chats/${chat.id}/binding`, { agentId: 'agent-a' }],
+      ['/api/capabilities/relay.claim_chat/invoke', { id: chat.id, agentId: 'agent-a' }],
+    ] as const) {
+      const res = await owner.call('post', url, 'lan').send(body);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('not_from_network');
+    }
+    expect(chats.getById(chat.id)?.status).toBe('pending');
   });
 });

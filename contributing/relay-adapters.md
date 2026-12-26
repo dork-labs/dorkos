@@ -1125,7 +1125,7 @@ Agent responses published back to `relay.human.*` subjects are detected by check
 
 ### Binding HTTP API
 
-Binding endpoints are mounted under `/api/relay`. Reads, delete and the test probe are in `apps/server/src/routes/relay-adapters.ts`; create, move and update are in `apps/server/src/routes/relay-binding-step-up.ts`, because a write that raises what a chat connection may do (a looser permission mode, starting chats, un-pausing, bridging, a wider or different target) waits for the owner to confirm it is them (DOR-4355). The reverse of each stays immediate. Relay is on by default; `DORKOS_RELAY_ENABLED=false` turns it off. When the binding subsystem is not initialized, these endpoints answer 503.
+Binding endpoints are mounted under `/api/relay`. All of them are capabilities (`apps/server/src/services/relay/chat-routes/` and `setup-reads/`): the test probe is `relay.test_binding` (`services/relay/bus-doors/relay-address-doors.ts`), and claiming a chat is `services/relay/claim-feed/claim-chat.ts`. A write that raises what a chat connection may do (a looser permission mode, starting chats, un-pausing, bridging, a wider or different target) waits for the owner to confirm it is them (DOR-4355). The reverse of each stays immediate. Relay is on by default; `DORKOS_RELAY_ENABLED=false` turns it off. When the binding subsystem is not initialized, these endpoints answer 503.
 
 | Method   | Path                            | Description                                                  |
 | -------- | ------------------------------- | ------------------------------------------------------------ |

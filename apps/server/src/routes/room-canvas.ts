@@ -5,7 +5,8 @@
  * `rooms.read_canvas_document` and `rooms.read_canvas_diff` on the capability
  * mount (DOR-4978, `services/rooms/doors/room-canvas-read-doors.ts`), and
  * putting a reviewed file back is `rooms.update_canvas_diff` on the review's
- * own path (`room-canvas-diff-write-door.ts`).
+ * own path (`room-canvas-diff-write-door.ts`). Opening a document's discussion is
+ * `rooms.discuss_canvas_document` (`room-canvas-thread-door.ts`).
  *
  * **Mounted under the rooms router**, so `:id` is the room and every route here
  * inherits the caller resolution the rest of that file describes: an agent
@@ -19,7 +20,7 @@
  * such room". The service enforces it on every method; these handlers add no
  * rule of their own.
  *
- * **The five writing routes refuse an archived room; the media read does not.**
+ * **The writing routes refuse an archived room; the media read does not.**
  * That asymmetry is the whole point of archiving: the record survives, the
  * activity stops.
  *
@@ -301,25 +302,6 @@ router.delete('/:documentId', (c) =>
     const callerId = requireCanvasAccess(c, caller, { write: true });
     getRoomService().canvas.close(roomOf(c), callerId, c.req.param('documentId'));
     return c.body(null, 204);
-  })
-);
-
-/**
- * POST /:documentId/thread — open this document's discussion, or re-open it.
- *
- * The first call posts one system entry naming the document and writes its id
- * onto the row in the same transaction; every call after that hands back the
- * thread that is already there and posts nothing. So pressing "Discuss" twice —
- * or two members pressing it at once — lands everybody in one conversation.
- *
- * It wakes nobody. The entry addresses no one and is never dispatched, exactly
- * as the line a canvas change already writes (ADR `260911-200302`).
- */
-router.post('/:documentId/thread', (c) =>
-  roomRoute(c, 'POST /:id/canvas/:documentId/thread', (caller) => {
-    const callerId = requireCanvasAccess(c, caller, { write: true });
-    const thread = getRoomService().canvas.discuss(roomOf(c), callerId, c.req.param('documentId'));
-    return c.json(thread, thread.created ? 201 : 200);
   })
 );
 

@@ -1,7 +1,7 @@
 /**
  * The fixed sentences the claim feed's doors refuse with, and the refusal
- * table the capability mount answers them from (DOR-4978): the hand routes'
- * (`routes/unclaimed-chats.ts`) codes and sentences, kept.
+ * table the capability mount answers them from (DOR-4978): the codes and
+ * sentences their hand routes had, kept.
  *
  * Imports nothing but types, so the mount's refusal table can load it.
  *
@@ -14,6 +14,10 @@ export const CLAIM_FEED_SENTENCES = {
   notWaiting: 'That chat isn’t waiting to be claimed.',
   cannotLeave: 'This app can’t leave a chat yet.',
   leaveFailed: 'Couldn’t leave that chat. Try again.',
+  agentUnknown: 'That agent isn’t registered. Pick another.',
+  claimFailed: 'Couldn’t claim that chat. Try again.',
+  /** An unexpected failure: the `/api` chain's own 500 sentence (`middleware/error-handler.ts`). */
+  broke: 'DorkOS hit an error. It’s in the server log.',
 } as const;
 
 /** One refusal: its problem code, its fixed sentence and, when the hand route kept one, its status. */
@@ -21,6 +25,8 @@ interface ClaimFeedRefusal {
   readonly code: ProblemCode;
   readonly detail: string;
   readonly status?: 501;
+  /** The refusal's own fields, kept out of the log (`loggableRefusal`). */
+  readonly carries?: readonly string[];
 }
 
 const S = CLAIM_FEED_SENTENCES;
@@ -35,4 +41,14 @@ export const CLAIM_FEED_TOOL_REFUSALS: Readonly<Record<string, ClaimFeedRefusal>
     status: 501,
   },
   UNCLAIMED_CHAT_LEAVE_FAILED: { code: 'internal_error', detail: S.leaveFailed },
+  UNCLAIMED_CHAT_AGENT_UNKNOWN: { code: 'invalid_request', detail: S.agentUnknown },
+  UNCLAIMED_CHAT_CLAIM_FAILED: { code: 'internal_error', detail: S.claimFailed },
+  UNCLAIMED_CHAT_BROKE: { code: 'internal_error', detail: S.broke },
+  // The claim names the route that holds the chat, as its hand route did: `claim-chat.ts`
+  // rebuilds that sentence from `conflict`, and this one is only its fallback.
+  UNCLAIMED_CHAT_TAKEN: {
+    code: 'chat_already_bound',
+    detail: 'Another agent already answers that chat.',
+    carries: ['conflict'],
+  },
 };

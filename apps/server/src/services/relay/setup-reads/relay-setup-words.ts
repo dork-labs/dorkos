@@ -1,9 +1,6 @@
 /**
  * The fixed sentences the chat-connection setup reads and removal refuse with, and the
- * refusal table the capability mount answers them from (DOR-4978). The hand
- * routes that stay (`routes/relay-adapters.ts` and its neighbours) read the
- * same sentences through `routes/relay-problems.ts`, so a read says the same
- * thing whichever way it is served.
+ * refusal table the capability mount answers them from (DOR-4978).
  *
  * Imports nothing but types and the message doors' table, which imports only types, so the
  * mount's refusal table can load it.
