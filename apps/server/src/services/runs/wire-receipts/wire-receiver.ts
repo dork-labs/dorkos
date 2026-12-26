@@ -44,7 +44,7 @@ import { decodeTime } from 'ulidx';
 import { logger } from '../../../lib/logger.js';
 import { RecordWriterNotReadyError, type RecordWriters } from '../records/index.js';
 import { mintComputerRecordFrom } from '../records/from.js';
-import type { RemoteFacts } from '../remote-runs/remote-facts.js';
+import { EarlierRunLiveError, type RemoteFacts } from '../remote-runs/remote-facts.js';
 import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
 
@@ -135,6 +135,7 @@ export interface WireReceiver {
    * @param report - The report, as the frame carried it.
    * @param caller - The computer it came on.
    * @throws {WireReportAheadError} When its id is ahead of the home's clock; the computer sends it again.
+   * @throws {EarlierRunLiveError} When it opens a turn before the end of the one it follows; sent again too.
    * @throws When the store could not be written; the computer sends it again.
    */
   receive(report: WireReport, caller: WireCaller): void;
@@ -230,7 +231,8 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
    * Write one report in a savepoint of its own: whatever a refused or failed
    * write began is rolled back, and only its receipt stays. A writer whose port
    * is not registered is the home's own fault: it fails the whole call, the
-   * receipt included, and the computer sends the report again.
+   * receipt included, and the computer sends the report again. So does a turn
+   * that came before the end of the one it follows.
    */
   function attempt(report_: WireReport, caller: WireCaller): true | string {
     try {
@@ -241,7 +243,8 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       });
     } catch (error) {
       if (error instanceof Refused) return error.why;
-      if (error instanceof RecordWriterNotReadyError) throw error;
+      if (error instanceof RecordWriterNotReadyError || error instanceof EarlierRunLiveError)
+        throw error;
       return 'a write the store refused';
     }
   }

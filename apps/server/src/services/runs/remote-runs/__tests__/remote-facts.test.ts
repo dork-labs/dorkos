@@ -22,7 +22,11 @@ import {
   type WireReport,
 } from '../../wire-receipts/wire-receiver.js';
 import { RemoteLeases } from '../remote-lease.js';
-import type { RemoteFactPorts, RemoteRunOpened } from '../remote-facts.js';
+import {
+  EarlierRunLiveError,
+  type RemoteFactPorts,
+  type RemoteRunOpened,
+} from '../remote-facts.js';
 import { remoteFactsOver } from './remote-fact-fakes.js';
 
 const EPOCH = '01BOOTEPOCH000000000000000';
@@ -231,10 +235,10 @@ describe('a turn the computer’s runtime opened by itself (O8)', () => {
       },
     ],
     [
-      'a chat whose live run is started',
+      'a chat whose live run is another computer’s',
       () => {
         const chatId = chat();
-        runOf(chatId, 'started');
+        runOf(chatId, 'started', remoteRunOwner(OTHER_HOST, BOOT));
         return { sessionId: chatId };
       },
     ],
@@ -268,6 +272,31 @@ describe('a turn the computer’s runtime opened by itself (O8)', () => {
         false
       );
     }
+  });
+
+  it.each<[string, RunStatus, string]>([
+    ['started', 'started', BOOT],
+    ['running', 'running', BOOT],
+    ['running under an earlier boot', 'running', LATER_BOOT],
+  ])('waits its turn while the one before it is still %s, and is kept once that ends', (...at) => {
+    const [, status, ranUnder] = at;
+    const chatId = chat();
+    const before = runOf(chatId, status, remoteRunOwner(HOST, ranUnder));
+    const fact = runtimeFact(chatId);
+    const startId = ulid(NOW + 1);
+    const start = () => send(fact, BOOT, startId);
+    // Not taken, not answered as taken, and nothing written: its computer sends it again.
+    expect(start).toThrow(EarlierRunLiveError);
+    expect(start).toThrow(EarlierRunLiveError);
+    expect(db.select().from(wireReceipts).all()).toHaveLength(0);
+    expect(opened).toEqual([]);
+    expect(store.get(before.id)!.status).toBe(status);
+    send({ kind: 'ended', runId: before.id, ending: 'completed' }, ranUnder, ulid(NOW + 2));
+    start();
+    expect(outcomes()).toEqual(['applied', 'applied']);
+    expect(store.get(before.id)!.status).toBe('ended');
+    expect(store.get(fact.runId)).toMatchObject({ status: 'running', openedBy: 'runtime' });
+    expect(opened).toEqual([expect.objectContaining({ kind: 'opened', runId: fact.runId })]);
   });
 
   it('puts the chat’s starting run back in line, held by that boot (O8)', () => {

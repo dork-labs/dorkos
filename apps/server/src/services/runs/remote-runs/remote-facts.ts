@@ -19,6 +19,10 @@
  *   carries the marks of the newest run the home saw start in the chat, and the
  *   outsider mark when there is none or a newer run may have reached the
  *   computer unseen (`chatMarks`). Its agent counts only when synced to that computer.
+ *   One that comes before the end of that computer's turn before it is neither
+ *   taken nor refused ({@link EarlierRunLiveError}): each run's reports come in
+ *   order, but not two runs', so the computer sends it again, and the run's own
+ *   later facts and marks wait behind it.
  * - **A late fact** (for a run already ended) changes nothing but a short list
  *   in `ending_detail`: its kind and, for `ended`, its ending. Past eight they
  *   are counted, and the first ending is always kept.
@@ -97,6 +101,18 @@ export interface RemoteFactPorts {
   turnEnded?(run: TurnRun, caller: RemoteFactCaller): void;
 }
 
+/**
+ * A turn a computer's runtime opened came before the end of that computer's
+ * turn before it: not refused, so the receiver leaves no receipt and never
+ * answers it as taken, and the computer sends it again after that end.
+ */
+export class EarlierRunLiveError extends Error {
+  constructor() {
+    super('The turn before that one has not ended yet. Send it again later.');
+    this.name = 'EarlierRunLiveError';
+  }
+}
+
 /** Applies one remote fact. */
 export interface RemoteFacts {
   /**
@@ -105,6 +121,7 @@ export interface RemoteFacts {
    * @param fact - The parsed fact; never `bound` or `usage`.
    * @param caller - The channel's computer and the report's boot.
    * @returns `true` when applied, else why it was refused.
+   * @throws {EarlierRunLiveError} When it came too early; the computer sends it again.
    */
   apply(fact: RunFact, caller: RemoteFactCaller): true | string;
   /**
@@ -183,9 +200,8 @@ export function createRemoteFacts(
     // Never joined, adopted or written again: a repeat across a restart is refused.
     if (store.get(fact.runId)) return 'a run id already taken';
     const live = store.liveRunOf(fact.sessionId);
-    if (live && (live.status !== 'starting' || !isOwnedByHost(live.ownerEpoch, caller.hostId))) {
-      return 'a chat with a live run';
-    }
+    if (live && !isOwnedByHost(live.ownerEpoch, caller.hostId)) return 'a chat with a live run';
+    if (live && live.status !== 'starting') throw new EarlierRunLiveError();
     // Read while a start on its way still has its owner: it may have reached the computer.
     const marks = chatMarks(store, work, fact.sessionId);
     if (live) {
