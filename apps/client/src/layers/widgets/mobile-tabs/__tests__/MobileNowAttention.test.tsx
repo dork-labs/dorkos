@@ -7,7 +7,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
 import { render, renderHook, screen, cleanup, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
@@ -22,6 +21,7 @@ import { TransportProvider } from '@/layers/shared/model';
 import { discardSettlingApprovals } from '@/layers/features/approvals';
 import { usePendingApprovals } from '@/layers/entities/attention';
 import { useNowAttentionSlot } from '../ui/MobileNowAttention';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 /** Build a pending approval, overriding only what a test cares about. */
 function buildApproval(overrides: Partial<PendingApproval> = {}): PendingApproval {
@@ -154,7 +154,7 @@ describe('useNowAttentionSlot — the settling hold', () => {
     // `nothingToSay` and this reds.
     renderHost();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+    await pressAnswer(await screen.findByRole('button', { name: 'Allow' }));
 
     // The drain has LANDED, not merely been asked for.
     await screen.findByText('pending:0');
@@ -193,7 +193,7 @@ describe('useNowAttentionSlot — the settling hold', () => {
     );
 
     await waitFor(() => expect(counts.at(-1)).toBe(1));
-    await userEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+    await pressAnswer(await screen.findByRole('button', { name: 'Allow' }));
     await screen.findByText('pending:0');
 
     // The receipt is still drawn…

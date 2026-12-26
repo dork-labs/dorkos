@@ -1,24 +1,13 @@
 /**
- * Marketplace routes: `/packages/:name`: read one package. Browsing every enabled marketplace is a capability (`services/marketplace/doors/`).
+ * A staged package's README, as its detail page shows it
+ * (`marketplace.read_package`, `../doors/marketplace-package-capability.ts`).
  *
- * @module routes/marketplace/packages
+ * @module services/marketplace/preview/package-readme
  */
 import { lstat, open } from 'node:fs/promises';
 import { join } from 'node:path';
-import { z } from 'zod';
-import { logger } from '../../lib/logger.js';
-import { disclosedEffectsOf } from '../../services/marketplace/preview/disclosed-effects.js';
-import { packageContentHash } from '../../services/marketplace/lib/content-hash.js';
-import type { MarketplaceRouteDeps, MarketplaceRoutes } from '../marketplace.js';
-import type { MarketplaceRouteContext } from './context.js';
-import { readQuery } from '../../http/request-query.js';
-import { errorResponse, validationFailed } from './shared.js';
-import { safeReaddir } from '../../services/marketplace/lib/safe-readdir.js';
 
-/** Query schema for `GET /api/marketplace/packages/:name`. */
-const GetPackageQuerySchema = z.object({
-  marketplace: z.string().optional(),
-});
+import { safeReaddir } from '../lib/safe-readdir.js';
 
 /**
  * Hard cap on the README payload the detail endpoint returns (200 KB). READMEs
@@ -55,7 +44,7 @@ const MAX_README_BYTES = 200 * 1024;
  *
  * @param packagePath - Absolute path to the staged package directory.
  */
-async function readPackageReadme(packagePath: string): Promise<string | undefined> {
+export async function readPackageReadme(packagePath: string): Promise<string | undefined> {
   const entries = await safeReaddir(packagePath);
   const match = entries.find((entry) => entry.toLowerCase() === 'readme.md');
   if (!match) return undefined;
@@ -117,54 +106,4 @@ function trimPartialUtf8Tail(buffer: Buffer, length: number): number {
   else if ((lead & 0xf8) === 0xf0) expected = 4;
   else return length; // Stray continuation/invalid lead — the file's own bytes.
   return length - i >= expected ? length : i;
-}
-
-/**
- * Register the `/packages` and `/packages/:name` routes on the marketplace router.
- *
- * @param app - The marketplace routes.
- * @param deps - The router's injected dependencies.
- * @param _ctx - The helpers every route group shares.
- */
-export function mountPackageRoutes(
-  app: MarketplaceRoutes,
-  deps: MarketplaceRouteDeps,
-  _ctx: MarketplaceRouteContext
-): void {
-  const { installer } = deps;
-
-  // GET /packages/:name -- fetch and validate a single package entry
-  app.get('/packages/:name', async (c) => {
-    const name = c.req.param('name');
-    const parsedQuery = GetPackageQuerySchema.safeParse(readQuery(c));
-    if (!parsedQuery.success) return validationFailed(c, parsedQuery.error);
-
-    try {
-      // A detail page: a package this DorkOS is too old to run still opens,
-      // and its Install goes through the previews route, which refuses it.
-      const { preview, manifest, packagePath } = await installer.preview(
-        { name, marketplace: parsedQuery.data.marketplace },
-        { describeOnly: true }
-      );
-      // The installer already staged the package locally, so read its README
-      // straight off disk — no extra network fetch. Omitted when absent so the
-      // response shape stays clean (the client shows nothing rather than an
-      // empty placeholder).
-      const readme = await readPackageReadme(packagePath);
-      return c.json({
-        manifest,
-        packagePath,
-        preview,
-        disclosed: disclosedEffectsOf(preview),
-        // What a global install's approval binds: sent back as
-        // `approvedContentHash`, and compared with the hash the installer
-        // records when the package lands (DOR-2306).
-        contentHash: await packageContentHash(packagePath),
-        ...(readme !== undefined && { readme }),
-      });
-    } catch (err) {
-      logger.error(`[Marketplace] Failed to fetch package ${name}`, err);
-      return errorResponse(c, err);
-    }
-  });
 }

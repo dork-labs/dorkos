@@ -14,7 +14,10 @@ import { getCloudLinkManager } from '../../../services/core/auth/cloud-link.js';
 import { defaultConfigPort } from '../../../services/core/auth/cloud-link/cloud-link-config.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import { recordAudit } from '../../../services/record/audit/audit-trail.js';
-import { linkedOrLinking } from '../../../services/telemetry/forget/forget-install.js';
+import { linkCarriesTelemetryId } from '../../../services/core/auth/link-telemetry-config.js';
+import { askAccountToForget } from '../../../services/core/cloud/analytics-forget.js';
+import { captureCloudV1Context } from '../../../services/core/cloud/v1-client.js';
+import { forgetLinkState } from '../../../services/telemetry/forget/forget-install.js';
 import type { TelemetryDestinationStore } from '../../../services/telemetry/sink/destination-store.js';
 import {
   DestinationTestLimiter,
@@ -59,7 +62,9 @@ export function telemetryDestinationDepsFor(
     // "Forget this install" (DOR-5010) rides the destination doors' domain.
     telemetryForgetDeps: {
       dorkHome: resolveDorkHome(),
-      isLinked: () => linkedOrLinking(getCloudLinkManager()),
+      linkState: () => forgetLinkState(getCloudLinkManager()),
+      askAccount: (id, signal) => askAccountToForget(captureCloudV1Context(), id, signal),
+      linkSendsId: linkCarriesTelemetryId,
       // A key, a kept relink proof or a kept link name: each survives only a completed link.
       hasLinkHistory: () => {
         const cloud = defaultConfigPort();
