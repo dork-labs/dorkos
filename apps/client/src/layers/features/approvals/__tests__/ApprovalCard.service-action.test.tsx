@@ -17,6 +17,7 @@ import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import { APP_LOGO_MAP } from '@dorkos/icons/app-logos';
 import { NETWORK_KEPT_CARD_LINE } from '../ui/ApprovalServiceAction';
 import { buildApproval, renderCard, installApprovalCardSuite } from './ApprovalCard.fixtures';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 installApprovalCardSuite();
 
@@ -255,7 +256,7 @@ describe('on the network (DOR-2969)', () => {
     );
     await screen.findByText('Answer at your computer or over Remote Access.');
     expect(screen.queryByRole('button', { name: /allow/i })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Deny' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Deny' }));
     await waitFor(() => expect(transport.denyApproval).toHaveBeenCalled());
     expect(transport.grantApproval).not.toHaveBeenCalled();
   });
@@ -287,6 +288,6 @@ it('shows only Decline when the full request cannot be shown', async () => {
   expect(screen.queryByText('Uninstall a marketplace package')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Allow' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Always allow' })).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Decline' }));
+  await pressAnswer(screen.getByRole('button', { name: 'Decline' }));
   expect(transport.denyApproval).toHaveBeenCalled();
 });

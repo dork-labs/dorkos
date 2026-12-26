@@ -22,6 +22,7 @@ import {
   holdDecidedApproval,
 } from '../model/settling-approvals';
 import { buildApproval, renderCard, installApprovalCardSuite } from './ApprovalCard.fixtures';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 installApprovalCardSuite();
 
@@ -55,7 +56,7 @@ describe('ApprovalCard', () => {
             })
         ),
       });
-      await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
       expect(screen.queryByText('Allowed once')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Allow' })).toHaveAttribute('aria-busy', 'true');
@@ -74,7 +75,7 @@ describe('ApprovalCard', () => {
             })
         ),
       });
-      await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
       mounted.unmount();
       await act(async () => settle());
       renderCard(remote());
@@ -87,7 +88,7 @@ describe('ApprovalCard', () => {
           .fn()
           .mockRejectedValue(Object.assign(new Error('cancelled'), { code: 'step_up_required' })),
       });
-      await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
       await waitFor(() => expect(screen.getByRole('button', { name: 'Allow' })).toBeEnabled());
       await waitFor(() => expect(screen.getByRole('button', { name: 'Allow' })).toHaveFocus());
       expect(screen.queryByText('Allowed once')).not.toBeInTheDocument();
@@ -123,7 +124,7 @@ describe('ApprovalCard', () => {
       expect(getConfig).toHaveBeenCalled();
       expect(transport.listPendingApprovals).not.toHaveBeenCalled();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
       expect(screen.queryByText('Allowed once')).not.toBeInTheDocument();
       await act(async () => settle());
       expect(await screen.findByText('Allowed once')).toBeVisible();
@@ -184,7 +185,7 @@ describe('ApprovalCard', () => {
     );
     renderCard(buildApproval(), { grantApproval });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
 
     expect(grantApproval).toHaveBeenCalledWith('01JZ0000000000000000000001', undefined);
     expect(screen.getByText('Allowed once')).toBeInTheDocument();
@@ -213,7 +214,7 @@ describe('ApprovalCard', () => {
       ),
     });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
     expect(screen.getByText('Allowed once')).toBeInTheDocument();
 
     refuse();
@@ -300,7 +301,7 @@ describe('ApprovalCard', () => {
     it('draws no Always allow receipt while the password sheet is open', async () => {
       const held = heldGrant(desk().approvalId);
       renderCard(desk(), { grantApproval: held.grantApproval });
-      await userEvent.click(screen.getByRole('button', { name: 'Always allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Always allow' }));
       expect(screen.queryByText('Always allowed for DorkBot: Open a room')).not.toBeInTheDocument();
       await act(async () => held.cancel());
       await waitFor(() =>
@@ -314,7 +315,7 @@ describe('ApprovalCard', () => {
       const held = heldGrant(coded.approvalId);
       renderCard(coded, { grantApproval: held.grantApproval });
       expect(screen.queryByText('K7MR-4XQ9-HT3W')).not.toBeInTheDocument();
-      await userEvent.click(screen.getByRole('button', { name: 'Always allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Always allow' }));
       expect(screen.getByText('K7MR-4XQ9-HT3W')).toBeVisible();
       await act(async () => held.cancel());
       await waitFor(() => expect(screen.queryByText('K7MR-4XQ9-HT3W')).not.toBeInTheDocument());
@@ -328,7 +329,7 @@ describe('ApprovalCard', () => {
       });
       const held = heldGrant(change.approvalId);
       renderCard(change, { grantApproval: held.grantApproval });
-      await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
       expect(screen.queryByText('Allowed once')).not.toBeInTheDocument();
       await act(async () => held.settle());
       expect(await screen.findByText('Allowed once')).toBeVisible();
@@ -339,7 +340,7 @@ describe('ApprovalCard', () => {
         .fn()
         .mockResolvedValue({ ok: true, approvalId: desk().approvalId, outcome: 'granted' });
       renderCard(desk(), { grantApproval });
-      await userEvent.click(screen.getByRole('button', { name: 'Always allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Always allow' }));
       expect(grantApproval).toHaveBeenCalledWith(desk().approvalId, { answer: 'always' });
       expect(await screen.findByText('Always allowed for DorkBot: Open a room')).toBeVisible();
     });
@@ -367,21 +368,21 @@ describe('ApprovalCard', () => {
       const denyApproval = vi.fn().mockResolvedValue({ ok: true, outcome: 'denied' });
 
       renderCard(ROOMS, { grantApproval });
-      await userEvent.click(screen.getByRole('button', { name: 'Always allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Always allow' }));
       expect(grantApproval).toHaveBeenCalledWith(ROOMS.approvalId, { answer: 'always' });
       expect(await screen.findByText('Always allowed for DorkBot: Open a room')).toBeVisible();
       cleanup();
       discardSettlingApprovals();
 
       renderCard(ROOMS, { grantApproval });
-      await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
       expect(grantApproval).toHaveBeenLastCalledWith(ROOMS.approvalId, undefined);
       expect(await screen.findByText('Allowed once')).toBeVisible();
       cleanup();
       discardSettlingApprovals();
 
       renderCard(ROOMS, { denyApproval });
-      await userEvent.click(screen.getByRole('button', { name: 'Don’t allow' }));
+      await pressAnswer(screen.getByRole('button', { name: 'Don’t allow' }));
       expect(denyApproval).toHaveBeenCalledWith(ROOMS.approvalId, undefined);
       expect(await screen.findByText('Not allowed')).toBeVisible();
     });

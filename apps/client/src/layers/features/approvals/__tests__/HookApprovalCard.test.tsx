@@ -10,6 +10,7 @@ import { TransportProvider } from '@/layers/shared/model';
 import { ApprovalCard } from '../ui/ApprovalCard';
 import { DeclinedHookReviews } from '../ui/DeclinedHookReviews';
 import { discardSettlingApprovals } from '../model/settling-approvals';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 const hash = 'a'.repeat(64);
 const directory = '/workspaces/' + 'cedar-'.repeat(30);
@@ -155,7 +156,7 @@ describe('complete hook review', () => {
       ...approval,
       detail: detail.replace(/\n\nHook 2[\s\S]*?\n\nFile:/u, '\n\nFile:'),
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Allow this hook' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Allow this hook' }));
     expect(transport.grantApproval).toHaveBeenCalledWith('hook-review', undefined);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('Hooks allowed')).toBeVisible();
@@ -165,7 +166,7 @@ describe('complete hook review', () => {
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByText(/echo 40 spaces/)).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Decline' }));
     expect(transport.denyApproval).toHaveBeenCalled();
   });
   it('never offers a yes when a detail cannot be read as the whole server format', () => {

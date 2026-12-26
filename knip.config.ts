@@ -178,6 +178,8 @@ const config: KnipConfig = {
         // vite.config.ts and apps/desktop's electron.vite.config.ts load this plugin to
         // build the app frame; it bundles frame/runtime.tsx with esbuild as the frame's script.
         'extension-frame-plugin.ts!',
+        // Both build configs load this one too; it adds the text font's preload link.
+        'preload-font-plugin.ts!',
         'src/layers/features/extensions/frame/runtime.tsx!',
       ],
       // Production source, as in the packages: helpers and fixtures under `__tests__/` and

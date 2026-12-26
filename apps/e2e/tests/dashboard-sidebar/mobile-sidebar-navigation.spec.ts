@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../fixtures';
 import { SOLE_SIDEBAR_TAG } from '../../fixtures/sole-access';
 import { SERVER_ROUND_TRIP_MS, type RoomsApi, type SeededRoom } from '../../fixtures/rooms-api';
+import { pressAnswer } from '../../fixtures/press-answer';
 import { PHONE } from '../rooms/room-sheet-helpers';
 
 // One cockpit at a time, with the ceiling this repo's other room specs use:
@@ -379,7 +380,7 @@ test.describe('Mobile tabs — 390×844 @smoke', { tag: SOLE_SIDEBAR_TAG }, () =
     expect(before, 'no card to answer').toBeGreaterThan(0);
     const settled = page.url();
 
-    await cards.first().locator('[data-slot="approval-allow"]').click();
+    await pressAnswer(cards.first().locator('[data-slot="approval-allow"]'));
 
     // Answered IN PLACE: the checkmark replaces the buttons on the card that is
     // still standing, and only then does the card leave. Asserting the
