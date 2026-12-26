@@ -14,6 +14,7 @@ import {
   closeForSession,
   resetLiveConnectionsForTests,
 } from '../../services/core/auth/sessions/live-connections.js';
+import type { CapabilityDefinition } from '../../services/core/capabilities/capability-definition.js';
 import { mountPieceHarness, probe } from './mount-piece-harness.js';
 
 const serve = mountPieceHarness();
@@ -25,15 +26,19 @@ afterEach(() => {
   closeForEveryProgram();
 });
 
-const open = probe(
-  'probe.open',
-  { method: 'post', path: '/api/probe-open', callerFacts: ['credentialLifetime'] },
-  (_input, { request }) => {
-    const lifetime = request!.callerFacts!.credentialLifetime!;
-    untie = lifetime.closeWith((...told: unknown[]) => closed.push(told), 'terminal');
-    return { tells: Object.keys(lifetime) };
-  }
-);
+const open: CapabilityDefinition = {
+  ...probe(
+    'probe.open',
+    { method: 'post', path: '/api/probe-open', callerFacts: ['credentialLifetime'] },
+    (_input, { request }) => {
+      const lifetime = request!.callerFacts!.credentialLifetime!;
+      untie = lifetime.closeWith((...told: unknown[]) => closed.push(told), 'terminal');
+      return { tells: Object.keys(lifetime) };
+    }
+  ),
+  // By id a key makes no change that names no answer for keys, so the made-up one only reads.
+  tier: 'observe',
+};
 type User = NonNullable<ApiEnv['Variables']['user']>;
 const as =
   (user: User | undefined): MiddlewareHandler<ApiEnv> =>
