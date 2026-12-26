@@ -21,13 +21,16 @@ import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { MarketplaceCache } from '../../services/marketplace/cache/marketplace-cache.js';
 import { DevLinkError } from '../../services/marketplace/dev-links/errors.js';
 import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
+import { listHeldBackPackages } from '../../services/marketplace/consent/ask-withheld-global-plugins.js';
 import { MarketplaceSourceManager } from '../../services/marketplace/sources/marketplace-source-manager.js';
+import { verifyInstall } from '../../services/marketplace/lib/integrity/verify-install.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 import {
   RUNS_NOTHING,
+  installHeldBack,
   installWithKeptSkill,
   unprovenOnDisk,
 } from './marketplace/marketplace.fixtures.js';
@@ -167,6 +170,18 @@ describe.each(WRITES)('$id', (write) => {
   });
 });
 
+/** What the app shows of one held-back package, and the key to its leftover files. */
+async function shownOf(name: string, root?: string) {
+  const packages = await listHeldBackPackages(dorkHome, { bindings: true });
+  const { effects, bindsTo } = packages.find((pkg) => pkg.name === name)!;
+  const integrity = root ? ((await verifyInstall(root)) as { unproven?: { keepKey: string } }) : {};
+  return { effects, bindsTo, keepKey: integrity.unproven?.keepKey };
+}
+
+/** The packages still held back from every chat. */
+const heldBackNames = async () =>
+  (await listHeldBackPackages(dorkHome, { bindings: false })).map((pkg) => pkg.name);
+
 describe('by id, once the owner confirms', () => {
   const invoke = (id: string, input: object) =>
     owner.call('post', `/api/capabilities/${id}/invoke`).send(input);
@@ -185,6 +200,47 @@ describe('by id, once the owner confirms', () => {
     const removed = await invoke('marketplace.remove_source', { name: 'by-id' });
     expect(removed.status).toBeLessThan(300);
     expect(await sourceManager.get('by-id')).toBeNull();
+  });
+
+  it('lets a held-back package run, and keeps its leftover files, only on the confirm', async () => {
+    const root = await installWithKeptSkill(dorkHome, 'by-id-pack');
+    const { keepKey, effects, bindsTo } = await shownOf('by-id-pack', root);
+
+    const keep = await invoke('marketplace.keep_files', { name: 'by-id-pack', keepKey });
+    expect(keep.status).toBe(428);
+    expect(await unprovenOnDisk(root)).toBeDefined();
+    expect((await owner.confirm(keep.body.heldActionId)).body).toMatchObject({
+      status: 200,
+      result: { outcome: 'kept' },
+    });
+    expect(await unprovenOnDisk(root)).toBeUndefined();
+
+    const allow = await invoke('marketplace.decide_held_back', {
+      name: 'by-id-pack',
+      decision: 'allow',
+      effects,
+      bindsTo,
+    });
+    expect(allow.status).toBe(428);
+    expect(await heldBackNames()).toContain('by-id-pack');
+    expect((await owner.confirm(allow.body.heldActionId)).body).toMatchObject({ ok: true });
+    expect(await heldBackNames()).not.toContain('by-id-pack');
+  });
+
+  it('refuses a held-back package and unlinks a dev link at once', async () => {
+    await installHeldBack(dorkHome, 'by-id-refused');
+    const { effects, bindsTo } = await shownOf('by-id-refused');
+    const refused = await invoke('marketplace.decide_held_back', {
+      name: 'by-id-refused',
+      decision: 'refuse',
+      effects,
+      bindsTo,
+    });
+    expect(refused.status).toBeLessThan(300);
+
+    const unlinked = await invoke('marketplace.delete_dev_link', { name: 'flow', scope: 'global' });
+    expect(unlinked).toMatchObject({ status: 200, body: { restored: 'removed' } });
+    expect(devLinks.unlink).toHaveBeenCalledExactlyOnceWith({ name: 'flow', scope: 'global' });
   });
 
   it('answers a decision on a package that is not held back before asking anyone', async () => {
@@ -233,8 +289,6 @@ describe('the sentences the routes gave', () => {
 describe('keeping files, held', () => {
   it('writes to the installation the sheet was about, and refuses when the project now leads elsewhere', async () => {
     // Purpose: the owner confirms one installation; another put in its place is not kept for them.
-    const { verifyInstall } =
-      await import('../../services/marketplace/lib/integrity/verify-install.js');
     const roots: string[] = [];
     for (const name of ['first', 'second']) {
       // A project keeps its packages under `.dork`, laid out as the global folder is.
@@ -290,5 +344,32 @@ describe('an unexpected error', () => {
       ['[Marketplace] Failed to remove source flow', failing],
       ['[Marketplace] Failed to add source', failing],
     ]);
+
+    // A package that may run but whose chats could not be refreshed.
+    const root = await installWithKeptSkill(dorkHome, 'unlucky');
+    const { keepKey, ...review } = await shownOf('unlucky', root);
+    heldBackCards.onGranted.mockRejectedValue(failing);
+    lines.forEach((spy) => spy.mockClear());
+    const held = await owner
+      .call('post', '/api/marketplace/packages/unlucky/keep-files')
+      .send({ keepKey, review });
+    expect((await owner.confirm(held.body.heldActionId)).body.status).toBe(500);
+    expect(withMarker()).toEqual([
+      ['[Marketplace] request failed', failing],
+      ['[Marketplace] Failed to keep the files of unlucky', failing],
+    ]);
+
+    // The same for a decision: what it said is the write's own line, once.
+    await installHeldBack(dorkHome, 'unlucky-too');
+    const { effects, bindsTo } = await shownOf('unlucky-too');
+    lines.forEach((spy) => spy.mockClear());
+    const asked = await owner
+      .call('post', '/api/marketplace/held-back/unlucky-too/decision')
+      .send({ decision: 'allow', effects, bindsTo });
+    expect((await owner.confirm(asked.body.heldActionId)).body.status).toBe(500);
+    expect(withMarker()).toEqual([
+      ['[Marketplace] Failed to record a decision for unlucky-too', failing],
+    ]);
+    heldBackCards.onGranted.mockReset();
   });
 });

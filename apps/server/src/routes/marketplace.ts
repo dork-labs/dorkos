@@ -5,8 +5,8 @@
  * (`services/marketplace/doors/`, DOR-4978).
  *
  * The routes are built by a factory that injects their dependencies
- * (installer, uninstall flow, update flow, dorkHome), so a test can serve them behind the `/api` chain without touching
- * the real filesystem. They are served from the Hono `/api` app
+ * (installer, uninstall flow, update flow, dorkHome), so a test can serve them
+ * behind the `/api` chain without touching the real filesystem. They are served from the Hono `/api` app
  * (`http/hono-api.ts`), and only when the marketplace started
  * (`startup/marketplace.ts`).
  *

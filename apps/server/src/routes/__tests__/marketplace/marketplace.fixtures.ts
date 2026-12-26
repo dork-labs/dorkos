@@ -230,8 +230,8 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
       confirmationProvider: new TokenConfirmationProvider(h.approvals),
       consent: h.consent,
     });
-    // The reads, the bookkeeping doors and the person's own writes are served by the capability mount (DOR-4978), over
-    // the same services.
+    // The reads, the bookkeeping doors and the person's own writes are served by the capability
+    // mount (DOR-4978), over the same services.
     const marketplaceDeps = {
       marketplaceDeps: {
         dorkHome: h.dorkHome,
