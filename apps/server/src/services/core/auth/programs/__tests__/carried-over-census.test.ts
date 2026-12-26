@@ -62,6 +62,7 @@ import { assessAccountOwner } from '../../../../../lib/http/account-owner-bar.js
 import { assessPersonAtThisComputer } from '../../../../../lib/http/person-at-this-computer-bar.js';
 import { assessFrontDoor } from '../../../../../lib/http/front-door-bar.js';
 import { assessDecisionAuthority } from '../../../../../lib/http/decision-authority-bar.js';
+import { assessDecisionSubject } from '../../../../../lib/http/decision-subject-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
@@ -257,9 +258,13 @@ async function verdictOf(
     const refused = assessLocalBrowser(keyFacts(http.method), http.localBrowserPersonOnly);
     return refused ? 'local-browser' : 'reached';
   }
-  // A permission write's two bars (DOR-4978): an API key is never a person's browser session.
+  // A permission write's two bars (DOR-4978): an API key is never a person's browser session. A
+  // surface that names a subject runs that subject's check, and some of those let a key through.
   if (http.callerBar === 'decision-authority') {
-    const outcome = assessDecisionAuthority(keyFacts(http.method));
+    const facts = keyFacts(http.method);
+    const outcome = http.decisionSubject
+      ? assessDecisionSubject(facts, http.decisionSubject)
+      : assessDecisionAuthority(facts);
     return outcome.ok ? 'reached' : 'decision-authority';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';

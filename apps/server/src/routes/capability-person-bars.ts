@@ -5,7 +5,7 @@
  * `http.personAtThisComputerCopy`); the `front-door` bar, for the surface's declared
  * subject (`http.frontDoorSubject`); and the `local-browser` bar, with the surface's person
  * sentence where it names one (`http.localBrowserPersonOnly`); and the `decision-authority` bar,
- * in its one sentence. Each runs on the real inbound
+ * in its one sentence, or as the surface's declared subject says (`http.decisionSubject`). Each runs on the real inbound
  * request the dispatcher hands it (`capability-dispatch.ts`), on the REST path and on `/invoke`
  * alike, and on a pass mints that bar's own pass, never a person proof.
  *
@@ -23,6 +23,7 @@ import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { assessLocalBrowser } from '../lib/http/local-browser-bar.js';
 import { assessDecisionAuthority } from '../lib/http/decision-authority-bar.js';
+import { assessDecisionSubject } from '../lib/http/decision-subject-bar.js';
 import {
   accountOwnerPassed,
   frontDoorPassed,
@@ -138,13 +139,19 @@ function localBrowserCheck(http: HttpSurface): CallerBarCheck {
 }
 
 /**
- * The `decision-authority` bar: the permission writes' two bars on the real request. Its pass
- * carries the posture and the signed-in account, so the write records who made it; the tag names
- * the posture, so a confirm under another posture is refused.
+ * The `decision-authority` bar: the permission writes' two bars on the real request, or the check
+ * of the subject the surface names. Its pass carries the posture and the signed-in account, so the
+ * write records who made it; the tag names the posture, so a confirm under another posture is refused.
+ *
+ * @param http - The capability's HTTP surface.
  */
-function decisionAuthorityCheck(): CallerBarCheck {
+function decisionAuthorityCheck(http: HttpSurface): CallerBarCheck {
+  const subject = http.decisionSubject;
   return (facts) => {
-    const outcome = assessDecisionAuthority(facts);
+    const outcome =
+      subject === undefined
+        ? assessDecisionAuthority(facts)
+        : assessDecisionSubject(facts, subject);
     if (!outcome.ok) return { ok: false, problem: outcome.problem };
     const caller = callerOf(facts);
     return {
@@ -167,7 +174,7 @@ export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
   if (bar === 'person-at-this-computer') return personAtThisComputerCheck(http);
   if (bar === 'front-door') return frontDoorCheck(http);
   if (bar === 'local-browser') return localBrowserCheck(http);
-  if (bar === 'decision-authority') return decisionAuthorityCheck();
+  if (bar === 'decision-authority') return decisionAuthorityCheck(http);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {

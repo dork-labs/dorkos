@@ -4,6 +4,7 @@
  *
  * @module capability-caller-bars
  */
+export * from './capability-decision-subjects.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -57,7 +58,8 @@
  *   holder of an approval token; with login on, a signed-in person, else `401 unauthenticated`),
  *   then `requireOperatorCookieUnderLogin` (with login on, a browser session, never an API key),
  *   each refused in {@link DECISION_AUTHORITY_REFUSAL}. Its pass carries the posture it rests on,
- *   which the write records as who made it.
+ *   which the write records as who made it. A surface that is not a permission write names what it
+ *   guards (`HttpSurface.decisionSubject`) and runs that hand route's own check instead.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -117,8 +119,40 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  * - `MCP servers for every agent`: turning one on or changing who gets it
  *   (`mcp.set_global_server_access`, once `PATCH /api/mcp-servers/:name`): `refuseFrontDoorChange`
  *   alone, answered `operator_only`.
+ * - `your own tunnel`: opening it (`PUT /api/tunnel`): the cookie bar, the trusted-caller bar,
+ *   then the front door, in that route's own words. Not `remote access`, which has a connection bar.
+ * - `which sources DorkOS trusts`: trusting a code source, or stopping
+ *   (`/api/extensions/trusted-sources`): the `person` bar, then the front door.
+ * - `the DorkOS account link`: unlinking (`DELETE /api/cloud/account-link`): the `account-owner`
+ *   bar, then the front door.
+ * - `sign-in checks`: reading the owner's (`GET /api/owner-factors`): the front door, then a
+ *   signed-in session (`owner_only`). A change also asks for this computer, so it is not this one.
+ * - `a runtime's sign-in`: starting one (`POST /api/runtimes/:type/login`): this computer, then
+ *   the front door.
+ * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
+ *   the `account-owner` bar, then the front door.
+ * - `a reset of DorkOS`: starting one (`POST /api/admin/reset-tokens`): the front door, in one
+ *   sentence whatever the reason.
+ * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
+ *   owner in person, `operator_only` in two sentences of its own.
+ * - `adding a package source`, `removing a package source`: `/api/marketplace/sources`: an agent
+ *   or an approval token `operator_only`, then the person's session (`person_only`), then this
+ *   computer. No front-door check: it keeps the hand route's own, looser on a bearer with no owner.
  */
-export const FRONT_DOOR_SUBJECTS = ['remote access', 'MCP servers for every agent'] as const;
+export const FRONT_DOOR_SUBJECTS = [
+  'remote access',
+  'MCP servers for every agent',
+  'your own tunnel',
+  'which sources DorkOS trusts',
+  'the DorkOS account link',
+  'sign-in checks',
+  "a runtime's sign-in",
+  'model settings',
+  'a reset of DorkOS',
+  'chatting from the web',
+  'adding a package source',
+  'removing a package source',
+] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
 export type FrontDoorSubject = (typeof FRONT_DOOR_SUBJECTS)[number];
@@ -224,6 +258,11 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner of this DorkOS can confirm this setting.',
   'Only a person can give a connection this setting.',
   'Only the owner of this DorkOS can give a connection this setting.',
+  // Unlinking the DorkOS account and the DorkOS model setup, inside the `front-door` bar's own
+  // subjects (`lib/http/front-door-bar.ts`), as their hand routes say them.
+  'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
+  'Only the owner of this DorkOS can unlink this computer from its DorkOS account.',
+  'Only the owner can change model settings.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -293,6 +332,14 @@ export interface PersonAtThisComputerCopy {
  *   `how DorkOS is set up`: an Owner-only front-door setting in a settings patch, by its stake
  *   (`FRONT_DOOR_STAKES`, `front-door-settings.ts`), as `PATCH /api/config` held it. Its
  *   statement names one per call (`StepUpStatement.subject`, from `subjects`).
+ * - `which sources DorkOS trusts`: trusting code from one more place
+ *   (`POST /api/extensions/trusted-sources`).
+ * - `which extensions run`: turning on an extension that runs code here
+ *   (`PUT /api/extensions/:id/enabled`).
+ * - `which code runs here`: a package's code starting to run here: an install, an update, a dev
+ *   link and a yes to a held-back package (`routes/marketplace/`).
+ * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
+ * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -304,6 +351,11 @@ export const STEP_UP_SUBJECTS = [
   'the accounts and keys DorkOS uses',
   'which code DorkOS runs',
   'how DorkOS is set up',
+  'which sources DorkOS trusts',
+  'which extensions run',
+  'which code runs here',
+  'where packages come from',
+  'chatting from the web',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
