@@ -90,7 +90,7 @@ import {
   addOutsiderMark,
   runCarriesOutsiderMark,
 } from '../../services/runs/turn-levels/run-marks.js';
-import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
+import { resolveToolVisibilityFor } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import {
   createToolsPort,
   runOfWireCall,

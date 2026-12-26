@@ -5011,11 +5011,33 @@ export const CompanyCertificatesStatusSchema = z
 /** See {@link CompanyCertificatesStatusSchema}. */
 export type CompanyCertificatesStatus = z.infer<typeof CompanyCertificatesStatusSchema>;
 
+/**
+ * How a DorkOS server was installed. It decides which releases count as an
+ * update and how a person gets one: the Mac app never offers an npm version.
+ */
+export const InstallKindSchema = z.enum([
+  'desktop-mac',
+  'desktop-windows',
+  'npm',
+  'homebrew',
+  'docker',
+  'dev',
+  'unknown',
+]);
+
+/** See {@link InstallKindSchema}. */
+export type InstallKind = z.infer<typeof InstallKindSchema>;
+
 export const ServerConfigSchema = z
   .object({
     version: z.string().openapi({ description: 'Current server version' }),
     latestVersion: z.string().nullable().openapi({
-      description: 'Latest available version from npm, or null if dev mode or unknown',
+      description:
+        'Newest version published for this kind of install (see `installKind`): the Mac or Windows app for a desktop app, npm for everything else. Null in dev mode or when unknown',
+    }),
+    installKind: InstallKindSchema.optional().openapi({
+      description:
+        'How this server was installed, so an update message names the right thing. Absent from an older server',
     }),
     isDevMode: z
       .boolean()

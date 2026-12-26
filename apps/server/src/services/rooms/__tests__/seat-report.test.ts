@@ -31,6 +31,7 @@ import {
 } from '../../conversations/chat-origin/session-started-by-store.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { throughTestSeam } from '../../../__tests__/setup/turn-rules-wiring.js';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
@@ -50,18 +51,20 @@ import { postAs, viewerOf } from './room-viewers.js';
 // Only the report-back dependency uses this fake; room-seat checks use real turn records.
 const spinOffMarks = new Map<string, { outsider?: true }>();
 
+/** A Claude Code runtime whose turn only runs `during`. */
+const standIn = (during?: (sessionId: string, runId?: string) => Promise<void>) =>
+  ({
+    type: 'claude-code',
+    getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
+    async *sendMessage(sessionId, _content, opts): AsyncGenerator<StreamEvent> {
+      await during?.(sessionId, opts?.runId);
+      yield { type: 'done', data: {} } as StreamEvent;
+    },
+  }) as Partial<AgentRuntime> as AgentRuntime;
+
 /** Record the source turn through the same runtime decorator as a production launch. */
 async function recordSpinOffMark(outsider: boolean): Promise<void> {
-  const runtime = recordTurnLevels(
-    {
-      type: 'claude-code',
-      getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-      async *sendMessage(): AsyncGenerator<StreamEvent> {
-        yield { type: 'done', data: {} } as StreamEvent;
-      },
-    } as unknown as AgentRuntime,
-    () => 'bypassPermissions'
-  );
+  const runtime = recordTurnLevels(standIn(), () => 'bypassPermissions');
   for await (const _event of runtime.sendMessage('spin-off-1', 'source turn', {
     permissionMode: 'bypassPermissions',
     ...(outsider ? { permissionCeiling: 'runtime-default' as const } : {}),
@@ -637,17 +640,22 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
 
   /**
    * Run the woken seat turn's bounds through the real turn record, as the runner sends them
-   * (`turnBoundsOf`), and ask whether that turn may open Bo's own folder setup: a raise.
+   * (`turnBoundsOf`) and the seam that holds its rules object, and ask, as its launch does, whether
+   * that turn may open Bo's own folder setup: a raise.
    */
-  async function seatMayRaise(turn: RecordedTurn, seatSession: string): Promise<boolean> {
+  async function seatMayRaise(turn: RecordedTurn, seatSession: string) {
+    let mayRaise: boolean | undefined;
     const runtime = recordTurnLevels(
-      {
-        type: 'claude-code',
-        getCapabilities: () => CLAUDE_CODE_CAPABILITIES,
-        async *sendMessage(): AsyncGenerator<StreamEvent> {
-          yield { type: 'done', data: {} } as StreamEvent;
-        },
-      } as unknown as AgentRuntime,
+      throughTestSeam(
+        standIn(async (sessionId, turnRunId) => {
+          mayRaise = await resolveOwnFolderOpen({
+            home: '/agents/bo',
+            turnMode: 'bypassPermissions',
+            session: { turnRunId },
+            sessionId,
+          });
+        })
+      ),
       () => 'bypassPermissions'
     );
     const opts = turnBoundsOf({
@@ -657,20 +665,15 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
         : {}),
       ...(turn.carriedOutsider ? { carriedOutsider: turn.carriedOutsider } : {}),
     });
-    for await (const _event of runtime.sendMessage(seatSession, 'the report', opts)) {
-      // drained: the record is what is under test
-    }
     boAtFull.on = true;
     try {
-      return await resolveOwnFolderOpen({
-        home: '/agents/bo',
-        turnMode: 'bypassPermissions',
-        session: {},
-        sessionId: seatSession,
-      });
+      for await (const _event of runtime.sendMessage(seatSession, 'the report', opts)) {
+        // drained: the launch's answer is what is under test
+      }
     } finally {
       boAtFull.on = false;
     }
+    return mayRaise;
   }
 
   // The mark travels with the report (Security on DOR-3561), as a mark and not a ceiling: since

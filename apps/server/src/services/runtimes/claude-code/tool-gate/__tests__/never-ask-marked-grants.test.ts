@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import { markAfterDorkosTool } from '../../../../core/capabilities/dorkos-tool-reads.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { createNeverAskHook, turnOutsideChecks } from '../never-ask-hook.js';
@@ -21,8 +22,8 @@ const LIST_GRANTS = inSessionToolName('connectors_list_granted_connections');
 /** One scheduled run's Never ask turn, with the launch's real outside-words checks. */
 function run(permissionMode: PermissionModeId = 'dontAsk') {
   const sessionId = randomUUID();
-  const session = { permissionMode, sdkSessionId: sessionId };
-  const [isMarked, readOutsideWords] = turnOutsideChecks(session, sessionId, AGENT);
+  const session = heldTestSession(sessionId, { permissionMode, sdkSessionId: sessionId });
+  const [isMarked, readOutsideWords] = turnOutsideChecks(session, sessionId);
   const hook = createNeverAskHook(session, IDENTITY, noopLog, isMarked, readOutsideWords);
   const call = (toolName: string, mcpServer = SDK) =>
     hook(

@@ -15,9 +15,10 @@ import { runtimeFacts } from '../agent-facts.js';
 import { GEN_UI_CONTEXT } from '../shared/gen-ui-context.js';
 import { dorkosToolNameFor } from '../../core/tool-names/tool-names.js';
 import {
-  renderBlockedAreaLines,
-  resolveToolVisibilityFor,
-} from '../shared/permission-tool-filter.js';
+  shownTools,
+  type ShownTools,
+  type ToolNameTest,
+} from '../shared/policy/turn-tools-held.js';
 import { connectionToolName } from './mcp.js';
 import { joinFitted, type ContextPart } from '../../session/context-window/context-fit.js';
 /** Render all additional context kinds without inserting opaque roomTurn routing metadata. */
@@ -87,7 +88,7 @@ function renderDoeContextBody(
 export function chatToolsLine(
   hostConnected: boolean,
   agentToAgent: boolean,
-  hidden: ReadonlySet<string>
+  hidden: ToolNameTest
 ): string {
   if (!hostConnected || !agentToAgent) return '';
   const parts: string[] = [];
@@ -107,6 +108,8 @@ export interface DoeContextOptions {
   /** A local room turn that owes an answer uses plain-text posting guidance. */
   plainTextRoomReply?: boolean;
   hostConnected: boolean;
+  /** What the turn is shown of DorkOS's tools; none given names no chat tool. */
+  shown?: ShownTools;
   agentToAgent?: boolean;
   /** The DorkOS tools discovered on this turn’s DorkOS MCP server. */
   offeredAgentTools?: ReadonlySet<string>;
@@ -130,24 +133,10 @@ export async function buildDoeContextParts(options: DoeContextOptions): Promise<
     options.source,
     { homeSkills: false } // Doe loads the home's skills itself (`resources.ts`)
   );
-  // The runtime listener builds Doe's list; this reads the same answer for the facts its
-  // calls carry (the agent, as `createAgentRuntimeMcpServer` names it), so the chat tools
-  // line matches the list (member-checks §7.4).
-  const identity =
-    options.hostConnected && options.agentPath
-      ? // A failed lookup reads as an agent nobody verified, as it always did here.
-        await runtimeFacts()
-          .describeAgent(options.agentPath)
-          .catch(() => undefined)
-      : undefined;
-  const visibility = options.hostConnected
-    ? await resolveToolVisibilityFor(
-        options.agentPath,
-        {},
-        { ...(identity ? { identity } : {}), agentIdentityPresented: true }
-      )
-    : undefined;
-  const blocked = visibility ? renderBlockedAreaLines(visibility.blockedAreas) : '';
+  // The runtime listener builds Doe's list; the turn's rules object carries the same answer, so
+  // the chat tools line matches the list (member-checks §7.4).
+  const shown = options.shown ?? shownTools(undefined);
+  const blocked = options.hostConnected ? shown.blockedNote : '';
   const roomTurn = options.opts?.roomTurn !== undefined;
   const parts: ContextPart[] = [
     options.plainTextRoomReply
@@ -164,11 +153,7 @@ export async function buildDoeContextParts(options: DoeContextOptions): Promise<
     { block: null, text: blocked },
     {
       block: 'dorkos_tool_schemas',
-      text: chatToolsLine(
-        options.hostConnected,
-        options.agentToAgent ?? false,
-        visibility?.hiddenToolNames ?? new Set()
-      ),
+      text: chatToolsLine(options.hostConnected, options.agentToAgent ?? false, shown.hidden),
     },
     {
       block: 'dorkos_tool_schemas',

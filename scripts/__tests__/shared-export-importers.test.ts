@@ -49,6 +49,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the diff tools on the computer and the space's directory rules word a refused path the same way. Both sides live in the server today.",
   'tree-disclosures':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the space's reader answers with these types, and the computer's workspace clone gate shows them. Both sides live in the server today.",
+  'agent-send-schemas':
+    "The public shapes of sending to an agent (spec send-to-an-agent §15.2, DOR-5319): `agent.send`, `runs.get` and `runs.halt`. The command line's `dorkos ask` reads them with step D10; only the server reads them until it lands.",
   'community-administer':
     'Community wire, frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).',
   'community-private-wire':

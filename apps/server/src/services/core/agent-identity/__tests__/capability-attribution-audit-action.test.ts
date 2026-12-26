@@ -124,6 +124,7 @@ function auditRows(db: Db) {
       targetId: row.targetId,
       targetName: row.targetName,
       outcome: row.outcome,
+      error: row.error,
       summary: row.summary,
     }));
 }
@@ -172,7 +173,7 @@ describe('a capability with an auditAction', () => {
     expect(rows.map((row) => row.action)).not.toContain('capability.invoked');
   });
 
-  it('records a failed call under the same name, as the hand gate did', async () => {
+  it('records a failed call under the same name, by the kind of error', async () => {
     const { db, registry } = world({ fail: true });
     await expect(
       registry.invoke('probe.delete_task', { agentId: 't1' }, inSession())
@@ -184,6 +185,7 @@ describe('a capability with an auditAction', () => {
       actorKind: 'agent',
       sessionId,
       outcome: 'failed',
+      error: 'Error',
     });
   });
 

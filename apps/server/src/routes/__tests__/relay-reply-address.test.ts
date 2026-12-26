@@ -151,13 +151,13 @@ const CALLERS = {
   'a live agent': () => (as.identity = agent()),
 };
 
-/** Send a message to the agent, asking for its answer at `replyTo`. */
-function send(caller: keyof typeof CALLERS, replyTo?: string) {
+/** Send a message, to the agent unless told otherwise, asking for its answer at `replyTo`. */
+function send(caller: keyof typeof CALLERS, replyTo?: string, subject = SCOUT) {
   CALLERS[caller]();
   return request(site.server)
     .post('/api/relay/messages')
     .send({
-      subject: SCOUT,
+      subject,
       from: 'relay.external.script',
       payload: { content: 'hello' },
       ...(replyTo === undefined ? {} : { replyTo }),
@@ -183,8 +183,9 @@ describe('an answer sent to a chat outside DorkOS', () => {
   it.each([undefined, 'relay.inbox.script'])(
     'does not hold up a key that asks for its answer at %s',
     async (replyTo) => {
-      expect((await send('a key with no level', replyTo)).status).toBe(200);
-      await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledOnce());
+      // A key reaches an agent with `POST /api/messages`, so this goes to a mailbox.
+      const res = await send('a key with no level', replyTo, 'relay.inbox.helper');
+      expect(res.status).toBe(200);
       expect(posted).toEqual([]);
     }
   );

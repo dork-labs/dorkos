@@ -36,6 +36,9 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['tasks_create', 'schedules'],
   ['tasks_update', 'schedules'],
   ['tasks_delete', 'schedules'],
+  // Sending to an agent and taking back a run (DOR-5319).
+  ['agent.send', 'agent messages'],
+  ['runs.halt', 'runs'],
   ['create_extension', 'extensions'],
   ['reload_extensions', 'extensions'],
   // The mini app rescan and folder follow (DOR-4978): the invoke door is open on an agent

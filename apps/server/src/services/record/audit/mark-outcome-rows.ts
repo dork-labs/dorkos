@@ -85,7 +85,10 @@ function rowShape(row: MarkOutcomeRow): {
         outcome: 'refused',
         change: { field: 'markRefusal', after: { ...turn, gate: row.gate, outcome: row.outcome } },
         links: { markEvents: row.markEvents },
-        summary: `A marked turn was ${REFUSAL_WORDS[row.outcome]}: ${row.action}.`,
+        summary:
+          row.gate === 'unmarked-read'
+            ? `A read was refused, since its turn could not be marked: ${row.action}.`
+            : `A marked turn was ${REFUSAL_WORDS[row.outcome]}: ${row.action}.`,
       };
   }
 }

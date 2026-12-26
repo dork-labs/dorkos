@@ -37,7 +37,7 @@ import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { configReader } from '../../../core/config-port.js';
 import { heldToACeiling } from '../turn-permission.js';
-import { keptGateHolds } from '../../../core/turn-power/outsider-turn.js';
+import { turnSetupHold, type StagedLaunch } from '../../shared/policy/turn-marks-held.js';
 import { relativeOnDisk } from '../tool-gate/held-turn-reads.js';
 import {
   addLaunchDenyRules,
@@ -193,37 +193,35 @@ export function otherAgentsExtensionsDenyRules(
 /**
  * The home whose own extensions this launch may write: the turn's agent's,
  * unless the turn runs under a ceiling or read words from outside the team (its
- * outsider mark or the outside-words note, `turnReadOutsideWords`). Then its own mini apps are denied like every other
+ * outsider mark or the outside-words note, from its rules object). Then its own mini apps are denied like every other
  * agent's: path trust runs those files without a click, so an edit there is a
  * raise, which a mark still holds back (Security S1 on #3280). It lowers
  * nothing else.
  *
- * @param session - The session's ceilings.
+ * @param session - The session's ceilings, its run or staged launch, and the runtime's id once known.
  * @param sessionId - The launching session.
  * @param ownHome - The turn's agent's home, when it runs as one.
  * @returns The home to leave writable, or undefined for none.
  */
 export function ownExtensionsWritable(
-  session: Parameters<typeof heldToACeiling>[0],
+  session: Parameters<typeof heldToACeiling>[0] & {
+    turnRunId?: string;
+    sdkSessionId?: string;
+    staged?: StagedLaunch;
+  },
   sessionId: string,
   ownHome: string | undefined
 ): string | undefined {
   if (!ownHome || heldToACeiling(session)) return undefined;
-  return ownExtensionsHeldByMark(sessionId, ownHome) ? undefined : ownHome;
-}
-
-/**
- * Whether words from outside the team keep this agent out of its own mini apps this turn: the
- * half of {@link ownExtensionsWritable} past the ceiling, for callers that know the ceiling some other way.
- *
- * @param sessionId - The calling session.
- * @param ownHome - The agent's home.
- */
-export function ownExtensionsHeldByMark(sessionId: string | undefined, ownHome: string): boolean {
   // The outsider mark or the outside-words note, as every held-folder rule reads it (DOR-5023,
-  // `turnHoldsFolders` in `dev-link-deny.ts`): the mark alone let a turn with only the note write here.
-  // The extensions folder: a gate the Outside text switch never lifts (D9).
-  return keptGateHolds(sessionId, ownHome);
+  // `folderHold` in `dev-link-deny.ts`): the mark alone let a turn with only the note write here.
+  // The extensions folder is a gate the Outside text switch never lifts (D9).
+  const held = turnSetupHold({
+    ids: [session.sdkSessionId, sessionId],
+    runId: session.turnRunId,
+    staged: session.staged,
+  });
+  return held === undefined ? ownHome : undefined;
 }
 
 /**
@@ -293,7 +291,7 @@ export function applyOtherAgentsExtensionsDeny(
 export function applyLaunchExtensionsDeny(
   sdkOptions: Options,
   turn: {
-    session: Parameters<typeof heldToACeiling>[0];
+    session: Parameters<typeof ownExtensionsWritable>[0];
     sessionId: string;
     agentHome: string | undefined;
     registry: Parameters<typeof otherAgentHomesOf>[0];

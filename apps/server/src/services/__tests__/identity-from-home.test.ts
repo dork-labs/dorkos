@@ -51,7 +51,9 @@ vi.mock('../runtimes/claude-code/claude-config-dir.js', async (importOriginal) =
 
 import { writeManifest } from '@dorkos/shared/manifest';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
-import { renderBlockedAreaLines } from '../runtimes/shared/permission-tool-filter.js';
+import { holdTestTurnRules, testRunOpts } from '../../__tests__/setup/turn-rules-wiring.js';
+import { turnToolList } from '../../startup/runtimes/turn-tool-list.js';
+import { renderBlockedAreaLines } from '../core/capabilities/catalog/tool-visibility.js';
 import {
   initPermissionGate,
   readAgentPermissionsFromManifest,
@@ -190,6 +192,12 @@ describe('a worktree of a home repo reads the HOME identity', () => {
     const owner = new RuntimeRegistry();
     owner.setDb(db);
     try {
+      // The space computes the tool list for the turn's object, from the folder the turn stands in.
+      const runId = testRunOpts().runId!;
+      session.turnRunId = runId;
+      const tools = await turnToolList(resolveAgentHome(tree), 'worktree-session');
+      expect(tools?.blockedAreas).toEqual(HOME.blocked);
+      holdTestTurnRules({ sessionId: 'worktree-session', runId, cwd: tree, tools });
       const resolved = await resolveLaunch({
         sessionId: 'worktree-session',
         content: 'hello',
