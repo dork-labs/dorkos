@@ -200,6 +200,18 @@ export interface CommunityConformanceOpts {
    */
   seedEmptyRoom?: (adapter: CommunityAdapter) => Promise<string>;
 
+  /**
+   * Optional: seat an agent whose nickname is already stored, out of band, and
+   * return both. A backend that holds no agents' nicknames declines it by name.
+   *
+   * @param adapter - The adapter holding the room.
+   * @param roomId - The room to seat the agent in.
+   */
+  seedNamedAgent?: (
+    adapter: CommunityAdapter,
+    roomId: string
+  ) => Promise<{ memberId: string; nickname: string }>;
+
   /** Optional: a second community, for the cross-community cursor rejection. */
   secondCommunity?: () => CommunityAdapter;
 

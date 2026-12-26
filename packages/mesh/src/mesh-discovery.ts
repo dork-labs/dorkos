@@ -133,6 +133,8 @@ export interface DiscoveryDeps extends AgentIdWriteBackDeps, FolderGuardOptions 
    */
   agentsHomeDir?: string;
   generateUlid: ReturnType<typeof monotonicFactory>;
+  /** The nickname for an agent minted here (DOR-3065); absent when the host names none. */
+  mintNickname?: (agentId: string) => string | undefined;
   /**
    * Called once for each agent a scan adopts that this machine had never
    * registered before. Optional — absent outside a wired-up {@link MeshCore}.
@@ -436,6 +438,7 @@ export async function register(
     // like every other creation path (DOR-949) — whatever the caller chose,
     // seeded from the agent's own id for whatever they did not.
     ...seedAgentFace(id, { color: overrides?.color, icon: overrides?.icon }),
+    ...mintedNickname(id, deps),
     model: overrides?.model,
     effort: overrides?.effort,
     // Written once, here, and only for a manifest this call mints: an adopted
@@ -518,6 +521,7 @@ export async function registerByPath(
     isSystem: partial.isSystem ?? false,
     // See `register()` above — same seam, same reason (DOR-949).
     ...seedAgentFace(id, { color: partial.color, icon: partial.icon }),
+    ...mintedNickname(id, deps),
     model: partial.model,
     effort: partial.effort,
     // See `register()` above — written once, only on a manifest minted here.
@@ -527,6 +531,12 @@ export async function registerByPath(
   };
 
   return registerInternal(projectPath, manifest, namespace, effectiveScanRoot, deps);
+}
+
+/** The nickname field for a manifest minted here, empty when there is none to give. */
+function mintedNickname(id: string, deps: DiscoveryDeps): Pick<AgentManifest, 'nickname'> {
+  const nickname = deps.mintNickname?.(id);
+  return nickname ? { nickname } : {};
 }
 
 /**

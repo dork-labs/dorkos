@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3ae30297-6213-442c-ae48-7024c9ba20b1",
-  "prevId": "cfeee6c8-7254-463d-b2bf-c32c7d024528",
+  "id": "c6b47b07-ead4-4258-8134-782c6031ef7a",
+  "prevId": "bf30e09c-bbff-4af3-8607-f390032697da",
   "tables": {
     "a2a_tasks": {
       "name": "a2a_tasks",
@@ -2792,6 +2792,13 @@
         },
         "icon": {
           "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nickname": {
+          "name": "nickname",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

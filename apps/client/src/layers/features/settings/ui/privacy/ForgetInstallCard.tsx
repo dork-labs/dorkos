@@ -38,8 +38,7 @@ function stillDeleting(iso: string): boolean {
 
 /** Why the button is off while this build can't forget a computer with an account link. */
 const LINKED_OFF_LINES: readonly string[] = [
-  'Not available while this computer is linked to a DorkOS account.',
-  'Its usage data stays until you delete the account (Settings › DorkOS account).',
+  'Not available on a computer that is or was linked to a DorkOS account.',
 ];
 
 /** Why the button is off, for the two account states that turn it off in a build that can. */

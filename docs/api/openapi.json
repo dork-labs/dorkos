@@ -4921,6 +4921,11 @@
             "description": "Emoji override for visual identity",
             "example": "🤖"
           },
+          "nickname": {
+            "type": "string",
+            "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+            "example": "Sample Buddy II"
+          },
           "isSystem": {
             "type": "boolean",
             "default": false,
@@ -15692,6 +15697,10 @@
             "type": "string",
             "description": "Render cache: the identity colour, when the author has one."
           },
+          "nickname": {
+            "type": "string",
+            "description": "Agents only, and only on a room roster: the nickname stored for the agent, which its face is drawn from."
+          },
           "imageUrl": {
             "type": "string",
             "description": "Render cache: the author's photo, when they have one. The fourth field beside `displayName`, `emoji` and `color`, on exactly their lifecycle — refreshed by a resolve whose caller knows it, never a key. Additive: an author with a photo AND an emoji keeps both, and the renderer picks. Source-agnostic: the value is whatever URL the avatar store returned, so it may be server-relative today and absolute tomorrow."
@@ -22811,6 +22820,11 @@
                 "type": "string",
                 "description": "Emoji override for visual identity",
                 "example": "🤖"
+              },
+              "nickname": {
+                "type": "string",
+                "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                "example": "Sample Buddy II"
               },
               "isSystem": {
                 "type": "boolean",
@@ -39969,6 +39983,11 @@
                       "description": "Emoji override for visual identity",
                       "example": "🤖"
                     },
+                    "nickname": {
+                      "type": "string",
+                      "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                      "example": "Sample Buddy II"
+                    },
                     "isSystem": {
                       "type": "boolean",
                       "default": false,
@@ -45772,6 +45791,11 @@
                       "type": "string",
                       "description": "Emoji override for visual identity",
                       "example": "🤖"
+                    },
+                    "nickname": {
+                      "type": "string",
+                      "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                      "example": "Sample Buddy II"
                     },
                     "isSystem": {
                       "type": "boolean",
@@ -124000,6 +124024,11 @@
                             "description": "Emoji override for visual identity",
                             "example": "🤖"
                           },
+                          "nickname": {
+                            "type": "string",
+                            "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                            "example": "Sample Buddy II"
+                          },
                           "isSystem": {
                             "type": "boolean",
                             "default": false,
@@ -125091,6 +125120,9 @@
                           "color": {
                             "type": "string"
                           },
+                          "nickname": {
+                            "type": "string"
+                          },
                           "effectiveRuntimeId": {
                             "type": "string",
                             "description": "The runtime its turns run on, when its folder is bound to one."
@@ -125327,6 +125359,11 @@
                             "type": "string",
                             "description": "Emoji override for visual identity",
                             "example": "🤖"
+                          },
+                          "nickname": {
+                            "type": "string",
+                            "description": "Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.",
+                            "example": "Sample Buddy II"
                           },
                           "isSystem": {
                             "type": "boolean",

@@ -60,6 +60,9 @@ import { localCommunityIdentity, localCommunityViewer } from '../register-local-
  */
 const PLANTED_AGENT_PATH = '/Users/planted/agents/ana';
 
+/** An agent whose nickname is already stored, for the nickname case. */
+const NAMED_AGENT = { path: '/Users/planted/agents/bo', nickname: 'Example Nickname II' };
+
 /** Everything a hook needs, resolved from the adapter the suite handed it. */
 interface LocalFixture {
   harness: RoomHarness;
@@ -80,7 +83,10 @@ let seeded = 0;
  */
 function makeAdapter(): CommunityAdapter {
   const harness = createRoomHarness({
-    agents: agentLookupFor({ [PLANTED_AGENT_PATH]: { name: 'Ana' } }),
+    agents: agentLookupFor({
+      [PLANTED_AGENT_PATH]: { name: 'Ana' },
+      [NAMED_AGENT.path]: { name: 'Bo', nickname: NAMED_AGENT.nickname },
+    }),
     // Says nothing, ever. A room that answered itself would make "how many
     // entries does this room hold" a race.
     runner: scriptedRunner(() => null),
@@ -150,6 +156,14 @@ communityConformance(makeAdapter, {
   plantedCredential: PLANTED_AGENT_PATH,
   seedRoom,
   makeUnreachableAdapter,
+  seedNamedAgent: async (adapter, roomId) => {
+    const { harness } = fixtureFor(adapter);
+    const member = harness.service.addMember(roomId, harness.viewer, {
+      agentPath: NAMED_AGENT.path,
+      responseMode: 'silent',
+    });
+    return { memberId: member.authorId, nickname: NAMED_AGENT.nickname };
+  },
   // Archiving is how a local room stops being servable: it refuses every
   // further entry, in a member's voice and in the room's own, so a live
   // subscription has nothing left to deliver and says so.
