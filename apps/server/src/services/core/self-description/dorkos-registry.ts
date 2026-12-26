@@ -58,6 +58,7 @@ import { programDomain } from '../auth/programs/program-capabilities.js';
 import { CONNECTION_OWNER_DOOR_DOMAINS } from '../../connectors/owner-access/owner-door-domains.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
+import { extensionDecisionListDomain } from '../../extensions/http-capabilities/extension-decision-list-capability.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
@@ -366,6 +367,8 @@ export function composeDorkOsCapabilityRegistry(
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
   if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
+  // The mini app decisions in the person's Inbox, on every server (DOR-4978).
+  if (deps.extensionDecisionListDeps) domains.push(extensionDecisionListDomain);
   // The Inbox's history and read state, on `/api/notifications` wherever the server keeps
   // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
@@ -583,6 +586,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     ...CONNECTION_OWNER_DOOR_DOMAINS,
     extensionPersonDomain,
     extensionListDomain,
+    extensionDecisionListDomain,
     notificationReadDomain,
     pushDoorDomain,
     profileDoorDomain,
@@ -676,6 +680,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     connectionAccessDeps: {} as CapabilityDeps['connectionAccessDeps'],
     providerKeyDeps: {} as CapabilityDeps['providerKeyDeps'],
     extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
+    extensionDecisionListDeps: {},
     notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
     pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
     continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],

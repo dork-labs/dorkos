@@ -128,10 +128,19 @@ export function extensionPersonDepsOf(deps: CapabilityDeps): ExtensionPersonDeps
  */
 export async function readyExtensionPersonDeps(deps: CapabilityDeps): Promise<ExtensionPersonDeps> {
   const ready = extensionPersonDepsOf(deps);
-  const state = await waitForExtensions(ready.manager);
+  await extensionsAreReady(ready.manager);
+  return ready;
+}
+
+/**
+ * Wait for the extension system's first start, or refuse as {@link readyExtensionPersonDeps} says.
+ *
+ * @param manager - The extension manager.
+ */
+export async function extensionsAreReady(manager: object): Promise<void> {
+  const state = await waitForExtensions(manager);
   if (state === 'starting') refuse('EXTENSIONS_STARTING');
   if (state === 'failed') refuse('EXTENSIONS_NOT_STARTED');
-  return ready;
 }
 
 /** A refusal from the fixed table (`EXTENSION_DOOR_TOOL_REFUSALS`). */

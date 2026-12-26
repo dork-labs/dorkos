@@ -12,15 +12,11 @@ import {
   DecisionActionResponseSchema,
   DecisionOfferRequestSchema,
   DecisionOfferResponseSchema,
-  ListExtensionDecisionsQuerySchema,
-  ListExtensionDecisionsResponseSchema,
   StartWorkRequestSchema,
   StartWorkResponseSchema,
 } from '@dorkos/shared/extension-decision-schemas';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 import { problemResponse as error } from '../../core/openapi/problem-openapi.js';
-
-const VALIDATION = { $ref: '#/components/responses/ValidationProblem' } as const;
 
 const remoteConfirmation = {
   description: 'A remote yes or accepted offer needs fresh confirmation for this request',
@@ -45,26 +41,7 @@ const extensionIdParam = z.object({ id: z.string().describe('The extension id.')
  * @param registry - The server's OpenAPI registry.
  */
 export function registerExtensionDecisionsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/extension-decisions',
-    tags: ['Extensions'],
-    summary: 'List the decisions extensions are asking about',
-    description:
-      'Open decisions raised through `ctx.inbox` by extensions that are running, whose project ' +
-      'folder exists, oldest first. `offers` holds the one-time "next time, on its own?" lines ' +
-      'a person has not answered yet (they lapse after 15 minutes). `extensionId` narrows it to ' +
-      'one extension.',
-    request: { query: ListExtensionDecisionsQuerySchema },
-    responses: {
-      200: {
-        description: 'Open decisions and waiting offers',
-        content: json(ListExtensionDecisionsResponseSchema),
-      },
-      400: VALIDATION,
-      503: error('`temporarily_unavailable`: the inbox is not ready yet'),
-    },
-  });
+  // Listing them is `extensions.list_inbox_decisions`, described by the mount (DOR-4978).
 
   registry.registerPath({
     method: 'post',

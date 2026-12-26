@@ -4,9 +4,11 @@
  *
  * | Route                                      | Bar                  |
  * | ------------------------------------------ | -------------------- |
- * | `GET /api/extension-decisions`             | normal API auth      |
  * | `POST /api/extension-decisions/:id/action` | `refuseIfNotAPerson` |
  * | `POST /api/extension-decisions/:id/offer`  | `refuseIfNotAPerson` |
+ *
+ * Listing them is `extensions.list_inbox_decisions` on the capability mount
+ * (`services/extensions/http-capabilities/extension-decision-list-capability.ts`, DOR-4978).
  *
  * These are **core UI endpoints**: no `ExtensionAPI` member reaches them, and
  * an answer here is attributed to the person. An extension's own page answers
@@ -22,7 +24,6 @@
  *
  * @module routes/extension-decisions
  */
-import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { holdRemoteExtensionAnswer } from './extension-decision-step-up.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
 import {
@@ -34,7 +35,6 @@ import { Hono } from 'hono';
 import {
   DecisionActionRequestSchema,
   DecisionOfferRequestSchema,
-  ListExtensionDecisionsQuerySchema,
 } from '@dorkos/shared/extension-decision-schemas';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { readActivityActor } from '../services/record/activity/activity-actor.js';
@@ -43,7 +43,6 @@ import { getExtensionInbox } from '../services/extensions/inbox/extension-inbox.
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import { readQuery } from '../http/request-query.js';
 import { logger } from '../lib/logger.js';
 import { refuseStandingYesFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
@@ -79,27 +78,6 @@ export function createExtensionDecisionsRoutes(
   deps: ExtensionDecisionsRouterDeps = {}
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
-
-  // GET /api/extension-decisions -- Open decisions of running extensions, and
-  // follow-up offers a person has not answered yet.
-  router.get('/', (c) => {
-    const query = ListExtensionDecisionsQuerySchema.safeParse(readQuery(c));
-    if (!query.success) return validationProblem(c, query.error);
-    const inbox = getExtensionInbox();
-    if (!inbox) return problem(c, 'temporarily_unavailable', { detail: INBOX_NOT_READY });
-    return c.json({
-      decisions: inbox.listOpen(query.data.extensionId).map((decision) => ({
-        ...decision,
-        // Every yes away from this computer is held (no extension declares its effect yet).
-        answerNeedsStepUp: !isAtThisComputer(honoRequestFacts(c)),
-      })),
-      // An offer is lasting, so it is held at the desk too unless no sheet could answer there.
-      offers: inbox.pendingOffers().map((offer) => ({
-        ...offer,
-        answerNeedsStepUp: !deskGoesOnWithoutSheet(honoRequestFacts(c)),
-      })),
-    });
-  });
 
   // POST /api/extension-decisions/:id/action -- A person answers in the bell or
   // the inbox. Calls the extension's handler, then resolves or keeps it open.

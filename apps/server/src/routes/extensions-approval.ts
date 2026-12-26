@@ -38,12 +38,14 @@ import { broadcastExtensionReloaded } from './extensions.js';
 import { refusedNotAPerson } from './extensions-person-bar.js';
 import { APPROVAL_BAR } from '../services/extensions/http-capabilities/extension-door-words.js';
 import type { ExtensionPersonDeps } from '../services/extensions/http-capabilities/extension-person-capabilities.js';
+import type { ExtensionDecisionListDeps } from '../services/extensions/http-capabilities/extension-decision-list-capability.js';
 import { projectRegistry } from '../services/projects/project-registry.js';
 
 /**
  * The person's extension doors on the capability mount (DOR-4978), over the
- * same manager, feed and broadcast these routes use. Empty when this server
- * runs no extensions, so the doors answer that no such action is here.
+ * same manager, feed and broadcast these routes use. Absent when this server
+ * runs no extensions, so the doors answer that no such action is here. The Inbox's
+ * decision list answers on every server: with no extensions it lists nothing.
  *
  * @param manager - The extension manager, when extensions started.
  * @param activity - The Activity feed each change is recorded in.
@@ -54,9 +56,13 @@ export function extensionPersonDoorDeps(
   manager: ExtensionManager | undefined,
   activity: Pick<ActivityService, 'emit'>,
   stores?: { readonly dorkHome: string; readonly getCwd: () => string | null }
-): { extensionPersonDeps?: ExtensionPersonDeps } {
+): {
+  extensionPersonDeps?: ExtensionPersonDeps;
+  extensionDecisionListDeps: ExtensionDecisionListDeps;
+} {
   return manager
     ? {
+        extensionDecisionListDeps: { manager },
         extensionPersonDeps: {
           manager,
           activity,
@@ -69,7 +75,7 @@ export function extensionPersonDoorDeps(
           approvalRequestCode: (id) => approvalRequestCode(manager, id),
         },
       }
-    : {};
+    : { extensionDecisionListDeps: {} };
 }
 
 /**
