@@ -188,9 +188,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
-  // A person's own choices: which folder a chat link opens, and a mini app's settings for one
-  // project. Their paths ask for the person too.
-  'extensions.set_project_settings': 'person',
+  // A person's own choice: which folder a chat link opens. Its path asks for the person too.
   'sessions.save_location': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   // Only a program may call these, and only for its own claims.
