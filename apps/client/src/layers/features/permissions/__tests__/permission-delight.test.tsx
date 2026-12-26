@@ -91,9 +91,9 @@ describe('the why line', () => {
     );
   });
 
-  it("says a locked area can never be Allowed, and someone else's code always asks", () => {
+  it('says which areas take only Block or Ask, and that someone else’s code shows the change first', () => {
     expect(stateWhy({ state: 'ask', source: 'floor', preset: 'full' })).toBe(
-      'Ask. This area is locked, so it’s never Allowed.'
+      'Ask. This can be Block or Ask.'
     );
     expect(stateWhy({ state: 'ask', source: 'preset', destructiveAsk: true, preset: 'full' })).toBe(
       'Ask. Actions that run someone else’s code ask unless set one by one.'
@@ -198,12 +198,12 @@ describe('the effect preview', () => {
     // Rooms: the auditor has Rooms of its own; test-bot's single action does not
     // stop it following the rest of Rooms.
     const row = await screen.findByTestId('permission-row-rooms');
+    await userEvent.click(within(row).getByRole('button', { name: /^Rooms/ }));
     expect(within(row).getByText('From Full power · affects 4 agents')).toBeInTheDocument();
 
     // The single action: neither the auditor (its area) nor test-bot (the action).
-    await userEvent.click(within(row).getByRole('button', { name: 'Show individual actions' }));
     const action = within(row).getByTestId('permission-action-rooms.create');
-    expect(within(action).getByText('· affects 3 agents')).toBeInTheDocument();
+    expect(within(action).getByText('affects 3 agents ·')).toBeInTheDocument();
   });
 
   it('says the same count in the apply dialog', async () => {
@@ -226,14 +226,13 @@ describe('the effect preview', () => {
     );
   });
 
-  it('has a "why?" on every default row, naming its last change', async () => {
+  it('has a "why?" on every open default row, naming its last change', async () => {
     const { wrapper } = wrap(
       createMockTransport({ getPermissions: vi.fn().mockResolvedValue(OVERVIEW) })
     );
     render(<PermissionList scope={{ kind: 'default' }} />, { wrapper });
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Why is Rooms set to Allowed?' })
-    );
+    await userEvent.click(await screen.findByRole('button', { name: /^Rooms/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Why is Rooms set to Allowed?' }));
     expect(await screen.findByTestId('permission-why-source')).toHaveTextContent(
       'Allowed, from the default (Full power).'
     );

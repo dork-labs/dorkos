@@ -37,6 +37,7 @@ export const PRESET_SUMMARY: Record<PermissionPreset, string> = {
 
 /**
  * The short line under a default-layer row saying where its state came from.
+ * Empty for a floor, which the row says in words of its own.
  *
  * @param source - The resolved source.
  * @param preset - The chosen preset, or `null` for not chosen yet (read as Trusted).
@@ -51,14 +52,22 @@ export function defaultSourceText(
       return 'Changed from your preset';
     case 'preset':
       return `From ${PRESET_LABEL[preset ?? 'trusted']}`;
-    case 'floor':
-      return 'Never Allowed';
-    case 'always-asks':
-      return 'Always asks, so you see the change first';
     default:
       return '';
   }
 }
+
+/** The row about editing files and running commands, which takes a stop, not a state. */
+export const FILES_LABEL = 'Files & commands';
+
+/** What that row covers. */
+export const FILES_DESCRIPTION = 'Editing files and running commands';
+
+/** Said on a row that offers Block and Ask only. */
+export const BLOCK_OR_ASK = 'This can be Block or Ask.';
+
+/** Said where a row shows Ask and holds a read, or is one: Ask never stops a read. */
+export const READS_DONT_ASK = 'Reads don’t ask.';
 
 /** What Blocked means, said once wherever it is explained. */
 export const BLOCKED_IS_NOT_A_SANDBOX =
