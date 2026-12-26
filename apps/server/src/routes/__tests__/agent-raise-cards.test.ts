@@ -35,7 +35,6 @@ import {
   resetLiveOutsiderTurns,
 } from '../../services/core/turn-power/live-outsider-turns.js';
 import { BindingStore } from '../../services/relay/binding-store.js';
-import type { AdapterManager } from '../../services/relay/adapter-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createApprovalsRoutes } from '../approvals.js';
 import { relayConnectionWritesGroup } from './relay-connection-writes-group.js';

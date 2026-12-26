@@ -205,9 +205,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // reach the agent; widening one is the person's, an agent's ask going on the owner's card.
       'relay.update_binding',
       'relay.widen_binding',
-      // The claim feed's list, claim, Ignore, Block and Leave (DOR-4978), the same way; a claim
-      // that starts looser than a new route's default is the person's.
-      'relay.claim_chat',
+      // The claim feed's list, Ignore, Block and Leave (DOR-4978), the same way.
       'relay.list_unclaimed_chats',
       'relay.ignore_unclaimed_chat',
       'relay.block_unclaimed_chat',

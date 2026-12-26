@@ -2,7 +2,7 @@
  * What a stored chat route bridges as, when it is turned into a room channel
  * (DOR-907): read from the raw platform chat type the route recorded. Shared
  * by the chat route writes (`chat-route-writes.ts`) and the claim feed's
- * "Answer in a channel" (`claim-feed/claim-chat.ts`): one rule, not two.
+ * "Answer in a channel" (`routes/unclaimed-chats.ts`): one rule, not two.
  *
  * @module services/relay/chat-routes/bridge-chat-type
  */

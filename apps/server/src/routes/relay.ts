@@ -1,6 +1,7 @@
 /**
- * Sending a message on the Relay bus, and reading its delivery receipt. Everything else
- * under `/api/relay` is a capability the mount serves (`services/relay/bus-doors/`, DOR-4978).
+ * Sending a message on the Relay bus, and reading its delivery receipt. Claiming a waiting chat
+ * stays by hand too (`unclaimed-chats.ts`); everything else under `/api/relay` is a capability the
+ * mount serves (`services/relay/bus-doors/`, DOR-4978).
  *
  * @module routes/relay
  */

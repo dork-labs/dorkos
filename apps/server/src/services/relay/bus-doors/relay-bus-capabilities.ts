@@ -53,7 +53,6 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import { logger } from '../../../lib/logger.js';
-import { claimChatDomain } from '../claim-feed/claim-chat.js';
 import { RELAY_ADDRESS_DOORS } from './relay-address-doors.js';
 import { listExchanges } from './relay-exchanges.js';
 import { removeDeadLettersCapability } from './relay-dead-letter-removal.js';
@@ -348,12 +347,10 @@ const relayBusDomain: CapabilityDomain = {
 };
 
 /**
- * The message and connection doors and the claim (`claim-feed/claim-chat.ts`), composed on every
- * server: while Relay or its chat-connection manager is
+ * Both domains, composed on every server: while Relay or its chat-connection manager is
  * not running, each path's precheck answers the `/api` 404 first (`routes/relay-prechecks.ts`).
  */
 export const RELAY_BUS_DOMAINS: readonly CapabilityDomain[] = [
   relayBusDomain,
   relayConnectionDoorsDomain,
-  claimChatDomain,
 ];

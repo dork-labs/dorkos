@@ -192,7 +192,6 @@ export function routeDoorDeps(
   | 'mcpConfigDeps'
   | 'shapeListDeps'
   | 'claimFeedDeps'
-  | 'claimChatDeps'
   | 'relayBusDeps'
   | 'relayConnectionDoorDeps'
   | 'relayConnectionWrites'

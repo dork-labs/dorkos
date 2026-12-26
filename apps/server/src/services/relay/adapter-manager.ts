@@ -878,7 +878,7 @@ export class AdapterManager {
    * Leave a chat on its platform — the group-add claim flow's "Leave" action
    * (DOR-883, spec §12). Removes the bot from the chat through the live
    * adapter instance's own platform call; writes nothing here, on purpose —
-   * `relay.leave_unclaimed_chat` owns dismissing the card once this resolves.
+   * the unclaimed-chats route owns dismissing the card once this resolves.
    *
    * @param adapterId - The adapter instance the chat lives on.
    * @param chatId - The platform chat id to leave.

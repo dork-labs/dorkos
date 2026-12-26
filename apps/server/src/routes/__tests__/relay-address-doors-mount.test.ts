@@ -166,9 +166,6 @@ function deletedHandRoutes(
   return router;
 }
 
-/** Where a claim looks its chat up, its first step: nothing waits here. */
-const findChat = vi.fn(() => undefined);
-
 /** An agent whose access was turned off. */
 const REVOKED: AgentIdentity = {
   agentPath: '/agents/made-up',
@@ -188,7 +185,6 @@ function serve(
     logger: noopLogger,
     relayBusDeps: { relayCore },
     relayConnectionDoorDeps: { adapterManager },
-    claimChatDeps: { store: { getById: findChat }, bindingStore: {} },
   } as never);
   const ports = withRelayPrechecks(undefined, relayRuns ? { relay: { adapterManager } } : {});
   const before: MiddlewareHandler<ApiEnv> = async (c, next) => {
@@ -325,7 +321,7 @@ describe('testing a chat route', () => {
   });
 });
 
-it('refuses an agent whose access was turned off every write, a claim too, and runs none', async () => {
+it('refuses an agent whose access was turned off every write, and runs none', async () => {
   const testBinding = vi.fn();
   const adapterManager = { ...manager(), getBindingRouter: () => ({ testBinding }) };
   const relayCore = serve(bus(), adapterManager as never, true, REVOKED);
@@ -334,18 +330,15 @@ it('refuses an agent whose access was turned off every write, a claim too, and r
     await invoke('relay.remove_mailbox', { subject: DOTTED }),
     await rest('post', '/bindings/good/tests'),
     await invoke('relay.test_binding', { id: 'good' }),
-    await rest('post', '/unclaimed-chats/any/binding'),
-    await invoke('relay.claim_chat', { id: 'any' }),
   ]) {
     expect(answer).toMatchObject({ status: 403, body: { code: 'forbidden', approvable: false } });
   }
   expect(relayCore.unregisterEndpoint).not.toHaveBeenCalled();
   expect(testBinding).not.toHaveBeenCalled();
-  expect(findChat).not.toHaveBeenCalled();
-  // The control: with no agent named, a claim gets as far as looking its chat up.
-  serve();
-  expect((await rest('post', '/unclaimed-chats/any/binding')).status).toBe(404);
-  expect(findChat).toHaveBeenCalledOnce();
+  // The control: with no agent named, the same test runs.
+  serve(bus(), adapterManager as never);
+  await rest('post', '/bindings/good/tests');
+  expect(testBinding).toHaveBeenCalledOnce();
 });
 
 it('answers the bare `/api` 404 on both doors while Relay is off', async () => {

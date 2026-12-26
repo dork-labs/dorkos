@@ -30,7 +30,6 @@ import {
 } from '@dorkos/shared/relay-schemas';
 import { z } from 'zod';
 import { logError, logger } from '../../lib/logger.js';
-import { chatTakenSentence } from './chat-routes/chat-taken-sentence.js';
 import { carryForwardBindingDefaults } from './safe-defaults.js';
 
 /** Loose file schema — validates structure but not individual entries. */
@@ -69,7 +68,10 @@ export class BindingConflictError extends Error {
   readonly conflict: AdapterBinding;
 
   constructor(conflict: AdapterBinding) {
-    super(chatTakenSentence(conflict));
+    super(
+      `Chat '${conflict.chatId}' on adapter '${conflict.adapterId}' is already bound to agent ` +
+        `'${conflict.agentId}' (binding ${conflict.id}).`
+    );
     this.name = 'BindingConflictError';
     this.conflict = conflict;
   }

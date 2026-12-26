@@ -78,6 +78,8 @@ import {
   RelaySendMessageRequestSchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
+  ClaimUnclaimedChatRequestSchema,
+  ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
 import {
   HarnessAdoptBodySchema,
@@ -2331,6 +2333,37 @@ registry.registerPath({
 
 // --- Adding, changing, widening and moving a chat route are capabilities on the mount
 // (`services/relay/chat-routes/`, A1 ruling R6). ---
+
+// --- Unclaimed chats — claiming one (connection-scoping spec §Part 3). The list and
+// Ignore, Block and Leave are capabilities (`services/relay/claim-feed/`, DOR-4978). ---
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/relay/unclaimed-chats/{id}/binding',
+  operationId: 'relay.claim_chat',
+  tags: ['Relay'],
+  summary: 'Claim an unclaimed chat onto an agent',
+  description:
+    'Creates a binding through the same uniqueness-checked path a manual binding create ' +
+    'uses — a race against a manually created binding for the same chat 409s identically. ' +
+    '`bridge: true` is the claim card\'s primary action, "Answer in a channel": claim, ' +
+    'binding, and bridge in one call through the same lifecycle "Bridge to a channel" uses. ' +
+    'The claim always succeeds when the response is 201; a failed bridge step is reported as ' +
+    '`bridgeError` rather than failing the claim.',
+  request: {
+    params: z.object({ id: z.string() }),
+    body: { content: { 'application/json': { schema: ClaimUnclaimedChatRequestSchema } } },
+  },
+  responses: {
+    201: {
+      description: 'The binding created from this claim, optionally bridged',
+      content: { 'application/json': { schema: ClaimUnclaimedChatResponseSchema } },
+    },
+    400: problemResponse('Unknown agent'),
+    404: problemResponse('Unknown unclaimed chat'),
+    409: problemResponse('The chat was bound by something else in the meantime'),
+  },
+});
 
 // --- Approvals (spec `agent-trust` §3.3) ---
 
