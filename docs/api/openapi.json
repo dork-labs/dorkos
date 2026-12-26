@@ -117985,7 +117985,7 @@
             }
           },
           "500": {
-            "description": "`internal_error`: something went wrong running it",
+            "description": "`internal_error`: the mailbox could not be removed.",
             "content": {
               "application/problem+json": {
                 "schema": {

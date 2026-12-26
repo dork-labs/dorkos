@@ -64090,7 +64090,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `internal_error`: something went wrong running it */
+            /** @description `internal_error`: the mailbox could not be removed. */
             500: {
                 headers: {
                     [name: string]: unknown;
