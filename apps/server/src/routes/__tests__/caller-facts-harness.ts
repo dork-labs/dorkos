@@ -10,7 +10,10 @@ import { noopLogger } from '@dorkos/shared/logger';
 import type { HttpCallerFact } from '@dorkos/shared/capabilities';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../../http/request-facts.js';
-import { composeRegistry } from '../../services/core/capabilities/index.js';
+import {
+  composeRegistry,
+  type CapabilityDefinition,
+} from '../../services/core/capabilities/index.js';
 import type { HttpCallerFacts } from '../../services/core/capabilities/context/caller-facts.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
@@ -45,11 +48,15 @@ export function callerFactsHarness(
   byHand: (facts: RequestFacts) => unknown,
   method: 'get' | 'post' = 'get'
 ) {
-  const capability = probe(
-    'probe.facts',
-    { method, path: '/api/probe-facts', callerFacts },
-    async (_input, context) => ({ told: await told(context.request!.callerFacts!) })
-  );
+  const capability: CapabilityDefinition = {
+    ...probe(
+      'probe.facts',
+      { method, path: '/api/probe-facts', callerFacts },
+      async (_input, context) => ({ told: await told(context.request!.callerFacts!) })
+    ),
+    // It changes nothing whatever its method, so a key's level never decides what is compared.
+    tier: 'observe',
+  };
   const hand = new Hono<ApiEnv>();
   hand.on(['GET', 'POST'], '/', async (c) => c.json({ told: await byHand(honoRequestFacts(c)) }));
   const install = roomAuthorInstall(() => {
