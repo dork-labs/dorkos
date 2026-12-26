@@ -11,6 +11,7 @@ import {
   liveShape,
   main,
   readWaivers,
+  releaseRefs,
   staleShape,
   type Waiver,
 } from '../check-config-migration.ts';
@@ -29,6 +30,8 @@ interface Case {
   migrations?: [string, string][];
   baseWaivers?: Waiver[];
   headWaivers?: Waiver[];
+  /** One entry per release, each the paths where it differs from the base (null: absent). */
+  releases?: Record<string, string | null>[];
   fails: string[];
 }
 const { cases } = JSON.parse(fixture('cases.json')) as { cases: Case[] };
@@ -50,6 +53,12 @@ describe('checkConfigMigration', () => {
       released: '0.20.0',
       baseWaivers: entry.baseWaivers ?? [],
       headWaivers: entry.headWaivers ?? [],
+      releases: entry.releases?.map(
+        (edits) =>
+          Object.fromEntries(
+            Object.entries({ ...BASE, ...edits }).filter(([, signature]) => signature !== null)
+          ) as ConfigShape
+      ),
     });
     expect(findings).toHaveLength(entry.fails.length);
     entry.fails.forEach((start, index) => expect(findings[index]).toContain(start));
@@ -116,6 +125,31 @@ describe('the migrations table, read as text', () => {
       "  '1.0.0': last,\n} as const;"
     );
     expect(pendingKeys(readMigrationTable(moved), '0.20.0')).toEqual(['0.21.0', '1.0.0']);
+  });
+});
+
+describe('the last release', () => {
+  const sha = (digit: string) => digit.repeat(40);
+
+  it('is the newest tag plus any release branch cut after it', () => {
+    const listed = [
+      `${sha('1')}\trefs/tags/v0.9.0`,
+      `${sha('2')}\trefs/tags/v0.10.0`,
+      `${sha('3')}\trefs/tags/v0.10.0^{}`,
+      `${sha('4')}\trefs/tags/v0.11.0-beta.1`,
+      `${sha('5')}\trefs/heads/release/v0.10.0`,
+      `${sha('6')}\trefs/heads/release/v0.11.0`,
+      '',
+    ].join('\n');
+    expect(releaseRefs(listed)).toEqual([
+      { ref: 'v0.10.0', sha: sha('2') },
+      { ref: 'release/v0.11.0', sha: sha('6') },
+    ]);
+  });
+
+  it('refuses a listing with no release tag, so a failed read excuses nothing', () => {
+    expect(() => releaseRefs('')).toThrow(/no release tag/);
+    expect(() => releaseRefs(`${sha('1')}\trefs/heads/release/v0.1.0`)).toThrow(/no release tag/);
   });
 });
 
