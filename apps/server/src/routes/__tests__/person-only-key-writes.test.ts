@@ -64,6 +64,8 @@ const WRITES = {
     done: () => existsSync(path.join(home, 'extension-data', 'my-ext')),
     // Its bar answers a revoked agent, before the permission gate would.
     revoked: 'person_only',
+    // Its person bar refuses every key, so it needs no row in `KEY_WRITES`.
+    keyRow: undefined,
   }),
   'sessions.save_location': () => ({
     method: 'post' as const,
@@ -72,6 +74,7 @@ const WRITES = {
     named: {},
     done: () => db.select().from(sessionLocations).all().length > 0,
     revoked: 'forbidden',
+    keyRow: 'person',
   }),
 };
 type WriteId = keyof typeof WRITES;
@@ -198,8 +201,8 @@ describe.each(IDS)('%s', (id) => {
     }
   );
 
-  it('is listed as a person’s, not left to a key’s level', () => {
-    expect(keyWriteAnswer(id)).toBe('person');
+  it('is never left to a key’s level', () => {
+    expect(keyWriteAnswer(id)).toBe(WRITES[id]().keyRow);
   });
 
   it('is refused on both doors to an agent, and to one whose access was turned off', async () => {
