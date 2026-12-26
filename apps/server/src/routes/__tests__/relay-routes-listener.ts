@@ -1,8 +1,8 @@
 /**
  * The Relay routes on the real `/api` chain, for a test that hands them its
  * own fakes: mounted at `/api/relay`, as `http/hono-api.ts` mounts them, with Relay's message and connection
- * doors, and, with a chat-connection manager, the setup reads, connection removal
- * and the chat route writes the capability mount serves beside them (DOR-4978).
+ * doors, and, with a chat-connection manager, the setup reads, connection removal, the
+ * connection writes and the chat route writes the capability mount serves beside them (DOR-4978).
  */
 import type { RequestListener } from 'node:http';
 import {
@@ -16,7 +16,9 @@ import {
   chatRouteChangedRecorder,
   chatRouteRemovedRecorder,
   connectionRemovedRecorder,
+  routeDoorDeps,
 } from '../../startup/steps/capability-wiring/route-door-deps.js';
+import { saveAgentCard } from '../relay-adapter-setting-routes.js';
 import { chatRouteAgentCard } from '../relay-binding-agent-card.js';
 import { relayMessageAgentToolsDomain } from '../../services/relay/agent-tools/relay-message-capabilities.js';
 import { RELAY_BUS_DOMAINS } from '../../services/relay/bus-doors/relay-bus-capabilities.js';
@@ -37,11 +39,20 @@ export function relayRoutesListener(
   options: Pick<HonoGroupListenerOptions, 'before'> = {}
 ): RequestListener {
   const { adapterManager, activity } = deps;
-  // Relay's message and connection doors, as boot composes them from the same deps (DOR-4978).
-  const busDeps = { logger: noopLogger, ...relayBusDepsFrom(deps, relayLabelSources()) };
+  // Relay's message and connection doors, as boot composes them from the same deps (DOR-4978),
+  // with the connection writes and the owner's card for an agent's save.
+  const busDeps = {
+    logger: noopLogger,
+    ...relayBusDepsFrom(deps, relayLabelSources()),
+    relayConnectionWrites: routeDoorDeps({ relay: { isRoomSession: () => false, ...deps } })
+      .relayConnectionWrites,
+  };
+  const busPorts = adapterManager
+    ? { agentCards: { 'relay.save_connection': saveAgentCard(adapterManager) } }
+    : undefined;
   return honoGroupListener(
     [
-      ...RELAY_BUS_DOMAINS.map((domain) => capabilityGroup(domain, busDeps)),
+      ...RELAY_BUS_DOMAINS.map((domain) => capabilityGroup(domain, busDeps, busPorts)),
       ...(adapterManager
         ? [
             capabilityGroup(

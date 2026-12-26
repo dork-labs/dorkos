@@ -8,13 +8,18 @@
  *
  * @vitest-environment node
  */
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { noopLogger } from '@dorkos/shared/logger';
 import { HUB_OWNED_ACTIONS } from '@dorkos/shared/hub-owned-actions';
 import { env } from '../../../../env.js';
+import type { ApiEnv } from '../../../../http/api-chain.js';
+import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-invoke.js';
 import { registerNotifyUserHold } from '../../../../startup/steps/capability-wiring/notify-user-hold.js';
 import { registerRoomWriteHolds } from '../../../../startup/steps/capability-wiring/room-write-holds.js';
 import { writesComputerRecord } from '../../../space-computers/record-writes.js';
@@ -28,7 +33,9 @@ import {
 } from '../../capabilities/permission-enforcement.js';
 import { markedHoldByInput } from '../../capabilities/pre-gate-refusals.js';
 import { composeRegistry } from '../../capabilities/registry.js';
+import { CapabilityGateRefusal } from '../../capabilities/tier-enforcement.js';
 import { handComputerRecordRule, wireRuleOf } from '../../capabilities/wire/wire-table.js';
+import { initConfigManager } from '../../config-manager.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
 import { agentComputerRouteRefusal } from '../agent-writes.js';
 import {
@@ -302,6 +309,42 @@ describe('the gate on an agent computer, asked as a live agent', () => {
       if (!expected.includes(answer)) wrong.push(`${gateName(capability)} (${place}): ${answer}`);
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('relay’s writes, by id', () => {
+  // The owner bar reads the login setting: a throwaway config, login off.
+  let home: string;
+  beforeAll(() => {
+    home = mkdtempSync(join(tmpdir(), 'dorkos-write-capabilities-'));
+    initConfigManager(home);
+  });
+  afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+  // Read from the registry, so a relay write added later is held to it too.
+  it('an agent computer can’t run a relay write by id', async () => {
+    const registry = composeCapabilityRegistryForDocs();
+    const app = new Hono<ApiEnv>();
+    app.route('/', createCapabilitiesInvokeRoutes(registry));
+    const headers = { 'x-dorkos-agent': 'made-up-token' };
+    const relayWrites = registry.capabilities.filter(
+      ({ id, tier }) => id.startsWith('relay.') && tier !== 'observe'
+    );
+    expect(relayWrites.length).toBeGreaterThan(9);
+    const open: string[] = [];
+    for (const { id } of relayWrites) {
+      const refusal: unknown = await registry.invoke(id, {}).catch((err) => err);
+      const res = await app.request(
+        `/${id}/invoke`,
+        { method: 'POST', headers },
+        { incoming: { headers, socket: { remoteAddress: '127.0.0.1' } } }
+      );
+      if (!(refusal instanceof CapabilityGateRefusal) || res.status !== 403) open.push(id);
+    }
+    // `relay.notify_user`: it sends a message and changes no connection. The chat's own
+    // permission to start conversations still decides. A new relay write fails here until
+    // someone decides on it.
+    expect(open).toEqual(['relay.notify_user']);
   });
 });
 

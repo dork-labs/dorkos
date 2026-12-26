@@ -12,6 +12,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { ServerRefs } from '../server-refs.js';
 import type { MountCoreRoutesInput } from './core-routes.js';
 import { chatRouteAgentCard } from '../../routes/relay-binding-agent-card.js';
+import { saveAgentCard } from '../../routes/relay-adapter-setting-routes.js';
 import { chatRouteChangedRecorder } from './capability-wiring/route-door-deps.js';
 
 /** What the relay routes take from the core route wiring. */
@@ -80,7 +81,11 @@ export function mountRelayRoutes(refs: ServerRefs, input: MountRelayRoutesInput)
     };
     deps.capabilityPorts = {
       ...deps.capabilityPorts,
-      agentCards: { 'relay.widen_binding': chatRouteAgentCard(refs.adapterManager, writes) },
+      agentCards: {
+        'relay.widen_binding': chatRouteAgentCard(refs.adapterManager, writes),
+        // An agent's save that lets someone in goes on the owner's card (DOR-4355 M4).
+        'relay.save_connection': saveAgentCard(refs.adapterManager),
+      },
     };
   }
   setRelayEnabled(true);
