@@ -1,6 +1,7 @@
 /**
  * When a person's yes to a mini app waits on "Confirm it's you", for the doors the capability
- * mount serves (`extension-approve-capabilities.ts`, DOR-4978): the same questions, in the same order, as the hand routes' own holds
+ * mount serves (`extension-approve-capabilities.ts`, `extension-project-settings-capability.ts`,
+ * DOR-4978): the same questions, in the same order, as the hand routes' own holds
  * (`routes/extension-decision-step-up.ts`).
  *
  * Every answer comes from the request that runs the call, on the ask and again on the confirm,
@@ -68,5 +69,24 @@ export function allowingIsHeld(
   const { atThisComputer, signedInSession, goesOnWithoutSheet } = factsOf(request, refuse);
   if (goesOnWithoutSheet) return false;
   if (!atThisComputer && !signedInSession) throw refuse('EXTENSION_YES_NEEDS_SIGN_IN');
+  return true;
+}
+
+/**
+ * Whether changing a mini app's project settings is held: from any other device, never at this
+ * computer.
+ *
+ * @param request - The request that runs the call.
+ * @param refuse - The capability's own refusals.
+ * @throws From the network, or from another device with no signed-in session.
+ */
+export function settingsChangeIsHeld(
+  request: CapabilityRequestFacts | undefined,
+  refuse: RefusePower
+): boolean {
+  const { atThisComputer, signedInSession } = factsOf(request, refuse);
+  if (atThisComputer) return false;
+  if (request?.fromNetwork !== false) throw refuse('EXTENSION_YES_FROM_NETWORK');
+  if (!signedInSession) throw refuse('EXTENSION_YES_NEEDS_SIGN_IN');
   return true;
 }

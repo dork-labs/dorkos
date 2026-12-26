@@ -45,7 +45,8 @@ export function extensionDoorRoutes(
     extensionPersonDeps: {
       manager: manager as ExtensionManager,
       broadcastReloaded: extra.broadcastReloaded ?? (() => {}),
-      resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
+      resolveProject: extra.resolveProject ?? ((dir, id) => projectRegistry.resolveWithin(dir, id)),
+      projectsOf: extra.projectsOf ?? ((id) => projectRegistry.listForExtension(id)),
       personActor: personActivityActor,
       ...(extra.activity ? { activity: extra.activity } : {}),
       ...(extra.approvalRequestCode ? { approvalRequestCode: extra.approvalRequestCode } : {}),
