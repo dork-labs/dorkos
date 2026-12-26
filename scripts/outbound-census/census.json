@@ -700,7 +700,7 @@
     "file": "apps/server/src/services/telemetry/forget/forget-install.ts",
     "destination": "dorkos.ai forget-this-install",
     "class": "feature",
-    "reason": "Asks dorkos.ai to delete the old anonymous id's data, only when the owner presses Forget this install in Settings. Never for a linked install.",
+    "reason": "Asks dorkos.ai to delete the old anonymous id's data, only when the owner presses Forget this install in Settings. Never for a linked install, which asks the account it is linked to.",
     "offSwitch": "Do not press Forget this install",
     "telemetryIngest": ["/api/telemetry/forget"]
   },

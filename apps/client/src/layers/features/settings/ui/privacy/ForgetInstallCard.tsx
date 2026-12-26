@@ -1,5 +1,9 @@
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  TelemetryForgetAccountState,
+  TelemetryForgetResult,
+} from '@dorkos/shared/telemetry-forget';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -32,21 +36,91 @@ function stillDeleting(iso: string): boolean {
   return Date.now() - new Date(iso).getTime() < DELETE_WINDOW_MS;
 }
 
+/** Why the button is off, for the two account states that turn it off. */
+const BLOCKED_LINES: Partial<Record<TelemetryForgetAccountState, readonly string[]>> = {
+  linking: ['A link to a DorkOS account is waiting for approval. Finish or cancel it first.'],
+  was_linked: [
+    'This computer was linked to a DorkOS account, but isn’t now.',
+    'Link it to that account again to use this (Settings › DorkOS account).',
+  ],
+};
+
+/** The account can't match this computer's id: said first, before what to do about it. */
+const NO_RECORD_LINE =
+  'Not forgotten yet. Your DorkOS account doesn’t have this computer’s usage id.';
+
+const LINK_AGAIN_LINE = 'Use Link again in Settings › DorkOS account, then forget this install.';
+
+/** Linking again replaces this computer's key, which turns account remote access off. */
+const REMOTE_ACCESS_LINE =
+  'If you use remote access through your account, linking again turns it off.';
+
+/** Why a forget isn't done, and what to do. */
+function refusalLines(
+  linked: boolean,
+  reason: Extract<TelemetryForgetResult, { ok: false }>['reason'] | 'error'
+): readonly string[] {
+  switch (reason) {
+    case 'not_linked':
+      return [NO_RECORD_LINE, LINK_AGAIN_LINE, REMOTE_ACCESS_LINE];
+    case 'not_linked_sharing_off':
+      return [
+        NO_RECORD_LINE,
+        'Turn on feature-usage events and “Link usage data to your account” in Privacy & data.',
+        'Then use Link again in Settings › DorkOS account, and forget this install.',
+        REMOTE_ACCESS_LINE,
+      ];
+    case 'key_refused':
+      return [
+        'Your DorkOS account didn’t accept this computer. Nothing was forgotten.',
+        LINK_AGAIN_LINE,
+        REMOTE_ACCESS_LINE,
+      ];
+    case 'not_tied':
+      return [
+        'This computer’s usage data isn’t tied to your account.',
+        'There’s nothing there to remove.',
+      ];
+    case 'rate_limited':
+      return ['Too many tries. Nothing changed. Try again later.'];
+    case 'linking':
+    case 'was_linked':
+      return BLOCKED_LINES[reason] ?? [];
+    case 'unavailable':
+      return linked
+        ? ['Linked computers can’t be forgotten yet. Nothing changed. Try again later.']
+        : ['dorkos.ai can’t forget this install right now. Nothing changed. Try again later.'];
+    default:
+      // The account may have taken the request and the answer got lost, so never "nothing changed".
+      return linked
+        ? [
+            'Couldn’t confirm this with your DorkOS account.',
+            'Try again. It’s safe to ask more than once.',
+          ]
+        : ['Couldn’t reach dorkos.ai. Nothing changed. Try again.'];
+  }
+}
+
 /**
  * "Forget this install" in Settings › Privacy & data (DOR-5010): a new anonymous id, and a request
- * that dorkos.ai delete what the old one sent. Shown only when the build offers it, whatever the
- * sharing switches say. Off while this computer is linked to an account, whose data stays with
- * the account.
+ * to delete what the old one sent. dorkos.ai deletes it, or on a computer linked to a DorkOS
+ * account, it is removed from the account (DOR-5797). Shown only when the build offers it, whatever
+ * the sharing switches say. Off while a link waits for approval, and on a computer that was linked
+ * and isn't now.
  */
 export function ForgetInstallCard() {
   const status = useTelemetryForgetStatus();
   const [open, setOpen] = useState(false);
-  const linkedLineId = useId();
+  const blockedLineId = useId();
 
   const view = status.data;
   if (!view?.available) return null;
 
-  const { linked, forgottenAt } = view;
+  const { account, forgottenAt } = view;
+  const linked = account === 'linked';
+  // Linked once counts too: its data is in the account, and dorkos.ai is never asked for it.
+  const inAccount = linked || account === 'was_linked';
+  const blocked = BLOCKED_LINES[account];
 
   return (
     <FieldCard>
@@ -58,7 +132,9 @@ export function ForgetInstallCard() {
           description={
             <>
               <span>
-                Get a new anonymous id. dorkos.ai deletes this computer’s past usage data.
+                {inAccount
+                  ? 'Get a new anonymous id. This computer’s usage events are removed from your account.'
+                  : 'Get a new anonymous id. dorkos.ai deletes this computer’s past usage data.'}
               </span>
               {forgottenAt && (
                 <span className="mt-1 block">
@@ -67,12 +143,9 @@ export function ForgetInstallCard() {
                     : `Forgotten on ${shortDate(forgottenAt)}.`}
                 </span>
               )}
-              {linked && (
-                <span id={linkedLineId} className="mt-1 block">
-                  <span>Not available while this computer is linked to a DorkOS account.</span>{' '}
-                  <span>
-                    Its usage data stays until you delete the account (Settings › DorkOS account).
-                  </span>
+              {blocked && (
+                <span id={blockedLineId} className="mt-1 block">
+                  {blocked.join(' ')}
                 </span>
               )}
             </>
@@ -82,27 +155,25 @@ export function ForgetInstallCard() {
             type="button"
             size="sm"
             variant="secondary"
-            aria-disabled={linked || undefined}
-            aria-describedby={linked ? linkedLineId : undefined}
+            aria-disabled={blocked ? true : undefined}
+            aria-describedby={blocked ? blockedLineId : undefined}
             className="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-sm:min-h-11"
-            onClick={linked ? undefined : () => setOpen(true)}
+            onClick={blocked ? undefined : () => setOpen(true)}
           >
             Forget…
           </Button>
         </SettingRow>
       </FieldCardContent>
-      {open && <ForgetInstallDialog onClose={() => setOpen(false)} />}
+      {open && <ForgetInstallDialog linked={linked} onClose={() => setOpen(false)} />}
     </FieldCard>
   );
 }
 
-/** The confirm step: focus starts on Cancel, and a failure stays in the dialog with nothing changed. */
-function ForgetInstallDialog({ onClose }: { onClose: () => void }) {
+/** The confirm step: focus starts on Cancel, and a failure stays in the dialog. */
+function ForgetInstallDialog({ linked, onClose }: { linked: boolean; onClose: () => void }) {
   const forget = useForgetTelemetryInstall();
   const pending = forget.isPending;
-  const failed = forget.isError || forget.data?.ok === false;
-  // dorkos.ai answered but can't delete yet: "couldn't reach" would be untrue.
-  const notYet = forget.data?.ok === false && forget.data.reason === 'unavailable';
+  const refusal = forget.isError ? 'error' : forget.data?.ok === false && forget.data.reason;
 
   const confirm = () => {
     forget.mutate(undefined, {
@@ -126,19 +197,35 @@ function ForgetInstallDialog({ onClose }: { onClose: () => void }) {
           <AlertDialogTitle>Forget this install?</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2">
-              <p>You get a new anonymous id. dorkos.ai deletes past usage data.</p>
-              <p>Deleting can take several days or more.</p>
+              {linked ? (
+                <>
+                  <p>
+                    You get a new anonymous id. This computer’s usage events leave your account.
+                  </p>
+                  <p>Removing them can take several days or more.</p>
+                  <p>Usage events from before you linked may stay.</p>
+                  <p>
+                    Daily ping and install records stay. So do the latest counts on your account.
+                  </p>
+                  <p>New usage data isn’t tied to your account until you link again.</p>
+                </>
+              ) : (
+                <>
+                  <p>You get a new anonymous id. dorkos.ai deletes past usage data.</p>
+                  <p>Deleting can take several days or more.</p>
+                </>
+              )}
               <p>Your chats and the usage history on this computer stay.</p>
               <p>Your sharing switches stay as they are. To stop sending, turn them off.</p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {failed && !pending && (
-          <p role="alert" className="text-destructive text-sm">
-            {notYet
-              ? 'dorkos.ai can’t forget this install right now. Nothing changed. Try again later.'
-              : 'Couldn’t reach dorkos.ai. Nothing changed. Try again.'}
-          </p>
+        {refusal && !pending && (
+          <div role="alert" className="text-destructive space-y-1 text-sm">
+            {refusalLines(linked, refusal).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending} className="max-sm:h-11">

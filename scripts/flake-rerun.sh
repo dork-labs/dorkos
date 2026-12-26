@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Re-runs a pull request's failed test shards once, when every failure in its
-# `test` run is a test file on the known-flake list (DOR-5098).
+# `test` run is a test file on the known-flake list (DOR-5098), or when its one
+# lost shard ran out of time behind a slow checkout (CHECKOUT TIMEOUTS, below).
 #
 # Why this exists: a pull request whose only red is a known flaky test had no
 # way back to green. Agents may not re-run jobs, push empty commits or merge
@@ -10,14 +11,14 @@
 # touch; #6062 hit the same test that morning.
 #
 # .github/workflows/queue-flake-rerun.yml runs `run <run id>` from main's copy
-# when a `test` run for a pull request fails, and `sweep` on a schedule (THE
+# when a `test` run for a pull request fails or is cancelled, and `sweep` on a schedule (THE
 # SWEEP, below). It reads only the GitHub API and
 # main's ci/known-flakes.txt; nothing from the pull request is checked out or
 # run. The run is re-run (`POST .../actions/runs/<id>/rerun-failed-jobs`, which
 # re-runs the failed jobs and the `test` fan-in after them) only when all of
 # these hold, checked in this order:
 #   - the run is a `pull_request` run of .github/workflows/test.yml, completed
-#     with conclusion `failure`                      else SKIP not-a-pr-run,
+#     with conclusion `failure` or `cancelled`       else SKIP not-a-pr-run,
 #                                                    not-test-workflow, not-failed
 #   - its head is a branch of this repository        else SKIP fork
 #   - this is the run's first attempt, and no run of this workflow for the
@@ -26,6 +27,8 @@
 #   - it names one open pull request whose head is still the run's head
 #                                                    else SKIP no-pr, pr-closed,
 #                                                    head-moved
+#   - no job was cancelled (one that was goes to CHECKOUT TIMEOUTS, below, and
+#     a cancelled run with no cancelled job is       SKIP run-cancelled)
 #   - every job finished success, skipped or failure, and every failed job is
 #     a `test-shard (k/n)` job whose failed step runs the suites, a job on the
 #     JOB FLAKES table below failed at exactly its one step, or the `test`
@@ -49,7 +52,32 @@
 #                                                    unlisted-job-failure
 # Then RERUN known-flake (shards only) or RERUN known-job-flake (a listed job).
 # So a pull request gets at most one automatic retry per head, and only for a
-# failure the lists already explain. Any input that cannot be read is a SKIP.
+# failure the lists or the rule below explain. Any input that cannot be read is
+# a SKIP.
+#
+# CHECKOUT TIMEOUTS. GitHub ends a job that hits its time limit as `cancelled`,
+# the same word it uses for a run a newer one replaced or a person stopped, and
+# the run is then `cancelled` too. On 2026-12-26 a shard of #6258 spent 548
+# seconds in its checkout step (5 to 18 is normal), ran out of its 45 minutes,
+# and the pull request stayed red (run 51872268428). After the run, head and
+# pull request checks above, such a run is RERUN checkout-timeout only when:
+#   - exactly one job was cancelled and it is a `test-shard (k/n)` job; the
+#     `test` fan-in failed, only at "Require all shards green"; every other job
+#     is success or skipped                          else SKIP job-<conclusion>
+#   - no step of that shard failed                   else SKIP other-step-failed
+#   - its one "Run actions/checkout" step finished, and took at least
+#     CHECKOUT_SLOW_SECONDS (180). A shard that timed out after a normal
+#     checkout stays red: its tests may really be slow or hung
+#                                                    else SKIP unreadable-checkout,
+#                                                    checkout-normal
+#   - GitHub left its time-limit annotation on the job, which a replaced or
+#     hand-cancelled run never has                   else SKIP unreadable-annotations,
+#                                                    not-timed-out
+# Then that one job is re-run (`POST .../actions/jobs/<job id>/rerun`, which
+# re-runs the job and the jobs that depend on it, so the fan-in too). GitHub
+# documents rerun-failed-jobs for failed jobs only, so it is not used here. No
+# log is read. Reading annotations needs no permission on a public repository;
+# on a private one it would need `checks: read`, and without it this is a SKIP.
 #
 # JOB FLAKES. A few jobs other than the shards fail on known races that no test
 # file names (codex-sandbox: a Codex policy check stats a /tmp/.git another
@@ -74,8 +102,8 @@
 #     queue-reentry.sh's hold labels (any case)    else SKIP draft, fork, held,
 #                                                    base-not-main, unreadable-pr
 #   - the latest `pull_request` run of test.yml at its CURRENT head finished
-#     with conclusion `failure` at least SWEEP_SETTLE_SECONDS ago (600; a fresh
-#     failure is the event's to judge)               else SKIP no-run,
+#     with conclusion `failure` or `cancelled` at least SWEEP_SETTLE_SECONDS ago
+#     (600; a fresh one is the event's to judge)     else SKIP no-run,
 #                                                    run-pending, not-failed,
 #                                                    too-fresh, unreadable-runs
 #   - then that run goes through `run` above, unchanged, with the pull request
@@ -114,12 +142,15 @@
 #     <dir>/known-job-flakes.txt
 #     <dir>/logs/<job id>.log  GET actions/jobs/<job id>/logs, failed shards
 #                              and failed JOB FLAKES jobs only
+#     <dir>/annotations.json   GET check-runs/<job id>/annotations, the one
+#                              cancelled shard of a CHECKOUT TIMEOUT only
 #   flake-rerun.sh files <log>                the failing test files a shard log
 #                                             names, as `<label><TAB><path>`
 #   flake-rerun.sh check-list <file>          exit 1 on any entry with no owner
 #                                             or ticket
 #   flake-rerun.sh check-job-list <file>      the same for ci/known-job-flakes.txt
-# Fixtures: scripts/test-flake-rerun.sh. Ledger: ci/ledger/*-flake-rerun.md.
+# Fixtures: scripts/test-flake-rerun.sh. Ledger: ci/ledger/*-flake-rerun.md
+# and ci/ledger/*-checkout-timeout-retry.md.
 
 set -uo pipefail
 
@@ -150,6 +181,37 @@ job_flake_fanin_step() {
     *) return 1 ;;
   esac
 }
+
+# CHECKOUT TIMEOUTS: the checkout time, in seconds, from which a shard's timeout
+# is put down to its checkout, and the start of GitHub's own annotation on a job
+# it ended at its time limit (review-redispatch.yml matches the same words).
+CHECKOUT_SLOW_SECONDS=180
+TIME_LIMIT_NOTE='The job has exceeded the maximum execution time of '
+
+# What the cancelled jobs of a run are. Prints "none", "timeout <job id>" (one
+# cancelled shard behind a slow checkout, nothing else wrong; the annotation is
+# still to be read), or a SKIP reason.
+# shellcheck disable=SC2016  # jq variables
+CANCELLED_DEF='
+  def secs: try fromdateiso8601 catch null;
+  def cancelled_shard($shard; $slow):
+    [.jobs[] | select(.conclusion == "cancelled")] as $c
+    | [.jobs[] | select(.conclusion | IN("success", "skipped", "cancelled") | not)] as $bad
+    | if ($c | length) == 0 then "none"
+      elif ($c | length) > 1 or (($c[0].name // "") | test($shard) | not)
+        or ($bad | length) != 1 or $bad[0].name != "test" or $bad[0].conclusion != "failure"
+        or [$bad[0].steps[]? | select(.conclusion == "failure") | .name] != ["Require all shards green"]
+      then "job-cancelled"
+      elif ($c[0].id | type) != "number" then "unreadable-jobs"
+      elif any($c[0].steps[]?; .conclusion == "failure") then "other-step-failed"
+      else [$c[0].steps[]? | select((.name // "") | startswith("Run actions/checkout"))] as $co
+        | ($co[0].started_at | secs) as $from | ($co[0].completed_at | secs) as $to
+        | if ($co | length) != 1 or $co[0].status != "completed" or $from == null or $to == null
+          then "unreadable-checkout"
+          elif $to - $from < $slow then "checkout-normal"
+          else "timeout \($c[0].id)" end
+      end;
+'
 
 # The signatures ci/known-job-flakes.txt lists for one job, one per line: lines
 # of exactly `<job><TAB><signature><TAB><owner=… ticket=…>`, the job on the
@@ -352,14 +414,17 @@ listed() {
 }
 
 # The decision. Prints `<RERUN|SKIP> <reason>` and the pr number on a second
-# line; `stage=pre` stops before the logs (the live path reads them only then).
+# line; `stage=pre` stops before the logs or annotations (the live path reads
+# them only then) with `READY <job ids>` or `TIMEOUT <job id>`.
 decide() {
   local dir=$1 stage=${2:-full}
   local run=$dir/run.json
   jq -e 'type == "object" and (.id | type == "number")' "$run" >/dev/null 2>&1 || { echo 'SKIP unreadable-run'; return; }
   [ "$(jq -r '.event // ""' "$run")" = pull_request ] || { echo 'SKIP not-a-pr-run'; return; }
   [ "$(jq -r '.path // ""' "$run")" = .github/workflows/test.yml ] || { echo 'SKIP not-test-workflow'; return; }
-  [ "$(jq -r '"\(.status // "")/\(.conclusion // "")"' "$run")" = completed/failure ] || { echo 'SKIP not-failed'; return; }
+  local ended
+  ended=$(jq -r '"\(.status // "")/\(.conclusion // "")"' "$run")
+  [ "$ended" = completed/failure ] || [ "$ended" = completed/cancelled ] || { echo 'SKIP not-failed'; return; }
   local repo head_repo head
   repo=$(jq -r '.repository.full_name // ""' "$run")
   head_repo=$(jq -r '.head_repository.full_name // ""' "$run")
@@ -387,6 +452,28 @@ decide() {
   local jobs=$dir/jobs.json
   jq -e '(.jobs | type == "array") and (.jobs | length) > 0 and ((.total_count // 0) == (.jobs | length))' "$jobs" >/dev/null 2>&1 ||
     { printf 'SKIP unreadable-jobs\n%s\n' "$pr"; return; }
+
+  local lost
+  lost=$(jq -r --arg shard "$shard_job_re" --argjson slow "$CHECKOUT_SLOW_SECONDS" \
+    "$CANCELLED_DEF"' cancelled_shard($shard; $slow)' "$jobs" 2>/dev/null) || lost=
+  if [[ $lost =~ ^timeout\ [1-9][0-9]*$ ]]; then
+    if [ "$stage" = pre ]; then
+      printf 'TIMEOUT %s\n%s\n' "${lost#timeout }" "$pr"
+    elif ! jq -e 'type == "array"' "$dir/annotations.json" >/dev/null 2>&1; then
+      printf 'SKIP unreadable-annotations\n%s\n' "$pr"
+    elif ! jq -e --arg note "$TIME_LIMIT_NOTE" 'any(.[]; .annotation_level == "failure"
+        and ((.message // "") | startswith($note)))' "$dir/annotations.json" >/dev/null 2>&1; then
+      printf 'SKIP not-timed-out\n%s\n' "$pr"
+    else
+      printf 'RERUN checkout-timeout\n%s\n' "$pr"
+    fi
+    return
+  elif [ "$lost" != none ]; then
+    lost=$(tr -cd 'a-z-' <<<"$lost")
+    printf 'SKIP %s\n%s\n' "${lost:-unreadable-jobs}" "$pr"; return
+  fi
+  [ "$ended" = completed/failure ] || { printf 'SKIP run-cancelled\n%s\n' "$pr"; return; }
+
   local odd
   odd=$(jq -r '[.jobs[] | (.conclusion // "none") | select(. != "success" and . != "skipped" and . != "failure")] | first // ""' "$jobs")
   [ -z "$odd" ] || { printf 'SKIP job-%s\n%s\n' "$(tr -cd 'a-z_' <<<"$odd")" "$pr"; return; }
@@ -527,8 +614,9 @@ judge_run() { # run id, dry (true|false), [expect pr]
   fi
   "$GH" api "repos/$REPO/actions/runs/$id/jobs?per_page=100" >"$dir/jobs.json" 2>/dev/null || : >"$dir/jobs.json"
 
-  # Cheap checks first; the logs (megabytes each) only for a run that passes them.
-  local pre
+  # Cheap checks first; the logs (megabytes each) or the annotations only for a
+  # run that passes them.
+  local pre rerun="runs/$id/rerun-failed-jobs"
   pre=$(decide "$dir" pre | head -n1)
   if [[ $pre == READY* ]]; then
     local job
@@ -538,6 +626,10 @@ judge_run() { # run id, dry (true|false), [expect pr]
       "$GH" api --allow-escape-sequences "repos/$REPO/actions/jobs/$job/logs" >"$dir/logs/$job.log" 2>/dev/null ||
         rm -f "$dir/logs/$job.log"
     done
+  elif [[ $pre == TIMEOUT* ]]; then
+    "$GH" api "repos/$REPO/check-runs/${pre#TIMEOUT }/annotations?per_page=100" >"$dir/annotations.json" 2>/dev/null ||
+      : >"$dir/annotations.json"
+    rerun="jobs/${pre#TIMEOUT }/rerun"
   fi
 
   local line
@@ -565,7 +657,7 @@ judge_run() { # run id, dry (true|false), [expect pr]
     echo "flake-rerun run=$id head=$head verdict=SKIP reason=head-changed"
     return 0
   fi
-  if "$GH" api -X POST "repos/$REPO/actions/runs/$id/rerun-failed-jobs" >/dev/null 2>&1; then
+  if "$GH" api -X POST "repos/$REPO/actions/$rerun" >/dev/null 2>&1; then
     echo "flake-rerun run=$id head=$head rerun requested"
   else
     echo "::warning title=flake-rerun::rerun failed run=$id head=$head"
@@ -595,7 +687,7 @@ SWEEP_PR_DEF='
 '
 
 # Which run of a head the sweep judges: the newest pull_request run of test.yml
-# at that head, failed and settled. Prints "judge <run id>" or why not.
+# at that head, failed or cancelled, and settled. Prints "judge <run id>" or why not.
 # shellcheck disable=SC2016  # jq variables
 SWEEP_RUN_DEF='
   def stamp: (.updated_at // "") as $t | (try ($t | fromdateiso8601) catch null);
@@ -606,7 +698,7 @@ SWEEP_RUN_DEF='
         else ($r | max_by(.id)) as $x
         | if ($x.id | type) != "number"               then "unreadable-runs"
           elif ($x.status // "") != "completed"       then "run-pending"
-          elif ($x.conclusion // "") != "failure"     then "not-failed"
+          elif ($x.conclusion | IN("failure", "cancelled") | not) then "not-failed"
           elif ($x | stamp) == null                   then "unreadable-runs"
           elif ($now - ($x | stamp)) < $settle        then "too-fresh"
           else "judge \($x.id)" end

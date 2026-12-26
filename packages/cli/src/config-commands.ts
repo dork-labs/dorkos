@@ -3,6 +3,7 @@ import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { execFileSync } from 'child_process';
 import {
+  recordSettingsChange,
   refuseInAgentShell,
   runsInAgentShell,
   USE_PERMISSIONS_API_CODE,
@@ -167,6 +168,21 @@ function splitDotPath(key: string): string[] {
   return segments;
 }
 
+/** Names every JavaScript object already has, so none of them can be a setting. */
+const RESERVED_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Stop a command whose key uses a reserved name, as for any key DorkOS doesn't have.
+ *
+ * @param key - A dot-path.
+ */
+function refuseReservedKey(key: string): void {
+  if (!splitDotPath(key).some((segment) => RESERVED_SEGMENTS.has(segment))) return;
+  console.error(`Unknown config key: ${key}`);
+  console.error('Run `dorkos config list` to see every setting.');
+  process.exit(1);
+}
+
 /**
  * Turn `key = value` into the patch object the guarded write takes.
  *
@@ -215,6 +231,7 @@ export async function handleConfigSet(
   rawValue: string,
   writer: CliConfigWriter
 ): Promise<void> {
+  refuseReservedKey(key);
   const segments = splitDotPath(key);
 
   // A patch is a deep MERGE, and merging replaces a list wholesale rather than
@@ -283,43 +300,41 @@ export function handleConfigList(store: ConfigStore): void {
 /**
  * Reset config to defaults (all or specific key).
  *
- * From a person's terminal: no write policy, no consent door and no audit line,
- * unlike {@link handleConfigSet}, and the asymmetry is deliberate rather than a gap
- * left over from DOR-1247. Reset can only move a setting TO the value a fresh
- * install carries, and a fresh install's value is the protective one by rule
- * (ADR 260727-181825) — a whole-config reset additionally keeps the protections
- * a person moved (`safe-defaults/protected-state.ts`). So there is no reset that
- * turns a gate off or widens a bound, which is the
- * entire set of things the guarded step is there to catch.
+ * A default is what a fresh install carries, which is not always the stricter
+ * value: `runtimes.defaultTrustStop` ships as `autonomy`. So every reset leaves
+ * a record in the audit log and Activity, one that changed nothing included. It
+ * names the settings that changed, never their values.
  *
- * `contributing/configuration.md` lists it among the writers that still leave no
- * line, with this reasoning, so nobody reads the silence as an oversight.
- *
- * A one-section reset is literal, though: it keeps no protection a person
- * moved. So an agent's shell may reset only what an agent may write, and never
- * the whole config: a person's own choices are theirs to put back.
+ * A whole-config reset keeps the protections a person moved
+ * (`safe-defaults/protected-state.ts`), and the record names what it kept. A
+ * one-section reset is literal and keeps none. An agent's shell may reset only
+ * what an agent may write, and never the whole config: a person's own choices
+ * are theirs to put back.
  *
  * @param store - Config storage instance
  * @param key - Optional specific key to reset; omit to reset all
- * @param writer - Answers whether an agent may reset this key.
+ * @param writer - Answers whether an agent may reset this key, and records the reset.
  */
 export async function handleConfigReset(
   store: ConfigStore,
   key: string | undefined,
   writer: CliConfigWriter
 ): Promise<void> {
+  if (key) refuseReservedKey(key);
+  const command = { command: 'dorkos config reset' as const, asked: key ? [key] : [] };
   if (runsInAgentShell() && !(await writer.agentMayReset(key))) {
+    await writer.record({ ...command, outcome: 'refused' });
     console.error(
       `An agent can't reset ${key ?? 'every setting'}: only a person can change some of what it covers. Ask the person to do it.`
     );
     process.exit(1);
   }
   if (key) {
-    store.reset(key);
+    await recordSettingsChange(writer, store, command, () => store.reset(key));
     const defaultVal = getDefault(key);
     console.log(`Reset ${key} to default (${defaultVal === null ? 'null' : String(defaultVal)})`);
   } else {
-    store.reset();
+    await recordSettingsChange(writer, store, command, () => store.reset());
     console.log('Reset all settings to defaults');
   }
 }
@@ -329,9 +344,15 @@ export async function handleConfigReset(
  *
  * Falls back to platform defaults (notepad on Windows, nano elsewhere). Refused
  * in an agent's shell: the raw file has no write policy.
+ *
+ * @param store - Config storage instance
+ * @param writer - Records a refusal.
  */
-export function handleConfigEdit(store: ConfigStore): void {
-  refuseInAgentShell('dorkos config edit');
+export async function handleConfigEdit(
+  store: ConfigStore,
+  writer: Pick<CliConfigWriter, 'record'>
+): Promise<void> {
+  await refuseInAgentShell('dorkos config edit', writer);
   const editor = env.EDITOR || (process.platform === 'win32' ? 'notepad' : 'nano');
   try {
     execFileSync(editor, [store.path], { stdio: 'inherit', env: childEnvironment('project-work') });
@@ -420,7 +441,7 @@ export async function handleConfigCommand(
       await handleConfigReset(store, args[1], writer);
       break;
     case 'edit':
-      handleConfigEdit(store);
+      await handleConfigEdit(store, writer);
       break;
     case 'path':
       handleConfigPath(store);

@@ -107,19 +107,7 @@ export class ReportOutboxStore {
           .digest('hex');
         const prior = this.get(id);
         if (prior) return prior;
-        const earlier =
-          input.kind === 'turn'
-            ? this.db
-                .select()
-                .from(roomReportOutbox)
-                .where(
-                  and(
-                    eq(roomReportOutbox.sourceSessionId, sourceSessionId),
-                    inArray(roomReportOutbox.state, ['collecting', 'deferred'])
-                  )
-                )
-                .all()
-            : [];
+        const earlier = input.kind === 'turn' ? this.unsent(sourceSessionId) : [];
         let saved = payload.parse({
           ...input,
           version: 1,
@@ -166,6 +154,25 @@ export class ReportOutboxStore {
   }
 
   /**
+   * A chat's saved reports that have no message yet, oldest first.
+   *
+   * @param sourceSessionId - The chat.
+   */
+  unsent(sourceSessionId: string): ReportOutboxRow[] {
+    return this.db
+      .select()
+      .from(roomReportOutbox)
+      .where(
+        and(
+          eq(roomReportOutbox.sourceSessionId, sourceSessionId),
+          inArray(roomReportOutbox.state, ['collecting', 'deferred'])
+        )
+      )
+      .orderBy(asc(roomReportOutbox.enqueuedAt), asc(roomReportOutbox.id))
+      .all();
+  }
+
+  /**
    * End a chat's waits on the person that have not gone, because one report now speaks for them.
    *
    * @param sourceSessionId - The chat.
@@ -177,17 +184,7 @@ export class ReportOutboxStore {
     return this.db.transaction(
       () => {
         let carry: ReportCarry = { marks: {}, outsideWords: false };
-        const rows = this.db
-          .select()
-          .from(roomReportOutbox)
-          .where(
-            and(
-              eq(roomReportOutbox.sourceSessionId, sourceSessionId),
-              inArray(roomReportOutbox.state, ['collecting', 'deferred'])
-            )
-          )
-          .all();
-        for (const row of rows) {
+        for (const row of this.unsent(sourceSessionId)) {
           const saved = this.decode(row);
           if (row.id === into || saved.kind !== 'waiting') continue;
           carry = {
