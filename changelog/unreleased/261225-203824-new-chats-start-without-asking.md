@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(chats): agents start new chats without asking first'
+  - 'refactor(chats): keep two launch helpers inside their module'
 ---
 
 ### Fixed

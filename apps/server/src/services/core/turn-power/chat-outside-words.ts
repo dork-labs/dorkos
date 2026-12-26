@@ -361,6 +361,7 @@ const cleared = new Map<string, ClearedLaunch>();
  * Note that a chat started cleared of its launcher's carried mark. No launch clears one any more
  * (DOR-3349): only a rename of a chat already noted calls it.
  *
+ * @internal Exported for testing only.
  * @param chat - The cleared chat.
  * @param launcher - The chat that started it.
  * @param claudeRoot - The Claude config folder it was launched on, when it runs on Claude Code.
@@ -466,7 +467,7 @@ export function chatWasCleared(sessionId: string): boolean {
  *
  * @param launcher - The launching chat, by any id it answers to.
  */
-export function launcherOutsideSince(launcher: string): number | undefined {
+function launcherOutsideSince(launcher: string): number | undefined {
   return firstOutsideAtOf(primaryOf(launcher));
 }
 
