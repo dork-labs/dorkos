@@ -26,7 +26,7 @@ The desktop app is the same DorkOS you'd get from the CLI or Docker, just wrappe
 - **An address you can bookmark**: the app runs at `http://localhost:4242`, the same address the CLI uses, and asks for that port again every time you open it. That's what lets you bookmark DorkOS in a browser or point another tool at it. See [Find your address](#find-your-address) below.
 - **A native menu**: About DorkOS, Check for Updates, and Settings (`Cmd/Ctrl+,`), plus a Window menu with Close Tab and Close Window, and a Help menu with links to the docs and to report an issue. On Windows the menu follows the standard File/Edit/View/Window/Help layout instead of a Mac-shaped one.
 - **`dorkos://` links**: click one, like `dorkos://agents`, and it opens the app straight to that screen instead of a browser tab.
-- **Automatic updates**: the app checks for a new version on launch and every four hours, downloads it quietly in the background, and asks you to restart when it's ready. Windows updates use the same mechanism, but since the Windows build itself is unverified, treat that as unverified too.
+- **Automatic updates**: the app checks for a new version on launch, about every half hour, and when you come back to it. It downloads the new version quietly in the background, and asks you to restart when it's ready. Windows updates use the same mechanism, but since the Windows build itself is unverified, treat that as unverified too.
 - **Claude Code, already inside**: the default agent runtime ships with the app, so you don't need Node.js or a separate Claude Code install to get going.
 - **One copy at a time**: opening the app again just brings the existing window forward instead of starting a second copy. DorkOS also won't start if another DorkOS already has its data folder open, which is what happens when you already have `dorkos` running in a terminal. It says so and stops, rather than letting two servers write over each other.
 - **It says when something breaks**: DorkOS runs a small server in the background to do the actual work. If that server stops, the app tells you what the server said about why and offers to start it again. If starting it keeps failing, it stops offering a button that isn't working and points you at the logs instead.
@@ -143,7 +143,7 @@ Already running `dorkos` in a terminal? Opening the app then tells you so and st
 
 ## Updating
 
-Nothing to do. The app checks for a new release on launch and every four hours and downloads it in the background. While it downloads, the sidebar shows its progress. Once it's ready, you get a restart prompt (or a button in the sidebar). If the download fails, the sidebar says so and offers **Try again**.
+Nothing to do. The app checks for a new release on launch, about every half hour, and when you come back to it. It downloads the release in the background. To check right away, open the menu at the top of the sidebar and choose the version line. While it downloads, the sidebar shows its progress. Once it's ready, you get a restart prompt (or a button in the sidebar). If the download fails, the sidebar says so and offers **Try again**.
 
 An update that's waiting also installs itself the next time you quit DorkOS. Closing the window is not quitting, so if you only ever close the window, use the restart prompt when it appears. To quit properly, use the DorkOS icon in the menu bar or notification area, or `Cmd+Q` on macOS, or **File > Exit** on Windows.
 
