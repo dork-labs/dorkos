@@ -133,6 +133,11 @@ export interface HttpAnswerSurface {
    */
   bodyField?: string;
   /**
+   * On a write, refuse a query field its own path does not read (`query`) as input that fails the
+   * schema, before the body is looked at. Absent, such a field is ignored. `/invoke` reads no query.
+   */
+  refuseUnknownQuery?: true;
+  /**
    * Its own rate limit, counted right after its prechecks and before any bar. The path and
    * `/invoke` share one count per caller.
    */

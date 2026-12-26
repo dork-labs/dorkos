@@ -41,6 +41,9 @@ export function assertHttpShape(id: string, http: HttpSurface, holds = false): v
     if (http.bodyMustMatchPath)
       fail('takes its body as a field or matches it to the path: not both');
   }
+  if (http.refuseUnknownQuery && !httpReadsBody(http)) {
+    fail('refuses a query field it does not read, so it is a write');
+  }
   // The mount matches the body to the path before the dispatcher, where these two answer first.
   if (http.bodyMustMatchPath && (http.rateLimit || http.signInFirst)) {
     fail('matches its body to the path, so it has no rate limit and asks for no sign-in first');

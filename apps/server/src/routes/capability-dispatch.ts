@@ -27,6 +27,7 @@
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
  * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_network` |
  * | A network sign-in that doesn't prove the owner asked for a `lowers-power` one behind the account-decision bar | `403` problem, `not_from_network` |
+ * | Its own path was sent a query field it does not read (`http.refuseUnknownQuery`) | the same `400` as the next row, before the body is read |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
@@ -92,6 +93,7 @@ import { answerSuccess, setRefusalHeaders } from './capability-answer.js';
 import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdWithoutPass, type HeldCall } from './capability-step-up.js';
 import { inputRefusalProblem } from './capability-input-refusal.js';
+import { unknownQuery } from './capability-http-input.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesNetwork } from './capability-network.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
@@ -300,6 +302,8 @@ export async function dispatchCapability(
     const refusal = problemRefusalUnlessOwner(facts, hold.accountOwner);
     if (refusal) return sendProblem(c, refusal);
   }
+  const stray = dispatch.rest && unknownQuery(c, http);
+  if (stray) return inputRefusalProblem(c, stray, http?.inputRefusal);
   const access = http?.documentActor; // Its own path only: no other door mints an actor.
   const actorOf = dispatch.ports?.documentActor;
   return invokeAs(

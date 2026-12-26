@@ -32,6 +32,7 @@ covers:
   - 'feat(api): a mounted action can learn whether a sign-in was asked for'
   - 'refactor(api): what a capability opens may end with its sign-in or its key'
   - 'refactor(api): a body taken as one field is described as the body itself'
+  - 'refactor(api): a mounted write may refuse a query field it does not read'
 ---
 
 ### Changed
