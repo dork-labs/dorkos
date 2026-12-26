@@ -379,7 +379,7 @@ apps/server/src/
 │   │   ├── file-lister.ts       # Directory file listing
 │   │   ├── git-status.ts        # Git status/branch info
 │   │   ├── tunnel-manager.ts    # ngrok tunnel lifecycle
-│   │   └── update-checker.ts    # npm registry version check (1-hour cache)
+│   │   └── update-checker.ts    # Newest version for this kind of install (1-hour cache)
 │   ├── runtimes/                # Agent backend implementations — every runtime passes the
 │   │   │                        #   shared runtimeConformance suite (contributing/adding-a-runtime.md)
 │   │   ├── claude-code/         # ClaudeCodeRuntime — the default backend

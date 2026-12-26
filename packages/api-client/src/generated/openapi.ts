@@ -21464,8 +21464,13 @@ export interface components {
         ServerConfig: {
             /** @description Current server version */
             version: string;
-            /** @description Latest available version from npm, or null if dev mode or unknown */
+            /** @description Newest version published for this kind of install (see `installKind`): the Mac or Windows app for a desktop app, npm for everything else. Null in dev mode or when unknown */
             latestVersion: string | null;
+            /**
+             * @description How this server was installed, so an update message names the right thing. Absent from an older server
+             * @enum {string}
+             */
+            installKind?: "desktop-mac" | "desktop-windows" | "npm" | "homebrew" | "docker" | "dev" | "unknown";
             /** @description Whether the server is running a development build */
             isDevMode: boolean;
             /**
