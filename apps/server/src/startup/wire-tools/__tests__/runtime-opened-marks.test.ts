@@ -51,6 +51,9 @@ import {
   setRecordPorts,
 } from '../../../services/runs/records/index.js';
 import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
+import { AccountIds } from '../../../services/record/audit/account-ids.js';
+import { AuditLog } from '../../../services/record/audit/audit-log.js';
+import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
 import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usage-store.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
@@ -66,6 +69,7 @@ import {
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
 import { noteRemoteStart, remoteTurnStarted } from '../../computers/remote-clean-turn.js';
+import { turnLevelAtEnd } from '../../agent-tool-reach/background-calls.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
 
 const OWNER = 'acct_made_up_owner';
@@ -124,7 +128,8 @@ function linkAndBind(): void {
   });
   hostId = hostRefOf(record.id);
   new PlacementSync(db).place(AGENT, record.id, new Date().toISOString());
-  store = installRunRecord(db, { epoch: EPOCH, ownerHolds: () => true });
+  // With the reader the server itself freezes a turn's level by.
+  store = installRunRecord(db, { epoch: EPOCH, ownerHolds: () => true, turnLevelAtEnd });
   setBackgroundCalls(createBackgroundCalls({ db, homeOf: () => AGENT_PATH }));
 }
 
@@ -439,6 +444,49 @@ describe('a mark the computer reports as a record (C1)', () => {
       resetRecordPorts();
     }
   );
+});
+
+describe('a DorkOS tool call from a remote turn’s background work', () => {
+  it('is refused once the turn ended: no level is frozen for a run on another computer', async () => {
+    const runId = cleanRun('running');
+    report({
+      op: 'records.put',
+      record: {
+        kind: 'background_work_registered',
+        actor: { kind: 'agent', agentId: AGENT },
+        at: Date.now(),
+        runId,
+        backgroundWorkId: 'bash-1',
+        workKind: 'bash',
+        label: 'Build',
+        startedAt: Date.now(),
+      },
+    });
+    report({ op: 'run.fact', fact: { kind: 'ended', runId, ending: 'completed' } });
+    expect(createRunBackgroundWork(db, store).itemsOf(runId)).toEqual(['bash-1']);
+    const call = {
+      op: 'tools.call',
+      agentId: AGENT,
+      sessionId: chatId,
+      runId,
+      backgroundWorkId: 'bash-1',
+      tool: 'probe_mcp_add',
+      input: { name: 'ledger' },
+    } as WireToolsCall;
+    initAuditTrail({
+      log: new AuditLog(db),
+      accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+    });
+    const answer = await server().serve(call, new AbortController().signal, caller());
+    resetAuditTrail();
+    expect(answer).toMatchObject({ ok: false, code: 'not_your_run' });
+    expect(ran).toEqual([]);
+    expect(
+      db.$client
+        .prepare("select reason from audit_events where action = 'hub.relay.tools.refused'")
+        .all()
+    ).toEqual([{ reason: 'a run with no frozen level' }]);
+  });
 });
 
 describe('a chat’s read mark when a turn starts on another computer', () => {
