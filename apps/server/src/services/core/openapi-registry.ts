@@ -338,13 +338,6 @@ const InstallationUpdatesResultSchema = z.object({
   checks: z.array(LocalInstallationUpdateCheckSchema),
 });
 
-const MarketplaceSourceSchema = z.object({
-  name: z.string(),
-  source: z.string(),
-  enabled: z.boolean(),
-  addedAt: z.string(),
-});
-
 const DevLinkStateSchema = z.enum(['active', 'folder-missing', 'link-missing', 'link-replaced']);
 
 const DevLinkStatusSchema = z.object({
@@ -1404,98 +1397,8 @@ registry.registerPath({
 
 // --- Marketplace ---
 
-/**
- * How the one listing fetch `POST /api/marketplace/sources` makes after saving
- * went (DOR-2304). Hand-mirrors `SourceListingOutcome` in
- * `@dorkos/shared/marketplace-schemas`, the way every marketplace schema in
- * this file mirrors its interface: that module is interfaces-only by design.
- */
-const SourceListingOutcomeSchema = z
-  .discriminatedUnion('fetched', [
-    z.object({ fetched: z.literal(true), packageCount: z.number().int().nonnegative() }),
-    z.object({ fetched: z.literal(false), reason: z.string() }),
-  ])
-  .describe(
-    "The first fetch of the new source's listing. `fetched: true` means fetched just now from " +
-      'this source, never an older cached copy. `fetched: false` never undoes the add: the ' +
-      'source is saved, `reason` says in plain words why the listing is not there yet (including ' +
-      'a source added with `enabled: false`, which is not fetched), and a refresh tries again.'
-  );
-
-const AddedMarketplaceSourceSchema = MarketplaceSourceSchema.extend({
-  listing: SourceListingOutcomeSchema,
-});
-
-const AddMarketplaceSourceBodySchema = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(128)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
-    .describe(
-      'Letters, numbers, dots, dashes and underscores, starting with a letter or number. ' +
-        'Checked by the server on add; names saved before the check still load.'
-    ),
-  source: z.string().min(1),
-  enabled: z.boolean().optional(),
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/sources',
-  tags: ['Marketplace'],
-  summary: 'Add a marketplace source (operator only)',
-  description:
-    'Only the person running DorkOS may add a package source. Any caller that could not decide ' +
-    'an approval is refused with 403, which includes one presenting an agent identity, one ' +
-    'presenting an approval token, and (with local login on) one with no signed-in identity. ' +
-    'There is no approval that unlocks it. After saving, the server fetches the new ' +
-    "source's listing once, the same way the refresh route does but without falling back to a " +
-    'cached copy; a failed fetch is reported in `listing` and never fails the add.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: AddMarketplaceSourceBodySchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Source added, with how the first fetch of its listing went',
-      content: { 'application/json': { schema: AddedMarketplaceSourceSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: validation error, a name DorkOS cannot use, or an address it will not fetch'
-    ),
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-    409: problemResponse('`conflict`: duplicate source name'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/marketplace/sources',
-  operationId: 'marketplace.deleteSourcesByQuery',
-  tags: ['Marketplace'],
-  summary: 'Remove a marketplace source (operator only)',
-  description:
-    'The name goes in the `name` query parameter, never the path: a name saved by an older ' +
-    'DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. ' +
-    'Only the person running DorkOS may remove a package source. Any caller that could not ' +
-    'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
-    'one presenting an approval token, and (with local login on) one with no signed-in ' +
-    "identity. There is no approval that unlocks it. The source's cached listing is removed " +
-    'with it, so a later source given the same name starts clean.',
-  request: {
-    query: z.object({ name: z.string().describe('The source name') }),
-  },
-  responses: {
-    204: { description: 'Source removed' },
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-  },
-});
+// `POST` and `DELETE /api/marketplace/sources` are `marketplace.add_source` and
+// `marketplace.remove_source`, described by the mount (DOR-4978).
 
 // `POST /api/marketplace/sources/refreshes` is `marketplace.create_source_refresh`, and
 // `DELETE /api/marketplace/cache` and `POST /api/marketplace/cache/prune` are
@@ -1597,65 +1500,8 @@ registry.registerPath({
   },
 });
 
-// `POST /api/marketplace/packages/{name}/check-files` is `marketplace.check_files`, described
-// by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/keep-files',
-  tags: ['Marketplace'],
-  summary: "Keep the files an update couldn't sort as the person's",
-  description:
-    "Make the files an update kept, because it could not tell whether they were the person's " +
-    "or left over from the earlier version, the person's: the record stops listing them, and " +
-    'nothing is moved or deleted (DOR-2341). Only a person may do this: an agent is refused ' +
-    '(`operator_only`), and under login so is anything but a signed-in session ' +
-    '(`person_only`). Bound to `keepKey` as the installed list showed it: when a ' +
-    'kept file or the installed version changed since, the answer is 409 `conflict` ' +
-    'and nothing is written. For a global package held back from sessions, `review` (exactly as ' +
-    '`GET /held-back` listed it) also approves what the package discloses now, like a Review.',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({
-            projectPath: z.string().optional(),
-            installRoot: z.string().optional(),
-            keepKey: z
-              .string()
-              .describe('`integrity.unproven.keepKey` from `GET /installed?verify=true`.'),
-            review: z
-              .object({ effects: DisclosedEffectsSchema, bindsTo: z.string() })
-              .optional()
-              .describe('For a held-back global package: what it runs and what a decision binds.'),
-          }),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What was kept, and one sentence saying so',
-      content: {
-        'application/json': {
-          schema: z.object({
-            outcome: z.enum(['kept', 'not-needed']),
-            message: z.string(),
-            files: z.array(z.string()).optional(),
-            approved: z.boolean().optional(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: validation error or an invalid package name'),
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    404: problemResponse('`not_found`: package not installed'),
-    412: problemResponse('`precondition_failed`: the kept files changed since they were shown'),
-  },
-});
+// `POST /api/marketplace/packages/{name}/check-files` and `/keep-files` are
+// `marketplace.check_files` and `marketplace.keep_files`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -1771,45 +1617,9 @@ registry.registerPath({
   },
 });
 
-// `POST /api/marketplace/held-back/{name}/review` is `marketplace.review_held_back`, described
-// by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/held-back/{name}/decision',
-  tags: ['Marketplace'],
-  summary: "Record the person's allow or refuse for a held-back package",
-  description:
-    'The person only: the same bar as deciding an approval card. An agent is refused, and with ' +
-    'sign-in on, so is anything but a signed-in session (decide on the Review card instead). ' +
-    'Send back `effects` and `bindsTo` exactly as listed; a package that changed since is not ' +
-    'decided by it.',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              decision: z.enum(['allow', 'refuse']),
-              effects: DisclosedEffectsSchema,
-              bindsTo: z.string().min(1),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    204: { description: 'Recorded' },
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    412: problemResponse(
-      '`precondition_failed`: not held back, unreadable, or changed since it was shown'
-    ),
-  },
-});
+// `POST /api/marketplace/held-back/{name}/review` and `/decision` are
+// `marketplace.review_held_back` and `marketplace.decide_held_back`, described by the mount
+// (DOR-4978).
 
 // `GET /api/marketplace/update-notices` and `POST /api/marketplace/update-notices/skip` are
 // `marketplace.list_update_notices` and `marketplace.skip_security_update`, described by the
@@ -1877,43 +1687,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/marketplace/dev-links/{name}',
-  operationId: 'marketplace.delete_dev_link',
-  tags: ['Marketplace'],
-  summary: 'Unlink a dev link',
-  description:
-    'The person only: the same bar as deciding an approval card. Takes the link out (never the ' +
-    'folder) and puts a set-aside installed copy back with its approvals.',
-  request: {
-    params: z.object({ name: z.string() }),
-    query: z.object(DevLinkScopeBody).strict(),
-  },
-  responses: {
-    200: {
-      description: 'Unlinked',
-      content: {
-        'application/json': {
-          schema: z.object({
-            restored: z.enum(['installed', 'removed']),
-            parkedLeftAt: z.string().optional(),
-            leftInPlace: z
-              .literal(true)
-              .optional()
-              .describe(
-                "Set when something else had already taken the link's place; it was left as it is."
-              ),
-          }),
-        },
-      },
-    },
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    404: problemResponse('`not_found`: no such dev link'),
-  },
-});
+// `DELETE /api/marketplace/dev-links/{name}` is `marketplace.delete_dev_link`, described by the
+// mount (DOR-4978).
 
 // --- Cloud (device-link) ---
 

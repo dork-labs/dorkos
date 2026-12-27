@@ -1826,36 +1826,6 @@ export interface paths {
         patch: operations["mesh.updateAgents"];
         trace?: never;
     };
-    "/api/marketplace/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List package sources
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every configured marketplace source with `lastFetch`: how the latest fetch of its listing went (never, fetched, failed or stale, with the reason). A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
-         */
-        get: operations["marketplace.list_sources"];
-        put?: never;
-        /**
-         * Add a marketplace source (operator only)
-         * @description Only the person running DorkOS may add a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. After saving, the server fetches the new source's listing once, the same way the refresh route does but without falling back to a cached copy; a failed fetch is reported in `listing` and never fails the add.
-         */
-        post: operations["marketplace.createSources"];
-        /**
-         * Remove a marketplace source (operator only)
-         * @description The name goes in the `name` query parameter, never the path: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. Only the person running DorkOS may remove a package source. Any caller that could not decide an approval is refused with 403, which includes one presenting an agent identity, one presenting an approval token, and (with local login on) one with no signed-in identity. There is no approval that unlocks it. The source's cached listing is removed with it, so a later source given the same name starts clean.
-         */
-        delete: operations["marketplace.deleteSourcesByQuery"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/marketplace/packages/{name}/previews": {
         parameters: {
             query?: never;
@@ -1884,26 +1854,6 @@ export interface paths {
         put?: never;
         /** Install a marketplace package */
         post: operations["marketplace.installPackages"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/packages/{name}/keep-files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Keep the files an update couldn't sort as the person's
-         * @description Make the files an update kept, because it could not tell whether they were the person's or left over from the earlier version, the person's: the record stops listing them, and nothing is moved or deleted (DOR-2341). Only a person may do this: an agent is refused (`operator_only`), and under login so is anything but a signed-in session (`person_only`). Bound to `keepKey` as the installed list showed it: when a kept file or the installed version changed since, the answer is 409 `conflict` and nothing is written. For a global package held back from sessions, `review` (exactly as `GET /held-back` listed it) also approves what the package discloses now, like a Review.
-         */
-        post: operations["marketplace.createPackagesKeepFiles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1953,26 +1903,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/held-back/{name}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record the person's allow or refuse for a held-back package
-         * @description The person only: the same bar as deciding an approval card. An agent is refused, and with sign-in on, so is anything but a signed-in session (decide on the Review card instead). Send back `effects` and `bindsTo` exactly as listed; a package that changed since is not decided by it.
-         */
-        post: operations["marketplace.createHeldBackDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/marketplace/dev-links": {
         parameters: {
             query?: never;
@@ -1994,26 +1924,6 @@ export interface paths {
          */
         post: operations["marketplace.createDevLinks"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/dev-links/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Unlink a dev link
-         * @description The person only: the same bar as deciding an approval card. Takes the link out (never the folder) and puts a set-aside installed copy back with its approvals.
-         */
-        delete: operations["marketplace.delete_dev_link"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3134,6 +3044,36 @@ export interface paths {
         patch: operations["relay.update_binding"];
         trace?: never;
     };
+    "/api/marketplace/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List package sources
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every configured marketplace source with `lastFetch`: how the latest fetch of its listing went (never, fetched, failed or stale, with the reason). A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
+         */
+        get: operations["marketplace.list_sources"];
+        put?: never;
+        /**
+         * Add a package source
+         * @description Only the person running DorkOS may add a package source, at this computer, and there is no approval that unlocks it. A new source is a new place code can come from, so it waits for the owner to confirm it’s them (`428`). After saving, the server fetches the new source’s listing once, without falling back to a cached copy; a failed fetch is reported in `listing` and never fails the add.
+         */
+        post: operations["marketplace.add_source"];
+        /**
+         * Remove a package source
+         * @description The name goes in the `name` query parameter, never the path: a name saved by an older DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. Only the person running DorkOS may remove a package source, at this computer, and there is no approval that unlocks it. It runs at once. The source’s cached listing is removed with it, so a later source given the same name starts clean. Answers 204, for a name that was never a source too.
+         */
+        delete: operations["marketplace.remove_source"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marketplace/cache": {
         parameters: {
             query?: never;
@@ -3397,6 +3337,66 @@ export interface paths {
          */
         post: operations["marketplace.create_source_refresh"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/held-back/{name}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide on a held-back package
+         * @description Record the person’s allow or refuse for a global package held back from chats. The person only: the same bar as deciding an approval card. Send back `effects` and `bindsTo` exactly as `GET /held-back` listed them; a package that changed since is not decided by it. Allowing lets its code run in every chat, so it waits for the owner to confirm it’s them (`428`); refusing is recorded at once. Answers 204.
+         */
+        post: operations["marketplace.decide_held_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/packages/{name}/keep-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a package’s leftover files
+         * @description Make the files an update kept, because it could not tell whether they were the person’s or left over from the earlier version, the person’s: the record stops listing them, and nothing is moved or deleted (DOR-2341). Only a person may do this, once the owner confirms it’s them (`428`): kept files stay in use. Bound to `keepKey` as the installed list showed it: when a kept file or the installed version changed since, the answer is 412 `precondition_failed` and nothing is written. For a global package held back from chats, `review` (exactly as `GET /held-back` listed it) also approves what the package discloses now, like a Review.
+         */
+        post: operations["marketplace.keep_files"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/dev-links/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink a dev link
+         * @description The person only: the same bar as deciding an approval card. Takes the link out (never the folder) and puts a set-aside installed copy back with its approvals. It runs at once.
+         */
+        delete: operations["marketplace.delete_dev_link"];
         options?: never;
         head?: never;
         patch?: never;
@@ -33166,264 +33166,6 @@ export interface operations {
             };
         };
     };
-    "marketplace.list_sources": {
-        parameters: {
-            query?: {
-                /** @description The `nextCursor` of the page before; leave it out for the first page. */
-                cursor?: string;
-                /** @description How many this page holds, 1 to 200. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List package sources result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        sources: {
-                            name: string;
-                            source: string;
-                            enabled: boolean;
-                            addedAt: string;
-                            /** @description How the most recent attempt to fetch the listing went, from adding, refreshing, browsing or an update check. `stale`: it failed and an older copy, fetched at `copyFetchedAt`, is still listed. `failed`: it failed with no copy. Kept by the server, so it survives a reload. */
-                            lastFetch: {
-                                /** @enum {string} */
-                                state: "never";
-                            } | {
-                                /** @enum {string} */
-                                state: "fetched";
-                                checkedAt: string;
-                                packageCount: number;
-                            } | {
-                                /** @enum {string} */
-                                state: "failed";
-                                checkedAt: string;
-                                reason: string;
-                            } | {
-                                /** @enum {string} */
-                                state: "stale";
-                                checkedAt: string;
-                                reason: string;
-                                copyFetchedAt: string;
-                                packageCount: number;
-                            };
-                        }[];
-                        /** @description Pass as `cursor` for the next page; null on the last one. */
-                        nextCursor: string | null;
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "marketplace.createSources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @description Letters, numbers, dots, dashes and underscores, starting with a letter or number. Checked by the server on add; names saved before the check still load. */
-                    name: string;
-                    source: string;
-                    enabled?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Source added, with how the first fetch of its listing went */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        name: string;
-                        source: string;
-                        enabled: boolean;
-                        addedAt: string;
-                        /** @description The first fetch of the new source's listing. `fetched: true` means fetched just now from this source, never an older cached copy. `fetched: false` never undoes the add: the source is saved, `reason` says in plain words why the listing is not there yet (including a source added with `enabled: false`, which is not fetched), and a refresh tries again. */
-                        listing: {
-                            /** @enum {boolean} */
-                            fetched: true;
-                            packageCount: number;
-                        } | {
-                            /** @enum {boolean} */
-                            fetched: false;
-                            reason: string;
-                        };
-                    };
-                };
-            };
-            /** @description `invalid_request`: validation error, a name DorkOS cannot use, or an address it will not fetch */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`: duplicate source name */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "marketplace.deleteSourcesByQuery": {
-        parameters: {
-            query: {
-                /** @description The source name */
-                name: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Source removed */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "marketplace.previewPackages": {
         parameters: {
             query?: never;
@@ -33970,143 +33712,6 @@ export interface operations {
                 };
             };
             /** @description `precondition_failed`: the package now runs something other than `approvedDisclosure` */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "marketplace.createPackagesKeepFiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    projectPath?: string;
-                    installRoot?: string;
-                    /** @description `integrity.unproven.keepKey` from `GET /installed?verify=true`. */
-                    keepKey: string;
-                    /** @description For a held-back global package: what it runs and what a decision binds. */
-                    review?: {
-                        effects: {
-                            hooks: {
-                                event: string;
-                                matcher: string | null;
-                                command: string;
-                                source: string | null;
-                            }[];
-                            schedules: {
-                                name: string;
-                                cron: string | null;
-                                permissionMode: string;
-                                startsEnabled: boolean;
-                            }[];
-                            mcpServers: {
-                                name: string;
-                                transport: string;
-                                command: string | null;
-                                args: string[];
-                                url: string | null;
-                            }[];
-                            lspServers: {
-                                name: string;
-                                command: string;
-                                args: string[];
-                                when: string | null;
-                            }[];
-                            monitors: {
-                                name: string;
-                                command: string;
-                                args: string[];
-                                when: string | null;
-                            }[];
-                            executables: string[];
-                            skillTools: {
-                                source: string;
-                                skill: string;
-                                tools: string[];
-                                reason?: string;
-                            }[];
-                            /** @default [] */
-                            skillCommands?: {
-                                source: string;
-                                skill: string;
-                                /** @enum {string} */
-                                form: "inline" | "block";
-                                command: string;
-                                usesArguments: boolean;
-                            }[];
-                        };
-                        bindsTo: string;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description What was kept, and one sentence saying so */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        outcome: "kept" | "not-needed";
-                        message: string;
-                        files?: string[];
-                        approved?: boolean;
-                    };
-                };
-            };
-            /** @description `invalid_request`: validation error or an invalid package name */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: package not installed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the kept files changed since they were shown */
             412: {
                 headers: {
                     [name: string]: unknown;
@@ -34808,112 +34413,6 @@ export interface operations {
             };
         };
     };
-    "marketplace.createHeldBackDecision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    decision: "allow" | "refuse";
-                    effects: {
-                        hooks: {
-                            event: string;
-                            matcher: string | null;
-                            command: string;
-                            source: string | null;
-                        }[];
-                        schedules: {
-                            name: string;
-                            cron: string | null;
-                            permissionMode: string;
-                            startsEnabled: boolean;
-                        }[];
-                        mcpServers: {
-                            name: string;
-                            transport: string;
-                            command: string | null;
-                            args: string[];
-                            url: string | null;
-                        }[];
-                        lspServers: {
-                            name: string;
-                            command: string;
-                            args: string[];
-                            when: string | null;
-                        }[];
-                        monitors: {
-                            name: string;
-                            command: string;
-                            args: string[];
-                            when: string | null;
-                        }[];
-                        executables: string[];
-                        skillTools: {
-                            source: string;
-                            skill: string;
-                            tools: string[];
-                            reason?: string;
-                        }[];
-                        /** @default [] */
-                        skillCommands?: {
-                            source: string;
-                            skill: string;
-                            /** @enum {string} */
-                            form: "inline" | "block";
-                            command: string;
-                            usesArguments: boolean;
-                        }[];
-                    };
-                    bindsTo: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Recorded */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: not held back, unreadable, or changed since it was shown */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
     "marketplace.list_dev_links": {
         parameters: {
             query?: {
@@ -35159,59 +34658,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "marketplace.delete_dev_link": {
-        parameters: {
-            query: {
-                scope: "global" | "project";
-                /** @description Required for, and only for, scope project. */
-                projectPath?: string;
-            };
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Unlinked */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        restored: "installed" | "removed";
-                        parkedLeftAt?: string;
-                        /**
-                         * @description Set when something else had already taken the link's place; it was left as it is.
-                         * @enum {boolean}
-                         */
-                        leftInPlace?: true;
-                    };
-                };
-            };
-            /** @description `operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no such dev link */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -45302,6 +44748,408 @@ export interface operations {
             };
         };
     };
+    "marketplace.list_sources": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List package sources result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sources: {
+                            name: string;
+                            source: string;
+                            enabled: boolean;
+                            addedAt: string;
+                            /** @description How the most recent attempt to fetch the listing went, from adding, refreshing, browsing or an update check. `stale`: it failed and an older copy, fetched at `copyFetchedAt`, is still listed. `failed`: it failed with no copy. Kept by the server, so it survives a reload. */
+                            lastFetch: {
+                                /** @enum {string} */
+                                state: "never";
+                            } | {
+                                /** @enum {string} */
+                                state: "fetched";
+                                checkedAt: string;
+                                packageCount: number;
+                            } | {
+                                /** @enum {string} */
+                                state: "failed";
+                                checkedAt: string;
+                                reason: string;
+                            } | {
+                                /** @enum {string} */
+                                state: "stale";
+                                checkedAt: string;
+                                reason: string;
+                                copyFetchedAt: string;
+                                packageCount: number;
+                            };
+                        }[];
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.add_source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Letters, numbers, dots, dashes and underscores, starting with a letter or number. Checked by the server on add; names saved before the check still load. */
+                    name: string;
+                    source: string;
+                    enabled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Add a package source result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        source: string;
+                        enabled: boolean;
+                        addedAt: string;
+                        /** @description The first fetch of the new source's listing. `fetched: true` means fetched just now from this source, never an older cached copy. `fetched: false` never undoes the add: the source is saved, `reason` says in plain words why the listing is not there yet (including a source added with `enabled: false`, which is not fetched), and a refresh tries again. */
+                        listing: {
+                            /** @enum {boolean} */
+                            fetched: true;
+                            packageCount: number;
+                        } | {
+                            /** @enum {boolean} */
+                            fetched: false;
+                            reason: string;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: duplicate source name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.remove_source": {
+        parameters: {
+            query: {
+                /** @description The source name */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Remove a package source result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "marketplace.cache_status": {
         parameters: {
             query?: never;
@@ -47059,6 +46907,503 @@ export interface operations {
                 };
             };
             /** @description `not_found`: source not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.decide_held_back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "allow" | "refuse";
+                    /** @description What it runs, as the held-back list showed it. */
+                    effects: {
+                        hooks: {
+                            event: string;
+                            matcher: string | null;
+                            command: string;
+                            source: string | null;
+                        }[];
+                        schedules: {
+                            name: string;
+                            cron: string | null;
+                            permissionMode: string;
+                            startsEnabled: boolean;
+                        }[];
+                        mcpServers: {
+                            name: string;
+                            transport: string;
+                            command: string | null;
+                            args: string[];
+                            url: string | null;
+                        }[];
+                        lspServers: {
+                            name: string;
+                            command: string;
+                            args: string[];
+                            when: string | null;
+                        }[];
+                        monitors: {
+                            name: string;
+                            command: string;
+                            args: string[];
+                            when: string | null;
+                        }[];
+                        executables: string[];
+                        skillTools: {
+                            source: string;
+                            skill: string;
+                            tools: string[];
+                            reason?: string;
+                        }[];
+                        /** @default [] */
+                        skillCommands?: {
+                            source: string;
+                            skill: string;
+                            /** @enum {string} */
+                            form: "inline" | "block";
+                            command: string;
+                            usesArguments: boolean;
+                        }[];
+                    };
+                    /** @description What the decision binds, as the list showed it. */
+                    bindsTo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Decide on a held-back package result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (an agent) or `person_only` (sign-in is on and this is not a sign-in in the app). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: not held back, unreadable, or changed since it was shown. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.keep_files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    projectPath?: string;
+                    /** @description One installation the caller already sees; narrows, never widens, the lookup. */
+                    installRoot?: string;
+                    /** @description `integrity.unproven.keepKey` from `GET /installed?verify=true`. */
+                    keepKey: string;
+                    /** @description For a held-back global package: what it runs and what a decision binds. */
+                    review?: {
+                        effects: {
+                            hooks: {
+                                event: string;
+                                matcher: string | null;
+                                command: string;
+                                source: string | null;
+                            }[];
+                            schedules: {
+                                name: string;
+                                cron: string | null;
+                                permissionMode: string;
+                                startsEnabled: boolean;
+                            }[];
+                            mcpServers: {
+                                name: string;
+                                transport: string;
+                                command: string | null;
+                                args: string[];
+                                url: string | null;
+                            }[];
+                            lspServers: {
+                                name: string;
+                                command: string;
+                                args: string[];
+                                when: string | null;
+                            }[];
+                            monitors: {
+                                name: string;
+                                command: string;
+                                args: string[];
+                                when: string | null;
+                            }[];
+                            executables: string[];
+                            skillTools: {
+                                source: string;
+                                skill: string;
+                                tools: string[];
+                                reason?: string;
+                            }[];
+                            /** @default [] */
+                            skillCommands?: {
+                                source: string;
+                                skill: string;
+                                /** @enum {string} */
+                                form: "inline" | "block";
+                                command: string;
+                                usesArguments: boolean;
+                            }[];
+                        };
+                        bindsTo: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Keep a package’s leftover files result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        outcome: "kept" | "not-needed";
+                        message: string;
+                        files?: string[];
+                        approved?: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (an agent) or `person_only` (sign-in is on and this is not a sign-in in the app). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: package not installed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the kept files changed since they were shown. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.delete_dev_link": {
+        parameters: {
+            query: {
+                scope: "global" | "project";
+                /** @description Required for, and only for, scope project. */
+                projectPath?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlink a dev link result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        restored: "installed" | "removed";
+                        parkedLeftAt?: string;
+                        /**
+                         * @description Set when something else had already taken the link's place; it was left as it is.
+                         * @enum {boolean}
+                         */
+                        leftInPlace?: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `operator_only` (an agent) or `person_only` (sign-in is on and this is not a sign-in in the app). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such dev link. */
             404: {
                 headers: {
                     [name: string]: unknown;

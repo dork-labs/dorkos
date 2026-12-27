@@ -17,6 +17,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Hono } from 'hono';
 import {
   cp,
   lstat,
@@ -43,7 +44,7 @@ import {
 import { buildInstallerForTests } from './installer-harness.js';
 import { ConflictError } from '../installer/errors.js';
 import { AdapterError } from '../../relay/adapter-error.js';
-import { mapErrorToProblem } from '../../../routes/marketplace/shared.js';
+import { errorResponse } from '../../../routes/marketplace/shared.js';
 import { MarketplaceSourceManager } from '../sources/marketplace-source-manager.js';
 import { UpdateFlow } from '../flows/update.js';
 import { pickInstallation } from '../flows/update-selection.js';
@@ -214,12 +215,10 @@ describe('marketplace install pipeline — integration', () => {
     //    plain words, and leaves the person's connection alone.
     const forced = await installer
       .install({ name: fixturePath('valid-adapter'), force: true })
-      .then(
-        () => undefined,
-        (err: unknown) => err
-      );
+      .catch((err: unknown) => err);
     expect(forced).toBeInstanceOf(AdapterError);
-    expect(mapErrorToProblem(forced)).toMatchObject({
+    const answered = await new Hono().get('/', (c) => errorResponse(c, forced)).request('/');
+    expect(await answered.json()).toMatchObject({
       status: 409,
       code: 'conflict',
       detail:

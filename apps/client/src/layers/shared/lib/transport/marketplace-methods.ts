@@ -223,7 +223,7 @@ export function createMarketplaceMethods(baseUrl: string) {
     },
 
     async keepPackageFiles(name: string, opts: KeepFilesOptions): Promise<KeepFilesResult> {
-      return (await api.call('marketplace.createPackagesKeepFiles', {
+      return (await api.call('marketplace.keep_files', {
         path: { name },
         body: opts,
       })) as KeepFilesResult;
@@ -283,7 +283,7 @@ export function createMarketplaceMethods(baseUrl: string) {
     },
 
     async addMarketplaceSource(input: AddSourceInput): Promise<AddedMarketplaceSource> {
-      return (await api.call('marketplace.createSources', {
+      return (await api.call('marketplace.add_source', {
         body: input,
       })) as AddedMarketplaceSource;
     },
@@ -301,7 +301,7 @@ export function createMarketplaceMethods(baseUrl: string) {
 
     /** The route answers 204, so there is no body to read back. */
     async removeMarketplaceSource(name: string): Promise<void> {
-      await api.call('marketplace.deleteSourcesByQuery', { query: { name } });
+      await api.call('marketplace.remove_source', { query: { name } });
     },
   };
 }

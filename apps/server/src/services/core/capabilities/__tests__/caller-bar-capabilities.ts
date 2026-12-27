@@ -156,6 +156,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'instructions.view_agent': 'decision-authority',
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',
+  // Who may change where packages come from, and the marketplace's own person writes (DOR-4978).
+  'marketplace.add_source': 'package-source',
+  'marketplace.remove_source': 'package-source',
+  'marketplace.decide_held_back': 'decision-authority',
+  'marketplace.keep_files': 'decision-authority',
+  'marketplace.delete_dev_link': 'decision-authority',
   // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
   'local-browser.get_modes': 'local-browser',
   'local-browser.list_profiles': 'local-browser',

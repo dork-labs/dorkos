@@ -220,9 +220,6 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
       logger: noopLogger,
     });
     const routes = createMarketplaceRoutes({
-      sourceManager: h.sourceManager,
-      cache: h.cache,
-      fetcher: routeFetcher,
       installer: h.installer as unknown as InstallerLike,
       uninstallFlow: h.uninstallFlow as unknown as UninstallFlow,
       updateFlow: h.updateFlow as unknown as UpdateFlow,
@@ -232,10 +229,9 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
       capabilityRegistry: () => h.gateRegistry,
       confirmationProvider: new TokenConfirmationProvider(h.approvals),
       consent: h.consent,
-      heldBackCards: { approvals: h.approvals, onGranted: vi.fn() },
     });
-    // The reads and the bookkeeping doors are served by the capability mount (DOR-4978), over
-    // the same services.
+    // The reads, the bookkeeping doors and the person's own writes are served by the capability
+    // mount (DOR-4978), over the same services.
     const marketplaceDeps = {
       marketplaceDeps: {
         dorkHome: h.dorkHome,

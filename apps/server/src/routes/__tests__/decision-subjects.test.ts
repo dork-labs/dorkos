@@ -2,8 +2,9 @@
  * The `decision-authority` bar's subjects (`http.decisionSubject`): for every kind of caller, a
  * capability declaring one answers on its REST path and on `/invoke` with the status, code and
  * sentence of that subject's own route, a hand route or the capability that replaced it
- * (`settings-door-bars.test.ts` pins those answers), asked side by side, and lets the same callers
- * past. A capability that names none keeps the permission writes' bars and their one sentence.
+ * (`settings-door-bars.test.ts` pins those answers; `retired-marketplace-bars.ts` keeps the
+ * marketplace's), asked side by side, and lets the same callers past. A capability that names
+ * none keeps the permission writes' bars and their one sentence.
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -15,7 +16,6 @@ import {
 
 import { assertNarrowDeclarations } from '../../services/core/capabilities/declarations/narrow-declarations.js';
 import { personBarPassed } from '../../services/core/capabilities/context/owner-authority.js';
-import { createMarketplaceRoutes } from '../marketplace.js';
 import { createRuntimesRoutes } from '../runtimes.js';
 import {
   barParityHarness,
@@ -24,11 +24,10 @@ import {
   expectParity,
   type HandRoute,
 } from './bar-parity-harness.js';
+import { retiredMarketplaceBars } from './retired-marketplace-bars.js';
 import { instructionsViewRoutes } from './settings-door-routes.js';
 
-const marketplace = () =>
-  createMarketplaceRoutes({ dorkHome: '/nowhere', heldBackCards: {} } as never);
-const AT_MARKETPLACE = { at: '/api/marketplace', routes: marketplace } as const;
+const AT_MARKETPLACE = { at: '/api/marketplace', routes: retiredMarketplaceBars } as const;
 const AT_RUNTIMES = { at: '/api/runtimes', routes: createRuntimesRoutes } as const;
 
 /** Each subject's own route, and what it answers an agent and an API key with login on. */

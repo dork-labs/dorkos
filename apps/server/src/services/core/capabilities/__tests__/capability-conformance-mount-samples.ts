@@ -61,6 +61,29 @@ export function conformanceMountMoveSamples(
     'rooms.list_canvas': { roomId },
     'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
     'rooms.read_canvas_diff': { roomId, documentId: 'a-conformance-document' },
+    // The person's marketplace writes: below the mount, with no bar's pass, each refuses.
+    'marketplace.add_source': {
+      name: 'conformance-source',
+      source: 'https://northwind.example.test/packages',
+    },
+    'marketplace.remove_source': { name: 'conformance-source' },
+    'marketplace.decide_held_back': {
+      name: 'conformance-package',
+      decision: 'refuse',
+      effects: {
+        hooks: [],
+        schedules: [],
+        mcpServers: [],
+        lspServers: [],
+        monitors: [],
+        executables: [],
+        skillTools: [],
+        skillCommands: [],
+      },
+      bindsTo: 'sha256:conformance',
+    },
+    'marketplace.keep_files': { name: 'conformance-package', keepKey: 'sha256:conformance' },
+    'marketplace.delete_dev_link': { name: 'conformance-package', scope: 'global' },
     // Which Claude accounts work in which projects (DOR-4978).
     'runtimes.set_project_accounts': { project: '/made-up/conformance-project', allow: null },
     'runtimes.set_account_only_projects': { id: 'conformance-account', projects: null },

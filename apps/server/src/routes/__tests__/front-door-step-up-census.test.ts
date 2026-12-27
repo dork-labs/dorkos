@@ -22,8 +22,6 @@ const M3_GROUPS = [
   'marketplace/package-actions',
   'marketplace/updates',
   'marketplace/dev-links',
-  'marketplace/held-back',
-  'marketplace/sources',
   'shapes',
   'workspaces',
   'task-file-approve',
@@ -83,8 +81,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
-  'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
-  'marketplace/sources DELETE /sources': 'Removes a package source.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -524,8 +520,6 @@ describe('front-door write census', () => {
       'marketplace/package-actions': '/api/marketplace',
       'marketplace/updates': '/api/marketplace',
       'marketplace/dev-links': '/api/marketplace',
-      'marketplace/held-back': '/api/marketplace',
-      'marketplace/sources': '/api/marketplace',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
       'community-answer-in': '/api/community-connections',
