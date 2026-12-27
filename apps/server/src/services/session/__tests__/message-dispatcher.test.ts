@@ -998,14 +998,12 @@ describe('dispatchMessage — the degradation ladder (task 4.4)', () => {
     await send('long turn');
     await settle();
     // Queued behind the running turn, as an approval's answer is.
-    await send('the answer', { permissionCeiling: 'runtime-default', continuationHold: true });
+    const hold = { continuationHold: true, continues: true } as const;
+    await send('the answer', { permissionCeiling: 'runtime-default', ...hold });
     first.open();
     await settle();
     const call = runtime.sendMessage.mock.calls.find(([, content]) => content === 'the answer');
-    expect(call?.[2]).toMatchObject({
-      permissionCeiling: 'runtime-default',
-      continuationHold: true,
-    });
+    expect(call?.[2]).toMatchObject({ permissionCeiling: 'runtime-default', ...hold });
     const plain = runtime.sendMessage.mock.calls.find(([, content]) => content === 'long turn');
     expect(plain?.[2]?.continuationHold).toBeUndefined();
   });
