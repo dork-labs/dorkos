@@ -19,6 +19,7 @@
 import type { RunRead, RunStreamEvent } from '@dorkos/shared/agent-send-schemas';
 import type { RunEnding, RunStatus } from '@dorkos/shared/run-schemas';
 import { ApiError, apiCall, apiRequest, agentTokenUse } from '../../lib/api-client.js';
+import { plainFor } from './plain-text.js';
 import { printSendError } from './send-error.js';
 
 /** A run id, as `runs.get` takes it: a ULID. */
@@ -222,7 +223,7 @@ class FollowState {
   }
 
   private write(text: string): void {
-    if (!this.json && text !== '') process.stdout.write(text);
+    if (!this.json && text !== '') process.stdout.write(plainFor(text, process.stdout));
   }
 
   /** Close the reply's line before anything else is printed. */
@@ -285,7 +286,7 @@ async function openStream(
 async function printReplyOf(id: string, ref: string): Promise<number> {
   const read = await apiCall<RunRead>('GET', `/api/runs/${id}`).catch(() => undefined);
   if (read?.reply) {
-    if (read.reply.text) console.log(read.reply.text);
+    if (read.reply.text) console.log(plainFor(read.reply.text, process.stdout));
     return 0;
   }
   console.error(`The run ended, but its reply could not be read. Try: dorkos run show ${ref}.`);

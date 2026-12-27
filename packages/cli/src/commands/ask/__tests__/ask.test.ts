@@ -153,6 +153,50 @@ describe('dorkos ask', () => {
     expect(JSON.parse(heard[0]!.body)).toMatchObject({ to: 'nightly-bot', words: 'say hello' });
   });
 
+  it.each([
+    ['plain text in a terminal', true, 'a[31mred\tb\n', 'Sending as build[2Jbot,'],
+    [
+      'the exact reply to a pipe',
+      false,
+      'a\u001b[31mred\tb\u009b\u007f\n',
+      'Sending as build\u001b[2Jbot,',
+    ],
+  ])('prints %s', async (_name, isTTY, printed, told) => {
+    vi.stubEnv('DORKOS_API_KEY', 'made-up-key');
+    const streams = [process.stdout, process.stderr];
+    const before = streams.map((s) => Object.getOwnPropertyDescriptor(s, 'isTTY'));
+    for (const s of streams)
+      Object.defineProperty(s, 'isTTY', { value: isTTY, configurable: true });
+    const reply = { text: 'a\u001b[31mred\tb\u009b\u007f', at: 'x', moreInChat: false };
+    await serve((req, res) => {
+      if (req.method === 'POST') {
+        const caller = { kind: 'program', name: 'build\u001b[2Jbot', level: PROGRAM_LEVELS.Act };
+        return json(res, 202, accepted(caller));
+      }
+      if (req.url === `/api/runs/${RUN_ID}`) {
+        return json(res, 200, { run: RUN_REF, chat: 'dork:chat:chat-1', status: 'settled', reply });
+      }
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      // One sequence, cut in two by the stream.
+      res.write(frame('run.text', { delta: 'a\u001b' }, 'f1'));
+      res.write(frame('run.text', { delta: '[31mred\tb\u009b\u007f' }, 'f2'));
+      res.end(frame('run.ended', { ending: 'completed', reply }, 'f3'));
+    });
+    try {
+      expect(await ask(['nightly-bot', 'go'])).toBe(0);
+      expect(out).toBe(printed);
+      expect(err.join('\n')).toContain(told);
+      out = '';
+      expect(await runRunDispatcher(['show', RUN_REF])).toBe(0);
+      expect(out.endsWith(`\n\n${printed}`)).toBe(true);
+    } finally {
+      streams.forEach((s, i) => {
+        if (before[i]) Object.defineProperty(s, 'isTTY', before[i]);
+        else delete (s as { isTTY?: boolean }).isTTY;
+      });
+    }
+  });
+
   it('exits 1 for a run that failed, and 2 with the detail for a refusal before acceptance', async () => {
     await serve(sendThenEnd(undefined, 'failed'));
     expect(await ask(['nightly-bot', 'go'])).toBe(1);

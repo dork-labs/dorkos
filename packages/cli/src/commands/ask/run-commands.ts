@@ -10,6 +10,7 @@ import type { RunHaltAnswer, RunRead } from '@dorkos/shared/agent-send-schemas';
 import { apiCall } from '../../lib/api-client.js';
 import { printJson } from '../../lib/operator-output.js';
 import { rethrowUnknownOption } from '../../lib/parse-args-error.js';
+import { plainFor } from './plain-text.js';
 import { runIdOf } from './run-follow.js';
 import { printSendError, refuseWithheldToken } from './send-error.js';
 
@@ -66,7 +67,7 @@ function printRun(read: RunRead): void {
   if (read.ending) console.log(`Ended:   ${read.ending}`);
   if (!read.reply) return;
   console.log('');
-  console.log(read.reply.text ?? '(The agent wrote no reply.)');
+  console.log(plainFor(read.reply.text ?? '(The agent wrote no reply.)', process.stdout));
   if (read.reply.truncated) console.log('(The reply was cut short. The chat has all of it.)');
   if (read.reply.moreInChat)
     console.log('(The agent wrote more in this run. The chat has the rest.)');

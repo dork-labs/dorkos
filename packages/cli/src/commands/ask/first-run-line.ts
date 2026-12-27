@@ -16,6 +16,7 @@ import type { AgentSendAnswer } from '@dorkos/shared/agent-send-schemas';
 import { programLevelName, type ProgramLevel } from '@dorkos/shared/program-schemas';
 import { readSavedApiKey, resolveApiKey } from '../../lib/api-client.js';
 import { resolveDorkHome } from '../../lib/dork-home.js';
+import { plainFor } from './plain-text.js';
 
 /** The file under the dork home that holds which keys were told. */
 const TOLD_FILE_NAME = 'ask-keys-told';
@@ -62,7 +63,7 @@ export function sayFirstRunLine(caller: AgentSendAnswer['caller']): void {
   const tag = createHash('sha256').update(key).digest('hex').slice(0, TAG_LENGTH);
   const file = path.join(resolveDorkHome(), TOLD_FILE_NAME);
   if (toldTags(file).has(tag)) return;
-  console.error(line);
+  console.error(plainFor(line, process.stderr));
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.appendFileSync(file, `${tag}\n`, { mode: 0o600 });
