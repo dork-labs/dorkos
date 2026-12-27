@@ -1,4 +1,3 @@
-import { inspect } from 'node:util';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 
 /**
@@ -36,7 +35,6 @@ import type {
   CredentialResolution,
   CredentialStore,
 } from '../../services/core/credential-provider.js';
-import { logger } from '../../lib/logger.js';
 import { ConnectorRegistry } from '../../services/connectors/registry.js';
 import {
   ConnectorProviderBootstrapper,
