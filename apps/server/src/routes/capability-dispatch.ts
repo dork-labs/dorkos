@@ -48,6 +48,7 @@ import {
   EXTENSION_TOOL_UNAVAILABLE_MESSAGE,
   isExtensionCapabilityId,
   barStandsInForPerson,
+  decisionNetworkSentence,
   type HttpPrecheck,
   type HttpSuccessStatus,
   type HttpSurface,
@@ -252,7 +253,9 @@ export async function dispatchCapability(
   // reach (an Undo) says `not_from_network` to every network caller, whoever it is (DOR-4978).
   const networkFirst = http?.callerBar === 'decision-authority' && mountRefusesNetwork(capability);
   if (networkFirst && isFromNetwork(facts)) {
-    return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
+    return problem(c, 'not_from_network', {
+      detail: decisionNetworkSentence(http?.decisionSubject) ?? NETWORK_ACTION_REFUSAL,
+    });
   }
   // The caller bar, before the input is read (DOR-4978): the same function the
   // hand routes run, so the order, codes and step-up note match. Then any request

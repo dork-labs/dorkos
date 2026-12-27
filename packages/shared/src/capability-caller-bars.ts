@@ -342,6 +342,8 @@ export interface PersonAtThisComputerCopy {
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
  * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `which document routes are on`: allowing a document's event route
+ *   (`routes/canvas-doc-route-controls.ts`).
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -358,6 +360,7 @@ export const STEP_UP_SUBJECTS = [
   'which code runs here',
   'where packages come from',
   'chatting from the web',
+  'which document routes are on',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */

@@ -160,7 +160,9 @@ function decisionAuthorityCheck(http: HttpSurface): CallerBarCheck {
     return {
       ok: true,
       tag: `decision-authority-bar:${caller}:${outcome.posture}`,
-      passes: { personBar: decisionAuthorityPassed(caller, outcome.posture, facts.user?.userId) },
+      passes: {
+        personBar: decisionAuthorityPassed(caller, outcome.posture, facts.user?.userId, subject),
+      },
     };
   };
 }
