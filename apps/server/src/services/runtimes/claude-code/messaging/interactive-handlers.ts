@@ -620,7 +620,7 @@ export function createCanUseTool(
         context.toolUseID,
         toolName,
         input,
-        keepAlwaysAllowToAgent(toolName, offered)
+        keepAlwaysAllowToAgent(toolName, offered, nobodyToAsk(session) ? undefined : session.cwd)
       );
     }
     log.debug('[canUseTool] auto-allow', {

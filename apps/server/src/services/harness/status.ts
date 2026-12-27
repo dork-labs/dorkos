@@ -681,7 +681,7 @@ function manifestFailureDetail(err: unknown): string {
  * it takes a `stat` to do it: the boundary validator does NOT refuse a path that
  * leads nowhere — measured, `validateBoundaryOrDorkHome` canonicalizes a
  * not-yet-existing path through its deepest existing ancestor and RETURNS it,
- * which is what lets a workspace about to be cloned validate. `routes/harness.ts`
+ * which is what lets a workspace about to be cloned validate. `project-folder.ts`
  * answers `404` there.
  *
  * @param options - the project, the data directory, the decisions to obey, and

@@ -20,7 +20,8 @@
  *
  * **Below Full on any turn, the same answer for a rule nobody approved (DOR-5237).** A turn that
  * is not held gets the same `ask` when the launch's folder-settings check says a person must
- * decide (`folder-file-allows.ts`). The same calls pass through, plus, under Accept edits, an edit
+ * decide (`folder-file-allows.ts`), and for an action in a connected app under any kept rule, approved
+ * or not. The same calls pass through, plus, under Accept edits, an edit
  * inside the working folder, which that mode runs anyway.
  *
  * @module services/runtimes/claude-code/tool-gate/held-turn-hook
@@ -34,6 +35,10 @@ import {
   heldForOutsider,
   type CeilingedMode,
 } from '../turn-permission.js';
+import { NEVER_ASK_MODE_ID } from '../runtime-constants.js';
+import { allowanceSkipsClaudeCard, isAllowanceTool } from './allowance-skips-card.js';
+import { APP_ACTION_ASK_REASON, isAppActionTool } from './app-actions/app-action-tools.js';
+import { approvedReadFor, type ApprovedReadSession } from './approved-connector-reads.js';
 import { dorkosAutoAllows } from './auto-allow.js';
 import { failClosed } from './mcp-tool-guards.js';
 import {
@@ -86,7 +91,7 @@ export const HELD_TURN_ASK_REASON =
  * @param sentSessionId - The id the turn was sent under, where its rules object is held (C16).
  */
 export function createHeldTurnHook(
-  session: CeilingedMode<PermissionModeId>,
+  session: ApprovedReadSession,
   resolveIdentity: () => Promise<unknown>,
   log: ToolGateLogger,
   folders: ReadFolders,
@@ -110,6 +115,8 @@ export function createHeldTurnHook(
     if (
       !held &&
       (acceptEditsRunsIt(session, toolName, input, folders.cwd) ||
+        // An `ask` would beat the Never ask hook's own yes to a schedule's exact read (DOR-4832).
+        approvedReadFor(session, toolName, input, hookInput.mcp_server) !== null ||
         !(await folderAllows?.mustAsk(toolName, input)))
     ) {
       return {};
@@ -135,7 +142,17 @@ export function createHeldTurnHook(
     ) {
       return {};
     }
-    return held ? ASK : askFor(FOLDER_RULE_ASK_REASON);
+    // Never ask calls no `canUseTool`, where every other mode lets an agent's allowance answer.
+    if (
+      !held &&
+      isAllowanceTool(toolName) &&
+      gatePermissionMode(session) === NEVER_ASK_MODE_ID &&
+      (await allowanceSkipsClaudeCard(session, toolName, input, resolveIdentity))
+    ) {
+      return {};
+    }
+    if (held) return ASK;
+    return askFor(isAppActionTool(toolName) ? APP_ACTION_ASK_REASON : FOLDER_RULE_ASK_REASON);
   };
 }
 

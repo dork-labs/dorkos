@@ -234,6 +234,23 @@ describe('a chat on another computer, after the home restarts', () => {
     expect(after.carryOn()).toMatchObject({ permissionCeiling: 'runtime-default' });
   });
 
+  it('carries the mark to a turn here before any restart, until a free turn', async () => {
+    const held = { asks: 'always', reach: 'workspace', outsider: true } as never;
+    const home = await boot(createTestDb());
+    await home.reads(home.runs(CLEAN));
+    const marked = { permissionCeiling: 'runtime-default', carriedMarks: { outsider: true } };
+    expect(home.carryOn()).toMatchObject(marked);
+    // A held turn that carries the chat on here leaves the hold as it is, never its own limit.
+    const own = { asks: 'always', reach: 'workspace' };
+    home.record.noteChatTurn(CHAT, held, {
+      continuationHold: true,
+      permissionCeiling: own,
+    } as never);
+    expect(home.carryOn()).toMatchObject(marked);
+    home.record.noteChatTurn(CHAT, { asks: 'never', reach: 'everything' } as never, undefined);
+    expect(home.carryOn()).toEqual({ continues: true });
+  });
+
   it('carries on under both the chat’s limit and the start’s own, whichever is stricter', async () => {
     const saved = { asks: 'always', reach: 'workspace' };
     const kept = { asks: 'never', reach: 'read' };

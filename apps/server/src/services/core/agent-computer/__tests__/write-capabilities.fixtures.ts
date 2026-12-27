@@ -44,6 +44,10 @@ export const RUNS_HERE: ReadonlyMap<string, string> = new Map([
   ['rooms.remove_members', 'removes members from a room the agent is in'],
   ['rooms.update', 'changes the title, topic or lead of a room the agent is in'],
   ['rooms.leave', 'leaves a room'],
+  [
+    'rooms.discuss_canvas_document',
+    'opens a canvas document’s discussion in a room the agent is in',
+  ],
   ['rooms.archive', 'puts away a channel the agent is in; nothing in it is deleted'],
   ['todos.add', 'adds a to-do'],
   ['todos.update', 'changes a to-do'],

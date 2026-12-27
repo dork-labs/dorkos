@@ -6,6 +6,7 @@
  * | ------------------------------ | ----------------------------------------------------- |
  * | `cloud.cancel_link_flow`       | `DELETE /api/cloud/link-flows/current`                |
  * | `cloud.check_account_link`     | `POST /api/cloud/account-link/checks`                 |
+ * | `cloud.unlink_account`         | `DELETE /api/cloud/account-link`                      |
  * | `cloud.release_seat`           | `DELETE /api/cloud/seats/{seatId}/assignment`         |
  * | `cloud.undo_filled_credits`    | `POST /api/cloud/credits/undo-filled`                 |
  * | `cloud.dismiss_credits_notice` | `POST /api/cloud/credits/notices/dismiss`             |
@@ -23,8 +24,11 @@
  * - **The network, as before** (`network: 'handler-rules'`, no rule of its own): the owner signed
  *   in on another device may make them, as the hand routes let them
  *   (`http/hand-routes/network-reach.baseline.json`).
+ * - **Unlinking is a front-door change** (`http.callerBar: 'front-door'`): the account-owner bar in
+ *   its own two sentences, then the front door (`lib/http/front-door-bar.ts`). It clears the key
+ *   this computer holds, so the network never reaches it, and it declares no network mode.
  * - **The groups' first answers stay first** (`http.precheck`): a hub refuses to stop a link flow
- *   (`hub-account-link`), and cancelling a move answers `spaces_disabled` while spaces are off
+ *   and to unlink (`hub-account-link`), and cancelling a move answers `spaces_disabled` while spaces are off
  *   (`hosted-spaces`). The link check stays open on a hub and reports it unlinked.
  *
  * A refusal the service described, or one we could not get, answers 200 with its envelope
@@ -52,6 +56,7 @@ import { cancelMove } from '../hosted-communities.js';
 import type { CommunityMoveUploads } from '../community-move-upload.js';
 import { dismissCreditsNotice, undoFilledDefaults } from '../credits-defaults.js';
 import { creditsStatus } from '../credits-runtimes.js';
+import { logError, logger } from '../../../../lib/logger.js';
 import { isCloudLinked } from '../v1-client.js';
 import {
   NOT_LINKED,
@@ -124,6 +129,8 @@ export interface CloudOwnerWritePorts {
   cancelLink(): Promise<CloudLinkStatus>;
   /** Ask the account now whether it still accepts this computer; answers the settled summary. */
   checkLink(): Promise<CloudLinkSummary>;
+  /** Withdraw this computer's key here, then ask the service to revoke it as best it can. */
+  unlink(): Promise<unknown>;
   /** Where moves' uploads run: the process-wide registry, or a test's own. */
   uploads: CommunityMoveUploads;
 }
@@ -183,6 +190,41 @@ export function createCloudOwnerWriteDomain(ports: CloudOwnerWritePorts): Capabi
     },
     network: 'handler-rules',
     invoke: async (): Promise<CloudLinkSummary> => ports.checkLink(),
+  });
+
+  /** `cloud.unlink_account`: withdraw locally before the best-effort server-side revoke. */
+  const unlinkAccount = defineCapability({
+    id: 'cloud.unlink_account',
+    title: 'Unlink this computer from its DorkOS account',
+    description:
+      'Clears the account key this computer holds, then asks the service to revoke it as best it ' +
+      'can. Only the owner of this DorkOS, at this computer, using the app. A hub is unlinked by ' +
+      'DorkOS Cloud.',
+    tier: 'act',
+    area: null,
+    areaNote: AREA_NOTE,
+    input: z.object({}),
+    output: z.object({ ok: z.literal(true) }),
+    surfaces: {
+      http: {
+        method: 'delete',
+        path: '/api/cloud/account-link',
+        precheck: 'hub-account-link',
+        audience: 'person',
+        callerBar: 'front-door',
+        frontDoorSubject: 'the DorkOS account link',
+      },
+    },
+    httpErrors: { 500: { description: '`internal_error`: the unlink did not finish.' } },
+    invoke: async () => {
+      try {
+        await ports.unlink();
+        return { ok: true as const };
+      } catch (err) {
+        logger.error('[Cloud] Unlink failed', logError(err));
+        throw new CapabilityToolError({ code: 'CLOUD_UNLINK_FAILED', error: SAYS.unlinkFailed });
+      }
+    },
   });
 
   /** `cloud.release_seat`: hand a seat back; its assignment goes away. */
@@ -321,6 +363,7 @@ export function createCloudOwnerWriteDomain(ports: CloudOwnerWritePorts): Capabi
     capabilities: [
       cancelLinkFlow,
       checkAccountLink,
+      unlinkAccount,
       releaseSeatCapability,
       undoFilledCredits,
       dismissCreditsNoticeCapability,

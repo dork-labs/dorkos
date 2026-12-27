@@ -215,8 +215,9 @@ export function unchanged(
 ): PermissionPatch {
   const actions: Record<string, PermissionState | null> = {};
   for (const [key, value] of Object.entries(patch.actions ?? {})) {
-    const current = (stored.actions as Record<string, unknown> | undefined)?.[key] ?? null;
-    if (!(key in expected) || current === expected[key]) actions[key] = value;
+    const matches =
+      !Object.hasOwn(expected, key) || ownState(stored.actions, key) === expected[key];
+    if (matches) actions[key] = value;
   }
   return { ...(patch.areas ? { areas: patch.areas } : {}), actions };
 }

@@ -38,6 +38,8 @@ const CREDENTIAL_GATED_ALLOWED: Record<string, string> = {
   'lib/caller-authority.ts': 'isPersonAtTheApp: only ordering rides on it, never power',
   'lib/person-without-session.ts': 'tells the open gate apart, to answer with the step-up',
   'routes/relay-delivery-receipts.ts': 'a read: whose receipts a view shows',
+  'routes/capability-prechecks.ts':
+    'signInFirst only refuses, before the bars: a caller it lets by still meets every bar',
 };
 
 /** Each route the step-up protects, and the session-aware bar it must run. */
@@ -49,6 +51,11 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // The permission writes' two bars, shared by the hand routes and the mount (DOR-4978).
   'routes/permissions.ts': ['assessDecisionAuthority'],
   'lib/http/decision-authority-bar.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
+  // The same bar for a surface that names what it guards, each its hand route's own check.
+  'lib/http/decision-subject-bar.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
+  'lib/http/front-door-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
+  // The package source routes' own check, run by them and by the mount.
+  'lib/http/package-source-bar.ts': ['personSessionRequired', 'readCallerAuthority'],
   'middleware/agent-execution-gate.ts': ['clearsTheAgentBar'],
   'routes/agents.ts': ['trustedCaller'],
   'routes/tasks.ts': ['clearsTheAgentBar'],
@@ -60,7 +67,6 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'lib/http/person-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
   'services/extensions/inbox/extension-inbox-context.ts': ['assessPerson'],
   'routes/marketplace/package-actions.ts': ['trustedCaller'],
-  'routes/marketplace/held-back.ts': ['trustedCaller'],
   'routes/connector-management.ts': ['resolveConnectorOperator'],
   'routes/connector-resources.ts': ['resolveConnectorOperator'],
   'routes/extensions-rooms-bar.ts': ['personSessionRequired'],
@@ -73,7 +79,7 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // A relay message's sender is the person's only on the chat route's own reading (DOR-5151).
   'routes/relay.ts': ['relayMessageSender'],
   'routes/relay-message-sender.ts': ['sessionLauncherOf', 'launcherTurnCeiling'],
-  'routes/marketplace/context.ts': ['trustedCaller', 'personSessionRequired'],
+  'routes/marketplace/context.ts': ['trustedCaller'],
   // `PATCH /api/mesh/agents/:id` moved out of routes/mesh.ts with its bar (DOR-4355).
   'routes/mesh-agent-patch-http.ts': ['clearsTheAgentBar'],
   // A server for every agent runs in every session (DOR-3213, Security's M1).

@@ -22,8 +22,6 @@ const M3_GROUPS = [
   'marketplace/package-actions',
   'marketplace/updates',
   'marketplace/dev-links',
-  'marketplace/held-back',
-  'marketplace/sources',
   'shapes',
   'workspaces',
   'task-file-approve',
@@ -37,13 +35,11 @@ const M3_GROUPS = [
   'canvas-doc-route-controls',
   'extensions',
   'permissions',
-  'relay-adapters',
   'relay-binding-step-up',
   'relay-adapter-setting-routes',
   'unclaimed-chats',
 ];
 const GROUPS = [
-  'tunnel',
   'lan-access',
   'cloud',
   'cloud-communities',
@@ -67,7 +63,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Runs once under its existing owner bar without changing any lasting credits choice.',
   'tasks PATCH /runs/:id': 'Stops a run.',
   'permissions DELETE /permissions/trusted-sources/:entryId': 'Removes trust.',
-  'cloud DELETE /account-link': 'Removes the account link.',
   'session-relay-passkeys POST /registrations':
     'Consumes the one-use enrol statement from confirmed /options.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
@@ -85,8 +80,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
-  'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
-  'marketplace/sources DELETE /sources': 'Removes a package source.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -96,11 +89,7 @@ const EXCEPTIONS: Record<string, string> = {
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
   'runtimes POST /opencode/provider/credential/checks': 'Tries a key; saves nothing.',
-  'runtimes POST /claude-code/accounts/:id/usage-checks': 'Reads usage; saves nothing.',
-  'runtimes POST /claude-code/accounts/found/dismiss': 'Hides a found account from the list.',
   'runtimes POST /:type/credential/checks': 'Tries a key; saves nothing.',
-  'runtimes POST /:type/login':
-    'Starts a runtime’s own sign-in, which the person finishes in its window.',
   'community-connections POST /navigation/move': 'Moves a space in the sidebar.',
   'community-connections PUT /navigation/installation': 'Chooses where a space shows.',
   'community-connections PUT /navigation/destination': 'Chooses where a space opens.',
@@ -115,7 +104,6 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions PUT /:id/settings/:key':
     'An extension’s own non-secret settings; its secrets are held separately.',
   'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
-  'relay-adapters POST /bindings/:id/tests': 'Sends a test message on a saved chat route.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'admin.ts': 'Reset prepare creates only a one-use reset token; no lasting credential (N).',
@@ -167,7 +155,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'capability-confirm-first.ts':
     'Holds a confirm-first capability call through its declared bar, runAccountWrite or runFrontDoorWrite; every such capability is checked below.',
   // Shared bars and helpers: their callers are classified here one by one.
-  'agent-instructions.ts': 'Reads an agent’s instructions; no write route.',
   'extension-write-binding.ts': 'Shared extension write bar; its callers are classified here.',
   'extensions-person-bar.ts': 'Shared extension person bar; its callers are classified here.',
   'remote-community-http.ts': 'Shared space request helper; no write route.',
@@ -179,7 +166,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'Reads and validates an existing draft source; no mounted write route.',
   'session-workspace-caller.ts': 'Shared workspace check for a chat turn; no write route.',
   'marketplace/context.ts': 'Shared marketplace bars; its routes are classified here.',
-  'harness.ts': 'Copies already-installed files into a project and moves a skill file (N).',
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
@@ -224,9 +210,6 @@ const HOLD_HELPERS = new Map([
   ['holdTaskArm', 'task-arm-raise'],
   ['holdTaskRaise', 'task-arm-raise'],
 ]);
-
-/** Writes that grant lasting access without calling any person bar, so named here. */
-const ALWAYS_DECIDED = new Set(['relay-adapters.ts']);
 
 function parse(name: string) {
   const text = fs.readFileSync(path.join(ROUTES, `${name}.ts`), 'utf8');
@@ -528,15 +511,12 @@ describe('front-door write census', () => {
       'marketplace/package-actions': '/api/marketplace',
       'marketplace/updates': '/api/marketplace',
       'marketplace/dev-links': '/api/marketplace',
-      'marketplace/held-back': '/api/marketplace',
-      'marketplace/sources': '/api/marketplace',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
       'community-answer-in': '/api/community-connections',
       'community-teammate-spend': '/api/community-connections',
       'canvas-doc-route-controls': '/api/canvas/docs',
       permissions: '/api',
-      'relay-adapters': '/api/relay',
       'relay-binding-step-up': '/api/relay',
       'relay-adapter-setting-routes': '/api/relay',
       'unclaimed-chats': '/api/relay/unclaimed-chats',
@@ -616,10 +596,7 @@ describe('front-door write census', () => {
           ts.ScriptTarget.Latest,
           true
         );
-        return (
-          ALWAYS_DECIDED.has(file) ||
-          [...callsFrom(source, new Map())].some((name) => bars.has(name))
-        );
+        return [...callsFrom(source, new Map())].some((name) => bars.has(name));
       });
     const undecided = callers.filter(
       (file) => !GROUPS.includes(file.replace(/\.ts$/, '')) && !(file in OTHER_FRONT_DOOR_CALLERS)

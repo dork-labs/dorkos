@@ -61,7 +61,6 @@ const owner = frontDoorStepUpHarness(() => [
         },
       },
       onPluginsChanged: () => {},
-      heldBackCards: { approvals, onGranted: async () => {} },
     }),
   },
 ]);

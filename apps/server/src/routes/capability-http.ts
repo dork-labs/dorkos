@@ -49,12 +49,12 @@ import type {
 import { composeCapabilityRegistryForDocs } from '../services/core/self-description/dorkos-registry.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
-import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
+import { problem, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
 import { precheckOf } from './cloud-account-prechecks.js';
-import { readQuery } from '../http/request-query.js';
 import { SKIPPABLE_MIDDLEWARE } from './capability-mount-skips.js';
-import { httpReadsBody } from '../services/core/capabilities/declarations/http-reads-body.js';
+import { assertHttpShape } from './capability-http-shape.js';
+import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
 
 /**
  * Capabilities whose declared path a hand route still serves, each with the
@@ -80,21 +80,25 @@ export const NOT_ON_THIS_COMPUTER = "This isn't available on this computer.";
 /** A capability the mount serves: one that declares an `http` surface. */
 type ServedCapability = CapabilityDefinition & { surfaces: { http: HttpSurface } };
 
-/** The `{name}` segments of an OpenAPI-form path, in order. */
-function pathSegments(path: string): string[] {
-  return [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!);
-}
-
 /**
  * An OpenAPI-form path (`/api/agents/{agentId}/pause`) as Hono writes it
  * (`/api/agents/:agentId/pause`).
  *
  * @param path - The surface's path.
+ * @param spanning - Its segments that may hold slashes (`http.spanningParams`), each written
+ *   `:name{.+}`.
  * @returns The Hono path.
  * @internal Exported for testing.
  */
-export function honoPath(path: string): string {
-  return path.replace(/\{([^}]+)\}/g, ':$1');
+export function honoPath(path: string, spanning: readonly string[] = []): string {
+  return path.replace(/\{([^}]+)\}/g, (_, name: string) =>
+    spanning.includes(name) ? `:${name}{.+}` : `:${name}`
+  );
+}
+
+/** A surface's own Hono path. */
+function surfacePath(surface: HttpSurface): string {
+  return honoPath(surface.path, surface.spanningParams);
 }
 
 /**
@@ -135,50 +139,6 @@ export interface CapabilityHttpDeps {
 }
 
 /**
- * The capability's input from one request: the query fields the surface reads,
- * then the JSON body for a write (or a `delete` that declares `deleteBody`),
- * then the path's segments, which win.
- *
- * A write's body that is not an object is passed on as it is, so the
- * capability's schema refuses it as it would on the invoke endpoint.
- */
-function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown {
-  const isWrite = httpReadsBody(surface);
-  const fromPath: Record<string, string> = {};
-  for (const segment of pathSegments(surface.path)) {
-    fromPath[surface.params?.[segment] ?? segment] = c.req.param(segment)!;
-  }
-  const query = readQuery(c);
-  const fromQuery = surface.query
-    ? Object.fromEntries(
-        surface.query.filter((key) => key in query).map((key) => [key, query[key]])
-      )
-    : isWrite
-      ? {}
-      : { ...query };
-  if (!isWrite) return { ...fromQuery, ...fromPath };
-  const body = readJsonBody(c, { emptyAs: {} });
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return body;
-  return { ...body, ...fromQuery, ...fromPath };
-}
-
-/**
- * A body field the path also fills, sent with another value (spec
- * `publish-and-share` §8.1, PP45): its name, so the call is refused rather
- * than run on the path's value while the caller meant the body's.
- */
-function bodyDisagreesWithPath(c: Context<ApiEnv>, surface: HttpSurface): string | undefined {
-  if (!surface.bodyMustMatchPath) return undefined;
-  if (!httpReadsBody(surface)) return undefined;
-  const body = readJsonBody(c, { emptyAs: {} });
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
-  const fields = body as Record<string, unknown>;
-  return pathSegments(surface.path)
-    .map((segment) => [surface.params?.[segment] ?? segment, c.req.param(segment)] as const)
-    .find(([field, value]) => field in fields && String(fields[field]) !== value)?.[0];
-}
-
-/**
  * Build the mount: one route per capability with an `http` surface, at its
  * full path, for `app.route('/', …)`.
  *
@@ -189,16 +149,18 @@ function bodyDisagreesWithPath(c: Context<ApiEnv>, surface: HttpSurface): string
 export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
   const claimed = new Map<string, string>();
+  const routes: { id: string; route: string }[] = [];
   // Static before param, so a fixed path is never answered by a sibling's `:id`.
   // Only the served ones are sorted, so the comparator sees no surface-less entry.
   const ordered = deps.capabilities
     .filter((capability): capability is ServedCapability => capability.surfaces.http !== undefined)
     .sort((a, b) =>
-      compareRouteSpecificity(honoPath(a.surfaces.http.path), honoPath(b.surfaces.http.path))
+      compareRouteSpecificity(surfacePath(a.surfaces.http), surfacePath(b.surfaces.http))
     );
   for (const capability of ordered) {
     const surface = capability.surfaces.http;
-    const path = honoPath(surface.path);
+    assertHttpShape(capability.id, surface);
+    const path = surfacePath(surface);
     const key = routeKey(surface.method, path);
     const other = claimed.get(key);
     if (other) {
@@ -207,6 +169,14 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
       );
     }
     claimed.set(key, capability.id);
+    const route = `${surface.method.toUpperCase()} ${path}`;
+    const rival = routes.find((taken) => spanTogether(taken.route, route));
+    if (rival) {
+      throw new Error(
+        `Capabilities "${rival.id}" and "${capability.id}" both let a segment hold slashes on ${key}; give one another path.`
+      );
+    }
+    routes.push({ id: capability.id, route });
     const served = capability as ServedCapability;
     const handler = (c: Context<ApiEnv>) => {
       const hidden = experimentOffProblem(surface); // an experiment that is off hides the path
@@ -340,6 +310,17 @@ function patternsOverlap(a: readonly PatternSegment[], b: readonly PatternSegmen
   return patternsOverlap(a.slice(1), b.slice(1));
 }
 
+/**
+ * Whether two `METHOD /path` routes each have a segment that holds slashes and could both match
+ * one request. Hono's router then answers with either, whatever the order they were registered
+ * in (`/a/:x{.+}` takes `/a/b/inbox` from `/a/:x{.+}/inbox`), so no app may hold both.
+ */
+function spanTogether(a: string, b: string): boolean {
+  const [x, y] = [a.split(' '), b.split(' ')];
+  if (x[0] !== y[0] || !a.includes('{.+}') || !b.includes('{.+}')) return false;
+  return patternsOverlap(patternSegments(x[1]!), patternSegments(y[1]!));
+}
+
 /** How specific one segment is: a fixed word, then the end of the path, then a param, then `*`. */
 function segmentRank(segment: PatternSegment | undefined): number {
   if (!segment) return 2;
@@ -408,7 +389,7 @@ function servedPaths(
     const surface = capability.surfaces.http;
     if (!surface) return [];
     const method = surface.method.toUpperCase();
-    const path = honoPath(surface.path);
+    const path = surfacePath(surface);
     const shape = routeKey(method, path);
     // The mount's own route on this METHOD + path, if the app mounted it.
     const at = routes.find((route) => route.mounted && route.shape === shape)?.index ?? -1;
@@ -499,7 +480,9 @@ export function assertNoCapabilityRouteCollisions(
       if (route.mounted || route.method === 'ALL') continue;
       if (route.method !== method || !patternsOverlap(segments, route.segments)) continue;
       if (route.shape === shape) conflicts.push(`${name} is claimed by ${route.label}`);
-      else if (route.index < at) conflicts.push(`${name} is shadowed by ${route.label}`);
+      else if (spanTogether(route.label, `${method} ${path}`)) {
+        conflicts.push(`${name} and ${route.label} both let a segment hold slashes`);
+      } else if (route.index < at) conflicts.push(`${name} is shadowed by ${route.label}`);
       else if (compareRouteSpecificity(route.path, path) <= 0) {
         conflicts.push(`${name} shadows ${route.label}`);
       }

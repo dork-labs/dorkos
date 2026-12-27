@@ -1,17 +1,12 @@
 /**
- * The agent routes still served by hand (`routes/agents.ts`,
- * `routes/agent-instructions.ts`), described in the API document as they
- * answer today. These entries describe; they validate nothing: each route
- * checks its own input.
+ * The agent routes still served by hand (`routes/agents.ts`), described in the
+ * API document as they answer today. These entries describe; they validate
+ * nothing: each route checks its own input.
  *
  * @module services/core/openapi/agents-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  InstructionsQuerySchema,
-  InstructionsViewSchema,
-} from '@dorkos/shared/agent-instructions-schemas';
 import {
   AgentManifestSchema,
   ResolveAgentsRequestSchema,
@@ -21,21 +16,6 @@ import {
 import { INTERNAL_ERROR_RESPONSE, problemResponse } from './problem-openapi.js';
 
 const TAGS = ['Agents'];
-
-/** One view of what agents are told, as both instructions routes answer it. */
-const InstructionsViewComponent = InstructionsViewSchema.openapi('AgentInstructionsView');
-
-/** Who may read what agents are told: a person, and with login on only a browser session. */
-const PERSON_ONLY =
-  'Only a person can read this view. An agent, an approval token, or with login on anything ' +
-  'but a signed-in browser, is refused. ';
-
-/** The refusals both instructions views answer before they read anything. */
-const instructionsRefusals = {
-  400: problemResponse('`invalid_request`: `runtime`, `place` or `level` is not one listed'),
-  401: problemResponse('`unauthenticated`: login is on and no one is signed in'),
-  403: problemResponse('`person_only`: the caller is not a person in a browser'),
-};
 
 /** `PATCH /api/agents/current` and `POST /api/agents/lookups`. */
 function registerAgentByFolderOpenApi(registry: OpenAPIRegistry): void {
@@ -105,52 +85,6 @@ function registerAgentByFolderOpenApi(registry: OpenAPIRegistry): void {
   });
 }
 
-/** `GET /api/agent-instructions` and `GET /api/agents/{agentId}/instructions`. */
-function registerAgentInstructionsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/agent-instructions',
-    tags: TAGS,
-    summary: 'Read what every agent is told',
-    description:
-      PERSON_ONLY +
-      'The blocks the prompt builders write, in model order, as a template with `{{variable}}` ' +
-      'tokens, for one runtime, place and level. `runtime` defaults to Claude Code. Each block ' +
-      'says how many agents override it. Agents read the template through their own tool, ' +
-      'without those counts.',
-    request: { query: InstructionsQuerySchema },
-    responses: {
-      200: {
-        description: 'The template',
-        content: { 'application/json': { schema: InstructionsViewComponent } },
-      },
-      ...instructionsRefusals,
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/agents/{agentId}/instructions',
-    tags: TAGS,
-    summary: 'Read what one agent will be told',
-    description:
-      PERSON_ONLY +
-      'The same blocks as the template, filled in for this agent where they can be. ' +
-      '`runtime` defaults to the agent’s own, or Claude Code when the view cannot show it.',
-    request: {
-      params: z.object({ agentId: z.string().describe('The agent’s id.') }),
-      query: InstructionsQuerySchema,
-    },
-    responses: {
-      200: {
-        description: 'What this agent will be told',
-        content: { 'application/json': { schema: InstructionsViewComponent } },
-      },
-      ...instructionsRefusals,
-      404: problemResponse('`not_found`: no agent with that id'),
-    },
-  });
-}
-
 /**
  * Register the agent routes served by hand.
  *
@@ -158,5 +92,4 @@ function registerAgentInstructionsOpenApi(registry: OpenAPIRegistry): void {
  */
 export function registerAgentsOpenApi(registry: OpenAPIRegistry): void {
   registerAgentByFolderOpenApi(registry);
-  registerAgentInstructionsOpenApi(registry);
 }

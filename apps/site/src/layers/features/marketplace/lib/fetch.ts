@@ -18,6 +18,8 @@ import {
   type PluginSource,
 } from '@dorkos/marketplace';
 
+import { githubFolderOf, rawFileUrl } from './github-folder';
+
 const MARKETPLACE_ROOT_URL = `https://raw.githubusercontent.com/${links.marketplaceRepoSlug}/main`;
 const MARKETPLACE_URL = `${MARKETPLACE_ROOT_URL}/.claude-plugin/marketplace.json`;
 const DORKOS_SIDECAR_URL = `${MARKETPLACE_ROOT_URL}/.claude-plugin/dorkos.json`;
@@ -111,9 +113,17 @@ export async function fetchPackageReadme(source: PluginSource): Promise<string> 
  * per-type dispatch the server-side source resolver uses, keeping the
  * site and server READMEs in sync.
  *
+ * A `git-subdir` README is read at the entry's own branch or commit, so the
+ * page describes the version people install. Only github.com is read: an entry
+ * on another host gets no README rather than a request to an address it chose.
+ *
  * @internal Exported for testing.
  */
 export function resolvePackageReadmeUrl(source: PluginSource): string | null {
+  if (typeof source !== 'string' && source.source === 'git-subdir') {
+    const folder = githubFolderOf(source);
+    return folder && rawFileUrl(folder, 'README.md');
+  }
   const resolved = resolvePluginSource(source, { marketplaceRoot: MARKETPLACE_ROOT_URL });
   switch (resolved.type) {
     case 'relative-path':
@@ -122,8 +132,7 @@ export function resolvePackageReadmeUrl(source: PluginSource): string | null {
       return `https://raw.githubusercontent.com/${resolved.repo}/main/README.md`;
     case 'url':
       return `${resolved.url.replace(/\.git$/, '')}/raw/main/README.md`;
-    case 'git-subdir':
-      return `${resolved.cloneUrl.replace(/\.git$/, '')}/raw/main/${resolved.subpath}/README.md`;
+    case 'git-subdir': // Handled above.
     case 'npm':
       // npm README fetching is deferred with npm install support itself.
       return null;

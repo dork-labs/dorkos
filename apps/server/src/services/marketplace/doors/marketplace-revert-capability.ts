@@ -17,13 +17,13 @@ import {
   CapabilityToolError,
   defineCapability,
 } from '../../core/capabilities/capability-definition.js';
-import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
 import {
   applyApprovedRevert,
   personWhoDecided,
   RevertRefusedError,
 } from '../flows/update-installed.js';
+import { confinedProject } from './marketplace-confined-project.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
 import { marketplaceOf } from './marketplace-read-capabilities.js';
 
@@ -150,19 +150,3 @@ export const marketplaceRevertUpdateCapability = defineCapability({
     }
   },
 });
-
-/**
- * The project a row came from, at the canonical path the boundary resolved,
- * or none. A folder outside the boundary is refused.
- *
- * @param projectPath - The body's `projectPath`.
- */
-async function confinedProject(projectPath: string | undefined): Promise<string | undefined> {
-  if (!projectPath) return undefined;
-  try {
-    return await validateBoundary(projectPath);
-  } catch (err) {
-    if (err instanceof BoundaryError) throw marketplaceRefusal('MARKETPLACE_PROJECT_PATH_OUTSIDE');
-    throw err;
-  }
-}

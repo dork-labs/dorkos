@@ -1,6 +1,7 @@
-import { app, dialog } from 'electron';
+import { app } from 'electron';
 import type { BrowserWindow } from 'electron';
 import log from 'electron-log';
+import { showMessageBox } from './message-box';
 
 /**
  * The one place the app decides it is really quitting.
@@ -24,6 +25,9 @@ const PRIMARY_BUTTON = 0;
 
 /** True from the moment the quit is committed to — after any confirmation, before the server is stopped. */
 let quitting = false;
+
+/** True while a quit is asking its question and nobody has answered. */
+let asking = false;
 
 /** Whether {@link armQuitGuard} has already attached its listener. */
 let armed = false;
@@ -83,6 +87,7 @@ export function isQuitting(): boolean {
  */
 export function resetQuitGuard(): void {
   quitting = false;
+  asking = false;
   armed = false;
   preconfirmed = false;
   guardOptions = null;
@@ -206,7 +211,15 @@ export function armQuitGuard(options: QuitGuardOptions): void {
     // Electron does not await async `before-quit` handlers, so the quit is
     // stopped here and re-issued once the sequence finishes.
     event.preventDefault();
-    void runQuitSequence(options);
+    // On macOS with no main window, the question is already in front of other
+    // apps, so a second Quit must not stack another on it. Elsewhere it can be
+    // behind them, and asking again is what brings it back.
+    const inFront = process.platform === 'darwin' && !options.getWindow();
+    if (asking && !preconfirmed && inFront) return;
+    asking = true;
+    void runQuitSequence(options).finally(() => {
+      asking = false;
+    });
   });
 }
 
@@ -322,8 +335,6 @@ async function confirmQuit(
     cancelId: PRIMARY_BUTTON,
   };
 
-  const { response } = hasWindow
-    ? await dialog.showMessageBox(win, options)
-    : await dialog.showMessageBox(options);
+  const { response } = await showMessageBox(win, options);
   return response !== PRIMARY_BUTTON;
 }

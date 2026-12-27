@@ -69,8 +69,7 @@ export function wireOutsideText(wiring: OutsideTextWiring): void {
     },
     agents,
     personSet: (agentId) => wiring.personSet.get(agentId),
-    // A write builds on what every reader acts on, never the raw file: a file an agent loosened
-    // must not become the person-set floor.
+    // A write builds on what every reader acts on, never the raw file.
     readStored: narrowingReader(observedPermissionReader(wiring.observer), {
       arrivals: wiring.arrivals,
       personSet: wiring.personSet,
@@ -78,6 +77,7 @@ export function wireOutsideText(wiring: OutsideTextWiring): void {
       context: () => narrowingContext(wiring.config, wiring.registry()),
     }),
     writeAgent: agentPermissionsWriter(wiring),
+    saveChoice: (agentId, write) => wiring.personSet.apply(agentId, write),
     ownerMade: (agentId) => ownerMadeRecord()?.isOwnerMade(agentId) === true,
     activity: wiring.activity,
     audit: wiring.audit,

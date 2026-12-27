@@ -182,8 +182,7 @@ describe('a saved Block or Ask', () => {
   });
 
   it('never lets an action with a row run when it is Ask, unless it only reads', () => {
-    // Taking a page down only narrows who sees it, so it never asks.
-    expect(slipsPast('ask', /^[axcd]+$/)).toEqual(['page.take_down']);
+    expect(slipsPast('ask', /^[axcd]+$/)).toEqual([]);
   });
 });
 
@@ -192,7 +191,8 @@ describe('a saved Block or Ask', () => {
  * no entry: with no row, it runs in every case. Add to this list only with a reason of that kind.
  */
 const NO_ROW: Record<string, string[]> = {
-  'talking in a room it belongs to': ['rooms.post', 'rooms.react'],
+  'talking in a room it belongs to': ['rooms.discuss_canvas_document', 'rooms.post', 'rooms.react'],
+  'the merge service checks membership and ownership': ['rooms.merge_work'],
   'its own notes, claims, records and wakes': [
     'heartbeat.end_beat',
     'memory.write',
@@ -237,6 +237,7 @@ const NO_ROW: Record<string, string[]> = {
     'permissions.request_access',
     'runtime-control.prepare',
     'runtime-control.release',
+    'sign-in-landings.retry',
   ],
   'connected apps have grants of their own': [
     'connectors.execute_destructive',
@@ -268,6 +269,10 @@ const NO_ROW: Record<string, string[]> = {
   'a look at this computer that changes nothing': [
     'accounts_probe',
     'marketplace.create_dev_link_preview',
+    'runtimes.find_ollama',
+    'runtimes.list_doe_credits_models',
+    'runtimes.list_ollama_models',
+    'sign-in-landings.get',
     'workbench.check_frame_scripts',
     'workbench.check_port',
     'workspaces.read_ports',
@@ -280,6 +285,7 @@ const NO_ROW: Record<string, string[]> = {
     'marketplace.create_update_check',
     'marketplace.prune_cache',
     'relay.add_mailbox',
+    'relay.remove_mailbox',
     'runs.clear_turn_usage',
     'sessions.report_stream_health',
   ],
@@ -296,6 +302,7 @@ const NO_ROW: Record<string, string[]> = {
     'relay.leave_unclaimed_chat',
     'relay.reload_connections',
     'relay.save_connection',
+    'relay.test_binding',
     'relay.test_connection',
     'sessions.read_app_resource',
     'shapes.fork',
@@ -380,7 +387,6 @@ const PAGE_DIFFERS: Record<string, string[]> = {
     'tasks_get_run_history',
     'tasks_list',
   ],
-  'taking a page down only narrows who sees it, so it always runs': ['page.take_down'],
   'the answer depends on what the call would change; its row shows the area’s state': [
     'permissions.change',
   ],

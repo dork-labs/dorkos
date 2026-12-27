@@ -27,6 +27,7 @@ import type {
   LocalBrowserPersonOnly,
   PersonBarCopy,
 } from './capability-caller-bars.js';
+import type { HttpAnswerSurface, HttpSuccessStatus } from './capability-http-answers.js';
 import type { HttpExperiment } from './capability-experiments.js';
 import type { HttpRequestFact } from './capability-request-facts.js';
 
@@ -178,9 +179,6 @@ export interface CliSurface {
   subcommand?: string;
 }
 
-/** The success statuses a capability's HTTP route may answer with. */
-export type HttpSuccessStatus = 200 | 201 | 202 | 204;
-
 /**
  * Who may call a capability. `person` means only a person: an agent caller is
  * refused with `person_only` before the handler runs, inside
@@ -215,13 +213,15 @@ export const PERSON_ONLY_AGENT_HINTS = [
  * when only the person may use one: where its owner widens it (spec `send-to-an-agent` §8.7, DOR-5325).
  */
 export const KEY_REACH_REFUSAL =
-  'This key reaches only its own chats. Widen it in Settings → Login & security → Programs.';
+  'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
+  'DorkOS: Settings → Login & security → Programs.';
 
 /** One of {@link PERSON_ONLY_AGENT_HINTS}. */
 export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
 
 export * from './capability-caller-bars.js';
 export * from './capability-experiments.js';
+export * from './capability-http-answers.js';
 export * from './capability-request-facts.js';
 
 /**
@@ -265,7 +265,7 @@ export type HttpPrecheck =
  * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch` (and a `delete` that declares
  * {@link HttpSurface.deleteBody}), the JSON body.
  */
-export interface HttpSurface {
+export interface HttpSurface extends HttpAnswerSurface {
   /** HTTP method for the route. */
   method: HttpMethod;
   /**

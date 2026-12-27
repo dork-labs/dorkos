@@ -2,6 +2,7 @@
  * What a merged chat row keeps of what its turns left on it, when a rename joins two rows: the
  * holds (DOR-4593), the latest turn's teammates (DOR-5752) and how an agent's launch started
  * (`spin_off_start`). Each merge keeps the stricter of the two, so a rename never loosens a chat.
+ * Also how two bounds a turn is carried on under are joined ({@link bothHold}), by the same rule.
  *
  * Shared because both sides of the computer wall apply it (spec `computer-side-starts-alone`,
  * C23b): the computer merges the session row a rename joins, the space reads and merges the holds
@@ -14,7 +15,11 @@ import type {
   TurnPermissionBound,
   TurnPermissionCeiling,
 } from './agent-runtime.js';
-import { ceilingHoldsForOutsider, mergeTeammateOrigins } from './permission-semantics.js';
+import {
+  ceilingBounds,
+  ceilingHoldsForOutsider,
+  mergeTeammateOrigins,
+} from './permission-semantics.js';
 import { TurnPermissionCeilingSchema } from './turn-port.js';
 
 /**
@@ -80,23 +85,82 @@ export function storedLimitOf(
 
 /**
  * What a turn that carries on a held one starts with, from the row's `last_turn_limit`: that
- * turn's own limit. `undefined` when the turn must be held to the runtime's default instead: the
- * held turn was itself (a stranger started it), or its limit is not known or cannot be read.
+ * turn's own limit. `holds` when the turn must be held to the runtime's default as well: the held
+ * turn was itself (a stranger started it), or its limit is not known or cannot be read.
  *
  * @param stored - The row's `last_turn_limit`.
  */
-export function limitToCarryOn(
-  stored: string | null
-): { permissionCeiling?: TurnPermissionCeiling } | undefined {
-  if (stored === null) return undefined;
-  if (stored === NO_LIMIT) return {};
+export function limitToCarryOn(stored: string | null): {
+  holds: boolean;
+  permissionCeiling?: TurnPermissionCeiling;
+} {
+  if (stored === null) return { holds: true };
+  if (stored === NO_LIMIT) return { holds: false };
   try {
     const parsed = TurnPermissionCeilingSchema.safeParse(JSON.parse(stored));
-    if (!parsed.success || ceilingHoldsForOutsider(parsed.data)) return undefined;
-    return { permissionCeiling: parsed.data };
+    if (!parsed.success) return { holds: true };
+    if (!ceilingHoldsForOutsider(parsed.data)) {
+      return { holds: false, permissionCeiling: parsed.data };
+    }
+    const bounds = Array.isArray(parsed.data) ? (parsed.data as TurnPermissionBound[]) : [];
+    const own = bounds.filter((bound) => bound !== 'runtime-default');
+    return { holds: true, ...(own.length > 0 ? { permissionCeiling: own } : {}) };
   } catch {
-    return undefined;
+    return { holds: true };
   }
+}
+
+/** What a turn DorkOS starts on its own to carry a chat on starts with, as the spread it takes. */
+export interface CarryOnBound {
+  permissionCeiling?: TurnPermissionCeiling;
+  /** The ceiling is a continuation's hold; see `MessageOpts.continuationHold`. */
+  continuationHold?: true;
+  /** The mark of the turn it carries on; see `MessageOpts.carriedMarks`. */
+  carriedMarks?: { outsider: true };
+  /** Always set by `ceilingForCarryOn`, so the turn's start reads the bound again. */
+  continues?: true;
+}
+
+/**
+ * Two bounds as one that is never looser than either: every limit of both, each said once, and
+ * the mark when either has it. The hold stays a continuation's (`continuationHold`) only while
+ * every side that holds to the runtime's default is one.
+ *
+ * @param a - One bound.
+ * @param b - The other.
+ */
+export function bothHold(a: CarryOnBound, b: CarryOnBound): CarryOnBound {
+  const permissionCeiling = joinCeilings(a.permissionCeiling, b.permissionCeiling);
+  const holds = [a, b].filter(
+    (side) =>
+      side.permissionCeiling !== undefined && ceilingHoldsForOutsider(side.permissionCeiling)
+  );
+  const continuation = holds.length > 0 && holds.every((side) => side.continuationHold === true);
+  return {
+    ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
+    ...(continuation ? { continuationHold: true as const } : {}),
+    ...(a.carriedMarks?.outsider === true || b.carriedMarks?.outsider === true
+      ? { carriedMarks: { outsider: true as const } }
+      : {}),
+  };
+}
+
+/**
+ * Every bound of both ceilings, each said once; `undefined` when neither has one.
+ *
+ * @param a - One ceiling.
+ * @param b - The other.
+ */
+export function joinCeilings(
+  a: TurnPermissionCeiling | undefined,
+  b: TurnPermissionCeiling | undefined
+): TurnPermissionCeiling | undefined {
+  if (a === undefined || b === undefined) return a ?? b;
+  const bounds = [...ceilingBounds(a), ...ceilingBounds(b)];
+  // A turn's own limit already holds the teammate it ran under: said once, so carrying a chat on
+  // again and again never grows the list.
+  const distinct = [...new Map(bounds.map((bound) => [JSON.stringify(bound), bound])).values()];
+  return distinct.length === 1 ? distinct[0]! : distinct;
 }
 
 /**

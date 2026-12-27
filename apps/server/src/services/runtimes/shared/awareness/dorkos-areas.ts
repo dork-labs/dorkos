@@ -220,6 +220,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.list_exchanges',
       'relay.list_mailboxes',
       'relay.add_mailbox',
+      // One mailbox by its address, and testing a chat route (DOR-4978).
+      'relay.read_mailbox',
+      'relay.remove_mailbox',
+      'relay.test_binding',
       'relay.list_dead_letters',
       'relay.group_dead_letters',
       // Clearing a group of dead letters: the owner's, behind the owner bar; an agent is refused.
@@ -337,7 +341,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'files.',
       // The docs in a folder (the Docs experiment's index and lookup, DOR-4978) ride here too.
       'documents.',
-      // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too.
+      // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too; its two
+      // writes are a person's only.
       'harness.',
       // The installed Shapes and forking one (DOR-4978) ride here too, with no words of their own.
       'shapes.',
@@ -374,6 +379,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     can: 'change settings, see permissions, ask for more.',
     covers: [
       'approvals.withdraw',
+      // The approvals waiting on a person (DOR-4978) ride here with no words of their own.
+      'approvals.list_pending',
       // The full list behind a waiting card (DOR-4978) rides here too, with no words of its own:
       // no MCP tool.
       'approvals.get_full_detail',
@@ -384,7 +391,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // One agent's permissions and level (`permissions.view_agent*`, DOR-4978), any agent's,
       // and the permission history, a page at a time (`permissions.view_history`, DOR-4982).
       'permissions.',
+      // Also a person's own views of what agents are told (`instructions.view_*`, DOR-4978).
       'instructions.',
+      // The owner's sign-in checks (DOR-4978): the owner only, so no agent can call it.
+      'owner-factors.',
       'capabilities.list',
       'operator.feedback_draft',
       // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their own.
@@ -408,6 +418,16 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.key_status',
       'runtimes.opencode_key_setup',
       'runtimes.doe_model_setup',
+      // The setup screens' own work and the page a sign-in ends on (DOR-4978) ride here with no
+      // words of their own: a person's, or only a browser at this computer's.
+      'runtimes.list_doe_credits_models',
+      'runtimes.find_ollama',
+      'runtimes.list_ollama_models',
+      'runtimes.start_login',
+      'runtimes.set_doe_inference',
+      'runtimes.check_account_usage',
+      'runtimes.dismiss_found_folder',
+      'sign-in-landings.',
       // The person's Claude sign-in list (DOR-4978) rides here too: the account owner only.
       'runtimes.claude_signins',
       'runtimes.add_never_use_organization',
