@@ -70,8 +70,8 @@ describe('http.callerFacts, the person at the app', () => {
 
 describe('http.callerFacts, the missing person session', () => {
   /** What the handler does with it: refuse, and leave the ask to the chain. */
-  const change = (from: 'window' | 'app') =>
-    probe(
+  const change = (from: 'window' | 'app') => ({
+    ...probe(
       `probe.${from}`,
       { method: 'post', path: `/api/probe-${from}`, callerFacts: ['personSession'] },
       (_input, context) => {
@@ -80,7 +80,10 @@ describe('http.callerFacts, the missing person session', () => {
         }
         return { ran: true };
       }
-    );
+    ),
+    // It changes nothing, so a key's level never decides what is compared.
+    tier: 'observe' as const,
+  });
   const capabilities = [change('window'), change('app')];
   const serve = () => {
     const registry = composeRegistry([{ name: 'probe', capabilities }], { logger: noopLogger });
