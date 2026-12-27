@@ -433,6 +433,21 @@ dorkos program list --json                           # Raw JSON, with nextCursor
 
 Only you can see your programs. If you saved an API key for the command line, this command sends it, and a key can't see programs, so it says where they are managed. It only lists: make, change and revoke programs in the app, in Settings → Login & security → Programs.
 
+**`dorkos ask` and `dorkos run`**: ask one of your agents something, then read or stop its work.
+
+```bash
+dorkos ask <agent-id> "What changed today?"          # Send, and print the reply as it is written
+dorkos ask --key standup <agent-id> "And yesterday?" # Keep one conversation going
+dorkos run show <run>                                # Read the reply later
+dorkos run stop <run>                                # Stop the work
+```
+
+Name the agent by its id, which `dorkos agent list` shows. A run is one piece of work an agent does for you. Add `--detach` to `dorkos ask` to get the run's reference and return at once.
+
+- **`--key` keeps a conversation.** Asks with the same key go to the same chat. Without it, each ask starts a new chat.
+- **Ctrl-C leaves the agent working.** It only stops following, and prints the two `dorkos run` commands to read or stop the run.
+- **The command line's saved key runs at the lowest level.** That is the key in `~/.dork/api-key`. To let a script do more, make a separate key in Settings → Login & security → Programs and pass it as `DORKOS_API_KEY`.
+
 **`dorkos task`**: list, create, trigger, and inspect scheduled tasks.
 
 ```bash
