@@ -18,8 +18,8 @@
  * `relay_reload_adapters` and `relay_disable_adapter` keep their own gate).
  * Re-reading and turning one off from a device on your network stay refused by
  * the central network list before any route, as before. Turning one back on
- * asks the owner (`relay-connection-turn-on.ts`). Testing a chat route stays by
- * hand, with its rate limit (`routes/relay-adapters.ts`).
+ * asks the owner (`relay-connection-turn-on.ts`). Testing a chat route is
+ * `relay.test_binding`, with its rate limit (`relay-address-doors.ts`).
  *
  * Composed on every server. While Relay or its chat-connection manager is not
  * running, each path's `relay-connections` precheck answers the bare `/api` 404

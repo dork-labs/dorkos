@@ -153,6 +153,7 @@ function bootApp() {
     startLink: unused,
     cancelLink: unused,
     checkLink: unused,
+    unlink: unused,
   });
   const capabilities = composeRegistry(cloud, { logger: noopLogger });
   return target.mount(composedListener(admission, { capabilities }));

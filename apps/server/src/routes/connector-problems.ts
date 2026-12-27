@@ -12,13 +12,7 @@ import type { Context } from 'hono';
 import { problemBody, sendProblem } from '@dorkos/http-kit';
 import type { Problem } from '@dorkos/shared/problem';
 import { logger } from '../lib/logger.js';
-import type { ConnectorEventAccessError } from '../services/connectors/events/access-query-service.js';
-
-import {
-  AGENT_GONE,
-  BAD_CURSOR,
-  type ConnectorProblem,
-} from '../services/connectors/resources/owner-refusals.js';
+import type { ConnectorProblem } from '../services/connectors/resources/owner-refusals.js';
 
 // The tables the capability mount also answers with live beside the connection
 // doors, so the hand routes and the mount say each refusal the same way (DOR-4978).
@@ -34,16 +28,6 @@ export {
   SUBSCRIPTION_PROBLEM,
   type ConnectorProblem,
 } from '../services/connectors/resources/owner-refusals.js';
-
-/** A program's reads of an agent's notifications. */
-export const EVENT_ACCESS_PROBLEM: Record<ConnectorEventAccessError['code'], ConnectorProblem> = {
-  credential_unavailable: {
-    code: 'unauthenticated',
-    detail: 'That API key isn’t valid anymore. Use another key.',
-  },
-  agent_not_owned: AGENT_GONE,
-  invalid_cursor: BAD_CURSOR,
-};
 
 /**
  * The problem document for one mapped refusal. The service's own message goes

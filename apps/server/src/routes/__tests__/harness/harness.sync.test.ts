@@ -47,7 +47,7 @@ vi.mock('../../../services/core/auth/session-gate.js', async (importOriginal) =>
   decideSessionGate: async () => ({ allowed: true, user: harnessState.signedInUser }),
 }));
 
-// `resolveDecisionAuthority` asks whether login is on, and `mayAskAboutHooks`
+// The person bar asks whether login is on, and `mayAskAboutHooks`
 // whether a package was turned down; the shipped reader reads the preset. Any
 // other read or a write is a failure with a message.
 vi.mock('../../../services/core/config-manager.js', () => ({
@@ -82,7 +82,7 @@ describe('POST /api/harness/syncs', () => {
   });
 
   it('VC-05: refuses a caller naming itself an agent, and answers the same call without one', async () => {
-    // Seeded defect: drop the `resolveDecisionAuthority` bar and the first call
+    // Seeded defect: drop the person bar and the first call
     // answers 200 — a write into somebody's project, including a sweep, made by
     // the thing the person is supposed to be deciding for. Both halves are here
     // because a bar that refused EVERYONE would pass the first assertion alone.
@@ -107,12 +107,9 @@ describe('POST /api/harness/syncs', () => {
     expect(allowed.status).toBe(200);
   });
 
-  it('VC-05: refuses the caller holding an approval token, and a person’s own terminal passes', async () => {
-    // The second half of the agent bar, and the reason it is
-    // `resolveDecisionAuthority` rather than `trustedCaller`: whoever asked must
-    // not answer, but a person's own terminal sends no cookie and must still
-    // work (DOR-502). Seeded defect: swap in `trustedCaller` and the cookie-less
-    // call below reds under login-on.
+  it('VC-05: refuses the caller holding an approval token, and passes the same call without one', async () => {
+    // The second half of the agent bar: whoever asked must not answer. The same
+    // call without the token passes, because nobody can sign in here yet.
     const repo = stageSyncProject('sync-token');
 
     const refused = await request(servers.testServer)
@@ -125,34 +122,20 @@ describe('POST /api/harness/syncs', () => {
     expect((await syncProject(repo)).status).toBe(200);
   });
 
-  it('VC-05, DOR-502: lets a person through under login-on when their proof is an API key', async () => {
-    // Purpose: the OTHER posture, and the one that decides which predicate this
-    // route reads. Seeded defect: swap `resolveDecisionAuthority` for
-    // `trustedCaller` and this reds with a 403 — DOR-474 put a cookie
-    // requirement inside `trustedCaller`, so a person driving their own
-    // terminal with a per-user API key would be refused a sync of their own
-    // project. Every other case in this file stays green through that swap,
-    // which is why this one has to exist.
+  it('VC-05: the sync under login-on takes the person’s own session, never an API key', async () => {
+    // Purpose: the OTHER posture. Seeded defect: swap the person bar for the agent
+    // bar alone and the key below, which reaches every chat, answers 200.
     const repo = stageSyncProject('sync-signed-in');
     harnessState.loginEnabled = true;
-    harnessState.signedInUser = {
-      userId: 'u1',
-      credential: 'api-key',
-      credentialId: 'key-1',
-    };
+    harnessState.signedInUser = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
+    everyKeyReachesAll({ asks: 'never', reach: 'everything' });
 
-    // A key that reaches its own chats only is refused; one that reaches all chats is let through.
-    expect((await syncProject(repo)).status).toBe(403);
-    everyKeyReachesAll();
+    const refused = await syncProject(repo);
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('person_only');
+
+    harnessState.signedInUser = { userId: 'u1', credential: 'cookie' };
     expect((await syncProject(repo)).status).toBe(200);
-
-    // And the bar is still a bar in that posture: an agent holding the same
-    // key is refused, so this is not "login-on allows everybody".
-    const asAgent = await request(servers.testServer)
-      .post('/api/harness/syncs')
-      .set('X-DorkOS-Agent', 'some-agent-token')
-      .send({ projectPath: repo });
-    expect(asAgent.status).toBe(403);
   });
 
   it('VC-05: refuses under login-on when nobody is signed in at all', async () => {
@@ -503,22 +486,20 @@ describe('POST /api/harness/syncs', () => {
     expect(res.body.status.state).toBe('ready');
     expect(res.body.status.clean).toBe(true);
   });
-  it('VC-05, DOR-502: the adopt lets a person through under login-on when their proof is an API key', async () => {
-    // The other posture, and the one that decides WHICH predicate this route
-    // reads. Seeded defect: `trustedCaller` here reds this with a 403, because
-    // DOR-474 put a cookie requirement inside it and a person driving their own
-    // terminal sends none.
+
+  it('VC-05: the adopt under login-on takes the person’s own session, never an API key', async () => {
+    // Purpose: the OTHER posture. Seeded defect: swap the person bar for the agent
+    // bar alone and the key below, which reaches every chat, answers 200.
     const repo = stageAdoptProject('adopt-signed-in');
     harnessState.loginEnabled = true;
-    harnessState.signedInUser = {
-      userId: 'u1',
-      credential: 'api-key',
-      credentialId: 'key-1',
-    };
+    harnessState.signedInUser = { userId: 'u1', credential: 'api-key', credentialId: 'key-1' };
+    everyKeyReachesAll({ asks: 'never', reach: 'everything' });
 
-    // A key that reaches its own chats only is refused; one that reaches all chats is let through.
-    expect((await adoptSkill(repo, 'release-notes')).status).toBe(403);
-    everyKeyReachesAll();
+    const refused = await adoptSkill(repo, 'release-notes');
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('person_only');
+
+    harnessState.signedInUser = { userId: 'u1', credential: 'cookie' };
     expect((await adoptSkill(repo, 'release-notes')).status).toBe(200);
   });
 });

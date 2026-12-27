@@ -8,6 +8,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../marketplace.js';
+import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import {
   composeRegistry,
@@ -27,7 +29,7 @@ describe('dev link confirmation', () => {
     preview: vi.fn(),
     describeApproval: vi.fn(async () => 'Runs northwind-pack from its folder.'),
     link: vi.fn(async () => STATUS),
-    unlink: vi.fn(async () => STATUS),
+    unlink: vi.fn(async () => ({ restored: 'removed' })),
   };
   const registry = composeRegistry([marketplaceDomain], {
     logger: noopLogger,
@@ -35,6 +37,10 @@ describe('dev link confirmation', () => {
   });
   const approvals = new ApprovalService(createTestDb());
   const owner = frontDoorStepUpHarness(() => [
+    // Unlinking is served by the capability mount (DOR-4978).
+    capabilityGroup(marketplaceDoorsDomain, {
+      marketplaceDeps: { devLinks } as unknown as MarketplaceMcpDeps,
+    }),
     {
       path: '/api/marketplace',
       routes: createMarketplaceRoutes({

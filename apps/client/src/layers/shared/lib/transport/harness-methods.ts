@@ -27,13 +27,15 @@ export function createHarnessMethods(baseUrl: string) {
       })) as HarnessStatusResponse;
     },
 
-    syncHarness(projectPath: string): Promise<HarnessSyncResponse> {
+    async syncHarness(projectPath: string): Promise<HarnessSyncResponse> {
       // A body rather than a query string, unlike the read beside it: this is a
       // write, and a path in a URL is a path in an access log.
-      return api.call('harness.create_sync', { body: { projectPath } });
+      return (await api.call('harness.create_sync', {
+        body: { projectPath },
+      })) as HarnessSyncResponse;
     },
 
-    adoptHarness(projectPath: string, name: string): Promise<HarnessAdoptResponse> {
+    async adoptHarness(projectPath: string, name: string): Promise<HarnessAdoptResponse> {
       // A body for the same reason the sync uses one, plus a second: the skill's
       // name is a folder name, and a folder name in a URL is a folder name in an
       // access log.
@@ -41,7 +43,9 @@ export function createHarnessMethods(baseUrl: string) {
       // Two fields, never three. The route also takes `claudeOnly`, and this
       // sends it never: the app has no affordance for that choice, so passing it
       // through would be an option nothing can set.
-      return api.call('harness.createAdopt', { body: { projectPath, name } });
+      return (await api.call('harness.move_skill', {
+        body: { projectPath, name },
+      })) as HarnessAdoptResponse;
     },
   };
 }

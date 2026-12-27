@@ -12,15 +12,19 @@
  *
  * | Outcome | Status |
  * | --- | --- |
- * | The capability ran | the route's success status (`200` unless declared) |
+ * | The capability ran | the route's success status (`200` unless declared), or the declared one its handler picked (`http.successes`) |
  * | A person must approve first | `202`, the approval payload (not an error) |
  * | Its experiment is off (`http.experiment`), or a declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | the `/api` 404, or its problem (`503`, `404`, `409`), first |
+ * | Its own rate limit is spent (`http.rateLimit`) | `429` problem, `rate_limited` |
+ * | A caller signed in as nobody where the gate asks for a sign-in (`http.signInFirst`) | the session gate's `401` |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
  * | An agent asked a person's capability whose card port takes it (`ports.agentCards`) | `428` card, or its refusal |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`, `'this-computer'` and then not here, or `'account-owner'` in its own words) | its `403` problem, before the input is read |
+ * | The place bar refused (`http.callerBar: 'place'`) | `403` problem, `operator_only`, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
+ * | The connector-program bar refused (`http.callerBar: 'connector-program'`) | its `403`/`401` problem, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
  * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_network` |
  * | A network sign-in that doesn't prove the owner asked for a `lowers-power` one behind the account-decision bar | `403` problem, `not_from_network` |
@@ -85,17 +89,20 @@ import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { heldNetworkOwner, personProof } from '../services/todos/caller.js';
 import { gateResponse, loggableRefusal, toolRefusalProblem } from './capability-refusals.js';
+import { answerSuccess, setRefusalHeaders } from './capability-answer.js';
 import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdWithoutPass, type HeldCall } from './capability-step-up.js';
 import { inputRefusalProblem } from './capability-input-refusal.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesNetwork } from './capability-network.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
+import type { DocChannelActor } from '../services/canvas/doc-channel/authorization.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { notificationEntitlement } from '../services/notifications/notification-entitlement.js';
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
-import { doorPrecheck } from './capability-prechecks.js';
+import { rateLimitAnswer } from './capability-rate-limit.js';
+import { doorPrecheck, signInFirstAnswer } from './capability-prechecks.js';
 import { frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
@@ -109,6 +116,8 @@ import {
   type CallerBarCheck,
   type CallerBarPasses,
 } from './capability-person-bars.js';
+import { connectorProgramCheck } from './capability-connector-program-bar.js';
+import type { ConnectorProgramPolicy } from '../lib/http/connector-program-bar.js';
 import { callerOfRequest } from './capability-caller.js';
 import {
   requestFactValues,
@@ -118,6 +127,8 @@ import {
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 import { roomCallerFor } from './room-caller-pass.js';
 import { roomErrorResponse } from './room-route.js';
+import { mintHttpAnswer } from '../services/core/capabilities/context/http-answer.js';
+import { mintDocumentActorPass } from '../services/core/capabilities/context/document-actor.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
 import { callerAccountFacts } from './caller-account-facts.js';
 
@@ -140,6 +151,8 @@ const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
   'connectors.get_connection',
   'connectors.disconnect_connection',
   'connectors.pause_connection',
+  // The app catalog (`services/connectors/catalog/catalog-capability.ts`).
+  'connectors.list_catalog',
   // The owner's reconciliation preview (`owner-requests/owner-request-capabilities.ts`).
   'connectors.preview_reconciliation',
 ]);
@@ -183,6 +196,12 @@ export interface CapabilityDoorPorts {
    * registry refuses such a capability `person_only`.
    */
   accountDecision?: AccountDecisionPolicy;
+  /**
+   * The connector-program bar's policy, for a capability that declares
+   * `http.callerBar: 'connector-program'`. Absent, no pass is minted and the
+   * registry refuses such a capability `program_key_required`.
+   */
+  connectorProgram?: ConnectorProgramPolicy;
   /** Each declared precheck (`http.precheck`): its problem, or `undefined` to go on. */
   prechecks?: Partial<Record<HttpPrecheck, () => Problem | undefined>>;
   /**
@@ -191,6 +210,8 @@ export interface CapabilityDoorPorts {
    * (`capability-agent-card.ts`): today only `relay.widen_binding`.
    */
   agentCards?: Readonly<Partial<Record<string, AgentCardPort>>>;
+  /** The document channel's actor for a request (`http.documentActor`). Absent, every such call is refused. */
+  documentActor?: (facts: RequestFacts, access: 'read' | 'write') => DocChannelActor;
 }
 
 /**
@@ -229,6 +250,9 @@ export async function dispatchCapability(
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);
+  const first =
+    rateLimitAnswer(c, registry, capability, facts) ?? signInFirstAnswer(c, http, facts);
+  if (first) return first;
   // Behind the permission writes' bar the network line comes first, so a write the network may not
   // reach (an Undo) says `not_from_network` to every network caller, whoever it is (DOR-4978).
   const networkFirst = http?.callerBar === 'decision-authority' && mountRefusesNetwork(capability);
@@ -238,9 +262,7 @@ export async function dispatchCapability(
   // The caller bar, before the input is read (DOR-4978): the same function the
   // hand routes run, so the order, codes and step-up note match. Then any request
   // fact it declares (`http.requestFacts`), as the hand guards checked it next.
-  const bar = http
-    ? withRequestFacts(http, callerBarOf(http, dispatch.ports?.accountDecision))
-    : undefined;
+  const bar = http ? withRequestFacts(http, callerBarOf(http, dispatch.ports)) : undefined;
   const asked = bar?.(facts);
   if (asked && !asked.ok) return sendProblem(c, asked.problem);
   // A front-door confirm-first capability runs its bar first, as its hand route
@@ -283,6 +305,8 @@ export async function dispatchCapability(
     const refusal = problemRefusalUnlessOwner(facts, hold.accountOwner);
     if (refusal) return sendProblem(c, refusal);
   }
+  const access = http?.documentActor; // Its own path only: no other door mints an actor.
+  const actorOf = dispatch.ports?.documentActor;
   return invokeAs(
     c,
     registry,
@@ -291,6 +315,9 @@ export async function dispatchCapability(
       input,
       success: dispatch.success ?? 200,
       ...(dispatch.rest ? { rest: true } : {}),
+      ...(dispatch.rest && access && actorOf
+        ? { documentActor: (from: RequestFacts) => actorOf(from, access) }
+        : {}),
       ...(asked?.ok ? asked.passes : {}),
       ...(bar && asked?.ok ? { bar: { check: bar, tag: asked.tag } } : {}),
     },
@@ -300,16 +327,20 @@ export async function dispatchCapability(
 
 /**
  * The caller bar a capability declares (`http.callerBar`), or `undefined`
- * when it declares none, or the account-decision bar's policy was not handed
- * over (the registry then refuses it `person_only`).
+ * when it declares none, or the policy of the account-decision or the
+ * connector-program bar was not handed over (the registry then refuses it).
  *
  * @param http - The capability's HTTP surface.
- * @param policy - The account-decision bar's policy, if handed over.
+ * @param ports - What the doors were given, for the two bars that need a policy.
  */
 function callerBarOf(
   http: HttpSurface,
-  policy: AccountDecisionPolicy | undefined
+  ports: CapabilityDoorPorts | undefined
 ): CallerBarCheck | undefined {
+  if (http.callerBar === 'connector-program') {
+    return connectorProgramCheck(http, ports?.connectorProgram);
+  }
+  const policy = ports?.accountDecision;
   if (http.callerBar === 'account-decision' && policy) {
     return (facts) => {
       const outcome = accountDecisionBar(facts, policy);
@@ -334,26 +365,6 @@ function callerBarOf(
 }
 
 /**
- * A `Location` for a created thing (`http.location`): each `{name}` filled from
- * the answer's string field of that name, encoded. `undefined` when the surface
- * declares none or the answer lacks a field it names.
- *
- * @param template - The surface's `location`, e.g. `/api/pages/{pageId}`.
- * @param result - The capability's answer.
- */
-function locationOf(template: string | undefined, result: unknown): string | undefined {
-  if (!template || typeof result !== 'object' || result === null) return undefined;
-  const fields = result as Record<string, unknown>;
-  let missing = false;
-  const where = template.replace(/\{([^}]+)\}/g, (_, name: string) => {
-    const value = fields[name];
-    if (typeof value !== 'string' || value.length === 0) missing = true;
-    return encodeURIComponent(typeof value === 'string' ? value : '');
-  });
-  return missing ? undefined : where;
-}
-
-/**
  * Invoke one capability as one request's caller, and answer.
  *
  * @param c - The request the answer is for.
@@ -375,7 +386,7 @@ async function invokeAs(
   facts: RequestFacts,
   confirmed?: unknown
 ): Promise<Response> {
-  const { id, input, success } = call;
+  const { id, input, documentActor: makeActor } = call;
   const capability = registry.get(id);
   // The call is attributed when the caller presented a resolved agent token;
   // without one it runs unattributed, which does NOT make it ungated: the
@@ -438,6 +449,7 @@ async function invokeAs(
     return inputRefusalProblem(c, room.invalid, capability?.surfaces.http?.inputRefusal);
   }
   if (room && 'refusal' in room) return roomErrorResponse(c, room.refusal, id);
+  const answer = mintHttpAnswer(capability?.surfaces.http);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
   try {
@@ -449,11 +461,15 @@ async function invokeAs(
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(room ? { roomCallerPass: room.pass } : {}),
+      ...(answer ? { httpAnswerPass: answer } : {}),
+      ...(makeActor ? { documentActorPass: mintDocumentActorPass(() => makeActor(facts)) } : {}),
       ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),
       ...(call.personBar ? { personBar: call.personBar } : {}),
+      ...(call.placePass ? { placePass: call.placePass } : {}),
+      ...(call.connectorProgramPass ? { connectorProgramPass: call.connectorProgramPass } : {}),
       request: capabilityRequestFacts(
         facts,
         restRead && person !== undefined && !presentsProgramCredential(facts),
@@ -465,9 +481,7 @@ async function invokeAs(
     // A room author refusal wins over whatever the handler made of it.
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;
-    const where = call.rest ? locationOf(capability?.surfaces.http?.location, result) : undefined;
-    if (where) c.header('Location', where);
-    return success === 204 ? c.body(null, 204) : c.json(result, success);
+    return answerSuccess(c, call, capability?.surfaces.http, result, answer);
   } catch (err) {
     const refused = authorPass && roomAuthorRefusal(c, authorPass);
     if (refused) return refused;
@@ -480,11 +494,19 @@ async function invokeAs(
         return problem(c, 'precondition_failed', { detail: CONFIRMED_ANOTHER_CALL });
       }
       // The held call keeps no pass: the confirm earns its own.
-      const { accountDecision: _owner, personBar: _person, bar, ...held } = call;
+      const {
+        accountDecision: _owner,
+        personBar: _person,
+        connectorProgramPass: _program,
+        bar,
+        ...held
+      } = call;
       return holdWithoutPass(c, held, err, bar, capability, (next, confirming, confirmation) =>
         invokeAs(c, registry, next, confirming, confirmation)
       );
     }
+    // Before the input was accepted this sets nothing; after it, the refusal is the handler's own.
+    setRefusalHeaders(c, call, capability?.surfaces.http, answer);
     if (err instanceof z.ZodError) {
       return inputRefusalProblem(c, err, capability?.surfaces.http?.inputRefusal);
     }
@@ -530,7 +552,7 @@ async function invokeAs(
 export function capabilityRequestFacts(
   facts: RequestFacts,
   personOnRestPath = false,
-  http?: Pick<HttpSurface, 'requestFacts'>
+  http?: Pick<HttpSurface, 'requestFacts' | 'callerFacts'>
 ): CapabilityRequestFacts {
   let agentBar: boolean | undefined;
   let accountOwner: boolean | undefined;

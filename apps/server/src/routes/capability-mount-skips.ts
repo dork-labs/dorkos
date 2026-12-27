@@ -231,6 +231,13 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/connectors/reconciliation/previews',
       'POST /api/connectors/access-changes/:changeId/reversal',
       'GET /api/connectors/apps/:toolkit/actions',
+      // The app catalog, and a program’s own reads (`program-door-capabilities.ts`).
+      'GET /api/connectors/catalog',
+      'GET /api/connectors/accessible',
+      'GET /api/connectors/accessible/:connectionId/operations',
+      'GET /api/connectors/accessible/subscriptions',
+      'GET /api/connectors/usage/agent',
+      'GET /api/connectors/program/reviews/:reviewRequestId',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, covers(2, CONNECTOR_GATE_FOLDED_IN)])
   ),
   // A connection's notification doors (DOR-5520): each declares the connector-store precheck, and
@@ -283,6 +290,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ),
     ])
   ),
+  // The group's middleware also checks where a change came from, never a read
+  // (`auth/factors/owner-factors-capability.ts`).
+  'GET /api/owner-factors skips ALL /api/owner-factors/*': covers(
+    1,
+    '`owner-factors.list` sends `no-store` itself (`noStore`), and the origin check is for changes.'
+  ),
   'GET /api/tasks skips ALL /api/tasks': covers(1, TASK_STEP_UP_WRITES_ONLY),
   'GET /api/tasks skips ALL /api/tasks/*': covers(1, TASK_STEP_UP_WRITES_ONLY),
   'GET /api/tasks/runs skips ALL /api/tasks/*': covers(1, TASK_STEP_UP_WRITES_ONLY),
@@ -304,6 +317,10 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'DELETE /api/extensions/:id/enabled',
       'DELETE /api/extensions/:id/run-approval',
       'POST /api/extensions/:id/move-out',
+      'GET /api/extensions/:id/data',
+      'GET /api/extensions/:id/prefs',
+      'PUT /api/extensions/:id/run-approval',
+      'PUT /api/extensions/:id/project-settings',
     ].map((door) => [
       `${door} skips ALL /api/extensions/media/:ticket`,
       covers(1, EXTENSION_ID_BEFORE_MEDIA),
@@ -338,6 +355,21 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       `${door} skips ALL /api/local-browser/*`,
       covers(1, 'Its `local-browser` bar runs the same check, `refuseLocalBrowserCaller`, first.'),
     ])
+  ),
+  // The page a sign-in ends on (DOR-4978): both doors declare the `place` bar.
+  ...Object.fromEntries(
+    ['GET /api/sign-in-landings/:id', 'POST /api/sign-in-landings/:id/retries'].map((door) => [
+      `${door} skips ALL /api/sign-in-landings/*`,
+      covers(
+        1,
+        'Its `place` bar runs the same check, `isAtThisComputer`, in the same words, first.'
+      ),
+    ])
+  ),
+  // Saving a chat folder (`runtime-doors/session-locations/session-location-capability.ts`).
+  'POST /api/session-locations skips ALL /api/session-locations/*': covers(
+    1,
+    'The capability asks the same first-Send bar before anything else (`callerFacts: personChat`).'
   ),
   // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
   // route serves, and its body limit is the chain's own rule, which runs before the mount.

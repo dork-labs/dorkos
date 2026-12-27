@@ -50,6 +50,9 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.halt': 'local',
   'rooms.halt_agent': 'local',
   'rooms.promote_hold': 'local',
+  // An entry id and a yes or no; a merge's branch, commit and counts.
+  'rooms.discuss_canvas_document': 'local',
+  'rooms.merge_work': 'local',
   'relay.remove_dead_letters': 'local',
   // Dealing with changes made to a room's files outside DorkOS: an action, a count and a commit
   // id, and a person's alone.

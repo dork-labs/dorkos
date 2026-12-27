@@ -15,7 +15,7 @@ import { InvalidPackageError } from '../../../services/marketplace/installer/err
 import { PackageNotFoundError } from '../../../services/marketplace/package-resolver.js';
 import { marketplaceFailure } from '../../../services/marketplace/doors/marketplace-refusals.js';
 import { toolRefusalProblem } from '../../capability-refusals.js';
-import { mapErrorToProblem } from '../../marketplace/shared.js';
+import { marketplaceProblemOf } from '../../../services/marketplace/lib/error-problem.js';
 import {
   buildSamplePluginManifest,
   tempDir,
@@ -137,13 +137,13 @@ describe('refusals keep their words', () => {
   });
 
   it('answers an error the marketplace maps with the same code, status and sentence', () => {
-    // Purpose: `GET /updates` and `GET /packages` answered through `mapErrorToProblem`.
+    // Purpose: `GET /updates` and `GET /packages` answered through `marketplaceProblemOf`.
     for (const err of [
       new GitRemoteUnreachableError('https://example.test/p.git', 'timed out'),
       new PackageNotFoundError('missing'),
       new Error('a fault of its own'),
     ]) {
-      const { code, status, detail } = mapErrorToProblem(err);
+      const { code, status, detail } = marketplaceProblemOf(err);
       expect(toolRefusalProblem(marketplaceFailure(err).payload)).toMatchObject({
         code,
         status,

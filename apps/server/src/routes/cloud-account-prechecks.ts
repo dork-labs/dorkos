@@ -32,7 +32,7 @@ const HUB_LINKED_BY_CLOUD =
  *
  * @returns The `409` problem on a hub.
  */
-export function hubAccountLinkRefusal(): Problem | undefined {
+function hubAccountLinkRefusal(): Problem | undefined {
   return currentServerRole() === 'hub'
     ? problemBody('hub_linked_by_cloud', { detail: HUB_LINKED_BY_CLOUD })
     : undefined;

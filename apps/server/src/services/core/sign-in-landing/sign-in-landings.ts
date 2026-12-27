@@ -4,7 +4,7 @@
  * An OAuth callback (`routes/mcp-oauth.ts`, `routes/runtimes.ts`) finishes the
  * exchange, records the outcome here, and redirects the browser to the app's
  * `/signed-in?landing=<id>` page, which reads the record back through
- * `routes/sign-in-landings.ts`. Two things follow from keeping it on the
+ * `sign-in-landing-capabilities.ts`. Two things follow from keeping it on the
  * server rather than in the redirect's query string:
  *
  * - **Nothing the page prints comes from the URL.** A forged

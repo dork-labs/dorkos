@@ -1,0 +1,981 @@
+{
+  "cloud.unlink_account": {
+    "the app, first run": "past the bar",
+    "an agent, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "an approval token, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "a foreign page, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "a null Origin, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "an unread bearer, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change the DorkOS account link, in the app."
+    },
+    "the network, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "a caller with no session, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "a verified key, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "the owner’s cookie, login off": "past the bar",
+    "nobody signed in, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "the owner’s cookie, login on": "past the bar",
+    "the owner’s cookie with no session id": "past the bar",
+    "a member’s cookie": {
+      "status": 403,
+      "code": "owner_only",
+      "detail": "Only the owner of this DorkOS can unlink this computer from its DorkOS account."
+    },
+    "a verified key, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "an agent, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "an agent beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "an approval token beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "a foreign page with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change the DorkOS account link on the computer DorkOS runs on."
+    },
+    "a null Origin with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change the DorkOS account link on the computer DorkOS runs on."
+    },
+    "a container port with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change the DorkOS account link on the computer DorkOS runs on."
+    },
+    "the network with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change the DorkOS account link on the computer DorkOS runs on."
+    },
+    "the relay with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change the DorkOS account link on the computer DorkOS runs on."
+    },
+    "the owner over their own tunnel": "past the bar",
+    "the owner over managed remote access": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "the app’s window with no session, login off": {
+      "status": 401,
+      "code": "person_session_required",
+      "detail": "Enter your password to confirm it’s you."
+    },
+    "the app’s window with no session, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "an unread X-Api-Key, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change the DorkOS account link, in the app."
+    },
+    "an unread bearer beside the owner’s cookie": "past the bar",
+    "an agent computer, nobody signed in": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "an agent computer, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "an agent computer, a cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change the DorkOS account link on the computer DorkOS runs on."
+    },
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only you can unlink this computer from its DorkOS account, from the DorkOS app."
+    },
+    "a hub, the owner’s cookie": "past the bar",
+    "a hub, a member’s cookie": "past the bar",
+    "a hub, an agent": "past the bar",
+    "a hub, a key": "past the bar",
+    "a hub, nobody signed in": "past the bar"
+  },
+  "tunnel.open_tunnel": {
+    "the app, first run": "past the bar",
+    "an agent, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can change those settings."
+    },
+    "an approval token, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can change those settings."
+    },
+    "a foreign page, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "a null Origin, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "an unread bearer, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change remote access, in the app."
+    },
+    "the network, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "a caller with no session, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "a verified key, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "the owner’s cookie, login off": "past the bar",
+    "nobody signed in, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "the owner’s cookie, login on": "past the bar",
+    "the owner’s cookie with no session id": "past the bar",
+    "a member’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change remote access, in the app."
+    },
+    "a verified key, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "an agent, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "an agent beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can change those settings."
+    },
+    "an approval token beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can change those settings."
+    },
+    "a foreign page with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change remote access on the computer DorkOS runs on."
+    },
+    "a null Origin with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change remote access on the computer DorkOS runs on."
+    },
+    "a container port with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change remote access on the computer DorkOS runs on."
+    },
+    "the network with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change remote access on the computer DorkOS runs on."
+    },
+    "the relay with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change remote access on the computer DorkOS runs on."
+    },
+    "the owner over their own tunnel": "past the bar",
+    "the owner over managed remote access": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "the app’s window with no session, login off": {
+      "status": 401,
+      "code": "person_session_required",
+      "detail": "Enter your password to confirm it’s you."
+    },
+    "the app’s window with no session, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "an unread X-Api-Key, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change remote access, in the app."
+    },
+    "an unread bearer beside the owner’s cookie": "past the bar",
+    "an agent computer, nobody signed in": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "an agent computer, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "an agent computer, a cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change remote access on the computer DorkOS runs on."
+    },
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "a hub, the owner’s cookie": "past the bar",
+    "a hub, a member’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change remote access, in the app."
+    },
+    "a hub, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can change those settings."
+    },
+    "a hub, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    },
+    "a hub, nobody signed in": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change Remote Access."
+    }
+  },
+  "owner-factors.list": {
+    "the app, first run": {
+      "status": 403,
+      "code": "owner_only",
+      "detail": "Sign in to change sign-in checks."
+    },
+    "an agent, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "an approval token, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "a foreign page, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "a null Origin, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "an unread bearer, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "the network, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "a caller with no session, login off": {
+      "status": 403,
+      "code": "owner_only",
+      "detail": "Sign in to change sign-in checks."
+    },
+    "a verified key, login off": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "the owner’s cookie, login off": "past the bar",
+    "nobody signed in, login on": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "the owner’s cookie, login on": "past the bar",
+    "the owner’s cookie with no session id": {
+      "status": 403,
+      "code": "owner_only",
+      "detail": "Sign in to change sign-in checks."
+    },
+    "a member’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "a verified key, login on": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "an agent, login on": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "an agent beside the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "an approval token beside the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "a foreign page with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "a null Origin with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "a container port with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "the network with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "the relay with the owner’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "the owner over their own tunnel": "past the bar",
+    "the owner over managed remote access": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "the app’s window with no session, login off": {
+      "status": 403,
+      "code": "owner_only",
+      "detail": "Sign in to change sign-in checks."
+    },
+    "the app’s window with no session, login on": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "an unread X-Api-Key, first run": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "an unread bearer beside the owner’s cookie": "past the bar",
+    "an agent computer, nobody signed in": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "an agent computer, an agent": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "an agent computer, a cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Change sign-in checks on the computer DorkOS runs on."
+    },
+    "a hub, the owner’s cookie": "past the bar",
+    "a hub, a member’s cookie": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "a hub, an agent": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "a hub, a key": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    },
+    "a hub, nobody signed in": {
+      "status": 403,
+      "code": "operator_only",
+      "detail": "Only the owner can change sign-in checks, in the app."
+    }
+  },
+  "harness.create_sync": {
+    "the app, first run": "past the bar",
+    "an agent, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can sync agent files, in DorkOS."
+    },
+    "an approval token, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can sync agent files, in DorkOS."
+    },
+    "a foreign page, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "a null Origin, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "an unread bearer, first run": "past the bar",
+    "the network, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "a caller with no session, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "a verified key, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "the owner’s cookie, login off": "past the bar",
+    "nobody signed in, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "the owner’s cookie, login on": "past the bar",
+    "the owner’s cookie with no session id": "past the bar",
+    "a member’s cookie": "past the bar",
+    "a verified key, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an agent, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an agent beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can sync agent files, in DorkOS."
+    },
+    "an approval token beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can sync agent files, in DorkOS."
+    },
+    "a foreign page with the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "a null Origin with the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "a container port with the owner’s cookie": "past the bar",
+    "the network with the owner’s cookie": "past the bar",
+    "the relay with the owner’s cookie": "past the bar",
+    "the owner over their own tunnel": "past the bar",
+    "the owner over managed remote access": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "the app’s window with no session, login off": {
+      "status": 401,
+      "code": "person_session_required",
+      "detail": "Enter your password to confirm it’s you."
+    },
+    "the app’s window with no session, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an unread X-Api-Key, first run": "past the bar",
+    "an unread bearer beside the owner’s cookie": "past the bar",
+    "an agent computer, nobody signed in": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an agent computer, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an agent computer, a cookie": "past the bar",
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "a hub, the owner’s cookie": "past the bar",
+    "a hub, a member’s cookie": "past the bar",
+    "a hub, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can sync agent files, in DorkOS."
+    },
+    "a hub, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "a hub, nobody signed in": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    }
+  },
+  "harness.move_skill": {
+    "the app, first run": "past the bar",
+    "an agent, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can move a skill, in DorkOS."
+    },
+    "an approval token, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can move a skill, in DorkOS."
+    },
+    "a foreign page, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "a null Origin, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "an unread bearer, first run": "past the bar",
+    "the network, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "a caller with no session, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "a verified key, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "the owner’s cookie, login off": "past the bar",
+    "nobody signed in, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "the owner’s cookie, login on": "past the bar",
+    "the owner’s cookie with no session id": "past the bar",
+    "a member’s cookie": "past the bar",
+    "a verified key, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an agent, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an agent beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can move a skill, in DorkOS."
+    },
+    "an approval token beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can move a skill, in DorkOS."
+    },
+    "a foreign page with the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "a null Origin with the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "a container port with the owner’s cookie": "past the bar",
+    "the network with the owner’s cookie": "past the bar",
+    "the relay with the owner’s cookie": "past the bar",
+    "the owner over their own tunnel": "past the bar",
+    "the owner over managed remote access": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "the app’s window with no session, login off": {
+      "status": 401,
+      "code": "person_session_required",
+      "detail": "Enter your password to confirm it’s you."
+    },
+    "the app’s window with no session, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an unread X-Api-Key, first run": "past the bar",
+    "an unread bearer beside the owner’s cookie": "past the bar",
+    "an agent computer, nobody signed in": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an agent computer, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "an agent computer, a cookie": "past the bar",
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "a hub, the owner’s cookie": "past the bar",
+    "a hub, a member’s cookie": "past the bar",
+    "a hub, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can move a skill, in DorkOS."
+    },
+    "a hub, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    },
+    "a hub, nobody signed in": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
+    }
+  },
+  "instructions.view_template": {
+    "the app, first run": "past the bar",
+    "an agent, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an approval token, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a foreign page, first run": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a null Origin, first run": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an unread bearer, first run": "past the bar",
+    "the network, first run": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a caller with no session, login off": "past the bar",
+    "a verified key, login off": "past the bar",
+    "the owner’s cookie, login off": "past the bar",
+    "nobody signed in, login on": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "the owner’s cookie, login on": "past the bar",
+    "the owner’s cookie with no session id": "past the bar",
+    "a member’s cookie": "past the bar",
+    "a verified key, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an agent, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an agent beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an approval token beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a foreign page with the owner’s cookie": "past the bar",
+    "a null Origin with the owner’s cookie": "past the bar",
+    "a container port with the owner’s cookie": "past the bar",
+    "the network with the owner’s cookie": "past the bar",
+    "the relay with the owner’s cookie": "past the bar",
+    "the owner over their own tunnel": "past the bar",
+    "the owner over managed remote access": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "the app’s window with no session, login off": "past the bar",
+    "the app’s window with no session, login on": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an unread X-Api-Key, first run": "past the bar",
+    "an unread bearer beside the owner’s cookie": "past the bar",
+    "an agent computer, nobody signed in": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an agent computer, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an agent computer, a cookie": "past the bar",
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a hub, the owner’s cookie": "past the bar",
+    "a hub, a member’s cookie": "past the bar",
+    "a hub, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a hub, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a hub, nobody signed in": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    }
+  },
+  "instructions.view_agent": {
+    "the app, first run": "past the bar",
+    "an agent, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an approval token, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a foreign page, first run": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a null Origin, first run": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an unread bearer, first run": "past the bar",
+    "the network, first run": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a caller with no session, login off": "past the bar",
+    "a verified key, login off": "past the bar",
+    "the owner’s cookie, login off": "past the bar",
+    "nobody signed in, login on": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "the owner’s cookie, login on": "past the bar",
+    "the owner’s cookie with no session id": "past the bar",
+    "a member’s cookie": "past the bar",
+    "a verified key, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an agent, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an agent beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an approval token beside the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a foreign page with the owner’s cookie": "past the bar",
+    "a null Origin with the owner’s cookie": "past the bar",
+    "a container port with the owner’s cookie": "past the bar",
+    "the network with the owner’s cookie": "past the bar",
+    "the relay with the owner’s cookie": "past the bar",
+    "the owner over their own tunnel": "past the bar",
+    "the owner over managed remote access": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "the app’s window with no session, login off": "past the bar",
+    "the app’s window with no session, login on": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an unread X-Api-Key, first run": "past the bar",
+    "an unread bearer beside the owner’s cookie": "past the bar",
+    "an agent computer, nobody signed in": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an agent computer, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "an agent computer, a cookie": "past the bar",
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a hub, the owner’s cookie": "past the bar",
+    "a hub, a member’s cookie": "past the bar",
+    "a hub, an agent": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a hub, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person can read this view. Agents can read the template."
+    },
+    "a hub, nobody signed in": {
+      "status": 401,
+      "code": "unauthenticated",
+      "detail": "Only a person can read this view. Agents can read the template."
+    }
+  }
+}

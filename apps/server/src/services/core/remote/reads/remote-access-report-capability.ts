@@ -10,7 +10,7 @@
  * (`../doors/remote-access-withdraw-capability.ts`), and so do starting setup and choosing a
  * mode, which wait for "Confirm it's you" (`../doors/remote-access-action-capabilities.ts`), and
  * closing, with no bar (`../doors/remote-access-close-capability.ts`). Turning the person's own
- * tunnel off rides with it, in its own `tunnel` domain ({@link createRemoteAccessDomains}).
+ * tunnel on and off rides with it, in its own `tunnel` domain ({@link createRemoteAccessDomains}).
  *
  * @module services/core/remote/reads/remote-access-report-capability
  */

@@ -1,5 +1,5 @@
 /**
- * A connector hand group with the owner's doors the capability mount serves
+ * A connector hand group with the owner's and a program's doors the capability mount serves
  * beside it (DOR-4978), in the app's order, so a route test reaches every
  * path the group used to answer.
  *
@@ -11,17 +11,20 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
 import type { AccountDecisionPolicy } from '../../lib/http/account-decision-bar.js';
+import type { ConnectorProgramPolicy } from '../../lib/http/connector-program-bar.js';
 import type { ConnectorRegistry } from '../../services/connectors/registry.js';
 import {
   connectionOwnerDomain,
   type ConnectionOwnerDeps,
 } from '../../services/connectors/resources/owner-capabilities.js';
+import { connectionCatalogDomain } from '../../services/connectors/catalog/catalog-capability.js';
 import { connectionManagementDomain } from '../../services/connectors/resources/owner-management-capabilities.js';
 import { connectionListDomain } from '../../services/connectors/owner-lists/owner-list-capabilities.js';
 import { connectionAccountDomain } from '../../services/connectors/owner-accounts/owner-account-capabilities.js';
 import { connectionAllowanceDomain } from '../../services/connectors/owner-access/agent-allowance-capabilities.js';
 import { connectionRequestDomain } from '../../services/connectors/owner-requests/owner-request-capabilities.js';
 import { connectionEventDomain } from '../../services/connectors/events/owner-event-capabilities.js';
+import { connectionProgramDomain } from '../../services/connectors/program-doors/program-door-capabilities.js';
 import {
   connectionAccessDomain,
   type ConnectionAccessDeps,
@@ -30,13 +33,14 @@ import { connectorStoreUnavailable } from '../connector-owner-boundary.js';
 import { managedCloudRefusalCode } from '../managed-cloud-error.js';
 
 /** What a group's deps may carry for the doors: the bar's policy, and the store's health. */
-type DoorDeps = AccountDecisionPolicy & {
-  registry?: Pick<ConnectorRegistry, 'migrationHealth'>;
-  connectorRegistry?: Pick<ConnectorRegistry, 'migrationHealth'>;
-};
+type DoorDeps = AccountDecisionPolicy &
+  Partial<Pick<ConnectorProgramPolicy, 'programPrincipals'>> & {
+    registry?: Pick<ConnectorRegistry, 'migrationHealth'>;
+    connectorRegistry?: Pick<ConnectorRegistry, 'migrationHealth'>;
+  };
 
 /**
- * The owner's doors on the mount, then the hand group at `/api/connectors`.
+ * The owner's and a program's doors on the mount, then the hand group at `/api/connectors`.
  *
  * @param build - The hand group's factory.
  * @param deps - Its deps, which also hold the services the doors read.
@@ -50,6 +54,8 @@ export function withOwnerDoors<D extends DoorDeps>(
   const store = deps.registry ?? deps.connectorRegistry;
   const ports = {
     accountDecision: deps,
+    // A group with no key mint proves no key, so the doors that need one refuse.
+    connectorProgram: { programPrincipals: { mint: () => undefined }, ...deps },
     ...(store ? { prechecks: { 'connector-store': () => connectorStoreUnavailable(store) } } : {}),
   };
   // A connection's notification doors read the notification group's own deps (`events`).
@@ -67,6 +73,8 @@ export function withOwnerDoors<D extends DoorDeps>(
     capabilityGroup(connectionAccessDomain, doors, ports),
     capabilityGroup(connectionRequestDomain, doors, ports),
     capabilityGroup(connectionEventDomain, doors, ports),
+    capabilityGroup(connectionCatalogDomain, doors, ports),
+    capabilityGroup(connectionProgramDomain, doors, ports),
     { path: '/api/connectors', routes: build(deps) },
   ];
 }

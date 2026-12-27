@@ -9,6 +9,9 @@
  * @module shared/agent-instructions-schemas
  */
 import { z } from 'zod';
+import { extendZodWithOpenApiOnce } from './zod-openapi.js';
+
+extendZodWithOpenApiOnce();
 
 /** The runtimes the viewer can show. */
 export const InstructionsRuntimeSchema = z.enum(['claude-code', 'codex', 'opencode', 'doe']);
@@ -104,26 +107,28 @@ export const InstructionsBlockSchema = z.object({
 export type InstructionsBlock = z.infer<typeof InstructionsBlockSchema>;
 
 /** A whole view: template or one agent's preview. */
-export const InstructionsViewSchema = z.object({
-  mode: z.enum(['template', 'preview']),
-  runtime: InstructionsRuntimeSchema,
-  place: InstructionsPlaceSchema,
-  level: InstructionsLevelSchema,
-  /** The previewed agent's id, in preview mode. */
-  agentId: z.string().nullable(),
-  /** What this runtime adds or does that DorkOS cannot show. */
-  runtimeNotes: z.array(z.string()),
-  /** What the level changes, in a sentence. */
-  levelNote: z.string(),
-  /** Blocks the builders wrote for this view, in model order. */
-  blocks: z.array(InstructionsBlockSchema),
-  /** Blocks that exist but were not included in this view, with why. */
-  notIncluded: z.array(InstructionsBlockSchema),
-  /** The documented variable set. */
-  variables: z.array(InstructionsVariableSchema),
-  /** Total rough tokens of `blocks`. */
-  tokens: z.number().int(),
-});
+export const InstructionsViewSchema = z
+  .object({
+    mode: z.enum(['template', 'preview']),
+    runtime: InstructionsRuntimeSchema,
+    place: InstructionsPlaceSchema,
+    level: InstructionsLevelSchema,
+    /** The previewed agent's id, in preview mode. */
+    agentId: z.string().nullable(),
+    /** What this runtime adds or does that DorkOS cannot show. */
+    runtimeNotes: z.array(z.string()),
+    /** What the level changes, in a sentence. */
+    levelNote: z.string(),
+    /** Blocks the builders wrote for this view, in model order. */
+    blocks: z.array(InstructionsBlockSchema),
+    /** Blocks that exist but were not included in this view, with why. */
+    notIncluded: z.array(InstructionsBlockSchema),
+    /** The documented variable set. */
+    variables: z.array(InstructionsVariableSchema),
+    /** Total rough tokens of `blocks`. */
+    tokens: z.number().int(),
+  })
+  .openapi('AgentInstructionsView');
 
 /** A whole view. */
 export type InstructionsView = z.infer<typeof InstructionsViewSchema>;

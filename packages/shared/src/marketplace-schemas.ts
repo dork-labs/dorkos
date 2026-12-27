@@ -11,7 +11,8 @@
  * Server-side source of truth:
  *   - `apps/server/src/routes/marketplace.ts` — AggregatedPackage
  *   - `apps/server/src/services/marketplace/installed-scanner.ts` — InstalledPackage
- *   - `apps/server/src/routes/marketplace/sources.ts` — AddSourceInput (as `AddSourceBodySchema`)
+ *   - `apps/server/src/services/marketplace/doors/marketplace-source-write-capabilities.ts` —
+ *     AddSourceInput (the input of `marketplace.add_source`)
  *   - `apps/server/src/services/marketplace/types.ts` — PermissionPreview, InstallResult,
  *     InstallRequest, MarketplaceSource, ConflictReport
  *   - `apps/server/src/services/marketplace/flows/uninstall/support.ts` — UninstallResult
@@ -1856,7 +1857,8 @@ export interface ListedMarketplaceSource extends MarketplaceSource {
 /**
  * Request body for `POST /api/marketplace/sources`.
  *
- * Mirrors `AddSourceBodySchema` in `apps/server/src/routes/marketplace/sources.ts`.
+ * Mirrors the input of `marketplace.add_source`
+ * (`apps/server/src/services/marketplace/doors/marketplace-source-write-capabilities.ts`).
  */
 export interface AddSourceInput {
   name: string;

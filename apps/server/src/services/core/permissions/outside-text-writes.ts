@@ -38,7 +38,9 @@ import { MANIFEST_DIR, MANIFEST_FILE } from '@dorkos/shared/manifest';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import { recordPermissionChange, type PermissionWriter } from './permission-history.js';
+import type { PermissionServiceDeps } from './permission-service-deps.js';
 import { compact, PermissionError } from './permission-values.js';
+import { chose } from './person-set/person-set-write.js';
 
 /** One registered agent, as these reads and writes name it. */
 interface OutsideTextAgent {
@@ -60,8 +62,10 @@ export interface OutsideTextDeps {
   personSet: (agentId: string) => AgentPermissions | undefined;
   /** The agent's settings as its manifest holds them, for a write to build on. */
   readStored: (agentPath: string) => Promise<AgentPermissions | undefined>;
-  /** Write the agent's settings: its manifest and the person-set floor. */
-  writeAgent: (agentId: string, next: AgentPermissions | undefined) => Promise<void>;
+  /** Write the agent's settings: its manifest, and what the write chose to the person-set floor. */
+  writeAgent: PermissionServiceDeps['agents']['writePermissions'];
+  /** Record what a write chose when it leaves the agent's manifest as it is. */
+  saveChoice: PermissionServiceDeps['agents']['saveChoice'];
   /** Whether the owner made the agent (the owner-made record, spec §7.3). */
   ownerMade: (agentId: string) => boolean;
   /** The Activity writer the permission history uses. */
@@ -261,12 +265,13 @@ async function writeAgentStop(
 ): Promise<void> {
   const stored = (await d.readStored(agent.projectPath)) ?? {};
   const { outsideText: _previous, ...rest } = stored;
-  await d.writeAgent(agent.id, compact({ ...rest, ...(stop ? { outsideText: stop } : {}) }));
+  const next = compact({ ...rest, ...(stop ? { outsideText: stop } : {}) });
+  await d.writeAgent(agent.id, next, chose({ outsideText: stop }));
 }
 
 /**
  * Set one agent's own stop, or `null` to follow what it inherits. One that already says so is
- * answered as it is, with no change recorded.
+ * answered as it is, with no change in the history.
  *
  * @param agentId - The agent.
  * @param stop - Its own stop, or `null`.
@@ -283,7 +288,11 @@ export function setAgentOutsideText(
     const d = needDeps();
     const agent = agentById(d, agentId);
     const before = ownStop(d, agent) ?? null;
-    if (before === stop) return { changes: [], outsideText: readAgentOutsideText(agentId) };
+    if (before === stop) {
+      // Nothing moves, but the stop may have been the file's alone: now a person chose it.
+      d.saveChoice(agentId, chose({ outsideText: stop }));
+      return { changes: [], outsideText: readAgentOutsideText(agentId) };
+    }
     await writeAgentStop(d, agent, stop);
     const change: PermissionChange = {
       target: {
@@ -330,6 +339,11 @@ export async function setOutsideTextBack(changes: readonly PermissionChange[]): 
 }> {
   const made: PermissionChange[] = [];
   const skipped: PermissionUndoSkip[] = [];
+  const restore = (change: PermissionChange, before: string | null, after: string | null) => {
+    const restored: PermissionChange = { ...change, before, after };
+    made.push(restored);
+    audit(restored, true);
+  };
   for (const change of changes) {
     if (change.key.kind !== 'outside-text') continue;
     const current = outsideTextNow(change);
@@ -337,24 +351,25 @@ export async function setOutsideTextBack(changes: readonly PermissionChange[]): 
       skipped.push({ change, current: null, reason: 'gone' });
       continue;
     }
-    // Everyone's stop is never unset: a `before` that isn't a stop puts back the default.
-    const back =
-      change.target.kind === 'default'
-        ? (asStop(change.before) ?? 'ask')
-        : (asStop(change.before) ?? null);
-    if (current === back) continue;
-    if (change.target.kind === 'default') deps.writeEveryone(back ?? 'ask');
-    else {
-      const { agentId } = change.target;
-      await writeAgentStop(
-        deps,
-        deps.agents().find((a) => a.id === agentId)!,
-        back
-      );
+    const { target } = change;
+    if (target.kind === 'default') {
+      // Everyone's stop is never unset: a `before` that isn't a stop puts back the default.
+      const back = asStop(change.before) ?? 'ask';
+      if (current === back) continue;
+      deps.writeEveryone(back);
+      restore(change, current, back);
+      continue;
     }
-    const restored: PermissionChange = { ...change, before: current, after: back };
-    made.push(restored);
-    audit(restored, true);
+    const back = asStop(change.before) ?? null;
+    if (current === back) {
+      deps.saveChoice(target.agentId, {
+        kind: 'set-back',
+        keys: [{ key: { kind: 'outside-text' }, after: back }],
+      });
+      continue;
+    }
+    await writeAgentStop(deps, agentById(deps, target.agentId), back);
+    restore(change, current, back);
   }
   return { made, skipped };
 }
