@@ -69,10 +69,21 @@ export const DORKOS_MARKETPLACE_SOURCE_NAME = 'dorkos-community';
  */
 const SAFE_GIT_URL_RE = /^(https:\/\/|git:\/\/|ssh:\/\/|git@[\w.-]+:)/;
 
+/** Characters a git remote never needs: a query, a fragment, a backslash, or whitespace. */
+const MALFORMED_GIT_URL_RE = /[?#\\\s]/;
+
+/**
+ * An encoded character or a bracket in the sign-in part of an `ssh://` or
+ * `git://` address. A bracketed IPv6 host, `ssh://git@[::1]/x`, does not match.
+ */
+const MALFORMED_SIGN_IN_RE = /^(?:ssh|git):\/\/[^/]*[%[\]][^/]*@/;
+
 /**
  * True when `url` is a git remote we are willing to hand to `git`. Rejects any
- * value beginning with `-` (git would read it as an option) and any transport
- * outside {@link SAFE_GIT_URL_RE}.
+ * value beginning with `-` (git would read it as an option), any transport
+ * outside {@link SAFE_GIT_URL_RE}, and any malformed address: one holding a
+ * `?`, a `#`, a `\` or whitespace, or a `%` or bracket in the sign-in part of
+ * an `ssh://` or `git://` address.
  *
  * Exported because the same question is asked outside this schema: the server
  * asks it of the marketplace source addresses an operator adds by hand, which
@@ -83,11 +94,13 @@ const SAFE_GIT_URL_RE = /^(https:\/\/|git:\/\/|ssh:\/\/|git@[\w.-]+:)/;
  * @returns `true` when the URL is safe to hand to `git`.
  */
 export function isSafeGitUrl(url: string): boolean {
-  return !url.startsWith('-') && SAFE_GIT_URL_RE.test(url);
+  if (url.startsWith('-') || !SAFE_GIT_URL_RE.test(url)) return false;
+  return !MALFORMED_GIT_URL_RE.test(url) && !MALFORMED_SIGN_IN_RE.test(url);
 }
 
 /** Shared refinement message for the safe-git-URL check. */
-const SAFE_GIT_URL_MESSAGE = 'must be an https, git, or ssh URL (no ext::/file:: transports)';
+const SAFE_GIT_URL_MESSAGE =
+  'must be an https, git, or ssh URL (no ext::/file:: transports) without spaces, "?", "#" or "\\"';
 
 /**
  * Relative-path source form: a bare string starting with `./`. Resolved

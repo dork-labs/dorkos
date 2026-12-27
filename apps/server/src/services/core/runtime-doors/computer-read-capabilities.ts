@@ -33,7 +33,7 @@
  * @module services/core/runtime-doors/computer-read-capabilities
  */
 import { z } from 'zod';
-import { localBrowserDoorDomain } from './local-browser-doors.js';
+import { localBrowserDoorDomain } from './local-browser/local-browser-doors.js';
 import { CAPABILITY_TIERS } from '@dorkos/shared/capabilities';
 import {
   GitStatusErrorSchema,

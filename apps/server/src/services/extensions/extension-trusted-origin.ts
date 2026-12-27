@@ -14,7 +14,8 @@
  * - it is carried by a plugin under `<project>/.dork/plugins/<p>/` AND
  *   `{dorkHome}/marketplace/project-installs.json` holds a record for exactly
  *   that install folder with a `source` (written by the installer at install
- *   time, never read back from the project).
+ *   time, never read back from the project), and the install's own metadata
+ *   still reduces to that same source.
  *
  * Three more conditions hold for both, because a record names only a folder:
  *
@@ -47,8 +48,14 @@ import fs from 'fs/promises';
 import path from 'path';
 import type { ExtensionOrigin, ExtensionRecord } from '@dorkos/extension-api';
 import { isInstallSiblingName } from '@dorkos/shared/marketplace-schemas';
-import { readInstallMetadata } from '../marketplace/installed-metadata.js';
-import { readProjectInstalls } from '../marketplace/lib/project-install-index.js';
+import {
+  readContainedInstallMetadata,
+  readInstallMetadata,
+} from '../marketplace/installed-metadata.js';
+import {
+  readProjectInstalls,
+  type ProjectInstallRecord,
+} from '../marketplace/lib/project-install-index.js';
 import {
   normalizeTrustedSource,
   trustedSourceOfInstall,
@@ -72,6 +79,12 @@ export interface TrustedInstall {
   installRoot: string;
   /** The normalized `owner/repo`, when the installer recorded one. */
   source?: string;
+  /**
+   * Project installs only: a source was recorded, and the install's own metadata
+   * does not match it. The copy has no origin, and a changed folder is still
+   * reported as changed.
+   */
+  unconfirmed?: true;
   /** Project installs only: the whole install folder's digest, as staged. */
   installDigest?: string;
 }
@@ -164,7 +177,7 @@ export function proveOrigin(
   if (devLinkedRoots.has(root)) return { ...none, problem: 'dev-link' };
   const pool = copy.scope === 'global' ? installs.global : installs.project;
   const install = pool.find((candidate) => path.resolve(candidate.installRoot) === root);
-  if (!install?.source) return none;
+  if (!install?.source && !install?.unconfirmed) return none;
   const { folder } = onDisk;
   if (copy.scope === 'local') {
     if (!install.installDigest) return none;
@@ -176,6 +189,7 @@ export function proveOrigin(
   } else if (folder.kind === 'unreadable') {
     return none;
   }
+  if (!install.source) return none;
   return {
     origin: { plugin: copy.sourcePlugin, source: install.source },
     problem: null,
@@ -224,6 +238,21 @@ export function sameOrigin(
 }
 
 /**
+ * A project install's recorded source, when the install's own metadata agrees:
+ * it reduces to the same source, at the same commit when the record has one.
+ * The metadata can only withhold a source, never supply one.
+ *
+ * @param install - The record from the project install index.
+ */
+async function confirmedSource(install: ProjectInstallRecord): Promise<string | undefined> {
+  if (!install.source) return undefined;
+  const metadata = await readContainedInstallMetadata(install.installRoot);
+  if (!metadata || trustedSourceOfInstall(metadata) !== install.source) return undefined;
+  if (install.commitSha && metadata.commitSha !== install.commitSha) return undefined;
+  return install.source;
+}
+
+/**
  * Read every install an origin may be proved from: each global plugin's own
  * sidecar (a folder only DorkOS writes), and the project install index. A
  * project index that does not parse proves nothing, so it reads as empty.
@@ -260,11 +289,17 @@ export async function readTrustedInstalls(dorkHome: string): Promise<TrustedInst
 
   let project: TrustedInstall[] = [];
   try {
-    project = (await readProjectInstalls(dorkHome)).map((install) => ({
-      installRoot: path.resolve(install.installRoot),
-      ...(install.source ? { source: install.source } : {}),
-      ...(install.installDigest ? { installDigest: install.installDigest } : {}),
-    }));
+    project = await Promise.all(
+      (await readProjectInstalls(dorkHome)).map(async (install) => {
+        const source = await confirmedSource(install);
+        return {
+          installRoot: path.resolve(install.installRoot),
+          ...(source ? { source } : {}),
+          ...(install.source && !source ? { unconfirmed: true as const } : {}),
+          ...(install.installDigest ? { installDigest: install.installDigest } : {}),
+        };
+      })
+    );
   } catch (err) {
     logger.warn(
       '[Extensions] Could not read the project install index; no project copy has a proven source',
