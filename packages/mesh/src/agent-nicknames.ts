@@ -186,7 +186,7 @@ export class AgentNicknames {
   /** Store one agent's nickname, keeping the one its file already holds. */
   private async write(entry: AgentRegistryEntry, nickname: string): Promise<void> {
     try {
-      const stored = await writeNicknameOnce(entry, nickname);
+      const stored = await writeNickname(entry, nickname, (held) => this.isFree(entry.id, held));
       if (stored) {
         this.options.registry.update(entry.id, { nickname: stored });
         this.retryAt.delete(entry.id);
@@ -201,6 +201,11 @@ export class AgentNicknames {
     this.retryAt.set(entry.id, Date.now() + RETRY_AFTER_MS);
   }
 
+  /** Whether an agent's row may take this nickname, so no other agent's holds it. */
+  private isFree(agentId: string, nickname: string): boolean {
+    return this.options.registry.ownNickname(agentId, nickname) === nickname;
+  }
+
   /** Every registered agent, and those named here whose row is still to come. */
   private candidates(): NicknameCandidate[] {
     const rows = this.options.registry.list();
@@ -210,17 +215,19 @@ export class AgentNicknames {
 }
 
 /**
- * Write a nickname into an agent's `agent.json` unless it has one. The rest of
- * the file stays byte for byte as it was.
+ * Write a nickname into an agent's `agent.json`, unless it has one it may keep.
+ * The rest of the file stays byte for byte as it was.
  *
  * @param agent - The agent's id and folder.
  * @param nickname - The name to store.
+ * @param mayKeep - Whether the nickname the file already holds stays.
  * @returns The nickname the file holds now, or `undefined` when the file is not
  *   this agent's.
  */
-export async function writeNicknameOnce(
+export async function writeNickname(
   agent: Pick<AgentRegistryEntry, 'id' | 'projectPath'>,
-  nickname: string
+  nickname: string,
+  mayKeep: (stored: string) => boolean
 ): Promise<string | undefined> {
   const file = path.join(agent.projectPath, MANIFEST_DIR, MANIFEST_FILE);
   const raw = JSON.parse(await fs.readFile(file, 'utf-8')) as Record<string, unknown> | null;
@@ -230,7 +237,7 @@ export async function writeNicknameOnce(
   // Read through the manifest's own rule: a value it would drop is no nickname,
   // and is written over.
   const stored = AgentManifestSchema.shape.nickname.parse(raw.nickname);
-  if (stored) return stored;
+  if (stored && mayKeep(stored)) return stored;
   await patchJsonFile(file, { set: { nickname }, addAfter: 'icon' });
   return nickname;
 }
