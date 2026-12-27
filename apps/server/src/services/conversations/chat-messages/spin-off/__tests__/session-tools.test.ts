@@ -1555,8 +1555,8 @@ describe("session_start runs at the calling chat's level or lower (spec inherite
         await expectRefused(externalHandler(), { ...BASE, permissionMode: 'acceptEdits' })
       ).toEqual({
         error:
-          'Without a chat of your own, you can start a chat at Read only or lower, ' +
-          'not Accept edits.',
+          'Without a chat of your own, you can start a chat at Read only or lower, not Accept edits. ' +
+          'This agent has no level set. A person can set one in Settings → Permissions → Files & commands.',
         code: 'ABOVE_YOUR_LEVEL',
       });
       const result = await externalHandler()(BASE);

@@ -822,6 +822,8 @@ The amendment of ADR `261124-150518`: the fixed cap for a caller with no chat be
 
 **The work queue uses the same helper.** `startChat` in `services/work-queue/work-queue-wiring.ts:157-165` reads `chatlessCallerStop(null, …)`, the calling agent's own stop, to pick the level of the chat a queued work item opens, and when that is null falls back to the runtime's default mode. D13 gives both one rule: the agent's own stop, else the lowest level. So a queued work item for an agent with no stop of its own starts at the lowest level instead of the runtime's default; an agent with a stop sees no change. D13's changelog fragment names it.
 
+**To-dos start at Ask first** (amended 2026-12-26). The work queue's runner has since retired, and an agent's to-dos start those turns. A to-do for an agent with no stop of its own starts at Ask first, or at its runtime's default when that is stricter, and not at the lowest level: a turn that can only read cannot do the to-do. That is the level it has today, so nothing changes for people and the changelog fragment says nothing about it. `session_start` from a caller with no chat stays at the lowest level.
+
 ### 12.5 What does not change
 
 Telegram, Slack and webhook bindings; room posts and mentions; `chat.send` and its DM store; `ctx.agent.send` and its store; schedules, beats and a connected app's events; Relay's other subjects and the app's Relay compose dialog, which is the person.

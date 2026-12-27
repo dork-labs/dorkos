@@ -140,6 +140,8 @@ interface Ceiling {
    * only held to. Absent when the level is the chat's own.
    */
   heldBy?: CeilingHold;
+  /** With no chat: the calling agent has no level set, so a refusal says where to set one. */
+  noLevelSet?: boolean;
 }
 
 /**
@@ -229,6 +231,7 @@ async function ceilingOf(
       neverAsks: false,
       live: false,
       runtime: noChat.runtimeType,
+      noLevelSet: noChat.stop === null,
     };
     if (found) return { ...base, level: found, label: found.label, inheritId: null };
     // Unnamed, the start takes the strictest mode that fits under the floor.
@@ -298,6 +301,10 @@ function cannotAsk(mode: PermissionModeDescriptor): boolean {
   return mode.id === NEVER_ASK_MODE_ID || isSilentReadOnly(mode);
 }
 
+/** What a refusal adds for an agent with no level set: where a person sets one. */
+const NO_LEVEL_SET_HINT =
+  ' This agent has no level set. A person can set one in Settings → Permissions → Files & commands.';
+
 /** The refusal for a mode above the ceiling. */
 function aboveRefusal(ceiling: Ceiling, mode: PermissionModeDescriptor): Grant {
   if (!ceiling.inChat) {
@@ -305,7 +312,7 @@ function aboveRefusal(ceiling: Ceiling, mode: PermissionModeDescriptor): Grant {
       ok: false,
       error:
         `Without a chat of your own, you can start a chat at ${ceiling.label} or lower, ` +
-        `not ${mode.label}.`,
+        `not ${mode.label}.${ceiling.noLevelSet ? NO_LEVEL_SET_HINT : ''}`,
       code: 'ABOVE_YOUR_LEVEL',
     };
   }

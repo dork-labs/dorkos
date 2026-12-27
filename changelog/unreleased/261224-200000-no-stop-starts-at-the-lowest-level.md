@@ -1,11 +1,12 @@
 ---
 covers:
   - 'feat(sessions): an agent with no level of its own starts new chats at the lowest level (DOR-5325)'
+  - 'fix(todos): a to-do with no level set starts at Ask first (DOR-5325)'
 ---
 
 ### Changed
 
-- An agent with no level set anywhere now works at the lowest level in two more places. A to-do it works on starts where every action past reading waits for you. A chat it starts from outside a chat can only read, if its app has a level for that (Plan on Claude Code), or runs at Ask first at most (Codex and OpenCode). Asking for more is refused. An agent with a level set sees no change, and new installs come with one. To set one for every agent, go to Settings → Permissions → Files & commands. Your existing API keys still reach all chats.
+- When an agent with no level set anywhere starts a chat from outside a chat, the new chat now runs at the lowest level. It can only read, if its app has a level for that (Plan on Claude Code), or runs at Ask first at most (Codex and OpenCode). Asking for more is refused, and the answer says where to set a level. An agent with a level set sees no change, and new installs come with one. To set one for every agent, go to Settings → Permissions → Files & commands. Your existing API keys still reach all chats.
 
 ### Fixed
 
