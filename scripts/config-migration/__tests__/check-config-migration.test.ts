@@ -32,6 +32,10 @@ interface Case {
   headWaivers?: Waiver[];
   /** One entry per release, each the paths where it differs from the base (null: absent). */
   releases?: Record<string, string | null>[];
+  /** The releases' version; the default is the newest key's, so no key waits for a release. */
+  releaseVersion?: string;
+  /** A key the releases' migrations table does not have. */
+  releaseLacks?: string;
   fails: string[];
 }
 const { cases } = JSON.parse(fixture('cases.json')) as { cases: Case[] };
@@ -53,12 +57,15 @@ describe('checkConfigMigration', () => {
       released: '0.20.0',
       baseWaivers: entry.baseWaivers ?? [],
       headWaivers: entry.headWaivers ?? [],
-      releases: (entry.releases ?? []).map(
-        (edits) =>
-          Object.fromEntries(
-            Object.entries({ ...BASE, ...edits }).filter(([, signature]) => signature !== null)
-          ) as ConfigShape
-      ),
+      releases: (entry.releases ?? []).map((edits) => ({
+        version: entry.releaseVersion ?? '0.21.0',
+        shape: Object.fromEntries(
+          Object.entries({ ...BASE, ...edits }).filter(([, signature]) => signature !== null)
+        ) as ConfigShape,
+        migrations: MIGRATIONS.split('\n')
+          .filter((line) => !entry.releaseLacks || !line.startsWith(`  '${entry.releaseLacks}'`))
+          .join('\n'),
+      })),
     });
     expect(findings).toHaveLength(entry.fails.length);
     entry.fails.forEach((start, index) => expect(findings[index]).toContain(start));
@@ -142,8 +149,8 @@ describe('the last release', () => {
       '',
     ].join('\n');
     expect(releaseRefs(listed)).toEqual([
-      { ref: 'v0.10.0', sha: sha('2') },
-      { ref: 'release/v0.11.0', sha: sha('6') },
+      { ref: 'v0.10.0', sha: sha('2'), version: '0.10.0' },
+      { ref: 'release/v0.11.0', sha: sha('6'), version: '0.11.0' },
     ]);
   });
 
