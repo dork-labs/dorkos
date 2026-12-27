@@ -261,21 +261,22 @@ export function liveProgramIds(
   keyIds: readonly string[],
   now: number = Date.now()
 ): Set<string> {
-  return new Set(liveProgramReaches(db, keyIds, now).keys());
+  return new Set(liveProgramSettings(db, keyIds, now).keys());
 }
 
 /**
- * The same programs as {@link liveProgramIds}, each with what it may read now.
+ * The same programs as {@link liveProgramIds}, each with what it may read and
+ * its level now.
  *
  * @param db - The server's database.
  * @param keyIds - The keys' record ids.
  * @param now - The clock, in epoch milliseconds.
  */
-export function liveProgramReaches(
+export function liveProgramSettings(
   db: Db,
   keyIds: readonly string[],
   now: number = Date.now()
-): Map<string, ProgramReach> {
+): Map<string, Pick<StoredProgram, 'reach' | 'level'>> {
   if (keyIds.length === 0) return new Map();
   const rows = db
     .select({
@@ -283,6 +284,7 @@ export function liveProgramReaches(
       enabled: apikey.enabled,
       expiresAt: apikey.expiresAt,
       reach: programCallers.reach,
+      levelJson: programCallers.levelJson,
     })
     .from(apikey)
     .leftJoin(programCallers, eq(programCallers.keyId, apikey.id))
@@ -291,6 +293,6 @@ export function liveProgramReaches(
   return new Map(
     rows
       .filter((row) => row.enabled !== false && (!row.expiresAt || row.expiresAt.getTime() > now))
-      .map((row) => [row.id, row.reach ?? 'own'])
+      .map((row) => [row.id, { reach: row.reach ?? 'own', level: levelOf(row.levelJson) }])
   );
 }

@@ -96,7 +96,7 @@ describe('E1: the computer entry runs a turn with only the space double behind i
   it('boots, takes the lock, serves health, runs a turn to its end, stops and lets go', async () => {
     withLock();
     const double = createSpaceDouble({ id: AGENT_ID, name: 'tide-reader', home });
-    const runtime = new FakeAgentRuntime('computer-proof').withScenarios([said]);
+    const runtime = new FakeAgentRuntime('test-mode').withScenarios([said]);
     runtime.getInternalSessionId.mockReturnValue(undefined);
     const before = liveHandles();
     const entry = await startComputer(double.ports, {

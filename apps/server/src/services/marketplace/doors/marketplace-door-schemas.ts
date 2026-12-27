@@ -319,3 +319,27 @@ export const DevLinkStatusSchema = z.object({
   linkedAt: z.string(),
   lastReloadAt: z.string().optional(),
 });
+
+/** One package's update check, for the installation its name means in scope. Mirrors `UpdateResult`. */
+export const UpdateCheckResultsSchema = z.object({
+  checks: z.array(UpdateCheckResultSchema),
+});
+
+/** What linking a folder would do. Mirrors `DevLinkPreviewResponse`. */
+export const DevLinkPreviewResponseSchema = z.object({
+  name: z.string(),
+  type: z.enum(['plugin', 'skill-pack']),
+  version: z.string().optional(),
+  path: z.string(),
+  scope: z.enum(['global', 'project']),
+  slot: z.string(),
+  replaces: z.object({ version: z.string() }).nullable(),
+  effects: DisclosedEffectsSchema.nullable(),
+  extensions: z.array(z.string()),
+  change: z
+    .string()
+    .describe(
+      'The approval text for this folder as it reads now. Send it back as ' +
+        '`expectedChange` when linking, so a folder that changed meanwhile is refused.'
+    ),
+});

@@ -7,6 +7,8 @@ import {
   TERMINAL_CLOSE_SUPERSEDED_REASON,
 } from '@dorkos/shared/terminal-schemas';
 import { BoundaryError } from '../../../lib/boundary.js';
+import { logger } from '../../../lib/logger.js';
+import { bindTerminalSocket, type TerminalWebSocket } from '../terminal-websocket.js';
 import {
   TerminalManager,
   TerminalLimitError,
@@ -67,6 +69,54 @@ describe('TerminalManager', () => {
       return lastPty;
     });
     manager = new TerminalManager({ spawn, boundary, idleTimeoutMs: 60_000 });
+  });
+
+  it('names a terminal in every log line by one short label', async () => {
+    const spies = (['info', 'warn'] as const).map((level) =>
+      vi.spyOn(logger, level).mockImplementation(() => {})
+    );
+    const lines = () => spies.flatMap((spy) => spy.mock.calls);
+    vi.useFakeTimers();
+    try {
+      const id = await manager.create(
+        { cwd: boundary },
+        {
+          onDestroyed: () => {
+            throw new Error('hook');
+          },
+        }
+      );
+      lastPty.kill.mockImplementation(() => {
+        throw new Error('kill');
+      });
+      let fail: ((err: Error) => void) | undefined;
+      const socket = {
+        readyState: 1,
+        send: vi.fn(),
+        close: vi.fn(),
+        on: (event: string, cb: (err: Error) => void) => void (event === 'error' && (fail = cb)),
+      };
+      bindTerminalSocket(socket as unknown as TerminalWebSocket, id, manager);
+      fail?.(new Error('socket'));
+      vi.advanceTimersByTime(60_000);
+
+      const own = lines().filter(([message]) => /^\[terminal\] (?!made)/.test(String(message)));
+      expect(own.map(([message]) => message).sort()).toEqual([
+        '[terminal] destroyed PTY',
+        '[terminal] error killing PTY',
+        '[terminal] idle teardown',
+        '[terminal] socket error',
+        '[terminal] spawned PTY',
+        '[terminal] teardown hook failed',
+      ]);
+      const labels = own.map(([, fields]) => (fields as { terminal?: string }).terminal);
+      expect(new Set(labels).size).toBe(1);
+      expect(labels[0]).toMatch(/^[0-9a-f]{8}$/);
+      expect(JSON.stringify(lines())).not.toContain(id);
+    } finally {
+      vi.useRealTimers();
+      spies.forEach((spy) => spy.mockRestore());
+    }
   });
 
   it('spawns a PTY in the boundary-validated cwd and tracks it by id', async () => {

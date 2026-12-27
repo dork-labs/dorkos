@@ -59,6 +59,11 @@ export function setTurnHeldSink(next: ((record: TurnHeldRecord) => void) | undef
   sink = next;
 }
 
+/** Whether a turn a pause held back has somewhere to be recorded. */
+export function turnHeldSinkReady(): boolean {
+  return sink !== undefined;
+}
+
 /**
  * Tell the space side the pause held a trigger back. Never throws: a record
  * that cannot be handed over must not let the turn through.

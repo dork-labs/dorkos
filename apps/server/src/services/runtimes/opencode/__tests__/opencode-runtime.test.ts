@@ -72,6 +72,8 @@ import {
   clearTestHomes,
   registerEveryFolderAsHome,
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 // Every scratch folder counts as a registered home here, so this suite's
 // mocked mesh decides who is an agent, as it did before homes (DOR-2355).
@@ -665,8 +667,7 @@ describe('OpenCodeRuntime', () => {
       );
 
       finishTurn(connection);
-      const all = await finished;
-      expect(all.some((e) => e.type === 'approval_required')).toBe(false);
+      expect((await finished).some((e) => e.type === 'approval_required')).toBe(false);
       expect(events.some((e) => e.type === 'approval_required')).toBe(false);
     });
 

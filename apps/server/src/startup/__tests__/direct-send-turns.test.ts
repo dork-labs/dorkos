@@ -47,6 +47,8 @@ import {
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
 import { setRunAgentResolver } from '../../services/session/turn-port/index.js';
 import { directSendCallerRevoked, directSendDepsFor } from '../steps/agent-persona-deps.js';
+// Hands the registry a room seat's required launch, as each boot does.
+import '../../services/rooms/reseat/required-launch-store.js';
 
 const AGENT = '01JZAGENTAAA0000000000000A';
 const KEY = 'key-build-bot';

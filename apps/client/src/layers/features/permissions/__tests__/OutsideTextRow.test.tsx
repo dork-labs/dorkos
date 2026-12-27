@@ -61,6 +61,29 @@ describe('DefaultOutsideTextRow', () => {
   });
 });
 
+describe('when there is no answer yet, or none came', () => {
+  it.each([
+    ['everyone', <DefaultOutsideTextRow key="d" />, 'getOutsideText' as const],
+    ['one agent', <AgentOutsideTextRow key="a" agentId="a1" />, 'getAgentOutsideText' as const],
+  ])('holds its place for %s, then says so and asks again', async (_, row, read) => {
+    let fail: (error: Error) => void = () => {};
+    const transport = renderWith(row, undefined, (mock) =>
+      vi
+        .mocked(mock[read] as () => Promise<never>)
+        .mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)))
+    );
+    expect(await screen.findByTestId('outside-text-loading')).toBeInTheDocument();
+
+    fail(new Error('not here'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load this setting.');
+    expect(screen.queryByTestId('outside-text-loading')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('radio', { name: 'Ask first' })).toBeInTheDocument();
+    expect(transport[read]).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('AgentOutsideTextRow', () => {
   it('says an agent the owner didn’t make stays at Ask first when everyone’s is looser', async () => {
     renderWith(<AgentOutsideTextRow agentId="a1" />, {

@@ -58,9 +58,10 @@ function StopControl({
       aria-label={FILES_LABEL}
       className="w-full @sm:w-auto"
       value={value ?? ''}
-      disabled={disabled}
+      // On while a save runs, or the keyboard would lose its place; it dims and ignores picks.
+      aria-busy={disabled}
       onValueChange={(next) => {
-        if (next && next !== value) onPick(next as PermissionStop);
+        if (next && next !== value && !disabled) onPick(next as PermissionStop);
       }}
     >
       {CANONICAL_TRUST_STOPS.map((mode) => (
@@ -70,7 +71,7 @@ function StopControl({
           aria-label={mode.label}
           className={cn(TOUCH_TARGET_MIN_H, 'md:@sm:min-h-0')}
           onClick={() => {
-            if (mode.id === value) onPickShown?.();
+            if (mode.id === value && !disabled) onPickShown?.();
           }}
         >
           <TrustModeIcon descriptor={mode} className="size-(--size-icon-xs) shrink-0" />
@@ -307,7 +308,7 @@ function FilesExceptionRow({
           )
         }
       >
-        <RotateCcw className="size-(--size-icon-xs)" aria-hidden />
+        <RotateCcw className="size-(--size-icon-sm)" aria-hidden />
         Reset
       </Button>
     </li>

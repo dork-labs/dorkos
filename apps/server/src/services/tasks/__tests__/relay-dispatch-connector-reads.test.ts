@@ -12,6 +12,8 @@ import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { TaskStore } from '../task-store.js';
 import { RunAccounting } from '../run-accounting.js';
 import { dispatchRunViaRelay } from '../relay-dispatch.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 const LIST = 'linear:LINEAR_LIST_LINEAR_ISSUES';
 const RULE = 'mcp__dorkos__connectors_execute_read(conn-northwind:rev-list)';
