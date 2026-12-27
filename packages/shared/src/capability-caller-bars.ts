@@ -456,6 +456,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send ?project=<folder>.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
+  // A chat's own canvas, and cancelling a chat's handoff (`sessions.*_canvas*`,
+  // `sessions.cancel_continue`, DOR-4978).
+  'That chat id isn’t valid.',
+  'Say which document, by its id.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

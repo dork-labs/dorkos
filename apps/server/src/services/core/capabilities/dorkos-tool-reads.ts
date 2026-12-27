@@ -569,6 +569,14 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
   // and the folder one of their saved references names.
   'sessions.get_continue_options': 'local',
+  'sessions.cancel_continue': 'local',
+  // A chat's own canvas, which only its person reads and changes here.
+  'sessions.list_canvas': 'local',
+  'sessions.read_canvas_document': 'local',
+  'sessions.open_canvas_document': 'local',
+  'sessions.update_canvas_document': 'local',
+  'sessions.close_canvas_document': 'local',
+  'sessions.set_canvas_editing': 'local',
   // Continuing a chat on another runtime (DOR-5552): the runtimes it may move to, the new
   // chat's id, and its links back and on; all the chat's own facts.
   'sessions.runtime_move_targets': 'local',

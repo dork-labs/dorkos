@@ -30,7 +30,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/sessions/:sessionId/stream-health',
     'POST /api/sessions/:id/wait',
     'POST /api/sessions/:id/fork',
-    'DELETE /api/sessions/:id/continue',
+    'DELETE /api/sessions/:sessionId/continue',
     // Moving a room agent to another account (re-seat): the room twin of
     // continuing a chat on another account, two lines up, so the same level.
     'POST /api/rooms/:id/members/:authorId/reseat',
@@ -43,10 +43,10 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/sessions/:id/devtools/ingest',
     'POST /api/sessions/:id/devtools/recording',
     'DELETE /api/sessions/:id/queue/:messageId',
-    'POST /api/sessions/:id/canvas',
-    'POST /api/sessions/:id/canvas/:documentId/editing',
-    'PATCH /api/sessions/:id/canvas/:documentId',
-    'DELETE /api/sessions/:id/canvas/:documentId',
+    'POST /api/sessions/:sessionId/canvas',
+    'POST /api/sessions/:sessionId/canvas/:documentId/editing',
+    'PATCH /api/sessions/:sessionId/canvas/:documentId',
+    'DELETE /api/sessions/:sessionId/canvas/:documentId',
     'POST /api/uploads',
     'POST /api/canvas/docs/:id/events',
     'POST /api/session-locations',

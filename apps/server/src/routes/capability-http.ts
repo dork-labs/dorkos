@@ -87,6 +87,10 @@ const TASK_STEP_UP_WRITES_ONLY = 'The task step-up asks only before a write, and
 const SESSION_READS_FOLD_THE_GUARD =
   'The chat reads fold the session read guard in: an agent gets 404 for a chat it may not read.';
 
+/** Why a door that declares the session read guard itself may skip it. */
+const READ_GUARD_DECLARED =
+  'It declares `http.sessionReadGuard`, so the mount asks the same guard before anything else: an agent gets 404 for a chat it may not read.';
+
 /**
  * Why an extension door may take `/api/extensions/media/<verb>`: an extension
  * called `media` keeps its own doors, as on the hand routes, which the video
@@ -153,6 +157,18 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     SESSION_READS_FOLD_THE_GUARD,
   'GET /api/sessions/:sessionId/continue-options skips ALL /api/sessions/:id/*':
     'The session read guard acts only on an agent, and `sessions.get_continue_options` is a person’s: every agent is refused before it runs.',
+  // A chat's canvas and cancelling its handoff declare the guard, which the mount runs first.
+  'GET /api/sessions/:sessionId/canvas skips ALL /api/sessions/:id/*': READ_GUARD_DECLARED,
+  'POST /api/sessions/:sessionId/canvas skips ALL /api/sessions/:id/*': READ_GUARD_DECLARED,
+  'GET /api/sessions/:sessionId/canvas/:documentId skips ALL /api/sessions/:id/*':
+    READ_GUARD_DECLARED,
+  'PATCH /api/sessions/:sessionId/canvas/:documentId skips ALL /api/sessions/:id/*':
+    READ_GUARD_DECLARED,
+  'DELETE /api/sessions/:sessionId/canvas/:documentId skips ALL /api/sessions/:id/*':
+    READ_GUARD_DECLARED,
+  'POST /api/sessions/:sessionId/canvas/:documentId/editing skips ALL /api/sessions/:id/*':
+    READ_GUARD_DECLARED,
+  'DELETE /api/sessions/:sessionId/continue skips ALL /api/sessions/:id/*': READ_GUARD_DECLARED,
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
   'GET /api/connectors/agent-requests/:requestId/authentication-flows/:flowId skips ALL /api/connectors/*':

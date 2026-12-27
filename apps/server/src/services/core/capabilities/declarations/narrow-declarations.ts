@@ -94,6 +94,12 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.remove_event_subscription', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
+  // A chat's own canvas and cancelling its handoff (DOR-4978): signed rows that keep no rule.
+  ['sessions.open_canvas_document', 'handler-rules'],
+  ['sessions.update_canvas_document', 'handler-rules'],
+  ['sessions.close_canvas_document', 'handler-rules'],
+  ['sessions.set_canvas_editing', 'handler-rules'],
+  ['sessions.cancel_continue', 'handler-rules'],
   // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
   ['sessions.read_app_resource', 'handler-rules'],
   // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
