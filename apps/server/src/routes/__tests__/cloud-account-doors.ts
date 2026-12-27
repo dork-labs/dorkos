@@ -43,6 +43,7 @@ export function cloudAccountDoors(options: CloudDoorOptions = {}): MountedGroup 
     startLink: (start) => getCloudLinkManager().startLink(start),
     cancelLink: () => getCloudLinkManager().cancelLink(),
     checkLink: () => getCloudLinkManager().checkLink(),
+    unlink: () => getCloudLinkManager().unlink(),
     spacesEnabled,
     uploads,
   });

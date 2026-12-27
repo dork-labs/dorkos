@@ -26,7 +26,6 @@
  *
  * @module routes/extensions
  */
-import fs from 'fs/promises';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
@@ -43,7 +42,6 @@ import { readActivityActor } from '../services/record/activity/activity-actor.js
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { registerExtensionApprovalRoutes } from './extensions-approval.js';
 import { registerExtensionInboxRoutes } from './extensions-inbox.js';
 import { registerExtensionStartWorkRoute } from './extensions-start-work.js';
 import { registerExtensionRoomRoutes } from './extensions-rooms.js';
@@ -118,6 +116,9 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
   // PUT and DELETE /api/extensions/:id/enabled are `extensions.enable_extension` and
   // `extensions.disable_extension` on the capability mount (DOR-4978).
 
+  // PUT and DELETE /api/extensions/:id/run-approval and POST /api/extensions/approve-set are
+  // `extensions.approve_run`, `extensions.revoke_run_approval` and `extensions.approve_set` there too.
+
   // POST /api/extensions/:id/init-server is `extensions.init_server` on the capability mount
   // (DOR-4978).
 
@@ -150,26 +151,7 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // GET /api/extensions/:id/data -- Read extension's persistent data
-  router.get('/:id/data', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const dataPath = resolveBlobPath(id, extensionManager, dorkHome, getCwd);
-      if (!dataPath) return noSuchExtension(c, id);
-
-      try {
-        const data = await fs.readFile(dataPath, 'utf-8');
-        return c.json(JSON.parse(data));
-      } catch {
-        // No data file -- return 204 No Content
-        return c.body(null, 204);
-      }
-    } catch (err) {
-      logger.error(`[Extensions] Failed to read data for ${id}`, err);
-      return failed(c, 'read the extension’s data');
-    }
-  });
+  // GET /api/extensions/:id/data is `extensions.get_data` on the capability mount (DOR-4978).
 
   // PUT /api/extensions/:id/data -- Write extension's persistent data
   //
@@ -392,8 +374,7 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  registerExtensionApprovalRoutes(router, extensionManager, SAFE_EXT_ID, activity);
-  registerExtensionInboxRoutes(router, extensionManager, dorkHome, SAFE_EXT_ID, activity);
+  registerExtensionInboxRoutes(router, SAFE_EXT_ID);
   registerExtensionStartWorkRoute(router, extensionManager, SAFE_EXT_ID);
   registerExtensionRoomRoutes(router, extensionManager, SAFE_EXT_ID);
   registerExtensionPrefsRoutes(router, {

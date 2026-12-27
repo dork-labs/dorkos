@@ -952,8 +952,8 @@ contractSuite('workspace, project, git, directory, template, shape and harness g
     expect: {
       status: 400,
       body: validationProblemBody({
-        formErrors: ['Invalid input: expected object, received undefined'],
-        fieldErrors: {},
+        formErrors: [],
+        fieldErrors: { projectPath: ['Invalid input: expected string, received undefined'] },
       }),
     },
   },

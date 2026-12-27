@@ -87,7 +87,9 @@ vi.mock('../../lib/boundary.js', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { createRuntimesRoutes } from '../runtimes.js';
+import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
+import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import configRouter from '../config.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { configGroups } from './config-doors.js';
@@ -99,9 +101,10 @@ let currentPeer = '127.0.0.1';
 // them. The peer is rewritten before the chain sees the request. The Hono chain
 // computes its forwarded address with one trusted hop, as `app.ts` sets
 // `trust proxy`, so a forwarded host still cannot stand in for the raw `Host`.
+wireRuntimeSettingsDoors();
 const routes = honoGroupListener([
   ...(await configGroups(configRouter)),
-  { path: '/api/runtimes', routes: createRuntimesRoutes() },
+  capabilityGroup(runtimeReadsDomain),
 ]);
 const server = listeningServer((req, res) => {
   Object.defineProperty(req.socket, 'remoteAddress', { value: currentPeer, configurable: true });

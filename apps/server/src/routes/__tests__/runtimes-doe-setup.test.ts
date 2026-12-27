@@ -34,7 +34,7 @@ import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
 import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 
-// The two reads are capabilities the mount serves (`runtimes.doe_*`, DOR-4978).
+// The setup read and its settings write are capabilities the mount serves (DOR-4978); the key is by hand.
 wireRuntimeSettingsDoors();
 const server = listeningServer(
   honoGroupListener(

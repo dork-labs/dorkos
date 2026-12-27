@@ -21,7 +21,7 @@ import {
   shipDecision,
   type InboxFixture,
 } from '../../services/extensions/inbox/__tests__/inbox-fixture.js';
-import { createExtensionDecisionsRoutes } from '../extension-decisions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { createExtensionsRoutes } from '../extensions.js';
 
 const target = swappableServer();
@@ -59,7 +59,8 @@ beforeEach(async () => {
   }
   target.mount(
     honoGroupListener([
-      { path: '/api/extension-decisions', routes: createExtensionDecisionsRoutes() },
+      // The open decisions and reading saved data are on the capability mount (DOR-4978).
+      { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome: home }) },
       {
         path: '/api/extensions',
         routes: createExtensionsRoutes({ manager, dorkHome: home, getCwd: () => null } as never),
@@ -93,6 +94,21 @@ describe.each([false, true])('a mini app’s decisions and data, login on: %s', 
     expect(kept.status).toBe(200);
     expect(JSON.stringify(kept.body)).toContain(WORDS);
   });
+});
+
+it.each([
+  ['extensions.list_inbox_decisions', {}],
+  ['extensions.get_data', { id: 'flow' }],
+  ['extensions.get_prefs', { id: 'flow' }],
+])('%s is refused by id to a key with own reach too', async (id, input) => {
+  const ask = (headers: Record<string, string>) =>
+    request(target.server).post(`/api/capabilities/${id}/invoke`).set(headers).send(input);
+  const refused = await ask(own);
+  expect(refused.status).toBe(403);
+  expect(JSON.stringify(refused.body)).not.toContain(WORDS);
+  const kept = await ask(all);
+  expect(kept.status).toBe(200);
+  expect(JSON.stringify(kept.body)).toContain(WORDS);
 });
 
 it.each(DOORS)('%s stays open to the person', async (url) => {

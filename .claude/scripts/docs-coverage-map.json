@@ -36,6 +36,7 @@
         "session-link",
         "session-route-loader",
         "session-locations",
+        "session-location-capability",
         "router-plugin"
       ]
     },

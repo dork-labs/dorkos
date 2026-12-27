@@ -22,10 +22,11 @@ import {
 } from '@dorkos/shared/capabilities';
 
 import type { RequestFacts } from '../http/request-facts.js';
+import type { CapabilityRequestFacts } from '../services/core/capabilities/index.js';
 import type { ConfigWriteAuthority } from '../services/core/operator/config-write.js';
 import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
-import type { CapabilityRequestFacts } from '../services/core/capabilities/context/request-facts.js';
+import { callerFactsFor } from './capability-caller-facts.js';
 import type { CallerBarCheck } from './capability-person-bars.js';
 import { settingsCallerOf } from './config-caller.js';
 import { requestConfigWriteAuthority } from './config-write-authority.js';
@@ -45,15 +46,16 @@ function clientIdOf(facts: Pick<RequestFacts, 'headers'>): string | undefined {
  * The declared request facts' values for one request, for `context.request`: only the facts the
  * surface declares, and only those the request carried. `configWrite` asks nothing of the
  * request until the handler asks it about a setting, as `PATCH /api/config` asked, and
- * `configCaller` works nothing out until the settings read asks.
+ * `configCaller` works nothing out until the settings read asks. The answers about the caller it
+ * declares (`http.callerFacts`) ride along the same way.
  *
  * @param facts - The real inbound request's facts.
  * @param http - The capability's HTTP surface, if it has one.
  */
 export function requestFactValues(
   facts: RequestFacts,
-  http: Pick<HttpSurface, 'requestFacts'> | undefined
-): Pick<CapabilityRequestFacts, 'clientId' | 'configWrite' | 'configCaller'> {
+  http: Pick<HttpSurface, 'requestFacts' | 'callerFacts'> | undefined
+): Pick<CapabilityRequestFacts, 'clientId' | 'configWrite' | 'configCaller' | 'callerFacts'> {
   const declared = http?.requestFacts ?? [];
   const clientId = declared.includes('clientId') ? clientIdOf(facts) : undefined;
   const configWrite: ConfigWriteAuthority | undefined = declared.includes('configWrite')
@@ -61,7 +63,9 @@ export function requestFactValues(
         refuseOperatorOnly: (paths) => requestConfigWriteAuthority(facts).refuseOperatorOnly(paths),
       }
     : undefined;
+  const callerFacts = callerFactsFor(facts, http);
   return {
+    ...(callerFacts ? { callerFacts } : {}),
     ...(clientId === undefined ? {} : { clientId }),
     ...(configWrite ? { configWrite } : {}),
     ...(declared.includes('configCaller') ? { configCaller: () => settingsCallerOf(facts) } : {}),

@@ -31,20 +31,11 @@ import {
   trustedCaller,
   type AuthorizeDecision,
 } from '../../services/core/capabilities/index.js';
-import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
 import { readCallerAuthority } from '../../lib/caller-authority.js';
 import { problem } from '@dorkos/http-kit';
 import { gateResponse } from '../capability-refusals.js';
-import { isAtThisComputer, personSessionRequired } from '../../services/core/auth/gate-policy.js';
-import { notePersonSessionMissing } from '../../lib/person-without-session.js';
-import { presentsAgentIdentity } from '../../lib/http/agent-identity-header.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoRequestFacts } from '../../http/request-facts.js';
-import {
-  describeMarketplaceSourceRefusal,
-  marketplaceSourceNeedsApp,
-  type MarketplaceSourceAction,
-} from '../../services/marketplace/sources/source-write-policy.js';
 import type { MarketplaceRouteDeps } from '../marketplace.js';
 import { InstallRequestBodySchema, type UpdateRefusal } from './shared.js';
 
@@ -220,58 +211,6 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
   };
 
   /**
-   * Refuse a package-source write unless the caller is the operator (DOR-502).
-   *
-   * This is NOT the tier gate above and deliberately not shaped like it: there is
-   * no approval a caller could come back with, because there is no capability and
-   * no card. Changing which feeds this install fetches code from is the person's,
-   * the same way `CONFIG_WRITE_POLICY` makes the hosts DorkOS reaches the person's.
-   * The full reasoning, including why the `PATCH /api/config` cookie bar is not
-   * copied here, lives in `services/marketplace/sources/source-write-policy.ts`.
-   *
-   * ## Why this reads the resolver directly instead of asking for a marker
-   *
-   * It used to call `trustedCaller` and throw the marker away, using it as a
-   * boolean. That stopped being the same question when DOR-474 put a cookie
-   * requirement inside `trustedCaller`: a marker now means "may act without an
-   * approval", and under login only a session cookie earns one. This route wants
-   * the OTHER thing — the agent bar, which refuses anything naming itself an agent
-   * or holding an approval token, and accepts the person's API key from their own
-   * terminal. `dorkos marketplace add|remove` has no cookie to present and no
-   * approval card to fall back to, so demanding one here is a lockout rather than
-   * a hardening (DOR-502). Reading `resolveDecisionAuthority` says exactly that,
-   * and cannot silently inherit a tightening aimed at a different question.
-   *
-   * @param c - The request, for the caller's facts and the answer.
-   * @param action - Which write was attempted, for the refusal wording.
-   * @returns The sent `403` response when refused, otherwise `undefined`. Callers
-   *   must `return` a truthy result so the effect below never runs.
-   */
-  const refuseUntrustedSourceWrite = (
-    c: MarketplaceContext,
-    action: MarketplaceSourceAction
-  ): Response | undefined => {
-    const facts = honoRequestFacts(c);
-    // A key is a program, never the person (DOR-3330): once an owner exists,
-    // only their session changes a source, and anything else is told where.
-    const namesAMachine =
-      presentsAgentIdentity(facts) || facts.headers[APPROVAL_TOKEN_HEADER] !== undefined;
-    if (!namesAMachine && facts.user?.credential !== 'cookie' && personSessionRequired(facts)) {
-      if (!facts.user) notePersonSessionMissing(facts);
-      return problem(c, 'person_only', { detail: marketplaceSourceNeedsApp(action) });
-    }
-    if (resolveDecisionAuthority(readCallerAuthority(facts)).allowed) {
-      // A person; package sources are a front-door setting, so they change only
-      // at this computer (DOR-2969). With no owner yet, locality alone.
-      if (isAtThisComputer(facts)) return undefined;
-      return problem(c, 'operator_only', {
-        detail: 'Change where packages come from on the computer DorkOS runs on.',
-      });
-    }
-    return problem(c, 'operator_only', { detail: describeMarketplaceSourceRefusal(action) });
-  };
-
-  /**
    * Preview an agent's install and ask a person with the card
    * `marketplace_install` raises, bound to the package, what it runs and its
    * staged files, and saying who asked, the version and where it comes from:
@@ -430,7 +369,6 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
     confineProjectPath,
     updateDeps,
     batchNeedsApproval,
-    refuseUntrustedSourceWrite,
     askAboutAgentInstall,
     askAboutUpdates,
   };

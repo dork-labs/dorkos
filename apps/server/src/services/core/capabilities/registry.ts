@@ -39,7 +39,7 @@ import type {
 } from './capability-definition.js';
 import { CapabilityGateRefusal } from './tier-enforcement.js';
 import { assertCallerProofs } from './trusted-caller.js';
-import { personReadsPastArea } from './context/person-read.js';
+import { ownerSkips, personReadsPastArea } from './context/person-read.js';
 import { callerBarContext } from './context/owner-authority.js';
 import { agentScope, surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
@@ -685,7 +685,7 @@ export function composeRegistry(
         // person Blocked for agents, and only that (DOR-4978, `personReadsPastArea`).
         const personRead = personReadsPastArea(capability, supplied, resolved);
         if (personRead) invocationContext.personRead = 'rest-proof';
-        const areaPermission = personRead ? null : resolved;
+        const areaPermission = personRead || ownerSkips(id, supplied, resolved) ? null : resolved;
         // Arguments that reach an action of their own are decided as it, exactly
         // where the hand-registered gate asks (DOR-3703), and what would change,
         // read from what is there now, for the card and the approval's binding

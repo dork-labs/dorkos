@@ -636,8 +636,7 @@ export type HarnessSyncResponse = z.infer<typeof HarnessSyncResponseSchema>;
  * `isAbsolute` refinement** — the same split, for the same reason: this module
  * is what the CLIENT imports, `isAbsolute` is `node:path` and its answer is
  * platform-dependent, and a regex reimplementation in a browser-safe module
- * would be a second, wrong copy. `routes/harness.ts` bolts the rule on beside
- * the other two.
+ * would be a second, wrong copy. `harness-write-capabilities.ts` bolts the rule on.
  */
 export const HarnessAdoptBodySchema = z.object({
   projectPath: z

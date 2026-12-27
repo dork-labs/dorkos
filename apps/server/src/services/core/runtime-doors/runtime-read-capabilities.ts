@@ -54,6 +54,8 @@ import {
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 import { signinCapabilities } from './signin-capabilities.js';
+import { runtimeSetupReadCapabilities } from './runtime-setup/runtime-setup-reads.js';
+import { runtimeSetupWriteCapabilities } from './runtime-setup/runtime-setup-writes.js';
 import { accountRuleCapabilities } from './account-rules/account-rule-capabilities.js';
 import { keepCreditsOutOfProjectCapability } from './account-rules/project-credits-capability.js';
 
@@ -295,8 +297,8 @@ const doeModelSetupCapability = defineCapability({
 });
 
 /**
- * The app's runtime setup reads, the person's Claude sign-in list
- * (`signin-capabilities.ts`), keeping credits out of a chat's project
+ * The app's runtime setup reads, the ones anyone at this computer may make and the person's setup
+ * writes (`runtime-setup/`), the person's Claude sign-in list (`signin-capabilities.ts`), keeping credits out of a chat's project
  * (`account-rules/project-credits-capability.ts`), and which Claude accounts work in which
  * projects (`account-rules/account-rule-capabilities.ts`); on every server.
  */
@@ -309,6 +311,8 @@ export const runtimeReadsDomain: CapabilityDomain = {
     runtimeKeyStatusCapability,
     openCodeKeySetupCapability,
     doeModelSetupCapability,
+    ...runtimeSetupReadCapabilities,
+    ...runtimeSetupWriteCapabilities,
     ...signinCapabilities,
     ...accountRuleCapabilities,
     keepCreditsOutOfProjectCapability,

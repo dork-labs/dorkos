@@ -22,7 +22,7 @@ export function createInstructionsMethods(baseUrl: string) {
       query: Partial<InstructionsQuery>
     ): Promise<InstructionsView> {
       // What was not chosen stays out of the query, as it always has.
-      return (await api.call('agentInstructions.get', {
+      return (await api.call('instructions.view_template', {
         query: { runtime: query.runtime, place: query.place, level: query.level },
       })) as InstructionsView;
     },
@@ -31,7 +31,7 @@ export function createInstructionsMethods(baseUrl: string) {
       agentId: string,
       query: Partial<InstructionsQuery>
     ): Promise<InstructionsView> {
-      return (await api.call('agents.getInstructions', {
+      return (await api.call('instructions.view_agent', {
         path: { agentId },
         query: { runtime: query.runtime, place: query.place, level: query.level },
       })) as InstructionsView;

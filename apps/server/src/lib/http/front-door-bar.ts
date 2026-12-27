@@ -2,9 +2,11 @@
  * The `front-door` caller bar (`http.callerBar: 'front-door'`, DOR-4978): the owner-only front
  * door, for one declared subject (`http.frontDoorSubject`).
  *
- * Each subject is the one refusal function its hand routes run, kept here so the bar and the
- * routes that stay by hand call the same code: the same order, status, code and sentence for
- * every caller, ending in `refuseFrontDoorChange` (`lib/caller-authority.ts`). Nothing is chosen
+ * Each subject is one refusal function: its hand routes' order, status, code and sentence for
+ * every caller. A hand route that has not moved yet keeps its own copy of that order, and
+ * `routes/__tests__/front-door-subjects.test.ts` holds the two together. Every function ends in
+ * `refuseFrontDoorChange` (`lib/caller-authority.ts`), `sign-in checks` with a session asked for
+ * after it. Nothing is chosen
  * from the request or the input; a subject not on the closed list (`FRONT_DOOR_SUBJECTS`) does
  * not compose.
  *
@@ -14,7 +16,11 @@
  *
  * @module lib/http/front-door-bar
  */
-import type { FrontDoorSubject } from '@dorkos/shared/capabilities';
+import type {
+  AccountOwnerCopy,
+  FrontDoorSubject,
+  PersonBarCopy,
+} from '@dorkos/shared/capabilities';
 import type { Problem } from '@dorkos/shared/problem';
 import { problemBody, type ProblemStatus } from '@dorkos/http-kit';
 import type { RequestFacts } from '../../http/request-facts.js';
@@ -24,7 +30,8 @@ import {
   requireOperatorCookieUnderLogin,
 } from '../caller-authority.js';
 import { logger } from '../logger.js';
-import { assessPerson, type PersonBarCopy } from './person-bar.js';
+import { assessAccountOwner } from './account-owner-bar.js';
+import { assessPerson } from './person-bar.js';
 import { trustedCaller } from '../../services/core/capabilities/trusted-caller.js';
 import { OPERATOR_ONLY_CONFIG_ERROR } from '../../services/core/operator/config-write-policy.js';
 import { isAtThisComputer, isOnEncryptedConnection } from '../../services/core/auth/gate-policy.js';
@@ -72,34 +79,83 @@ function refuseAtTheFrontDoor(facts: RequestFacts, subject: FrontDoorSubject): P
   return refusal ? problemBody('operator_only', { detail: refusal.error }) : undefined;
 }
 
-/** What an agent, another site or a signed-out caller is told about the trusted sources. */
-const TRUST_BAR = {
-  code: 'person_only',
-  subject: 'which code sources DorkOS trusts',
-  agent: 'Nothing changed. Only a person trusts a source, in the app.',
-} as const satisfies PersonBarCopy;
-
 /**
- * The two bars a change to the trusted code sources clears (once
- * `routes/extensions-trusted-sources.ts`), in this order: the person bar every mini app write
- * runs, then the front-door check, since a trusted source is a package source setting.
+ * Opening the person's own tunnel (`PUT /api/tunnel`): the cookie bar under login, the
+ * trusted-caller bar, then the front door. It has no connection bar of its own, so a caller
+ * elsewhere hears the front door's sentence, unlike {@link refuseRemoteAccessChange}.
  *
  * @param facts - The real inbound request's facts.
  * @returns The refusal's problem, or `undefined` when the caller may go on.
  */
-function refuseTrustedSourceChange(facts: RequestFacts): Problem | undefined {
-  return (
-    assessPerson(facts, TRUST_BAR)?.body ??
-    refuseAtTheFrontDoor(facts, 'which sources DorkOS trusts')
-  );
+function refuseOwnTunnelStart(facts: RequestFacts): Problem | undefined {
+  const cookieRefusal = requireOperatorCookieUnderLogin(facts, 'Remote Access');
+  if (cookieRefusal) return problemBody('person_only', { detail: `${cookieRefusal.error}.` });
+  if (!trustedCaller(readCallerAuthority(facts))) {
+    logger.warn('[Tunnel] Blocked start — an agent may not publish this machine');
+    return problemBody('person_only', { detail: `${OPERATOR_ONLY_CONFIG_ERROR}.` });
+  }
+  return refuseAtTheFrontDoor(facts, 'remote access');
 }
 
-/** Each subject's one refusal function, shared with the hand routes that stay. */
+/** What the person bar says about a trusted code source (`routes/extensions-trusted-sources.ts`). */
+const TRUST_BAR: PersonBarCopy = {
+  code: 'person_only',
+  subject: 'which code sources DorkOS trusts',
+  agent: 'Nothing changed. Only a person trusts a source, in the app.',
+};
+
+/** What the owner bar says about unlinking the DorkOS account (`routes/cloud.ts`). */
+const UNLINK_COPY: AccountOwnerCopy = {
+  personOnly: 'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
+  ownerOnly: 'Only the owner of this DorkOS can unlink this computer from its DorkOS account.',
+};
+
+/** What the owner bar says about the DorkOS model setup (`routes/runtimes-doe-setup.ts`). */
+const MODEL_COPY: AccountOwnerCopy = {
+  personOnly: 'Only the owner can change model settings.',
+  ownerOnly: 'Only the owner can change model settings.',
+};
+
+/** Refuse a caller that is not at this computer, in the route's own sentence. */
+function refuseElsewhere(facts: RequestFacts, detail: string): Problem | undefined {
+  return isAtThisComputer(facts) ? undefined : problemBody('operator_only', { detail });
+}
+
+/**
+ * Reading the owner's sign-in checks (`GET /api/owner-factors`): the front door, then a signed-in
+ * session, whose id the answer needs. Past the front door a signed-in caller is this install's
+ * owner, so the session is all that is left to ask for.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+function refuseSignInChecks(facts: RequestFacts): Problem | undefined {
+  const refused = refuseAtTheFrontDoor(facts, 'sign-in checks');
+  if (refused) return refused;
+  if (facts.user?.sessionId) return undefined;
+  return problemBody('owner_only', { detail: 'Sign in to change sign-in checks.' });
+}
+
+/** Each subject's one refusal function. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
   'MCP servers for every agent': (facts) =>
     refuseAtTheFrontDoor(facts, 'MCP servers for every agent'),
-  'which sources DorkOS trusts': refuseTrustedSourceChange,
+  'your own tunnel': refuseOwnTunnelStart,
+  'which sources DorkOS trusts': (facts) =>
+    assessPerson(facts, TRUST_BAR)?.body ??
+    refuseAtTheFrontDoor(facts, 'which sources DorkOS trusts'),
+  'the DorkOS account link': (facts) =>
+    assessAccountOwner(facts, UNLINK_COPY) ??
+    refuseAtTheFrontDoor(facts, 'the DorkOS account link'),
+  'sign-in checks': refuseSignInChecks,
+  "a runtime's sign-in": (facts) =>
+    refuseElsewhere(facts, 'Runtime connect actions are only available on this computer.') ??
+    refuseAtTheFrontDoor(facts, "a runtime's sign-in"),
+  'model settings': (facts) =>
+    refuseElsewhere(facts, 'Model setup is only available on this computer.') ??
+    assessAccountOwner(facts, MODEL_COPY) ??
+    refuseAtTheFrontDoor(facts, 'model settings'),
 };
 
 /**

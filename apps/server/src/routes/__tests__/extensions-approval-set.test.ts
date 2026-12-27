@@ -5,7 +5,6 @@
  * Activity entry, written as it was allowed.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
 
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: (key: string) => (key === 'auth' ? { enabled: false } : {}) },
@@ -48,20 +47,17 @@ import {
 } from './approval-confirmation-driver.js';
 import { setTestOwner } from './test-owner.js';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { approveExtensionSet } from '../../services/extensions/groups/extension-approval-set.js';
+import { NETWORK_ACTION_REFUSAL } from '../../services/core/auth/sessions/network-level.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { registerExtensionApprovalSetRoutes } from '../extensions-approval-set.js';
-import type { PersonBarCopy } from '../../lib/http/person-bar.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
 const target = swappableServer();
 
-const BAR: PersonBarCopy = {
-  code: 'person_only',
-  subject: 'extensions',
-  agent: 'refused',
-};
+/** `extensions.approve_set` on the capability mount (DOR-4978), over a manager with no records. */
+const doors = (activity?: NonNullable<Parameters<typeof extensionDoorRoutes>[1]>['activity']) =>
+  extensionDoorRoutes({ get: () => null } as never, activity ? { activity } : {});
 
 const BODY = {
   plugin: 'marketing',
@@ -78,14 +74,11 @@ const BODY = {
 
 describe('POST /api/extensions/approve-set, part-way', () => {
   function mountDesk(emit: ReturnType<typeof vi.fn>, user?: { userId: string; sessionId: string }) {
-    const routes = new Hono<ApiEnv>();
-    registerExtensionApprovalSetRoutes(routes, { get: () => null } as never, BAR, {
-      emit,
-    } as never);
+    const routes = doors({ emit } as never);
     target.mount(
       honoGroupListener(
         [
-          { path: '/api/extensions', routes },
+          { path: '/', routes },
           { path: '/api/step-up', routes: approvalConfirmationRoutes('http://localhost:7777') },
         ],
         {
@@ -128,11 +121,10 @@ describe('POST /api/extensions/approve-set, part-way', () => {
   });
   it('tells a network "Allow all" of two to answer at the computer, applying nothing', async () => {
     vi.mocked(approveExtensionSet).mockClear();
-    const routes = new Hono<ApiEnv>();
-    registerExtensionApprovalSetRoutes(routes, { get: () => null } as never, BAR);
+    const routes = doors();
     target.mount(
       honoGroupListener(
-        { path: '/api/extensions', routes },
+        { path: '/', routes },
         {
           before: async (c, next) => {
             markIngress(c.env.incoming, 'lan');
@@ -155,7 +147,8 @@ describe('POST /api/extensions/approve-set, part-way', () => {
     expect(response.headers['content-type']).toBe('application/problem+json');
     expect(response.body).toMatchObject({
       code: 'not_from_network',
-      detail: 'Answer at your computer or over Remote Access.',
+      // The mount's own sentence. On the full server the path's network list answers before it.
+      detail: NETWORK_ACTION_REFUSAL,
     });
     expect(approveExtensionSet).not.toHaveBeenCalled();
   });
@@ -164,12 +157,11 @@ describe('POST /api/extensions/approve-set, part-way', () => {
     'holds a one-member set from %s until the person confirms',
     async (via) => {
       vi.mocked(approveExtensionSet).mockClear();
-      const routes = new Hono<ApiEnv>();
-      registerExtensionApprovalSetRoutes(routes, { get: () => null } as never, BAR);
+      const routes = doors();
       target.mount(
         honoGroupListener(
           [
-            { path: '/api/extensions', routes },
+            { path: '/', routes },
             { path: '/api/step-up', routes: approvalConfirmationRoutes('http://localhost:7777') },
           ],
           {
@@ -203,13 +195,29 @@ describe('POST /api/extensions/approve-set, part-way', () => {
     }
   );
 
+  it('by id, refuses an agent and holds a person, as the path does', async () => {
+    vi.mocked(approveExtensionSet).mockClear();
+    mountDesk(vi.fn(), { userId: 'owner', sessionId: 'desk' });
+    setTestOwner('owner');
+    const byId = () =>
+      request(target.server).post('/api/capabilities/extensions.approve_set/invoke');
+    try {
+      const agent = await byId().set('x-dorkos-agent', 'made-up-agent').send(BODY);
+      expect(agent.status).toBe(403);
+      expect(agent.body.code).toBe('person_only');
+      expect((await byId().send(BODY)).status).toBe(428);
+      expect(approveExtensionSet).not.toHaveBeenCalled();
+    } finally {
+      setTestOwner(null);
+    }
+  });
+
   it('refuses a remote multi-member batch before any member is applied', async () => {
     vi.mocked(approveExtensionSet).mockClear();
-    const routes = new Hono<ApiEnv>();
-    registerExtensionApprovalSetRoutes(routes, { get: () => null } as never, BAR);
+    const routes = doors();
     target.mount(
       honoGroupListener(
-        { path: '/api/extensions', routes },
+        { path: '/', routes },
         {
           before: async (c, next) => {
             markIngress(c.env.incoming, 'own-tunnel');

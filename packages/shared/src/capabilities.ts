@@ -27,6 +27,7 @@ import type {
   LocalBrowserPersonOnly,
   PersonBarCopy,
 } from './capability-caller-bars.js';
+import type { HttpAnswerSurface, HttpSuccessStatus } from './capability-http-answers.js';
 import type { HttpExperiment } from './capability-experiments.js';
 import type { HttpRequestFact } from './capability-request-facts.js';
 
@@ -178,9 +179,6 @@ export interface CliSurface {
   subcommand?: string;
 }
 
-/** The success statuses a capability's HTTP route may answer with. */
-export type HttpSuccessStatus = 200 | 201 | 202 | 204;
-
 /**
  * Who may call a capability. `person` means only a person: an agent caller is
  * refused with `person_only` before the handler runs, inside
@@ -222,6 +220,7 @@ export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
 
 export * from './capability-caller-bars.js';
 export * from './capability-experiments.js';
+export * from './capability-http-answers.js';
 export * from './capability-request-facts.js';
 
 /**
@@ -265,7 +264,7 @@ export type HttpPrecheck =
  * (see {@link HttpSurface.query}) and, for `post`/`put`/`patch` (and a `delete` that declares
  * {@link HttpSurface.deleteBody}), the JSON body.
  */
-export interface HttpSurface {
+export interface HttpSurface extends HttpAnswerSurface {
   /** HTTP method for the route. */
   method: HttpMethod;
   /**
@@ -330,6 +329,7 @@ export interface HttpSurface {
    *   person's authority: the handler reads only the bar's own pass, `context.personBar`.
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
+   * - `connector-program` (never with an audience): the handler reads `context.connectorProgram`.
    * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
    * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
    *   connection (`personAtThisComputerCopy`).

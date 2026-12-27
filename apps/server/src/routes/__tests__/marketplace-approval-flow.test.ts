@@ -25,7 +25,7 @@ import { TokenConfirmationProvider } from '../../services/marketplace-mcp/confir
 import { createInstallHandler } from '../../services/marketplace-mcp/tool-install.js';
 import type { InstallerLike } from '../../services/marketplace/installer/marketplace-installer.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalGroups } from './approval-groups.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -98,10 +98,7 @@ describe('marketplace install → cockpit approval → retry', () => {
     // Local login off: the DEFAULT posture, and therefore the one this flow has to
     // work in. Who may decide is `resolveDecisionAuthority`; see its module TSDoc.
     server = target.mount(
-      honoGroupListener({
-        path: '/api/approvals',
-        routes: createApprovalsRoutes(approvals, { isLoginEnabled: () => false }),
-      })
+      honoGroupListener(approvalGroups(approvals, { isLoginEnabled: () => false }))
     );
   });
 
@@ -186,22 +183,16 @@ describe('marketplace install → cockpit approval → retry', () => {
     // Same app, but every request now carries a resolved agent identity — what
     // the `X-DorkOS-Agent` middleware attaches for an agent-originated call.
     const agentServer = target.mount(
-      honoGroupListener(
-        {
-          path: '/api/approvals',
-          routes: createApprovalsRoutes(approvals, { isLoginEnabled: () => false }),
+      honoGroupListener(approvalGroups(approvals, { isLoginEnabled: () => false }), {
+        before: async (c, next) => {
+          c.set('agentIdentity', {
+            agentPath: '/Users/dev/agents/dorkbot',
+            displayName: 'DorkBot',
+            createdAt: new Date().toISOString(),
+          });
+          await next();
         },
-        {
-          before: async (c, next) => {
-            c.set('agentIdentity', {
-              agentPath: '/Users/dev/agents/dorkbot',
-              displayName: 'DorkBot',
-              createdAt: new Date().toISOString(),
-            });
-            await next();
-          },
-        }
-      )
+      })
     );
 
     const first = await handler({ name: 'sentry-monitor', marketplace: 'community' });
