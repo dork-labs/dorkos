@@ -64,10 +64,7 @@ export interface ApprovalCardProps {
   approval: PendingApproval;
   /**
    * Called when the receipt is shown: immediately at the desk, after confirmation remotely.
-   *
-   * The buttons are gone by the next render, so whoever owns the surrounding
-   * list uses this to put focus somewhere real — otherwise a keyboard user is
-   * dropped on the body by their own decision.
+   * The buttons go with it, so the list uses this to put focus on the next card.
    */
   onDecided?: (approvalId: string) => void;
   /** Focus the first hook title when a list opens. */
@@ -103,9 +100,7 @@ export interface ApprovalCardProps {
  * ## A remote answer waits for confirmation
  *
  * At the desk, an answer swaps the buttons for a checkmark straight away, holds it
- * long enough to read, and only then lets the card melt out of the list. The
- * card is what confirms the decision, where the decision was made — nothing
- * navigates and no toast is needed to say a normal thing went normally.
+ * long enough to read, and only then lets the card melt out of the list.
  *
  * The swap is optimistic, so it is also reversible: a refusal the server would
  * not accept puts the buttons back rather than leaving a checkmark over a
@@ -258,7 +253,7 @@ function CapabilityApprovalCard({
   const agentLabel = approval.requestedBy ? agentLabelFrom(approval.requestedBy) : 'this agent';
   // A paid run (DOR-4204 spec §4): money on the card, Allow once only.
   const spend = approval.serviceAction?.spend;
-  const spendLineId = useId();
+  const [headingId, spendLineId] = [useId(), useId()];
   // A send that hides a recipient is decline-only too (DOR-4592); it keeps its action's name.
   const heading =
     approval.cannotAllow && !approval.serviceAction
@@ -313,7 +308,10 @@ function CapabilityApprovalCard({
           come after the list rather than beside it (DOR-3070, call 10). */}
       <div
         data-slot="approval-card"
-        className="border-status-warning-border bg-background/60 flex min-w-0 flex-col gap-2 rounded-lg border p-3"
+        role="group"
+        tabIndex={-1}
+        aria-labelledby={headingId}
+        className="focus-ring-inset border-status-warning-border bg-background/60 flex min-w-0 flex-col gap-2 rounded-lg border p-3"
       >
         <div
           className={cn(
@@ -328,6 +326,7 @@ function CapabilityApprovalCard({
               DOR-4355 M4, after "Let someo…" at 390). */}
             <div className="flex min-w-0 flex-wrap items-center gap-2 gap-y-0.5">
               <span
+                id={headingId}
                 className={cn(
                   'text-foreground min-w-0 text-sm font-medium break-words',
                   approval.cannotAllow && 'break-all'
