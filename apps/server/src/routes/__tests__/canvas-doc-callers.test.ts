@@ -51,9 +51,11 @@ import { logger } from '../../lib/logger.js';
 import { env } from '../../env.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 
-// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
-beforeEach(() => everyKeyReachesAll());
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key
+// reaches all chats and has Full autonomy.
+beforeEach(() => everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']));
 afterEach(() => installProgramReach(null));
 
 const HOST = `localhost:${env.DORKOS_PORT}`;

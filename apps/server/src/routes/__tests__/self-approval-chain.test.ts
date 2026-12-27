@@ -37,6 +37,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { PERSON_PROOF_HEADER, PERSON_SESSION_REQUIRED_CODE } from '@dorkos/shared/person-session';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -63,8 +64,8 @@ import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 
 // Keys here are from before the reach, which keep all chats (spec `send-to-an-agent` §8.5,
-// DOR-5325): this file pins each door's own answer to a key.
-beforeEach(() => everyKeyReachesAll());
+// DOR-5325), at Full autonomy: this file pins each door's own answer to a key.
+beforeEach(() => everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']));
 afterEach(() => installProgramReach(null));
 
 const fixtureTarget = swappableServer();
