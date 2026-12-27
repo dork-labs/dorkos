@@ -63,7 +63,7 @@
  * 2. **Observed.** `errorCode` (`AUTH_HEADER_REJECTED` in the binary) **does not
  *    cross the SDK boundary** — absent from the observed objects and from
  *    `McpServerStatus` in `sdk.d.ts`. Detection cannot key on it, and
- *    deliberately keys on nothing the SDK words ({@link mcpAuthEvidenceFrom}).
+ *    deliberately keys on nothing the SDK words (`mcpAuthEvidenceFrom`).
  * 3. **Binary reading only.** That `needs-auth` is the TOKENLESS case, and that
  *    its verdict is cached for 15 minutes. The live run did NOT produce a
  *    `needs-auth`: the tokenless server also came back `failed` (with an empty
@@ -139,7 +139,7 @@
  *   reading behind point 3 said it would do;
  * - **the tokenless refusal now carries words**: `Dynamic Client Registration
  *   rejected (HTTP 401): …` where 0.3.177 recorded an empty string. Nothing here
- *   changes, because {@link mcpAuthEvidenceFrom} keys on the status and never on
+ *   changes, because `mcpAuthEvidenceFrom` keys on the status and never on
  *   the message — but a detector that had keyed on text would read the two
  *   versions differently, which is the whole argument for not keying on text;
  * - the distribution question the 0.3.224 note left open is answered: every
@@ -203,6 +203,7 @@
  * @module services/mesh/mcp-revocation
  */
 import type { Logger } from '@dorkos/shared/logger';
+import type { McpAuthEvidence, McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 
 import { peekProjector } from '../session/index.js';
@@ -219,52 +220,6 @@ import { probeTarget, tokenWasRefused, type McpTargetProbe } from './agent-mcp-t
  */
 type RawSigninRequired = Omit<Extract<SessionEvent, { type: 'mcp_signin_required' }>, 'seq'>;
 type RawSigninResolved = Omit<Extract<SessionEvent, { type: 'mcp_signin_resolved' }>, 'seq'>;
-
-/**
- * What a turn observed: a session, where it ran, and the managed servers whose
- * connection was not healthy during it.
- */
-export interface McpAuthEvidence {
-  /** The session the turn ran in — where the card is drawn. */
-  sessionId: string;
-  /** That session's working directory, which is the agent's workspace. */
-  cwd: string;
-  /** The servers worth LOOKING at, by name. Never a verdict; see the module doc. */
-  serverNames: string[];
-}
-
-/**
- * The port a runtime calls when a turn saw a managed server fail to connect.
- * Injected at boot so no runtime holds an opinion about OAuth, and absent in
- * tests that only care about turns.
- */
-export type McpAuthEvidencePort = (evidence: McpAuthEvidence) => void;
-
-/**
- * The servers in a turn's MCP status snapshot worth investigating — every one
- * that did not come up healthy.
- *
- * Deliberately coarse, and deliberately independent of anything the SDK words.
- * `failed` is what a bearer-carrying server reports when its token is refused,
- * and also what it reports when the host is down; `needs-auth` is the tokenless
- * refusal. Neither is trusted here, because neither can be: the reason is carried
- * in a prose `error` string and an `errorCode` the SDK does not surface at all
- * (both established empirically — see the module doc). Telling them apart is the
- * probe's job, so this only has to be a net wide enough to catch the real case.
- *
- * `pending` and `disabled` are excluded and are not near-misses: `pending` means
- * the snapshot was taken before that server finished connecting, and `disabled`
- * means nobody asked it to.
- *
- * @param servers - The runtime's per-turn status entries.
- */
-export function mcpAuthEvidenceFrom(
-  servers: ReadonlyArray<{ name: string; status?: string }>
-): string[] {
-  return servers
-    .filter((server) => server.status === 'failed' || server.status === 'needs-auth')
-    .map((server) => server.name);
-}
 
 /** The OAuth engine, narrowed to what a revocation needs. Satisfied by `AgentMcpOAuthService`. */
 export interface McpRevocationOAuthPort {

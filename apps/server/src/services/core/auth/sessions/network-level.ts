@@ -362,8 +362,8 @@ export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [
     // DorkOS Publish key (DOR-4841): a preview, a publish and a new version, and the
     // key set or removed, happen where the owner is. So does sharing a page by password or
     // by its link, adding someone to its list, or making a new password, which lets new people in.
-    // A take-down and stopping sharing only
-    // narrow who can open a page, so they follow the usual rule (Security, PS5 item 3).
+    // A take-down and stopping sharing
+    // let nobody new in, so they follow the usual rule (Security, PS5 item 3).
     surface: 'publishing',
     methods: 'writes',
     pattern:

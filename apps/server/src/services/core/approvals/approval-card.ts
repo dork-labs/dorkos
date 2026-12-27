@@ -19,7 +19,7 @@ import { withMarketplaceSummary, withServiceAction } from './approval-storable.j
 import { withAskLess, withMarkReason, type MarkOffersNow } from './model/stored-mark-reason.js';
 import { extensionSourcePhrase } from './approval-summary.js';
 import { approvalStepUpHash } from './model/approval-step-up-binding.js';
-import { requestCodeForHash } from '../request-code/request-code.js';
+import { requestCodeForHash } from '@dorkos/shared/approval-text';
 
 /** A stored approval row, as Drizzle infers it. */
 export type ApprovalRow = typeof approvals.$inferSelect;

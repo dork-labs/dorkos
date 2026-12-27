@@ -149,6 +149,9 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
     spaceTurns: {
       lastTurnLevel: () => undefined,
       chatRunsAtFull: () => false,
+      recordFullAction: nothing,
+      recordBrowserMarkRefusal: nothing,
+      noteNonBeatMessage: nothing,
       noteTurnWords: nothing,
       ownersCleanSend: { note: nothing, forget: nothing },
       ceilingForCarryOn: () => ({ permissionCeiling: 'runtime-default' }),

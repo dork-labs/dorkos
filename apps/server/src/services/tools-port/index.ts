@@ -59,7 +59,6 @@ import {
 export type {
   BackgroundCalls,
   InProcessCaller,
-  LoopbackCaller,
   SourceTool,
   ToolSource,
   RunReads,

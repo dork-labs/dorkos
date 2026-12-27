@@ -52,7 +52,10 @@ import type { AuditActorContext } from '../services/record/audit/audit-context.j
 import { runWithAuditActor } from '../services/record/audit/audit-context.js';
 import { decideSessionGate, authRequiredBody } from '../services/core/auth/session-gate.js';
 import { noteGateAdmitted } from '../services/core/remote/ingress-mark.js';
-import { resolveAgentIdentityFromHeaders } from '../middleware/agent-identity.js';
+import {
+  resolveAgentIdentityFromHeaders,
+  resolveAgentToken,
+} from '../middleware/agent-identity.js';
 import { auditActorForRequest } from '../middleware/audit-actor.js';
 import { auditFallbackFor } from '../middleware/audit-request-fallback.js';
 import { errorReply, logRequestError } from '../middleware/error-handler.js';
@@ -249,7 +252,8 @@ export function createApiApp(options: ApiChainOptions): Hono<ApiEnv> {
       c.req.method,
       c.req.path,
       { ...facts, rawHeaders: c.env.incoming.rawHeaders },
-      access
+      access,
+      resolveAgentToken
     );
     if (!decision.allowed) {
       // An agent computer's hub-owned write is `403 forbidden`. The 401 keeps the

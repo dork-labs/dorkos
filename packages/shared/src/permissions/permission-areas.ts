@@ -93,7 +93,7 @@ export const PERMISSION_AREAS: readonly PermissionArea[] = Object.freeze([
   {
     id: 'pages',
     label: 'Published pages',
-    description: 'Publish pages and save new versions of them',
+    description: 'Publish pages, save new versions and take them down',
     floor: false,
     kind: 'state',
   },

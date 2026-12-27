@@ -7,7 +7,7 @@
  * to survive one. So does the record that each once-per-install Trusted step
  * already ran: a step that ran twice would loosen something a person narrowed.
  *
- * @module services/core/safe-defaults/trusted-carryovers
+ * @module services/core/config/protected/trusted-carryovers
  */
 import type { ProtectiveCarryover } from './protected-state.js';
 

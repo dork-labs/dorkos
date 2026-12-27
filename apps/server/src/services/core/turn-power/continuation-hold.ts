@@ -42,7 +42,7 @@ import {
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import { env } from '../../../env.js';
-import { mergedSender } from './chat-row/merged-holds.js';
+import { mergedSender } from '@dorkos/shared/merged-holds';
 
 let db: Db | undefined;
 

@@ -48,6 +48,11 @@ import {
   type DisclosedEffects,
 } from '../marketplace/preview/disclosed-effects.js';
 import { disclosesAnything } from '@dorkos/shared/marketplace-schemas';
+import type {
+  ConfirmationProvider as SharedConfirmationProvider,
+  ConfirmationResult,
+  WorkspaceDisclosure,
+} from '@dorkos/shared/confirmation';
 import type { TemplateSettingsFile } from '@dorkos/shared/tree-disclosures';
 import { logger } from '../../lib/logger.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
@@ -67,33 +72,6 @@ export type ConfirmationOperation =
   | 'create-package'
   | 'create-agent-from-template'
   | 'create-workspace';
-
-/**
- * Result of a confirmation request, discriminated by `status`.
- *
- * - `approved` — the user consented; the caller may proceed.
- * - `declined` — the user refused; `reason` is an optional human-readable note.
- * - `pending` — the request is awaiting out-of-band approval; the caller must
- *   re-resolve the returned `token` later. `approvalId` names the card that is
- *   waiting, so the agent can take it back with `withdraw_approval_request` once
- *   it no longer needs it (DOR-4965). `reason` is set only when this pending
- *   result REPLACED an approval that no longer covered the action — a stale token
- *   the provider re-asked for rather than honoring — so the caller can say why a
- *   second card appeared.
- */
-export type ConfirmationResult =
-  | {
-      status: 'approved';
-      /** The signed-in account that said yes on the card, when login is on. */
-      decidedByUserId?: string;
-    }
-  | {
-      status: 'declined';
-      reason?: string;
-      /** `person` when a person said no; absent when DorkOS refused before anyone decided. */
-      by?: 'person';
-    }
-  | { status: 'pending'; token: string; approvalId: string; reason?: string };
 
 /**
  * The line every `requires_confirmation` answer ends with, so an agent knows
@@ -198,21 +176,10 @@ export interface ConfirmationRequest {
     settings?: readonly TemplateSettingsFile[];
   };
   /**
-   * Create-workspace only (DOR-2335): what a new workspace brings. `source`,
-   * `provider`, `links` and `hooks` (the `workspace.json` commands that run
-   * from DorkOS itself) are bound; `disclosed` is bound like an install's; a
-   * clone's `findings` and `settings` are shown in full and bound through
-   * {@link contentHash}. `projectPath` carries the folder it lands in.
+   * Create-workspace only (DOR-2335): what a new workspace brings.
+   * `projectPath` carries the folder it lands in.
    */
-  workspaceDisclosure?: {
-    source: string;
-    provider: string;
-    disclosed: DisclosedEffects | null;
-    findings: readonly string[];
-    settings: readonly TemplateSettingsFile[];
-    links: readonly { path: string; target: string }[];
-    hooks: { after_create: readonly string[]; before_remove: readonly string[] };
-  };
+  workspaceDisclosure?: WorkspaceDisclosure;
   /**
    * Opaque label for the agent that asked, shown on the approval card so an
    * operator can see WHO wants this. Not part of the effect, so deliberately not
@@ -259,50 +226,8 @@ export interface MarketplaceConfirmationContext {
   preApproved?: boolean;
 }
 
-/**
- * Generic confirmation provider that gates marketplace mutation tools. Each
- * concrete implementation chooses how the user actually consents — a
- * synchronous UI prompt, or an out-of-band token. Every one of them asks
- * someone; none of them is a way to not ask.
- */
-export interface ConfirmationProvider {
-  /**
-   * Request user confirmation for an install/uninstall/create-package
-   * operation. Implementations may surface a prompt synchronously (in-app UI)
-   * or return a token for out-of-band approval (external MCP clients).
-   *
-   * @param req - The confirmation request payload.
-   */
-  requestInstallConfirmation(req: ConfirmationRequest): Promise<ConfirmationResult>;
-
-  /**
-   * Look up a previously issued confirmation token. Used when an external MCP
-   * client re-calls `marketplace_install` after the user approved out-of-band.
-   *
-   * The caller must restate what it is about to do: an approval is bound to one
-   * exact action, so a token granted for installing A does not license installing
-   * B — nor the same package with a different marketplace, project, or purge
-   * flag, nor a package that now declares different shell commands or scheduled
-   * jobs than the preview the person read (DOR-647).
-   *
-   * @param token - The token previously returned via `pending`.
-   * @param req - The operation the caller is about to run. Must describe the same
-   *   action the token was issued for, field for field, INCLUDING a freshly built
-   *   preview — the whole point is that a stale one cannot pass unnoticed.
-   */
-  resolveToken(token: string, req: ConfirmationRequest): Promise<ConfirmationResult>;
-
-  /**
-   * A fresh token for the open card of exactly this request, when one is open
-   * (DOR-2335): for a requester that lost its token (a server restart) and
-   * would otherwise raise a second card for the same action. Optional: a
-   * provider without it always raises a new card.
-   *
-   * @param req - The request the card was raised for, field for field.
-   * @returns A token to resolve, or `undefined` when no card is open.
-   */
-  reopen?(req: ConfirmationRequest): Promise<string | undefined>;
-}
+/** The provider as the marketplace tools use it: every operation, each bound in full. */
+export type ConfirmationProvider = SharedConfirmationProvider<ConfirmationRequest>;
 
 /** The id a template-creation card is raised under (DOR-2325). */
 export const TEMPLATE_CREATION_CAPABILITY_ID = 'agents.create_from_template';
@@ -358,9 +283,7 @@ export function describeWorkspaceCreationCapability(
  * Whether a workspace card is about anything that runs on its own: settings
  * files, links, skill effects, or hooks.
  */
-function workspaceRunsAnything(
-  ws: NonNullable<ConfirmationRequest['workspaceDisclosure']>
-): boolean {
+function workspaceRunsAnything(ws: WorkspaceDisclosure): boolean {
   return (
     ws.hooks.after_create.length > 0 ||
     ws.hooks.before_remove.length > 0 ||

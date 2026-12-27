@@ -14,7 +14,7 @@
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { ceilingBounds } from '@dorkos/shared/permission-semantics';
 import type { turnRulesOf } from '../../session/turn-port/turn-rules/holder.js';
-import { TurnRulesRefusedError, type SpaceTurns } from './space-turn-port.js';
+import { TurnRulesRefusedError, type SpaceTurns } from '@dorkos/shared/space-turn-port';
 
 /**
  * What a home answers about the turns this computer runs. It has no say in how

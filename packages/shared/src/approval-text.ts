@@ -43,6 +43,12 @@
  * what the card's wire schema parses. The rest of the card-sentence rules are
  * the approvals' own (`services/core/approvals/approval-summary.ts`).
  *
+ * ## The request code
+ *
+ * {@link requestCodeForHash} fingerprints a binding for a person to compare by
+ * eye, and {@link toolApprovalHash} binds a runtime's own approval. Both sides
+ * print the same code. Step-up verification stays in `routes/step-up-guard.ts`.
+ *
  * Node only (`node:crypto`).
  *
  * @module shared/approval-text
@@ -50,6 +56,7 @@
 import { createHash } from 'node:crypto';
 import { APPROVAL_DETAIL_MAX_LENGTH, APPROVAL_SUMMARY_MAX_LENGTH } from './approval-schemas.js';
 import { stableStringify } from './capabilities.js';
+import type { PendingInteractionDTO } from './schemas.js';
 
 /**
  * The MCP tool argument a retry passes its approval token in. A plain string (no I/O, no space
@@ -177,6 +184,57 @@ export function hashApprovalInput(input: unknown): string {
   return createHash('sha256')
     .update(stableStringify(input ?? null), 'utf8')
     .digest('hex');
+}
+
+/** The digits of a request code: no letter or number a person could mistake for another. */
+const REQUEST_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/**
+ * A read-aloud fingerprint of a full server-owned binding hash: twelve base-30
+ * digits from all of it, grouped for comparison. Never a credential: a person
+ * compares it by eye between two screens, and nothing accepts it as proof.
+ * {@link toolApprovalHash} strips the code before it hashes, so a card's code
+ * never feeds the hash it fingerprints.
+ *
+ * @param fullHash - The whole hash, never a prefix.
+ */
+export function requestCodeForHash(fullHash: string): string {
+  const digest = createHash('sha256').update('dorkos.request-code.v1\0').update(fullHash).digest();
+  let value = digest.readBigUInt64BE(0);
+  let code = '';
+  for (let digit = 0; digit < 12; digit++) {
+    code = REQUEST_CODE_ALPHABET[Number(value % 30n)] + code;
+    value /= 30n;
+  }
+  return `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`;
+}
+
+/** The complete tool request a person may approve. */
+export type PendingToolApproval = Extract<PendingInteractionDTO, { type: 'approval' }>;
+
+/** Hash the full disclosure with its stable projector identity; a rename does not change the code. */
+export function toolApprovalHash(streamGeneration: string, approval: PendingToolApproval): string {
+  const {
+    remainingMs: _remaining,
+    timeoutMs: _timeout,
+    parked: _parked,
+    requestCode: _code,
+    ...request
+  } = approval;
+  return hashApprovalInput({ t: 'dorkos.tool-approval.step-up.v1', streamGeneration, request });
+}
+
+/** Add the same display-only code to live and recovered tool approval cards. */
+export function withToolApprovalCode(
+  streamGeneration: string,
+  interaction: PendingInteractionDTO
+): PendingInteractionDTO {
+  return interaction.type === 'approval'
+    ? {
+        ...interaction,
+        requestCode: requestCodeForHash(toolApprovalHash(streamGeneration, interaction)),
+      }
+    : interaction;
 }
 
 /**

@@ -26,7 +26,7 @@ import {
   isNoLooserThan,
   resolveCeilingLevel,
 } from '@dorkos/shared/permission-semantics';
-import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 
 /**
  * Whether a ceiling holds its turn to the runtime's default: it is, or lists,
@@ -57,7 +57,7 @@ export function heldMessageMayJoin(
   requested: Exclude<MessageDisposition, 'queue'>
 ): boolean {
   if (requested !== 'steer') return false;
-  const running = lastTurnLevelOf(sessionKey);
+  const running = spaceTurns().lastTurnLevel(sessionKey);
   if (!running?.outsider) return false;
   try {
     const held = resolveCeilingLevel(runtime.getCapabilities().permissionModes, 'runtime-default');
@@ -106,7 +106,7 @@ export function ceilingMayJoin(
   }
   if (bound.asks === 'never' && bound.reach === 'everything') return true;
   if (requested !== 'steer') return false;
-  const running = lastTurnLevelOf(sessionKey);
+  const running = spaceTurns().lastTurnLevel(sessionKey);
   return running !== undefined && fitsWithin(bound, running);
 }
 
@@ -123,5 +123,5 @@ export function carriedHoldMayJoin(
   sessionKey: string,
   requested: Exclude<MessageDisposition, 'queue'>
 ): boolean {
-  return requested === 'steer' && lastTurnLevelOf(sessionKey)?.outsider === true;
+  return requested === 'steer' && spaceTurns().lastTurnLevel(sessionKey)?.outsider === true;
 }

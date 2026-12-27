@@ -9,12 +9,15 @@
  * - Only a to-do that runs there (`todoRunsInDirectChat`, decided at each turn start) starts its
  *   turn in that chat's own session. Every other to-do keeps a chat of its own, as before.
  * - Every to-do turn names its ceiling (Must 4): the to-do's stored bound, or else its agent's set
- *   level. When neither can be read, the stranger's bound. Never the chat's own mode.
+ *   level, and at most Ask first for an agent with no stop of its own (spec `send-to-an-agent`
+ *   §12.4). When neither can be read, the stranger's bound. Never the chat's own mode.
  *
  * @module services/todos/todo-direct-chat
  */
 import { and, eq, roomEntries, sql, type Db } from '@dorkos/db';
 import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
+import { stricterLevel } from '@dorkos/shared/permission-semantics';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { getDirectChats } from '../rooms/direct-chat/index.js';
 import { getRoomService } from '../rooms/index.js';
 import { launchFacts } from '../core/computer-reads/computer-reads.js';
@@ -37,7 +40,10 @@ export interface TodoDirectChatPort {
   chatFor(agentPath: string, displayName: string): TodoDirectChat | undefined;
   /** Post a to-do's card into a room, once: a second call for the same to-do does nothing. */
   postCardOnce(roomId: string, todoId: string): void;
-  /** An agent's set level as a turn bound, or the stranger's bound when it can't be read. */
+  /**
+   * An agent's set level as a turn bound: Ask first, or its runtime's default when that is
+   * stricter, when it set no stop; the stranger's bound when its level can't be read.
+   */
   agentLevel(agentPath: string, runtimeType: string): Promise<TurnPermissionBound>;
 }
 
@@ -76,11 +82,15 @@ export function todoDirectChatPort(db: Db): TodoDirectChatPort {
     },
     async agentLevel(agentPath, runtimeType) {
       try {
-        // Nothing configured: the runtime's own default decides, as for a new chat.
         // A runtime this computer does not have, or no answer at all, is named
         // too: the turn is held to the runtime's default.
         const facts = await launchFacts({ agent: agentPath, runtime: runtimeType });
-        return facts?.level ?? 'runtime-default';
+        if (!facts?.level) return 'runtime-default';
+        // Nothing configured anywhere: the runtime's own default, and never past
+        // Ask first (spec `send-to-an-agent` §12.4).
+        return facts.stop === null
+          ? stricterLevel(PROGRAM_LEVELS['Ask first'], facts.level)
+          : facts.level;
       } catch (err) {
         logger.warn('[todos] could not read the agent’s level; holding the turn to the default', {
           error: err instanceof Error ? err.message : String(err),

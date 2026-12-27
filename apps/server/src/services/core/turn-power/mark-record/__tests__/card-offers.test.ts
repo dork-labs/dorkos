@@ -198,6 +198,7 @@ beforeEach(() => {
     writeAgent: async (_id, next) => {
       own = next;
     },
+    saveChoice: () => undefined,
     ownerMade: () => ownerMade,
   });
   setTrustedSourcesPort({

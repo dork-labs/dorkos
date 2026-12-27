@@ -26,6 +26,7 @@ import { ActivityService } from '../../../../../services/record/activity/activit
 import type { AuditInput } from '../../../../../services/record/audit/audit-append.js';
 import { ArrivalRecord } from '../../../../../services/core/permissions/arrival-record.js';
 import { PersonSetPermissions } from '../../../../../services/core/permissions/person-set-permissions.js';
+import { chose } from '../../../../../services/core/permissions/person-set/person-set-write.js';
 import { DeclaredReaders } from '../../../../../services/core/turn-power/declared-readers.js';
 import {
   agentIdFoldConflictNotice,
@@ -300,9 +301,14 @@ describe('two entries that disagree (P2)', () => {
     } finally {
       acl.close();
     }
-    // A write for one agent leaves the disputed entry binding the other.
-    new PersonSetPermissions({ file: floor, logger: quiet, defaults }).set(first, undefined);
+    // A write for one agent carries its limit along, and leaves the disputed
+    // entry binding the other.
+    new PersonSetPermissions({ file: floor, logger: quiet, defaults }).apply(
+      first,
+      chose({ filesAndCommands: 'ask' })
+    );
     const after = new PersonSetPermissions({ file: floor, logger: quiet, defaults });
+    expect(after.get(first)).toEqual({ areas: { rooms: 'blocked' }, filesAndCommands: 'ask' });
     expect(after.get(second)).toEqual({ areas: { rooms: 'blocked' } });
   });
 

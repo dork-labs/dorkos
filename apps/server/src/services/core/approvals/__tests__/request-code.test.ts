@@ -1,12 +1,12 @@
 import { requestCodeForHashHex } from '@dork-labs/cloud-api';
 import { describe, expect, it } from 'vitest';
-import { requestCodeForHash } from '../request-code.js';
-import { hashApprovalInput } from '../../approvals/approval-input-hash.js';
 import {
+  hashApprovalInput,
+  requestCodeForHash,
   toolApprovalHash,
   withToolApprovalCode,
   type PendingToolApproval,
-} from '../../approvals/model/tool-approval-binding.js';
+} from '@dorkos/shared/approval-text';
 
 describe('request codes', () => {
   it('is stable for the same full hash', () => {
@@ -51,6 +51,18 @@ describe("a tool approval card's code", () => {
     input: '{"command":"ls"}',
     timeoutMs: 60_000,
   } as unknown as PendingToolApproval;
+
+  // The values come from the code before the binding moved here (C23b): a changed
+  // hash voids every open card's step-up, so it must stay byte for byte the same.
+  it('binds the same bytes it always has, whatever the countdown says', () => {
+    const hash = 'bad8e0b6a815b1c2cbc4971a937f7b0068806659d385ebc8306c304d391d8c3b';
+    expect(toolApprovalHash('gen-1', approval)).toBe(hash);
+    const later = { ...approval, remainingMs: 41_000, parked: true, requestCode: 'AAAA' };
+    expect(toolApprovalHash('gen-1', later as PendingToolApproval)).toBe(hash);
+    expect(withToolApprovalCode('gen-1', approval)).toMatchObject({
+      requestCode: 'YTE8-NP7N-AC85',
+    });
+  });
 
   it('is not part of the hash it fingerprints', () => {
     const withCode = withToolApprovalCode('gen-1', approval);

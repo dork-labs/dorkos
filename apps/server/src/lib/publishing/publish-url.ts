@@ -5,10 +5,11 @@
  * this computer (`localhost`, `127.0.0.1`), where a developer runs the
  * service, and under `DORKOS_TEST_RUNTIME`.
  *
- * It has no imports, so `env.ts` reads it at boot without loading the rest of
- * the publishing service.
+ * WHY IT IS HERE. `env.ts` reads it at boot on both sides of the computer wall
+ * (spec `computer-side-starts-alone`, C23b), so it may not live in the space
+ * side's publishing service. It is pure: no imports, no I/O and no state.
  *
- * @module services/publishing/publish-url
+ * @module lib/publishing/publish-url
  */
 
 /** The hosts plain `http:` may name. */
