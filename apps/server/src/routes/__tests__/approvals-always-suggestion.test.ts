@@ -25,7 +25,7 @@ import {
   listPermissionHistory,
   personWriter,
 } from '../../services/core/permissions/index.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalGroups } from './approval-groups.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -52,12 +52,12 @@ describe('the Always allow suggestion', () => {
       agents: [{ id: 'agent-dorkbot', name: 'dorkbot', projectPath: AGENT_PATH }],
     });
     vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
-    const routes = createApprovalsRoutes(approvals, {
+    const groups = approvalGroups(approvals, {
       activity,
       permissions: world.service,
       isLoginEnabled: () => false,
     });
-    app = target.mount(honoGroupListener({ path: '/api/approvals', routes }));
+    app = target.mount(honoGroupListener(groups));
   });
 
   afterEach(() => {

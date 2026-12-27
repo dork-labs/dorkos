@@ -7,8 +7,8 @@
  * area and no login check; an API key may by its level (`lib/program-reach/key-writes.ts`). A
  * close gated on `canExpose()` once stranded a running tunnel. The central network list still
  * refuses it on the REST path from the network, and the mount refuses it from the network on
- * `/invoke` (it declares no network mode). There is no MCP tool. Opening the tunnel
- * (`PUT /api/tunnel`) stays a hand route: it waits for "Confirm it's you".
+ * `/invoke` (it declares no network mode). There is no MCP tool. Opening the tunnel sits beside
+ * it, behind the front door (`tunnel-open-capability.ts`).
  *
  * It stops the person's OWN tunnel only and saves `tunnel.enabled: false`; DorkOS managed remote
  * access has its own close (`remote-access.close`). A failure is logged with its stack and
@@ -24,6 +24,7 @@ import {
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
 import { refuseFrontDoor } from './front-door-refusals.js';
+import { createTunnelOpen, type OwnTunnelOpenPort } from './tunnel-open-capability.js';
 import { tunnelStatusCapability } from './tunnel-status-capability.js';
 
 /** What turning the tunnel off needs. */
@@ -47,15 +48,17 @@ export function setOwnTunnelCloser(next: OwnTunnelClosePort | undefined): void {
 }
 
 /**
- * The tunnel domain: turning the person's own tunnel off, and reading where it stands
+ * The tunnel domain: turning the person's own tunnel off, and on, and reading where it stands
  * (`tunnel-status-capability.ts`).
  *
  * @param port - How to stop and save it, read on each call: the one the tunnel routes installed
  *   by default. Until one is installed, a call fails as a failed stop does.
- * @returns The domain, served on `DELETE /api/tunnel` and `GET /api/tunnel/status`.
+ * @param opener - How to turn it on; the installed one by default.
+ * @returns The domain, served on `/api/tunnel` and `GET /api/tunnel/status`.
  */
 export function createTunnelDomain(
-  port: () => OwnTunnelClosePort | undefined = () => wired
+  port: () => OwnTunnelClosePort | undefined = () => wired,
+  opener?: () => OwnTunnelOpenPort | undefined
 ): CapabilityDomain {
   const close = defineCapability({
     id: 'tunnel.close_tunnel',
@@ -90,5 +93,8 @@ export function createTunnelDomain(
       }
     },
   });
-  return { name: 'tunnel', capabilities: [close, tunnelStatusCapability] };
+  return {
+    name: 'tunnel',
+    capabilities: [close, createTunnelOpen(opener), tunnelStatusCapability],
+  };
 }

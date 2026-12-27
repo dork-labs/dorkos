@@ -31,20 +31,13 @@ import {
   trustedCaller,
   type AuthorizeDecision,
 } from '../../services/core/capabilities/index.js';
-import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
 import { readCallerAuthority } from '../../lib/caller-authority.js';
-import { problem } from '@dorkos/http-kit';
+import { problem, sendProblem } from '@dorkos/http-kit';
 import { gateResponse } from '../capability-refusals.js';
-import { isAtThisComputer, personSessionRequired } from '../../services/core/auth/gate-policy.js';
-import { notePersonSessionMissing } from '../../lib/person-without-session.js';
-import { presentsAgentIdentity } from '../../lib/http/agent-identity-header.js';
+import { refuseUntrustedSourceWrite as refuseSourceWrite } from '../../lib/http/package-source-bar.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoRequestFacts } from '../../http/request-facts.js';
-import {
-  describeMarketplaceSourceRefusal,
-  marketplaceSourceNeedsApp,
-  type MarketplaceSourceAction,
-} from '../../services/marketplace/sources/source-write-policy.js';
+import type { MarketplaceSourceAction } from '../../services/marketplace/sources/source-write-policy.js';
 import type { MarketplaceRouteDeps } from '../marketplace.js';
 import { InstallRequestBodySchema, type UpdateRefusal } from './shared.js';
 
@@ -220,7 +213,8 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
   };
 
   /**
-   * Refuse a package-source write unless the caller is the operator (DOR-502).
+   * Refuse a package-source write unless the caller is the operator (DOR-502): the
+   * `package-source` bar's own function (`lib/http/package-source-bar.ts`), answered here.
    *
    * This is NOT the tier gate above and deliberately not shaped like it: there is
    * no approval a caller could come back with, because there is no capability and
@@ -229,7 +223,7 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
    * The full reasoning, including why the `PATCH /api/config` cookie bar is not
    * copied here, lives in `services/marketplace/sources/source-write-policy.ts`.
    *
-   * ## Why this reads the resolver directly instead of asking for a marker
+   * ## Why the bar reads the resolver directly instead of asking for a marker
    *
    * It used to call `trustedCaller` and throw the marker away, using it as a
    * boolean. That stopped being the same question when DOR-474 put a cookie
@@ -251,24 +245,8 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
     c: MarketplaceContext,
     action: MarketplaceSourceAction
   ): Response | undefined => {
-    const facts = honoRequestFacts(c);
-    // A key is a program, never the person (DOR-3330): once an owner exists,
-    // only their session changes a source, and anything else is told where.
-    const namesAMachine =
-      presentsAgentIdentity(facts) || facts.headers[APPROVAL_TOKEN_HEADER] !== undefined;
-    if (!namesAMachine && facts.user?.credential !== 'cookie' && personSessionRequired(facts)) {
-      if (!facts.user) notePersonSessionMissing(facts);
-      return problem(c, 'person_only', { detail: marketplaceSourceNeedsApp(action) });
-    }
-    if (resolveDecisionAuthority(readCallerAuthority(facts)).allowed) {
-      // A person; package sources are a front-door setting, so they change only
-      // at this computer (DOR-2969). With no owner yet, locality alone.
-      if (isAtThisComputer(facts)) return undefined;
-      return problem(c, 'operator_only', {
-        detail: 'Change where packages come from on the computer DorkOS runs on.',
-      });
-    }
-    return problem(c, 'operator_only', { detail: describeMarketplaceSourceRefusal(action) });
+    const refusal = refuseSourceWrite(honoRequestFacts(c), action);
+    return refusal && sendProblem(c, refusal);
   };
 
   /**

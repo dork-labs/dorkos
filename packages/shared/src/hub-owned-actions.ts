@@ -192,6 +192,11 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['cloud.keep_community', 'DorkOS account'],
   ['cloud.restore_community', 'DorkOS account'],
   ['cloud.cancel_move', 'DorkOS account'],
+  // A person's own settings and agent files (DOR-4978): their paths are refused to an agent there.
+  ['cloud.unlink_account', 'DorkOS account'],
+  ['tunnel.open_tunnel', 'remote access'],
+  ['harness.create_sync', 'agent files'],
+  ['harness.move_skill', 'agent files'],
 ]);
 
 /**

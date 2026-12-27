@@ -5,8 +5,9 @@
  * `http.personAtThisComputerCopy`); the `front-door` bar, for the surface's declared
  * subject (`http.frontDoorSubject`); and the `local-browser` bar, with the surface's person
  * sentence where it names one (`http.localBrowserPersonOnly`); and the `decision-authority` bar,
- * in its one sentence. Each runs on the real inbound
- * request the dispatcher hands it (`capability-dispatch.ts`), on the REST path and on `/invoke`
+ * in its one sentence, or as the surface's declared subject says (`http.decisionSubject`); and the
+ * `package-source` bar, for the surface's declared write (`http.packageSourceWrite`). Each runs on
+ * the real inbound request the dispatcher hands it (`capability-dispatch.ts`), on the REST path and on `/invoke`
  * alike, and on a pass mints that bar's own pass, never a person proof.
  *
  * @module routes/capability-person-bars
@@ -23,11 +24,14 @@ import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { assessLocalBrowser } from '../lib/http/local-browser-bar.js';
 import { assessDecisionAuthority } from '../lib/http/decision-authority-bar.js';
+import { assessDecisionSubject } from '../lib/http/decision-subject-bar.js';
+import { refuseUntrustedSourceWrite } from '../lib/http/package-source-bar.js';
 import {
   accountOwnerPassed,
   frontDoorPassed,
   personAtThisComputerPassed,
   localBrowserPassed,
+  packageSourcePassed,
   personBarPassed,
   thisComputerPassed,
   type AccountDecisionPass,
@@ -138,13 +142,19 @@ function localBrowserCheck(http: HttpSurface): CallerBarCheck {
 }
 
 /**
- * The `decision-authority` bar: the permission writes' two bars on the real request. Its pass
- * carries the posture and the signed-in account, so the write records who made it; the tag names
- * the posture, so a confirm under another posture is refused.
+ * The `decision-authority` bar: the permission writes' two bars on the real request, or the check
+ * of the subject the surface names. Its pass carries the posture and the signed-in account, so the
+ * write records who made it; the tag names the posture, so a confirm under another posture is refused.
+ *
+ * @param http - The capability's HTTP surface.
  */
-function decisionAuthorityCheck(): CallerBarCheck {
+function decisionAuthorityCheck(http: HttpSurface): CallerBarCheck {
+  const subject = http.decisionSubject;
   return (facts) => {
-    const outcome = assessDecisionAuthority(facts);
+    const outcome =
+      subject === undefined
+        ? assessDecisionAuthority(facts)
+        : assessDecisionSubject(facts, subject);
     if (!outcome.ok) return { ok: false, problem: outcome.problem };
     const caller = callerOf(facts);
     return {
@@ -156,8 +166,27 @@ function decisionAuthorityCheck(): CallerBarCheck {
 }
 
 /**
+ * The `package-source` bar: the function `/api/marketplace/sources` runs, on the real request,
+ * for the surface's write (compose requires it).
+ *
+ * @param http - The capability's HTTP surface.
+ */
+function packageSourceCheck(http: HttpSurface): CallerBarCheck {
+  return (facts) => {
+    const refused = refuseUntrustedSourceWrite(facts, http.packageSourceWrite!);
+    if (refused) return { ok: false, problem: refused };
+    const caller = callerOf(facts);
+    return {
+      ok: true,
+      tag: `package-source-bar:${caller}`,
+      passes: { personBar: packageSourcePassed(caller) },
+    };
+  };
+}
+
+/**
  * The `person`, `this-computer`, `account-owner`, `person-at-this-computer`, `front-door`,
- * `local-browser` or `decision-authority` bar for a surface that declares one, or `undefined`.
+ * `local-browser`, `decision-authority` or `package-source` bar for a surface that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
  */
@@ -167,7 +196,8 @@ export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
   if (bar === 'person-at-this-computer') return personAtThisComputerCheck(http);
   if (bar === 'front-door') return frontDoorCheck(http);
   if (bar === 'local-browser') return localBrowserCheck(http);
-  if (bar === 'decision-authority') return decisionAuthorityCheck();
+  if (bar === 'decision-authority') return decisionAuthorityCheck(http);
+  if (bar === 'package-source') return packageSourceCheck(http);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {

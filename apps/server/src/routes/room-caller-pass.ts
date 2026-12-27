@@ -39,7 +39,9 @@ export type RoomCallerAnswer =
  * caller before it touches the room. The access is the declared method's, so
  * `/invoke` (always a POST) reads where the REST path reads. With
  * `'after-input'` the input is checked first, as a hand room route that parsed
- * its query before it asked who was calling did.
+ * its query before it asked who was calling did. A surface that names its hand route's own door
+ * (`roomCallerDoor`) is resolved under that name, so the directory's closed lists answer it as
+ * they answered that route.
  *
  * @param http - The capability's HTTP surface, if any.
  * @param facts - The request's facts: the confirming request's when a held call commits.
@@ -59,7 +61,7 @@ export function roomCallerFor(
     const { author, viewer } = resolveCallerViewer(
       facts,
       callerAccessOf(http.method),
-      'room-route'
+      http.roomCallerDoor ?? 'room-route'
     );
     return { pass: mintRoomCallerPass(author, viewer), viewer };
   } catch (refusal) {

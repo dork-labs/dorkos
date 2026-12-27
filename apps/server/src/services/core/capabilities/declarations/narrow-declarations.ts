@@ -6,8 +6,10 @@
  * @module services/core/capabilities/declarations/narrow-declarations
  */
 import {
+  DECISION_SUBJECTS,
   FRONT_DOOR_SUBJECTS,
   LOCAL_BROWSER_PERSON_ONLY,
+  PACKAGE_SOURCE_WRITES,
   runsPersonBar,
 } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
@@ -299,8 +301,8 @@ export function assertNarrowDeclarations(
  * bar names its own fixed words: `account-decision` its `owner_only`
  * sentence, `person` and `this-computer` their person copy, `account-owner` and
  * `person-at-this-computer` their two whole sentences, `front-door` its subject, `local-browser`
- * at most one person sentence, `decision-authority` its one fixed sentence; no bar takes
- * another's.
+ * at most one person sentence, `decision-authority` its one fixed sentence or a subject from the
+ * closed list, `package-source` its write; no bar takes another's.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -334,6 +336,13 @@ function assertCallerBar(
   if (http?.localBrowserPersonOnly !== undefined && bar !== 'local-browser') {
     fail('names a local-browser person sentence but not the local-browser bar');
   }
+  const decides = http?.decisionSubject;
+  if (decides !== undefined && bar !== 'decision-authority') {
+    fail('names a decision subject but not the decision-authority bar');
+  }
+  if (http?.packageSourceWrite !== undefined && bar !== 'package-source') {
+    fail('names a package-source write but not the package-source bar');
+  }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
   // `configWrite` is the settings write's own per-setting bar, so it stands alone there only.
   const barless = capability.id === 'config.update' ? ['configWrite'] : [];
@@ -359,9 +368,18 @@ function assertCallerBar(
   if (bar === 'front-door' && !FRONT_DOOR_SUBJECTS.some((s) => s === http!.frontDoorSubject)) {
     fail('has the front-door bar, so it names its subject from the closed list');
   }
+  if (
+    bar === 'package-source' &&
+    !PACKAGE_SOURCE_WRITES.some((write) => write === http!.packageSourceWrite)
+  ) {
+    fail('has the package-source bar, so it names its write from the closed list');
+  }
   const personOnly = http!.localBrowserPersonOnly;
   if (personOnly !== undefined && !LOCAL_BROWSER_PERSON_ONLY.some((s) => s === personOnly)) {
     fail('has the local-browser bar, so its person sentence is from the closed list');
+  }
+  if (decides !== undefined && !DECISION_SUBJECTS.some((s) => s === decides)) {
+    fail('has the decision-authority bar, so its subject is from the closed list');
   }
   if (surfaces.mcp !== undefined) fail('has a caller bar, so it has no MCP surface');
   // A hand route behind its bar that answered the network keeps doing so (Security

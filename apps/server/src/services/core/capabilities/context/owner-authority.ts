@@ -77,6 +77,12 @@
  * so the handler records who made the change as the hand routes did. Only that class opens this
  * bar, and it opens no other: it is no person bar pass.
  *
+ * ## `package-source`: a person, here, for where packages come from
+ *
+ * For `http.callerBar: 'package-source'` the mount runs the function the package source routes
+ * run on the real inbound request (`lib/http/package-source-bar.ts`) and on a pass mints a
+ * {@link PackageSourcePass}. Only that class opens this bar, and it opens no other.
+ *
  * ## `chat-turn`: the calling chat
  *
  * No pass from the mount: the registry runs the bar itself, from the verified
@@ -100,6 +106,7 @@ import { agentShellOf, type AgentShellFacts } from './agent-shell-bar.js';
 import { chatTurnOf, type ChatTurn } from './chat-turn-bar.js';
 import { assertProgramCaller } from './program-bar.js';
 import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
+import { assertDocumentActor } from './document-actor.js';
 
 declare module '../registry.js' {
   interface CapabilityInvocationContext {
@@ -268,6 +275,23 @@ export function localBrowserPassed(caller: PersonBarCaller): LocalBrowserPass {
   return new LocalBrowserPassMarker(caller);
 }
 
+/** Proof the `package-source` bar passed: the person, at this computer. */
+class PackageSourcePassMarker extends PersonBarPassMarker {}
+
+/** An opaque proof the `package-source` bar passed. Never a person proof. */
+export type PackageSourcePass = PackageSourcePassMarker;
+
+/**
+ * Mint the proof, after the `package-source` bar passed on the real request.
+ * Only the HTTP mount calls this.
+ *
+ * @param caller - Whether the request carried a program credential.
+ * @returns The proof.
+ */
+export function packageSourcePassed(caller: PersonBarCaller): PackageSourcePass {
+  return new PackageSourcePassMarker(caller);
+}
+
 /** What the registry adds to a barred capability's handler context. */
 export interface CallerBarContext {
   readonly ownerAuthority?: Readonly<ConnectorOwnerAuthority>;
@@ -285,12 +309,13 @@ export interface CallerBarContext {
  *   for a capability without a bar.
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
  *   person's bar (`account-decision`, `person`, `this-computer`, `account-owner`,
- *   `person-at-this-computer`, `front-door`, `local-browser`, `decision-authority`) and the call
- *   carries no genuine proof for it, and
+ *   `person-at-this-computer`, `front-door`, `local-browser`, `decision-authority`, `package-source`) and
+ *   the call carries no genuine proof for it, and
  *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
  *   chat's own live turn (and behind `agent-shell`, also `CALL_ENDED` for a turn that ended),
  *   and `PROGRAM_KEY_REQUIRED` behind the `program` bar
- *   for a call whose caller is not a program.
+ *   for a call whose caller is not a program, and `NOT_ON_THIS_SURFACE` for a document's
+ *   capability called anywhere but on its own path (`document-actor.ts`).
  */
 export async function callerBarContext(
   capability: Pick<CapabilityDefinition, 'surfaces'>,
@@ -298,9 +323,11 @@ export async function callerBarContext(
     readonly accountDecision?: unknown;
     readonly personBar?: unknown;
     readonly callerPass?: unknown;
+    readonly documentActorPass?: unknown;
   },
   deps: Pick<CapabilityDeps, 'chatTurnDeps'>
 ): Promise<CallerBarContext> {
+  assertDocumentActor(capability, supplied);
   const bar = capability.surfaces.http?.callerBar;
   if (bar === undefined) return {};
   if (bar === 'chat-turn') return { chatTurn: await chatTurnOf(deps, supplied) };
@@ -316,7 +343,8 @@ export async function callerBarContext(
     bar === 'person-at-this-computer' ||
     bar === 'front-door' ||
     bar === 'local-browser' ||
-    bar === 'decision-authority'
+    bar === 'decision-authority' ||
+    bar === 'package-source'
   ) {
     const pass = supplied.personBar;
     // The `decision-authority` bar takes only its own pass, which is no person bar pass.
@@ -338,12 +366,17 @@ export async function callerBarContext(
     if (bar === 'local-browser' && pass instanceof LocalBrowserPassMarker) {
       return { personBar: pass };
     }
+    // The `package-source` bar takes only its own pass, and its pass opens no other bar.
+    if (bar === 'package-source' && pass instanceof PackageSourcePassMarker) {
+      return { personBar: pass };
+    }
     const plain =
       pass instanceof PersonBarPassMarker &&
       !(pass instanceof AccountOwnerPassMarker) &&
       !(pass instanceof PersonAtThisComputerPassMarker) &&
       !(pass instanceof FrontDoorPassMarker) &&
-      !(pass instanceof LocalBrowserPassMarker);
+      !(pass instanceof LocalBrowserPassMarker) &&
+      !(pass instanceof PackageSourcePassMarker);
     if (bar === 'person' && plain) return { personBar: pass };
     throw new CapabilityToolError({ error: PERSON_ONLY_MESSAGE, code: PERSON_ONLY_CODE });
   }
