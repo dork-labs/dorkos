@@ -347,9 +347,9 @@ it('refuses an agent whose access was turned off every write, and runs none', as
 
 describe('a program’s key testing a chat route', () => {
   const testBinding = vi.fn(() => ({ ok: true, resolved: true, latencyMs: 3 }));
-  const asKey = (level: ProgramLevelName, reach: 'own' | 'all') => {
+  const asKey = (level: ProgramLevelName, reach: 'own' | 'all', savedKeyId?: string) => {
     const levelJson = JSON.stringify(PROGRAM_LEVELS[level]);
-    installPrograms([{ id: 'key-1', row: { reach, levelJson } }]);
+    installPrograms([{ id: 'key-1', row: { reach, levelJson } }], [], savedKeyId);
     const adapterManager = { ...manager(), getBindingRouter: () => ({ testBinding }) };
     return serve(bus(), adapterManager as never, true, { keyId: 'key-1' });
   };
@@ -369,10 +369,14 @@ describe('a program’s key testing a chat route', () => {
     }
   );
 
-  it.each(['Read only', 'Full autonomy'] as const)(
-    'is refused on both doors at %s when it is limited to its own chats',
-    async (level) => {
-      asKey(level, 'own');
+  it.each([
+    ['any key', 'Read only', undefined],
+    ['any key', 'Full autonomy', undefined],
+    ['the command line’s saved key', 'Full autonomy', 'key-1'],
+  ] as const)(
+    '%s at %s is refused on both doors when it is limited to its own chats',
+    async (_whose, level, savedKeyId) => {
+      asKey(level, 'own', savedKeyId);
       for (const answer of [
         await rest('post', '/bindings/good/tests'),
         await invoke('relay.test_binding', { id: 'good' }),

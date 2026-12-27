@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): mailboxes, chat route tests, canvas discussions and room merges move onto the capability mount'
+  - 'feat(api): mailboxes, chat route tests, chat claims, canvas discussions and room merges move onto the capability mount'
   - 'refactor(relay): claiming a waiting chat keeps its own route'
   - 'fix(api): a mailbox removal that fails answers and logs in plain, fixed words'
   - 'fix(api): testing a chat route counts as a read for a key, and says it only checks'
