@@ -6,6 +6,7 @@ covers:
   - "refactor(api): changing a mini app's settings for one project keeps its own route for now"
   - "feat(api): changing a mini app's settings for one project moves onto the capability mount"
   - "fix(api): a confirmed change to a mini app's project settings saves to the project it was asked for"
+  - 'refactor(server): leave out a front-door subject nothing on this branch uses'
 ---
 
 ### Changed
