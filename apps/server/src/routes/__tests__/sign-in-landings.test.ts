@@ -14,7 +14,8 @@ import { createSignInLandingDomain } from '../../services/core/sign-in-landing/s
 import { SignInLandingStore } from '../../services/core/sign-in-landing/sign-in-landings.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { SKIPPABLE_MIDDLEWARE, honoPath, mountedCapabilities } from '../capability-http.js';
+import { honoPath, mountedCapabilities } from '../capability-http.js';
+import { SKIPPABLE_MIDDLEWARE } from '../capability-mount-skips.js';
 import { createSignInLandingRoutes } from '../sign-in-landings.js';
 
 // The `/api` chain reads config (login, the host allowlist); nothing is set.
