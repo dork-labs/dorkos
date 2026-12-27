@@ -13,9 +13,11 @@
  * (`confirm-binds-at-ask`, DOR-5540). Three approval answers stay until
  * DOR-5542 rules their person bar (`person-bar-differs`). Four routes keep
  * caller checks of a shape no other route has, which the architect held off
- * the mount (`caller-shape-held`, bar 7). Four more shapes stay for good: a
- * cookie of the route's own, the browser-viewer protocol, a proof in the body,
- * and a `304` by ETag. Each entry says which, and why.
+ * the mount (`caller-shape-held`, bar 7). More shapes stay for good: a cookie
+ * of the route's own, the browser-viewer protocol, a proof in the body, a
+ * `304` by ETag, an answer that is a secret, an answer built from the address
+ * the caller used, and one path that runs several operations. Each entry says
+ * which, and why.
  *
  * `../__tests__/hand-route-census.test.ts` holds the line: every served `/api`
  * route is a mounted capability, on this list, or on the pending list
@@ -70,9 +72,10 @@ type HandRouteCategory =
    */
   | 'caller-shape-held'
   /**
-   * A record only a person's own app window may write, which no agent call may
+   * Something only a person's own app window may do, which no agent call may
    * reach. Every capability can be called by its id, so it stays a hand route
-   * for good: the first-run sharing card's report (ADR 261122-133041).
+   * for good: the first-run sharing card's report (ADR 261122-133041), and
+   * looking for the browsers on this computer.
    */
   | 'person-window-only'
   /**
@@ -89,9 +92,9 @@ type HandRouteCategory =
    */
   | 'viewer-protocol'
   /**
-   * A change to the owner's sign-in checks or devices that carries a proof in its body:
-   * the owner's password, a passkey answer bound to the asking sign-in and its origin, or
-   * an authenticator code. A proof is never a capability input (Security t2d). For good.
+   * A change that carries a proof in its body: the owner's password, a passkey answer
+   * bound to the asking sign-in and its origin, an authenticator code, or a reset's
+   * one-time token. A proof is never a capability input (Security t2d). For good.
    * Not `sign-in-handshake`: none of these sets a session cookie, and R15 pins that list.
    */
   | 'proof-in-body'
@@ -99,7 +102,24 @@ type HandRouteCategory =
    * A read that answers `304` to a matching `If-None-Match`, by the ETag of what it reads.
    * The mount answers no `304`, so these stay for good (DOR-4978).
    */
-  | 'conditional-read';
+  | 'conditional-read'
+  /**
+   * A route whose answer is a live secret: a token somebody can use as it is. Every
+   * capability can be called by its id, from callers that print or keep what comes back,
+   * so these answer on their own path only, never stored by a cache. For good (DOR-4978).
+   */
+  | 'secret-answer'
+  /**
+   * A route whose answer is a link on the address the caller used, read from the request's
+   * scheme and `Host`. A capability never sees a header, so these stay hand routes until the
+   * mount can hand one an address the server trusts. The architect's ruling (R10, DOR-4978).
+   */
+  | 'request-address'
+  /**
+   * One path that runs several operations, each with its own answers, picked by the body. A
+   * capability is one operation. For good (DOR-4978).
+   */
+  | 'several-operations';
 
 /**
  * The categories a route the API document leaves out may have, each with one
@@ -245,6 +265,13 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     category: 'person-window-only',
     reason: "The first-run sharing card's render report; routes/telemetry-card.ts holds its bars.",
   },
+  ...kept('person-window-only', [
+    [
+      'POST',
+      '/api/your-browser/profile-scans',
+      "Reads private browser details, on a person's tap only.",
+    ],
+  ]),
   // Streams: a response that stays open and sends events as they happen.
   stream('/api/events', 'The global event stream (SSE).'),
   stream(
@@ -334,6 +361,8 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     ['POST', '/api/profile/avatar', 'A multipart profile photo upload.'],
     ['GET', '/api/connectors/catalog/logos/:serviceSlug', "A service logo's bytes."],
     ['PUT', '/api/cloud/communities/moves/:moveId/file', "A space move's export upload."],
+    ['POST', '/api/cloud/communities/moves', 'Starts a space move, with its export as the body.'],
+    ['GET', '/api/extensions/:id/bundle', "An app's compiled JavaScript."],
     [
       'POST',
       '/api/browser-viewers/:viewerId/files',
@@ -405,6 +434,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
       ['POST', '/api/step-up/:heldActionId/password', 'Confirms one held action; a password.'],
       ['POST', '/api/step-up/:heldActionId/change-password', 'A new password, while confirming.'],
       ['DELETE', '/api/step-up/:heldActionId', 'Drops one held action.'],
+      ['GET', '/api/step-up/:heldActionId', "What one held action asks, for the confirm's sheet."],
     ] satisfies RouteRow[]
   ).map(handshake),
   // Sign-in steps the API document leaves out (Security, t2d): the five that run before
@@ -544,6 +574,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     ['GET', '/api/devices/sessions', SIGN_IN_COOKIE_READ],
     ['DELETE', '/api/devices/sessions/:id', SIGN_IN_COOKIE_READ],
     ['DELETE', '/api/devices/sessions', SIGN_IN_COOKIE_READ],
+    ['GET', '/api/devices/sign-in-requests', SIGN_IN_COOKIE_READ],
   ]),
   // The browser-viewer protocol (DOR-4978): nonce-bound, this computer only, its own flags.
   ...kept('viewer-protocol', [
@@ -554,6 +585,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     ['POST', '/api/browser-viewers/:viewerId/hand-back', VIEWER_CONTROL],
     ['POST', '/api/browser-viewers/:viewerId/copies', VIEWER_CONTROL],
     ['POST', '/api/browser-viewers/:viewerId/paste', VIEWER_CONTROL],
+    ['GET', '/api/local-browser/state', "The browser's state, for a view named by its nonce."],
   ]),
   // A proof in the body: never a capability input (Security t2d; DOR-4978).
   ...kept('proof-in-body', [
@@ -565,6 +597,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     ['DELETE', '/api/session-relay/passkeys/:credentialId', "The owner's password, in the body."],
     ['PUT', '/api/devices/sessions/:id/runs-agents', 'A passkey proof, to turn it on.'],
     ['POST', '/api/devices/sign-in-requests/:id/decision', 'A passkey proof, to approve.'],
+    ['POST', '/api/admin/resets', "A reset's one-time token, in the body."],
   ]),
   // A 304 by ETag, which the mount never answers (DOR-4978).
   ...kept('conditional-read', [
@@ -576,7 +609,36 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     ['GET', '/api/sessions/:id/tasks', "A chat's tasks; 304 while the transcript's ETag holds."],
   ]),
 
-  // The generic door every capability already runs through.
+  // The answer is a secret: its own path only, never by id (DOR-4978).
+  ...kept('secret-answer', [
+    ['POST', '/api/admin/reset-tokens', 'Answers with the one-time token a reset takes.'],
+    ['POST', '/api/config/mcp/reveal-token', 'Answers with the local MCP token.'],
+    ['POST', '/api/config/mcp/rotate-token', 'Answers with the new local MCP token.'],
+  ]),
+  // The answer is a link on the address the caller used (R10, DOR-4978).
+  ...kept('request-address', [
+    ['POST', '/api/workbench/sign', 'Signed links on the address the caller reached.'],
+    [
+      'POST',
+      '/api/runtimes/opencode/openrouter/oauth-flows',
+      "A sign-in link whose way back is the caller's own address.",
+    ],
+  ]),
+  // One path, several operations.
+  ...kept('several-operations', [
+    [
+      'POST',
+      '/api/agents',
+      'Installs a package, creates from a template, or creates a plain agent (`agents.create_agent`).',
+    ],
+  ]),
+
+  // The generic door every capability already runs through, and the two that pick a
+  // connected app's capability by the action's own class and invoke it.
+  ...kept('invoke', [
+    ['POST', '/api/connectors/executions', "Runs a connected app's action, for a program."],
+    ['POST', '/api/connectors/cli/executions', "The same, for the command line's own calls."],
+  ]),
   {
     method: 'POST',
     path: '/api/capabilities/:id/invoke',

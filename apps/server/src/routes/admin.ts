@@ -240,7 +240,8 @@ export function createAdminRoutes(deps: AdminDeps): Hono<ApiEnv> {
    */
   router.post('/reset-tokens', prepareLimiter, (c) => {
     const refused = refuseResetAway(c);
-    return refused ?? c.json(resetTokens.mint(), 200);
+    // The answer is the token itself: no cache keeps it.
+    return refused ?? c.json(resetTokens.mint(), 200, { 'Cache-Control': 'no-store' });
   });
 
   router.post('/resets', adminLimiter, (c) => {

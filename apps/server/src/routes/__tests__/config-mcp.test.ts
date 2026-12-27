@@ -236,6 +236,7 @@ describe('Config MCP endpoints', () => {
       vi.mocked(rotateMcpLocalToken).mockReturnValue('dork_mcp_local_newvalue');
       const res = await request(fixtureServer).post('/api/config/mcp/rotate-token').expect(200);
       expect(res.body.localToken).toBe('dork_mcp_local_newvalue');
+      expect(res.headers['cache-control']).toBe('no-store');
       expect(rotateMcpLocalToken).toHaveBeenCalledWith('/tmp/dork-test');
     });
 
@@ -267,6 +268,7 @@ describe('Config MCP endpoints', () => {
       vi.mocked(getMcpLocalToken).mockReturnValue('dork_mcp_local_abc123');
       const res = await request(fixtureServer).post('/api/config/mcp/reveal-token').expect(200);
       expect(res.body.localToken).toBe('dork_mcp_local_abc123');
+      expect(res.headers['cache-control']).toBe('no-store');
     });
 
     it('409s when MCP_API_KEY is set (the env override is the bearer)', async () => {
