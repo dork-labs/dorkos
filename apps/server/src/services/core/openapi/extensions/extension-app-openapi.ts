@@ -1,6 +1,6 @@
 /**
  * OpenAPI entries for a mini app's own hand routes under `/api/extensions/{id}`:
- * its code (`bundle`) and the data its server half and its screens keep (`data`,
+ * its code (`bundle`), and saving the data its server half and its screens keep (`data`,
  * `prefs`) (`routes/extensions.ts`, `routes/extensions-prefs.ts`).
  *
  * These entries describe what the routes answer today; they validate nothing.
@@ -62,22 +62,8 @@ function registerAppDataOpenApi(registry: OpenAPIRegistry): void {
     },
   });
 
-  registry.registerPath({
-    method: 'get',
-    path: '/api/extensions/{id}/data',
-    tags: TAGS,
-    summary: 'Read the data a mini app’s server half keeps',
-    description:
-      'The JSON its server half saved (`ctx.storage`), as written. `204` when it has saved nothing.',
-    request: { params: extensionIdParam },
-    responses: {
-      200: { description: 'The saved data', content: { 'application/json': { schema: AnyJson } } },
-      204: { description: 'Nothing saved yet' },
-      400: error(BAD_ID),
-      404: error(NO_SUCH),
-      500: INTERNAL_ERROR_RESPONSE,
-    },
-  });
+  // Reading `data` and `prefs` is `extensions.get_data` and `extensions.get_prefs`, described by the
+  // mount (DOR-4978).
 
   registry.registerPath({
     method: 'put',
@@ -98,23 +84,6 @@ function registerAppDataOpenApi(registry: OpenAPIRegistry): void {
       404: error(NO_SUCH),
       413: { $ref: '#/components/responses/RequestTooLargeProblem' },
       500: INTERNAL_ERROR_RESPONSE,
-    },
-  });
-
-  registry.registerPath({
-    method: 'get',
-    path: '/api/extensions/{id}/prefs',
-    tags: TAGS,
-    summary: 'Read the data a mini app’s screens keep',
-    description:
-      'What `api.loadData()` reads inside the mini app’s frame: its own file, kept apart from the ' +
-      'data its server half keeps. `204` when it has saved nothing.',
-    request: { params: extensionIdParam },
-    responses: {
-      200: { description: 'The saved data', content: { 'application/json': { schema: AnyJson } } },
-      204: { description: 'Nothing saved yet' },
-      400: error(BAD_ID),
-      404: error(NO_SUCH),
     },
   });
 

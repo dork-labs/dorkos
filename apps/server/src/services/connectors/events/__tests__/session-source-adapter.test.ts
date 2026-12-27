@@ -33,6 +33,8 @@ import { ConnectorEventInboxStore } from '../../event-inbox-store.js';
 import { ConnectorEventSessionSourceAdapter } from '../session-source-adapter.js';
 import { readChatSession } from '../subscription-delivery.js';
 import { CanonicalConnectorEventSessionTarget } from '../session-target.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const BASE = '2026-09-07T12:00:00.000Z';
 const owner = { kind: 'local_install', installationId: 'owner' } as const;
@@ -57,18 +59,16 @@ afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose();
 });
 
+const agent = {
+  id: '01JQXYZAGENT0NE00000000000',
+  name: 'event-agent',
+  runtime: 'claude-code',
+  registeredAt: BASE,
+} as const;
+
 function writeAgent(dir: string) {
   mkdirSync(join(dir, '.dork'));
-  writeFileSync(
-    join(dir, '.dork/agent.json'),
-    JSON.stringify({
-      id: '01JQXYZAGENT0NE00000000000',
-      name: 'event-agent',
-      runtime: 'claude-code',
-      registeredAt: BASE,
-      registeredBy: 'owner',
-    })
-  );
+  writeFileSync(join(dir, '.dork/agent.json'), JSON.stringify({ ...agent, registeredBy: 'owner' }));
 }
 
 async function fixture() {
@@ -82,14 +82,7 @@ async function fixture() {
   });
   writeAgent(dir);
   db.insert(agents)
-    .values({
-      id: '01JQXYZAGENT0NE00000000000',
-      name: 'event-agent',
-      runtime: 'claude-code',
-      projectPath: dir,
-      registeredAt: BASE,
-      updatedAt: BASE,
-    })
+    .values({ ...agent, projectPath: dir, updatedAt: BASE })
     .run();
   db.insert(connectorProviderInstances)
     .values({

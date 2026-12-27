@@ -98,13 +98,14 @@ describe('the file doors', () => {
     }
   });
 
-  it('are one of only three refusals that carry fields to the caller', () => {
-    // The others are a chat route's "another agent answers that chat" (A1 ruling R6) and the
-    // rule a shell's Linear query broke (DOR-5645).
+  it('are one of only four refusals that carry fields to the caller', () => {
+    // The others are a chat route's "another agent answers that chat" (A1 ruling R6), the rule a
+    // shell's Linear query broke (DOR-5645), and the address of a link that is already on.
     expect(codesThatCarry()).toEqual([
       'FILE_CHANGED_SINCE_OPENED',
       'CHAT_ALREADY_BOUND',
       'LINEAR_QUERY_REFUSED',
+      'TUNNEL_RUNNING',
     ]);
   });
 

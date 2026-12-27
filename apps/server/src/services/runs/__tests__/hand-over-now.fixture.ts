@@ -43,6 +43,8 @@ import {
   type ChatCaller,
   type ChatMessageServiceDeps,
 } from '../../conversations/chat-messages/chat-message-service.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 // What startup registers (DOR-4928): unregistered, the place rule refuses every folder.
 registerClaudeCodeFacts();

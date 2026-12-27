@@ -34,6 +34,8 @@ import {
   installSessionStatusHydration,
   type SessionStatusHydration,
 } from '../session-status-hydration.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 let root: string;
 let dorkHome: string;

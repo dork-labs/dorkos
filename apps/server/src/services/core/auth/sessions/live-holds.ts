@@ -94,6 +94,24 @@ export class LiveHolds<Hold extends LiveHold = LiveHold> {
     return holds.size;
   }
 
+  /**
+   * Close what one credential holds open that matches, and leave the rest.
+   *
+   * @param id - The credential's id.
+   * @param matches - Which to close.
+   * @param reason - Why; see {@link LiveCloseReason}.
+   * @returns How many were closed.
+   */
+  closeWhere(id: string, matches: (hold: Hold) => boolean, reason: LiveCloseReason): number {
+    const holds = this.byId.get(id);
+    if (!holds) return 0;
+    const closing = [...holds].filter(([, hold]) => matches(hold));
+    for (const [key] of closing) holds.delete(key);
+    if (holds.size === 0) this.byId.delete(id);
+    for (const [, hold] of closing) runClose(hold, id, reason);
+    return closing.length;
+  }
+
   /** The credentials that hold something open now. */
   ids(): string[] {
     return [...this.byId.keys()];

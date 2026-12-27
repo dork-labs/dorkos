@@ -17,6 +17,8 @@ import { OpenCodeRuntime } from '../opencode-runtime.js';
 import { OpenCodeSessionMap } from '../sessions/session-map.js';
 import { sessionIdle } from './opencode-sse-fixtures.js';
 import { scriptedSidecar } from './tool-turn/sidecar.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 async function writeSkill(dir: string, name: string, description: string, visible = true) {
   await mkdir(dir, { recursive: true });

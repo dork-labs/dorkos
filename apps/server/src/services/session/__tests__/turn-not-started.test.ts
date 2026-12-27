@@ -36,6 +36,8 @@ import { dispatchSessionMessage } from '../launch/launch-session.js';
 import { onDispatchLifecycle, type DispatchLifecycleEvent } from '../message-dispatcher.js';
 import { SessionStateProjector } from '../session-state-projector.js';
 import { TURN_NO_ANSWER, turnNotStarted } from '../launch/turn-not-started.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 const SESSION = '00000000-0000-4000-8000-0000000000d2';
 const REFUSAL = 'Too many chats are holding an agent open right now (the limit is 12).';

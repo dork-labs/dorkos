@@ -49,6 +49,8 @@ import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { isTerminalRunStatus } from '../../lifecycle/run-statuses.js';
 import { initBoundary } from '../../../../lib/boundary.js';
 import { onRuntime, type RuntimeDouble } from '../../__tests__/support/runtime-task-turns.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 /** The experiment's switch, flipped per test. */
 export const flag = hoisted.flag;

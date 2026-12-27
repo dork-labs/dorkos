@@ -147,6 +147,11 @@ function GroupedRows<T extends ListedArea & { kind: string }>({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            // Escape clears the search first, and only an empty one lets Settings close.
+            {...(query ? { 'data-keeps-escape': '' } : {})}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query) setQuery('');
+            }}
             className="pl-9"
             aria-label="Find an action"
             placeholder="Find an action"

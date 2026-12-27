@@ -57,6 +57,11 @@ export function setProjectConfigActivity(next: ProjectConfigActivityPort | undef
   port = next;
 }
 
+/** Whether the line for a folder’s own Codex settings has a writer. */
+export function projectConfigActivityReady(): boolean {
+  return port !== undefined;
+}
+
 /**
  * The computer's half of this slot (spec `space-computer-contract` §5.7): each line as a
  * record on its chat's live run, for its home to write (`project-config-report.ts`).

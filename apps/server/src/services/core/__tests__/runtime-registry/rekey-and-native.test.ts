@@ -24,6 +24,8 @@ import {
   setSessionLimitStore,
 } from '../../../session/fleet/session-limit-store.js';
 import { A_PERSON, createMockRuntime, rowOf } from './runtime-registry.fixtures.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 describe('RuntimeRegistry', () => {
   let registry: RuntimeRegistry;

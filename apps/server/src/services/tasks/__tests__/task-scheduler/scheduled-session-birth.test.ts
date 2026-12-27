@@ -12,6 +12,8 @@ import { RunAccounting } from '../../run-accounting.js';
 import { resolveRunSession } from '../../session/sticky-session.js';
 import { TaskStore } from '../../task-store.js';
 import { freshHarness, taskInput } from './task-scheduler.fixtures.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 it('publishes a fresh scheduled Relay chat only after binding, and resumes it without another birth', async () => {
   const { db, store } = await freshHarness();

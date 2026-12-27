@@ -21,6 +21,7 @@
  * | An agent asked a person's capability whose card port takes it (`ports.agentCards`) | `428` card, or its refusal |
  * | The account-decision bar refused (`http.callerBar: 'account-decision'`) | its `403`/`401` problem, before the input is read |
  * | The person bar refused (`http.callerBar: 'person'`, `'this-computer'` and then not here, or `'account-owner'` in its own words) | its `403` problem, before the input is read |
+ * | The place bar refused (`http.callerBar: 'place'`) | `403` problem, `operator_only`, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
  * | The connector-program bar refused (`http.callerBar: 'connector-program'`) | its `403`/`401` problem, before the input is read |
@@ -467,6 +468,7 @@ async function invokeAs(
       ...(person ? { person } : {}),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),
       ...(call.personBar ? { personBar: call.personBar } : {}),
+      ...(call.placePass ? { placePass: call.placePass } : {}),
       ...(call.connectorProgramPass ? { connectorProgramPass: call.connectorProgramPass } : {}),
       request: capabilityRequestFacts(
         facts,

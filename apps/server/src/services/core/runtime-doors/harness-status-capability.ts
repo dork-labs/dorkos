@@ -1,8 +1,8 @@
 /**
  * What every agent tool does with every agent file in one project, as the
  * capability the mount serves on `GET /api/harness/status` (spec
- * `harness-sync-status` §2.1, DOR-4978). Sync now and adopt stay hand routes
- * (`routes/harness.ts`).
+ * `harness-sync-status` §2.1, DOR-4978). Sync now and moving a skill are its two
+ * writes (`harness-write-capabilities.ts`).
  *
  * **Who may read it: anyone the hand route answered.** It asked nobody who was
  * calling: it is a read of names and reasons anybody with a shell can already
@@ -32,16 +32,15 @@ import {
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
 
-/** Why the computer-side read did not answer (`services/harness/status-read.ts`). */
-type HarnessStatusRefusal =
+/** Why there is no folder to answer about (`services/harness/agent-files/project-folder.ts`). */
+export type HarnessFolderRefusal =
   | 'null-byte'
   | 'outside'
   | 'not-readable'
   | 'check-failed'
   | 'not-a-folder'
   | 'missing'
-  | 'unreadable'
-  | 'failed';
+  | 'unreadable';
 
 /** What the status read reads. */
 interface HarnessStatusDeps {
@@ -50,7 +49,7 @@ interface HarnessStatusDeps {
     projectPath: string
   ) => Promise<
     | { readonly ok: true; readonly status: HarnessStatusResponse }
-    | { readonly ok: false; readonly refusal: HarnessStatusRefusal }
+    | { readonly ok: false; readonly refusal: HarnessFolderRefusal | 'failed' }
   >;
 }
 
@@ -88,14 +87,27 @@ export const HARNESS_TOOL_REFUSALS = {
     code: 'internal_error',
     detail: 'Couldn’t read this folder’s agent files.',
   },
+  // The two writes' own (`harness-write-capabilities.ts`).
+  HARNESS_NOT_SET_UP: {
+    code: 'conflict',
+    detail: 'Run `dorkos harness sync --fix` in this folder to set it up.',
+  },
+  HARNESS_SYNC_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t sync agent files. Try again.',
+  },
+  HARNESS_MOVE_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t move that skill. Try again.',
+  },
 } as const satisfies Readonly<Record<string, HarnessRefusal>>;
 
 /**
- * The tool code each refusal answers with: the shared path refusals where the
- * hand route said what they say (`routes/capability-refusals.ts`), else this
- * read's own.
+ * The tool code each folder refusal answers with, on the read and on both writes:
+ * the shared path refusals where the hand routes said what they say
+ * (`routes/capability-refusals.ts`), else {@link HARNESS_TOOL_REFUSALS}'s own.
  */
-const REFUSAL_CODE: Record<HarnessStatusRefusal, string> = {
+export const HARNESS_FOLDER_CODES: Record<HarnessFolderRefusal, string> = {
   'null-byte': 'PATH_NULL_BYTE',
   outside: 'PATH_OUTSIDE_BOUNDARY',
   'not-readable': 'FOLDER_NOT_READABLE',
@@ -103,7 +115,6 @@ const REFUSAL_CODE: Record<HarnessStatusRefusal, string> = {
   'not-a-folder': 'HARNESS_NOT_A_FOLDER',
   missing: 'FOLDER_MISSING',
   unreadable: 'FOLDER_UNREADABLE',
-  failed: 'HARNESS_STATUS_FAILED',
 };
 
 /** The query, refusing a relative path rather than resolving it against the server's folder. */
@@ -137,7 +148,8 @@ const harnessStatusCapability = defineCapability({
   invoke: async (deps, { projectPath }) => {
     const outcome = await harnessStatusDepsOf(deps).read(projectPath);
     if (outcome.ok) return outcome.status;
-    const code = REFUSAL_CODE[outcome.refusal];
+    const { refusal } = outcome;
+    const code = refusal === 'failed' ? 'HARNESS_STATUS_FAILED' : HARNESS_FOLDER_CODES[refusal];
     throw new CapabilityToolError({ code, error: code });
   },
 });

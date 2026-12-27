@@ -21,6 +21,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 /** What the addressed agent's `.dork/agent.json` says right now. */
 let agentManifest: { runtime?: string } | null = null;

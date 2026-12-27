@@ -32,6 +32,8 @@ import { answerRunTurnWith } from '../../services/session/turn-port/intents/answ
 import { holdRunStopper } from '../../services/session/turn-port/run-events.js';
 import { logger } from '../../lib/logger.js';
 import { startRelayAdapters, type RelayAdaptersStartupDeps } from '../relay-adapters.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../services/rooms/reseat/required-launch-store.js';
 
 const CHAT = 'chat-demo-startup-approval';
 

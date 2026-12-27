@@ -177,7 +177,7 @@ export const taskViewDomain: CapabilityDomain = {
   capabilities: [
     defineCapability({
       id: 'tasks.view_list',
-      title: 'List scheduled tasks',
+      title: 'Read the Schedules page',
       description:
         'Every scheduled task, with its next run and, while one waits for approval, a preview ' +
         'of the few after it, a page at a time in the list’s own order: pass `nextCursor` back ' +

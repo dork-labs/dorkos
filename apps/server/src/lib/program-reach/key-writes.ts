@@ -75,6 +75,7 @@ const BY_LEVEL = [
   'marketplace.clear_cache',
   'marketplace.create_package',
   'marketplace.create_source_refresh',
+  'marketplace.create_update_check',
   'marketplace.install',
   'marketplace.link',
   'marketplace.prune_cache',
@@ -130,6 +131,7 @@ const BY_LEVEL = [
   'relay.notify_user',
   'relay.reload_adapters',
   'relay.reload_connections',
+  'relay.remove_mailbox',
   'relay.save_connection',
   'relay.test_connection',
   'relay.turn_off_connection',
@@ -144,6 +146,7 @@ const BY_LEVEL = [
   'runtimes.set_max_agent_chats',
   'session.compact',
   'shapes.fork',
+  'sign-in-landings.retry',
   'tasks.create_task',
   'tasks.delete_task',
   'tasks.update_task',
@@ -186,6 +189,11 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
+  // Syncing a project's agent files and moving a skill are a person's.
+  'harness.create_sync': 'person',
+  'harness.move_skill': 'person',
+  // A person's own choice: which folder a chat link opens. Its path asks for the person too.
+  'sessions.save_location': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',
@@ -201,6 +209,8 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A report of what the caller saw go wrong; it changes nothing else.
   'errors.report': 'records',
   'sessions.report_stream_health': 'records',
+  'marketplace.create_dev_link_preview': 'reads',
+  'relay.test_binding': 'reads',
   'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',
   'workbench.check_frame_scripts': 'reads',

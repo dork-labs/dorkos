@@ -185,9 +185,9 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   deps.sessionLocations = sessionLocationStore(db);
 
   // Harness Sync — "what does every agent tool do with every agent file in this
-  // project", and the Sync now button that acts on it. The GET writes nothing
-  // (DOR-678's rule, stated in the route); the POST is person-only and takes
-  // the project lock. The approval service is what lets the sync ask about a
+  // project", and the Sync now button that acts on it, on the capability mount
+  // (DOR-4978). The read writes nothing (DOR-678's rule, `status-read.ts`); the
+  // writes are person-only and take the project lock. The approval service is what lets the sync ask about a
   // package's hooks, exactly as the install path does.
   deps.harness = { dorkHome, approvals: approvalService };
   mountedRouters.push('harness');

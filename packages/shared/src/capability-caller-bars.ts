@@ -7,6 +7,7 @@
 export * from './capability-connector-program.js';
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
+export * from './capability-place-bar.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -66,6 +67,11 @@ export * from './capability-package-source.js';
  *   the function `/api/marketplace/sources` runs, for the declared write
  *   (`HttpSurface.packageSourceWrite`): the person's session (`person_only`), then never an agent or
  *   the holder of an approval token, then this computer (both `operator_only`).
+ * - `place`: only where the caller is, never who (`lib/http/place-bar.ts`, DOR-4978): at this
+ *   computer (`isAtThisComputer`), else `operator_only` in the capability's own sentence
+ *   (`HttpSurface.placeSentence`). A person, an agent and a program here all pass, so it proves
+ *   nobody's authority: never with an audience, a network mode, a hold or an MCP surface. Not the
+ *   `this-computer` bar, which is a person's: this one admits a container-port request with a cookie.
  * - `connector-program`: only a program, by its own verified API key, at the connector doors made
  *   for one (`lib/http/connector-program-bar.ts`): the check their hand routes run, for the declared
  *   door (`HttpSurface.connectorProgramDoor`), in its order and words. Not the `program` bar, which
@@ -84,6 +90,7 @@ export type HttpCallerBar =
   | 'local-browser'
   | 'decision-authority'
   | 'package-source'
+  | 'place'
   | 'connector-program';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
@@ -461,6 +468,19 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send ?project=<folder>.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
+  // The runtime setup screens (`runtimes.list_doe_credits_models`, `runtimes.set_doe_inference`,
+  // `runtimes.start_login`, `runtimes.dismiss_found_folder`, DOR-4978), with the failure's `issues`.
+  'Choose a model protocol.',
+  'Check the model, endpoint, and token limits.',
+  'Choose an account from Runtimes.',
+  'Send the folder to hide as `path`.',
+  // A person's yes to a mini app's code (`extensions.approve_run`, `extensions.approve_set`).
+  'Send the path and version of the extension you were shown.',
+  'Send the plugin and the extensions you were shown.',
+  // A mini app's settings for one project (`extensions.set_project_settings`).
+  'Send { project, value }.',
+  // Saving a folder to start chats in (`sessions.save_location`).
+  'Choose a valid chat folder.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

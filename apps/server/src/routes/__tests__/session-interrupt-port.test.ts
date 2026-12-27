@@ -11,6 +11,8 @@ import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
 import type { RunStore } from '../../services/runs/run-store.js';
 import { interruptSessionChat } from '../session-interrupt.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../services/rooms/reseat/required-launch-store.js';
 
 const EPOCH = '01BOOTEPOCH000000000000000';
 const CHAT = 'chat-demo-stop-button';

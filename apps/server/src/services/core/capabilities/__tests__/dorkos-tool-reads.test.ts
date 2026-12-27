@@ -409,6 +409,11 @@ describe('one mini app’s own reads (DOR-4978)', () => {
     ['extensions.list_secrets', [], [{ key: 'token', label: 'Token' }]],
     ['extensions.list_settings', [], [{ key: 'region', label: 'Region' }]],
     ['extensions.list_decisions', { decisions: [] }, { decisions: [{ title: 'Ship it' }] }],
+    [
+      'extensions.list_inbox_decisions',
+      { decisions: [], offers: [] },
+      { offers: [{ text: 'Ship it' }] },
+    ],
     ['extensions.get_project_settings', { value: null }, { value: { autonomy: 'ask' } }],
   ])('%s marks once it holds the app’s own words', (id, empty, held) => {
     const check = dorkosToolReadOf(id);

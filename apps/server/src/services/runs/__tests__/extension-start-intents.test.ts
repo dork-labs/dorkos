@@ -21,6 +21,8 @@ import { requestOf } from '../effects/handlers/start-turn.js';
 import { StartPayloadSchema } from '../effects/start-payload.js';
 import { EFFECT_MAX_ATTEMPTS } from '../effects/worker.js';
 import { createRunFactsSink, createRunRecord, type RunRecord } from '../index.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 let place: ReturnType<typeof extensionHome>['place'];
 let root: string;

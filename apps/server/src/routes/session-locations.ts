@@ -12,7 +12,6 @@ import { honoRequestFacts } from '../http/request-facts.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
 import { assessSessionLocationPerson, sessionLocationOwnerId } from './session-person-birth.js';
 
-const bodySchema = z.object({ cwd: z.string().min(1) }).strict();
 const idSchema = z.uuid();
 const allocateBody = z.strictObject({});
 /** A saved folder this caller does not have. */
@@ -35,11 +34,9 @@ interface SessionLocationRouteOptions {
   /** Internal mint edge. Production uses randomUUID and never retries a collision. */
   mintChatId?: () => string;
 }
-/** Bounded without evicting bookmarked locations. Existing folders are always reusable. */
-export const MAX_SESSION_LOCATIONS = 1000;
 
 /**
- * Build the saved-location and chat allocation routes on the installation database.
+ * Build the saved-location read and chat allocation routes on the installation database.
  *
  * @param store - The saved folders and person allocations, bound to the installation database.
  * @param options - The current Mesh and optional deterministic fixture mint edge.
@@ -57,25 +54,8 @@ export function createSessionLocationsRoutes(
     if (refusal) return sendProblem(c, refusal.body);
     await next();
   });
-  router.post('/', async (c) => {
-    const parsed = bodySchema.safeParse(readJsonBody(c));
-    if (!parsed.success)
-      return problem(c, 'invalid_request', { detail: 'Choose a valid chat folder.' });
-    const ownerId = sessionLocationOwnerId(honoRequestFacts(c));
-    try {
-      const cwd = await validateBoundaryOrDorkHome(parsed.data.cwd);
-      const match = store.findByCwd(ownerId, cwd);
-      if (match) return c.json({ id: match.id });
-      if (store.countFor(ownerId) >= MAX_SESSION_LOCATIONS)
-        return problem(c, 'conflict', { detail: 'Too many saved chat folders.' });
-      const id = randomUUID();
-      store.save({ id, ownerId, cwd, createdAt: new Date().toISOString() });
-      return c.json({ id }, 201);
-    } catch (error) {
-      if (error instanceof BoundaryError) return boundaryProblem(c, error);
-      throw error;
-    }
-  });
+  // POST / is `sessions.save_location` on the capability mount (DOR-4978), which asks the same
+  // bar before anything else.
   router.post('/chats', (c) => {
     const parsed = registeredAgentBody.safeParse(readJsonBody(c));
     if (!parsed.success)

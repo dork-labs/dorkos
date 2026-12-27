@@ -15,6 +15,7 @@ import {
   visibleHookValue,
 } from '../../../harness/hook-card.js';
 import { createApprovalsRoutes } from '../../../../routes/approvals.js';
+import { approvalGroups } from '../../../../routes/__tests__/approval-groups.js';
 import { INCOMPLETE_APPROVAL_MESSAGE } from '../approval-completeness.js';
 import type { HookProjectionRequest } from '../../../harness/hook-consent.js';
 
@@ -225,9 +226,7 @@ describe('package approvals require a whole card', () => {
 
   it('keeps the saved full request off the pending HTTP response', async () => {
     ask('echo safe');
-    const app = target.mount(
-      honoGroupListener({ path: '/api/approvals', routes: createApprovalsRoutes(service) })
-    );
+    const app = target.mount(honoGroupListener(approvalGroups(service)));
     const response = await request(app).get('/api/approvals/pending');
     expect(response.status).toBe(200);
     expect(response.body.approvals).toHaveLength(1);

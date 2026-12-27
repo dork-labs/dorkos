@@ -24,9 +24,19 @@
  */
 import path from 'node:path';
 import { createServer, type Server } from 'node:http';
-import { createDb, runMigrations, type Db } from '@dorkos/db';
+import { createDb, runMigrations, type Db, type DbTransaction } from '@dorkos/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { UNWIRED_AGENT_FACTS, type AgentFactsPort } from '@dorkos/shared/agent-facts';
+import {
+  provideChatBirthSources,
+  provideRequiredLaunches,
+  setCarriedStarterReserver,
+  setSpinOffStartupObserver,
+  type CarriedStarterReserver,
+  type ChatBirthSources,
+  type RequiredLaunchSource,
+  type SpinOffStartupObserver,
+} from '@dorkos/shared/turn-start-hooks';
 import { env } from './env.js';
 import { resolveDorkHome } from './lib/dork-home.js';
 import { initLogger } from './lib/logger.js';
@@ -36,6 +46,11 @@ import * as computer from './startup/compose/computer.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { setAgentHomeRegistry } from './services/core/agent-identity/agent-home.js';
 import type { AgentHomeRegistry } from './services/core/agent-identity/agent-home.js';
+import { requireSpaceTurns, setSpaceTurns } from './services/core/runtime-seam/space-turn-port.js';
+import {
+  computerSpaceTurns,
+  type HomeTurnAnswers,
+} from './services/core/runtime-seam/computer-space-turns.js';
 import { MessageQueueStore, setMessageQueueStore } from './services/session/message-queue-store.js';
 import { createComputerTurnPort } from './services/session/turn-port/computer-turn-port.js';
 import {
@@ -47,6 +62,28 @@ import {
   setTurnFactsSink,
   type TurnFactsSink,
 } from './services/session/turn-port/facts.js';
+import { fullLoadWriterReady } from './services/runtimes/claude-code/folder-settings/full-load-line.js';
+import { turnRulesOf } from './services/session/turn-port/turn-rules/holder.js';
+import { runlessRefusalWriterReady } from './services/runtimes/shared/policy/mark-refusal-report.js';
+import {
+  liveRunReadReady,
+  runlessRenameWriterReady,
+} from './services/core/record-producer/record-producer.js';
+import { markedFullActivityReady } from './services/core/turn-power/full-autonomy.js';
+import { turnMarkedSinkReady } from './services/core/turn-power/mark-record/mark-record.js';
+import { auditTrail } from './services/record/audit/audit-trail.js';
+import { toolCallReporterReady } from './services/record/audit/tool-call-report.js';
+import {
+  launchAuditWriterReady,
+  launchChangeReporterReady,
+} from './services/session/launch/launch-audit.js';
+import { getSessionEventStore } from './services/session/session-state-projector.js';
+import { turnContextStoreReady } from './services/session/turn-context/record-turn-context.js';
+import { turnHeldSinkReady } from './services/session/turn-port/pause/turn-held.js';
+import { projectConfigActivityReady } from './services/runtimes/codex/app-server/project-config-activity.js';
+import { codexAccountFolderActivityReady } from './services/runtimes/codex/transport/account-folder-notice.js';
+import { pluginRestartActivityReady } from './services/runtimes/opencode/messaging/project-plugin-recheck.js';
+import { ownFolderWriterReady } from './services/runtimes/claude-code/folder-settings/own-folder-watch.js';
 import type { PauseEntry } from './services/session/turn-port/pause/pause-set.js';
 import {
   startConnectorRuntimeMcpListener,
@@ -86,6 +123,26 @@ export interface ComputerSpacePorts {
   facts: TurnFactsSink;
   /** P6, every pause in force, read once before any runtime starts. */
   pauses(): readonly PauseEntry[];
+  /**
+   * What the home answers about the turns this computer runs. How a send is
+   * bounded is not among them: this computer holds each one to its run's rules
+   * object (`computer-space-turns.ts`).
+   */
+  spaceTurns: HomeTurnAnswers;
+  /** What a turn's start reads and tells while it runs (§5.8, C19). */
+  turnStartHooks: ComputerTurnStartHooks;
+}
+
+/** The space side's hooks into a turn's start (`@dorkos/shared/turn-start-hooks`), all of them. */
+export interface ComputerTurnStartHooks {
+  /** Who watches a spin-off's first turn now, read at each event. */
+  spinOffObserver(): SpinOffStartupObserver | undefined;
+  /** Reserve a moved chat's starter. */
+  carriedStarter: CarriedStarterReserver;
+  /** The rooms' required launches, over this computer's database. */
+  requiredLaunches: RequiredLaunchSource<Db | DbTransaction>;
+  /** The space rows a chat's birth checks. */
+  chatBirthSources: ChatBirthSources<Db | DbTransaction>;
 }
 
 /** How a computer entry starts. */
@@ -195,6 +252,64 @@ function healthServer(boundPort: () => number | undefined): Server {
   });
 }
 
+/** Hand every turn-start hook in, before the registry opens the required launches over its database. */
+function fillTurnStartHooks(hooks: ComputerTurnStartHooks): void {
+  setSpinOffStartupObserver(() => hooks.spinOffObserver());
+  setCarriedStarterReserver(hooks.carriedStarter);
+  provideRequiredLaunches(hooks.requiredLaunches);
+  provideChatBirthSources(hooks.chatBirthSources);
+}
+
+/** The type of the runtime that runs no model and touches no folder, for the proofs. */
+const PROOF_RUNTIME = 'test-mode';
+
+/**
+ * The rows and Activity lines a real runtime leaves beside its run's own records, each through a
+ * slot its entry fills. A new slot of that kind is added here; one a runtime holds itself is read
+ * in {@link requireHomeWriters}.
+ */
+const HOME_WRITERS: readonly (readonly [ready: () => boolean, line: string])[] = [
+  [ownFolderWriterReady, "an agent's changes to its own folder (setOwnFolderWriter)"],
+  [fullLoadWriterReady, 'what a Full launch loaded (setFullLoadWriter)'],
+  [runlessRefusalWriterReady, 'a refusal in a chat with no run (setRunlessRefusalWriter)'],
+  [runlessRenameWriterReady, 'a rename in a chat with no run (setRunlessRenameWriter)'],
+  [liveRunReadReady, 'what a chat’s run did, on that run (setLiveRunRead)'],
+  // The stream observer names a call's actor from the trail, and skips the row without one.
+  [() => auditTrail() !== undefined, 'the audit trail (initAuditTrail)'],
+  [toolCallReporterReady, 'a tool call (setToolCallReporter)'],
+  [turnMarkedSinkReady, 'what marked a turn (setTurnMarkedSink)'],
+  [launchChangeReporterReady, 'a launch, at its home (setLaunchChangeReporter)'],
+  [launchAuditWriterReady, 'a launch its home could not read (setLaunchAuditWriter)'],
+  [projectConfigActivityReady, "a folder's own Codex settings (setProjectConfigActivity)"],
+  [codexAccountFolderActivityReady, 'a Codex folder warning (setCodexAccountFolderActivity)'],
+  [pluginRestartActivityReady, 'an OpenCode restart (setPluginRestartActivity)'],
+  [markedFullActivityReady, 'what a chat at Full did (setMarkedFullActivity)'],
+  [turnHeldSinkReady, 'a turn a pause held back (setTurnHeldSink)'],
+  [turnContextStoreReady, 'what a turn was sent (setTurnContextStore)'],
+  [() => getSessionEventStore() !== undefined, 'the chat’s own log (setSessionEventStore)'],
+];
+
+/**
+ * Refuse a real runtime while any of its home's writers is missing: what that
+ * writer keeps would leave no line at all, and a rename would lose its marks.
+ * The writers are handed in with the wire's reporter (W20).
+ */
+function requireHomeWriters(runtimes: readonly AgentRuntime[]): void {
+  const real = runtimes.filter((runtime) => runtime.type !== PROOF_RUNTIME);
+  const missing = HOME_WRITERS.filter(([ready]) => !ready()).map(([, line]) => line);
+  // Claude Code holds this one itself, so it is asked of the runtime.
+  const reloads = real.some(
+    (runtime) =>
+      'setPluginReloadActivity' in runtime &&
+      (runtime as { pluginReloadActivity?: unknown }).pluginReloadActivity === undefined
+  );
+  if (reloads) missing.push('a paid plugin reload (setPluginReloadActivity)');
+  if (real.length === 0 || missing.length === 0) return;
+  throw new Error(
+    `This computer cannot run ${real.map((runtime) => runtime.type).join(', ')}: nothing writes ${missing.join(', or ')}.`
+  );
+}
+
 /** Close a listener and its idle connections. */
 async function closeServer(server: Server): Promise<void> {
   server.closeIdleConnections();
@@ -239,6 +354,7 @@ export async function startComputer(
     setTurnFactsSink(undefined);
     setMessageQueueStore(undefined);
     setAgentHomeRegistry(undefined);
+    setSpaceTurns(null);
     computer.fillAgentFacts(UNWIRED_AGENT_FACTS);
     db?.$client.close();
     claimed.release();
@@ -255,7 +371,11 @@ export async function startComputer(
     computer.fillAgentFacts(ports.agentFacts);
     computer.holdPausesHere(ports.pauses());
     setMessageQueueStore(new MessageQueueStore(db));
+    fillTurnStartHooks(ports.turnStartHooks);
+    setSpaceTurns(computerSpaceTurns(ports.spaceTurns, turnRulesOf));
+    requireSpaceTurns();
     runtimeRegistry.setDb(db);
+    requireHomeWriters(options.runtimes);
     for (const runtime of options.runtimes) runtimeRegistry.register(runtime);
     if (options.runtimes[0]) runtimeRegistry.setDefault(options.runtimes[0].type);
     const turns = createComputerTurnPort({

@@ -28,6 +28,8 @@ import { TestModeRuntime } from '../../services/runtimes/test-mode/test-mode-run
 import { createSessionLocationsRoutes } from '../session-locations.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import { createSessionRoutes } from '../sessions.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 let root: string;
@@ -77,6 +79,10 @@ const harness = frontDoorStepUpHarness(() => {
   }
   setChatRiseFacts(createChatRiseFacts(db));
   return [
+    // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
+    capabilityGroup(sessionLocationDomain, {
+      sessionLocationDeps: { store: sessionLocationStore(db) },
+    }),
     {
       path: '/api/session-locations',
       routes: createSessionLocationsRoutes(sessionLocationStore(db)),

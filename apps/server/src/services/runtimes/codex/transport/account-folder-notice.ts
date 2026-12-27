@@ -12,6 +12,11 @@ export function setCodexAccountFolderActivity(next: typeof writeActivity): void 
   warned.clear();
 }
 
+/** Whether the layout warning’s Activity line has a writer. */
+export function codexAccountFolderActivityReady(): boolean {
+  return writeActivity !== undefined;
+}
+
 /** Warn once while a selected home contains a Claude account. Leave launch and policy untouched. */
 export function noteCodexAccountLayout(codexHome: string, accounts: readonly string[]): void {
   const home = canonicalDirectory(codexHome);
