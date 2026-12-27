@@ -310,15 +310,16 @@ describe('an approved call on /mcp', () => {
   });
 
   it('names no caller on any other capability’s retry', async () => {
-    const bot = await program(KEY);
-    await tool(bot, 'probe_act', {}, await approved(bot, 'probe_act', {}));
+    // An agent, because a made-up action has no answer for a key.
+    const agent = await fox();
+    await tool(agent, 'probe_act', {}, await approved(agent, 'probe_act', {}));
     expect(probed).toBeDefined();
     expect(probed!.caller).toBeUndefined();
   });
 });
 
 describe('a peer on /mcp', () => {
-  it('stops its run, recorded by the kind of credential and never the credential', async () => {
+  it('asks its run to stop, recorded by the kind of credential and never the credential', async () => {
     messages = 'allowed';
     const peer = await program(LOCAL_TOKEN);
     const { runId } = (await tool(peer, 'agent_send', WORDS)) as { runId: string };
@@ -327,7 +328,11 @@ describe('a peer on /mcp', () => {
     holdRun(runId);
     held.push(runId);
     store.move(store.get(runId)!, 'starting', store.lease());
-    expect(await tool(peer, 'runs_halt', { runId })).toMatchObject({ stopped: true });
+    // Still starting: nothing has stopped yet, and the stop is on the record.
+    expect(await tool(peer, 'runs_halt', { runId })).toMatchObject({
+      status: 'starting',
+      stopped: false,
+    });
     const run = store.get(runId)!;
     expect(run.endingDetail.stopRequests).toMatchObject([{ via: 'stop', by: 'peer:local-token' }]);
     expect(JSON.stringify(run)).not.toContain(LOCAL_TOKEN);
