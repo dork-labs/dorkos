@@ -296,6 +296,7 @@ const NO_ROW: Record<string, string[]> = {
     'relay.save_connection',
     'relay.test_connection',
     'sessions.read_app_resource',
+    'sessions.save_location',
     'shapes.fork',
     'templates.create',
     'templates.delete',

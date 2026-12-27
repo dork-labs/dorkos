@@ -214,7 +214,7 @@ connectors: allow_agent_writes, answer_agent_request, apply_reconciliation, disc
 debug: doc_channel_metrics
 diff: advance_baseline
 directory: create
-extensions: disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, stop_trusting_source, trust_source
+extensions: approve_run, approve_set, disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, set_project_settings, stop_trusting_source, trust_source
 files: create, delete, rename, reveal, save
 heartbeat: choose_triage_credits, view_page
 local-browser: create_profile, delete_profile, disconnect, finish_sign_in, forget_sign_ins, get_handoff_state, get_modes, hand_back, list_profiles, navigate, open_sign_in_window, open_window, pause, resume, select_tab, step_history, stop_handoff, stop_profile_share, take_over
@@ -281,7 +281,7 @@ diff: baseline, pending, revert
 directory: browse, default
 documents: find_doc, list_docs
 errors: report
-extensions: follow_folder, get_project_settings, init_server, list, list_approval_sets, list_decisions, list_pending_approvals, list_secrets, list_settings, list_stale_approvals, list_step_up_risks, list_trusted_sources, rescan
+extensions: follow_folder, get_data, get_prefs, get_project_settings, init_server, list, list_approval_sets, list_decisions, list_inbox_decisions, list_pending_approvals, list_secrets, list_settings, list_stale_approvals, list_step_up_risks, list_trusted_sources, rescan
 feedback: list_mine
 files: copy, list, list_tree, read_text
 git: status
@@ -313,7 +313,7 @@ runtime-control: cancel, capabilities, prepare, release, status
 runtimes: openrouter_sign_in_status, read_account_usage_breakdown
 session-relay: status
 session: compact
-sessions: get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, list, list_daily_counts, list_pending_interactions, list_recent, read_app_resource, report_stream_health
+sessions: get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, list, list_daily_counts, list_pending_interactions, list_recent, read_app_resource, report_stream_health, save_location
 shapes: fork, list
 space-computers: get, list
 subagents: list
