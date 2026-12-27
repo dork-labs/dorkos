@@ -262,6 +262,7 @@ vi.mock('@/layers/entities/binding', async () => {
   };
 });
 
+import { useThemeStore } from '@/layers/shared/model';
 import { TopologyGraph } from '../TopologyGraph';
 
 // ---------------------------------------------------------------------------
@@ -309,14 +310,26 @@ afterEach(cleanup);
 // ---------------------------------------------------------------------------
 
 describe('TopologyGraph', () => {
+  describe('light and dark', () => {
+    afterEach(() => useThemeStore.setState({ theme: 'system', systemDark: false }));
+
+    it("follows the app's theme, not the computer's, and changes with it", async () => {
+      useThemeStore.setState({ theme: 'dark', systemDark: false });
+      setupDefaults();
+      render(<TopologyGraph />);
+      await screen.findByTestId('react-flow');
+      expect(capturedReactFlowProps.colorMode).toBe('dark');
+      act(() => useThemeStore.setState({ theme: 'light', systemDark: true }));
+      expect(capturedReactFlowProps.colorMode).toBe('light');
+    });
+  });
+
   describe('adapter nodes', () => {
     it('renders adapter nodes when relay is enabled and adapters exist', async () => {
       setupDefaults();
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       expect(screen.getByTestId('node-adapter:tg-1')).toBeInTheDocument();
       expect(screen.getByTestId('node-adapter:wh-1')).toBeInTheDocument();
@@ -326,9 +339,7 @@ describe('TopologyGraph', () => {
       setupDefaults({ relayEnabled: false, adapters: [] });
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       expect(screen.queryByTestId('node-adapter:tg-1')).not.toBeInTheDocument();
     });
@@ -339,9 +350,7 @@ describe('TopologyGraph', () => {
       setupDefaults();
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       const edge = screen.getByTestId('edge-binding:bind-1');
       expect(edge).toBeInTheDocument();
@@ -357,9 +366,7 @@ describe('TopologyGraph', () => {
       });
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       expect(screen.queryByTestId('edge-binding:bind-1')).not.toBeInTheDocument();
     });
@@ -370,9 +377,7 @@ describe('TopologyGraph', () => {
       setupDefaults({ relayEnabled: false, adapters: [] });
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       expect(screen.getByTestId('node-agent-1')).toBeInTheDocument();
       expect(screen.getByTestId('node-agent-2')).toBeInTheDocument();
@@ -426,9 +431,7 @@ describe('TopologyGraph', () => {
 
       setupDefaults();
       render(<TopologyGraph />);
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
       expect(screen.queryByText('Everyone can message everyone')).not.toBeInTheDocument();
     });
 
@@ -512,9 +515,7 @@ describe('TopologyGraph', () => {
       });
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       expect(screen.getByTestId('node-group:production')).toBeInTheDocument();
       expect(screen.getByTestId('node-group:staging')).toBeInTheDocument();
@@ -529,9 +530,7 @@ describe('TopologyGraph', () => {
       });
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       const edges = capturedReactFlowProps.edges as Array<{
         id: string;
@@ -557,9 +556,7 @@ describe('TopologyGraph', () => {
       setupDefaults();
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       // CCA should be filtered out
       expect(screen.queryByTestId('node-adapter:cca-1')).not.toBeInTheDocument();
@@ -575,9 +572,7 @@ describe('TopologyGraph', () => {
       setupDefaults({ adapters: ccaOnly, bindings: [] });
       render(<TopologyGraph />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('react-flow')).toBeInTheDocument();
-      });
+      await screen.findByTestId('react-flow');
 
       expect(screen.getByTestId('node-ghost-adapter')).toBeInTheDocument();
     });

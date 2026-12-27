@@ -70,7 +70,7 @@ function ExceptionRow({
         disabled={write.isPending}
         aria-label={`Reset ${exception.agentName} to the default`}
       >
-        <RotateCcw className="size-(--size-icon-xs)" aria-hidden />
+        <RotateCcw className="size-(--size-icon-sm)" aria-hidden />
         Reset
       </Button>
     </li>

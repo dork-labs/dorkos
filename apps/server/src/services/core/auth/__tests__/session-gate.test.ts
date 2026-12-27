@@ -18,6 +18,7 @@ import { frontDoorListener } from '../../../../http/front-door.js';
 import { MainRequestAdmission } from '../../lifecycle/main-request-admission.js';
 import { configManager, initConfigManager } from '../../config-manager.js';
 import { env } from '../../../../env.js';
+import { LOWEST_LEVEL } from '../../../../lib/program-reach/program-reach.js';
 import { requestFactsFor } from '../../../../http/__tests__/described-request.js';
 
 const fixtureTarget = swappableServer();
@@ -73,6 +74,8 @@ const OWNER_EMAIL = 'owner' + '@' + DOMAIN;
 const OWNER_PASSWORD = 'correct-horse-battery-staple';
 const OWNER_NAME = 'Owner';
 const ORIGIN = `http://localhost:${env.DORKOS_PORT}`;
+/** A key with no level set, as the gate names it. */
+const KEY_USER = { credential: 'api-key', levelThen: LOWEST_LEVEL };
 /** The peer and listener of a request made at this computer. */
 const AT_THIS_COMPUTER = { peerAddress: '127.0.0.1', ingress: 'direct' } as const;
 
@@ -347,11 +350,7 @@ describe('the session gate — /api/* and /mcp credential gate (integration)', (
         .get('/api/sessions')
         .set('Authorization', `Bearer ${apiKey}`);
       expect(res.status).toBe(200);
-      expect(res.body.user).toEqual({
-        userId: ownerId,
-        credential: 'api-key',
-        credentialId: apiKeyId,
-      });
+      expect(res.body.user).toEqual({ ...KEY_USER, userId: ownerId, credentialId: apiKeyId });
     });
 
     it('returns 401 AUTH_REQUIRED with an invalid API key Bearer', async () => {
@@ -390,8 +389,8 @@ describe('the session gate — /api/* and /mcp credential gate (integration)', (
           headers: { authorization: `Bearer ${apiKey}` },
         });
         expect(await verifyRequestAuth(req)).toEqual({
+          ...KEY_USER,
           userId: ownerId,
-          credential: 'api-key',
           credentialId: apiKeyId,
         });
       });

@@ -44,6 +44,11 @@ export function setRunlessRefusalWriter(next: typeof writeRunless): void {
   writeRunless = next;
 }
 
+/** Whether a refusal with no known run has a writer. */
+export function runlessRefusalWriterReady(): boolean {
+  return writeRunless !== undefined;
+}
+
 /** A tool's name when it is an id, else its digest: a name can come from anyone's MCP server. */
 function toolRefOf(toolName: string): string {
   return /^[A-Za-z0-9._:-]{1,160}$/u.test(toolName)

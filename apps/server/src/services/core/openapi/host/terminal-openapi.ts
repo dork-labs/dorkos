@@ -27,8 +27,9 @@ export function registerTerminalOpenApi(registry: OpenAPIRegistry): void {
     summary: 'Open a terminal in a folder',
     description:
       'Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at ' +
-      '`/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. Served ' +
-      'only where this computer runs terminals, and never to a sign-in on your network.',
+      '`/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. An API ' +
+      'key needs Full autonomy to open one, and lowering its level closes the ones it opened. ' +
+      'Served only where this computer runs terminals, and never to a sign-in on your network.',
     request: {
       body: {
         required: true,
@@ -46,7 +47,8 @@ export function registerTerminalOpenApi(registry: OpenAPIRegistry): void {
       ),
       403: problemResponse(
         '`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` ' +
-          '(DorkOS may not read the folder) or `not_from_network` (a sign-in on your network)'
+          '(DorkOS may not read the folder, or the API key is below Full autonomy) or ' +
+          '`not_from_network` (a sign-in on your network)'
       ),
       429: problemResponse('`terminal_limit`: too many terminals are open; close one first'),
       500: problemResponse('`internal_error`: the shell could not start'),

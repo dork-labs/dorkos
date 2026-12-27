@@ -24,6 +24,8 @@ import { answerChatBusy, answerFolderMayHoldTurns, answerLaunchFacts } from '../
 import type { LaunchFactsQuestion } from '@dorkos/shared/turn-launch-facts';
 import type { RawSessionEvent } from '../../session-state-projector.js';
 import { getOrCreateProjector, disposeProjector } from '../../session-state-projector.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const NO_ROOMS = { registry: runtimeRegistry, roomSessionPlace: () => undefined };
 
