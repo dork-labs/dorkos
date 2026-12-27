@@ -111,6 +111,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'system.continue_without_shell_check': 'this-computer',
   // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
   'onboarding.post_welcome': 'account-owner',
+  // Moving a chat to another account at once (DOR-4978).
+  'sessions.switch_now': 'account-owner',
   // The install's owner, in the hand guard's words: the agent computer's reads (DOR-4978).
   'computers.get_status': 'account-owner',
   'computers.get_frame': 'account-owner',

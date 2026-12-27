@@ -58,7 +58,9 @@ export function notAPerson(payload: unknown): RebuiltRefusal | undefined {
  * @param facts - The caller facts the mount worked out, or `undefined` off the HTTP doors.
  * @throws The bar's own refusal, or the refusal of a call that carries no answer.
  */
-export function askPerson(facts: HttpCallerFacts | undefined) {
+export function askPerson(
+  facts: HttpCallerFacts | undefined
+): NonNullable<HttpCallerFacts['personChat']> {
   const person = facts?.personChat;
   const said = person ? person.refusal()?.body.detail : ONLY_A_PERSON;
   if (!person || said !== undefined) {
