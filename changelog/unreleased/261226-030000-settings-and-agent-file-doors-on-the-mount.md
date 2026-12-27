@@ -31,6 +31,9 @@ covers:
   - 'chore: shared lists for these routes'
   - 'chore: generated API docs and client for these routes'
   - 'refactor(server): leave out a front-door subject nothing on this branch uses'
+  - 'feat(api): state what a key may do with testing, adding and saving a chat connection'
+  - "refactor(relay): an in-process chat connection write is refused in the write's own words"
+  - 'feat(api): testing, adding and saving a chat connection, and confirming its settings, move onto the capability mount'
 ---
 
 ### Changed
