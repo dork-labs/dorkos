@@ -85,6 +85,7 @@ export function dispatchOptions(
       ? { permissionCeiling: handoffCarry?.permissionCeiling ?? opts.permissionCeiling }
       : {}),
     ...(opts.continuationHold ? { continuationHold: true as const } : {}),
+    ...(opts.continues ? { continues: true as const } : {}),
     ...(opts.carriedMarks?.outsider === true ||
     handoffCarry?.outsider ||
     handoffCarry?.externalAuthor

@@ -11,7 +11,10 @@ import {
   readableForeground,
 } from '@/layers/shared/lib/readable-foreground';
 import { cn } from '@/layers/shared/lib/utils';
+import { useAvatarPackage } from '@/layers/shared/lib/avatar-package/store';
 import type { IdentityOrigin } from '@/layers/shared/lib/identity-origin';
+import { AvatarView } from './avatar-view';
+import { BuddyEdge } from './buddy-edge';
 import { AGENT_GLYPH, platformGlyph } from './identity-glyphs';
 import {
   STATUS_DOT_COLOR,
@@ -106,6 +109,9 @@ const identityMarkRing = {
  * and nothing would report it.
  */
 const IDENTITY_MARK_GROUP = 'group/identity';
+
+/** A buddy's side in pixels at each size. The tile draws its own art per size. */
+const BUDDY_PX = { xs: 18, sm: 28, md: 36, lg: 48 } as const;
 
 const identityAvatarVariants = cva(
   // The disc's own colour change rides the identity grammar's slowest speed and
@@ -307,6 +313,17 @@ export interface IdentityAvatarProps
    * hover.
    */
   status?: IdentityStatus;
+  /**
+   * The agent's stored nickname, which its Block Buddy is drawn from (DOR-3065).
+   * An agent with none yet keeps its emoji. Inert until the
+   * experiment is on: then, for an agent with no photo, the buddy replaces the
+   * emoji, the fill, the Bot badge and the corner dot.
+   */
+  nickname?: string;
+  /** The buddy's side on a phone, for a slot that grows there. */
+  buddyPhoneSize?: number;
+  /** Draw a buddy's small working dot, for a surface with no moving dot of its own. */
+  buddyDot?: boolean;
 }
 
 /**
@@ -359,6 +376,9 @@ function IdentityAvatar({
   kind,
   origin,
   status = 'idle',
+  nickname,
+  buddyPhoneSize,
+  buddyDot = false,
   size,
   shape,
   variant,
@@ -392,13 +412,35 @@ function IdentityAvatar({
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
   const drawsPhoto = imageUrl !== undefined && imageUrl !== failedUrl;
 
-  // One face, chosen once: photo, then emoji, then the fallback glyph. A
-  // ladder rather than nested ternaries in the markup, so the precedence is
-  // the thing you read — and so "no photo" means no `<img>` in the tree at
+  // The experiment's answer (DOR-3065). A photo is a deliberate choice, so it
+  // still wins. A ground of `null` is a buddy that cannot be drawn: the ladder
+  // below then takes the face this identity would have had without one.
+  const packageState = useAvatarPackage();
+  const wantsBuddy = kind === 'agent' && nickname !== undefined && !drawsPhoto;
+  const avatarPackage = wantsBuddy && typeof packageState === 'object' ? packageState : null;
+  const buddyGround = avatarPackage && nickname ? avatarPackage.ground(nickname) : null;
+  const holdsBuddy = wantsBuddy && packageState === 'loading';
+  const drawsBuddy = buddyGround !== null || holdsBuddy;
+
+  // One face, chosen once: photo, then buddy, then emoji, then the fallback
+  // glyph. A ladder rather than nested ternaries in the markup, so the precedence
+  // is the thing you read — and so "no photo" means no `<img>` in the tree at
   // all, which is the only way an absent photo cannot paint a broken-image
   // icon.
   let face: React.ReactNode;
-  if (drawsPhoto) {
+  if (avatarPackage && nickname && buddyGround !== null) {
+    face = (
+      <AvatarView
+        package={avatarPackage}
+        expression={status}
+        nickname={nickname}
+        size={BUDDY_PX[size ?? 'sm']}
+        phoneSize={buddyPhoneSize}
+      />
+    );
+  } else if (holdsBuddy) {
+    face = null;
+  } else if (drawsPhoto) {
     face = (
       <img
         src={imageUrl}
@@ -446,11 +488,18 @@ function IdentityAvatar({
       // `fallback` is a node — usually a letter, sometimes a brand mark — so
       // only the letter case can name itself here; a mark reads as "glyph".
       data-face={
-        drawsPhoto ? 'photo' : (emoji ?? (typeof fallback === 'string' ? fallback : 'glyph'))
+        drawsBuddy
+          ? 'buddy'
+          : drawsPhoto
+            ? 'photo'
+            : (emoji ?? (typeof fallback === 'string' ? fallback : 'glyph'))
       }
       {...props}
       className={cn(
         identityAvatarVariants({ size, shape: drawnShape, variant: drawnVariant }),
+        // 19% of the side at every size, the same corner the tile draws.
+        drawsBuddy && 'rounded-[19%]',
+        holdsBuddy && 'bg-muted',
         className
       )}
       // The background is a per-identity colour — carried on the record or
@@ -463,27 +512,30 @@ function IdentityAvatar({
       // same "don't assume white" call this inline exception already makes
       // for the background.
       style={
-        {
-          // Published so a STYLESHEET can reach this identity's colour. An
-          // inline `background-color` beats every rule in every stylesheet, so
-          // for as long as the colour lived only there, no `:hover` could tint
-          // it, ring it, or lend it to an ancestor's border — which is the
-          // structural reason identity surfaces had no colour response at all.
-          // A custom property inherits, so the disc, its descendants, and any
-          // ancestor that sets the same property can all read it from a class
-          // string. Purely additive: nothing below changes behaviour. Follows
-          // `--runtime-accent` (`RuntimeCardView.tsx`) exactly.
-          '--identity-color': color,
-          backgroundColor: isFill
-            ? color
-            : `color-mix(in oklch, ${color} ${TINT_STRENGTH}, transparent)`,
-          ...(isFill ? { color: readableForeground(color) } : {}),
-          ...style,
-        } as React.CSSProperties
+        drawsBuddy
+          ? ({ '--identity-color': buddyGround ?? color, ...style } as React.CSSProperties)
+          : ({
+              // Published so a STYLESHEET can reach this identity's colour. An
+              // inline `background-color` beats every rule in every stylesheet, so
+              // for as long as the colour lived only there, no `:hover` could tint
+              // it, ring it, or lend it to an ancestor's border — which is the
+              // structural reason identity surfaces had no colour response at all.
+              // A custom property inherits, so the disc, its descendants, and any
+              // ancestor that sets the same property can all read it from a class
+              // string. Purely additive: nothing below changes behaviour. Follows
+              // `--runtime-accent` (`RuntimeCardView.tsx`) exactly.
+              '--identity-color': color,
+              backgroundColor: isFill
+                ? color
+                : `color-mix(in oklch, ${color} ${TINT_STRENGTH}, transparent)`,
+              ...(isFill ? { color: readableForeground(color) } : {}),
+              ...style,
+            } as React.CSSProperties)
       }
     >
       {face}
-      {drawnBadge != null && (
+      {drawsBuddy && <BuddyEdge status={status} loading={holdsBuddy} dot={buddyDot} />}
+      {drawnBadge != null && !(drawsBuddy && badge === undefined) && (
         // Sized off the circle's own font size, exactly as the fallback glyph
         // is, so one rule covers all four diameters instead of a lookup per
         // size. `text-[0.62em]` sets the mark; `size-[1.35em]` is 1.35 of THAT
@@ -525,7 +577,7 @@ function IdentityAvatar({
           {drawnBadge}
         </span>
       )}
-      {status !== 'idle' && (
+      {status !== 'idle' && !drawsBuddy && (
         // Opposite the badge, so an agent can wear both. The ring is the page
         // background rather than a border, for the same reason the badge's
         // plate is: it reads as separate from the disc over any tint, and a

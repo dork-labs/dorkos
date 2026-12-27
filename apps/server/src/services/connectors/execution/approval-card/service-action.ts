@@ -128,12 +128,25 @@ export function serviceName(toolkit: string): string {
  * its address beside it when that differs; an unnamed account (whose label is
  * just the app id) by its address.
  */
-function accountLabel(facts: ServiceActionFacts): string {
+function accountLabel(
+  facts: Pick<ServiceActionFacts, 'connectionLabel' | 'identityHint' | 'toolkit'>
+): string {
   const named = facts.connectionLabel.toLowerCase() !== facts.toolkit.toLowerCase();
   if (!named) return facts.identityHint ?? facts.connectionLabel;
   return facts.identityHint && facts.identityHint !== facts.connectionLabel
     ? `${facts.connectionLabel} (${facts.identityHint})`
     : facts.connectionLabel;
+}
+
+/**
+ * An account's name on one plain line, for a person confirming a change to it.
+ *
+ * @param account - The stored connection's app, name and address.
+ */
+export function accountName(
+  account: Pick<ServiceActionFacts, 'connectionLabel' | 'identityHint' | 'toolkit'>
+): string {
+  return plainText(accountLabel(account), 120) || serviceName(account.toolkit);
 }
 
 /**

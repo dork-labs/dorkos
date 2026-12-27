@@ -404,6 +404,8 @@ describe('executeSdkQuery — phantom cancellation mitigation (DOR-1087)', () =>
           }
         })();
 
+        // The launch reads real files, so the fake clock alone does not carry it to the SDK.
+        await vi.waitFor(() => expect(query).toHaveBeenCalled(), { interval: 1 });
         await vi.advanceTimersByTimeAsync(DEFERRED_CLOSE_TIMEOUT_MS + 1_000);
         await turn;
 

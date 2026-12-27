@@ -136,6 +136,10 @@ Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (a
 - **Adding a shell fixture suite** is adding the file: `scripts/run-scripts-suites.sh` finds every `scripts/test-*.sh` and `.agents/skills/*/scripts/test-*.sh`. A suite runs in the required `fixtures` job unless its first 15 lines say `# scripts-suite-lane: harness`.
 - **Capacity.** The org has 60 concurrent jobs. One push to a PR starts about 14 to 20 jobs plus four browser shards; twenty agents pushing once fill the pool several times over. That is why no remedy here is "push an empty commit".
 
+## Stalled checkouts
+
+About 1 checkout in 120 used to hang for 3 to 10 minutes inside `git fetch`, long enough to push a short job past its time limit (Dec 26 2026). The workflows behind the required checks therefore set `GIT_HTTP_LOW_SPEED_LIMIT: '500000'` and `GIT_HTTP_LOW_SPEED_TIME: '60'` in their top-level `env:`. git drops a download that stays under 500 KB/s for 60 seconds, and `actions/checkout` tries a failed fetch again on its own, three times in all. A healthy checkout takes 14 to 30 seconds. The settings reach every `git` command over HTTPS in those jobs, not only checkout. `packages/ci-steward/src/__tests__/checkout-stall.test.ts` lists the workflows and fails if one loses them.
+
 ## Telemetry in test runs
 
 **Every test, QA and CI run of DorkOS sets `DO_NOT_TRACK=1`.** It is the kill switch in `packages/shared/src/telemetry-consent.ts`, and it turns every outbound channel off whatever the config says.
@@ -223,7 +227,7 @@ A daily release runs on GitHub from the first check to the post-publish verdict.
 - **A green `release-qa.yml` run.** `daily-release` dispatches it on `main`. The run title is `release-qa v<X.Y.Z> <P> <tip>`, and the gate checks every field of the run, not the title alone (path, `main`, `workflow_dispatch`, this repository, completed, success). It is bound to the release branch tip it tested: a pick that lands later moves the tip, the old run no longer counts, and the `qa` step dispatches the new tip.
 - **QA's signed comment** on the `release-ok` issue, as before.
 
-A run still going waits. **A failed `release-qa` run means REFUSE.** It is never dispatched again on its own: a person fixes the cause or acts on the issue. A gate rule for the PM's GO is planned and not built: today the gate does not read a PM GO, and the `QA GO needed` issue only lists the changes that need one.
+A run still going waits. **A failed `release-qa` run means REFUSE.** It is never dispatched again on its own: a person fixes the cause or acts on the issue. The gate does not read a PM GO, and a green `release-qa` run counts as QA's GO, so a release can ship without one. The `QA GO needed` issue only names the kinds of change that need a PM GO.
 
 **The dispatch token.** The merge-tail app's token with `actions: write` is used only on the dispatch lines, so a dispatched run's finish starts a `workflow_run` (a `GITHUB_TOKEN` dispatch starts none). Until the app has Actions: write, the mint step warns and dispatches with the workflow token. Nothing breaks: the finish wakes nothing, and the next step waits for the next wake, so the release is slower. Each dispatch is confirmed by run id, never by the run list: the run `gh workflow run` prints must read back with the dispatched workflow's path, event `workflow_dispatch` and the ref named (`vX.Y.Z` for the native artifact, `main` for the rest), within 90 seconds. A mismatch fails the step, and the next wake reads the state again.
 
@@ -284,13 +288,15 @@ Dork Labs team agents: the team's `landing-prs` skill says who acts on a PR and 
 
 **Where Security signs by hand.** Only where the lens cannot settle a PR: Dependabot and fork PRs, outside PRs changing workflows, scripts, manifests or lockfiles (`OUTSIDE_REVIEW_PATHS` in `scripts/pr-gates-check.sh`), edits to the review's own workflow, lens outages, and a lens false alarm Security confirms. Those PRs wait for Security's signed review. A Dependabot PR has auto-merge turned on by `queue-reentry.yml` soon after it opens, so it merges by itself once Security signs its head. Only Security's `label-pr.sh` adds or removes `security-*` labels and posts the signed marker; a label alone is never a sign-off. `pr-gates` prints QA's `qa-real-data` and the designer's `design-ok` as notes only.
 
-**The PM's GO** (DOR-5741, PM ruling Dec 23). A PR that changes PM-owned text needs the PM's GO for its merged head. The PM's cases, and only those, are in `ci/pm-go-paths.json`: the privacy and telemetry notices and Settings › Privacy, `meta/ROADMAP.md` (the whole file, for its demo-claim gate), the public pricing page, and a capability id or tier added or removed in server source with no agent instruction file changed beside it. Migrations, auth and permissions are Security's and QA's, not listed. `queue-pm-go-label.yml` runs main's `scripts/ci/pm-go-paths.sh` on each push and adds the `pm-go-needed` label when a case applies. The label is a note: it blocks no merge, adds no hold and is not a required check, and it is never taken off by the workflow. The GO is a PR comment from an OWNER, MEMBER or COLLABORATOR with a line that is exactly
+**The PM's GO** (DOR-5741, PM ruling Dec 23). A PR that changes PM-owned text needs the PM's GO for its merged head. The PM's cases, and only those, are in `ci/pm-go-paths.json`: the privacy and telemetry notices and Settings › Privacy, `meta/ROADMAP.md` (the whole file, for its demo-claim gate), the public pricing page, and a change to the tools agents can call over MCP with no agent instruction file changed beside it: a tool added, removed or given another tier, or one that joins or leaves an MCP server's list (read from `capability-pin-census.json`). Migrations, auth and permissions are Security's and QA's, not listed. `queue-pm-go-label.yml` runs main's `scripts/ci/pm-go-paths.sh` on each push and adds the `pm-go-needed` label when a case applies. The label is a note: it blocks no merge, adds no hold, is not a required check and decides nothing about a release, and the workflow never takes it off. The GO is a PR comment from an OWNER, MEMBER or COLLABORATOR with a line that is exactly
 
 ```
 dorkos-pm-go v1 repo=<owner/name> pr=<n> head=<full 40-character head sha>
 ```
 
 and, on a line of its own, the PM agent's provenance line (`agent` `dork:agent:01M57KGE3B5S52KHV32HQJK6R8`, built with `scripts/provenance/provenance-line.ts`), like QA's GO line. A GO names one head: a push after it needs a new one. Like QA's, it is not signed, so it catches a process mistake, not a forgery.
+
+**The PM reads some PRs before they open.** A PR that changes what a key or an agent may do, a privacy, telemetry or pricing page, or `meta/ROADMAP.md`, isn't opened until the PM has read its head. The PM posts the GO once it's open.
 
 **Holds.** `hold` is a maintainer's brake. `not-held` is required, so the label stops auto-merge and fails a queue entry by itself. A hold carries a comment starting `hold:` saying why, who lifts it, and by when (`scripts/open-pr.sh --hold "<reason>"` posts it); the advisory `queue-hold-reason` workflow flags a held PR with no `hold:` comment. Turning auto-merge on never clears a hold (`not-held` keeps failing a held PR).
 

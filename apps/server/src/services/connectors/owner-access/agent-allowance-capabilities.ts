@@ -39,6 +39,7 @@ import {
 import { keysetPage, pageInOwnOrder } from '../../../lib/paging/keyset-page.js';
 import { ConnectorAgentAllowanceError } from '../access/agent-allowances.js';
 import { listAllowanceTeams } from '../access/allowance-teams.js';
+import { noteTeamNames } from '../access/team-names.js';
 import {
   ConnectionId,
   OWNER_BAR,
@@ -48,14 +49,16 @@ import {
   ownerOf,
   heldTo,
 } from '../resources/owner-capabilities.js';
+import { orUnknownFailure, throwUnknownFailure } from '../unknown-failure.js';
 
 /** The agent a path names. */
 const AgentId = z.string().min(1).describe('The agent.');
 
-/** An allowance refusal with its hand-written code and sentence; anything else is thrown on. */
-function allowanceRefusal(deps: CapabilityDeps, error: unknown): never {
+/** An allowance refusal with its hand-written code and sentence; anything else is a fault. */
+function allowanceRefusal(deps: CapabilityDeps, id: string, error: unknown): never {
   if (error instanceof z.ZodError) throw new Error('A connection service failed a schema check.');
-  throw knownConnectionRefusal(deps, error, [[ConnectorAgentAllowanceError, 'ALLOWANCE']]) ?? error;
+  const known = knownConnectionRefusal(deps, error, [[ConnectorAgentAllowanceError, 'ALLOWANCE']]);
+  throwUnknownFailure(id, known ?? error);
 }
 
 /** `connectors.list_agent_allowances`: the agents that change things in one app unasked. */
@@ -83,7 +86,7 @@ const listAgentAllowancesCapability = defineCapability({
     try {
       all = connectionOwnerDepsOf(deps).allowances.list(ownerOf(context), connectionId);
     } catch (error) {
-      allowanceRefusal(deps, error);
+      allowanceRefusal(deps, 'connectors.list_agent_allowances', error);
     }
     const page = keysetPage(
       `agent-allowances:${connectionId}`,
@@ -145,7 +148,7 @@ const allowAgentWritesCapability = defineCapability({
         { scope, teams }
       );
     } catch (error) {
-      allowanceRefusal(deps, error);
+      allowanceRefusal(deps, 'connectors.allow_agent_writes', error);
     }
     return heldTo(ConnectorAgentAllowanceChangeSchema, answer);
   },
@@ -188,7 +191,7 @@ const stopAgentAllowanceCapability = defineCapability({
         scope
       );
     } catch (error) {
-      allowanceRefusal(deps, error);
+      allowanceRefusal(deps, 'connectors.stop_agent_allowance', error);
     }
     return heldTo(ConnectorAgentAllowanceChangeSchema, answer);
   },
@@ -219,8 +222,11 @@ const listAllowanceTeamsCapability = defineCapability({
   invoke: async (deps, { connectionId, agentId, ...query }, context) => {
     const reads = connectionOwnerDepsOf(deps).teamReads;
     const read = reads
-      ? await listAllowanceTeams(reads, ownerOf(context), connectionId, agentId)
+      ? await orUnknownFailure('connectors.list_allowance_teams', () =>
+          listAllowanceTeams(reads, ownerOf(context), connectionId, agentId)
+        )
       : { connectionId, agentId, available: false, teams: [] };
+    if (read.available) noteTeamNames(connectionId, read.teams);
     const page = pageInOwnOrder(
       `allowance-teams:${connectionId}:${agentId}`,
       read.teams,

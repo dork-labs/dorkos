@@ -4,7 +4,7 @@
  * never reads as the person's own (DOR-3060; designer copy).
  */
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { screen, cleanup, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 const navigate = vi.fn();
@@ -13,6 +13,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => navigate,
 }));
 
+import { renderWithAgentLookup as render } from './agent-lookup-test-helpers';
 import { QueuePanel } from '../ui/input/QueuePanel';
 import type { QueueItem } from '../model/use-message-queue';
 import { queueHeaderCount, queueSenderOf } from '../lib/queue-sender';

@@ -178,6 +178,19 @@ export function marksForTurn(opts: MessageOpts | undefined): TurnMarks {
     : fromCeiling;
 }
 
+/**
+ * Whether DorkOS started this turn on its own to carry on a held turn: it is still that turn, so
+ * nothing about its start reads as a new or cleaner one.
+ *
+ * @param opts - The send's options.
+ */
+export function carriesOnHeldTurn(opts: MessageOpts | undefined): boolean {
+  return (
+    opts?.continuationHold === true ||
+    (opts?.continues === true && opts.carriedMarks?.outsider === true)
+  );
+}
+
 /** A ceiling with the one `'runtime-default'` bound a continuation's hold added taken out. */
 function withoutContinuationBound(
   ceiling: TurnPermissionCeiling | undefined

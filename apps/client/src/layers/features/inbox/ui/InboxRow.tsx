@@ -322,8 +322,7 @@ export function InboxRow({ notification, agent, onOpen, index }: InboxRowProps) 
       <span data-slot="inbox-row-glyph" className={GLYPH_SLOT_CLASS}>
         {visual ? (
           <AgentAvatar
-            color={visual.color}
-            emoji={visual.emoji}
+            {...visual}
             size="xs"
             // No Bot badge: the square shape already says "agent", and a badge
             // repeating that on every row in a list that is ALREADY agent rows

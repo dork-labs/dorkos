@@ -51,8 +51,13 @@ export function OwnerMadeMovedItem({ agents, onChoose }: OwnerMadeMovedItemProps
   let icon: InboxDecisionRowProps['icon'] = UserCheck;
   if (one) {
     const face = registry?.agents.find((entry) => entry.id === one.id);
-    const visual = resolveAgentVisual({ id: one.id, color: face?.color, icon: face?.icon });
-    icon = <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" badge={null} />;
+    const visual = resolveAgentVisual({
+      id: one.id,
+      color: face?.color,
+      icon: face?.icon,
+      nickname: face?.nickname,
+    });
+    icon = <AgentAvatar {...visual} size="xs" badge={null} />;
   }
 
   const actions: InboxDecisionRowProps['actions'] = one

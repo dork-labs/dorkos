@@ -1,4 +1,4 @@
-import { ChevronRight, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import type { PermissionAreaId, PermissionException } from '@dorkos/shared/permissions';
 import { useSetPermission } from '@/layers/entities/permissions';
 import {
@@ -12,6 +12,7 @@ import { isStepUpNotConfirmed } from '@/layers/shared/lib';
 import { STATE_LABEL } from '../lib/permission-copy';
 import { lastChangeWhy } from '../lib/permission-why';
 import { reportPermissionFailure } from '../lib/report-failure';
+import { RowLink } from './RowShell';
 
 /** Props for {@link ExceptionsChip}. */
 export interface ExceptionsChipProps {
@@ -69,7 +70,7 @@ function ExceptionRow({
         disabled={write.isPending}
         aria-label={`Reset ${exception.agentName} to the default`}
       >
-        <RotateCcw className="size-3.5" aria-hidden />
+        <RotateCcw className="size-(--size-icon-xs)" aria-hidden />
         Reset
       </Button>
     </li>
@@ -77,7 +78,7 @@ function ExceptionRow({
 }
 
 /**
- * "2 agents differ ›": the agents set differently from the default for one
+ * "2 agents differ": the agents set differently from the default for one
  * area, each with its state and a Reset that puts it back on the default.
  * Renders nothing when no agent differs.
  *
@@ -89,10 +90,7 @@ export function ExceptionsChip({ area, areaLabel, agents }: ExceptionsChipProps)
   return (
     <ResponsivePopover>
       <ResponsivePopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-muted-foreground self-start md:self-end">
-          {label}
-          <ChevronRight className="size-3.5" aria-hidden />
-        </Button>
+        <RowLink>{label}</RowLink>
       </ResponsivePopoverTrigger>
       <ResponsivePopoverContent className="w-80 space-y-2">
         <ResponsivePopoverTitle className="text-sm font-medium">

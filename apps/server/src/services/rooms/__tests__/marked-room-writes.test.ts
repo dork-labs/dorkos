@@ -24,6 +24,7 @@ import {
   resetCapabilityTierGate,
 } from '../../core/capabilities/tier-enforcement.js';
 import { composeRegistry, type CapabilityRegistry } from '../../core/capabilities/index.js';
+import { capabilityMcpInputObject } from '../../core/capabilities/mcp-projection.js';
 import { ApprovalService } from '../../core/approvals/index.js';
 import { eventFanOut } from '../../core/event-fan-out.js';
 import type { AgentIdentity } from '../../core/agent-identity/index.js';
@@ -206,6 +207,12 @@ describe("a marked turn's other room writes (fewer asks §8.1)", () => {
       vi.unstubAllEnvs();
       harness.db.$client.close();
       rmSync(temporaryHome, { recursive: true, force: true });
+    }
+  });
+
+  it('takes the approval token on every held tool, so a late yes can be used', () => {
+    for (const [id] of calls) {
+      expect(capabilityMcpInputObject(registry.get(id)!).shape, id).toHaveProperty('approvalToken');
     }
   });
 

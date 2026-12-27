@@ -35,6 +35,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHttpError } from '../../core/capabilities/declarations/refusal-sentences.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
+import { orUnknownFailure } from '../unknown-failure.js';
 import { connectorSpending, type ConnectorSpendingPort } from './spending-port.js';
 import { SPENDING_LIMIT_MAX_MICRO, SPENDING_MIN_MICRO } from './spending-store.js';
 import { limitMoney, money } from './spend-copy.js';
@@ -139,10 +140,11 @@ const setSpendingLimitCapability = defineCapability({
   stepUpHold: {
     action: 'spending.raise',
     // From "Ask every time" to a limit, or higher: more money may now leave with no card.
-    when: ({ limit }) => {
-      const current = port().store.limit();
-      return limit !== null && (current === null || Number(limit) > current);
-    },
+    when: ({ limit }) =>
+      orUnknownFailure('connectors.set_spending_limit', () => {
+        const current = port().store.limit();
+        return limit !== null && (current === null || Number(limit) > current);
+      }),
     statement: (_deps, { limit }) => {
       const next = amountOf(limit) as number;
       return {
@@ -152,23 +154,24 @@ const setSpendingLimitCapability = defineCapability({
       };
     },
   },
-  invoke: async (_deps, { limit }, context): Promise<SpendingSummary> => {
-    const spending = port();
-    const next = amountOf(limit);
-    // Re-read: the limit may have moved while "Confirm it's you" was open.
-    const before = spending.store.limit();
-    if (next !== before) {
-      spending.store.setLimit(next);
-      record(
-        spending,
-        next === null
-          ? 'Set spending to ask every time'
-          : `${before !== null && next < before ? 'Lowered' : 'Raised'} the monthly limit to ${limitMoney(next)}${confirmedNote(context)}`,
-        'spending.limit_changed'
-      );
-    }
-    return spendingSummary(spending.store, new Date());
-  },
+  invoke: async (_deps, { limit }, context): Promise<SpendingSummary> =>
+    orUnknownFailure('connectors.set_spending_limit', () => {
+      const spending = port();
+      const next = amountOf(limit);
+      // Re-read: the limit may have moved while "Confirm it's you" was open.
+      const before = spending.store.limit();
+      if (next !== before) {
+        spending.store.setLimit(next);
+        record(
+          spending,
+          next === null
+            ? 'Set spending to ask every time'
+            : `${before !== null && next < before ? 'Lowered' : 'Raised'} the monthly limit to ${limitMoney(next)}${confirmedNote(context)}`,
+          'spending.limit_changed'
+        );
+      }
+      return spendingSummary(spending.store, new Date());
+    }),
 });
 
 /** `connectors.set_spending_price`: set or clear one app's price per run. */
@@ -205,10 +208,11 @@ const setSpendingPriceCapability = defineCapability({
   stepUpHold: {
     action: 'spending.price',
     // A first price, or a lower one, lets more runs through quietly: a raise in disguise.
-    when: ({ toolkit, price }) => {
-      const current = port().store.price(toolkit);
-      return price !== null && (current === null || Number(price) < current);
-    },
+    when: ({ toolkit, price }) =>
+      orUnknownFailure('connectors.set_spending_price', () => {
+        const current = port().store.price(toolkit);
+        return price !== null && (current === null || Number(price) < current);
+      }),
     statement: (_deps, { toolkit, price }) => {
       const next = amountOf(price) as number;
       return {
@@ -218,21 +222,22 @@ const setSpendingPriceCapability = defineCapability({
       };
     },
   },
-  invoke: async (_deps, { toolkit, price }, context): Promise<SpendingSummary> => {
-    const spending = port();
-    const next = amountOf(price);
-    if (next !== spending.store.price(toolkit)) {
-      spending.store.setPrice(toolkit, next);
-      record(
-        spending,
-        next === null
-          ? `Cleared ${toolkit}'s price per run`
-          : `Set ${toolkit}'s price to about ${money(next)} a run${confirmedNote(context)}`,
-        'spending.price_set'
-      );
-    }
-    return spendingSummary(spending.store, new Date());
-  },
+  invoke: async (_deps, { toolkit, price }, context): Promise<SpendingSummary> =>
+    orUnknownFailure('connectors.set_spending_price', () => {
+      const spending = port();
+      const next = amountOf(price);
+      if (next !== spending.store.price(toolkit)) {
+        spending.store.setPrice(toolkit, next);
+        record(
+          spending,
+          next === null
+            ? `Cleared ${toolkit}'s price per run`
+            : `Set ${toolkit}'s price to about ${money(next)} a run${confirmedNote(context)}`,
+          'spending.price_set'
+        );
+      }
+      return spendingSummary(spending.store, new Date());
+    }),
 });
 
 /** The spending writes, composed with the spending read in its domain. */

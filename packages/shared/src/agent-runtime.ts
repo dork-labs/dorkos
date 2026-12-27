@@ -19,14 +19,18 @@ import type {
   SessionSettings,
   SessionListWarning,
   MessageDisposition,
-  QueuedWaitingOn,
 } from './types.js';
 import type { AdditionalContext, ContextKind } from './additional-context.js';
 import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-stream.js';
 import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
 import type { ProcessCapacity } from './running-chats.js';
+import type { DispatchHoldHandshake } from './dispatch-hold.js';
+import type { SessionFolders } from './session-folders.js';
 import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
+
+export type { DispatchHoldHandshake } from './dispatch-hold.js';
+export type { LaunchFolders } from './session-folders.js';
 
 /**
  * The message-delivery vocabulary of the runtime contract, re-exported here so
@@ -36,12 +40,8 @@ import type { PackageCommandAttachment, PackageCommandRetryInput } from './schem
  * types (they ride the `queue_update` event and the message routes), and a
  * second hand-written copy of a union is exactly how the two drift apart.
  */
-export type {
-  MessageDisposition,
-  DispositionDowngradeReason,
-  MessageDeliveryOutcome,
-  QueuedMessage,
-} from './types.js';
+export type { MessageDisposition, DispositionDowngradeReason } from './types.js';
+export type { MessageDeliveryOutcome, QueuedMessage } from './types.js';
 
 /**
  * The stop vocabulary of the runtime contract, re-exported here for the same
@@ -1384,6 +1384,13 @@ export interface MessageOpts extends SessionSettings {
    */
   continuationHold?: true;
   /**
+   * DorkOS started this turn on its own to carry the chat on (`ceilingForCarryOn`): an approval's
+   * answer, a finished sign-in, background work that ended, an account's reset, a restart. Its
+   * bound was read when the turn was saved, so it is read again as the turn starts, and the two
+   * are joined: never looser than either. Server-derived, never from a client. Runtimes ignore it.
+   */
+  continues?: true;
+  /**
    * A mark this turn carries, apart from any ceiling: a spin-off's network hold
    * reaching the room seat it reports to (DOR-3561), or, with DOR-3858's boot
    * flag on, a message from someone other than the owner in a bound chat or a
@@ -1427,23 +1434,6 @@ export interface MessageOpts extends SessionSettings {
    * ignores it.
    */
   dispatchHold?: DispatchHoldHandshake;
-}
-
-/**
- * The two answers a runtime gives {@link MessageOpts.dispatchHold}.
- */
-export interface DispatchHoldHandshake {
-  /** The turn may start: nothing running would be ended by it. */
-  proceed(): void;
-  /**
-   * Starting the turn now would end background work: keep the message queued.
-   *
-   * @param waitingOn - What it waits on, for the person to see
-   * @returns False when the caller has stopped waiting for an answer and the
-   *   turn is already under way; the runtime must then go on with the turn
-   *   (or yield an error), never end its stream silently
-   */
-  hold(waitingOn: QueuedWaitingOn): boolean;
 }
 
 /**
@@ -1597,7 +1587,7 @@ export interface SessionUpdateResult {
  * are expressed through this interface. Routes and services depend only on
  * `AgentRuntime`, never on a specific implementation like `ClaudeCodeRuntime`.
  */
-export interface AgentRuntime {
+export interface AgentRuntime extends SessionFolders {
   /** Present only when this runtime can carry an installed command through its normal turn. */
   resolvePackageCommand?(cwd: string | undefined, name: string): Promise<string | undefined>;
   /** Read an explicit command's original input for an exact, accepted native user message. */
@@ -2294,24 +2284,6 @@ export interface AgentRuntime {
    * @returns ID pair or null if not available
    */
   getLastMessageIds(sessionId: string): Promise<{ user: string; assistant: string } | null>;
-
-  /**
-   * Resolve a session's own working directory from its id alone, using
-   * whatever LIVE binding this runtime already holds for it — no directory
-   * lookup, no filesystem scan. Optional and best-effort: `undefined` means
-   * this runtime has no such binding for the id (a cold session it has never
-   * loaded this process, or a runtime with no per-session working directory
-   * at all), not that the session doesn't exist. Callers that need a
-   * definitive answer still fall back to an explicit `projectDir`.
-   *
-   * MUST answer synchronously and MUST NEVER throw, for any id (unknown,
-   * malformed, or otherwise) — a caller on a graceful-degradation path relies
-   * on `undefined` alone to mean "try something else next."
-   *
-   * @param sessionId - Session to resolve
-   * @returns The session's working directory, or `undefined` when unknown
-   */
-  getSessionCwd?(sessionId: string): string | undefined;
 
   /**
    * Which of this runtime's ACCOUNTS a turn on this session runs on — the

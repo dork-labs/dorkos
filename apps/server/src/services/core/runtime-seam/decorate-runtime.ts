@@ -59,6 +59,8 @@ export interface SessionReads {
  * 2. **The teammate meter** reads what each turn a teammate started cost, for
  *    that space's monthly limit (DOR-2956). It passes every other turn through
  *    untouched, and sees a teammate's turn whether or not tracing is on.
+ *    It comes wrapped in the carry-on bound (`carry-on-ceiling.ts`), which reads a chat's
+ *    bound again as a turn DorkOS started on its own begins.
  * 3. **Tracing** covers every runtime call when debug tracing is on, and leaves
  *    the runtime untouched (zero overhead) when off, so no span code leaks into
  *    the runtime adapters.

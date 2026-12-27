@@ -28,6 +28,8 @@ describe('normalizeTrustedSource (spec flow-multiproject §9.1)', () => {
     './plugins/flow',
     '../flow',
     'dork.labs/marketplace',
+    'http://github.com/dork-labs/marketplace',
+    'git://github.com/dork-labs/marketplace',
   ])('gives %s no trusted source', (input) => {
     expect(normalizeTrustedSource(input)).toBeNull();
   });

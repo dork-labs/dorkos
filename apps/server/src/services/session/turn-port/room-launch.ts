@@ -41,6 +41,7 @@ import { startWords, type TurnOrigin, type TurnStartRequest } from '@dorkos/shar
 import { logger } from '../../../lib/logger.js';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import { dispatchMessage } from '../message-dispatcher.js';
+import { interruptChatOrStart } from '../message-dispatcher/turn-deps.js';
 import { getOrCreateProjector } from '../session-state-projector.js';
 import { persistenceModeFor } from '../projector-persistence.js';
 import { resolveAgentLaunchLevel } from '../resolution/agent-launch-level.js';
@@ -152,7 +153,7 @@ export async function launchRoomTurn(
   let stopId = sessionId;
   const letGoStop = holdRunStopper(
     request.runId,
-    () => runtime.interruptQuery(stopId),
+    () => interruptChatOrStart(stopId, runtime),
     () => stopId
   );
   // The owner row is on record before the room reads the turn as over, as it

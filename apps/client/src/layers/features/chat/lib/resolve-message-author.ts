@@ -66,6 +66,8 @@ export interface MessageAuthorAgent {
   color?: string;
   /** The agent's photo, when it has one. No production source fills this today. */
   imageUrl?: string;
+  /** The stored nickname its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
 }
 
 /**
@@ -83,14 +85,11 @@ export interface MessageAuthorContext {
   /** What to call the human. Defaults to "You". */
   humanName?: string | null;
   /**
-   * The face of an agent that sent a message from another chat, when the caller
-   * knows it; else its seeded face. Optional: a seeded face is right for every
-   * agent that never chose one.
+   * The stored nickname of an agent speaking from somewhere else (another chat, a
+   * room), which its Block Buddy is drawn from (DOR-5800). Without one it wears
+   * its seeded face.
    */
-  senderAgent?: (sender: {
-    agentId?: string;
-    chatId: string;
-  }) => { emoji: string; color: string } | null;
+  nicknameOf?: (agentId: string) => string | undefined;
 }
 
 /**
@@ -127,13 +126,17 @@ export function resolveMessageAuthor(
   const sender = message.role === 'user' ? message.chatMessages?.[0]?.from : undefined;
   if (sender) {
     const key = sender.agentId ?? sender.chatId;
-    const visual = ctx.senderAgent?.(sender) ?? resolveAgentVisual({ id: key });
+    const visual = resolveAgentVisual({
+      id: key,
+      nickname: sender.agentId && ctx.nicknameOf?.(sender.agentId),
+    });
     return {
       kind: 'agent',
       id: `${CHAT_SENDER_ID_PREFIX}${key}`,
       displayName: sender.agentName,
       emoji: visual.emoji,
       color: visual.color,
+      nickname: visual.nickname,
     };
   }
 
@@ -177,8 +180,8 @@ export function resolveMessageAuthor(
   }
 
   if (ctx.agent) {
-    const { id, displayName, emoji, color, imageUrl } = ctx.agent;
-    return { kind: 'agent', id, displayName, emoji, color, imageUrl };
+    const { id, displayName, emoji, color, imageUrl, nickname } = ctx.agent;
+    return { kind: 'agent', id, displayName, emoji, color, imageUrl, nickname };
   }
 
   const runtime = ctx.runtime?.trim();
@@ -242,13 +245,12 @@ function roomAuthor(
     // Keyed by the agent's Mesh id, as a chat sender's face is, so the agent
     // wears the face the rest of the app draws it with.
     const key = author.agentId ?? author.id;
-    const face =
-      ctx.senderAgent?.({ agentId: key, chatId: key }) ??
-      resolveAgentVisual({
-        id: key,
-        ...(author.emoji ? { icon: author.emoji } : {}),
-        ...(author.color ? { color: author.color } : {}),
-      });
+    const face = resolveAgentVisual({
+      id: key,
+      ...(author.emoji ? { icon: author.emoji } : {}),
+      ...(author.color ? { color: author.color } : {}),
+      nickname: author.agentId && ctx.nicknameOf?.(author.agentId),
+    });
     return { kind: 'agent', id, displayName: author.displayName, ...face };
   }
   return { kind: author.kind, id, displayName: author.displayName };

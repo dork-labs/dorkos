@@ -228,8 +228,12 @@ test.describe('The request card @permissions', () => {
     await basePage.page.goto(`/?profile=${bot.id}&profilePage=permissions`);
     await basePage.waitForAppReady();
     const rooms = basePage.page.getByTestId('permission-row-rooms');
-    await expect(rooms.getByRole('radio', { name: 'Ask' })).toBeChecked();
     await expect(rooms.getByText('Except Open a room: Allowed')).toBeVisible();
+    // The panel can be too narrow for a closed row to show its switch.
+    await rooms.getByRole('button', { name: /^Rooms/ }).click();
+    await expect(
+      rooms.getByRole('radiogroup', { name: 'Rooms' }).getByRole('radio', { name: 'Ask' })
+    ).toBeChecked();
   });
 
   test('Rooms Blocked: request_permission raises a card with the reason, and Always allow runs the original call', async ({

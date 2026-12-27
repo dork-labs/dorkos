@@ -19,7 +19,7 @@ function RequestHeader({
   return (
     <p data-slot="agent-request-header" className="flex min-w-0 items-center gap-1.5">
       <span data-slot="agent-request-asker" className="shrink-0">
-        <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" />
+        <AgentAvatar {...visual} size="xs" />
       </span>
       <span className="text-foreground min-w-0 font-medium break-words">
         {`${request.agent.displayName} · ${serviceName}`}

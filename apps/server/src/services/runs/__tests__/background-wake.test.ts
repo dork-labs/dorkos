@@ -194,10 +194,10 @@ describe('a woken turn runs no stronger than the chat’s latest turn', () => {
     expect(lastTurnLevelOf(h.sessionId)?.teammate).toEqual(teammate);
   });
 
-  it('keeps both the chat’s hold and the teammate’s limit when both apply', async () => {
+  it('keeps both the chat’s mark and the teammate’s limit when both apply', async () => {
     const teammate = [{ roomId: 'room-ops', authorId: 'author-priya' }];
     setContinuationHoldDb(h.db);
-    expect(ceilingForCarryOn(h.sessionId)).toEqual({});
+    expect(ceilingForCarryOn(h.sessionId)).toEqual({ continues: true });
     wakeChat({
       sourceKind: 'signin',
       eventId: 'teammate-held',
@@ -212,8 +212,9 @@ describe('a woken turn runs no stronger than the chat’s latest turn', () => {
     await drain();
     noteTurnHold(h.sessionId, true);
     expect(ceilingForCarryOn(h.sessionId)).toEqual({
-      permissionCeiling: ['runtime-default', ceilingCarrying({ teammate })],
-      continuationHold: true,
+      permissionCeiling: ceilingCarrying({ teammate }),
+      carriedMarks: { outsider: true },
+      continues: true,
     });
   });
 });

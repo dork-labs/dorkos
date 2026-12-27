@@ -13,7 +13,7 @@ import {
   type TabActivationSource,
 } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib/utils';
-import { hashToHslColor, initialOf } from '@/layers/shared/lib';
+import { hashToHslColor, initialOf, useBlockBuddies } from '@/layers/shared/lib';
 import type { AuthorRef } from '@dorkos/shared/room-schemas';
 import {
   revealInScroller,
@@ -158,6 +158,7 @@ function TabStrip({
   onActivate: (id: string, source?: TabActivationSource) => void;
   onCloseView?: (id: string) => void;
 }) {
+  const buddies = useBlockBuddies();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const activationSource = useRef<TabActivationSource>('keyboard');
   const tablistRef = useRef<HTMLDivElement>(null);
@@ -338,6 +339,7 @@ function TabStrip({
                                 contribution.author.color ?? hashToHslColor(contribution.author.id)
                               }
                               emoji={contribution.author.emoji}
+                              nickname={contribution.author.nickname}
                               imageUrl={contribution.author.imageUrl}
                               fallback={initialOf(contribution.author.displayName)}
                             />
@@ -358,13 +360,21 @@ function TabStrip({
                             <span
                               data-slot="canvas-tab-watchers"
                               aria-hidden
-                              className="flex shrink-0 -space-x-1"
+                              className={cn(
+                                'flex shrink-0',
+                                buddies.on ? 'items-center gap-0.5' : '-space-x-1'
+                              )}
                             >
                               {contribution.watchers.slice(0, 3).map((watcher) => (
                                 <IdentityAvatar
                                   key={watcher.id}
                                   size="xs"
-                                  className="ring-background text-3xs size-3.5 ring-1"
+                                  className={
+                                    buddies.draws(watcher.nickname)
+                                      ? 'text-3xs shrink-0'
+                                      : 'ring-background text-3xs size-3.5 ring-1'
+                                  }
+                                  nickname={watcher.nickname}
                                   kind={watcher.kind}
                                   color={watcher.color ?? hashToHslColor(watcher.id)}
                                   emoji={watcher.emoji}

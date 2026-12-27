@@ -22,10 +22,12 @@ const NOTICE_FILE = join(app.getPath('userData'), 'shell-notices.json');
 interface ShellNotices {
   /** Whether the "DorkOS is still running" notice has been shown. */
   backgroundRunning?: boolean;
+  /** Whether the "your agents can't find some tools" notice stands (`login-shell/notice.ts`). */
+  loginShellSilent?: boolean;
 }
 
 /** Read the notice ledger. A missing or unreadable file means nothing has been shown yet. */
-function readNotices(): ShellNotices {
+export function readNotices(): ShellNotices {
   try {
     return JSON.parse(readFileSync(NOTICE_FILE, 'utf-8')) as ShellNotices;
   } catch {
@@ -42,7 +44,7 @@ function readNotices(): ShellNotices {
  *
  * @param notices - The ledger to write.
  */
-function writeNotices(notices: ShellNotices): void {
+export function writeNotices(notices: ShellNotices): void {
   try {
     mkdirSync(app.getPath('userData'), { recursive: true });
     writeFileSync(NOTICE_FILE, JSON.stringify(notices));

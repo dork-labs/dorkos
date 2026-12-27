@@ -81,6 +81,14 @@ export async function resultOf(response: Response): Promise<StepUpCommitResult> 
 }
 
 /**
+ * Whether a front-door write waits for the confirmation sheet. With no owner yet there is no
+ * password to ask for, so the write runs at once.
+ */
+export function frontDoorWriteAsksSheet(): boolean {
+  return readOwnerAccount() !== null;
+}
+
+/**
  * Hold a validated front-door write for the existing confirmation sheet.
  * With no owner yet there is no password to ask for, so its existing bar suffices.
  * The bar runs again against the confirming request before anything is written.
@@ -103,7 +111,7 @@ export async function runFrontDoorWrite(
     return card.refused ? sendProblem(c, card.body) : c.json(card.body, card.status);
   }
   if (refusal) return frontDoorProblem(c, refusal);
-  if (readOwnerAccount() === null) return run(facts);
+  if (!frontDoorWriteAsksSheet()) return run(facts);
   const askedVia = facts.ingress;
   return holdForStepUp(c, {
     ...held,

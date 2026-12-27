@@ -15,7 +15,10 @@
  * It never runs for an id that went into an account link, or for a computer
  * linked now.
  *
- * **Linked now: the account (DOR-5797).** The account side acts only on the id
+ * **Linked now: the account (DOR-5797).** Only while `LINKED_FORGET_ENABLED` is
+ * on. While it is off, a computer that is linked, was linked, or has a link
+ * waiting for approval is refused as `linked`, before anything is asked or
+ * changed. The rest of this describes the switch on. The account side acts only on the id
  * it has on record, and may have none, so the id changes last. Usage data waits
  * while one request goes out with this computer's link key. `requested` puts
  * the new id in use and drops what was queued under the old one; anything else
@@ -40,6 +43,7 @@ import path from 'node:path';
 import { siteUrl } from '@dorkos/shared/links';
 import {
   FORGET_INSTALL_AVAILABLE,
+  LINKED_FORGET_ENABLED,
   TELEMETRY_FORGET_PATH,
   TelemetryForgetAnswerSchema,
   type TelemetryForgetAccountState,
@@ -92,6 +96,8 @@ export interface ForgetInstallDeps {
   readonly audit: (input: RecordAuditInput) => void;
   /** Whether this build offers the action; {@link FORGET_INSTALL_AVAILABLE} unless a test says. */
   readonly available?: boolean;
+  /** Whether a linked computer can be forgotten; {@link LINKED_FORGET_ENABLED} unless a test says. */
+  readonly linkedAvailable?: boolean;
   /** The fetch to reach dorkos.ai with (tests). */
   readonly fetchImpl?: typeof fetch;
   /** The clock (tests). */
@@ -147,6 +153,7 @@ async function idMayBeInAccount(dorkHome: string): Promise<boolean> {
 export async function forgetInstallStatus(deps: ForgetInstallDeps): Promise<TelemetryForgetStatus> {
   return {
     available: deps.available ?? FORGET_INSTALL_AVAILABLE,
+    linkedAvailable: deps.linkedAvailable ?? LINKED_FORGET_ENABLED,
     account: await accountStateOf(deps),
     forgottenAt: await readForgottenAt(deps.dorkHome),
   };
@@ -180,9 +187,9 @@ async function askDorkosToForget(
 async function runForget(deps: ForgetInstallDeps): Promise<TelemetryForgetResult> {
   if (!(deps.available ?? FORGET_INSTALL_AVAILABLE)) return { ok: false, reason: 'unavailable' };
   const account = await accountStateOf(deps);
-  if (account === 'linked') return forgetFromAccount(deps);
-  if (account !== 'none') return { ok: false, reason: account };
-  return forgetFromDorkosAi(deps);
+  if (account === 'none') return forgetFromDorkosAi(deps);
+  if (!(deps.linkedAvailable ?? LINKED_FORGET_ENABLED)) return { ok: false, reason: 'linked' };
+  return account === 'linked' ? forgetFromAccount(deps) : { ok: false, reason: account };
 }
 
 /** Never linked: the id changes first, and comes back if dorkos.ai doesn't accept. */

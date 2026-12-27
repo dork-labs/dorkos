@@ -7,14 +7,11 @@
  * and long work stays with its lead chat rather than resuming inside the seat.
  */
 import { describe, expect, it } from 'vitest';
-import { seatReportPrompt } from '../handoff/seat-report.js';
+import { seatReportPrompt } from '../handoff/reports/seat-report-prompt.js';
 
-const prompt = seatReportPrompt({
-  fromSessionId: 'spin-off-1',
-  fromAgentPath: '/agents/builder',
-  fromTitle: 'Fix the red build',
-  text: 'PR #12 is green.',
-}).replace(/\s+/g, ' ');
+const prompt = seatReportPrompt([
+  { fromSessionId: 'spin-off-1', fromTitle: 'Fix the red build', text: 'PR #12 is green.' },
+]).replace(/\s+/g, ' ');
 
 describe('the seat report prompt (DOR-4469)', () => {
   it('names the three project updates a room hears, and keeps answering questions', () => {

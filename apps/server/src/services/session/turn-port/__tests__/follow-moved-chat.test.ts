@@ -126,6 +126,17 @@ describe('the may-address check on the chat the moves lead to', () => {
     expect(await follow('chat-a', 'schedule')).toEqual({ sessionId: 'chat-b', hops: 1 });
   });
 
+  // A direct send follows only a move the server made, and still never to another agent's
+  // chat or a room's.
+  it('follows a direct send, and holds it to the same agent and to no room', async () => {
+    facts['chat-b'] = { launchOrigin: 'schedule' };
+    expect(await follow('chat-a', 'direct-send')).toEqual({ sessionId: 'chat-b', hops: 1 });
+    for (const elsewhere of [{ agentPath: '/demo/agents/orla' }, { roomBound: true }]) {
+      facts['chat-b'] = elsewhere;
+      expect(await follow('chat-a', 'direct-send')).toEqual({ refused: 'not_addressable' });
+    }
+  });
+
   it('leaves the run where it was sent when a chat’s facts cannot be read', async () => {
     const answer = await followMovedChat(
       { sessionId: 'chat-a', originKind: 'chat-message' },

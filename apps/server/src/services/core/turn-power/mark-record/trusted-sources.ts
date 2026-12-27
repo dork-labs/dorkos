@@ -39,6 +39,7 @@ import path from 'node:path';
 import {
   connectionScopeValue,
   TrustedSourceSchema,
+  type NewTrustedSource,
   type TrustedSource,
 } from '@dorkos/shared/permissions';
 import { logger } from '../../../../lib/logger.js';
@@ -162,21 +163,16 @@ function covers(entry: TrustedSource, source: MarkRecordSource): boolean {
   }
 }
 
-/**
- * The trusted source that covers a read, or `undefined` when none does. See the module note for
- * every case that answers `undefined`.
- *
- * @param source - What the read read.
- * @param context - Who read it.
- */
-export function trustedSourceFor(
+/** The entry on the list, with `added` on it too, that covers a read: the one check. */
+function coveringEntry(
   source: MarkRecordSource,
-  context: TrustedSourceContext
+  context: TrustedSourceContext,
+  added: readonly TrustedSource[]
 ): TrustedSource | undefined {
   try {
     if (!port || !context.agentPath) return undefined;
     // Ask the list first: an empty one, the usual case, needs no answer about the agent.
-    const list = port.list();
+    const list = [...port.list(), ...added];
     if (list.length === 0) return undefined;
     if (!port.ownerMadeAt(context.agentPath)) return undefined;
     for (const raw of list) {
@@ -188,6 +184,73 @@ export function trustedSourceFor(
   } catch (err) {
     logger.debug('[trusted-sources] could not check a source; it marks', { err: String(err) });
     return undefined;
+  }
+}
+
+/**
+ * The trusted source that covers a read, or `undefined` when none does. See the module note for
+ * every case that answers `undefined`.
+ *
+ * @param source - What the read read.
+ * @param context - Who read it.
+ */
+export function trustedSourceFor(
+  source: MarkRecordSource,
+  context: TrustedSourceContext
+): TrustedSource | undefined {
+  return coveringEntry(source, context, []);
+}
+
+/**
+ * Whether a read would come from a trusted source with one more entry on the list, by the same
+ * check as {@link trustedSourceFor}, who made the agent included. Reads only: the list stays as
+ * it is.
+ *
+ * @param candidate - The entry, as an add would store it.
+ * @param source - What the read read.
+ * @param context - Who read it.
+ */
+export function wouldBeTrustedWith(
+  candidate: NewTrustedSource,
+  source: MarkRecordSource,
+  context: TrustedSourceContext
+): boolean {
+  const added = { ...candidate, id: 'ts_candidate', addedAt: new Date(0).toISOString() };
+  return coveringEntry(source, context, [added]) !== undefined;
+}
+
+/**
+ * Whether the owner made the agent at this home, as the check above asks it (spec §7.3). No when
+ * it can't be told.
+ *
+ * @param agentPath - The agent's home, from its verified identity.
+ */
+export function ownerMadeAgentAt(agentPath: string): boolean {
+  try {
+    return port?.ownerMadeAt(agentPath) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the owner trusted any folder at or after a moment: for a card that names a folder read
+ * and keeps no path to judge it by. Yes when the list can't be read.
+ *
+ * @param since - The moment, ISO 8601.
+ */
+export function folderTrustedSince(since: string): boolean {
+  try {
+    return (port?.list() ?? []).some((raw) => {
+      const entry = TrustedSourceSchema.safeParse(raw);
+      return (
+        entry.success &&
+        entry.data.kind === 'local-path' &&
+        Date.parse(entry.data.addedAt) >= Date.parse(since)
+      );
+    });
+  } catch {
+    return true;
   }
 }
 

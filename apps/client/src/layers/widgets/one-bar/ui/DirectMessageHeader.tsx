@@ -59,6 +59,7 @@ export function DirectMessageHeader({ sessionId, chat }: DirectMessageHeaderProp
             <AgentAvatar
               color={agent.visual.color}
               emoji={agent.visual.emoji}
+              nickname={agent.visual.nickname}
               size="xs"
               badge={null}
             />
