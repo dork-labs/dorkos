@@ -41,3 +41,16 @@ describe('createPageView', () => {
     });
   });
 });
+
+describe('takeDownPage', () => {
+  it('resolves once the page is down, and throws while a yes is still asked for', async () => {
+    const methods = createPageMethods(SERVER);
+    answer({ takenDown: true });
+    await expect(methods.takeDownPage('pg_1')).resolves.toBeUndefined();
+    answer({ status: 'approval_required', approvalId: 'a-1' });
+    await expect(methods.takeDownPage('pg_1')).rejects.toMatchObject({
+      status: 202,
+      message: expect.stringContaining('still up'),
+    });
+  });
+});
