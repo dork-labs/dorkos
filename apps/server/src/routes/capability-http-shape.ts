@@ -21,10 +21,9 @@ import { httpReadsBody } from '../services/core/capabilities/declarations/http-r
  *
  * @param id - The capability's id, for the message.
  * @param http - Its HTTP surface.
- * @param holds - Whether it holds a call for "Confirm it's you" (`confirmFirst`, `stepUpHold`).
  * @throws Naming what the declaration may not have.
  */
-export function assertHttpShape(id: string, http: HttpSurface, holds = false): void {
+export function assertHttpShape(id: string, http: HttpSurface): void {
   const fail = (why: string): never => {
     throw new Error(`Capability "${id}" ${why}.`);
   };
@@ -63,8 +62,6 @@ export function assertHttpShape(id: string, http: HttpSurface, holds = false): v
     }
     // With no room caller (MCP, in-process) the registry refuses, so no door goes around the guard.
     if (http.roomCaller === undefined) fail('guards the chat it names, so it asks for the caller');
-    // A held call runs from the confirming request, which the guard never sees.
-    if (holds) fail('guards the chat it names, so it holds no call');
   }
   if (http.callerFacts?.some((name) => !HTTP_CALLER_FACTS.includes(name))) {
     fail('asks for a caller fact off the closed list');

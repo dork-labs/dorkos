@@ -105,7 +105,7 @@ import { notificationEntitlement } from '../services/notifications/notification-
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { rateLimitAnswer } from './capability-rate-limit.js';
 import { doorPrecheck, signInFirstAnswer } from './capability-prechecks.js';
-import { sessionGuardAnswer } from './capability-session-guard.js';
+import { heldSessionGuardAnswer, sessionGuardAnswer } from './capability-session-guard.js';
 import { frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
@@ -386,6 +386,11 @@ async function invokeAs(
 ): Promise<Response> {
   const { id, input, documentActor: makeActor } = call;
   const capability = registry.get(id);
+  // A held call runs as whoever confirmed it, so the chat it names is asked of them too, first.
+  if (confirmed !== undefined && capability) {
+    const withheld = heldSessionGuardAnswer(c, capability, call, facts);
+    if (withheld) return withheld;
+  }
   // The call is attributed when the caller presented a resolved agent token;
   // without one it runs unattributed, which does NOT make it ungated: the
   // capability's tier decides that (`tier-enforcement.ts`). The wider fact, that
