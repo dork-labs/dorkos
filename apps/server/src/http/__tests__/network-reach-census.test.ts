@@ -168,6 +168,7 @@ const RULES: ReadonlySet<string> = new Set<NetworkHandlerRule>([
   'no-reason-on-held-deny',
   'own-sign-out-only',
   'owner-lowers',
+  'no-plain-agent-rename',
 ]);
 
 /**

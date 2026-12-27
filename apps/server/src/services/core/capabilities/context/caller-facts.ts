@@ -98,4 +98,9 @@ export interface HttpCallerFacts {
   readonly signInLifetime?: SignInLifetimeFact;
   /** End what this call opened when the sign-in or the API key that opened it ends. */
   readonly credentialLifetime?: CredentialLifetimeFact;
+  /**
+   * Whether the request came over an encrypted connection, read off its socket: never who sent it.
+   * Renaming an agent from the network asks for it (`no-plain-agent-rename`).
+   */
+  readonly connectionEncrypted?: boolean;
 }

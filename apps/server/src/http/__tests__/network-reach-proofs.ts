@@ -26,7 +26,9 @@ export type NetworkHandlerRule =
    * From the network, only the owner's own sign-in on a device they let run
    * agents, and only a write that lowers or keeps power (DOR-4977).
    */
-  | 'owner-lowers';
+  | 'owner-lowers'
+  /** Over plain `http` from the network, an agent may not be renamed (DOR-3172). */
+  | 'no-plain-agent-rename';
 
 /**
  * What a moved route must prove: each rule its row keeps, and for a `no-yes`

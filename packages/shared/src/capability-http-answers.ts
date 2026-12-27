@@ -66,6 +66,8 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  *   about who answered, and an open gate asks nobody.
  * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
  * - `credentialLifetime`: the same, for a sign-in or an API key, whichever opened it.
+ * - `connectionEncrypted`: whether the request came over an encrypted connection, so nobody on the
+ *   same network can copy what it carries. It says nothing about who sent it.
  */
 export const HTTP_CALLER_FACTS = [
   'clientIdAsSent',
@@ -81,6 +83,7 @@ export const HTTP_CALLER_FACTS = [
   'signInAsked',
   'signInLifetime',
   'credentialLifetime',
+  'connectionEncrypted',
 ] as const;
 
 /** One of {@link HTTP_CALLER_FACTS}. */

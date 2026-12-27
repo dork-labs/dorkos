@@ -79,6 +79,7 @@ const FACTS: {
       closeWith: (close: () => void, kind: LiveConnectionKind) =>
         registerWithCredential(facts.user, () => close(), kind),
     }),
+  connectionEncrypted: (facts) => facts.connectionEncrypted,
 };
 
 /**
