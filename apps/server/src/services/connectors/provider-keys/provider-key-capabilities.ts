@@ -31,9 +31,8 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CredentialStore } from '../../core/credential-provider.js';
-import { logger } from '../../../lib/logger.js';
 import type { ConnectorProviderBootstrapper } from '../bootstrap.js';
-import { orUnknownFailure } from '../unknown-failure.js';
+import { logUnknownFailure, orUnknownFailure } from '../unknown-failure.js';
 
 /** What these doors read and write: what the providers group holds. */
 interface ProviderKeyDeps {
@@ -164,11 +163,7 @@ const removeProviderKeyCapability = defineCapability({
       await credentialStore.delete(credentialName);
       return await bootstrapper.reload(provider);
     } catch (err) {
-      // Its name only: a provider's own words can hold what it was given.
-      logger.error('[Connectors] Removing a provider key failed', {
-        capability: 'connectors.remove_provider_key',
-        error: err instanceof Error ? err.name : 'unknown',
-      });
+      logUnknownFailure({ id: 'connectors.remove_provider_key' }, err);
       refuse('PROVIDER_KEY_REMOVE_BROKE');
     }
   },

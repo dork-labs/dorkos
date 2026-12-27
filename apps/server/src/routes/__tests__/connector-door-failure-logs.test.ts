@@ -216,6 +216,15 @@ describe('a connection request whose service fails', () => {
     expect(inspect(logs, { depth: null })).not.toContain('made-up');
   });
 
+  it('logs only the door and the error’s class for remove_provider_key', async () => {
+    const at = '/providers/composio/credential';
+    const { status, body: answer, logs } = await answerAndLogs('delete', at);
+    expect(status).toBe(500);
+    expect(answer).toEqual(failed('DorkOS hit an error. It’s in the server log.'));
+    expect(logs[0]).toEqual([[LINE, { id: 'connectors.remove_provider_key', error: 'TypeError' }]]);
+    expect(inspect(logs, { depth: null })).not.toContain('made-up');
+  });
+
   it.each<[string, Verb, string, object?]>([
     ['get_review', 'get', '/reviews/review-a'],
     ['list_reviews', 'get', '/reviews'],
@@ -370,7 +379,6 @@ describe('a connection request whose service fails', () => {
   );
 
   it.each<[string, Verb, string, object?, Record<string, string>?]>([
-    ['/providers/:provider/credential', 'delete', '/providers/composio/credential'],
     ['/reviews', 'post', '/reviews', REVIEW],
     [
       '/reviews/:reviewRequestId/decision',
