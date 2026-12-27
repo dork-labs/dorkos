@@ -5471,7 +5471,7 @@ export interface paths {
          * Test a chat route
          * @description **Preview.** This operation may change in any release.
          *
-         *     Sends a test message through the chat route’s matching, without starting the agent, and answers where it would have gone. At most 10 tests a minute per caller, and every attempt counts; the next answers `429 rate_limited`.
+         *     Checks where a message on this chat route would go. No message is sent and no agent starts. At most 10 tests a minute per caller, and every attempt counts; the next answers `429 rate_limited`.
          */
         post: operations["relay.test_binding"];
         delete?: never;
