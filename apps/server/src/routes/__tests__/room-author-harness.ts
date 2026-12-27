@@ -69,6 +69,8 @@ const ANA: AgentIdentity = {
 const GHOST: AgentIdentity = { ...ANA, agentPath: '/agents/ghost', displayName: 'Ghost' };
 /** Ana, after her access was turned off. */
 const REVOKED: AgentIdentity = { ...ANA, inactive: 'revoked' };
+/** Ana, on a token that ran out. */
+const EXPIRED: AgentIdentity = { ...ANA, inactive: 'expired' };
 
 const HOST = `localhost:${env.DORKOS_PORT}`;
 const ORIGIN = `http://${HOST}`;
@@ -132,7 +134,8 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     const chain = honoGroupListener(list, {
       before: async (c, next) => {
         const agent = c.req.header(AS_AGENT);
-        if (agent) c.set('agentIdentity', { ana: ANA, ghost: GHOST, revoked: REVOKED }[agent]);
+        const known = { ana: ANA, ghost: GHOST, revoked: REVOKED, expired: EXPIRED };
+        if (agent) c.set('agentIdentity', known[agent as keyof typeof known]);
         await next();
       },
     });
