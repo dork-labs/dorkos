@@ -61,8 +61,6 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "What counts as a turn that said nothing (DOR-3606): the runtimes' streams and the seam every turn passes ask one rule, so it lives outside both (C23b, DOR-5158). Only the server runs turns today.",
   'space-turn-port':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's session and workspace code asks the space about a turn through it, and each boot fills it. Both sides live in the server today.",
-  'agent-send-schemas':
-    "The public shapes of sending to an agent (spec send-to-an-agent §15.2, DOR-5319): `agent.send`, `runs.get` and `runs.halt`. The command line's `dorkos ask` reads them with step D10; only the server reads them until it lands.",
   'community-administer':
     'Community wire, frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).',
   'community-private-wire':
