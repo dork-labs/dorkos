@@ -1,4 +1,4 @@
-import { dialog } from 'electron';
+import { showMessageBox } from '../message-box';
 import { readNotices, writeNotices } from '../background-notice';
 
 /**
@@ -7,7 +7,8 @@ import { readNotices, writeNotices } from '../background-notice';
  *
  * Said once per stretch of trouble: the ledger remembers it was said, and a
  * shell that answers clears it, so a shell that never works does not open a
- * dialog at every launch.
+ * dialog at every launch. The app keeps asking while the dialog is open, and an
+ * answer closes it: what it says is no longer true.
  *
  * @module main/login-shell/notice
  */
@@ -19,6 +20,9 @@ const NOT_NOW = 1;
 const HELD_BACK =
   'Until then, DorkOS won’t send usage data or check for updates automatically. ' +
   'You can still choose Check for Updates in the menu.';
+
+/** Closes the warning that is open now, if one is. */
+let openWarning: AbortController | null = null;
 
 /** The first time it is said. */
 const SILENT = {
@@ -48,19 +52,22 @@ export async function tellShellIsSilent(askAgain: () => Promise<boolean>): Promi
   writeNotices({ ...notices, loginShellSilent: true });
 
   for (let words = SILENT; ; words = STILL_SILENT) {
-    const { response } = await dialog.showMessageBox({
+    openWarning = new AbortController();
+    const { response } = await showMessageBox(null, {
       type: 'warning',
       title: 'Some tools are missing',
       ...words,
       buttons: ['Try Again', 'Not Now'],
       defaultId: TRY_AGAIN,
       cancelId: NOT_NOW,
+      signal: openWarning.signal,
     });
+    openWarning = null;
     if (response !== TRY_AGAIN) return;
     if (await askAgain()) break;
   }
 
-  await dialog.showMessageBox({
+  await showMessageBox(null, {
     type: 'info',
     title: 'Tools found',
     message: 'DorkOS can find your tools now',
@@ -69,8 +76,9 @@ export async function tellShellIsSilent(askAgain: () => Promise<boolean>): Promi
   });
 }
 
-/** The shell answered, so the next time it goes silent is news again. */
+/** The shell answered: close the warning, and the next time it goes silent is news again. */
 export function forgetShellWasSilent(): void {
+  openWarning?.abort();
   const { loginShellSilent, ...rest } = readNotices();
   if (loginShellSilent) writeNotices(rest);
 }

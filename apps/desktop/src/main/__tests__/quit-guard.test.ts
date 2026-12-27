@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('electron', () => import('./electron-mock'));
 
 import { armQuitGuard, isQuitting, resetQuitGuard, type QuitGuardOptions } from '../quit-guard';
-import { app, BrowserWindow, dialog, resetElectronMock } from './electron-mock';
+import { app, BrowserWindow, dialog, resetElectronMock, shownMessageBox } from './electron-mock';
 
 /** Button index the message box should answer with. 0 = Keep Working, 1 = Quit Anyway. */
 function answerWith(response: number): void {
@@ -110,7 +110,7 @@ describe('confirming a quit while agents are working', () => {
 
     await emitBeforeQuit();
 
-    const [options] = vi.mocked(dialog.showMessageBox).mock.calls[0];
+    const options = shownMessageBox();
     expect(options).toMatchObject({
       message: '3 agents are still working or waiting on your answer. Quit anyway?',
       buttons: ['Keep Working', 'Quit Anyway'],
@@ -128,7 +128,7 @@ describe('confirming a quit while agents are working', () => {
 
     await emitBeforeQuit();
 
-    const [options] = vi.mocked(dialog.showMessageBox).mock.calls[0];
+    const options = shownMessageBox();
     expect(options).toMatchObject({
       message: '1 agent is still working or waiting on your answer. Quit anyway?',
     });
@@ -158,6 +158,25 @@ describe('confirming a quit while agents are working', () => {
     expect(app.quit).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['once on macOS, where the question stays in front', 'darwin', 1],
+    ['again on Windows, where it can be behind another app', 'win32', 2],
+  ])('asks %s when Quit is chosen twice', async (_name, platform, times) => {
+    const original = process.platform;
+    Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+    try {
+      neverAnswered();
+      arm({ countActiveAgents: () => 2 });
+
+      await emitBeforeQuit();
+      await emitBeforeQuit();
+
+      expect(dialog.showMessageBox).toHaveBeenCalledTimes(times);
+    } finally {
+      Object.defineProperty(process, 'platform', { value: original, configurable: true });
+    }
+  });
+
   it('does not tell you to close a window that is not there', async () => {
     // Reachable: the last window has closed and the tray could not be created,
     // so `window-all-closed` quits — through this guard. "Close the window
@@ -168,9 +187,7 @@ describe('confirming a quit while agents are working', () => {
 
     await emitBeforeQuit();
 
-    const [options] = vi.mocked(dialog.showMessageBox).mock.calls[0] as [
-      Electron.MessageBoxOptions,
-    ];
+    const options = shownMessageBox();
     expect(options.detail).not.toContain('close the window');
     expect(options.detail).toContain('opening DorkOS again brings the window back');
   });

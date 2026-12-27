@@ -5,8 +5,7 @@
  *
  * @module main/data-update/confirm-quit
  */
-import { dialog } from 'electron';
-
+import { showMessageBox } from '../message-box';
 import { isDataStillUpdating } from './progress';
 import { dataUpdateWindow, holdDataUpdateWindow } from './window';
 
@@ -34,11 +33,11 @@ export async function confirmStoppingDataUpdate(): Promise<boolean> {
     noLink: true,
   };
   const win = dataUpdateWindow();
-  if (!win) return (await dialog.showMessageBox(options)).response !== KEEP_UPDATING;
+  if (!win) return (await showMessageBox(null, options)).response !== KEEP_UPDATING;
   // An update that finishes while the sheet is open must not close its parent.
   const release = holdDataUpdateWindow();
   try {
-    return (await dialog.showMessageBox(win, options)).response !== KEEP_UPDATING;
+    return (await showMessageBox(win, options)).response !== KEEP_UPDATING;
   } finally {
     release();
   }

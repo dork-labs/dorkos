@@ -21,7 +21,13 @@ import { prepareUpdateRestart } from '../../auto-updater';
 import { purgeStaleStagedUpdates } from '../cache';
 import { clearUpdateIntent } from '../../updater-intent';
 import { checkForManualOverwrite, resetManualOverwriteState } from '../manual-overwrite';
-import { app, BrowserWindow, dialog, resetElectronMock } from '../../__tests__/electron-mock';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  resetElectronMock,
+  shownMessageBox,
+} from '../../__tests__/electron-mock';
 // Updater lines go to the updater's own log (DOR-4847), not main.log.
 import { resetLogMock, updaterLogDouble as log } from '../../__tests__/electron-log-mock';
 
@@ -110,9 +116,7 @@ describe('checkForManualOverwrite', () => {
 
     await checkForManualOverwrite(noWindow);
 
-    const [options] = vi.mocked(dialog.showMessageBox).mock.calls[0] as [
-      Electron.MessageBoxOptions,
-    ];
+    const options = shownMessageBox();
     expect(options.message).toBe('DorkOS 0.65.0 was installed. Restart to use it.');
     expect(options.buttons).toEqual(['Restart Now', 'Later']);
     expect(app.relaunch).toHaveBeenCalledTimes(1);
@@ -251,7 +255,7 @@ describe('checkForManualOverwrite', () => {
     await checkForManualOverwrite(noWindow);
 
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(2);
-    const [second] = vi.mocked(dialog.showMessageBox).mock.calls[1] as [Electron.MessageBoxOptions];
+    const second = shownMessageBox(1);
     expect(second.message).toContain('0.66.0');
   });
 

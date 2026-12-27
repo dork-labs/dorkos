@@ -1,9 +1,10 @@
 import { autoUpdater } from 'electron-updater';
 import type { ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater';
-import { app, autoUpdater as nativeAutoUpdater, dialog } from 'electron';
-import type { BrowserWindow, MessageBoxOptions, MessageBoxReturnValue } from 'electron';
+import { app, autoUpdater as nativeAutoUpdater } from 'electron';
+import type { BrowserWindow } from 'electron';
 import log from 'electron-log';
 import { resolveDataDirectory } from './dork-home';
+import { showMessageBox } from './message-box';
 import { confirmInterruptingAgents } from './quit-guard';
 import { startServer, stopServer } from './server-process';
 import { pointWindowsAtServer } from './server-crash-recovery';
@@ -201,7 +202,7 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
     failedDownloadVersion = null;
     sendUpdateStatus({ state: 'not-available' });
     if (checkingInteractively) {
-      void showMessageBox({
+      void showMessageBox(getMainWindow?.(), {
         type: 'info',
         title: 'No Updates Available',
         message: "You're up to date",
@@ -255,12 +256,15 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
       return;
     }
 
-    void showMessageBox({
+    void showMessageBox(getMainWindow?.(), {
       type: 'info',
       title: 'Update Ready',
       message: `DorkOS ${event.version} is ready to install.`,
       detail: 'The update will be applied when you restart the app.',
       buttons: ['Restart Now', 'Later'],
+      defaultId: 0,
+      // Quitting with this open answers it, and must not start a restart.
+      cancelId: 1,
     }).then(({ response }) => {
       // Same path as the in-app card, so the "agents are still working"
       // question and the window-all-closed suppression apply here too.
@@ -314,7 +318,7 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
       failedDownloadVersion = null;
       sendUpdateStatus({ state: 'not-available' });
       if (checkingInteractively) {
-        void showMessageBox({
+        void showMessageBox(getMainWindow?.(), {
           type: 'info',
           title: 'Update Not Ready Yet',
           message: 'A newer version is being prepared.',
@@ -337,7 +341,7 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
       ...(stoppedDownload ? { version: stoppedDownload } : {}),
     });
     if (checkingInteractively) {
-      void showMessageBox({
+      void showMessageBox(getMainWindow?.(), {
         type: 'error',
         title: 'Update Check Failed',
         message: 'DorkOS could not check for updates.',
@@ -408,7 +412,7 @@ export function checkForUpdatesInteractive(): void {
     // `error` event path already sends its own status before this runs).
     if (isReleaseNotReadyError(error)) {
       sendUpdateStatus({ state: 'not-available' });
-      void showMessageBox({
+      void showMessageBox(getMainWindow?.(), {
         type: 'info',
         title: 'Update Not Ready Yet',
         message: 'A newer version is being prepared.',
@@ -419,7 +423,7 @@ export function checkForUpdatesInteractive(): void {
     }
     updaterLog.error('[updater] Update check failed:', error);
     sendUpdateStatus({ state: 'error', message: error.message });
-    void showMessageBox({
+    void showMessageBox(getMainWindow?.(), {
       type: 'error',
       title: 'Update Check Failed',
       message: 'DorkOS could not check for updates.',
@@ -880,10 +884,4 @@ function sendUpdateStatus(status: UpdateStatus): void {
   lastStatus = foldForReplay(lastStatus, status);
   const win = getMainWindow?.();
   if (win && !win.isDestroyed()) win.webContents.send(UPDATE_STATUS_CHANNEL, status);
-}
-
-/** Show a message box anchored to the current main window, falling back to an unanchored dialog if none is tracked. */
-function showMessageBox(options: MessageBoxOptions): Promise<MessageBoxReturnValue> {
-  const win = getMainWindow?.();
-  return win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options);
 }
