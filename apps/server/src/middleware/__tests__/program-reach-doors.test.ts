@@ -182,7 +182,8 @@ describe('what a key with own reach is told', () => {
   it('says where its owner widens it, on the gate and every capability door', async () => {
     install();
     expect(KEY_REACH_REFUSAL).toBe(
-      'This key reaches only its own chats. Widen it in Settings → Login & security → Programs.'
+      'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
+        'DorkOS: Settings → Login & security → Programs.'
     );
     const { status, body } = await callWithBody('GET', '/api/search');
     expect(status).toBe(403);

@@ -82,6 +82,15 @@ export interface CoreToolReach {
     args: Parameters<SessionStartHandler>[0],
     resolveCaller: SessionStartCallerResolver
   ) => ReturnType<SessionStartHandler>;
+  /**
+   * Why a start by an agent with no chat asks for a level above its own, or `null`. Asked before
+   * the permission gate; `startSpinOff` asks the same rule again. None in a test.
+   */
+  chatlessStartRefusal?: (
+    deps: AgentToolDeps,
+    args: Parameters<SessionStartHandler>[0],
+    agentPath: string
+  ) => Promise<{ error: string; code: string } | null>;
 }
 
 /**
