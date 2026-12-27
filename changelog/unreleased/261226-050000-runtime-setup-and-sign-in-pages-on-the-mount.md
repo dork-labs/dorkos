@@ -34,4 +34,4 @@ covers:
 ### Changed
 
 - Setting up a runtime now goes through the same door as DorkOS's other actions: starting a sign-in, choosing the DorkOS model, finding Ollama, checking an account's usage and hiding a found account folder. So does the page a sign-in ends on. Each still answers only the people and the computer it did before.
-- Try again on a sign-in page now follows an API key’s level. A Read only key can’t use it, and an Ask first key waits for your yes each time. A key with no level counts as Read only. To keep using a key for this, give it a higher level in Settings → Login & security → Programs, or do it in the app.
+- Try again on a sign-in page follows an API key’s level. A Read only key can’t use it, and an Ask first key waits for your yes each time. A key with no level counts as Read only. To keep using a key for this, give it a higher level in Settings → Login & security → Programs, or do it in the app.
