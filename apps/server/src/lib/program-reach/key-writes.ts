@@ -135,7 +135,6 @@ const BY_LEVEL = [
   'relay.reload_connections',
   'relay.remove_mailbox',
   'relay.save_connection',
-  'relay.test_binding',
   'relay.test_connection',
   'relay.turn_off_connection',
   'relay.turn_on_connection',
@@ -197,6 +196,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Closing a way in is open to every caller, and asks nobody.
   'remote-access.close': 'narrows',
   'tunnel.close_tunnel': 'narrows',
+  'relay.test_binding': 'reads',
   'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',
   'workbench.check_frame_scripts': 'reads',
