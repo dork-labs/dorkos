@@ -91,6 +91,10 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.halt': { out: 'a person’s route; the room gets a line DorkOS writes' },
   'rooms.halt_agent': { out: 'a person’s route; the room gets a line DorkOS writes' },
   'rooms.promote_hold': { out: 'a person’s route; reorders a wait, carries no words' },
+  'rooms.discuss_canvas_document': { out: 'the room gets a line DorkOS writes' },
+  'rooms.merge_work': {
+    out: 'the app’s merge path, which has never asked; an agent’s own merge is `rooms.merge`, held above',
+  },
   'rooms.change_settings': { out: 'the owner’s route; an agent is refused' },
   'rooms.seat_member': { out: 'the owner’s route; an agent is refused' },
   'rooms.set_member_response': { out: 'the owner’s route; an agent is refused' },

@@ -3,9 +3,8 @@
  * does, what a program may read, and what a change would give it.
  *
  * The level names are `PROGRAM_LEVELS`' keys, which are the agent Files &
- * commands picker's stops word for word, plus "Read only"; what each does is
- * the picker's own promise (`CANONICAL_TRUST_STOPS`), so the two never word a
- * level two ways.
+ * commands picker's stops word for word, plus "Read only". Ask first and Act
+ * use the picker's own promise (`CANONICAL_TRUST_STOPS`).
  *
  * @module features/auth/lib/program-copy
  */
@@ -31,8 +30,8 @@ function stopPromise(stop: PermissionStop): string {
 }
 
 /**
- * What each level lets a program do, in one line: the picker's promise for its
- * three stops, and the lowest level's own. A map over every name, so a level
+ * What each level lets a program do, in one line: the picker's promise for Ask
+ * first and Act, and a program's own for the other two. A map over every name, so a level
  * added or renamed fails to compile here rather than showing nothing.
  */
 const LEVEL_PROMISES: Record<ProgramLevelName, string> = {
@@ -40,7 +39,9 @@ const LEVEL_PROMISES: Record<ProgramLevelName, string> = {
     'In chats, it reads and answers, and any change waits for you. Through MCP and dorkos call, it can only read.',
   'Ask first': stopPromise('ask'),
   Act: stopPromise('act'),
-  'Full autonomy': stopPromise('autonomy'),
+  // Not the picker's promise: a key is no agent, so there a delete still asks (`resolvePermission`).
+  'Full autonomy':
+    'Works on its own. Through MCP and dorkos call, it still asks for risky steps, like deleting a schedule.',
 };
 
 /**

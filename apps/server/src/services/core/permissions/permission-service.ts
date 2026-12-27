@@ -54,6 +54,11 @@ import {
 } from './permission-history.js';
 import { undoPermissionChange } from './permission-undo.js';
 import {
+  clearAgentSettings,
+  type ClearAgentSettingsInput,
+} from './person-set/clear-agent-settings.js';
+import { chose, type PersonSetWrite } from './person-set/person-set-write.js';
+import {
   ARRIVAL_NOTE,
   ARRIVAL_WRITE_FAILED_NOTE,
   ARRIVAL_WRITER,
@@ -249,79 +254,14 @@ export class PermissionService {
     return { next: { areas, actions: actionMap }, changes };
   }
 
-  /**
-   * Remove the named keys from each selected agent's overrides, so they follow
-   * the new default. Returns the per-agent changes and a writer for them.
-   */
-  private async clearAgentKeys(
-    agents: PermissionAgentRef[],
-    keys: { areas: string[]; actions: string[] } | 'all',
-    actions: Map<string, PermissionActionInfo>,
-    keep: readonly PermissionState[] = []
-  ): Promise<{ changes: PermissionChange[]; write: () => Promise<void> }> {
-    const changes: PermissionChange[] = [];
-    const writes: Array<() => Promise<void>> = [];
-    for (const agent of agents) {
-      const stored = (await this.deps.agents.readPermissions(agent.projectPath)) ?? {};
-      const areaKeys = keys === 'all' ? Object.keys(stored.areas ?? {}) : keys.areas;
-      const actionKeys = keys === 'all' ? Object.keys(stored.actions ?? {}) : keys.actions;
-      const patch: PermissionPatch = {
-        areas: Object.fromEntries(areaKeys.map((k) => [k, null])),
-        actions: Object.fromEntries(actionKeys.map((k) => [k, null])),
-      };
-      // Unknown keys a newer build wrote are cleared too, but never validated
-      // against this build's action list.
-      const target = this.agentTarget(agent);
-      const areas = { ...(stored.areas ?? {}) };
-      const actionMap = { ...(stored.actions ?? {}) };
-      let moved = false;
-      for (const k of Object.keys(patch.areas ?? {})) {
-        const before = ownState(areas, k);
-        if (before === null) continue;
-        delete areas[k];
-        moved = true;
-        if ((PERMISSION_AREA_IDS as readonly string[]).includes(k)) {
-          changes.push({
-            target,
-            key: { kind: 'area', area: k as PermissionAreaId },
-            before,
-            after: null,
-          });
-        }
-      }
-      for (const k of Object.keys(patch.actions ?? {})) {
-        const before = ownState(actionMap, k);
-        if (before === null || keep.includes(before)) continue;
-        delete actionMap[k];
-        moved = true;
-        const area = actions.get(k)?.area;
-        if (area)
-          changes.push({ target, key: { kind: 'action', action: k, area }, before, after: null });
-      }
-      // Following the new preset means its Files & commands stop too.
-      let files = stored.filesAndCommands;
-      if (keys === 'all' && files) {
-        changes.push({ target, key: { kind: 'files' }, before: files, after: null });
-        files = undefined;
-        moved = true;
-      }
-      if (moved) {
-        const { filesAndCommands: _previous, ...rest } = stored;
-        const next = compact({
-          ...rest,
-          areas,
-          actions: actionMap,
-          ...(files ? { filesAndCommands: files } : {}),
-        });
-        writes.push(() => this.deps.agents.writePermissions(agent.id, next));
-      }
-    }
-    return {
-      changes,
-      write: async () => {
-        for (const w of writes) await w();
-      },
-    };
+  /** Clear some of the selected agents' own settings; see {@link clearAgentSettings}. */
+  private clearAgents(
+    agents: readonly PermissionAgentRef[],
+    write: ClearAgentSettingsInput['write'],
+    areaOf: ClearAgentSettingsInput['areaOf']
+  ): ReturnType<typeof clearAgentSettings> {
+    const target = (agent: PermissionAgentRef) => this.agentTarget(agent);
+    return clearAgentSettings(this.deps.agents, { agents, write, target, areaOf });
   }
 
   /** The title an action id shows in a summary. */
@@ -379,10 +319,15 @@ export class PermissionService {
       });
       const target = this.agentTarget(agent);
       const changes: PermissionChange[] = dropped.map((d) => ({ ...d, target, after: null }));
-      if (changes.length === 0 && !droppedUnknown) return { changes, written: true };
+      if (changes.length === 0 && !droppedUnknown) {
+        this.deps.agents.saveChoice(agentId, { kind: 'keep-stricter' });
+        return { changes, written: true };
+      }
 
       try {
-        await this.deps.agents.writePermissions(agentId, kept);
+        // The folder brought these, nobody chose them, so none is recorded as a
+        // choice; what was set for an earlier agent under this id only narrows.
+        await this.deps.agents.writePermissions(agentId, kept, { kind: 'keep-stricter' });
       } catch (err) {
         await this.record(
           {
@@ -441,10 +386,12 @@ export class PermissionService {
         { kind: 'default' },
         actions
       );
-      const cleared = await this.clearAgentKeys(
+      const back = (patch: object = {}) =>
+        Object.fromEntries(Object.keys(patch).map((key) => [key, null]));
+      const cleared = await this.clearAgents(
         selected,
-        { areas: Object.keys(input.areas ?? {}), actions: Object.keys(input.actions ?? {}) },
-        actions
+        chose({ areas: back(input.areas), actions: back(input.actions) }),
+        (id) => actions.get(id)?.area
       );
       if (changes.length > 0) this.deps.config.set({ ...config, defaults: next });
       await cleared.write();
@@ -508,7 +455,7 @@ export class PermissionService {
       }
       for (const [area, state] of Object.entries(config.defaults.areas)) {
         if (!(PERMISSION_AREA_IDS as readonly string[]).includes(area)) continue;
-        if (area in kept.areas) continue;
+        if (Object.hasOwn(kept.areas, area)) continue;
         changes.push({
           target: { kind: 'default' },
           key: { kind: 'area', area: area as PermissionAreaId },
@@ -518,7 +465,7 @@ export class PermissionService {
       }
       for (const [id, state] of Object.entries(config.defaults.actions)) {
         const area = actions.get(id)?.area;
-        if (!area || id in kept.actions) continue;
+        if (!area || Object.hasOwn(kept.actions, id)) continue;
         changes.push({
           target: { kind: 'default' },
           key: { kind: 'action', action: id, area },
@@ -534,7 +481,11 @@ export class PermissionService {
           after: presetStop,
         });
       }
-      const cleared = await this.clearAgentKeys(selected, 'all', actions);
+      const cleared = await this.clearAgents(
+        selected,
+        { kind: 'follow-preset' },
+        (id) => actions.get(id)?.area
+      );
       const presetSnapshot = {
         preset: config.preset,
         defaults: config.defaults,
@@ -605,7 +556,14 @@ export class PermissionService {
         });
         nextFiles = files ?? undefined;
       }
-      if (changes.length > 0) {
+      // Every key a person picked is their choice, moved or not. A change an
+      // agent made with no card counts only where it moved something.
+      const write: PersonSetWrite =
+        writer.attribution === 'agent'
+          ? { kind: 'chose', keys: changes }
+          : chose({ areas: patch.areas, actions: patch.actions, filesAndCommands: files });
+      if (changes.length === 0) this.deps.agents.saveChoice(agentId, write);
+      else {
         const { filesAndCommands: _previous, ...rest } = stored;
         await this.deps.agents.writePermissions(
           agentId,
@@ -614,7 +572,8 @@ export class PermissionService {
             areas: next.areas,
             actions: next.actions,
             ...(nextFiles ? { filesAndCommands: nextFiles } : {}),
-          })
+          }),
+          write
         );
       }
       await this.record(
@@ -704,26 +663,18 @@ export class PermissionService {
           after: null,
         });
       }
-      const keys = new Set<string>();
+      const write = { kind: 'forget-extension' as const, prefix, keep };
       const agents: PermissionAgentRef[] = [];
       for (const agent of this.deps.agents.list()) {
+        // The record can hold a tool the agent's file no longer names.
+        this.deps.agents.saveChoice(agent.id, write);
         // Best-effort: an unreadable file is skipped, not fatal.
         const stored = await this.deps.agents.readPermissions(agent.projectPath).catch(() => null);
-        const mine = Object.keys(stored?.actions ?? {}).filter(owned);
-        if (mine.length === 0) continue;
-        agents.push(agent);
-        for (const id of mine) keys.add(id);
+        if (Object.keys(stored?.actions ?? {}).some(owned)) agents.push(agent);
       }
       // The tools are already out of the registry, so their area is supplied
       // here for the history rows rather than read from the action list.
-      const actions = new Map<string, PermissionActionInfo>(
-        [...keys].map((id) => [
-          id,
-          { id, title: id, tier: 'act', area: 'extensions' } satisfies PermissionActionInfo,
-        ])
-      );
-      const scope = { areas: [], actions: [...keys] };
-      const cleared = await this.clearAgentKeys(agents, scope, actions, keep);
+      const cleared = await this.clearAgents(agents, write, () => 'extensions');
       if (changes.length === 0 && cleared.changes.length === 0) return [];
       if (changes.length > 0) {
         this.deps.config.set({ ...config, defaults: { ...config.defaults, actions: defaults } });

@@ -306,7 +306,7 @@ export function handleConfigList(store: ConfigStore): void {
  * names the settings that changed, never their values.
  *
  * A whole-config reset keeps the protections a person moved
- * (`safe-defaults/protected-state.ts`), and the record names what it kept. A
+ * (`config/protected/protected-state.ts`), and the record names what it kept. A
  * one-section reset is literal and keeps none. An agent's shell may reset only
  * what an agent may write, and never the whole config: a person's own choices
  * are theirs to put back.

@@ -7,7 +7,7 @@
  */
 import type { DorkosToolRead } from '../dorkos-tool-reads.js';
 
-/** The profile, read-state and team capabilities (DOR-4978), each with what it returns. */
+/** The person's own capabilities and the team reads (DOR-4978), each with what it returns. */
 export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The person's profile writes and read cursors: an agent is refused each; each answers a name
   // the person typed, nothing, or a read position.
@@ -20,7 +20,33 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The team roster and the rooms one member is in: names and statuses on this install.
   'team.list': 'local',
   'team.member_rooms': 'local',
+  // Saving a chat folder: an id, and an agent is refused.
+  'sessions.save_location': 'local',
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',
+  // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.
+  'instructions.view_template': 'local',
+  'instructions.view_agent': 'local',
+  // The person's own marketplace writes (DOR-4978), which no agent reaches: what the person
+  // sent back, file names, and which copy is installed now.
+  'marketplace.remove_source': 'local',
+  'marketplace.decide_held_back': 'local',
+  'marketplace.keep_files': 'local',
+  'marketplace.delete_dev_link': 'local',
+  'marketplace.add_source': 'local',
+  // The person's extension doors (DOR-4978): agents are refused; extension records only.
+  'extensions.dismiss_approval': 'local',
+  'extensions.remove': 'local',
+  'extensions.forget_approval': 'local',
+  'extensions.restart': 'local',
+  'extensions.approve_run': 'local',
+  'extensions.approve_set': 'local',
+  'extensions.set_project_settings': 'local',
+  'extensions.enable_extension': 'local',
+  'extensions.disable_extension': 'local',
+  'extensions.revoke_run_approval': 'local',
+  'extensions.move_out': 'local',
+  'extensions.trust_source': 'local',
+  'extensions.stop_trusting_source': 'local',
 };

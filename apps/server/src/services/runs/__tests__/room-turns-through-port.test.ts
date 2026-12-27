@@ -19,8 +19,12 @@ import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { ulid } from 'ulidx';
+import { eq, sessionMetadata } from '@dorkos/db';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { ROOMS } from '../../../config/constants.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { ceilingForCarryOn } from '../../core/turn-power/carry-on-ceiling.js';
+import { setChatTurnRecordDb } from '../../core/turn-power/chat-row/chat-turn-record.js';
 import type { DispatchSessionMessageOpts } from '../../session/launch/launch-session.js';
 import { getMessageQueueStore } from '../../session/message-queue-store.js';
 import { clearQueuedMessages } from '../../session/queued-message-edits.js';
@@ -29,6 +33,7 @@ import { createComputerTurnPort } from '../../session/turn-port/computer-turn-po
 import { roomRequestOf } from '../../rooms/__tests__/room-door.fixture.js';
 import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
 import { countsTowardCap } from '../admission.js';
+import { continueAfterRestartEffect, continuedBuild } from '../recovery/continue-after-restart.js';
 import { stopChatTurn } from '../intents/stop-chat-turn.js';
 import { getRunRecord, installRunRecord, type RunRecord } from '../index.js';
 import { TurnStartRefusedError } from '../turn-port.js';
@@ -69,6 +74,7 @@ beforeEach(() => {
     computer: () => computer,
     agentHome: () => (id) => (id === AGENT.id ? AGENT.home : undefined),
     admission: { admission: { pausedAgent: () => undefined, machineFull: isAgentLaunchCapFull } },
+    recovery: { ceilingOf: ceilingForCarryOn },
   });
   rooms = getRunRecord()!;
 });
@@ -109,6 +115,96 @@ async function handRoomTurn(sessionId: string, content: string) {
   const answer = await rooms.handOver(roomTurn(sessionId, content), { runId });
   return { runId, answer, heard, isEnded: () => ended };
 }
+
+/** A limit a turn ran under. */
+const EDITS: TurnPermissionCeiling = { asks: 'when-risky', reach: 'edit' };
+
+/**
+ * A room's turn a restart cut, whose chat's row says it was held, carried on: the room builds the
+ * turn again from its posts. Answers the options the runtime was sent.
+ */
+async function carriedOnInRoom(limit: string | null, built: Partial<StartTurnInput> = {}) {
+  const sessionId = chat();
+  db.update(sessionMetadata)
+    .set({ lastTurnHeld: true, lastTurnLimit: limit })
+    .where(eq(sessionMetadata.sessionId, sessionId))
+    .run();
+  setChatTurnRecordDb(db);
+  const at = Date.now();
+  const entryId = 'entry-1';
+  try {
+    rooms.line.registerSource({
+      read: () => undefined,
+      build: async () => ({
+        kind: 'turn',
+        input: { ...roomTurn(sessionId, '@ana is the build green?'), ...built },
+      }),
+      continuationRef: (id) => `room-trigger:${id}`,
+    });
+    const dead = rooms.line.save({
+      sessionId,
+      hold: {
+        roomId: ROOM_ID,
+        authorId: AUTHOR_ID,
+        agentPath: AGENT.home,
+        displayName: 'Ana',
+        firstEntryId: entryId,
+        firstAt: at,
+        triggers: [{ entryId, reason: 'mention', depth: 0, engaged: null, duringTurn: false, at }],
+        parked: false,
+      },
+      notAfter: at + 60_000,
+      availableAt: at + 60_000,
+    });
+    rooms.line.withdraw(dead.id, 'left');
+    rooms.effects.insert(continueAfterRestartEffect(rooms.store.get(dead.id)!, Date.now()));
+    // One pass makes the continuation, the next lets it go.
+    for (const _ of [1, 2]) {
+      await rooms.worker.runOnce();
+      await settle();
+    }
+    return inner.sendMessage.mock.calls.at(-1)?.[2];
+  } finally {
+    setChatTurnRecordDb(undefined);
+  }
+}
+
+describe('a room’s turn a restart cut', () => {
+  it('is built again under the limit it had, and stays marked', async () => {
+    // Purpose: the rebuilt turn keeps the cut turn's limit and mark.
+    expect(await carriedOnInRoom(JSON.stringify(EDITS))).toMatchObject({
+      permissionCeiling: EDITS,
+      carriedMarks: { outsider: true },
+      continues: true,
+    });
+  });
+
+  it('is held as a continuation when its limit is not known', async () => {
+    // A teammate's marked post among those it answers makes it no stranger's.
+    for (const built of [{}, { carriedMarks: { outsider: true as const } }]) {
+      expect(await carriedOnInRoom(null, built)).toMatchObject({
+        permissionCeiling: 'runtime-default',
+        continuationHold: true,
+        carriedMarks: { outsider: true },
+      });
+    }
+  });
+
+  it('is the only one joined with a saved limit: any other is left as its room built it', () => {
+    const built = { tier: 'owner' as const };
+    expect(continuedBuild({ tier: 'owner', permissionCeiling: EDITS }, built)).toBe(built);
+  });
+
+  it('is a stranger’s own turn when a stranger wrote the posts it answers', async () => {
+    // Purpose: fails if carrying on hides that the turn reads a stranger's words anew.
+    const sent = await carriedOnInRoom(null, {
+      permissionCeiling: 'runtime-default',
+      origin: { kind: 'room', externalAuthor: true },
+    });
+    expect(sent).toMatchObject({ permissionCeiling: 'runtime-default' });
+    expect(sent).not.toHaveProperty('continuationHold');
+  });
+});
 
 describe('a room’s turn through the turn port', () => {
   it('is handed over now, runs under its run’s own identity, and is read through its events', async () => {

@@ -39,6 +39,8 @@ const RELAY_WRITES: [string, Record<string, unknown>][] = [
   ['relay.reload_connections', {}],
   ['relay.remove_connection', { id: 'c-1' }],
   ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
+  ['relay.remove_mailbox', { subject: 'made.up' }],
+  ['relay.test_binding', { id: 'b-1' }],
 ];
 
 /** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */
@@ -102,6 +104,7 @@ const HOME_OWNED: HomeOwnedRow[] = [
     { id: 'made-up-chat', serverName: 'made-up', uri: 'ui://made-up' },
     'MCP servers',
   ],
+  ['rooms.merge_work', { roomId: 'made-up-room', summary: 'Made up work' }, 'rooms'],
 ];
 
 beforeEach(() => {
@@ -260,6 +263,11 @@ describe('the gates that run actions', () => {
       input,
       'connections',
     ]),
+    // A person's own settings and agent files, whose paths no agent there may call (DOR-4978).
+    ['tunnel.open_tunnel', {}, 'remote access'],
+    ['cloud.unlink_account', {}, 'DorkOS account'],
+    ['harness.create_sync', { projectPath: '/made-up' }, 'agent files'],
+    ['harness.move_skill', { projectPath: '/made-up', name: 'made-up' }, 'agent files'],
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
     // The dev link preview and the one-package update check; their REST paths are refused in

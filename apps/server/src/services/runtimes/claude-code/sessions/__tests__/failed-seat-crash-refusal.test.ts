@@ -4,7 +4,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, roomSeatFailures } from '@dorkos/db';
 import { runtimeRegistry } from '../../../../core/runtime-registry.js';
 import { requiredLaunchStore } from '../../../../rooms/reseat/required-launch-owner.js';
-import type { FailedSeatRecord } from '../../../../rooms/reseat/failed-seat-ledger.js';
+import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
 import { SessionCrashRecovery } from '../session-crash-recovery.js';
 
 const RECORD: FailedSeatRecord = {

@@ -53,14 +53,6 @@ function reading(detail: DecisionSubjectSentence) {
   };
 }
 
-/** The agent files' writes: `resolveDecisionAuthority` alone, so an API key under login passes. */
-function agentFiles(detail: DecisionSubjectSentence) {
-  return (facts: RequestFacts): DecisionAuthorityOutcome => {
-    const authority = authorityOf(facts);
-    return authority.allowed ? pass(authority) : refuse('person_only', detail);
-  };
-}
-
 /** The marketplace's: `operator_only` for an agent or nobody, then `person_only` for a key. */
 function marketplace(agent: DecisionSubjectSentence, signIn: DecisionSubjectSentence) {
   return (facts: RequestFacts): DecisionAuthorityOutcome => {
@@ -110,8 +102,6 @@ const CHECKS: Readonly<Record<DecisionSubject, (facts: RequestFacts) => Decision
     'agent instructions': reading(
       'Only a person can read this view. Agents can read the template.'
     ),
-    'syncing agent files': agentFiles('Only a person can sync agent files, in DorkOS.'),
-    'moving a skill': agentFiles('Only a person can move a skill, in DorkOS.'),
     'unlinking a dev link': marketplace(
       'Only you can unlink a dev link, not an agent.',
       'DorkOS requires sign-in. Unlink this in the app.'

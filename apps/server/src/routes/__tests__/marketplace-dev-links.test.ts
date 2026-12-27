@@ -104,7 +104,7 @@ beforeEach(async () => {
   target.mount(
     honoGroupListener(
       [
-        // The list and the preview are served by the capability mount (DOR-4978).
+        // The list, the preview and the unlink are served by the capability mount (DOR-4978).
         capabilityGroup(marketplaceReadsDomain, mountDeps),
         capabilityGroup(marketplaceDoorsDomain, mountDeps),
         { path: '/api/marketplace', routes },

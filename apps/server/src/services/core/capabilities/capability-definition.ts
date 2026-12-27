@@ -463,6 +463,16 @@ export interface CapabilityDefinition<
     context: CapabilityInvocationContext
   ) => Promise<CapabilityPreflightResult>;
   /**
+   * Refuse, before the permission gate, a call its handler would refuse even with an approval, so
+   * no card asks a person for it. Throw {@link CapabilityToolError} to refuse; return to go on.
+   * The handler keeps its own check: this one only answers sooner. Not asked for a trusted caller.
+   */
+  refuseEarly?: (
+    deps: CapabilityDeps,
+    input: z.infer<In>,
+    context: CapabilityInvocationContext
+  ) => Promise<void>;
+  /**
    * Whether a sign-in on the network may run this `act` or `destructive` capability over HTTP,
    * and on what terms. A network sign-in reads, and acts at the computer (DOR-2969), unless the
    * capability declares a mode (ADR 261125-114705, decision 3); see {@link CapabilityNetworkMode}.

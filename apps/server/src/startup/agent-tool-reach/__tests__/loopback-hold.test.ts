@@ -19,7 +19,7 @@ import { CodexToolTurnContext } from '../../../services/runtimes/codex/tool-turn
 import { OpenCodeToolTurnContext } from '../../../services/runtimes/opencode/tool-turn/context.js';
 import { DoeToolTurnContext } from '../../../services/runtimes/doe/tool-turn/context.js';
 import { holdTestTurnRules } from '../../../__tests__/setup/turn-rules-wiring.js';
-import type { LoopbackCaller } from '../../../services/tools-port/index.js';
+import type { LoopbackCaller } from '../../../services/core/connections-lease/index.js';
 import { loopbackHold } from '../loopback-hold.js';
 
 const LOSS = {

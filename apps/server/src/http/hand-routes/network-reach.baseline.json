@@ -784,6 +784,12 @@
       "rules": ["none"],
       "bar": "account-owner",
       "reason": "Removing a group of Relay's dead letters: now behind the account-owner bar (the hand route asked nobody), with no network check, so the owner signed in on another device may still clear them."
+    },
+    "POST /api/rooms/:id/canvas/:documentId/thread": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "Chat level: opening a canvas document's discussion in a room the caller is in. The room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; it posts one line that addresses nobody and starts no turn."
     }
   }
 }

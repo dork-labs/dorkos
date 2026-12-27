@@ -2,11 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, roomSeatFailures } from '@dorkos/db';
-import {
-  FAILED_SEAT_RESTORE_MAX_MS,
-  FailedSeatLedger,
-  type FailedSeatRecord,
-} from '../failed-seat-ledger.js';
+import { FAILED_SEAT_RESTORE_MAX_MS, FailedSeatLedger } from '../failed-seat-ledger.js';
+import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
 import { HANDOFF_WAIT_MAX_MS } from '../../handoff/room-handoff.js';
 
 const NOW = 1_800_000_000_000;

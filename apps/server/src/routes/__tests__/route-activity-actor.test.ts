@@ -66,15 +66,9 @@ import { fileURLToPath } from 'node:url';
  * share the name elsewhere is not read as a caller.
  */
 const FACTS_PARAMETERS: Record<string, string> = {
-  // `recordSettingsChange(activity, caller: Pick<RequestFacts, …>, …)`
-  'extension-decisions.ts': 'caller',
   // The add route binds `const caller = honoRequestFacts(c)` before a held add
   // waits for "Confirm it's you", and spreads it when the add runs.
   'relay-adapter-setting-routes.ts': 'caller',
-  // A held approval runs as `run(facts)`: the facts of the person who confirmed
-  // it (`holdExtensionPowerChange`), or the request's own when nothing was held.
-  'extensions-approval.ts': 'facts',
-  'extensions-approval-set.ts': 'facts',
   // Each handler binds `const caller = honoRequestFacts(c)` and spreads it.
   'runtimes-account-eligibility.ts': 'caller',
   'tasks.ts': 'caller',
@@ -292,11 +286,13 @@ describe('no route names the Activity feed actor by hand', () => {
     // never touches it — but DELETING a legitimate one eventually will, and that
     // red is the point: lower it deliberately, having checked the finder still
     // works, rather than letting the guard quietly go blind.
+    // 28 -> 27: a mini app's project settings are recorded in
+    // `services/extensions/inbox/settings-change-record.ts` (DOR-4978).
     const total = files.reduce(
       (sum, file) => sum + emitCallSites(readFileSync(path.join(ROUTES_DIR, file), 'utf-8')).length,
       0
     );
-    expect(total).toBeGreaterThanOrEqual(28);
+    expect(total).toBeGreaterThanOrEqual(27);
   });
 
   it('spreads readActivityActor into every emit that follows its caller', () => {

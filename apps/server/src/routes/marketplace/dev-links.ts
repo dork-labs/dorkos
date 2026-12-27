@@ -1,28 +1,23 @@
 /**
  * Marketplace routes: `/dev-links`: run a package from a folder on this
- * computer and switch back (DOR-2696). Listing them and previewing one
- * (`marketplace.create_dev_link_preview`) are capabilities the mount serves
- * (`services/marketplace/doors/`).
+ * computer (DOR-2696). Listing what runs that way, previewing a link and
+ * unlinking are capabilities the mount serves (`services/marketplace/doors/`).
  *
  * Making a link answers to the `marketplace.link` tier gate (destructive, no
  * permission area): the person in the app or their terminal runs it once the
  * owner confirms it's them (DOR-4355), an agent gets an approval card naming
- * the folder. Unlinking is the person's alone, on the same bar as deciding an
- * approval card, and stays immediate.
+ * the folder.
  *
  * @module routes/marketplace/dev-links
  */
 import { z } from 'zod';
-import { DevLinkPackageNameSchema } from '@dorkos/shared/marketplace-schemas';
 import { logger } from '../../lib/logger.js';
 import { trustedCaller } from '../../services/core/capabilities/index.js';
-import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
 import { readCallerAuthority } from '../../lib/caller-authority.js';
 import { DEV_LINK_PATH_MAX, DevLinkError } from '../../services/marketplace/dev-links/errors.js';
 import type { DevLinkService } from '../../services/marketplace/dev-links/index.js';
 import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../../http/request-facts.js';
-import { readQuery } from '../../http/request-query.js';
 import type { MarketplaceRouteDeps, MarketplaceRoutes } from '../marketplace.js';
 import type { MarketplaceContext, MarketplaceRouteContext } from './context.js';
 import { validationFailed } from './shared.js';
@@ -68,11 +63,6 @@ export const DevLinkCreateBodySchema = z
   .refine(scopeIsConsistent, {
     message: 'projectPath is required for, and only for, scope project',
   });
-
-/** Query schema for `DELETE /api/marketplace/dev-links/:name`. */
-const DevLinkUnlinkQuerySchema = z.object(ScopeFields).strict().refine(scopeIsConsistent, {
-  message: 'projectPath is required for, and only for, scope project',
-});
 
 /**
  * Register the `/dev-links` routes on the marketplace router.
@@ -175,43 +165,6 @@ export function mountDevLinkRoutes(
       });
     } catch (err) {
       return fail(c, err, 'link the folder');
-    }
-  });
-
-  // DELETE /dev-links/:name?scope=&projectPath= -- the person only, on the bar
-  // for deciding an approval card: unlinking changes which code runs.
-  app.delete('/dev-links/:name', async (c) => {
-    const authority = readCallerAuthority(honoRequestFacts(c));
-    if (!trustedCaller(authority)) {
-      if (!resolveDecisionAuthority(authority).allowed) {
-        return problem(c, 'operator_only', {
-          detail: 'Only you can unlink a dev link, not an agent.',
-        });
-      }
-      return problem(c, 'person_only', {
-        detail: 'DorkOS requires sign-in. Unlink this in the app.',
-      });
-    }
-    const devLinks = deps.devLinks;
-    if (!devLinks) return unavailable(c);
-    const name = DevLinkPackageNameSchema.safeParse(c.req.param('name'));
-    if (!name.success)
-      return problem(c, 'invalid_request', { detail: 'That is not a package name.' });
-    const query = DevLinkUnlinkQuerySchema.safeParse(readQuery(c));
-    if (!query.success) return validationFailed(c, query.error);
-    const body = query.data;
-    const confined = await ctx.confineProjectPath(c, body.projectPath);
-    if (confined.refused) return confined.refused;
-    try {
-      return c.json(
-        await devLinks.unlink({
-          name: name.data,
-          scope: body.scope,
-          ...(confined.projectPath ? { projectPath: confined.projectPath } : {}),
-        })
-      );
-    } catch (err) {
-      return fail(c, err, 'unlink the dev link');
     }
   });
 }

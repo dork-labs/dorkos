@@ -23,8 +23,7 @@
  *   never reached its parent chat (DOR-3561).
  * - `todos/notice/todo-change-notifications.ts`: an agent moved or dropped a promise it
  *   made to a person (DOR-3034).
- * - `runtimes/claude-code/folder-settings/folder-allow-notice.ts`: an agent's folder
- *   allow list is too long for its approval card (DOR-4455).
+ * - `secret-file-notifications.ts`: an agent's folder allow list is too long for its approval card (DOR-4455).
  * - `extensions/isolation/notices/extension-stopped-notice.ts`: an extension that runs
  *   separately stopped on its own (DOR-4785).
  * - `emitters/install-id-missing.ts`: the install's id file is missing after agents
@@ -60,7 +59,12 @@ import {
   SPENDING_NOTIFICATION_KINDS,
   type SpendingPayloads,
 } from '../connectors/spending/spending-notifications.js';
-import { SECRET_FILE_ENTRIES, type SecretFilePayloads } from './secret-file-notifications.js';
+import {
+  FOLDER_RULES_TOO_LONG_ENTRIES,
+  SECRET_FILE_ENTRIES,
+  type FolderRulesTooLongPayloads,
+  type SecretFilePayloads,
+} from './secret-file-notifications.js';
 import {
   ACCOUNT_SIGNIN_ENTRIES,
   type AccountSigninPayloads,
@@ -75,10 +79,6 @@ import {
   TODO_CHANGE_ENTRIES,
   type TodoChangePayloads,
 } from '../todos/notice/todo-change-notifications.js';
-import {
-  FOLDER_RULES_TOO_LONG_ENTRIES,
-  type FolderRulesTooLongPayloads,
-} from '../runtimes/claude-code/folder-settings/folder-allow-notice.js';
 import {
   BROWSER_HANDOFF_ENTRIES,
   type BrowserHandoffPayloads,

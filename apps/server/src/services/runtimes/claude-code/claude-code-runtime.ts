@@ -125,7 +125,7 @@ import { getOrCreateProjector, streamGenerationOf } from '../../session/index.js
 import { peekLiveProjector } from './live-projector.js';
 import type { ProcessCapacity } from '@dorkos/shared/running-chats';
 import { reportClaudeMcpAuthFailures } from './tooling/mcp-auth-report.js';
-import type { McpAuthEvidencePort } from '../../mesh/mcp-revocation.js';
+import type { McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
 
 /**
  * Where a plugin reload that cost something goes to be remembered.

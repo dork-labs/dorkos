@@ -18,16 +18,11 @@ import { TOOLS_PORT_REFUSALS, type ToolsPortContext } from '@dorkos/shared/tools
 import type { RunStatus } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
 import type { AgentIdentity } from '../../core/agent-identity/index.js';
-import type { ServerPrincipalProof } from '../../core/connections-lease/index.js';
+import type { LoopbackCaller, ServerPrincipalProof } from '../../core/connections-lease/index.js';
 import { createRunBindings } from '../../runs/run-bindings.js';
 import { RunStore, type TurnRun } from '../../runs/run-store.js';
 import { writeStopRequest } from '../../runs/run-stops.js';
-import {
-  createToolsPort,
-  unwiredToolsPort,
-  type LoopbackCaller,
-  type ToolSource,
-} from '../index.js';
+import { createToolsPort, unwiredToolsPort, type ToolSource } from '../index.js';
 
 const CHAT = 'chat-demo-1';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';

@@ -75,6 +75,7 @@ describe('confirming a lasting change to what asks', () => {
       writeAgent: async (_id, next) => {
         agentStop = next?.outsideText;
       },
+      saveChoice: () => undefined,
       ownerMade: () => true,
       audit: recordAudit,
     });

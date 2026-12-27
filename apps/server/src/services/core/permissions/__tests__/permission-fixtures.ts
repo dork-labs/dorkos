@@ -15,6 +15,8 @@ import type { ActivityItem, ListActivityQuery } from '@dorkos/shared/activity-sc
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 
 import { PermissionService, type PermissionActionInfo } from '../permission-service.js';
+import { stricterPermissions, type NarrowingContext } from '../arrival-narrowing.js';
+import type { PersonSetPermissions } from '../person-set-permissions.js';
 
 /** The actions the fixture world knows. */
 const FIXTURE_ACTIONS: PermissionActionInfo[] = [
@@ -66,6 +68,11 @@ export function createPermissionWorld(
     extraActions?: PermissionActionInfo[];
     /** The note a change to agents' levels carries (DOR-3175). */
     levelReach?: PermissionServiceDeps['levelReach'];
+    /**
+     * A real person-set record under the agents' files, over this world's own
+     * defaults. Without one, an agent's file is all there is to read.
+     */
+    personSet?: (defaults: () => NarrowingContext) => PersonSetPermissions;
   } = {}
 ) {
   const config = {
@@ -126,6 +133,17 @@ export function createPermissionWorld(
     },
   };
 
+  const actions = [...FIXTURE_ACTIONS, ...(options.extraActions ?? [])];
+  const context = (): NarrowingContext => ({
+    config,
+    actions: new Map(actions.map((a) => [a.id, a])),
+    globalStop: stops.global,
+    runtimeStops: Object.values(stops.perRuntime).filter((s) => s !== null),
+  });
+  const personSet = options.personSet?.(context);
+  const readFile = (projectPath: string): AgentPermissions | undefined =>
+    structuredClone([...agents.values()].find((a) => a.projectPath === projectPath)?.permissions);
+
   const service = new PermissionService({
     config: {
       get: () => structuredClone(config),
@@ -150,17 +168,22 @@ export function createPermissionWorld(
           ...(a.runtime ? { runtime: a.runtime } : {}),
         })),
       readPermissions: async (projectPath) => {
-        const agent = [...agents.values()].find((a) => a.projectPath === projectPath);
-        return agent?.permissions ? structuredClone(agent.permissions) : undefined;
+        const file = readFile(projectPath);
+        if (!personSet) return file;
+        const id = [...agents.values()].find((a) => a.projectPath === projectPath)!.id;
+        return stricterPermissions(file, personSet.get(id), context());
       },
-      writePermissions: async (agentId, next) => {
+      readStoredPermissions: async (projectPath) => readFile(projectPath),
+      writePermissions: async (agentId, next, write) => {
         if (options.writeFails) throw new Error('EACCES: permission denied');
         const agent = agents.get(agentId)!;
         if (next) agent.permissions = structuredClone(next);
         else delete agent.permissions;
+        personSet?.apply(agentId, write);
       },
+      saveChoice: (agentId, write) => personSet?.apply(agentId, write),
     },
-    actions: () => [...FIXTURE_ACTIONS, ...(options.extraActions ?? [])],
+    actions: () => actions,
     arrivalsHealthy: () => options.arrivalsHealthy ?? true,
     activity,
     ...(options.levelReach ? { levelReach: options.levelReach } : {}),
