@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import log from 'electron-log';
 import { TRAY_IMAGE_BY_PLATFORM } from '../shared/tray-images';
 import { saveDiagnosticReportInteractive } from './diagnostics';
+import { allowHiddenParents } from './message-box';
 import type { AgentActivityCounts } from './agent-activity';
 
 /**
@@ -47,6 +48,7 @@ export function hasTray(): boolean {
 export function resetTray(): void {
   tray?.destroy();
   tray = null;
+  allowHiddenParents(false);
   trayOptions = null;
   streamingAgents = 0;
   blockedAgents = 0;
@@ -94,6 +96,7 @@ export function setupTray(options: TrayOptions): void {
     if (process.platform === 'win32') tray.on('click', () => options.showWindow());
 
     render();
+    allowHiddenParents(true);
   } catch (err) {
     log.error('[tray] Could not create the tray; running without one.', err);
     tray = null;

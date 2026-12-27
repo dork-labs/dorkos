@@ -6,16 +6,16 @@ import { pathToFileURL } from 'node:url';
 import type {
   Display,
   HandlerDetails,
-  MessageBoxOptions,
-  MessageBoxReturnValue,
   MoveToApplicationsFolderOptions,
   Rectangle,
   WindowOpenHandlerResponse,
 } from 'electron';
 import { MockServerProcess, type SpawnOptions } from './server-child-mock';
+import { resetDialogMock } from './electron-mock-dialog';
 import { makeMockDock } from './electron-mock-dock';
 import { autoUpdater, powerMonitor, resetEmitters } from './electron-mock-emitters';
 export { autoUpdater, powerMonitor };
+export { BaseWindow, dialog, shownMessageBox } from './electron-mock-dialog';
 
 /**
  * Test double for Electron's main-process module surface.
@@ -583,6 +583,7 @@ export interface MockNativeImage {
 export const unreadableImageFiles = new Set<string>();
 
 export const nativeImage = {
+  createFromNamedImage: vi.fn((name: string) => ({ name })),
   createFromPath: vi.fn((path: string): MockNativeImage => {
     const image: MockNativeImage = {
       path,
@@ -597,34 +598,6 @@ export const nativeImage = {
 };
 
 export const nativeTheme = { shouldUseDarkColors: true };
-
-/**
- * Electron's `dialog.showMessageBox` is overloaded: anchored to a window, or
- * not. Modelling both arms keeps the arguments in `.mock.calls`, which is how
- * tests assert *which* window a dialog was anchored to — a zero-argument stub
- * types those calls as empty tuples and loses that.
- */
-export type ShowMessageBox = (
-  ...args: [options: MessageBoxOptions] | [window: unknown, options: MessageBoxOptions]
-) => Promise<MessageBoxReturnValue>;
-
-export const dialog = {
-  showMessageBox: vi.fn<ShowMessageBox>(() =>
-    Promise.resolve({ response: 0, checkboxChecked: false })
-  ),
-  /**
-   * The blocking variant. Modelled for the wrong-home guard's conflict
-   * handler, which Electron calls synchronously and takes a plain boolean
-   * back from — there is no await available on that path, so the async dialog
-   * cannot be used there.
-   */
-  showMessageBoxSync: vi.fn<(options: MessageBoxOptions) => number>(() => 0),
-  showErrorBox: vi.fn<(title: string, content: string) => void>(),
-  /** The open-file dialog, cancelled by default: no file picked. */
-  showOpenDialog: vi.fn<
-    (...args: unknown[]) => Promise<{ canceled: boolean; filePaths: string[] }>
-  >(() => Promise.resolve({ canceled: true, filePaths: [] })),
-};
 
 /**
  * What `Menu.buildFromTemplate` hands back: the template it was given, and the
@@ -775,12 +748,7 @@ export function resetElectronMock(): void {
   nativeTheme.shouldUseDarkColors = true;
   resetEmitters();
 
-  dialog.showMessageBox = vi.fn<ShowMessageBox>(() =>
-    Promise.resolve({ response: 0, checkboxChecked: false })
-  );
-  dialog.showMessageBoxSync = vi.fn(() => 0);
-  dialog.showErrorBox = vi.fn();
-  dialog.showOpenDialog = vi.fn(() => Promise.resolve({ canceled: true, filePaths: [] }));
+  resetDialogMock();
 
   Menu.buildFromTemplate = vi.fn(makeMockMenu);
   Menu.setApplicationMenu = vi.fn();
