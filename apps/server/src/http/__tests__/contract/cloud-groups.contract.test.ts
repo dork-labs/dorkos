@@ -2,7 +2,8 @@
  * Contract for the cloud and remote-access route groups, which move to Hono
  * together in DOR-2806: the DorkOS account (`/api/cloud`), its hosted spaces
  * (`/api/cloud/communities`), the person's own tunnel (`/api/tunnel`, with its
- * event stream) and DorkOS managed remote access (`/api/remote-access`).
+ * event stream) and DorkOS managed remote access (`/api/remote-access`). That
+ * PR must pass this file unchanged.
  *
  * Nothing here leaves the machine. Every server is a `DORKOS_TEST_RUNTIME`
  * one, so the account link and every `/v1` call answer from the in-process
@@ -41,6 +42,7 @@ import {
 import { raiseEveryKeyToFull } from '../program-keys.js';
 import { problemBody } from '@dorkos/http-kit';
 
+/** No ngrok token reaches any server here, whatever this shell exports. */
 const NO_TUNNEL = { NGROK_AUTHTOKEN: '' };
 /** An official space the hosted-space gate can name, never dialled. */
 const OFFICIAL_SPACE = {
@@ -63,12 +65,6 @@ const SPACE_NOT_LINKED = { ok: false, message: 'This DorkOS is not linked to a D
 const SPACES_DISABLED = problemBody('spaces_disabled', {
   detail: 'Spaces are switched off. Turn them on in Settings → Advanced → Experiments.',
 });
-const OPERATOR_ONLY = z
-  .object({ code: z.literal('operator_only_config'), error: z.string() })
-  .strict();
-const EXPOSURE_NEEDS_LOGIN = z
-  .object({ code: z.literal('AUTH_REQUIRED_FOR_EXPOSURE'), error: z.string() })
-  .strict();
 /** The account owner bar's refusal of an agent: a problem document on every account write. */
 const PERSON_ONLY_ERROR = (detail: string) => problemBody('person_only', { detail });
 const PERSON_ONLY_ENVELOPE = PERSON_ONLY_ERROR;
