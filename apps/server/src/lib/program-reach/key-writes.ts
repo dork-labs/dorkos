@@ -191,6 +191,12 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'rooms.*': 'person',
   // The owner's say-so to end an agent's work: the capability's own bar refuses every key too.
   'sessions.switch_now': 'person',
+  // A chat's own canvas and its handoff are the person's: their routes refuse every key's write.
+  'sessions.cancel_continue': 'person',
+  'sessions.open_canvas_document': 'person',
+  'sessions.update_canvas_document': 'person',
+  'sessions.close_canvas_document': 'person',
+  'sessions.set_canvas_editing': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',

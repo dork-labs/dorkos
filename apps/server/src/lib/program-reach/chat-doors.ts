@@ -259,6 +259,13 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.links': SEAT_BY_ID,
   'sessions.continue_on_runtime': SEAT_BY_ID,
   'sessions.get_continue_options': SEAT_BY_SESSION,
+  'sessions.cancel_continue': SEAT_BY_SESSION,
+  'sessions.list_canvas': SEAT_BY_SESSION,
+  'sessions.read_canvas_document': SEAT_BY_SESSION,
+  'sessions.open_canvas_document': SEAT_BY_SESSION,
+  'sessions.update_canvas_document': SEAT_BY_SESSION,
+  'sessions.close_canvas_document': SEAT_BY_SESSION,
+  'sessions.set_canvas_editing': SEAT_BY_SESSION,
   'sessions.get_chat_activity': SEAT_BY_ID,
   'runs.chat_runs': SEAT_BY_ID,
   // A runtime's answer, narrowed to a chat when one is named.

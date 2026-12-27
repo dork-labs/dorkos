@@ -2,10 +2,9 @@
  * The session routes, `/api/sessions` (ADR-0310 for listing, ADR-0264 for the
  * trigger-only message route and the durable stream): the list and its reads,
  * one session's reads and settings, the 202 message trigger and its queue,
- * answering prompts (`session-answers.ts`), the session canvas, continuing on
- * another account, finished browser recordings, turn images, and the
- * per-session event stream. The larger handlers live in the `session-*.ts`
- * files beside this one.
+ * answering prompts (`session-answers.ts`), continuing on another account, finished
+ * browser recordings, turn images, and the per-session event stream. The larger
+ * handlers live in the `session-*.ts` files beside this one.
  *
  * Every path under `/:id` runs {@link guardSessionParam} first, registered once
  * ahead of every route so a route added later is covered without naming it: an
@@ -73,16 +72,13 @@ import { stopChatTask } from '../services/runs/intents/stop-chat-task.js';
 import { setChatDevtoolsControl } from '../services/core/runtime-doors/chat-doors/chat-devtools-capabilities.js';
 import { setChatProcessControl } from '../services/core/runtime-doors/chat-doors/chat-process-capabilities.js';
 import { sessionDevtoolsControl, sessionProcessControl } from './session-process-control.js';
-import { createSessionCanvasRoutes, type SessionCanvasDeps } from './session-canvas.js';
+import { chatCanvasControl, type SessionCanvasDeps } from './session-canvas.js';
+import { setChatCanvasControl } from '../services/core/runtime-doors/chat-canvas/chat-canvas-capabilities.js';
 import { sessionDevtoolsRecordingHandler } from './session-recording.js';
 import { sessionAttachmentHandler } from './session-attachments-handler.js';
 import { setAppResourceControl } from '../services/core/runtime-doors/chat-doors/chat-app-resource-capability.js';
 import { readAppResource } from './session-mcp-app-resource-handler.js';
-import {
-  cancelContinueHandler,
-  continueSessionHandler,
-  waitForResetHandler,
-} from './session-continue.js';
+import { continueSessionHandler, waitForResetHandler } from './session-continue.js';
 import { setChatDetailControl } from '../services/core/runtime-doors/chat-detail-capabilities.js';
 import { sessionDetailControl } from './session-detail-control.js';
 import { setChatReadControl } from '../services/core/runtime-doors/chat-read-capabilities.js';
@@ -231,16 +227,19 @@ export function createSessionRoutes(
   setTurnControl(sessionTurnControl);
 
   // The read guard, once, in front of every path under `/:id`: the routes below,
-  // the answer routes and the canvas group mounted here, and any route added
-  // later. Registered first, so it runs first. In Hono `/:id/*` matches `/:id`
-  // itself too, so this one line runs it exactly once per request. A static path
-  // such as `/recent` reaches it as an id that does not parse, which it passes.
+  // the answer routes mounted here, and any route added later. Registered first,
+  // so it runs first. In Hono `/:id/*` matches `/:id` itself too, so this one line
+  // runs it exactly once per request. A static path such as `/recent` reaches it as
+  // an id that does not parse, which it passes.
   router.use('/:id/*', guardSessionParam);
 
   // GET /api/sessions/daily-counts, GET /api/sessions/pending-interactions and
   // POST /api/sessions/:id/stream-health are capabilities the mount serves
   // (`runtime-doors/chat-window-capabilities.ts`, DOR-4978); they act here.
   setChatWindowControl(chatWindowControl(deps));
+  // A chat's own canvas, under /api/sessions/:id/canvas, is six capabilities the mount serves
+  // (`runtime-doors/chat-canvas/chat-canvas-capabilities.ts`, DOR-4978); they act here.
+  setChatCanvasControl(chatCanvasControl(deps));
   // GET /api/sessions/:id/chat-messages and GET /api/sessions/:id/limit-history are
   // capabilities the mount serves (`runtime-doors/chat-detail-capabilities.ts`,
   // DOR-4978); they read here.
@@ -406,18 +405,11 @@ export function createSessionRoutes(
   // the turn port when one is wired (W9).
   router.post('/:id/command-intents/:intent', sessionCommandIntentHandler(deps.turns));
 
-  // /api/sessions/:id/canvas — this session's own canvas (spec
-  // `canvas-agent-seat` §1.6). Six thin handlers over the one writer, in their own
-  // file for the same reason the devtools sink is: this one stays under the size
-  // rule. A person is the gate; an agent is refused `PEOPLE_ONLY` and reaches its
-  // own canvas through `control_ui` and `read_canvas_document` instead.
-  router.route('/:id/canvas', createSessionCanvasRoutes(deps));
-
   // Out of usage: continue on another account or model, or wait for the reset
   // (spec claude-account-fleet D9). Handlers in `session-continue.ts`; reading where it could
-  // continue is `sessions.get_continue_options` on the capability mount (DOR-4978).
+  // continue and cancelling a handoff are `sessions.get_continue_options` and
+  // `sessions.cancel_continue` on the capability mount (DOR-4978).
   router.post('/:id/continue', continueSessionHandler(deps));
-  router.delete('/:id/continue', cancelContinueHandler);
   router.post('/:id/wait', waitForResetHandler);
 
   // POST /api/sessions/:id/devtools/recording — a finished browser recording, as

@@ -118,7 +118,7 @@ export const HAND_ROUTES: ReadonlyMap<string, readonly [route: string, why?: str
     ['work-claims.claim', null],
     ['work-claims.release', null],
     ['work-queue.read_agent', null],
-    ['ui.control', ['POST /api/sessions/:id/canvas', APP_PATH]],
+    ['ui.control', ['POST /api/sessions/:sessionId/canvas', APP_PATH]],
     ['ui.screenshot', null],
     ['ui.click', null],
     ['ui.type', null],

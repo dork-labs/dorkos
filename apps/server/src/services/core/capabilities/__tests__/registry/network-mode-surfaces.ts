@@ -253,6 +253,20 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/rooms/{id}/entries/{entryId}/reactions',
     undefined,
   ],
+  [
+    'sessions.cancel_continue',
+    'handler-rules',
+    'delete',
+    '/api/sessions/{sessionId}/continue',
+    undefined,
+  ],
+  [
+    'sessions.close_canvas_document',
+    'handler-rules',
+    'delete',
+    '/api/sessions/{sessionId}/canvas/{documentId}',
+    undefined,
+  ],
   ['sessions.fork', 'handler-rules', 'post', '/api/sessions/{sessionId}/fork', undefined],
   [
     'sessions.hand_in_browser_result',
@@ -269,6 +283,13 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     undefined,
   ],
   ['sessions.interrupt', 'lowers-power', 'post', '/api/sessions/{sessionId}/interrupt', 'person'],
+  [
+    'sessions.open_canvas_document',
+    'handler-rules',
+    'post',
+    '/api/sessions/{sessionId}/canvas',
+    undefined,
+  ],
   [
     'sessions.read_app_resource',
     'handler-rules',
@@ -291,6 +312,13 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     undefined,
   ],
   [
+    'sessions.set_canvas_editing',
+    'handler-rules',
+    'post',
+    '/api/sessions/{sessionId}/canvas/{documentId}/editing',
+    undefined,
+  ],
+  [
     'sessions.stop_task',
     'lowers-power',
     'delete',
@@ -303,6 +331,13 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     'post',
     '/api/sessions/{sessionId}/process/switch',
     'person',
+  ],
+  [
+    'sessions.update_canvas_document',
+    'handler-rules',
+    'patch',
+    '/api/sessions/{sessionId}/canvas/{documentId}',
+    undefined,
   ],
   ['shapes.fork', 'handler-rules', 'post', '/api/shapes/{name}/fork', undefined],
   ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],

@@ -39,7 +39,16 @@ import {
   initAgentIdentityService,
   resetAgentIdentityService,
 } from '../../services/core/agent-identity/agent-identity-service.js';
-import { createSessionCanvasRoutes } from '../session-canvas.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { setChatCanvasControl } from '../../services/core/runtime-doors/chat-canvas/chat-canvas-capabilities.js';
+import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import {
+  initSessionVisibility,
+  resetSessionVisibility,
+} from '../../services/record/audit/session-visibility.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { chatCanvasControl } from '../session-canvas.js';
 
 const SESSION = '0e7270c6-5555-4666-8777-888888888888';
 const PAGE = { type: 'url', url: 'https://example.test/report' } as const;
@@ -49,24 +58,13 @@ const runs = new Set(['desk']);
 let signedInUser:
   { userId: string; credential: 'cookie' | 'api-key'; credentialId?: string } | undefined;
 const testServer = listeningServer(
-  honoGroupListener(
-    {
-      path: '/api/sessions/:id/canvas',
-      routes: createSessionCanvasRoutes({ appScreenRuns: (id) => runs.has(id) }),
+  honoGroupListener(capabilityGroup(chatWindowDomain), {
+    // Stands in for what the session gate proved.
+    before: (c, next) => {
+      if (signedInUser) c.set('user', signedInUser);
+      return next();
     },
-    {
-      // Stands in for what the session gate proved.
-      before: (c, next) => {
-        if (signedInUser) c.set('user', signedInUser);
-        return next();
-      },
-    }
-  )
-);
-
-/** A server with no apps at all: the check is unset. */
-const bare = listeningServer(
-  honoGroupListener({ path: '/api/sessions/:id/canvas', routes: createSessionCanvasRoutes() })
+  })
 );
 
 const openFor = (extensionId: string) =>
@@ -79,6 +77,11 @@ const stored = () => db.select().from(canvasDocuments).all();
 
 beforeEach(async () => {
   signedInUser = undefined;
+  // The agent acts on agent work and the key reaches every chat, so the read guard lets both
+  // through to the rule under test.
+  initSessionVisibility((ids) => new Map(ids.map((id) => [id, 'space'] as const)));
+  everyKeyReachesAll();
+  setChatCanvasControl(chatCanvasControl({ appScreenRuns: (id) => runs.has(id) }));
   db = createTestDb();
   runtimeRegistry.setDb(db);
   const subsystem = createRoomSubsystem({ db });
@@ -88,6 +91,9 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  setChatCanvasControl(undefined);
+  resetSessionVisibility();
+  installProgramReach(null);
   resetAgentIdentityService();
 });
 
@@ -193,9 +199,8 @@ describe('the "opened by" mark on a session canvas', () => {
   });
 
   it('is refused on a server with no apps at all', async () => {
-    const res = await request(bare)
-      .post(`/api/sessions/${SESSION}/canvas`)
-      .send({ content: PAGE, openedBy: { extensionId: 'desk' } });
+    setChatCanvasControl(chatCanvasControl());
+    const res = await openFor('desk');
     expect(res.status).toBe(400);
     expect(stored()).toHaveLength(0);
   });

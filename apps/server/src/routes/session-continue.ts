@@ -2,20 +2,19 @@
  * The HTTP half of "your account ran out: continue elsewhere, or wait" (spec
  * `claude-account-fleet` D9 "Endpoints"). Thin handlers over
  * `services/session/fleet/continue-service.ts`, mounted on the sessions router.
- * Reading the accounts it could continue on is `sessions.get_continue_options`
- * on the capability mount (`services/core/runtime-doors/continue-options-capability.ts`,
- * DOR-4978).
+ * Reading the accounts it could continue on and cancelling a pending handoff are
+ * `sessions.get_continue_options` and `sessions.cancel_continue` on the capability mount
+ * (`services/core/runtime-doors/continue-options-capability.ts`, DOR-4978).
  *
  * - `POST /api/sessions/:id/continue` `{ account?, runtime?, model? }` → `202 { sessionId? }`
  * - `POST /api/sessions/:id/wait` `{ autoResume? }` → `{ plan }`
- * - `DELETE /api/sessions/:id/continue` → `{ plan }`
  *
  * How past limits ended, for the transcript (spec `claude-account-ui` §7.1), is
  * `sessions.get_limit_history` on the capability mount
  * (`services/core/runtime-doors/chat-detail-capabilities.ts`, DOR-4978).
  *
  * **A person is the gate.** Each route refuses a caller presenting an agent
- * identity, as the session canvas routes do: these decisions spend another
+ * identity, as a chat's canvas does: these decisions spend another
  * account or hold a session, and an agent's path to an account is the
  * `session_start` tool, which the account advisor gates. Continuing onto DorkOS
  * credits asks one bar more: the person must own this install, because it
@@ -37,7 +36,6 @@ import { bindCarryOverRequest } from '../services/runs/records/index.js';
 import { logger } from '../lib/logger.js';
 import {
   ContinueError,
-  cancelAutoContinue,
   continueSession,
   waitForReset,
 } from '../services/session/fleet/continue-service.js';
@@ -173,20 +171,5 @@ export async function waitForResetHandler(c: Context<ApiEnv>): Promise<Response>
     return c.json({ plan: await waitForReset(sessionId, parsed.data) });
   } catch (err) {
     return continueErrorReply(c, err, 'wait');
-  }
-}
-
-/**
- * `DELETE /api/sessions/:id/continue` — cancel a pending handoff.
- *
- * @param c - The request context.
- */
-export async function cancelContinueHandler(c: Context<ApiEnv>): Promise<Response> {
-  const sessionId = requirePersonAndSession(c);
-  if (sessionId instanceof Response) return sessionId;
-  try {
-    return c.json({ plan: await cancelAutoContinue(sessionId) });
-  } catch (err) {
-    return continueErrorReply(c, err, 'continue (cancel)');
   }
 }

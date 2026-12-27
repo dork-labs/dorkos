@@ -481,6 +481,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Name a runtime and whether to use credits.',
   // Linking this computer to a hub (`POST /api/session-relay/hub-link`).
   'That isn’t a link code. Copy it again from your hub.',
+  // A chat's own canvas, and cancelling a chat's handoff (`sessions.*_canvas*`,
+  // `sessions.cancel_continue`, DOR-4978).
+  'That chat id isn’t valid.',
+  'Say which document, by its id.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */
