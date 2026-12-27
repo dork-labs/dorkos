@@ -26,44 +26,43 @@
 import type {
   AgentRuntime,
   MessageOpts,
-  TurnPermissionBound,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
-import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { chatKeys, chatLaunchedByBinding, lastTurnHeld, turnHoldOf } from './continuation-hold.js';
-import { limitToCarryOn } from '@dorkos/shared/merged-holds';
+import {
+  bothHold,
+  joinCeilings,
+  limitToCarryOn,
+  type CarryOnBound,
+} from '@dorkos/shared/merged-holds';
 import { latestTurnLevelAmong } from './turn-levels.js';
 import { storedTeammatesOf, TEAMMATES_UNREADABLE } from './chat-row/chat-turn-record.js';
 import { ceilingCarrying } from './turn-marks.js';
 
-/** What a turn DorkOS starts on its own to carry a chat on starts with, as the spread it takes. */
-export interface CarryOnBound {
-  permissionCeiling?: TurnPermissionCeiling;
-  /** The ceiling is a continuation's hold; see `MessageOpts.continuationHold`. */
-  continuationHold?: true;
-  /** The mark of the turn it carries on; see `MessageOpts.carriedMarks`. */
-  carriedMarks?: { outsider: true };
-  /** Always set by {@link ceilingForCarryOn}, so the turn's start reads the bound again. */
-  continues?: true;
-}
-
 /**
  * What the chat's hold gives a turn that picks the chat up on its own; nothing when its latest
  * turn was not held. The runtime's default is named as a continuation's (`continuationHold`), so
- * the turn it clamps is held in power only: it neither records itself as held nor marks what it
- * posts as an outsider's. A chat a Telegram or Slack binding started always gets that: a mark there
- * would record its bridge as a stranger's for good (`noteBridgedSender`).
+ * the turn it clamps never records itself as held. While the process that ran the held turn is up
+ * it carries no mark of its own, because that process still knows what the turn read; a hold an
+ * earlier process left carries the mark, until a turn that is not held. A chat a Telegram or Slack
+ * binding started always gets this hold, beside its turn's own limit: a mark without it would
+ * record its bridge as a stranger's for good (`noteBridgedSender`).
  *
  * @param sessionId - The chat.
  * @internal Exported for testing.
  */
 export function ceilingForContinuation(sessionId: string): CarryOnBound {
-  const { held, limit } = turnHoldOf(sessionId);
+  const { held, limit, earlier } = turnHoldOf(sessionId);
   if (!held) return {};
-  const own = limitToCarryOn(limit);
-  if (own === undefined || chatLaunchedByBinding(sessionId)) {
-    return { permissionCeiling: 'runtime-default', continuationHold: true };
+  const { holds, ...own } = limitToCarryOn(limit);
+  if (holds || chatLaunchedByBinding(sessionId)) {
+    const hold: CarryOnBound = {
+      permissionCeiling: 'runtime-default',
+      continuationHold: true,
+      ...(earlier ? { carriedMarks: { outsider: true } } : {}),
+    };
+    return bothHold(hold, own);
   }
   return { ...own, carriedMarks: { outsider: true } };
 }
@@ -82,31 +81,6 @@ export function ceilingForCarryOn(sessionId: string): CarryOnBound {
       teammate === undefined ? {} : { permissionCeiling: teammate }
     ),
     continues: true,
-  };
-}
-
-/**
- * Two bounds as one that is never looser than either: every limit of both, each said once, and
- * the mark when either has it. The hold stays a continuation's (`continuationHold`) only while
- * every side that holds to the runtime's default is one.
- *
- * @param a - One bound.
- * @param b - The other.
- * @internal Exported for testing.
- */
-export function bothHold(a: CarryOnBound, b: CarryOnBound): CarryOnBound {
-  const permissionCeiling = joinCeilings(a.permissionCeiling, b.permissionCeiling);
-  const holds = [a, b].filter(
-    (side) =>
-      side.permissionCeiling !== undefined && ceilingHoldsForOutsider(side.permissionCeiling)
-  );
-  const continuation = holds.length > 0 && holds.every((side) => side.continuationHold === true);
-  return {
-    ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
-    ...(continuation ? { continuationHold: true as const } : {}),
-    ...(a.carriedMarks?.outsider === true || b.carriedMarks?.outsider === true
-      ? { carriedMarks: { outsider: true as const } }
-      : {}),
   };
 }
 
@@ -142,21 +116,6 @@ function teammateLimitOf(sessionId: string): TurnPermissionCeiling | undefined {
   const teammate = latest !== undefined ? latest.teammate : storedTeammatesOf(sessionId);
   if (teammate === TEAMMATES_UNREADABLE) return 'runtime-default';
   return teammate !== undefined ? ceilingCarrying({ teammate }) : undefined;
-}
-
-/** Every bound of both ceilings, each said once; `undefined` when neither has one. */
-function joinCeilings(
-  a: TurnPermissionCeiling | undefined,
-  b: TurnPermissionCeiling | undefined
-): TurnPermissionCeiling | undefined {
-  if (a === undefined || b === undefined) return a ?? b;
-  const bounds = [a, b].flatMap((c): TurnPermissionBound[] =>
-    Array.isArray(c) ? [...(c as TurnPermissionBound[])] : [c as TurnPermissionBound]
-  );
-  // A turn's own limit already holds the teammate it ran under: said once, so carrying a chat on
-  // again and again never grows the list.
-  const distinct = [...new Map(bounds.map((bound) => [JSON.stringify(bound), bound])).values()];
-  return distinct.length === 1 ? distinct[0]! : distinct;
 }
 
 /**

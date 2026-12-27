@@ -418,7 +418,9 @@ function originAtStart(
   const strangers = ceiling !== undefined && ceilingHoldsForOutsider(ceiling);
   if (carriesOnHeldTurn(opts)) {
     if (strangers && opts?.continuationHold !== true) return 'stranger';
-    return chainOriginOf(sessionId) === 'stranger' ? 'stranger' : 'unknown';
+    // A room builds its cut turn again, so it also says whose posts the turn answers.
+    const stranger = pending === 'stranger' || chainOriginOf(sessionId) === 'stranger';
+    return stranger ? 'stranger' : 'unknown';
   }
   if (isOwnersCleanTurn(opts)) return 'team';
   if (strangers) return 'stranger';
