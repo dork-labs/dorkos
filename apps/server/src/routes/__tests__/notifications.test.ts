@@ -12,6 +12,12 @@ import { NotificationService } from '../../services/notifications/notification-s
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 // The routes are served through the `/api` chain, whose host guard and session
 // gate read the login setting: off, as on a fresh install.

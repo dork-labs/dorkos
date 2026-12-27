@@ -35,10 +35,9 @@ export async function discardUnstartedSession(
 ): Promise<void> {
   // Work it claimed goes back, so the agent's other chats can take it (DOR-4019).
   getWorkClaims()?.releaseSession(sessionId, 'the chat never started');
-  // The outside-words note `session_start` wrote before the launch, which nothing will read again,
-  // and the notes a cleared launch left: its cleared state and its start's card.
+  // The outside-words note `session_start` wrote before the launch, and its start's note, which
+  // nothing will read again.
   services.forgetRoomTurnWords(sessionId);
-  services.forgetClearedSpinOff(sessionId);
   if (messageId !== undefined) services.forgetSpinOffLaunch(messageId);
   try {
     await services.runtimeRegistry.discardSessionSettings(sessionId);

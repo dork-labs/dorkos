@@ -115,7 +115,7 @@ export function createConnectorMethods(baseUrl: string) {
     },
 
     async deleteConnectorCredential(provider: string): Promise<ConnectorProviderStatus> {
-      return (await api.call('connectors.deleteProvidersCredential', {
+      return (await api.call('connectors.remove_provider_key', {
         path: { provider },
       })) as ConnectorProviderStatus;
     },

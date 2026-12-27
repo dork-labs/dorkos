@@ -25,6 +25,7 @@ import type { McpServerEntry } from '@dorkos/shared/transport';
 import type { EffortLevel, StreamEvent } from '@dorkos/shared/types';
 import { editToolFilePath, isEditFamilyTool } from '@dorkos/shared/diff-tools';
 import path from 'node:path';
+import type { ToolNameTest } from '../../shared/policy/turn-tools-held.js';
 import { logger } from '../../../../lib/logger.js';
 import { editBaselineStore } from '../../../diff/index.js';
 import type { HomeResolution, RelayConnectionsSource } from '@dorkos/shared/agent-facts';
@@ -89,7 +90,7 @@ export interface McpServerLaunch {
    * resolves to Blocked (spec `agent-permissions` D15). Enforcement never waits
    * on this list: the gate refuses a Blocked call whatever the list says.
    */
-  hiddenToolNames?: ReadonlySet<string>;
+  hiddenToolNames?: ToolNameTest;
   /**
    * Whose identity the session's in-process tools act as, resolved once by the
    * launch (DOR-2091): the session's own directory, or the agent a room working

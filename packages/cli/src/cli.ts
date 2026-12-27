@@ -676,22 +676,21 @@ async function openConfigStore() {
   }
 }
 
+/** The writer the settings commands change the config and leave their records through. */
+async function configWriterFor(store: Awaited<ReturnType<typeof openConfigStore>>) {
+  const { createServerConfigWriter } = await import('./config-write.js');
+  const level = (store.getDot('logging.level') as string | null) ?? 'info';
+  return createServerConfigWriter(DORK_HOME, LOG_LEVEL_MAP[level] ?? 3);
+}
+
 if (subcommand === 'config') {
   const cfgMgr = await openConfigStore();
   const { handleConfigCommand } = await import('./config-commands.js');
-  const { createServerConfigWriter } = await import('./config-write.js');
   // The writer carries the data directory and the log level, so a WRITE can open
   // the audit log and a read never touches it (DOR-1247: opening it for every
   // subcommand made `dorkos config get` die on a data directory it could not
   // write to — the command a person runs when their install is already broken).
-  await handleConfigCommand(
-    cfgMgr,
-    positionals.slice(1),
-    createServerConfigWriter(
-      DORK_HOME,
-      LOG_LEVEL_MAP[(cfgMgr.getDot('logging.level') as string | null) ?? 'info'] ?? 3
-    )
-  );
+  await handleConfigCommand(cfgMgr, positionals.slice(1), await configWriterFor(cfgMgr));
   process.exit(0);
 }
 
@@ -699,7 +698,8 @@ if (subcommand === 'init') {
   const cfgMgr = await openConfigStore();
   const { runInitWizard } = await import('./init-wizard.js');
   // No `!` needed: `yes` declares `default: false`, so it is always a boolean.
-  await runInitWizard({ yes: values.yes, dorkHome: DORK_HOME, store: cfgMgr });
+  const writer = await configWriterFor(cfgMgr);
+  await runInitWizard({ yes: values.yes, dorkHome: DORK_HOME, store: cfgMgr, writer });
   process.exit(0);
 }
 

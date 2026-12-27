@@ -29,6 +29,12 @@ const VersionProvenanceSchema = z.object({
   savedBy: z.string().nullable(),
   /** The chat whose turn saved it, as a `dork:chat:` reference, or null for none. */
   chat: z.string().nullable(),
+  /**
+   * The room it counts for, as a `dork:room:` reference, or null for none. Absent on a version
+   * saved before this was kept. Any string is taken here, and the reference is checked when it
+   * is read: a strict pattern would let one bad value set the whole file aside.
+   */
+  room: z.string().nullable().optional(),
   /** Whether that turn had read words from outside the team. */
   readOutsideWords: z.boolean(),
   /** When it was saved, ISO 8601. */
@@ -65,6 +71,16 @@ export interface SavedVersion {
   readonly deleted: readonly number[];
 }
 
+/** The room worked out for one version that had no stamp. */
+export interface FoundRoom {
+  /** The version's number, as its key in the record. */
+  readonly version: string;
+  /** The chat the room was worked out from, as the version names it. */
+  readonly chat: string | null;
+  /** Its room, as a `dork:room:` reference. */
+  readonly room: string;
+}
+
 /** Where the app's half of its pages is kept. */
 export interface PageRecordStore {
   /** The record for one page, or `undefined` when the app has none. */
@@ -73,6 +89,12 @@ export interface PageRecordStore {
   all(): Promise<Readonly<Record<string, PageRecord>>>;
   /** Record a page's source and one version's provenance, and drop the deleted ones. */
   saveVersion(pageId: string, saved: SavedVersion): Promise<void>;
+  /**
+   * Stamp rooms worked out for versions saved without a stamp, by page id, in one write. A
+   * version that is gone, names another chat, or has a stamp by now ("none" included), is left
+   * as it is.
+   */
+  keepRooms(found: Readonly<Record<string, FoundRoom>>): Promise<void>;
   /** Forget a page taken down. */
   forget(pageId: string): Promise<void>;
 }
@@ -132,10 +154,11 @@ export function createPageRecordStore(
     return withFileLock(file, async () => pick(await load()));
   }
 
-  function change(fn: (all: PagesFile) => void): Promise<void> {
+  /** Change the records and write them, unless `fn` answers false: nothing changed. */
+  function change(fn: (all: PagesFile) => void | false): Promise<void> {
     return withFileLock(file, async (write) => {
       const all = await load();
-      fn(all);
+      if (fn(all) === false) return;
       await write(`${JSON.stringify(all, null, 2)}\n`, { mode: 0o600 });
     });
   }
@@ -148,6 +171,18 @@ export function createPageRecordStore(
         const versions = { ...all.pages[pageId]?.versions, [String(version)]: provenance };
         for (const gone of deleted) delete versions[String(gone)];
         all.pages[pageId] = { source, versions };
+      });
+    },
+    keepRooms(found) {
+      return change((all) => {
+        let changed = false;
+        for (const [pageId, { version, chat, room }] of Object.entries(found)) {
+          const saved = all.pages[pageId]?.versions[version];
+          if (!saved || saved.chat !== chat || saved.room !== undefined) continue;
+          saved.room = room;
+          changed = true;
+        }
+        return changed ? undefined : false;
       });
     },
     forget(pageId) {

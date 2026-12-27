@@ -45,6 +45,11 @@ interface SessionStartedResult {
   /** The permission level it runs at. */
   permission: SessionStartPermission;
   /**
+   * `carried` when the starting chat had read words from outside the team: the new chat counts
+   * as having read them too. Else `clean`.
+   */
+  mark: 'clean' | 'carried';
+  /**
    * `started`, or `waiting` when every launch slot is taken and its first turn
    * waits for one (it starts by itself when one frees). A refusal is an error
    * result instead.

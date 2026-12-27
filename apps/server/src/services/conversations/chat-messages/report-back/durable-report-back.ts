@@ -12,6 +12,7 @@ import type {
   ReportTarget,
   TurnWindow,
 } from '../chat-report-back.js';
+import { ChatMessageError } from '../chat-message-error.js';
 import { cutReportDetail } from './report-words.js';
 
 /** Journal transitions and effects owned by one report producer lifetime. */
@@ -78,7 +79,8 @@ export class DurableReportBack {
     window: TurnWindow,
     kind: SavedReport['kind'],
     detail?: string,
-    key = `${kind}:${reason}:${window.to ?? this.now()}`
+    key = `${kind}:${reason}:${window.to ?? this.now()}`,
+    wait?: SavedReport['wait']
   ): ReportOutboxRow | undefined {
     try {
       const row = this.deps.outbox?.reports.create(
@@ -93,6 +95,7 @@ export class DurableReportBack {
           detail: detail === undefined ? undefined : cutReportDetail(detail),
           outsideWords: chatCarriesOutsideWords(sessionId) || this.unsavedSources.has(sessionId),
           since: this.now(),
+          wait,
         },
         key
       );
@@ -129,6 +132,20 @@ export class DurableReportBack {
       void notify();
       return undefined;
     }
+  }
+
+  /**
+   * Bring a waiting report's carry up to now, before it sends words the chat wrote since it was
+   * saved: they may hold what the chat read since.
+   *
+   * @param jobId - The waiting report.
+   * @param marks - The chat's marks now.
+   */
+  refreshCarry(jobId: string, marks: TurnMarks): void {
+    const journal = this.deps.outbox!.reports;
+    const source = journal.get(jobId)?.sourceSessionId;
+    if (source === undefined) return;
+    journal.carryMore(jobId, { marks, outsideWords: chatCarriesOutsideWords(source) });
   }
 
   /** A ready seat report stays replayable while busy; an effect claim is never replayed. */
@@ -189,9 +206,9 @@ export class DurableReportBack {
       const current = journal.get(row.id);
       const state = current?.state;
       // The seat it was saved for is gone (the agent left while the report waited): the old chat
-      // takes it now. A seat gone while the server was down is released at recovery.
-      const released = current && state === 'ready' ? journal.releaseGoneSeat(current) : null;
-      if (released) return this.deliverSaved(journal.get(row.id)!, released, parent);
+      // takes it now. Or it was saved for the chat, whose account moves lead to a seat.
+      const followed = current && state === 'ready' ? journal.followSeat(current) : null;
+      if (followed) return this.deliverSaved(journal.get(row.id)!, followed, parent);
       const wait = this.retrySteps[saved.attempt];
       if (
         current &&
@@ -208,9 +225,12 @@ export class DurableReportBack {
         if (!this.isStopped()) await this.deliverSaved(journal.get(row.id)!, retry, parent);
         return;
       }
+      // A chat that went on elsewhere started no turn for it, so its delivery is not unknown.
+      const refused = error instanceof ChatMessageError && error.why === 'chat_moved';
+      const mayHaveStarted = state === 'running' || (state === 'dispatching' && !refused);
       journal.finish(
         row.id,
-        state === 'running' || state === 'dispatching' ? 'interrupted' : 'declined',
+        mayHaveStarted ? 'interrupted' : 'declined',
         this.now(),
         error instanceof Error ? error.message : 'Report delivery failed.'
       );

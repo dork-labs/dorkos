@@ -14,6 +14,7 @@
  */
 import { KNOWN_OUTPUT, mktempPlace, PLAIN_VALUE } from './known-outputs.js';
 import { closingBrace } from './shell-expansion.js';
+import { FILLED } from './shell-substitution.js';
 import type { ShellSegment, WordFacts } from './shell-words.js';
 
 /**
@@ -490,4 +491,226 @@ export function unmodelledForm(word: string, facts: WordFacts | undefined): Unmo
     return FORM_AFTER_NAME[next] ?? 'other';
   }
   return word.includes('${') ? 'nested-too-deep' : 'other';
+}
+
+/** Which construct set a name in a way the reader doesn't follow. */
+export type RunTimeSetter =
+  | 'read'
+  | 'mapfile'
+  | 'getopts'
+  | 'unset'
+  | 'let'
+  | 'declare'
+  | 'printf-v'
+  | 'select'
+  | 'loop'
+  | 'append'
+  | 'reassigned'
+  | 'from-substitution'
+  | 'from-unclear-value';
+
+/**
+ * The setter a command is, by its name.
+ *
+ * @param verb - A command `namesSetBy` found names for.
+ */
+export function setterOf(verb: string): RunTimeSetter {
+  if (verb === 'readarray') return 'mapfile';
+  if (verb === 'printf') return 'printf-v';
+  if (['declare', 'typeset', 'local', 'export', 'readonly'].includes(verb)) return 'declare';
+  return verb as RunTimeSetter;
+}
+
+/**
+ * The setter of the first run-time name a word uses.
+ *
+ * @param word - The word as parsed.
+ * @param runTime - The names set at run time, and by what.
+ */
+export function setterIn(
+  word: string,
+  runTime: ReadonlyMap<string, RunTimeSetter>
+): RunTimeSetter | undefined {
+  for (const match of word.matchAll(/\$\{?([A-Za-z_]\w*)/g)) {
+    const setter = runTime.get(match[1]!);
+    if (setter) return setter;
+  }
+  return undefined;
+}
+
+/** What the reader can't follow in an `env` call, named for the refusal. */
+export const ENV_PARTS = ['env -S', 'env -C', 'env option'] as const;
+
+/** One of {@link ENV_PARTS}. */
+export type EnvPart = (typeof ENV_PARTS)[number];
+
+/** `env`'s short options that stand alone. */
+const ENV_PLAIN = new Set(['i', '0', 'v']);
+
+/** `env`'s short options that take a value, joined on or as the next word. */
+const ENV_VALUED = new Set(['u', 'P', 'a', 'L', 'U']);
+
+/** Linux's long options: whether each takes a value, or can't be followed. */
+const ENV_LONG: Readonly<Record<string, 'plain' | 'valued' | 'joined' | EnvPart>> = {
+  '--ignore-environment': 'plain',
+  '--null': 'plain',
+  '--debug': 'plain',
+  '--help': 'plain',
+  '--version': 'plain',
+  '--list-signal-handling': 'plain',
+  // Their value is optional and only ever joined on with `=`.
+  '--block-signal': 'plain',
+  '--default-signal': 'plain',
+  '--ignore-signal': 'plain',
+  // Linux takes `--unset NAME`; macOS reads `-u nset`, so what follows is `env`'s next word.
+  '--unset': 'joined',
+  '--argv0': 'valued',
+  '--split-string': 'env -S',
+  '--chdir': 'env -C',
+};
+
+/** What one option word is: how many words it takes, or the part that can't be followed. */
+type EnvOptionRead = { words: 1 | 2 } | { part: EnvPart };
+
+/** A long option, under its full name or any shorter spelling that fits only one. */
+function longEnvOption(word: string): EnvOptionRead {
+  const [name = ''] = word.split('=', 1);
+  const kinds = ENV_LONG[name]
+    ? [ENV_LONG[name]]
+    : Object.keys(ENV_LONG)
+        .filter((full) => full.startsWith(name))
+        .map((full) => ENV_LONG[full]!);
+  const [kind] = kinds;
+  // Linux refuses a spelling that fits several, so nothing runs; it is unread here all the same.
+  if (kind === undefined || kinds.length > 1) return { part: 'env option' };
+  if (kind === 'plain') return { words: 1 };
+  if (kind === 'joined') return word.includes('=') ? { words: 1 } : { part: 'env option' };
+  if (kind === 'valued') return { words: word.includes('=') ? 1 : 2 };
+  return { part: kind };
+}
+
+/** Joined short options, read letter by letter: `-iS`, `-uNAME`, `-i0u NAME`. */
+function shortEnvOptions(word: string): EnvOptionRead {
+  for (let at = 1; at < word.length; at += 1) {
+    const letter = word[at]!;
+    if (ENV_PLAIN.has(letter)) continue;
+    if (letter === 'S') return { part: 'env -S' };
+    if (letter === 'C') return { part: 'env -C' };
+    if (!ENV_VALUED.has(letter)) return { part: 'env option' };
+    return { words: at === word.length - 1 ? 2 : 1 };
+  }
+  return { words: 1 };
+}
+
+/** A brace the shell opens into several words, or a placeholder `xargs` or `find` fills in. */
+const OPENS = /(?<!\$)\{/;
+
+/**
+ * Read one `env`'s options and its `NAME=value`s, in order the way `env` reads them: up to the first
+ * `NAME=value` or the program it runs. Everything after that belongs to the program, so another
+ * program's `-C` is never taken for `env`'s.
+ *
+ * Covers the options macOS and Linux `env` take between them. An option that runs text of its own
+ * (`-S`) or moves folder (`-C`), one the two systems read differently, and any this doesn't know,
+ * are named as unread.
+ *
+ * @param words - The command's words.
+ * @param at - The word after `env`.
+ * @returns Where the program it runs is named, and the first part that can't be followed.
+ */
+export function readEnvOptions(
+  words: readonly string[],
+  at: number
+): { program: number; part?: EnvPart } {
+  let next = at;
+  let part: EnvPart | undefined;
+  while (next < words.length) {
+    const word = words[next]!;
+    if (word === '--') {
+      next += 1;
+      // Linux takes one `-` here as well.
+      if (words[next] === '-') next += 1;
+      break;
+    }
+    // A `$(…)` may fill in nothing, or an option.
+    if (word === FILLED || word === '' || word === '-') {
+      next += 1;
+      continue;
+    }
+    if (!word.startsWith('-')) break;
+    const read = word.startsWith('--') ? longEnvOption(word) : shortEnvOptions(word);
+    const size = 'part' in read ? 1 : read.words;
+    if ('part' in read) part ??= read.part;
+    // `-u {A,-S}` opens into more words than were read.
+    if (words.slice(next, next + size).some((one) => OPENS.test(one))) part ??= 'env option';
+    next += size;
+  }
+  // `env` takes any word with a `=` as a value to set, whatever its name looks like.
+  while (next < words.length && words[next]!.includes('=') && !words[next]!.startsWith('{')) {
+    next += 1;
+  }
+  // `{-S,…}` opens into options, or into a program and its words. A `{}` is a placeholder.
+  if (words[next]?.startsWith('{') && words[next] !== '{}') part ??= 'env option';
+  return { program: next, ...(part ? { part } : {}) };
+}
+
+/** A word that may turn out to be nothing, several words, an option or `env` once it is filled in. */
+function filledLater(word: string): boolean {
+  if (word === '{}') return true;
+  if (word.startsWith('-')) return word.includes('$') || word.includes(FILLED);
+  // zsh finds the program `=NAME` names.
+  if (word.startsWith('=')) return true;
+  const [name = ''] = word.split('=', 1);
+  if (OPENS.test(name)) return true;
+  // `A=$X` stays one value.
+  if (/^[^$=*?[]+=/.test(word)) return false;
+  // `$HOME/bin/git` is one program. Any other name may hold several words.
+  const rest = word.replace(/^\$(?:HOME|PWD|\{HOME\}|\{PWD\})\//, '/');
+  return /[$*?[]/.test(rest) || rest.includes(FILLED);
+}
+
+/** The `-S` or `-C` a word holds, read as one of `env`'s options. */
+function splitOrFolder(part: EnvPart | undefined): EnvPart | undefined {
+  return part === 'env option' ? undefined : part;
+}
+
+/**
+ * The `-S` or `-C` of an `env` further along a command that starts with one, for a call whose
+ * options read cleanly. When a word up to the program is filled in
+ * later, where `env`'s own words end can't be told, so any `-S` or `-C` counts.
+ *
+ * @param words - The command's words.
+ * @param env - Where the first `env` is.
+ * @param program - Where the program it runs is named.
+ */
+export function laterEnvPart(
+  words: readonly string[],
+  env: number,
+  program: number
+): EnvPart | undefined {
+  const unsure = words.slice(env + 1, program + 1).some(filledLater);
+  // Each `env`'s own words are read once, so a long command costs no more than its length.
+  let readTo = env + 1;
+  for (let at = env + 1; at < words.length; at += 1) {
+    const word = words[at]!;
+    const own = unsure && word.startsWith('-') ? readEnvOptions([word], 0).part : undefined;
+    let nested: EnvPart | undefined;
+    if (at >= readTo && isEnv(word)) {
+      const read = readEnvOptions(words, at + 1);
+      nested = read.part;
+      readTo = read.program;
+    }
+    const found = splitOrFolder(own) ?? splitOrFolder(nested);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * Whether a word names `env`, by any path. macOS finds it in capitals too, and Homebrew's is `genv`.
+ *
+ * @param word - The word.
+ */
+export function isEnv(word: string): boolean {
+  return /(?:^|\/)g?env$/i.test(word);
 }

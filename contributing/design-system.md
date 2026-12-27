@@ -1102,11 +1102,13 @@ Three primitives, one shape (full radius) and one tint (7% of the foreground). T
 
 The former `useAgentToolStatus()` model (`enabled`, `disabled-by-agent`, `disabled-by-server`) is retired with the tool-group toggles. Do not add a new consumer of that hook or infer permission from a dimmed feature icon. Permission controls use `PermissionRow` in `apps/client/src/layers/features/permissions/ui/PermissionRow.tsx` and the shared `PermissionStateSwitch`:
 
-| State     | Visual                     | Meaning                                                                                          |
-| --------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
-| `blocked` | Labeled **Blocked** choice | The call is refused under the resolved permission                                                |
-| `ask`     | Labeled **Ask** choice     | A call that needs a decision must wait for approval; the call gate can refuse when it cannot ask |
-| `allowed` | Labeled **Allowed** choice | Permission permits the call, subject to the action's remaining checks                            |
+| State     | Visual                   | Meaning                                                                                          |
+| --------- | ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `blocked` | Labeled **Block** choice | The call is refused under the resolved permission                                                |
+| `ask`     | Labeled **Ask** choice   | A call that needs a decision must wait for approval; the call gate can refuse when it cannot ask |
+| `allowed` | Labeled **Allow** choice | Permission permits the call, subject to the action's remaining checks                            |
+
+The switch names what picking a choice does. A sentence, or a closed row on a narrow screen, names the state: "Blocked", "Ask", "Allowed".
 
 `apps/client/src/layers/shared/ui/permission-state-switch.tsx` uses a radio group with a labeled choice for each state and arrow-key navigation. Color is not the only signal. Server feature availability is separate from this permission state.
 
@@ -1114,11 +1116,15 @@ The former `useAgentToolStatus()` model (`enabled`, `disabled-by-agent`, `disabl
 
 The per-agent `enabledToolGroups` toggle this section used to describe is retired (spec `agent-permissions` D13); the reusable pattern lives on now as how the agent Permissions page (`apps/client/src/layers/features/profile/ui/pages/PermissionsPage.tsx`) and Settings → Permissions (`apps/client/src/layers/features/settings/ui/tabs/PermissionsTab.tsx`) display each area or action:
 
-| State                                  | Visual                                              | Meaning                                                 |
-| -------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
-| Same as everyone                       | "Same as everyone (Allowed)" label, no dot          | Agent inherits the install-wide default for this area   |
-| Set differently                        | A dot beside the row, a **Reset to default** button | Agent has its own state for this area, set on this page |
-| Floor (Safety limits, Reach & secrets) | Lock icon, Blocked/Ask only                         | The area can never resolve to Allowed at any layer      |
+| State                                  | Visual                                                             | Meaning                                                 |
+| -------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------- |
+| Same as everyone                       | Nothing while closed; "Same as everyone (Allowed)" in the open row | Agent inherits the install-wide default for this area   |
+| Set differently                        | A dot beside the name, "Everyone: Allowed" under it, and **Reset** | Agent has its own state for this area, set on this page |
+| Some actions differ from their area    | "Except Open a room: Ask", or "Except 2 actions"                   | Those actions resolve to another state than the area    |
+| An action set by hand matches its area | "1 action set for this agent"; "1 action changed" for everyone     | The action has its own setting, with the same result    |
+| Floor (Safety limits, Reach & secrets) | Lock icon, Block/Ask only, "This can be Block or Ask." when open   | The area can't resolve to Allowed at any layer          |
+
+Rows start closed and share one layout, `RowShell`. It sizes by its container, because the agent page is a narrow panel on a wide screen.
 
 Permissions is not a floor area. Individual actions can still have `alwaysAsks` restrictions; `ActionOverrides` passes those to the same locked two-state control. Files & commands uses a separate trust-stop control (`FilesAndCommandsRow`), not this three-state switch.
 

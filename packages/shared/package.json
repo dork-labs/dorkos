@@ -209,6 +209,10 @@
       "types": "./src/program-schemas.ts",
       "default": "./dist/program-schemas.js"
     },
+    "./agent-send-schemas": {
+      "types": "./src/agent-send-schemas.ts",
+      "default": "./dist/agent-send-schemas.js"
+    },
     "./send-policy-schemas": {
       "types": "./src/send-policy-schemas.ts",
       "default": "./dist/send-policy-schemas.js"
@@ -664,6 +668,10 @@
     "./wire/rules": {
       "types": "./src/wire/rules.ts",
       "default": "./dist/wire/rules.js"
+    },
+    "./wire/pause-config": {
+      "types": "./src/wire/pause-config.ts",
+      "default": "./dist/wire/pause-config.js"
     },
     "./wire/kit": {
       "types": "./src/wire/kit.ts",

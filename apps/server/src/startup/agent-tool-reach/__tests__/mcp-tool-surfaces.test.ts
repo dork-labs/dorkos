@@ -18,6 +18,7 @@ import {
 } from '../../../services/rooms/__tests__/room-test-harness.js';
 import { TestModeRuntime } from '../../../services/runtimes/test-mode/test-mode-runtime.js';
 import { createServerRefs } from '../../server-refs.js';
+import { keyWritesOf } from '../../../lib/program-reach/key-writes.js';
 import { wireMcpToolSurfaces } from '../mcp-tool-surfaces.js';
 
 function readToolResult(result: unknown): unknown {
@@ -67,6 +68,23 @@ it('serves operator tools through the boot MCP factory without a Claude Code run
       operatorDeps: refs.mcpToolDeps,
     });
     refs.capabilityRegistry = registry;
+
+    // The boot factory hands a key's level on to the tools: this one is Read only.
+    const keyWrites = keyWritesOf({ user: { credential: 'api-key', credentialId: 'key-1' } })!;
+    const keyServer = await factory({ keyWrites });
+    const keyClient = new Client({ name: 'boot-key-test', version: '1.0.0' });
+    const [keySide, keyServerSide] = InMemoryTransport.createLinkedPair();
+    try {
+      await Promise.all([keyServer.connect(keyServerSide), keyClient.connect(keySide)]);
+      const change = {
+        name: 'update_agent',
+        arguments: { agent_id: 'agent-1', displayName: 'Ana' },
+      };
+      expect(JSON.stringify(await keyClient.callTool(change))).toContain('key_read_only');
+    } finally {
+      await keyClient.close();
+      await keyServer.close();
+    }
 
     const server = await factory({});
     const client = new Client({ name: 'boot-tools-test', version: '1.0.0' });

@@ -30,7 +30,7 @@ import { AGENT, RULES } from '../../session-relay/rules-copy/__tests__/rules-fix
 import type { HomeComputers } from '../computer-status/home-computers.js';
 import { HomeRules, type RulesChannel } from '../rules-copy/home-rules.js';
 import type { RulesCopyRun } from '../rules-copy/rules-signer.js';
-import { FakeTurnComputer, sendTurnStart } from './wire-turns-parts.js';
+import { FakeTurnComputer, sendTurnControl, sendTurnStart } from './wire-turns-parts.js';
 
 const SESSION = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b';
 
@@ -97,6 +97,7 @@ export function rulesParts(keys: WireRulesKeys, homeOf: (state: WireHomeState) =
       drop: (channel, runId) => rules.dropRules(channel as RulesChannel, runId),
       send: (channel, forge) => sendForged(channel, forge, keys),
       start: (channel, runId) => sendTurnStart(channel, runId),
+      control: (channel, request) => sendTurnControl(channel, request),
     };
   };
   const rulesComputer = (now: (() => number) | undefined): WireRulesComputer =>

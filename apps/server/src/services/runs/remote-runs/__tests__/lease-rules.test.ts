@@ -4,7 +4,7 @@
  * a hand-moved steady clock: the home-restart rule, the lost-contact pass, and
  * the decide step for a computer's earlier boot.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { createRunRecord, type RunRecord } from '../../index.js';
 import type { TurnRun } from '../../run-store.js';
@@ -59,7 +59,14 @@ function remoteRun(
   return run;
 }
 
-const pass = () => endLostContact({ runs: record.store, leases, bootAt: 0 });
+let released: string[] = [];
+const pass = () =>
+  endLostContact({
+    runs: record.store,
+    leases,
+    bootAt: 0,
+    release: (runId) => released.push(runId),
+  });
 const status = (held: string[] = [], owed: string[] = []) => ({
   bootId: BOOT,
   held: held.map((runId) => ({ runId, rulesVersion: 1 })),
@@ -107,6 +114,20 @@ describe('the lost-contact pass', () => {
       endingDetail: expect.objectContaining({ delivery: 'unknown' }),
     });
     expect(record.store.get(kept.id)?.status).toBe('running');
+  });
+
+  it('lets go of an ended run’s sent start only once its end has committed (Security, on #6211)', () => {
+    released = [];
+    const lost = remoteRun('running');
+    clock = LEASE_MS;
+    const move = vi.spyOn(record.store, 'move').mockImplementation(() => {
+      throw new Error('database is locked');
+    });
+    expect(() => pass()).toThrow('database is locked');
+    expect(released).toEqual([]);
+    move.mockRestore();
+    expect(pass()).toEqual([lost.id]);
+    expect(released).toEqual([lost.id]);
   });
 });
 

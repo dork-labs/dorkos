@@ -9,7 +9,9 @@ import { startServer, stopServer } from './server-process';
 import { pointWindowsAtServer } from './server-crash-recovery';
 import { purgeStaleStagedUpdates } from './updater/cache';
 import { startBackgroundChecks } from './updater/background-checks';
+import { runInAppCheck, type InAppUpdateCheck } from './updater/in-app-check';
 import { updaterLog, updaterLogPath } from './updater/log';
+import { isReleaseNotReadyError } from './updater/release-not-ready';
 import { cancelAppRestart, markAppRestart } from './tab-session';
 import {
   clearUpdateIntent,
@@ -55,9 +57,6 @@ export type UpdateStatus =
    */
   | { state: 'install-failed'; version: string; attempts: number };
 
-/** How often to re-check for updates in the background once the app is running. */
-const BACKGROUND_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
-
 /**
  * Download progress is logged once per this many percent. electron-updater
  * reports progress many times a second; one line per tick would bury the lines
@@ -91,34 +90,20 @@ let downloadingVersion: string | null = null;
 /** The version whose download last failed, for {@link retryUpdateDownload}. */
 let failedDownloadVersion: string | null = null;
 
+/** True from the start of a check until it answers or breaks. */
+let checkInFlight = false;
+
+/** The version downloaded this session. Cleared by any error, or when nothing is newer. */
+let stagedVersion: string | null = null;
+
 /**
- * True when electron-updater failed only because the *newest* GitHub release
- * exists but its update-metadata file (`latest-mac.yml` on macOS, `latest.yml`
- * on Windows) has not been attached yet — the window between `/system-release`
- * publishing the release and `desktop-release.yml` uploading the installers.
- * The GitHub provider throws `Cannot find latest-mac.yml in the latest release
- * artifacts (…): HttpError: 404` for exactly this case.
- *
- * This is not a real failure: there is simply nothing installable yet, so we
- * surface it as "no update available" rather than an error, never showing the
- * user a stack trace for the normal release-in-progress gap. Draft-until-
- * attached in the release workflow closes this window on the happy path; this
- * stays as defense-in-depth for a partial upload, a failed single-platform
- * build, or any other transient not-yet-ready release state.
- *
- * Detection prefers electron-updater's stable error `code`
- * (`ERR_UPDATER_CHANNEL_FILE_NOT_FOUND`, set at the throw site) so it is immune
- * to message-wording changes and can never misfire on a genuine connectivity
- * error that merely mentions "404". The message regex is only a fallback for a
- * provider/version that omits the code.
+ * The staged version Squirrel then turned down. Checking again only stages the
+ * whole app once more, so it keeps the slow pace of an update that waits.
  */
-function isReleaseNotReadyError(err: Error): boolean {
-  if ((err as { code?: unknown }).code === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND') {
-    return true;
-  }
-  const message = err.message ?? '';
-  return /Cannot find .*\.ya?ml in the latest release/i.test(message);
-}
+let rejectedVersion: string | null = null;
+
+/** True while a restart asks about running agents and stops the server. */
+let preparingRestart = false;
 
 /**
  * The update status a freshly-mounted renderer should start from, retained so a
@@ -155,9 +140,9 @@ let lastStatus: UpdateStatus | null = null;
 let intentRecorded = false;
 
 /**
- * Set up automatic updates via GitHub Releases: checks on launch and every
- * 4 hours (unless switched off), downloads silently, and prompts the user to
- * restart once an update is ready (see `checkForUpdatesInteractive` for the
+ * Set up automatic updates via GitHub Releases: checks on launch and often
+ * after (see `updater/background-checks.ts`, unless switched off), downloads
+ * silently, and prompts the user to restart once an update is ready (see `checkForUpdatesInteractive` for the
  * menu-triggered foreground path, which shares these event listeners).
  *
  * No-ops entirely when `!app.isPackaged` — dev builds are unsigned and
@@ -193,6 +178,7 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
 
   autoUpdater.on('checking-for-update', () => {
     updaterLog.info(`[updater] Checking for an update (running ${app.getVersion()}).`);
+    checkInFlight = true;
     sendUpdateStatus({ state: 'checking' });
   });
 
@@ -200,11 +186,17 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
     updaterLog.info(`[updater] Update available: ${info.version}. Downloading it.`);
     lastLoggedProgressStep = -1;
     sendUpdateStatus({ state: 'available', version: info.version });
-    downloadingVersion = info.version;
+    checkInFlight = false;
+    // Found again while it waits for a restart: a check that joins a staging
+    // already under way gets no second `update-downloaded` to clear this.
+    downloadingVersion = info.version === stagedVersion ? null : info.version;
   });
 
   autoUpdater.on('update-not-available', () => {
     updaterLog.info('[updater] No update available.');
+    checkInFlight = false;
+    stagedVersion = null;
+    rejectedVersion = null;
     downloadingVersion = null;
     failedDownloadVersion = null;
     sendUpdateStatus({ state: 'not-available' });
@@ -230,6 +222,8 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
 
   autoUpdater.on('update-downloaded', (event: UpdateDownloadedEvent) => {
     updaterLog.info(`[updater] Downloaded ${event.version}; it installs on the next restart.`);
+    stagedVersion = event.version;
+    rejectedVersion = null;
     downloadingVersion = null;
     failedDownloadVersion = null;
     checkingInteractively = false;
@@ -246,7 +240,7 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
     if (win && !win.isDestroyed()) return;
 
     if (knownBad) {
-      // This exact version already failed to install, and the 4-hourly check
+      // This exact version already failed to install, and the background check
       // re-stages it indefinitely — so this dialog would offer, over and over,
       // the one action known not to work.
       //
@@ -303,6 +297,10 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
     // Taken before either branch: whichever runs, this download is over.
     const stoppedDownload = downloadingVersion;
     downloadingVersion = null;
+    // No check was running, so this is the installer refusing what was staged.
+    rejectedVersion = checkInFlight ? null : stagedVersion;
+    stagedVersion = null;
+    checkInFlight = false;
 
     // A not-yet-ready release (metadata file 404) means "nothing to install
     // right now", not a failure. Surface it like `update-not-available` so the
@@ -349,10 +347,14 @@ export function setupAutoUpdater(mainWindowAccessor: () => BrowserWindow | null)
     checkingInteractively = false;
   });
 
-  // Check on launch, then every 4 hours, unless a switch turns them off.
+  // Check on launch, then often, unless a switch turns them off.
   startBackgroundChecks(
-    () => void autoUpdater.checkForUpdatesAndNotify(),
-    BACKGROUND_CHECK_INTERVAL_MS
+    // The `error` listener has already logged a failure and told the card.
+    () => void autoUpdater.checkForUpdatesAndNotify().catch(() => undefined),
+    () => {
+      if (downloadingVersion || preparingRestart || restartArmed) return 'busy';
+      return (pendingInstallVersion() ?? rejectedVersion) ? 'staged' : 'idle';
+    }
   );
 }
 
@@ -424,6 +426,23 @@ export function checkForUpdatesInteractive(): void {
       detail: error.message,
     });
   });
+}
+
+/**
+ * Check for an update from the app's own page, via the `update:check` IPC, and
+ * answer what was found. Opens no native dialog; see `updater/in-app-check.ts`.
+ *
+ * Like {@link retryUpdateDownload}, a check after a failed download keeps that
+ * version named, so a second failure keeps the card's retry button.
+ */
+export function checkForUpdatesInApp(): Promise<InAppUpdateCheck> {
+  const facts = {
+    readyVersion: lastStatus?.state === 'downloaded' ? lastStatus.version : null,
+    downloadingVersion,
+    hasFailedToInstall: failedInstallStandingFor,
+  };
+  downloadingVersion ??= failedDownloadVersion;
+  return runInAppCheck(facts);
 }
 
 /**
@@ -628,6 +647,16 @@ function pendingInstallVersion(): string | null {
  *   was stopped, and the caller must not proceed.
  */
 export async function prepareUpdateRestart(): Promise<boolean> {
+  preparingRestart = true;
+  try {
+    return await confirmAndStopForRestart();
+  } finally {
+    preparingRestart = false;
+  }
+}
+
+/** The steps of {@link prepareUpdateRestart}, in the order they must happen. */
+async function confirmAndStopForRestart(): Promise<boolean> {
   // The question is asked **here**, not from `before-quit`, because by then the
   // answer cannot change anything: on Windows `quitAndInstall()` has already
   // run the installer before it quits, and on macOS it may have handed off to

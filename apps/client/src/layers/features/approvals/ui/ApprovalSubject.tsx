@@ -77,7 +77,13 @@ export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
         >
           {KIND_LABEL[subject.kind]}
         </span>
-        {isRequest && <RequesterAvatar requestId={subject.id} />}
+        {/* Its place is kept while it loads: the name beside it wraps, so an avatar
+            that arrived late could add a line and move the answers below. */}
+        {isRequest && (
+          <span className="size-[18px] shrink-0">
+            <RequesterAvatar requestId={subject.id} />
+          </span>
+        )}
         {/* A request's label is who asked and the app, so on a phone it wraps
             rather than cutting off the app; other names keep one line. */}
         <span

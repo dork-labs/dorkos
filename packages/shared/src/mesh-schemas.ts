@@ -458,6 +458,17 @@ export const AgentManifestSchema = z
       description: 'Emoji override for visual identity',
       example: '🤖',
     }),
+    // Names the agent's Block Buddy, and the buddy is drawn from it (DOR-3065).
+    // Machine-written, once: at creation, or the first time a face is needed
+    // (`@dorkos/mesh` `agent-nicknames`). `UpdateAgentRequestSchema` does not pick
+    // it, so no PATCH can move it. `.catch(undefined)` like `model` below: a bad
+    // value costs the agent its face, never its place in the fleet.
+    nickname: z.string().trim().min(1).max(100).optional().catch(undefined).openapi({
+      type: 'string',
+      description:
+        'Name of the agent’s Block Buddy, and what its face is drawn from. Written once by the server; absent until then.',
+      example: 'Sample Buddy II',
+    }),
     isSystem: z.boolean().default(false).optional().openapi({
       description: 'System agents are auto-managed and cannot be deleted',
     }),
@@ -725,10 +736,11 @@ export const AgentManifestFileSchema = z.preprocess(
 // (ADR 260803-233420, guarantee 2).
 //
 // `createdBy` is excluded for the same reason: the server writes it once, at
-// creation, and nothing may move it after (spec `heartbeats` §4.1).
+// creation, and nothing may move it after (spec `heartbeats` §4.1). So is
+// `nickname`: a face that has been drawn never moves (DOR-3065).
 export type AgentManifestUpdate = Omit<
   Partial<AgentManifest>,
-  'model' | 'effort' | 'account' | 'mcpServers' | 'createdBy'
+  'model' | 'effort' | 'account' | 'mcpServers' | 'createdBy' | 'nickname'
 > & {
   model?: string | null;
   effort?: (typeof EFFORT_LEVELS)[number] | null;
@@ -751,6 +763,7 @@ export const AgentPathEntrySchema = z
     projectPath: z.string(),
     icon: z.string().optional(),
     color: z.string().optional(),
+    nickname: z.string().optional(),
   })
   .openapi('AgentPathEntry');
 

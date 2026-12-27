@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { REMOTE_COMPUTER_MIN_FEATURES } from '@dorkos/shared/wire/features';
-import type { RemoteComputerState } from '../remote-admission.js';
+import { remoteComputerWait, type RemoteComputerState } from '../remote-admission.js';
 import { RemoteWaitWaker } from '../remote-waits.js';
 
 const READY: RemoteComputerState = {
@@ -38,6 +38,15 @@ describe('RemoteWaitWaker', () => {
     waker.noteState('c1', { ...READY, present: false });
     waker.noteState('c1', READY);
     expect(wakes()).toBe(2);
+  });
+
+  it('holds an unhealthy computer’s runs as not ready, and wakes them once it answers (G7)', () => {
+    const { waker, wakes } = counting();
+    expect(remoteComputerWait({ ...READY, unhealthy: true })).toBe('computer_not_ready');
+    waker.noteState('c1', { ...READY, unhealthy: true });
+    expect(wakes()).toBe(0);
+    waker.noteState('c1', READY);
+    expect(wakes()).toBe(1);
   });
 
   it('wakes nothing for a computer whose state did not change for the better', () => {

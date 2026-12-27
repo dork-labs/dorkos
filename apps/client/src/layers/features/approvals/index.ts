@@ -19,6 +19,7 @@ export { ApprovalList } from './ui/ApprovalList';
 // agent's held destructive capability call inline (DOR-939) — the same card a
 // person answers on the home tab, resolving the same approval.
 export { ApprovalCard } from './ui/ApprovalCard';
+export { keepEscInAskLess } from './ui/ApprovalAskLess';
 export { ApprovalsUnavailable } from './ui/ApprovalsUnavailable';
 // Every surface that lists approvals composes this, so an answered card holds
 // its receipt for the same beat on all of them — see the module for the

@@ -7,6 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { agents, type Db } from '@dorkos/db';
+import { env } from '../../../../env.js';
+import { agentComputerRouteRefusal } from '../../../core/agent-computer/agent-writes.js';
 import type { AgentPermissions, PermissionPreset } from '@dorkos/shared/permissions';
 import { composeRegistry, type CapabilityRegistry } from '../../../core/capabilities/registry.js';
 import {
@@ -190,5 +192,39 @@ describe('agent.pause and agent.resume (spec audit-trail PR5)', () => {
         { agentIdentityPresented: true, retryChannel: 'mcp-argument' }
       )
     ).rejects.toMatchObject({ payload: { code: 'CANNOT_RESUME_SELF' } });
+  });
+
+  describe('on an agent computer', () => {
+    const startingRole = env.DORKOS_SERVER_ROLE;
+    beforeEach(() => {
+      env.DORKOS_SERVER_ROLE = 'agent-computer';
+    });
+    afterEach(() => {
+      env.DORKOS_SERVER_ROLE = startingRole;
+    });
+
+    it.each(['pause', 'resume'] as const)('leaves %s to the home at both doors', async (verb) => {
+      const owner = { accountId: 'install:inst-1', kind: 'person', name: 'Owner' } as const;
+      if (verb === 'resume') await pauses.pause(ANA.id, owner);
+      await expect(
+        registry.invoke(
+          `agent.${verb}`,
+          { agentId: ANA.id },
+          { identity: AS_SCOUT, retryChannel: 'mcp-argument' }
+        )
+      ).rejects.toMatchObject({
+        decision: { payload: { reason: 'permission_blocked', approvable: false } },
+      });
+      expect(agentComputerRouteRefusal('POST', `/api/agents/${ANA.id}/${verb}`)).not.toBeNull();
+      expect(pauses.isPaused(ANA.id) !== undefined).toBe(verb === 'resume');
+    });
+
+    it('still applies the home’s own pause and resume, which reach the service', async () => {
+      const owner = { accountId: 'install:inst-1', kind: 'person', name: 'Owner' } as const;
+      expect(await pauses.pause(ANA.id, owner)).toMatchObject({ paused: true, changed: true });
+      expect(pauses.isPaused(ANA.id)).toBeDefined();
+      expect(pauses.resume(ANA.id, owner)).toMatchObject({ paused: false, changed: true });
+      expect(pauses.isPaused(ANA.id)).toBeUndefined();
+    });
   });
 });

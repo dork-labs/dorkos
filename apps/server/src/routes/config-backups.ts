@@ -1,11 +1,11 @@
 /**
  * Settings → Backups (DOR-4253): the copies of this computer's DorkOS database
- * in `<dorkHome>/backups`, and a person's Remove and Move on the older ones
- * that automatic retention never touches.
+ * in `<dorkHome>/backups`, and a person's Move on the older ones that automatic
+ * retention never touches.
  *
- * Person-only, every route (the list is `config.list_backups` on the capability mount, behind the
- * same bar, DOR-4978): an agent, an approval token, a program credential
- * or a request from another computer (except the owner over an encrypted
+ * Person-only (the list and Remove are `config.list_backups` and `config.remove_backup` on the
+ * capability mount, behind the same bar, DOR-4978): an agent, an approval token, a program
+ * credential or a request from another computer (except the owner over an encrypted
  * connection) is refused before anything is read. A copy is named by its
  * file name only; `@dorkos/db`'s `backup-copies` decides which names a writer
  * produced and re-checks the file right before it acts. A Move's destination
@@ -23,9 +23,16 @@ import { problemBody, readJsonBody, sendProblem, type ProblemStatus } from '@dor
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-bar.js';
-import { BACKUPS_BAR_COPY } from '../services/core/config/backups/backup-capabilities.js';
+import {
+  BACKUPS_BAR_COPY,
+  setBackupRemover,
+} from '../services/core/config/backups/backup-capabilities.js';
 import { expandTilde } from '../lib/boundary.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';
+import {
+  BACKUP_COPY_REFUSALS,
+  BackupNameSchema,
+} from '../services/core/config/backups/backup-refusals.js';
 import {
   backupsDir,
   moveOlderDatabaseBackup,
@@ -33,13 +40,6 @@ import {
   resolveBackupDestination,
   type BackupMoveRefusal,
 } from '../services/core/config/database-backups.js';
-
-/** A listed copy's file name: no folder part, at most a sane length. */
-const BackupNameSchema = z
-  .string()
-  .min(1)
-  .max(200)
-  .regex(/^[A-Za-z0-9_.-]+$/u);
 
 /** The body of a Move. */
 const MoveBackupRequestSchema = z.object({ destination: z.string().min(1).max(4096) }).strict();
@@ -60,13 +60,7 @@ const REFUSAL_WORDS: Record<
     code: 'invalid_request',
     detail: 'Pick a folder outside DorkOS’s data folder.',
   },
-  not_found: { code: 'not_found', detail: 'That backup is no longer there.' },
-  managed: { code: 'conflict', detail: 'DorkOS removes this backup on its own.' },
-  busy: { code: 'conflict', detail: 'This backup is in use, so it can’t be changed now.' },
-  changed: {
-    code: 'precondition_failed',
-    detail: 'This backup changed. Reload the list and try again.',
-  },
+  ...BACKUP_COPY_REFUSALS,
   destination_invalid: { code: 'invalid_request', detail: 'Pick a folder that exists.' },
   destination_is_backups: {
     code: 'invalid_request',
@@ -106,9 +100,9 @@ const REFUSALS = Object.fromEntries(
 
 /**
  * The Backups bar's refusal, or `undefined` for a person at this computer (or the owner over an
- * encrypted connection): the one function the list's capability runs too
- * (`config.list_backups`, `lib/http/person-at-this-computer-bar.ts`), in the same sentences. The
- * owner on plain-http network is told where to go, not that only they can do it.
+ * encrypted connection): the one function the list and Remove run too
+ * (`config.list_backups`, `config.remove_backup`, `lib/http/person-at-this-computer-bar.ts`), in
+ * the same sentences. The owner on plain-http network is told where to go, not that only they can do it.
  */
 function personRefusal(c: Context<ApiEnv>): Problem | undefined {
   return assessPersonAtThisComputer(honoRequestFacts(c), BACKUPS_BAR_COPY) ?? undefined;
@@ -127,6 +121,13 @@ function audit(name: string, movedTo?: string): void {
   });
 }
 
+// What `config.remove_backup` runs, on its REST path and on `/invoke` (DOR-4978).
+setBackupRemover((name) => {
+  const result = removeOlderDatabaseBackup(name);
+  if (result === 'removed') audit(name);
+  return result;
+});
+
 /** Options for {@link createConfigBackupsRoutes}. */
 export interface ConfigBackupsRoutesOptions {
   /** Where external drives are mounted; `/Volumes` (macOS). A test points it at a temp folder. */
@@ -134,7 +135,7 @@ export interface ConfigBackupsRoutesOptions {
 }
 
 /**
- * The Backups routes.
+ * The Backups route that stays by hand: Move.
  *
  * @param options - See {@link ConfigBackupsRoutesOptions}.
  * @returns The router, mounted at `/api/config/backups`.
@@ -143,19 +144,8 @@ export function createConfigBackupsRoutes(options: ConfigBackupsRoutesOptions = 
   const volumesRoot = options.volumesRoot ?? '/Volumes';
   const router = new Hono<ApiEnv>();
 
-  // GET / is `config.list_backups` on the capability mount (`services/core/config/backups/backup-capabilities.ts`).
-
-  /** DELETE /:name — remove one older copy. */
-  router.delete('/:name', (c) => {
-    const refused = personRefusal(c);
-    if (refused) return sendProblem(c, refused);
-    const name = BackupNameSchema.safeParse(c.req.param('name'));
-    if (!name.success) return sendProblem(c, REFUSALS.not_found);
-    const result = removeOlderDatabaseBackup(name.data);
-    if (result !== 'removed') return sendProblem(c, REFUSALS[result]);
-    audit(name.data);
-    return c.json({ success: true });
-  });
+  // GET / and DELETE /:name are `config.list_backups` and `config.remove_backup` on the capability
+  // mount (`services/core/config/backups/backup-capabilities.ts`).
 
   /** PATCH /:name `{ destination }` — copy one older backup to a folder the person chose, check it, then remove the original. */
   router.patch('/:name', async (c) => {

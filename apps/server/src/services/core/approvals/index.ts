@@ -38,6 +38,7 @@ export {
   startApprovalExpirySweep,
   type ApprovalExpiryTickResult,
 } from './approval-expiry-sweep.js';
+export { approvalStillOpen } from './retirement/verdict.js';
 export { hashApprovalInput, ApprovalInputNotBindableError } from './approval-input-hash.js';
 export {
   quoteSummaryValue,

@@ -73,6 +73,18 @@ export class RemoteLeases {
   }
 
   /**
+   * The run's current send, or `undefined` when this process holds none (it
+   * was never sent from here, or its lease was dropped). A stop or an answer
+   * reads it before it goes and after it is answered, so an answer that comes
+   * after the run was sent again writes nothing (W16).
+   *
+   * @param runId - The run.
+   */
+  currentSend(runId: string): number | undefined {
+    return this.sends.get(runId);
+  }
+
+  /**
    * Renew the leases of runs a status shows the computer in contact about,
    * from when it arrived. The caller names only runs this home sent.
    *

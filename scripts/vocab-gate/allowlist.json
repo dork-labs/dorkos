@@ -158,6 +158,16 @@
       "reason": "Turning a chat connection back on moved onto the capability mount (DOR-4978), worded as its hand route was: a chat connection is the Connections-domain entity the person set up (Telegram, Slack), not network health."
     },
     {
+      "path": "apps/server/src/services/relay/bus-doors/relay-connection-writes.ts",
+      "terms": ["connection"],
+      "reason": "Testing, adding and saving a chat connection, and confirming its settings, moved onto the capability mount (DOR-4978), worded as their hand routes' OpenAPI summaries were: a chat connection is the Connections-domain entity the person set up (Telegram, Slack), not network health."
+    },
+    {
+      "path": "apps/server/src/services/relay/bus-doors/relay-connection-write-words.ts",
+      "terms": ["connection"],
+      "reason": "The chat connection writes' refusal sentences, moved word for word from their hand routes (DOR-4978): a chat connection is the Connections-domain entity the person set up (Telegram, Slack), not network health."
+    },
+    {
       "path": "apps/server/src/services/mesh/mcp-capabilities.ts",
       "terms": ["connection"],
       "reason": "The `mcp_add` tool description tells an agent to read `connection.authKind` off the entry the call returns. That is a literal property path on the shipped MCP-server-entry shape (`agent-mcp-server-service.ts` reads `existing.connection.authKind`), addressed to a machine that will parse it — not the network-health sense DOR-855 retires. Rewriting the word here would make the description name a field that does not exist, so this is allowlisted rather than reworded, exactly as openapi-registry.ts is for the same reason."

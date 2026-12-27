@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { Hono } from 'hono';
 
 import type { ApiEnv } from '../../http/api-chain.js';
@@ -24,6 +24,13 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { UpgradeAttempt } from '../../services/core/streams/upgrade-router.js';
 import eventsRoutes from '../events.js';
 import { globalEventsRoute } from '../events-socket.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Keys here are from before the reach, which keep all chats (spec `send-to-an-agent` §8.5,
+// DOR-5325): this file pins each door's own answer to a key.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 let home: string;
 let user: RequestUser | undefined;

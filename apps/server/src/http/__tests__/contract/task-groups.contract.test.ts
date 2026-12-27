@@ -1099,6 +1099,7 @@ describe('contract: the same groups with login on', () => {
   let server: ComposedServer | undefined;
   let cookie: Record<string, string>;
   let apiKey: Record<string, string>;
+  let keyId: string;
   const OWNER = {
     email: `owner-${randomUUID().slice(0, 8)}@dork.test`,
     password: 'a-long-password-1',
@@ -1142,6 +1143,7 @@ describe('contract: the same groups with login on', () => {
       OWNER.password
     );
     apiKey = { authorization: `Bearer ${created.json.key as string}` };
+    keyId = created.json.id as string;
   }, BOOT_HOOK_TIMEOUT_MS);
   afterAll(async () => {
     await server?.close();
@@ -1162,7 +1164,24 @@ describe('contract: the same groups with login on', () => {
     }
   });
 
-  it('lets an API key propose a schedule but not arm one; the owner’s cookie arms it', async () => {
+  it('lets an API key the owner widened propose a schedule but not arm one; the owner’s cookie arms it', async () => {
+    // A new key reaches its own chats only (spec send-to-an-agent §8.7): schedules are the person's.
+    await check(server, {
+      method: 'POST',
+      path: '/api/tasks',
+      headers: apiKey,
+      body: scheduleBody({ reason: 'An API key asked' }),
+      expect: { status: 403, schema: PERSON_ONLY_HERE },
+    });
+    const asOwner = { ...cookie, origin: server!.baseUrl };
+    await setup(
+      server,
+      'PATCH',
+      `/api/programs/${keyId}`,
+      { reach: 'all' },
+      asOwner,
+      OWNER.password
+    );
     const proposed = await setup(
       server,
       'POST',

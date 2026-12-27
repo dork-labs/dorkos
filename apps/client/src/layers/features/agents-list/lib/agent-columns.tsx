@@ -22,7 +22,7 @@ import { ArrowUpRight, Star, UserRound } from 'lucide-react';
 import type { TopologyAgent } from '@dorkos/shared/mesh-schemas';
 import type { AttentionState } from '@/layers/entities/session';
 import { Badge, Button } from '@/layers/shared/ui';
-import { cn, getAgentDisplayName } from '@/layers/shared/lib';
+import { cn, getAgentDisplayName, useBlockBuddies } from '@/layers/shared/lib';
 import { AgentAvatar, resolveAgentVisual } from '@/layers/entities/agent';
 import { getRuntimeDescriptor } from '@/layers/entities/runtime';
 import { agentActivityDisplay } from './agent-activity-display';
@@ -84,7 +84,8 @@ function shortProjectPath(path: string | undefined): string | null {
  * the column set always change together.
  */
 function IdentityCell({ row, onOpen }: { row: AgentTableRow; onOpen: () => void }) {
-  const { color, emoji } = resolveAgentVisual(row);
+  const visual = resolveAgentVisual(row);
+  const buddies = useBlockBuddies();
   const project = shortProjectPath(row.projectPath);
   const runtime = getRuntimeDescriptor(row.runtime).label;
   return (
@@ -100,7 +101,13 @@ function IdentityCell({ row, onOpen }: { row: AgentTableRow; onOpen: () => void 
           the Activity cell beside this one already says in words ("Unreachable",
           "Stale", "Never active"). The disc used to draw both, sourced from the
           same hour-old heartbeat. */}
-      <AgentAvatar color={color} emoji={emoji} size="xs" />
+      <AgentAvatar
+        {...visual}
+        size="xs"
+        // A buddy grows on a phone, as it does in the sidebar. An emoji stays 18.
+        buddyPhoneSize={24}
+        className={buddies.draws(visual.nickname) ? 'max-md:size-6' : undefined}
+      />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium hover:underline">
           {getAgentDisplayName(row)}

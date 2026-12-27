@@ -14,6 +14,7 @@ import {
 } from '@dorkos/marketplace';
 import { validatePackage } from '@dorkos/marketplace/package-validator';
 import { reservedAppNameProblem } from '@dorkos/extension-api';
+import { DORKBOT_AGENT_NAME } from '@dorkos/shared/dorkbot-templates';
 import { fileUrlToPath } from '../package-fetcher.js';
 import type { ResolvedPackageSource } from '../package-resolver.js';
 import { skillFileProblems } from '../flows/install-skill-pack.js';
@@ -296,7 +297,8 @@ export function resolveRelativeSubpath(source: string, pluginRoot?: string): str
  * the rest is read by a DorkOS the package says it can't run on), a
  * schedule that could never run (croner's reading of the cron and timezone, a
  * `skillRef` the package does not ship, two schedules on one directory), a
- * bundled app whose name is DorkOS's own (DOR-4282), and, for a skill pack, a
+ * bundled app whose name is DorkOS's own (DOR-4282), an agent named like
+ * DorkBot, whose folder is DorkOS's own agent's, and, for a skill pack, a
  * `SKILL.md` DorkOS's parser rejects. Nothing here reads
  * the install target, the network or npm, so an update runs it before its
  * uninstall half.
@@ -329,6 +331,11 @@ export async function assertInstallable(
   for (const ext of await discoverStagedExtensions(staged.packagePath)) {
     const nameProblem = reservedAppNameProblem(ext.manifest.name);
     if (nameProblem) problems.push(`Extension '${ext.id}' can't be installed. ${nameProblem}`);
+  }
+  if (staged.manifest.type === 'agent' && staged.manifest.name === DORKBOT_AGENT_NAME) {
+    problems.push(
+      `An agent package can't be named '${DORKBOT_AGENT_NAME}'. DorkOS uses that name.`
+    );
   }
   if (staged.manifest.type === 'skill-pack') {
     problems.push(...(await skillFileProblems(staged.packagePath)));

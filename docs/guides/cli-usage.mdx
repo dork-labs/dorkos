@@ -345,6 +345,8 @@ dorkos call marketplace.uninstall --input '{"name":"x"}' --approval <token>
 
 A call that needs your OK comes back with `status: approval_required` and a token instead of doing the work. Approve it in DorkOS, then run the same call again with `--approval <token>`. Change the input and the token stops matching, because one approval covers one exact action. See [Action Approvals](/docs/guides/action-approvals).
 
+If you saved an API key for the command line, `dorkos call` works with it at this computer, except that it can't change rooms. From another device that key only reads. A script that sends a key of its own follows [that key's level](/docs/integrations/mcp-server#what-it-exposes).
+
 **Checking who sent a message.** A script an agent runs inside a chat can read one message sent to that chat, with the sender DorkOS recorded. When the script guards a decision a person would make, accept only a person's message:
 
 ```bash
@@ -580,7 +582,7 @@ DorkOS checks the npm registry for new versions each time it starts. When a newe
 └───────────────────────────────────────┘
 ```
 
-The check runs in the background with a 3-second timeout, so it never slows down your startup, and caches results for 24 hours. The server also asks npm when it starts, then at most once an hour while it runs (sooner after a failed check), so the app can show you when an update is ready. Both checks only ask npm for the latest version number; neither sends your settings or an install id.
+The check runs in the background with a 3-second timeout, so it never slows down your startup, and caches results for 24 hours. The server also checks when it starts (npm, or GitHub when it runs inside the Mac or Windows app), then at most once an hour while it runs (sooner after a failed check), so the app can show you when an update is ready. Both checks only ask for the latest version number; neither sends your settings or an install id.
 
 To turn both checks off, set any one of these environment variables to `1` (or `true`):
 

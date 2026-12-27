@@ -913,6 +913,10 @@ describe('contract: the space routes with login on', () => {
   const COOKIE_REQUIRED = problemBody('person_only', {
     detail: 'Only a person signed in to DorkOS can change space connections.',
   });
+  // A new key reaches its own chats only (spec send-to-an-agent §8.7): a space's rooms are the person's.
+  const KEY_REACH = problemBody('person_only', {
+    detail: 'Only the person can open this. This key reaches its own chats only.',
+  });
 
   beforeAll(async () => {
     server = await bootComposedServer({ DORKOS_TRUSTED_HOSTS: PROXIED_HOST });
@@ -949,12 +953,13 @@ describe('contract: the space routes with login on', () => {
     await server?.close();
   }, 30_000);
 
+  /** Each route, with what a new API key gets there once login is on. */
   const ROUTES = [
-    ['GET', '/api/community-connections'],
-    ['GET', '/api/community-connections/navigation'],
-    ['GET', '/api/community-connections/remote_x'],
-    ['GET', '/api/communities/remote_x/rooms'],
-    ['GET', `/api/communities/remote_x/rooms/${FAKE_CHANNEL_ID}/events`],
+    ['GET', '/api/community-connections', COOKIE_REQUIRED],
+    ['GET', '/api/community-connections/navigation', COOKIE_REQUIRED],
+    ['GET', '/api/community-connections/remote_x', COOKIE_REQUIRED],
+    ['GET', '/api/communities/remote_x/rooms', KEY_REACH],
+    ['GET', `/api/communities/remote_x/rooms/${FAKE_CHANNEL_ID}/events`, KEY_REACH],
   ] as const;
 
   it('refuses no credential at the session gate, ahead of the spaces gate', async () => {
@@ -968,14 +973,14 @@ describe('contract: the space routes with login on', () => {
     });
   });
 
-  it('refuses an API key at the cookie bar, and answers the owner’s cookie', async () => {
+  it('refuses a new API key at the cookie bar or its reach, and answers the owner’s cookie', async () => {
     await spaces(server, true, { ...cookie, origin: server!.baseUrl }, OWNER.password);
-    for (const [method, path] of ROUTES) {
+    for (const [method, path, refusal] of ROUTES) {
       await check(server, {
         method,
         path,
         headers: apiKey,
-        expect: { status: 403, headers: PROBLEM_TYPE, body: COOKIE_REQUIRED },
+        expect: { status: 403, headers: PROBLEM_TYPE, body: refusal },
       });
     }
     await check(server, {
@@ -983,21 +988,13 @@ describe('contract: the space routes with login on', () => {
       headers: { ...apiKey, ...AGENT },
       expect: { status: 403, body: COOKIE_REQUIRED },
     });
-    await check(server, {
-      path: '/api/community-connections',
-      headers: cookie,
-      expect: { status: 200, body: EMPTY_LIST },
-    });
-    await check(server, {
-      path: '/api/community-connections/navigation',
-      headers: cookie,
-      expect: { status: 200, schema: NAVIGATION_STATE },
-    });
-    await check(server, {
-      path: '/api/communities/remote_x/rooms',
-      headers: cookie,
-      expect: { status: 404, body: NO_CONNECTION },
-    });
+    for (const [path, answer] of [
+      ['/api/community-connections', { status: 200, body: EMPTY_LIST }],
+      ['/api/community-connections/navigation', { status: 200, schema: NAVIGATION_STATE }],
+      ['/api/communities/remote_x/rooms', { status: 404, body: NO_CONNECTION }],
+    ] as const) {
+      await check(server, { path, headers: cookie, expect: answer });
+    }
     await check(server, {
       path: '/api/community-connections',
       headers: { ...cookie, ...AGENT },

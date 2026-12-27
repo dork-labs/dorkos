@@ -14,6 +14,7 @@ import { RemoteLeases } from '../remote-lease.js';
 import type { RulesChannel } from '../../../core/hub-relay/rules-copy/home-rules.js';
 import { RemoteComputerFace } from '../../../core/hub-relay/remote-face/remote-face.js';
 import { applyRemoteStatus, decideEarlierBoots } from '../status-handler.js';
+import { NO_CARDS, ackedRules } from '../../../core/hub-relay/remote-face/__tests__/face-deps.js';
 
 const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
 const OTHER_HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH02';
@@ -105,6 +106,36 @@ describe('applyRemoteStatus', () => {
   });
 });
 
+describe('a run that moved between the decision and the write (Security, on #6211)', () => {
+  it.each([
+    ['leaves starting', (run: TurnRun) => record.store.move(run, 'started')],
+    [
+      'changes owner',
+      (run: TurnRun) =>
+        record.store.annotate(run.id, { ownerEpoch: remoteRunOwner(OTHER_HOST, BOOT) }),
+    ],
+  ])('when the run %s, drops no lease and lets go of nothing', (_what, change) => {
+    const lost = runOwnedBy(remoteRunOwner(HOST, BOOT));
+    const released: string[] = [];
+    // The decision reads the rows first; the change lands just as the requeue's write reads the run.
+    const get = record.store.get.bind(record.store);
+    let changed = false;
+    vi.spyOn(record.store, 'get').mockImplementation((runId: string) => {
+      if (!changed && runId === lost.id) {
+        changed = true;
+        change(get(runId)!);
+      }
+      return get(runId);
+    });
+    const deps = { runs: record.store, leases, release: (runId: string) => released.push(runId) };
+    const result = applyRemoteStatus(deps, HOST, status([]));
+    expect(result.decisions).toEqual([expect.objectContaining({ runId: lost.id, kind: 'resend' })]);
+    expect(record.store.get(lost.id)?.status).not.toBe('queued');
+    expect(leases.holds(lost.id)).toBe(true);
+    expect(released).toEqual([]);
+  });
+});
+
 describe('only runs this home sent (Security, W15), through the real handler', () => {
   it('never adopts, stops or rewrites a run the computer opened, even when not held', () => {
     const opened = runOwnedBy(remoteRunOwner(HOST, BOOT), 'started', 'runtime');
@@ -149,7 +180,8 @@ describe('a run put back in line is a new attempt (the S6b ruling)', () => {
     const face = new RemoteComputerFace({
       channel: () => channel,
       latest: () => null,
-      rules: { putRules: async () => ({ ok: true, version: 1 }) },
+      rules: ackedRules(),
+      ...NO_CARDS,
     });
     return { face, sent };
   }

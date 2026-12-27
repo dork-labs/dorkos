@@ -4,6 +4,7 @@ import { isolatedRequiredLaunchOwner } from './required-launch-fixture.js';
  * a teammate's turn too, and a launch after the agent changed its own hooks,
  * MCP servers file or agent file runs without the change (DOR-3068).
  */
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Computer-side code reads agent facts through the port, wired as boot does.
 import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
@@ -19,7 +20,8 @@ import { resolveLaunchAccountRoot } from '../../claude-config-dir.js';
 import { _internal } from '../../folder-settings/folder-allow-approval.js';
 import { _internal as configCards } from '../../folder-settings/folder-config-approval.js';
 import { _internal as cardWait } from '../../../../core/approvals/computer-asks/folder-config-card-ask.js';
-import { setMarkedFullActivity } from '../../../../core/turn-power/full-autonomy.js';
+import { saveFullAction } from '../../../../core/turn-power/full-autonomy.js';
+import { setFullLoadWriter } from '../../folder-settings/full-load-line.js';
 import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
 import { writeDenyRules } from '../directory-grants.js';
 import { type FolderAllowApprovalGateway } from '../../../../core/approvals/computer-asks/index.js';
@@ -79,7 +81,7 @@ let closeCards: () => void;
 let mode: AgentSession['permissionMode'];
 /** The agent the home belongs to. */
 let agent: { id: string; name: string; displayName: string };
-const activityEmit = vi.fn();
+const activityEmit = vi.fn(async (_row: { resourceId?: string | null }) => true);
 
 function write(rel: string, body: unknown): void {
   const file = path.join(home, rel);
@@ -103,7 +105,7 @@ const launch = (extra: { teammate?: boolean; ceiling?: boolean } = {}) =>
   resolveLaunch({
     sessionId: 's1',
     content: 'hello',
-    session: makeSession(extra),
+    session: heldTestSession('s1', makeSession(extra)),
     opts: {
       cwd: home,
       requiredLaunches,
@@ -129,7 +131,7 @@ beforeEach(async () => {
   mode = 'default';
   agent = AGENT;
   activityEmit.mockClear();
-  setMarkedFullActivity({ emit: activityEmit } as never);
+  setFullLoadWriter((line) => saveFullAction({ tryEmit: activityEmit }, line));
   root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'launch-folder-config-')));
   home = path.join(root, 'agent');
   write('.claude/settings.json', { hooks: {} });
@@ -173,7 +175,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   closeCards();
-  setMarkedFullActivity(undefined);
+  setFullLoadWriter(undefined);
   wireTestAsks(null);
   setAgentHomeRegistry(undefined);
   rmSync(root, { recursive: true, force: true });

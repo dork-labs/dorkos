@@ -40,6 +40,16 @@ declare global {
     | { state: 'install-failed'; version: string; attempts: number };
 
   /**
+   * What the desktop updater answers "Check for updates", mirrored from the
+   * main process's `InAppUpdateCheck` (`main/updater/in-app-check.ts`, where
+   * this union is the source of truth). Kept in sync by hand, like
+   * {@link DesktopUpdateStatus}.
+   */
+  type DesktopUpdateCheck =
+    | { outcome: 'up-to-date' | 'downloading' | 'ready' | 'install-failed'; version: string }
+    | { outcome: 'not-ready' | 'failed' | 'off' };
+
+  /**
    * How the desktop shell answers "Restart" and "Reset all data",
    * mirrored from the main process's `AdminActionResult` (`main/admin/index.ts`,
    * where this union is the source of truth). Kept in sync by hand, like
@@ -338,6 +348,12 @@ declare global {
      * names a version. Optional: a shell older than DOR-4846 has no retry.
      */
     retryUpdate?(): void;
+    /**
+     * Ask the native updater for a newer app — wired to "Check for updates".
+     * A version it finds also reaches the card through {@link onUpdateStatus}.
+     * Optional: an older shell has no such method.
+     */
+    checkForUpdates?(): Promise<DesktopUpdateCheck | null>;
     /**
      * Subscribe to native updater lifecycle events so the in-app sidebar card
      * can reflect them. `cb` receives a {@link DesktopUpdateStatus}.

@@ -37,10 +37,7 @@ import {
   type RepoConfigTurn,
 } from '../launch-repo-config.js';
 import { forgetRepoConfigActivity } from '../repo-config-activity.js';
-import {
-  captureActivityRecords,
-  stopCapturingRecords,
-} from '../../../../session/turn-port/__tests__/record-capture.js';
+import * as capture from '../../../../session/turn-port/__tests__/record-capture.js';
 import { _internal, askForRepoConfig } from '../repo-config-approval.js';
 import { _internal as cardWait } from '../../../../core/approvals/computer-asks/repo-config-card-ask.js';
 import { isRepoConfigApproved, isRepoConfigRefused } from '../repo-config-consent.js';
@@ -54,7 +51,8 @@ import {
   writeFile,
   type RepoFixture,
 } from './git-fixture.js';
-import { setMarkedFullActivity } from '../../../../core/turn-power/full-autonomy.js';
+import { saveFullAction } from '../../../../core/turn-power/full-autonomy.js';
+import { setFullLoadWriter } from '../../folder-settings/full-load-line.js';
 import { watchFolderAllows } from '../../tool-gate/folder-file-allows.js';
 import { readFolderSettingsEntries } from '../../tool-gate/folder-settings-files.js';
 import {
@@ -100,7 +98,7 @@ let restoreEnv: () => void;
 let cards: { capabilityId: string; summary: string; detail?: string; inputHash: string }[];
 let denied: { approvalId: string; reason?: string }[];
 let answer: { outcome: 'pending' | 'granted' | 'denied' };
-let activity: Parameters<typeof captureActivityRecords>[0];
+let activity: Parameters<typeof capture.captureActivityRecords>[0];
 let gateway: FolderAllowApprovalGateway & { deny: (id: string, reason?: string) => void };
 
 const turn = (cwd: string, extra: Partial<RepoConfigTurn> = {}): RepoConfigTurn => ({
@@ -162,7 +160,7 @@ beforeEach(async () => {
     },
   };
   wireTestAsks(gateway);
-  captureActivityRecords(activity);
+  capture.captureActivityRecords(activity);
 });
 
 afterEach(async () => {
@@ -170,7 +168,7 @@ afterEach(async () => {
   answer.outcome = 'denied';
   await new Promise((resolve) => setTimeout(resolve, 100));
   wireTestAsks(null);
-  stopCapturingRecords();
+  capture.stopCapturingRecords();
   vi.restoreAllMocks();
   repo.cleanup();
   restoreEnv();
@@ -784,12 +782,12 @@ describe('skills Harness Sync links in from .agents (QA, #3213 at 775e51d964)', 
 // Full autonomy has no limits (the owner's rule): nothing is paused and no card is raised, and
 // one Activity line says what would have waited below Full.
 describe('a launch at Full autonomy', () => {
-  const emit = vi.fn(async () => {});
+  const emit = vi.fn(async () => true);
   beforeEach(() => {
     emit.mockClear();
-    setMarkedFullActivity({ emit });
+    setFullLoadWriter((line) => saveFullAction({ tryEmit: emit }, line));
   });
-  afterEach(() => setMarkedFullActivity(undefined));
+  afterEach(() => setFullLoadWriter(undefined));
 
   it('loads an unapproved settings.local.json, edited hooks and .mcp.json, with no card', async () => {
     const wt = repo.addWorktree('wt');

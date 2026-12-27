@@ -119,6 +119,7 @@ describe('trusted sources', () => {
             extensionPersonDeps: {
               manager: manager as never,
               broadcastReloaded: () => undefined,
+              personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
               trustedSources: () => state.extensions.trustedSources,
             },
           }),
@@ -224,6 +225,23 @@ describe('trusted sources', () => {
       expect(manager.trustSource).not.toHaveBeenCalled();
       expect(manager.untrustSource).not.toHaveBeenCalled();
       expect(state.extensions.trustedSources).toEqual([{ source: SOURCE, trustedAt: 'then' }]);
+    }
+  );
+
+  it.each(['post', 'delete'] as const)(
+    'refuses a program’s key on %s with login off, where only the owner’s own app may ask',
+    async (method) => {
+      const res = await request(fixtureServer)
+        [method]('/api/extensions/trusted-sources')
+        .set('Authorization', 'Bearer made-up-key')
+        .send({ source: SOURCE });
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        code: 'operator_only',
+        detail: 'Only the owner can change which sources DorkOS trusts, in the app.',
+      });
+      expect(manager.trustSource).not.toHaveBeenCalled();
+      expect(manager.untrustSource).not.toHaveBeenCalled();
     }
   );
 

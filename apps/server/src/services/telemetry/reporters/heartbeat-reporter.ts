@@ -35,7 +35,11 @@ import type { HeartbeatPayload } from '@dorkos/shared/telemetry-payloads';
 import { checkTelemetryPayload, formatTelemetryDrop } from '@dorkos/shared/telemetry-registry';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { getOrCreateTelemetryId, trackTelemetrySend } from '../../../lib/identity/telemetry-id.js';
+import {
+  getOrCreateTelemetryId,
+  sendUnderTelemetryId,
+  telemetrySendsOpen,
+} from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
 import type { DeliverTelemetry } from '../sink/telemetry-kinds.js';
@@ -130,8 +134,8 @@ export async function sendHeartbeat(
   const checked = checkTelemetryPayload('heartbeat_sent', payload, debug ? printDrop : undefined);
   if (!checked) return;
   try {
-    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
-    await trackTelemetrySend(deliver('heartbeat', [checked]));
+    // A forget waits for a send under way, and this waits for a forget that is asking.
+    await sendUnderTelemetryId(payload.instanceId, () => deliver('heartbeat', [checked]));
   } catch {
     // Telemetry must never fail user operations.
   }
@@ -232,6 +236,7 @@ export async function maybeSendHeartbeat(options: HeartbeatOptions): Promise<boo
     // Counts are best-effort; a failure just sends zeros.
   }
 
+  await telemetrySendsOpen();
   // Read again right before the send: counts can take a moment, and a person
   // may have said no in between.
   if (!liveConsent(options)) return false;

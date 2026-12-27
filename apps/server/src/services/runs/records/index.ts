@@ -20,13 +20,16 @@
  *   (`runless.ts`);
  * - when it names neither: its actor is a runtime, never an agent, so it is
  *   attributed to the computer;
+ * - when it renames a run's chat: the old id is that run's chat's and the new
+ *   one is unknown or already the same chat's (`renamed.ts`);
  * - when it carries a chat to a new id: the new id is unknown or this
  *   computer's; and a payload that names an agent names the actor.
  *
  * An unknown run or chat, or a lookup that fails, refuses: nothing falls back
  * to a chat's live run, a folder's agent or a default. Recording never fails
  * a turn: a refusal or a writer that throws is logged, never raised. The one
- * exception is a required re-key, whose refusal must roll the re-key back.
+ * exceptions are a required re-key, whose refusal must roll the re-key back, and
+ * a required mark, whose refusal must keep the text from the turn.
  *
  * @module services/runs/records
  */
@@ -50,18 +53,22 @@ import {
 import {
   writeBeatNoted,
   writeChatRekeyed,
+  writeChatRenamed,
   writeMark,
+  writeMarkRefused,
   writeNotice,
   writeSeatFailed,
 } from './chat.js';
 import { writeProjectConfigSeen, writeRelayAction, writeRelayEvent } from './reports.js';
-import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
+import { isOwnedBy, isOwnedByHost, isRemoteRunOwner } from '../wire-receipts/remote-owner.js';
 import { agentlessRefusal } from './agentless.js';
+import { renameRefusal } from './renamed.js';
 import { writeChatCarriedOver } from './carry-over.js';
 import { writeLaunchChange } from './launch.js';
 import { runlessToolUse } from './runless.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
+  portOf,
   recordPorts,
   RecordWriterNotReadyError,
   type RecordContext,
@@ -118,8 +125,11 @@ type Writer<K extends ComputerRecordKind> = (
   ctx: RecordContext
 ) => boolean;
 
-/** Every kind but background work, which its register parses and checks itself. */
-type CheckedKind = Exclude<ComputerRecordKind, 'background_work_registered'>;
+/**
+ * Every kind but background work, which its register parses and checks
+ * itself, and a held trigger, whose agent is stamped here, never checked.
+ */
+type CheckedKind = Exclude<ComputerRecordKind, 'background_work_registered' | 'turn_held'>;
 
 /** The closed map: a new kind without a writer is a type error here. */
 const WRITERS: { [K in CheckedKind]: Writer<K> } = {
@@ -130,9 +140,11 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   mcp_sign_in_evidence: writeMcpEvidence,
   notice: writeNotice,
   mark_raised: writeMark,
+  mark_refused: writeMarkRefused,
   seat_failed: writeSeatFailed,
   beat_noted: writeBeatNoted,
   chat_rekeyed: writeChatRekeyed,
+  chat_renamed: writeChatRenamed,
   relay_event: writeRelayEvent,
   relay_action: writeRelayAction,
   chat_carried_over: writeChatCarriedOver,
@@ -180,7 +192,9 @@ function isRunlessToolCall(
 
 /** A carry's two ids, when the record is a re-key or a carried level. */
 function carryOf(record: ComputerRecordOf<CheckedKind>): { from: string; to: string } | undefined {
-  if (record.kind === 'chat_rekeyed') return { from: record.fromChatId, to: record.toChatId };
+  if (record.kind === 'chat_rekeyed' || record.kind === 'chat_renamed') {
+    return { from: record.fromChatId, to: record.toChatId };
+  }
   if (record.kind === 'mark_raised' && record.raised.mark === 'alias_level') {
     return { from: record.raised.fromChatId, to: record.raised.toChatId };
   }
@@ -204,6 +218,27 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
     record.kind === 'notice' && record.notice.notificationKind === 'agent.folder_rules_too_long'
   );
 }
+
+/**
+ * Whether a run takes a record in any state, since work a turn left running calls tools after its
+ * stream is over: a read's mark, which only adds and which the tool it guards must not run without,
+ * and a refusal a mark caused, which decides nothing.
+ */
+function outlivesTheStream(record: ComputerRecordOf<CheckedKind>): boolean {
+  if (record.kind === 'mark_refused') return true;
+  return record.kind === 'mark_raised' && READ_MARKS.has(record.raised.mark);
+}
+
+/**
+ * Whether this Mac's own record only tells a person what happened: a refusal a mark caused. With no
+ * live run it is kept on the chat's last ended run, an earlier boot's included, rather than lost.
+ */
+function onlySaysSo(record: ComputerRecord, from: RecordFrom): boolean {
+  return from.kind === 'local' && record.kind === 'mark_refused';
+}
+
+/** The marks a read raises. */
+const READ_MARKS: ReadonlySet<string> = new Set(['outsider', 'read_ended', 'cleared_read']);
 
 /** Why the payload names something the actor is not, or `undefined` when it does not. */
 function payloadRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
@@ -254,6 +289,12 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     return isOwnedBy(run.ownerEpoch, from.hostId, from.bootId);
   }
 
+  /** Whether a run of this Mac's, whichever boot's, is over. */
+  function endedHere(run: TurnRun): boolean {
+    const over = run.status === 'ended' || run.status === 'settled';
+    return over && !isRemoteRunOwner(run.ownerEpoch);
+  }
+
   /** Why a chat may not take this record's actor, or `undefined` when it may. */
   function chatRefusal(
     record: ComputerRecord,
@@ -294,14 +335,27 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       if (record.actor.kind !== 'runtime') return 'a re-key that names an agent';
       if (record.runId === undefined) return {};
     }
+    if (record.kind === 'chat_renamed') {
+      // Its run may have ended by the time a late rename arrives: its chat keeps its marks still.
+      const run = store.get(record.runId);
+      if (!run || !ownsRun(run, from)) return 'no such run on this computer';
+      if (!actsFor(record, run)) return 'an actor that is not the run’s';
+      const known = recordPorts().chatKnown;
+      return renameRefusal(store, run, record, (id) => known?.(id) ?? true) ?? { run };
+    }
     const chatId = carry?.from ?? record.chatId;
     let run: TurnRun | undefined;
     if (record.runId !== undefined) {
       run = store.get(record.runId);
       // A live run another process or another computer holds is not this source's to report on.
-      if (!run || !ownsRun(run, from)) return 'no such run on this computer';
+      const mine = run && (ownsRun(run, from) || (onlySaysSo(record, from) && endedHere(run)));
+      if (!run || !mine) return 'no such run on this computer';
       const live = run.status === 'started' || run.status === 'running';
-      if (!live && !(run.status === 'starting' && reportsAtLaunch(record))) {
+      if (
+        !live &&
+        !(run.status === 'starting' && reportsAtLaunch(record)) &&
+        !outlivesTheStream(record)
+      ) {
         return 'a run that is not live';
       }
       if (!actsFor(record, run)) return 'an actor that is not the run’s';
@@ -325,6 +379,26 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     return payloadRefusal(record) ?? (run ? { run } : {});
   }
 
+  /**
+   * Another computer's held trigger (W19; Security condition 9). The record
+   * names no agent: it is stamped from this side's own run of that chat on
+   * the reporting computer (the run it names, else the chat's newest), and
+   * written as unknown otherwise. This Mac's own held turns never come here.
+   */
+  function writeTurnHeld(record: ComputerRecordOf<'turn_held'>, from: RecordFrom): boolean {
+    if (from.kind !== 'computer') return false;
+    const own = placedRunsOf(record.chatId, from);
+    const run = record.runId === undefined ? own.at(-1) : own.find((r) => r.id === record.runId);
+    const held = {
+      via: record.via,
+      sessionId: record.chatId,
+      runtime: record.actor.runtime,
+      ...(run ? { runId: run.id } : {}),
+    };
+    portOf(recordPorts(), 'turnHeld', record.kind)(held, run?.agentId ?? undefined, from.hostId);
+    return true;
+  }
+
   function write(raw: ComputerRecord, from: RecordFrom): boolean {
     if (!isMintedRecordFrom(from))
       throw new Error('A record’s source must be built by the server.');
@@ -337,14 +411,18 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       return false;
     }
     const kind = typeof raw?.kind === 'string' ? raw.kind.slice(0, 64) : undefined;
-    // Read before the parse, so a required re-key that does not parse is refused loudly too.
-    const required = raw?.kind === 'chat_rekeyed' && raw.required === true;
+    // Read before the parse, so a required record that does not parse is refused loudly too.
+    const required =
+      (raw?.kind === 'chat_rekeyed' || raw?.kind === 'mark_raised') && raw.required === true;
+    const named = raw?.kind === 'mark_raised' ? 'mark' : 're-key';
     const parsed = ComputerRecordSchema.safeParse(raw);
     if (!parsed.success) {
       logger.warn('[runs] a record was refused', { kind, why: 'a record that does not parse' });
-      if (required) throw new Error('A required re-key was refused: a record that does not parse.');
+      if (required)
+        throw new Error(`A required ${named} was refused: a record that does not parse.`);
       return false;
     }
+    if (parsed.data.kind === 'turn_held') return writeTurnHeld(parsed.data, from);
     const record = parsed.data as ComputerRecordOf<CheckedKind>;
     // This Mac's own sink, by identity (S11): what lets a local-only branch apply.
     const local = isLocalRecordFrom(from);
@@ -357,7 +435,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     if (typeof checked === 'string') {
       const why = checked;
       logger.warn('[runs] a record was refused', { kind, runId: record.runId, why });
-      if (required) throw new Error(`A required re-key was refused: ${why}.`);
+      if (required) throw new Error(`A required ${named} was refused: ${why}.`);
       return false;
     }
     const writer = WRITERS[record.kind] as Writer<CheckedKind>;
@@ -370,7 +448,9 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
         ...(reportedBy ? { reportedBy } : {}),
       });
       if (!written) {
-        logger.warn('[runs] a record was refused', { kind, why: 'its agent or chat is not known' });
+        const why = 'its agent or chat is not known';
+        logger.warn('[runs] a record was refused', { kind, why });
+        if (required && named === 'mark') throw new Error(`A required mark was refused: ${why}.`);
       }
       return written;
     } catch (error) {
@@ -386,6 +466,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
 
   return {
     write,
-    takes: (kind) => kind === 'background_work_registered' || Object.hasOwn(WRITERS, kind),
+    takes: (kind) =>
+      kind === 'background_work_registered' || kind === 'turn_held' || Object.hasOwn(WRITERS, kind),
   };
 }

@@ -211,6 +211,9 @@
     "rubric": "REVIEW.md",
     "reviewers": 1
   },
+  "land": {
+    "openCommand": ["scripts/open-pr.sh", "--title", "{title}", "--body-file", "{bodyFile}"]
+  },
   "models": {
     "tiers": {
       "implementation": "workhorse",

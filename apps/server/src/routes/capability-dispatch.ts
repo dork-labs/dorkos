@@ -110,12 +110,16 @@ import {
   type CallerBarPasses,
 } from './capability-person-bars.js';
 import { callerOfRequest } from './capability-caller.js';
-import { requestFactValues, withRequestFacts } from './capability-request-facts.js';
+import {
+  requestFactValues,
+  withLazyRequestFacts,
+  withRequestFacts,
+} from './capability-request-facts.js';
 import { roomAuthorPassFor, roomAuthorRefusal } from './room-author-pass.js';
 import { roomCallerFor } from './room-caller-pass.js';
 import { roomErrorResponse } from './room-route.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
-import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
+import { callerAccountFacts } from './caller-account-facts.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
@@ -381,7 +385,6 @@ async function invokeAs(
   // signed-in person is named too: "no agent token" is not "the owner".
   const identity = facts.agentIdentity;
   const agentIdentityPresented = presentsAgentIdentity(facts);
-  const user = facts.user;
   // The retry carries its approval token in a header, never the input: the
   // approval is bound to a hash of that input.
   const header = facts.headers[APPROVAL_TOKEN_HEADER];
@@ -414,7 +417,9 @@ async function invokeAs(
         )
       : undefined;
 
-  const callerPass = callerOfRequest(facts);
+  const callerPass = callerOfRequest(facts, {
+    approvalBindsCaller: capability?.approvalBindsCaller === true,
+  });
   // The caller's room author, beside the caller (amendment 13): the room routes'
   // own ladder, at the capability's declared access, only on its own REST path.
   const authorPass =
@@ -440,7 +445,7 @@ async function invokeAs(
       ...(active ? { signal: active.signal } : {}),
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-      ...sessionAccountFacts(user),
+      ...(await callerAccountFacts(facts, call.rest)),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(room ? { roomCallerPass: room.pass } : {}),
@@ -476,8 +481,7 @@ async function invokeAs(
       }
       // The held call keeps no pass: the confirm earns its own.
       const { accountDecision: _owner, personBar: _person, bar, ...held } = call;
-      const stepUp = capability?.surfaces.http?.stepUp;
-      return holdWithoutPass(c, held, err, bar, stepUp, (next, confirming, confirmation) =>
+      return holdWithoutPass(c, held, err, bar, capability, (next, confirming, confirmation) =>
         invokeAs(c, registry, next, confirming, confirmation)
       );
     }
@@ -542,7 +546,7 @@ export function capabilityRequestFacts(
   const frontDoorAnswer = () =>
     frontDoor === null ? (frontDoor = frontDoorRefusal(facts)) : frontDoor;
   // Frozen, so no handler can rewrite what the mount worked out (the getters still work).
-  return Object.freeze({
+  const answers = {
     get clearsAgentBar() {
       return (agentBar ??= clearsTheAgentBar(facts));
     },
@@ -590,5 +594,6 @@ export function capabilityRequestFacts(
     },
     personOnRestPath,
     ...requestFactValues(facts, http),
-  });
+  };
+  return Object.freeze(withLazyRequestFacts(answers, facts));
 }

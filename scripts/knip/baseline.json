@@ -2182,7 +2182,6 @@
     "[\"exports\",\"apps/server/src/services/runtimes/shared/awareness/dorkos-areas.ts\",[\"areaLineCovers\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/runtimes/shared/awareness/dorkos-areas.ts\",[\"DORKOS_AREAS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/runtimes/shared/dorkos-mcp-injection.ts\",[\"DORKOS_MCP_HEADER_ENV_VARS\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"apps/server/src/services/runtimes/shared/permission-tool-filter.ts\",[\"resolveToolVisibility\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/runtimes/shared/resolve-agent-runtime-type.ts\",[\"agentRuntimeTypeFrom\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/runtimes/shared/run-probe.ts\",[\"ProbeTimeoutError\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/services/runtimes/shared/run-probe.ts\",[\"resetProbeFailureNotices\",\"\",\"\",\"\"]]": 1,

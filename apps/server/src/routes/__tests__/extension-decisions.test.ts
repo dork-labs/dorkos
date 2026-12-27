@@ -72,6 +72,7 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import { apiRequestBody } from '../../http/request-body.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { createExtensionApiRoutes } from '../extension-api.js';
 import { bridgeExpressRouter } from '../../services/extensions/http/express-bridge.js';
 import { createDataProviderContext } from '../../services/extensions/extension-server-api-factory.js';
@@ -152,6 +153,8 @@ beforeEach(() => {
             trustedOrigins: () => [TRUSTED_ORIGIN],
           }),
         },
+        // The decisions list and the project-settings read are on the capability mount (DOR-4978).
+        { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome }) },
         {
           path: '/api/extensions',
           routes: createExtensionsRoutes({
@@ -183,10 +186,7 @@ async function raised(extensionId = 'flow', overrides: Record<string, unknown> =
   await fx.inbox.raise(
     extensionId,
     extensionId === 'flow' ? 'Flow' : 'Other',
-    shipDecision({
-      link: undefined,
-      ...overrides,
-    })
+    shipDecision({ link: undefined, ...overrides })
   );
   return fx.inbox.listOpen(extensionId)[0].id;
 }

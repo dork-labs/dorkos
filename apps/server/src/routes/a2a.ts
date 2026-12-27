@@ -18,13 +18,15 @@
  *
  * @module routes/a2a
  */
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
 import type { RelayCore } from '@dorkos/relay';
 import { createA2aGateway, type A2aGatewayDeps } from '@dorkos/a2a-gateway';
 import type { ApiEnv } from '../http/api-chain.js';
 import { closeResponseWithSignIn } from '../http/raw-node-stream.js';
-import { readJsonBody } from '@dorkos/http-kit';
+import { problem, readJsonBody } from '@dorkos/http-kit';
+import { seatScopeOf } from '../lib/program-reach/program-reach.js';
+import { honoRequestFacts } from '../http/request-facts.js';
 import { buildA2aRateLimiters } from '../middleware/a2a-rate-limit.js';
 import { honoMcpAuth } from '../middleware/mcp-auth.js';
 import { logger } from '../lib/logger.js';
@@ -46,6 +48,21 @@ export interface A2aRouteDeps {
   /** Max card requests per minute per caller (default 300). */
   cardMaxPerMinute?: number;
 }
+
+/**
+ * A key with `own` reach sends with `agent.send`: A2A's task store lists and
+ * reads every caller's tasks, so it is never that key's door (spec
+ * `send-to-an-agent` §8.7). Agent cards carry no chats and stay open.
+ */
+const seatBoundRefused: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  if (seatScopeOf(honoRequestFacts(c))) {
+    return problem(c, 'person_only', { detail: SEAT_BOUND_DETAIL });
+  }
+  return next();
+};
+
+/** What a seat-bound caller is told at A2A. */
+const SEAT_BOUND_DETAIL = 'This key reaches only its own chats. Send with agent.send instead.';
 
 /**
  * Create the A2A routes. Mount at the app root: they answer at
@@ -88,11 +105,11 @@ export function createA2aRoutes(deps: A2aRouteDeps): Hono<ApiEnv> {
     gateway.agentCard(c.req.param('id'))
   );
   // A `message/stream` answer ends when the sign-in that asked for it does (DOR-2969).
-  routes.post('/a2a/agents/:id', auth, rpcLimiter, (c) => {
+  routes.post('/a2a/agents/:id', auth, seatBoundRefused, rpcLimiter, (c) => {
     closeResponseWithSignIn(c);
     return gateway.agentJsonRpc(c.req.param('id'), c.req.raw, rpcOptions(c));
   });
-  routes.post('/a2a', auth, rpcLimiter, (c) => {
+  routes.post('/a2a', auth, seatBoundRefused, rpcLimiter, (c) => {
     closeResponseWithSignIn(c);
     return gateway.jsonRpc(c.req.raw, rpcOptions(c));
   });

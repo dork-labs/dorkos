@@ -11,6 +11,8 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApplyShapeDeps } from '../../services/shapes/apply-shape.js';
 import { createFsShapeManifestResolver } from '../../services/shapes/shape-services.js';
+import { shapeListDepsFrom, shapeListDomain } from '../../services/shapes/shape-list-capability.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { createShapesRoutes } from '../shapes.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
@@ -86,20 +88,18 @@ describe('Shape apply confirmation', () => {
       setActiveShape,
     },
   };
+  const forkDeps = {
+    dorkHome,
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+    getActiveShape: () => null,
+    getEnabledExtensions: () => [],
+  };
   const owner = frontDoorStepUpHarness(() => [
-    {
-      path: '/api/shapes',
-      routes: createShapesRoutes({
-        dorkHome,
-        applyDeps,
-        forkDeps: {
-          dorkHome,
-          logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-          getActiveShape: () => null,
-          getEnabledExtensions: () => [],
-        },
-      }),
-    },
+    // The fork is `shapes.fork` on the capability mount (DOR-4978).
+    capabilityGroup(shapeListDomain, {
+      shapeListDeps: shapeListDepsFrom({ dorkHome, applyDeps, forkDeps }),
+    }),
+    { path: '/api/shapes', routes: createShapesRoutes({ dorkHome, applyDeps, forkDeps }) },
   ]);
   beforeAll(() => installShapeOnDisk(dorkHome, SHAPE));
   afterAll(() => rmSync(dorkHome, { recursive: true, force: true }));

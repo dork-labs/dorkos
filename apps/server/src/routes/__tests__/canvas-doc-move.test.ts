@@ -15,7 +15,7 @@
  *
  * @vitest-environment node
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -51,6 +51,12 @@ import {
 import { initBoundary } from '../../lib/boundary.js';
 import { logger } from '../../lib/logger.js';
 import { env } from '../../env.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 const HOST = `localhost:${env.DORKOS_PORT}`;
 const ORIGIN = `http://${HOST}`;

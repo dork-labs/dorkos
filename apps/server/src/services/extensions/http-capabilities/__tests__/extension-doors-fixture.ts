@@ -6,12 +6,15 @@
  *
  * @module services/extensions/http-capabilities/__tests__/extension-doors-fixture
  */
-import { noopLogger } from '@dorkos/shared/logger';
-import type { Hono } from 'hono';
+import { noopLogger, type Logger } from '@dorkos/shared/logger';
+import { Hono } from 'hono';
 
 import type { ApiEnv } from '../../../../http/api-chain.js';
+import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
 import { composeRegistry } from '../../../core/capabilities/index.js';
+import { projectRegistry } from '../../../projects/project-registry.js';
+import { personActivityActor } from '../../../record/activity/activity-actor.js';
 import type { ExtensionManager } from '../../extension-manager.js';
 import {
   extensionPersonDomain,
@@ -20,27 +23,37 @@ import {
 import { extensionListDomain } from '../extension-list-capabilities.js';
 
 /**
- * The doors' routes, at `/api/extensions/{id}/…`, and the lists' (DOR-4978).
+ * The doors' routes, at `/api/extensions/{id}/…`, and the lists' (DOR-4978), and the same
+ * capabilities by id at `/api/capabilities/{id}/invoke`.
  *
  * @param manager - The manager the doors act on (a narrow fake is fine).
- * @param extra - The broadcast, the Activity feed and the waiting list's request code,
- *   when the test reads them.
+ * @param extra - The broadcast, the Activity feed, the waiting list's request code, the data
+ *   directory and the trusted sources, when the test reads them.
+ * @param log - The registry's log, for a test that reads what a failure writes.
  */
 export function extensionDoorRoutes(
   manager: Partial<ExtensionManager>,
-  extra: Partial<Omit<ExtensionPersonDeps, 'manager'>> = {}
+  extra: Partial<Omit<ExtensionPersonDeps, 'manager'>> = {},
+  log: Logger = noopLogger
 ): Hono<ApiEnv> {
   const registry = composeRegistry([extensionPersonDomain, extensionListDomain], {
-    logger: noopLogger,
+    logger: log,
     extensionPersonDeps: {
       manager: manager as ExtensionManager,
       broadcastReloaded: extra.broadcastReloaded ?? (() => {}),
+      resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
+      personActor: personActivityActor,
       ...(extra.activity ? { activity: extra.activity } : {}),
       ...(extra.approvalRequestCode ? { approvalRequestCode: extra.approvalRequestCode } : {}),
+      ...(extra.dorkHome ? { dorkHome: extra.dorkHome } : {}),
+      ...(extra.trustedSources ? { trustedSources: extra.trustedSources } : {}),
     },
   });
-  return createCapabilityHttpRoutes({
+  const rest = createCapabilityHttpRoutes({
     registry: () => registry,
     capabilities: [...extensionPersonDomain.capabilities, ...extensionListDomain.capabilities],
   });
+  return new Hono<ApiEnv>()
+    .route('/api/capabilities', createCapabilitiesInvokeRoutes(registry))
+    .route('/', rest);
 }

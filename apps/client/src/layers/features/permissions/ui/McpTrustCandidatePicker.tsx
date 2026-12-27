@@ -6,10 +6,13 @@
  *
  * @module features/permissions/ui/McpTrustCandidatePicker
  */
-import type { McpTrustCandidate } from '@dorkos/shared/permissions';
+import type { ReactNode } from 'react';
+import { TriangleAlert } from 'lucide-react';
+import { quoteMcpArg, type McpTrustCandidate } from '@dorkos/shared/permissions';
 import { useMcpTrustCandidates } from '@/layers/entities/permissions';
 import { awayFromTheComputerSentence, shortenHomePath } from '@/layers/shared/lib';
 import {
+  Button,
   Label,
   Select,
   SelectContent,
@@ -29,18 +32,19 @@ import {
   TRUSTED_SOURCE_MCP_LOAD_ERROR,
   TRUSTED_SOURCE_MCP_PLACEHOLDER,
   TRUSTED_SOURCE_NO_MCP_SERVERS,
+  TRUSTED_SOURCE_TRY_AGAIN,
 } from '../lib/trusted-sources-copy';
 
-/** The rows that word one endpoint. */
-function endpointRows(candidate: McpTrustCandidate): Array<[string, string]> {
+/** The rows that word one endpoint. Each argument is quoted where it holds a space. */
+function endpointRows(candidate: McpTrustCandidate): Array<[string, ReactNode]> {
   const { endpoint } = candidate;
-  const rows: Array<[string, string]> =
+  const rows: Array<[string, ReactNode]> =
     endpoint.transport === 'stdio'
       ? [
           [MCP_ENDPOINT_LABEL.command, shortenHomePath(endpoint.command)],
           [
             MCP_ENDPOINT_LABEL.args,
-            endpoint.args.length > 0 ? endpoint.args.join(' ') : MCP_ENDPOINT_NONE,
+            endpoint.args.length > 0 ? endpoint.args.map(quoteMcpArg).join(' ') : MCP_ENDPOINT_NONE,
           ],
           [
             MCP_ENDPOINT_LABEL.cwd,
@@ -48,9 +52,14 @@ function endpointRows(candidate: McpTrustCandidate): Array<[string, string]> {
           ],
           [
             MCP_ENDPOINT_LABEL.env,
-            endpoint.envNames.length > 0
-              ? `${endpoint.envNames.join(', ')}. ${MCP_ENDPOINT_ENV_HIDDEN}`
-              : MCP_ENDPOINT_NONE,
+            endpoint.envNames.length > 0 ? (
+              <>
+                {`${endpoint.envNames.join(', ')}. `}
+                <span className="text-muted-foreground font-sans">{MCP_ENDPOINT_ENV_HIDDEN}</span>
+              </>
+            ) : (
+              MCP_ENDPOINT_NONE
+            ),
           ],
         ]
       : [[MCP_ENDPOINT_LABEL.url, endpoint.url]];
@@ -60,24 +69,25 @@ function endpointRows(candidate: McpTrustCandidate): Array<[string, string]> {
 /** One picked server's endpoint, in words, and what trusting it means. */
 function EndpointCard({ candidate }: { candidate: McpTrustCandidate }) {
   return (
-    <div
-      className="border-border space-y-2 rounded-md border p-3"
-      data-testid="mcp-trust-candidate-card"
-    >
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+    <div className="bg-muted/50 space-y-2 rounded-md p-3" data-testid="mcp-trust-candidate-card">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs leading-5">
         {endpointRows(candidate).map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 font-mono text-xs leading-5 break-all">{value}</dd>
+            <dd className="min-w-0 font-mono [overflow-wrap:anywhere]">{value}</dd>
           </div>
         ))}
       </dl>
-      <p className="text-muted-foreground text-xs">{MCP_ENDPOINT_BOUND}</p>
       {candidate.unpinned ? (
-        <p className="text-status-warning-fg text-xs" data-testid="mcp-trust-candidate-unpinned">
-          {MCP_ENDPOINT_UNPINNED}
+        <p
+          className="text-status-warning-fg flex items-start gap-1.5 text-xs"
+          data-testid="mcp-trust-candidate-unpinned"
+        >
+          <TriangleAlert className="mt-0.5 size-(--size-icon-xs) shrink-0" aria-hidden />
+          <span>{MCP_ENDPOINT_UNPINNED}</span>
         </p>
       ) : null}
+      <p className="text-muted-foreground text-xs">{MCP_ENDPOINT_BOUND}</p>
     </div>
   );
 }
@@ -98,21 +108,25 @@ export function McpTrustCandidatePicker({
   value: string;
   onChange: (candidateId: string) => void;
 }) {
-  const { data, isLoading, error } = useMcpTrustCandidates();
-  if (isLoading) return <Skeleton className="h-10 w-full" />;
-  if (error) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        {awayFromTheComputerSentence(error) ?? TRUSTED_SOURCE_MCP_LOAD_ERROR}
-      </p>
-    );
-  }
+  const { data, isLoading, error, refetch } = useMcpTrustCandidates();
   const candidates = data ?? [];
   const picked = candidates.find((candidate) => candidate.id === value);
+  const hasControl = !isLoading && !error && candidates.length > 0;
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{TRUSTED_SOURCE_MCP_LABEL}</Label>
-      {candidates.length === 0 ? (
+      <Label htmlFor={hasControl ? id : undefined}>{TRUSTED_SOURCE_MCP_LABEL}</Label>
+      {isLoading ? (
+        <Skeleton className="h-11 w-full md:h-9" />
+      ) : error ? (
+        <div className="flex flex-wrap items-center gap-x-2">
+          <p className="text-muted-foreground text-sm">
+            {awayFromTheComputerSentence(error) ?? TRUSTED_SOURCE_MCP_LOAD_ERROR}
+          </p>
+          <Button type="button" variant="ghost" size="sm" onClick={() => void refetch()}>
+            {TRUSTED_SOURCE_TRY_AGAIN}
+          </Button>
+        </div>
+      ) : candidates.length === 0 ? (
         <p className="text-muted-foreground text-sm">{TRUSTED_SOURCE_NO_MCP_SERVERS}</p>
       ) : (
         <Select value={value} onValueChange={onChange}>

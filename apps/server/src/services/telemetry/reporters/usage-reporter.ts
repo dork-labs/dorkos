@@ -49,8 +49,8 @@ import {
   accountLinkHeldUntilNextLink,
   getOrCreateTelemetryId,
   onTelemetryIdChange,
+  sendUnderTelemetryId,
   telemetryIdLinkedAs,
-  trackTelemetrySend,
 } from '../../../lib/identity/telemetry-id.js';
 import { logger } from '../../../lib/logger.js';
 import { deliverTelemetry } from '../sink/telemetry-dispatch.js';
@@ -359,10 +359,17 @@ export async function flushUsageEvents(): Promise<void> {
     if (identify) events.push(identify.event);
 
     if (s.idGeneration !== generation) return;
-    // Tracked, so a forget waits for it before asking dorkos.ai to delete.
-    await trackTelemetrySend(s.deliver('events', events));
+    // A forget waits for a send under way, and this waits for a forget that is asking.
+    let sent = false;
+    await sendUnderTelemetryId(distinctId, async () => {
+      if (!liveConsent(s)) return;
+      // Unlinked or opted out while it waited: a batch naming the account's group must not leave.
+      if (groupKey !== null && !(await analyticsLinked(s, distinctId))) return;
+      sent = true;
+      await s.deliver('events', events);
+    });
     // A change during the send cleared the memo for the new id; keep it clear.
-    if (identify && s.idGeneration === generation)
+    if (identify && sent && s.idGeneration === generation)
       markGroupIdentified(funnelStatePath(s.dorkHome), identify.facts, identify.at);
   } catch {
     // Telemetry must never fail user operations.

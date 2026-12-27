@@ -8,7 +8,9 @@
  *   (`refuseNonLoopback`) first, then the front-door bar, then the hold. The held input is the
  *   statement the capability built, which never carries the key.
  * - `setting`: `runFrontDoorWrite` (`front-door-step-up.ts`): the front-door bar, then the hold.
- * - `hold`: `holdForStepUp` (`step-up-guard.ts`) alone, behind the capability's own caller bar.
+ * - `hold`: `holdForStepUp` (`step-up-guard.ts`) alone, behind the capability's own caller bar,
+ *   or, with `recheck: 'account-owner'`, behind none: the confirm must still come from the
+ *   install's owner, or it answers the bar's `403` as the call's result, as the hand commits did.
  *
  * Either way the hold keeps no pass (Security t1j, conditions 8 and 9 on the mount gaps): behind
  * a caller bar only the asking caller's kind tag. The confirming request runs the bar afresh
@@ -23,10 +25,11 @@
  */
 import type { Context } from 'hono';
 import { problem, sendProblem } from '@dorkos/http-kit';
-import type { HttpStepUp, HttpSuccessStatus } from '@dorkos/shared/capabilities';
+import type { HttpSuccessStatus, HttpSurface } from '@dorkos/shared/capabilities';
 
 import type { ApiEnv } from '../http/api-chain.js';
 import type { RequestFacts } from '../http/request-facts.js';
+import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import {
   ConfirmFirstRequired,
   personConfirmedHash,
@@ -45,6 +48,9 @@ export interface HeldCall {
   success: HttpSuccessStatus;
   rest?: boolean;
 }
+
+/** What a step-up hold reads of its capability's HTTP surface. */
+type HeldSurface = Pick<HttpSurface, 'stepUp' | 'accountOwnerCopy'>;
 
 /** The caller bar a held call stands behind, and the asking caller's kind tag. */
 export interface HeldBar {
@@ -71,7 +77,8 @@ export type RunHeldCall = (
  * @param call - The call, without its passes.
  * @param held - The registry's refusal.
  * @param bar - The caller bar and the asking caller's tag, if any.
- * @param stepUp - The capability's `http.stepUp`, for a {@link StepUpRequired} refusal.
+ * @param capability - The capability: its `http.stepUp` (and the owner recheck's
+ *   `accountOwnerCopy`), for a {@link StepUpRequired} refusal.
  * @param run - Run the call as the confirming request.
  */
 export function holdWithoutPass(
@@ -79,7 +86,7 @@ export function holdWithoutPass(
   call: HeldCall,
   held: ConfirmFirstRequired | StepUpRequired,
   bar: HeldBar | undefined,
-  stepUp: HttpStepUp | undefined,
+  capability: { readonly surfaces: { readonly http?: HeldSurface } } | undefined,
   run: RunHeldCall
 ): Promise<Response> {
   /** The confirm's own pass, from the bar run afresh on it; `undefined` with no bar. */
@@ -91,7 +98,7 @@ export function holdWithoutPass(
     return again.passes;
   };
   if (!(held instanceof ConfirmFirstRequired))
-    return holdStepUpCall(c, call, held, stepUp, bar, passOf, run);
+    return holdStepUpCall(c, call, held, capability?.surfaces.http, bar, passOf, run);
   if (!bar) {
     return holdConfirmFirst(c, call.id, held, (confirming, confirmation) =>
       run(call, confirming, confirmation)
@@ -121,7 +128,8 @@ export function holdWithoutPass(
  * @param c - The request that asked.
  * @param call - The call, without its passes.
  * @param held - The registry's refusal: the input's hash and the statement it built.
- * @param stepUp - The capability's `http.stepUp` (compose pairs it with every step-up hold).
+ * @param http - The capability's `http.stepUp` (compose pairs it with every step-up hold), and
+ *   the `accountOwnerCopy` its owner recheck answers in.
  * @param bar - The caller bar and the asking caller's tag, if any.
  * @param passOf - The confirm's own pass, or the answer that refuses it.
  * @param run - Run the call as the confirming request.
@@ -130,11 +138,12 @@ function holdStepUpCall(
   c: Context<ApiEnv>,
   call: HeldCall,
   held: StepUpRequired,
-  stepUp: HttpStepUp | undefined,
+  http: HeldSurface | undefined,
   bar: HeldBar | undefined,
   passOf: (confirming: RequestFacts) => CallerBarPasses | Response | undefined,
   run: RunHeldCall
 ): Promise<Response> {
+  const stepUp = http?.stepUp;
   if (!stepUp) throw new Error(`Capability "${call.id}" was held with no http.stepUp.`);
   // The commit closes over the call and its parsed input, never over a pass from the asking request.
   const commit = (confirming: RequestFacts): Promise<Response> => {
@@ -172,7 +181,16 @@ function holdStepUpCall(
         reason,
         ...lines,
         ...(admit ? { admit } : {}),
-        commit: async (confirming) => resultOf(await commit(confirming)),
+        commit: async (confirming) => {
+          // No caller bar: the confirm must still be the owner's (the hand commits' recheck).
+          const copy = stepUp.recheck === 'account-owner' ? http?.accountOwnerCopy : undefined;
+          if (stepUp.recheck === 'account-owner' && !copy) {
+            throw new Error(`Capability "${call.id}" rechecks the owner with no copy.`);
+          }
+          const stale = copy ? assessAccountOwner(confirming, copy) : null;
+          if (stale) return { status: stale.status, body: stale };
+          return resultOf(await commit(confirming));
+        },
       })
     );
   }
